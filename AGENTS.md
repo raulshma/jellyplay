@@ -16,6 +16,10 @@ inline their content here.
   re-litigated) → `docs/adr/`. `0006` governs where a test goes
   (commonTest / jvmTest / androidHostTest / test-fixtures); check it before
   placing a new test.
+- **Device/E2E passes** (driving the app on real hardware) →
+  `docs/e2e/device-qa-protocol.md` — read before the first adb tap of any
+  pass. Pass reports land in `docs/e2e/`; standing pass scripts in
+  `tools/e2e/`.
 - **Companion plugin vocabulary** → `jellyfin-plugin-jellyplay/GLOSSARY.md`
   (separate file, not duplicated into the client glossary).
 - **Git ops in `jellyfin-plugin-jellyplay/`**: separate git repo (submodule) —
