@@ -141,12 +141,20 @@ object MpvStyleMapping {
 
     data class MpvStyleValues(
         val textColor: String,
-        val backgroundColor: String,
+        /**
+         * `sub-back-color`: the colour of whatever [borderStyle] paints in
+         * libass's single BackColour slot — the background box, or the drop
+         * shadow. Never "the background colour at [SubtitleStyle.backgroundOpacity]"
+         * on its own; see [MpvBorderStyle.paintsBackColourBox].
+         */
+        val backColor: String,
         val edgeColor: String,
         val fontSize: Int,
         val marginY: Int,
         val outlineSize: Double,
         val shadowOffset: Double,
+        /** `sub-border-style`: the libass mode [backColor] was derived for. */
+        val borderStyle: String,
     )
 
     fun computeValues(style: SubtitleStyle): MpvStyleValues {
@@ -173,28 +181,39 @@ object MpvStyleMapping {
         // consumers of these fields read; callers on the default branch use
         // their own colors and only the size/edge magnitudes from here.
         val resolved = style.resolveAgainst()
+        val borderStyle = style.borderStyle.toMpvBorderStyle(style.backgroundOpacity)
         return MpvStyleValues(
             textColor = colorToMpvHex(resolved.fontColorArgb, 1f),
-            backgroundColor = colorToMpvHex(resolved.backgroundColorArgb, style.backgroundOpacity),
+            // BackColour paints either the box or the shadow, never both:
+            // background colour at the requested opacity where the mode has a
+            // box, the opaque edge colour where the mode only has a shadow.
+            // (Zeroing the shadow's alpha is how the drop shadow went
+            // invisible at the default opacity.)
+            backColor = if (borderStyle.paintsBackColourBox) {
+                colorToMpvHex(resolved.backgroundColorArgb, style.backgroundOpacity)
+            } else {
+                colorToMpvHex(resolved.edgeColorArgb, 1f)
+            },
             edgeColor = colorToMpvHex(resolved.edgeColorArgb, 1f),
             fontSize = style.fontSize.coerceIn(10, 72),
             marginY = marginY,
             outlineSize = outlineSize,
             shadowOffset = shadowOffset,
+            borderStyle = borderStyle.propertyValue,
         )
     }
 
     fun customStyleEntries(style: SubtitleStyle): List<Pair<String, String>> = buildList {
         val values = computeValues(style)
         add("sub-color" to values.textColor)
-        add("sub-back-color" to values.backgroundColor)
+        add("sub-back-color" to values.backColor)
         // sub-border-color is the canonical mpv name; sub-outline-color is a
         // deprecated alias that some libass versions silently ignore. mpvkt
         // uses sub-border-color exclusively.
+        // Do not emit sub-shadow-color here: in mpv it aliases sub-back-color,
+        // so it would overwrite the back colour derived for the border style.
         add("sub-border-color" to values.edgeColor)
-        add("sub-shadow-color" to values.edgeColor)
-        // borderStyle drives the mpv property; BACKGROUND_BOX also folds in backgroundOpacity above.
-        add("sub-border-style" to style.borderStyle.toMpvBorderStyle())
+        add("sub-border-style" to values.borderStyle)
         add(ASS_OVERRIDE_KEY to style.assOverride.toMpvAssOverride())
         // Apply justification to ASS tracks too. With sub-ass-override active,
         // sub-justify alone only affects SRT/VTT; sub-ass-justify=yes extends
@@ -221,7 +240,6 @@ object MpvStyleMapping {
         "sub-color" to colorToMpvHex(DEFAULTS.TEXT_COLOR_ARGB, 1f),
         "sub-back-color" to colorToMpvHex(DEFAULTS.BACKGROUND_COLOR_ARGB, DEFAULTS.BACKGROUND_ALPHA),
         "sub-border-color" to colorToMpvHex(DEFAULTS.EDGE_COLOR_ARGB, 1f),
-        "sub-shadow-color" to colorToMpvHex(DEFAULTS.EDGE_COLOR_ARGB, 1f),
         "sub-border-style" to "outline-and-shadow",
         ASS_OVERRIDE_KEY to "no",
         "sub-ass-justify" to "no",
@@ -262,6 +280,29 @@ object MpvStyleMapping {
     fun subPosPercent(style: SubtitleStyle): Int =
         (100 - (style.verticalPosition * 100).toInt()).coerceIn(0, 100)
 
+    /** Canonical `sub-ass-override` string (`"no"`, `"scale"`, `"force"`) for [style]. */
+    fun assOverridePropertyValue(style: SubtitleStyle): String =
+        if (style.applyCustomStyle) style.assOverride.toMpvAssOverride() else "no"
+
+    /**
+     * Whether `sub-ass-override` changes how a subtitle track renders — true
+     * only for mpv's native ASS tracks. Every other text track (subrip,
+     * WebVTT, ...) is converted to ASS by libavcodec, and mpv's
+     * `configure_ass` styles a converted track from the `sub-*` options
+     * whatever the override says; bitmap tracks never reach libass. Writing
+     * the flag on those changes nothing on screen, yet mpv flags the property
+     * `UPDATE_SUB_HARD`: a changed value re-initializes libass and flushes
+     * every decoded cue. Mirrors mpv's own test in `sd_ass.get_bitmaps`: a
+     * track is "converted" unless it reached `sd_ass` as "ass" (or the "null"
+     * alias of EDL delay-open subtitle streams). The one conversion mpv treats
+     * as styled, teletext, is unstyled under its default `--teletext-page`.
+     *
+     * A null [codec] (row not in the track-list yet, read failure) counts as
+     * significant: a runtime write may only be skipped when it is provably
+     * inert.
+     */
+    fun assOverrideAffects(codec: String?): Boolean = codec == null || codec == "ass" || codec == "null"
+
 
     private fun colorToMpvHex(color: Int, opacity: Float): String {
         val alpha = (opacity.coerceIn(0f, 1f) * 255).toInt().coerceIn(0, 255)
@@ -281,8 +322,44 @@ internal fun AssOverrideMode.toMpvAssOverride(): String = when (this) {
     AssOverrideMode.FORCE -> "force"
 }
 
-internal fun SubtitleBorderStyle.toMpvBorderStyle(): String = when (this) {
-    SubtitleBorderStyle.OUTLINE_AND_SHADOW -> "outline-and-shadow"
-    SubtitleBorderStyle.OPAQUE_BOX -> "box"
-    SubtitleBorderStyle.BACKGROUND_BOX -> "background-box"
+/**
+ * The libass border-style modes `sub-border-style` selects, each tagged with
+ * what that mode paints in libass's ONE BackColour slot (`sub-back-color`).
+ * [paintsBackColourBox] decides the back colour, so the border-style /
+ * back-colour pair can only ever be derived together — deriving either one
+ * alone is the F-D defect family (box painted opaque, or shadow painted clear).
+ */
+internal enum class MpvBorderStyle(
+    val propertyValue: String,
+    val paintsBackColourBox: Boolean,
+) {
+    /** libass BorderStyle 1: outline; a drop shadow in BackColour only while the shadow offset is non-zero. */
+    OUTLINE_AND_SHADOW(propertyValue = "outline-and-shadow", paintsBackColourBox = false),
+
+    /** libass BorderStyle 3: an opaque box per line in OutlineColour; BackColour paints only its shadow box. */
+    OPAQUE_BOX(propertyValue = "opaque-box", paintsBackColourBox = false),
+
+    /**
+     * libass BorderStyle 4: one box behind the whole event in BackColour with
+     * its alpha honoured; the outline stays, shadows are never drawn, and the
+     * shadow offset acts as the box margin.
+     */
+    BACKGROUND_BOX(propertyValue = "background-box", paintsBackColourBox = true),
+}
+
+/**
+ * [SubtitleBorderStyle] → the [MpvBorderStyle] to run libass in at
+ * [backgroundOpacity] (0..1).
+ *
+ * libass draws no box under BorderStyle 1, so a non-zero background opacity
+ * promotes OUTLINE_AND_SHADOW to BorderStyle 4: that is the only way the
+ * always-visible Background Opacity control paints what ExoPlayer, the
+ * settings preview and the mpv Compose zoom overlay already paint for this
+ * style. At opacity 0 the mode stays BorderStyle 1 (no box, shadow kept).
+ */
+internal fun SubtitleBorderStyle.toMpvBorderStyle(backgroundOpacity: Float): MpvBorderStyle = when (this) {
+    SubtitleBorderStyle.OUTLINE_AND_SHADOW ->
+        if (backgroundOpacity > 0f) MpvBorderStyle.BACKGROUND_BOX else MpvBorderStyle.OUTLINE_AND_SHADOW
+    SubtitleBorderStyle.OPAQUE_BOX -> MpvBorderStyle.OPAQUE_BOX
+    SubtitleBorderStyle.BACKGROUND_BOX -> MpvBorderStyle.BACKGROUND_BOX
 }

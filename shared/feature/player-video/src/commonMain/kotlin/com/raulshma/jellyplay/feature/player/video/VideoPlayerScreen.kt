@@ -66,7 +66,6 @@ import com.raulshma.jellyplay.feature.player.video.state.GestureSeekController
 import com.raulshma.jellyplay.feature.player.video.state.PlayerActionExecutor
 import com.raulshma.jellyplay.feature.player.video.state.PlayerInputGates
 import com.raulshma.jellyplay.feature.player.video.state.PlayerInputDispatcher
-import com.raulshma.jellyplay.feature.player.video.engine.styleChangedExcludingDelay
 import com.raulshma.jellyplay.feature.player.video.chrome.rememberPlayerChromeController
 import com.raulshma.jellyplay.feature.player.video.state.SeekChipCommitClock
 import com.raulshma.jellyplay.feature.player.video.engine.AspectRatio
@@ -236,7 +235,6 @@ fun VideoPlayerScreen(
     var isOverflowMenuOpen by rememberSaveable { mutableStateOf(false) }
     var seekPositionMs by rememberSaveable { mutableLongStateOf(0L) }
     var playerViewRef by remember { mutableStateOf<Any?>(null) }
-    var lastAppliedSubtitleStyle by remember { mutableStateOf<SubtitleStyle?>(null) }
     var videoZoom by rememberSaveable { mutableFloatStateOf(1f) }
 
     val isTv = LocalTvMode.current
@@ -1224,26 +1222,10 @@ fun VideoPlayerScreen(
                 engine = engine,
                 effectiveZoom = effectiveZoom,
                 onSurfaceCreated = { surface ->
-                    lastAppliedSubtitleStyle = uiState.subtitleStyle
                     viewModel.onEvent(VideoPlayerUiEvent.ApplySubtitleStyle)
                     playerViewRef = surface
                 },
-                onSurfaceUpdate = {
-                    val currentStyle = uiState.subtitleStyle
-                    // Only call applySubtitleStyle for visual style
-                    // changes (font/color/margins). Delay changes are
-                    // applied live via the engine config path
-                    // (setSpuDelay), not through the style-reload path.
-                    val lastStyle = lastAppliedSubtitleStyle
-                    if (lastStyle == null || styleChangedExcludingDelay(lastStyle, currentStyle)) {
-                        lastAppliedSubtitleStyle = currentStyle
-                        viewModel.onEvent(VideoPlayerUiEvent.ApplySubtitleStyle)
-                    } else if (lastStyle != currentStyle) {
-                        // Delay-only change: update the snapshot but
-                        // don't trigger the style reload path.
-                        lastAppliedSubtitleStyle = currentStyle
-                    }
-                },
+                onSurfaceUpdate = { },
                 onBoundsChanged = { left, top, right, bottom ->
                     // Stop tracking once in PiP (the system renders the
                     // window then) — the PiP source-rect hint is only

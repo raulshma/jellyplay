@@ -42,15 +42,31 @@ possible.
 
 ## Input primitives
 
-- `input keyevent 127` (pause) / `126` (play) — control-visibility
-  independent; the reliable pause.
+- `input keyevent 127` (pause) — the reliable pause, control-visibility
+  independent. The resume keys (`126` play, `85` play/pause) do nothing
+  while the HUD is hidden and playback is paused: resume via center-tap →
+  HUD play button. A play-button tap without a preceding reveal tap is just
+  a video-area tap.
 - Seek **while paused** via seekbar tap freezes position → exact probe
   points.
 - Dismiss bottom sheets with the **back keyevent**: the dismiss-swipe on a
   sheet handle can escape and exit playback (observed on both engines).
 - Tap only at coordinates measured from a full-res screenshot (scale-aware,
-  annotated when ambiguous). A center-screen tap toggles pause when controls
-  are hidden.
+  annotated when ambiguous). **A center-screen tap toggles CONTROLS
+  visibility, not pause** — it does not pause playback, and a seekbar tap
+  while the HUD is hidden only reveals the HUD. Pause reliably via
+  `input keyevent 127`.
+- **Measure fresh on every sheet open, anchored on the highlighted row.**
+  Bottom-sheet scroll position varies with the current selection (the Font
+  Size picker re-scrolls to the selected sp row), so label coordinates from
+  a previous open are stale; counting bands from the sheet title is an
+  off-by-one trap (the title is a text band too). Find the selected row's
+  check-circle by color and step by the measured row pitch.
+- Batch device-side: `adb shell "input …; sleep 1; screencap -p
+  /sdcard/x.png"` then one `adb exec-out cat /sdcard/x.png` pull — one
+  round-trip instead of one per input.
+- When reading captures, the display renders at ~0.9× native: measure exact
+  tap targets at native resolution (PIL), never from the displayed image.
 - Landscape detail pages have no Play button — start playback from portrait,
   then `settings put system user_rotation 1`. Record the original
   `accelerometer_rotation` / `user_rotation` and restore them at cleanup.
@@ -74,6 +90,12 @@ possible.
   seek to the probe point explicitly.
 - Track selection persists across restarts; per-item track preferences die
   with the media item.
+- mpv: opening the subtitle sheet does **not** pause — playback continues
+  under the sheet; pause explicitly before sheet work that needs a stable
+  frame.
+- The in-player subtitle hub does **not** reset style state on open, and a
+  long-press CC media-control node swallows adb taps — reach the hub via
+  the overflow (⋮) route.
 
 ## Subtitle style state
 
@@ -82,11 +104,23 @@ possible.
   Canonical `SubtitleStyle.DEFAULT` (`core/model PreferenceModelsSubtitle.kt`):
   fontSize 24, backgroundOpacity 0.0, verticalPosition 0.05,
   `applyCustomStyle = true`.
-- Reset route: Settings → Language & Subtitles → Subtitles → **Subtitle
-  style tester** → Apply. The tester commits the whole draft and forces
-  `applyCustomStyle = true` (the canonical default). The in-player Style
-  sheet's Reset is unreliable while its controls render dimmed (ASS
-  sessions).
+- Reset route for whole-style restores: Settings → Language & Subtitles →
+  Subtitles → **Subtitle style tester** → Apply. The tester commits the
+  whole draft and forces `applyCustomStyle = true` (the canonical default).
+  The in-player Style sheet's Reset is unreliable while its controls render
+  dimmed (ASS sessions).
+- The **tester draft is sticky across visits**; **Apply commits the whole
+  draft** (including stale values from an earlier visit), and the tester's
+  **Reset reverts the draft only** — never the persisted style. Backing out
+  with a dirty draft raises a "Discard changes?" dialog.
+- The in-player Style sheet commits synchronously (Override toggle and
+  sliders) — the persisted style changes the moment a control moves, so
+  restore before ending a session.
+- Deterministic route for single values: the settings Font Size picker.
+  Verify persisted values authoritatively via `adb shell run-as
+  com.raulshma.jellyplay.dev cat files/datastore/user_prefs.preferences_pb`
+  (debug builds only; the `subtitle_style` JSON is greppable inside the
+  binary pb).
 
 ## Staging test media (on the connected Jellyfin server)
 
@@ -105,6 +139,9 @@ possible.
 
 - Screenshots go to `/tmp/<pass>/` (ephemeral by convention — pass docs
   carry conclusions, not images; keep `*_small.png` beside full-res).
+  Ephemeral means it: `/tmp` has been wiped mid-pass before — generate
+  evidence as you go and don't assume early-frame PNGs survive to report
+  time.
 - The pass report lands in `docs/e2e/` alongside this file. Deterministic
   probes that graduate into a standing gate live in `tools/e2e/` as
   `<pass-name>-pass.sh` (precedent: `device-settings-smoke-pass.sh`).

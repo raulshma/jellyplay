@@ -280,12 +280,9 @@ class MpvPlayerEngine(
         }
 
         override fun onStyleApplied(style: SubtitleStyle) {
-            // Runtime extras of the explicit style-apply funnel: the
-            // sub-reload + debug render-state log (the shared applier owns
-            // the property writes).
-            mpvView?.mpv?.let { m ->
-                runCatching { m.command(MpvProperties.CMD_SUB_RELOAD) }
-            }
+            // Runtime extra of the style-apply funnel: debug render-state log
+            // (the shared applier owns live property writes, so no sub-reload
+            // is needed and issuing one flushes stacked mid-window ASS cues).
             logSubtitleRenderState("style")
         }
 
@@ -806,6 +803,7 @@ class MpvPlayerEngine(
             mpv.setOptionString(MpvProperties.SUB_VISIBILITY, "yes")
             mpv.safeSetOptionUnlessUserOwned(MpvUserSubtitleKeys.ASS_OVERRIDE_KEY, "scale")
             mpv.setOptionString(MpvProperties.KEEP_OPEN, "yes")
+            mpv.setOptionString(MpvProperties.DEMUXER_MKV_SUBTITLE_PREROLL, "yes")
             // The init-time half of the shared subtitle-style choreography:
             // option-string writes (the handle takes no runtime properties
             // yet), ownership-gated, reference-pinned font size —
@@ -815,13 +813,10 @@ class MpvPlayerEngine(
             // [MpvSurface], not through [binding] (whose getter reads
             // mpvView). The runtime half of the choreography (applySubtitleStyle,
             // configureMpvForRequest) routes through the core instead.
-            MpvSubtitleStyleApplier.apply(
+            core.applySubtitleStyleWithSurface(
                 surface = MpvSurface(mpv),
                 style = currentConfig.subtitleStyle,
                 phase = MpvSubtitleStylePhase.INIT,
-                ownedKeys = core.ownedStyleKeys,
-                fallbackFontFamily = fontProvider.bundledFallbackFamilyName(),
-                subtitleDelayMs = currentConfig.subtitleDelayMs,
             )
             mpv.setOptionString(MpvProperties.PANSCAN, "0.0")
             mpv.setOptionString(MpvProperties.SUB_USE_MARGINS, "no")
@@ -1624,8 +1619,9 @@ class MpvPlayerEngine(
     override fun applySubtitleStyle(style: SubtitleStyle) {
         // mpv applies styles via properties, not via a View. The RUNTIME
         // funnel of the shared choreography ([MpvCore]): the
-        // [MpvSubtitleStyleApplier] writes + this engine's sub-reload /
-        // render-state-log extras via [MpvCore.Hosts.onStyleApplied].
+        // [MpvSubtitleStyleApplier] writes, the re-prime of a native ASS track
+        // a changed `sub-ass-override` flushed, and this engine's
+        // render-state-log extra via [MpvCore.Hosts.onStyleApplied].
         core.applySubtitleStyleRuntime(style)
     }
 
@@ -2030,13 +2026,10 @@ class MpvPlayerEngine(
             // render-state log here — those extras belong to the explicit
             // style-apply funnel). The local-handle surface (not [binding]):
             // this can run before the view is published to mpvView.
-            MpvSubtitleStyleApplier.apply(
+            core.applySubtitleStyleWithSurface(
                 surface = MpvSurface(view.mpv),
                 style = currentConfig.subtitleStyle,
                 phase = MpvSubtitleStylePhase.RUNTIME,
-                ownedKeys = core.ownedStyleKeys,
-                fallbackFontFamily = fontProvider.bundledFallbackFamilyName(),
-                subtitleDelayMs = currentConfig.subtitleDelayMs,
             )
         } catch (e: Exception) {
             Log.w(TAG, "Failed to apply subtitle style inside configureMpvForRequest", e)

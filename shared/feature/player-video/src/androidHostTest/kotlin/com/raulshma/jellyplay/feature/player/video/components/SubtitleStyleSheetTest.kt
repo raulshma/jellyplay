@@ -249,7 +249,6 @@ class SubtitleStyleSheetTest {
             fontSize = 36,
             offsetMs = 5000L,
             edgeType = SubtitleEdgeType.OUTLINE,
-            // The reset chip is only enabled while the style override is on.
             applyCustomStyle = true,
         )
         composeTestRule.setContent {
@@ -262,8 +261,28 @@ class SubtitleStyleSheetTest {
             }
         }
         composeTestRule.onNodeWithText("Reset").performClick()
-        // Reset re-enables applyCustomStyle (the button is only enabled when it is on),
-        // so the emitted style is the full-default with applyCustomStyle = true.
+        assertEquals(SubtitleStyle(applyCustomStyle = true), receivedStyle)
+    }
+
+    @Test
+    fun subtitleStyleSheet_reset_isEnabledWhenOverrideIsOff_andRestoresDefaults() {
+        var receivedStyle: SubtitleStyle? = null
+        val overrideOffModified = SubtitleStyle(
+            applyCustomStyle = false,
+            verticalPosition = 0.25f,
+            offsetMs = -1500L,
+        )
+        composeTestRule.setContent {
+            MaterialTheme {
+                SubtitleStyleSheet(
+                    currentStyle = overrideOffModified,
+                    onStyleChange = { receivedStyle = it },
+                    onDismiss = {},
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Reset").assertIsEnabled()
+        composeTestRule.onNodeWithText("Reset").performClick()
         assertEquals(SubtitleStyle(applyCustomStyle = true), receivedStyle)
     }
 

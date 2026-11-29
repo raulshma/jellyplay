@@ -93,6 +93,13 @@ interface MpvPropertySurface {
  */
 object MpvSubtitleStyleApplier {
 
+    /**
+     * [writeAssOverride] is the one pair a RUNTIME pass may withhold: mpv
+     * flushes every decoded cue when `sub-ass-override` changes value, so the
+     * live style funnel skips it while only lavc-converted tracks are selected
+     * (see [MpvStyleMapping.assOverrideAffects]). INIT never withholds — no
+     * decoder exists to flush.
+     */
     fun apply(
         surface: MpvPropertySurface,
         style: SubtitleStyle,
@@ -100,6 +107,7 @@ object MpvSubtitleStyleApplier {
         ownedKeys: Set<String>,
         fallbackFontFamily: String?,
         subtitleDelayMs: Long,
+        writeAssOverride: Boolean = true,
     ) {
         val values = MpvStyleMapping.computeValues(style)
         if (phase == MpvSubtitleStylePhase.RUNTIME) {
@@ -109,8 +117,10 @@ object MpvSubtitleStyleApplier {
         }
 
         if (style.applyCustomStyle) {
-            MpvUserSubtitleKeys.filterOwned(MpvStyleMapping.customStyleEntries(style), ownedKeys)
-                .forEach { (k, v) -> writeString(surface, phase, ownedKeys, k, v) }
+            MpvUserSubtitleKeys.filterOwned(
+                withoutAssOverride(MpvStyleMapping.customStyleEntries(style), writeAssOverride),
+                ownedKeys,
+            ).forEach { (k, v) -> writeString(surface, phase, ownedKeys, k, v) }
             if (phase == MpvSubtitleStylePhase.RUNTIME) {
                 // Typed numerics for the runtime path. sub-border-* are the
                 // canonical mpv/libass names; sub-outline-* are deprecated
@@ -141,7 +151,8 @@ object MpvSubtitleStyleApplier {
             } else {
                 MpvStyleMapping.defaultEntries()
             }
-            MpvUserSubtitleKeys.filterOwned(resetEntries, ownedKeys).forEach { (k, v) ->
+            MpvUserSubtitleKeys.filterOwned(withoutAssOverride(resetEntries, writeAssOverride), ownedKeys)
+                .forEach { (k, v) ->
                 // sub-ass-justify is flag-typed on mpv; the mapping emits it
                 // as a "no" string pair, applied via the boolean setter at
                 // RUNTIME (init pairs never include it).
@@ -187,6 +198,11 @@ object MpvSubtitleStyleApplier {
             surface.setPropertyDouble("sub-delay", subtitleDelayMs / 1000.0)
         }
     }
+
+    /** Drops the `sub-ass-override` pair when the caller withheld it. */
+    private fun withoutAssOverride(entries: List<Pair<String, String>>, writeAssOverride: Boolean) =
+        if (writeAssOverride) entries
+        else entries.filter { it.first != MpvUserSubtitleKeys.ASS_OVERRIDE_KEY }
 
     /** Ownership-gated string write; INIT options, RUNTIME string properties. */
     private fun writeString(

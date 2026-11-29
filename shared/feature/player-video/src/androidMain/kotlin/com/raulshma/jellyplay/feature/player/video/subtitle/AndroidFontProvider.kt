@@ -65,13 +65,17 @@ class AndroidFontProvider(
      */
     private val bundledFallback: File by lazy { File(fontsDir, "subfont.ttf") }
 
+    @Volatile
+    private var bundledFallbackVerified: Boolean = false
+
     /**
-     * Copies the bundled fallback in when missing. Re-checked on every use —
-     * NOT a one-shot copy — so a mid-process wipe (system clear-storage edge)
-     * self-heals on the next engine start instead of leaving libass with
-     * zero fonts under `sub-font-provider=none`.
+     * Copies the bundled fallback in when missing. Re-checked once per process
+     * until verified present (reset only if a user font install fails to find
+     * the dir), avoiding per-cue `File.exists()`/`length()` StrictMode disk
+     * reads on the main thread inside `publishResolvedCuesToView`.
      */
     private fun ensureBundledFallback() {
+        if (bundledFallbackVerified) return
         val f = bundledFallback
         if (!f.exists() || f.length() == 0L) {
             runCatching {
@@ -79,6 +83,9 @@ class AndroidFontProvider(
                     f.outputStream().use { out -> inp.copyTo(out) }
                 }
             }
+        }
+        if (f.exists() && f.length() > 0L) {
+            bundledFallbackVerified = true
         }
     }
 

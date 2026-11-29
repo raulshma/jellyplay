@@ -204,6 +204,25 @@ class MpvEventFoldTest {
         assertFalse(result.clearLiveCue)
     }
 
+    @Test
+    fun subtitleSwitch_sameTrack_keepsCueHistoryAndLiveCueAndStillRefreshesTracks() {
+        // The runtime style re-prime re-selects the track already selected,
+        // so the observer's report is an echo, not a track change: the lines
+        // still belong to the sync preview and the caption is still the live
+        // line. (The re-fed `sub-text` can equal the value mpv last reported,
+        // so no property event would restore a caption cleared here.)
+        val result = MpvEventFold.fold(
+            latches,
+            MpvPlaybackEvent.TrackSwitch(TrackKind.SUBTITLE, sameTrack = true),
+        )
+        assertFalse(result.clearCueHistory)
+        assertFalse(result.clearLiveCue)
+        assertTrue(result.refreshTracks, "the track-list is still re-enumerated")
+        assertNull(result.liveSubtitleText)
+        assertNull(result.isPlaying)
+        assertNull(result.playbackState)
+    }
+
     // ─── sub-text ─────────────────────────────────────────────────────────────
 
     @Test

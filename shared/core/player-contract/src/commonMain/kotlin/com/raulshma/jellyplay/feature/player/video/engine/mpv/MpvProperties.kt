@@ -68,6 +68,8 @@ public object MpvProperties {
     public const val USER_AGENT: String = "user-agent"
     public const val DEMUXER_READAHEAD_SECS: String = "demuxer-readahead-secs"
     public const val DEMUXER_MAX_BYTES: String = "demuxer-max-bytes"
+    /** Prerolls MKV subtitle packets across seeks so active ASS/SRT cues render immediately after a seek. */
+    public const val DEMUXER_MKV_SUBTITLE_PREROLL: String = "demuxer-mkv-subtitle-preroll"
 
     // ── Init-only options (the platform shells' pre-init setup) ─────────────
     public const val CONFIG: String = "config"
