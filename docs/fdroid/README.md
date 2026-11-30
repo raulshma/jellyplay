@@ -135,8 +135,14 @@ The versioning scheme: committed `version.properties`
 ## 4. Known open verification items
 
 - **AAR jniLibs ABI inventory** — RESOLVED (published AARs inspected on
-  Maven Central, 2026-11-10): `io.github.abdallahmehiz:mpv-android-lib:0.1.12`,
-  `org.videolan.android:libvlc-all:3.7.7`,
+  Maven Central, 2026-11-10; re-inspected 2026-11-30 after the 0.11.16
+  dependency bump): `io.github.abdallahmehiz:mpv-android-lib:0.2.2` is a
+  KMP publication — its root module carries no AAR and the Android target
+  resolves as `io.github.abdallahmehiz:mpv-android-lib-android:0.2.2`
+  (10 native libs per ABI: libmpv, libplayer, libc++_shared and the
+  libav*/libsw* set; `libxml2.so` is gone since 0.1.12),
+  `org.videolan.android:libvlc-all:3.7.8` (libc++_shared, libvlc,
+  libvlcjni),
   `org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1` and
   `io.github.peerless2012:ass-kt:0.5.1` all package `arm64-v8a` + `x86_64`
   (plus armeabi-v7a/x86, unused under our abiFilter); `ass-media:0.5.1` is
