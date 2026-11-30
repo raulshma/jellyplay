@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video
 
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
+import com.raulshma.jellyplay.core.data.playback.VideoPerformanceResolver
 import com.raulshma.jellyplay.core.data.repository.OfflinePlaybackFacade
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.data.syncplay.SyncPlayManager
@@ -8,12 +9,16 @@ import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
 import com.raulshma.jellyplay.core.datastore.videoplayer.VideoPlayerAggregateStore
 import com.raulshma.jellyplay.core.datastore.videoplayer.VideoPlayerAggregate
 import com.raulshma.jellyplay.core.datastore.videoplayer.VideoPlayerSlice
+import com.raulshma.jellyplay.core.model.DevicePerformanceTier
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSegment
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlayMethod
 import com.raulshma.jellyplay.core.model.PlayerType
+import com.raulshma.jellyplay.core.model.ResolvedPerformanceProfile
+import com.raulshma.jellyplay.core.model.VideoPerformanceMatrix
+import com.raulshma.jellyplay.core.model.VideoPerformanceProfile
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import io.mockk.coEvery
@@ -185,8 +191,9 @@ class SessionLoadPipelineTest {
         coEvery { libraryApiClient.getIntros(any()) } returns Result.success(intros)
 
         val aggregateStore = mockk<VideoPlayerAggregateStore>(relaxed = true)
-        every { aggregateStore.aggregate } returns MutableStateFlow(aggregate)
-        every { aggregateStore.aggregateRaw } returns flowOf(aggregate)
+        val aggregateState = MutableStateFlow(aggregate)
+        every { aggregateStore.aggregate } returns aggregateState
+        every { aggregateStore.aggregateRaw } returns aggregateState
 
         val networkOfflineStore = mockk<NetworkOfflineStore>(relaxed = true)
         every { networkOfflineStore.networkOffline } returns MutableStateFlow(
@@ -224,7 +231,7 @@ class SessionLoadPipelineTest {
             outputs = outputs ?: RecordingOutputs(stages),
             hooks = hooks,
         )
-        return Fixture(pipeline, offlinePlaybackFacade, playbackRepository, sessionManager)
+        return Fixture(pipeline, offlinePlaybackFacade, playbackRepository, sessionManager, aggregateState)
     }
 
     /** The pipeline plus the mocks the member-behavior pins arrange per test. */
@@ -233,6 +240,7 @@ class SessionLoadPipelineTest {
         val offlinePlaybackFacade: OfflinePlaybackFacade,
         val playbackRepository: PlaybackRepository,
         val sessionManager: PlayerSessionManager,
+        val aggregateState: MutableStateFlow<VideoPlayerAggregate>,
     ) {
         operator fun component1() = pipeline
         operator fun component2() = offlinePlaybackFacade
@@ -756,5 +764,56 @@ class SessionLoadPipelineTest {
             ),
             seeded.uiPrefs.performanceTuning,
         )
+    }
+
+    @Test
+    fun prefsSeed_usesDiagnosticsFlippedFromFalseToTrueDuringResolve() = runTest {
+        assertFreshDiagnosticsSeed(initial = false, latest = true)
+    }
+
+    @Test
+    fun prefsSeed_usesDiagnosticsFlippedFromTrueToFalseDuringResolve() = runTest {
+        assertFreshDiagnosticsSeed(initial = true, latest = false)
+    }
+
+    private suspend fun TestScope.assertFreshDiagnosticsSeed(initial: Boolean, latest: Boolean) {
+        val localStages = mutableListOf<String>()
+        val outputs = RecordingOutputs(localStages)
+        val resolveGate = CompletableDeferred<Unit>()
+        val profile = ResolvedPerformanceProfile(
+            requested = VideoPerformanceProfile.HIGH,
+            tier = DevicePerformanceTier.HIGH,
+            tuning = VideoPerformanceMatrix.forTier(DevicePerformanceTier.HIGH),
+            detection = null,
+        )
+        val resolver = mockk<VideoPerformanceResolver> {
+            every { resolved } returns MutableStateFlow(profile)
+            coEvery { resolve(any()) } coAnswers {
+                resolveGate.await()
+                profile
+            }
+        }
+        val initialAggregate = VideoPlayerAggregate(
+            videoPlayer = VideoPlayerSlice(videoPlaybackDiagnostics = initial),
+        )
+        val fixture = pipeline(
+            stages = localStages,
+            hooks = recordingHooks(localStages),
+            aggregate = initialAggregate,
+            performanceResolver = resolver,
+            outputs = outputs,
+        )
+
+        val load = fixture.start(this, request())
+        runCurrent()
+        fixture.aggregateState.value = initialAggregate.copy(
+            videoPlayer = initialAggregate.videoPlayer.copy(videoPlaybackDiagnostics = latest),
+        )
+        resolveGate.complete(Unit)
+        load.join()
+        runCurrent()
+
+        val seeded = outputs.lastProjected!!.invoke(VideoPlayerUiState())
+        assertEquals(latest, seeded.uiPrefs.playbackDiagnostics)
     }
 }

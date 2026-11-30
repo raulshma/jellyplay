@@ -83,7 +83,7 @@ possible.
 
 ## Session quirks
 
-- mpv sessions start **paused at 0** — send play after engine init.
+- mpv sessions auto-start when playback is admitted; do not send a synthetic Play after engine init. Explicit Pause remains paused.
 - EOF auto-exits the player cleanly; a 300s item gives 5 minutes of wall
   clock — budget captures inside it.
 - Restarting playback resumes at the leftover position (session restore):

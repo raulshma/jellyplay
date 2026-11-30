@@ -427,7 +427,7 @@ internal fun PlayerInitializingOverlay(
         loadPhase = loadPhase,
         title = uiState.title,
         subtitle = uiState.subtitle,
-        showTelemetry = uiState.uiPrefs.playbackDiagnostics,
+        visible = uiState.uiPrefs.playbackDiagnostics,
         onCancel = onCancel,
     )
 }

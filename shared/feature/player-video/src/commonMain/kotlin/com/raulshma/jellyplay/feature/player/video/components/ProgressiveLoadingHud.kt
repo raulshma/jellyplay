@@ -70,10 +70,12 @@ fun ProgressiveLoadingHud(
     loadPhase: LoadPhase,
     title: String,
     subtitle: String? = null,
-    showTelemetry: Boolean = true,
+    visible: Boolean = true,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (!visible) return
+
     val isTv = LocalTvMode.current
     val cancelFocusRequester = remember { FocusRequester() }
     val cancelTvFocusState = rememberTvFocusState()
@@ -151,7 +153,7 @@ fun ProgressiveLoadingHud(
                 textAlign = TextAlign.Center,
             )
 
-            if (showTelemetry && loadPhase is LoadPhase.Loading.PrimingBuffer) {
+            if (loadPhase is LoadPhase.Loading.PrimingBuffer) {
                 Spacer(Modifier.height(8.dp))
                 val bufferedSec = (loadPhase.bufferedDurationMs / 100.0).roundToInt() / 10.0
                 val targetSec = (loadPhase.targetBufferDurationMs / 100.0).roundToInt() / 10.0
@@ -185,7 +187,7 @@ fun ProgressiveLoadingHud(
             }
 
             // Slow-load warnings
-            if (showTelemetry && loadPhase is LoadPhase.Loading && loadPhase.stageElapsedMs > 3000L) {
+            if (loadPhase is LoadPhase.Loading && loadPhase.stageElapsedMs > 3000L) {
                 val slowNotice = when (loadPhase) {
                     is LoadPhase.Loading.ResolvingStream ->
                         stringResource(Res.string.player_video_load_warning_transcoding)

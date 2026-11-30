@@ -249,19 +249,21 @@ internal class SessionLoadPipeline(
     private suspend fun runStages(scope: CoroutineScope, request: LoadRequest) {
         hooks.reconcileSyncPlayQueue(request.itemId, request.mediaSourceId, request.startPositionTicks)
 
-        val agg = aggregateStore.aggregate.value
+        var agg = aggregateStore.aggregateRaw.first()
 
         // Prefs → uiState seed. The field-by-field mapping (which pref feeds
         // which leaf) lives in [PlayerPrefsSeed]; this spine only owns WHEN the
         // seed runs — before session-pref application, remembered-muted restore
         // and the cinema gate. The performance profile resolves here (§5.8),
-        // with the same bounded wait the manager's §5.7 resolve uses and from
-        // the same aggregate snapshot the seed reads: on a timeout the
-        // resolver's warmed value (the AUTO/MEDIUM seed) seeds the leaves —
-        // the load proceeds, never wedged on a pathological probe.
+        // with the same bounded wait the manager's §5.7 resolve uses: on a
+        // timeout the resolver's warmed value (the AUTO/MEDIUM seed) seeds the
+        // leaves — the load proceeds, never wedged on a pathological probe.
         val performance = withTimeoutOrNull(PERFORMANCE_SEED_RESOLVE_TIMEOUT_MS) {
             videoPerformanceResolver.resolve(agg.playback.videoPerformanceProfile)
         } ?: videoPerformanceResolver.resolved.value
+        // Resolution may suspend while settings change. Re-snapshot before the
+        // non-suspending seed so its unguarded writes cannot restore stale prefs.
+        agg = aggregateStore.aggregateRaw.first()
         outputs.onPrefsProjected(
             PlayerPrefsSeed.seededProjection(
                 agg = agg,
@@ -332,14 +334,11 @@ internal class SessionLoadPipeline(
         val source = sessionState.currentMediaSource
         val detail = sessionState.mediaDetail
 
-        // Re-snapshot the aggregate now that loadMedia has returned. loadMedia
-        // awaits aggregateRaw.first() internally, so by here the DataStore has
-        // emitted the hydrated preferences — but the `agg` captured above may
-        // still be the cold-start empty default. Per-item maps read from the
-        // stale `agg` (subtitle delay, video effects) resolve to 0/empty and
-        // then clobber the real values the engine already booted with. Use a
-        // fresh hydrated snapshot for per-item lookups; global UI seeding above
-        // is reconciled by downstream collectors, so it keeps `agg`.
+        // Re-snapshot after loadMedia: preferences may have changed while the
+        // earlier stages suspended. Per-item maps must use the latest hydrated
+        // values so subtitle delay and video effects cannot clobber what the
+        // engine booted with. Global UI seeding above keeps its earlier `agg`;
+        // downstream collectors reconcile later changes.
         val hydratedAgg = aggregateStore.aggregateRaw.first()
 
         hooks.onItemHydrated(request.itemId, hydratedAgg)

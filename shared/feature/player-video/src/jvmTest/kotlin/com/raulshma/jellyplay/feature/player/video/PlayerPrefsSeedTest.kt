@@ -69,6 +69,7 @@ class PlayerPrefsSeedTest {
             trickplayEnabled = true,
             trickplayOnSeekGesture = true,
             showPlaybackMetadata = true,
+            playbackDiagnostics = true,
             showClock = false,
             showTimeRemaining = false,
             keepScreenOnDuringVideo = true,
@@ -165,6 +166,7 @@ class PlayerPrefsSeedTest {
             trickplayEnabled = false,
             trickplayOnSeekGesture = false,
             videoShowPlaybackMetadata = false,
+            videoPlaybackDiagnostics = false,
             showClockInPlayer = true,
             showTimeRemaining = true,
             videoGestureMode = GestureMode.NONE,
@@ -236,6 +238,7 @@ class PlayerPrefsSeedTest {
         assertFalse(seeded.uiPrefs.trickplayEnabled)
         assertFalse(seeded.uiPrefs.trickplayOnSeekGesture)
         assertFalse(seeded.uiPrefs.showPlaybackMetadata)
+        assertFalse(seeded.uiPrefs.playbackDiagnostics)
         assertTrue(seeded.uiPrefs.showClock)
         assertTrue(seeded.uiPrefs.showTimeRemaining)
         assertFalse(seeded.uiPrefs.keepScreenOnDuringVideo)
