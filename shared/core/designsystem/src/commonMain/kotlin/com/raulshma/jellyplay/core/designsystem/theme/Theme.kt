@@ -25,7 +25,7 @@ enum class AccentColorSwatch(
     val darkColor: Long
 ) {
     DYNAMIC("Dynamic", 0L, 0L),
-    BRAND("Brand (Default)", 0xFF904B3E, 0xFFFFB4A6),
+    BRAND("Brand (Default)", 0xFF43A4F2, 0xFF02E1FD),
     SAPPHIRE("Sapphire Blue", 0xFF1976D2, 0xFF90CAF9),
     EMERALD("Emerald Green", 0xFF388E3C, 0xFFA5D6A7),
     AMETHYST("Amethyst Purple", 0xFF7B1FA2, 0xFFE040FB),

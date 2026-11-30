@@ -233,70 +233,70 @@
   // ─────────────────────────────────────────────────────────────
 
   const BRAND_LIGHT = {
-    primary: 0x904b3e, onPrimary: 0xffffff, primaryContainer: 0xffdad3, onPrimaryContainer: 0x733429,
-    secondary: 0x775650, onSecondary: 0xffffff, secondaryContainer: 0xffdad3, onSecondaryContainer: 0x5d3f3a,
-    tertiary: 0x6f5c2e, onTertiary: 0xffffff, tertiaryContainer: 0xfae0a6, onTertiaryContainer: 0x554519,
+    primary: 0x0c5997, onPrimary: 0xffffff, primaryContainer: 0xc1dbf0, onPrimaryContainer: 0x0b1b28,
+    secondary: 0x5c1b88, onSecondary: 0xffffff, secondaryContainer: 0xdcc6eb, onSecondaryContainer: 0x1c0f24,
+    tertiary: 0x0b7e8d, onTertiary: 0xffffff, tertiaryContainer: 0xc1ebf0, onTertiaryContainer: 0x0b2428,
     error: 0xba1a1a, onError: 0xffffff, errorContainer: 0xffdad6, onErrorContainer: 0x93000a,
-    background: 0xfff8f6, onBackground: 0x231918, surface: 0xfff8f6, onSurface: 0x231918,
-    surfaceVariant: 0xf5ddd9, onSurfaceVariant: 0x534340,
-    outline: 0x857370, outlineVariant: 0xd8c2be,
-    surfaceContainerLowest: 0xffffff, surfaceContainerLow: 0xfff0ee, surfaceContainer: 0xfceae6,
-    surfaceContainerHigh: 0xf7e4e1, surfaceContainerHighest: 0xf1dfdb,
+    background: 0xf7f9ff, onBackground: 0x1b1c29, surface: 0xf7f9ff, onSurface: 0x1b1c29,
+    surfaceVariant: 0xe4e5f2, onSurfaceVariant: 0x444561,
+    outline: 0x747592, outlineVariant: 0xc9cadf,
+    surfaceContainerLowest: 0xffffff, surfaceContainerLow: 0xf2f5ff, surfaceContainer: 0xecf0fc,
+    surfaceContainerHigh: 0xe6eaf8, surfaceContainerHighest: 0xe0e5f4,
   };
 
   const BRAND_DARK = {
-    primary: 0xffb4a6, onPrimary: 0x561e15, primaryContainer: 0x733429, onPrimaryContainer: 0xffdad3,
-    secondary: 0xe7bdb5, onSecondary: 0x442a24, secondaryContainer: 0x5d3f3a, onSecondaryContainer: 0xffdad3,
-    tertiary: 0xddc48c, onTertiary: 0x3d2e04, tertiaryContainer: 0x554519, onTertiaryContainer: 0xfae0a6,
+    primary: 0x43a4f2, onPrimary: 0x06243b, primaryContainer: 0x0d426d, onPrimaryContainer: 0xc1dbf0,
+    secondary: 0xc08ce3, onSecondary: 0x301442, secondaryContainer: 0x451862, onSecondaryContainer: 0xdcc6eb,
+    tertiary: 0x02e1fd, onTertiary: 0x00242b, tertiaryContainer: 0x0d626d, onTertiaryContainer: 0xc1ebf0,
     error: 0xffb4ab, onError: 0x690005, errorContainer: 0x93000a, onErrorContainer: 0xffdad6,
-    background: 0x1a1110, onBackground: 0xf1dfdb, surface: 0x1a1110, onSurface: 0xf1dfdb,
-    surfaceVariant: 0x534340, onSurfaceVariant: 0xd8c2be,
-    outline: 0xa08c89, outlineVariant: 0x534340,
-    surfaceContainerLowest: 0x140c0b, surfaceContainerLow: 0x231918, surfaceContainer: 0x271d1c,
-    surfaceContainerHigh: 0x322826, surfaceContainerHighest: 0x3d3230,
+    background: 0x13131a, onBackground: 0xe6e8f5, surface: 0x13131a, onSurface: 0xe6e8f5,
+    surfaceVariant: 0x2a2b3b, onSurfaceVariant: 0xc2c4d8,
+    outline: 0x8c8fa6, outlineVariant: 0x424456,
+    surfaceContainerLowest: 0x0e0e14, surfaceContainerLow: 0x1c1c26, surfaceContainer: 0x22222e,
+    surfaceContainerHigh: 0x2c2c3a, surfaceContainerHighest: 0x363646,
   };
 
   const BRAND_MEDIUM_LIGHT = Object.assign({}, BRAND_LIGHT, {
-    primary: 0x5e241a, primaryContainer: 0xa1594b, onPrimaryContainer: 0xffffff,
-    secondary: 0x4b2f2a, secondaryContainer: 0x87655e, onSecondaryContainer: 0xffffff,
-    tertiary: 0x433409, tertiaryContainer: 0x7e6b3b, onTertiaryContainer: 0xffffff,
+    primary: 0x0d426d, primaryContainer: 0x0c6fc0, onPrimaryContainer: 0xffffff,
+    secondary: 0x451862, secondaryContainer: 0x7420ac, onSecondaryContainer: 0xffffff,
+    tertiary: 0x0d626d, tertiaryContainer: 0x0b7786, onTertiaryContainer: 0xffffff,
     error: 0x740006, errorContainer: 0xcf2c27, onErrorContainer: 0xffffff,
-    onSurface: 0x180f0d, onBackground: 0x180f0d, onSurfaceVariant: 0x413330,
-    outline: 0x5f4f4c, outlineVariant: 0x7b6966,
-    surfaceContainer: 0xf7e4e1, surfaceContainerHigh: 0xebd9d6, surfaceContainerHighest: 0xdfcecb,
+    onSurface: 0x12131e, onBackground: 0x12131e, onSurfaceVariant: 0x33344e,
+    outline: 0x5f6080, outlineVariant: 0x9a9bb8,
+    surfaceContainer: 0xeaeefb, surfaceContainerHigh: 0xdfe5f6, surfaceContainerHighest: 0xd4dbf1,
   });
 
   const BRAND_MEDIUM_DARK = Object.assign({}, BRAND_DARK, {
-    primary: 0xffd2ca, onPrimary: 0x48140b, primaryContainer: 0xcc7b6c, onPrimaryContainer: 0x000000,
-    secondary: 0xfed2ca, onSecondary: 0x381f1a, secondaryContainer: 0xae8881, onSecondaryContainer: 0x000000,
-    tertiary: 0xf3daa0, onTertiary: 0x312400, tertiaryContainer: 0xa48e5b, onTertiaryContainer: 0x000000,
+    primary: 0xc1dbf0, onPrimary: 0x0b1b28, primaryContainer: 0x0f88eb, onPrimaryContainer: 0x000000,
+    secondary: 0xdcc6eb, onSecondary: 0x1c0f24, secondaryContainer: 0x8e27d3, onSecondaryContainer: 0x000000,
+    tertiary: 0xc1ebf0, onTertiary: 0x0b2428, tertiaryContainer: 0x0fd1eb, onTertiaryContainer: 0x000000,
     error: 0xffd2cc, onError: 0x540003, errorContainer: 0xff5449, onErrorContainer: 0x000000,
-    onSurface: 0xffffff, onBackground: 0xffffff, onSurfaceVariant: 0xeed7d3,
-    outline: 0xc2ada9, outlineVariant: 0xa08c88,
-    surfaceContainerLowest: 0x0d0605, surfaceContainerLow: 0x251b1a, surfaceContainer: 0x302624,
-    surfaceContainerHigh: 0x3b302e, surfaceContainerHighest: 0x463b39,
+    onSurface: 0xffffff, onBackground: 0xffffff, onSurfaceVariant: 0xd8daea,
+    outline: 0xb8bacf, outlineVariant: 0x9496b0,
+    surfaceContainerLowest: 0x07070b, surfaceContainerLow: 0x1c1c27, surfaceContainer: 0x262632,
+    surfaceContainerHigh: 0x30303f, surfaceContainerHighest: 0x3a3a4c,
   });
 
   const BRAND_HIGH_LIGHT = Object.assign({}, BRAND_LIGHT, {
-    primary: 0x511a11, primaryContainer: 0x76362b, onPrimaryContainer: 0xffffff,
-    secondary: 0x3f2520, secondaryContainer: 0x60423c, onSecondaryContainer: 0xffffff,
-    tertiary: 0x382a02, tertiaryContainer: 0x58471b, onTertiaryContainer: 0xffffff,
+    primary: 0x0e2e49, primaryContainer: 0x0c5997, onPrimaryContainer: 0xffffff,
+    secondary: 0x301442, secondaryContainer: 0x5c1b88, onSecondaryContainer: 0xffffff,
+    tertiary: 0x0e4249, tertiaryContainer: 0x0b7786, onTertiaryContainer: 0xffffff,
     error: 0x600004, errorContainer: 0x98000a, onErrorContainer: 0xffffff,
     onSurface: 0x000000, onBackground: 0x000000, onSurfaceVariant: 0x000000,
-    outline: 0x372926, outlineVariant: 0x554643,
-    surfaceContainerLow: 0xffede9, surfaceContainer: 0xf1dfdb,
-    surfaceContainerHigh: 0xe2d1cd, surfaceContainerHighest: 0xd4c3c0,
+    outline: 0x2e2f45, outlineVariant: 0x4c4d68,
+    surfaceContainerLow: 0xeef2fc, surfaceContainer: 0xe4e9f8,
+    surfaceContainerHigh: 0xd9dff2, surfaceContainerHighest: 0xcfd6ec,
   });
 
   const BRAND_HIGH_DARK = Object.assign({}, BRAND_DARK, {
-    primary: 0xffece8, onPrimary: 0x000000, primaryContainer: 0xffae9f, onPrimaryContainer: 0x210100,
-    secondary: 0xffece8, onSecondary: 0x000000, secondaryContainer: 0xe3b9b1, onSecondaryContainer: 0x190604,
-    tertiary: 0xffeecd, onTertiary: 0x000000, tertiaryContainer: 0xd8c089, onTertiaryContainer: 0x110a00,
+    primary: 0xe1ecf4, onPrimary: 0x000000, primaryContainer: 0x80bdef, onPrimaryContainer: 0x0b1b28,
+    secondary: 0xece3f2, onSecondary: 0x000000, secondaryContainer: 0xc08ce3, onSecondaryContainer: 0x1c0f24,
+    tertiary: 0xe1f2f4, onTertiary: 0x000000, tertiaryContainer: 0x80e2ef, onTertiaryContainer: 0x0b2428,
     error: 0xffece9, onError: 0x000000, errorContainer: 0xffaea4, onErrorContainer: 0x220001,
     onSurface: 0xffffff, onBackground: 0xffffff, onSurfaceVariant: 0xffffff,
-    outline: 0xffece8, outlineVariant: 0xd4beba,
-    surfaceContainerLowest: 0x000000, surfaceContainerLow: 0x271d1c, surfaceContainer: 0x392e2c,
-    surfaceContainerHigh: 0x443937, surfaceContainerHighest: 0x504442,
+    outline: 0xe1ecf4, outlineVariant: 0xbfc2d6,
+    surfaceContainerLowest: 0x000000, surfaceContainerLow: 0x22222e, surfaceContainer: 0x30303f,
+    surfaceContainerHigh: 0x3a3a4c, surfaceContainerHighest: 0x444454,
   });
 
   // ─────────────────────────────────────────────────────────────
@@ -426,7 +426,7 @@
       shapes: { xs: 12, sm: 14, md: 20, lg: 28, xl: 36 },
       border: { width: 1, formula: 'outline30' },
       accents: [
-        { id: 'brand', label: 'Brand (Default)', light: 0x904b3e, dark: 0xffb4a6 },
+        { id: 'brand', label: 'Brand (Default)', light: 0x43a4f2, dark: 0x02e1fd },
         { id: 'sapphire', label: 'Sapphire Blue', light: 0x1976d2, dark: 0x90caf9 },
         { id: 'emerald', label: 'Emerald Green', light: 0x388e3c, dark: 0xa5d6a7 },
         { id: 'amethyst', label: 'Amethyst Purple', light: 0x7b1fa2, dark: 0xe040fb },
@@ -684,7 +684,7 @@
     style.setProperty('--md-sys-color-surface-tint', hex(scheme.primary));
     style.setProperty('--md-sys-color-inverse-surface', hex(dark ? 0xe6e0e9 : 0x313033));
     style.setProperty('--md-sys-color-inverse-on-surface', hex(dark ? 0x313033 : 0xf4eff4));
-    style.setProperty('--md-sys-color-inverse-primary', hex(dark ? 0x6750a4 : 0xd0bcff));
+    style.setProperty('--md-sys-color-inverse-primary', hex(dark ? 0x0c5997 : 0x43a4f2));
 
     // Per-variant chrome
     root.setAttribute('data-variant', state.variant);

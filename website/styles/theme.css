@@ -7,47 +7,47 @@
 
 :root {
   /* ── Material 3 color roles (Standard dark defaults; JS overrides) ── */
-  --md-sys-color-primary: #FFB4A6;
-  --md-sys-color-on-primary: #561E15;
-  --md-sys-color-primary-container: #733429;
-  --md-sys-color-on-primary-container: #FFDAD3;
+  --md-sys-color-primary: #43A4F2;
+  --md-sys-color-on-primary: #06243B;
+  --md-sys-color-primary-container: #0D426D;
+  --md-sys-color-on-primary-container: #C1DBF0;
 
-  --md-sys-color-secondary: #E7BDB5;
-  --md-sys-color-on-secondary: #442A24;
-  --md-sys-color-secondary-container: #5D3F3A;
-  --md-sys-color-on-secondary-container: #FFDAD3;
+  --md-sys-color-secondary: #C08CE3;
+  --md-sys-color-on-secondary: #301442;
+  --md-sys-color-secondary-container: #451862;
+  --md-sys-color-on-secondary-container: #DCC6EB;
 
-  --md-sys-color-tertiary: #DDC48C;
-  --md-sys-color-on-tertiary: #3D2E04;
-  --md-sys-color-tertiary-container: #554519;
-  --md-sys-color-on-tertiary-container: #FAE0A6;
+  --md-sys-color-tertiary: #02E1FD;
+  --md-sys-color-on-tertiary: #00242B;
+  --md-sys-color-tertiary-container: #0D626D;
+  --md-sys-color-on-tertiary-container: #C1EBF0;
 
   --md-sys-color-error: #FFB4AB;
   --md-sys-color-on-error: #690005;
   --md-sys-color-error-container: #93000A;
   --md-sys-color-on-error-container: #FFDAD6;
 
-  --md-sys-color-background: #1A1110;
-  --md-sys-color-on-background: #F1DFDB;
-  --md-sys-color-surface: #1A1110;
-  --md-sys-color-on-surface: #F1DFDB;
-  --md-sys-color-surface-variant: #534340;
-  --md-sys-color-on-surface-variant: #D8C2BE;
+  --md-sys-color-background: #13131A;
+  --md-sys-color-on-background: #E6E8F5;
+  --md-sys-color-surface: #13131A;
+  --md-sys-color-on-surface: #E6E8F5;
+  --md-sys-color-surface-variant: #2A2B3B;
+  --md-sys-color-on-surface-variant: #C2C4D8;
 
-  --md-sys-color-surface-dim: #140C0B;
-  --md-sys-color-surface-bright: #3D3230;
-  --md-sys-color-surface-container-lowest: #140C0B;
-  --md-sys-color-surface-container-low: #231918;
-  --md-sys-color-surface-container: #271D1C;
-  --md-sys-color-surface-container-high: #322826;
-  --md-sys-color-surface-container-highest: #3D3230;
+  --md-sys-color-surface-dim: #0E0E14;
+  --md-sys-color-surface-bright: #363646;
+  --md-sys-color-surface-container-lowest: #0E0E14;
+  --md-sys-color-surface-container-low: #1C1C26;
+  --md-sys-color-surface-container: #22222E;
+  --md-sys-color-surface-container-high: #2C2C3A;
+  --md-sys-color-surface-container-highest: #363646;
 
-  --md-sys-color-outline: #A08C89;
-  --md-sys-color-outline-variant: #534340;
-  --md-sys-color-inverse-surface: #E6E0E9;
-  --md-sys-color-inverse-on-surface: #313033;
-  --md-sys-color-inverse-primary: #D0BCFF;
-  --md-sys-color-surface-tint: #FFB4A6;
+  --md-sys-color-outline: #8C8FA6;
+  --md-sys-color-outline-variant: #424456;
+  --md-sys-color-inverse-surface: #E6E8F5;
+  --md-sys-color-inverse-on-surface: #202030;
+  --md-sys-color-inverse-primary: #0C5997;
+  --md-sys-color-surface-tint: #43A4F2;
 
   /* ── Typography (Type.kt families; JS swaps per variant) ── */
   --font-display: 'Space Grotesk', sans-serif;
@@ -62,7 +62,7 @@
 
   /* Card chrome (ThemeVariant.cardBorder; JS overrides) */
   --card-border-width: 1px;
-  --card-border-color: rgba(160, 140, 137, 0.3);
+  --card-border-color: rgba(140, 143, 166, 0.3);
 
   /* ── Type scale (JellyPlayTypography) ── */
   --type-display-lg: 700 60px/64px var(--font-display);
