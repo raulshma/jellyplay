@@ -112,7 +112,8 @@ import com.raulshma.jellyplay.feature.home.generated.resources.home_play
 import com.raulshma.jellyplay.feature.home.generated.resources.home_details
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 
-// Hero ambient-animation durations (ms). Named so the tuning is discoverable.
+// Hero animation durations (ms). Named so the tuning is discoverable.
+private const val HERO_MEDIA_TRANSITION_DURATION_MS = 4_000
 private const val HERO_BREATH_DURATION_MS = 12_000
 private const val HERO_PLAY_PULSE_DURATION_MS = 1_800
 private const val HERO_RATING_PULSE_DURATION_MS = 2_000
@@ -272,7 +273,13 @@ fun AnimatedHeroHeader(
     }
     val onChromeRevealRequest = remember { { slideshowRevealed = true } }
 
-    val slowEffects = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    val reducedMotion = LocalReducedMotion.current
+    val mediaTransitionSpec = remember(reducedMotion) {
+        tween<Float>(
+            durationMillis = if (reducedMotion) 0 else HERO_MEDIA_TRANSITION_DURATION_MS,
+            easing = FancyTransitionEasing,
+        )
+    }
     // Symmetric crossfade: the outgoing slide fades out over the SAME slow
     // spec the incoming one fades in with, so both stay partially visible for
     // the whole transition (the outgoing used to finish 150ms before the
@@ -283,15 +290,15 @@ fun AnimatedHeroHeader(
         targetState = featuredItem,
         transitionSpec = {
             fadeIn(
-                animationSpec = slowEffects,
+                animationSpec = mediaTransitionSpec,
             ) + scaleIn(
                 initialScale = 1.02f,
-                animationSpec = slowEffects,
+                animationSpec = mediaTransitionSpec,
             ) togetherWith fadeOut(
-                animationSpec = slowEffects,
+                animationSpec = mediaTransitionSpec,
             ) + scaleOut(
                 targetScale = 0.985f,
-                animationSpec = slowEffects,
+                animationSpec = mediaTransitionSpec,
             )
         },
         label = "heroRotation",
@@ -1134,6 +1141,13 @@ internal fun HeroSliderHeader(
     // The scroll-coupled gates + parallax, identical to the carousel hero's.
     val signals = rememberHeroRenderSignals(listState)
     var heroVideoPausedForSession by rememberSaveable { mutableStateOf(false) }
+    val reducedMotion = LocalReducedMotion.current
+    val mediaTransitionSpec = remember(reducedMotion) {
+        tween<Float>(
+            durationMillis = if (reducedMotion) 0 else HERO_MEDIA_TRANSITION_DURATION_MS,
+            easing = FancyTransitionEasing,
+        )
+    }
 
     val pagerState = rememberPagerState(
         initialPage = controller.currentFeaturedIndex.coerceAtLeast(0),
@@ -1151,7 +1165,7 @@ internal fun HeroSliderHeader(
     LaunchedEffect(controller, pagerState) {
         snapshotFlow { controller.currentFeaturedIndex }.collect { index ->
             if (index in candidates.indices && index != pagerState.settledPage) {
-                pagerState.animateScrollToPage(index)
+                pagerState.animateScrollToPage(index, animationSpec = mediaTransitionSpec)
             }
         }
     }
@@ -1161,7 +1175,7 @@ internal fun HeroSliderHeader(
         if (candidates.isNotEmpty()) {
             val target = (pagerState.currentPage + delta).coerceIn(0, candidates.lastIndex)
             if (target != pagerState.currentPage) {
-                scope.launch { pagerState.animateScrollToPage(target) }
+                scope.launch { pagerState.animateScrollToPage(target, animationSpec = mediaTransitionSpec) }
             }
         }
     }
