@@ -3,7 +3,6 @@ package com.raulshma.jellyplay.core.data.download
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -19,7 +18,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -27,8 +25,8 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 /**
- * Pins the [ArrAutoArmSync] stage: the gate ladder (pref → experimental flag
- * → Sonarr servers), the add-only arming join (monitored Sonarr series ×
+ * Pins the [ArrAutoArmSync] stage: the gate ladder (pref → Sonarr servers,
+ * ADR-0019), the add-only arming join (monitored Sonarr series ×
  * Jellyfin library presence × no existing policy row), the title precedence,
  * and the fail-closed contract (every failure — server resolution, a Sonarr
  * series list, a Jellyfin enumeration page — skips the stage; the calling
@@ -40,7 +38,6 @@ import kotlin.test.assertFailsWith
  */
 class ArrAutoArmSyncTest {
 
-    private val featureGate: ExperimentalFeatureGate = mockk()
     private val arrRepository: ArrRepository = mockk()
     private val sonarrApiClient: SonarrApiClient = mockk()
     private val policyStore: SeriesDownloadPolicyStore = mockk()
@@ -57,7 +54,6 @@ class ArrAutoArmSyncTest {
 
     @BeforeTest
     fun setup() {
-        every { featureGate.directArrEnabled } returns MutableStateFlow(true)
         coEvery { arrRepository.resolveServers() } returns
             Result.success(ArrServiceSummary(sonarrServers = listOf(sonarr)))
         coEvery { policyStore.seriesPolicies(any()) } returns emptyMap()
@@ -90,7 +86,6 @@ class ArrAutoArmSyncTest {
 
     private fun sync(prefs: DownloadsSlice = DownloadsSlice(autoArmFromArr = true)) = runTest {
         ArrAutoArmSync(
-            featureGate = featureGate,
             arrRepository = arrRepository,
             sonarrApiClient = sonarrApiClient,
             policyStore = policyStore,
@@ -122,16 +117,6 @@ class ArrAutoArmSyncTest {
 
         coVerify(exactly = 0) { arrRepository.resolveServers() }
         coVerify(exactly = 0) { sonarrApiClient.getSeriesList(any()) }
-        coVerify(exactly = 0) { policyStore.armSeries(any(), any()) }
-    }
-
-    @Test
-    fun `directArr disabled no-ops`() = runTest {
-        every { featureGate.directArrEnabled } returns MutableStateFlow(false)
-
-        sync()
-
-        coVerify(exactly = 0) { arrRepository.resolveServers() }
         coVerify(exactly = 0) { policyStore.armSeries(any(), any()) }
     }
 

@@ -20,8 +20,8 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_manage_
 
 /**
  * ViewModel for the "Manage Series" screen — a Sonarr-style episode management
- * surface reached from the series detail overflow menu (gated behind
- * `DIRECT_ARR_INTEGRATION`).
+ * surface reached from the series detail overflow menu (shown once a Sonarr
+ * server is resolved — ADR-0019).
  *
  * Loads the series' tvdb id from Jellyfin, resolves the owning Sonarr server,
  * then fetches every episode grouped by season. All mutations (monitor toggle,

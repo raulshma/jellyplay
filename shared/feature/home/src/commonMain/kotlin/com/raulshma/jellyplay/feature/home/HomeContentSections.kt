@@ -882,8 +882,8 @@ internal fun HomeContentList(
 
             // ── Direct *arr "Recently Grabbed / Coming Soon" calendar row ──
             // Reuses SeerrMediaCard (TMDB-keyed) so no new card UI is needed.
-            // Empty (and thus hidden) when the DIRECT_ARR_INTEGRATION flag is
-            // off, no *arr is configured, or the calendar window is empty.
+            // Empty (and thus hidden) when no *arr is configured or the
+            // calendar window is empty.
             if (state.core.recentlyGrabbed.isNotEmpty()) {
                 item(key = "arr_recently_grabbed_header") {
                     HomeRowTitle(

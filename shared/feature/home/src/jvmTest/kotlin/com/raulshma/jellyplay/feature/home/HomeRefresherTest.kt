@@ -126,9 +126,6 @@ class HomeRefresherTest {
     /** Backs the androidTvWatchNextEnabled provider handed to the refresher. */
     private var androidTvWatchNextEnabled = true
 
-    /** Backs the directArrEnabled provider handed to the refresher. */
-    private var directArrEnabled = false
-
     /**
      * Fake TOC cache behind the CR fraction decode: returns a fixed page
      * count for the ids it knows (default none — the decode's percent
@@ -252,7 +249,6 @@ class HomeRefresherTest {
                 },
                 seerrPreferences = { SeerrPreferences() },
                 discoverEnabled = { false },
-                directArrEnabled = { directArrEnabled },
                 androidTvWatchNextEnabled = { androidTvWatchNextEnabled },
                 refreshCadence = { com.raulshma.jellyplay.core.model.HomeRefreshCadence.DEFAULT },
             ),
@@ -989,7 +985,6 @@ class HomeRefresherTest {
         )
         // *arr row rides the same drop as discover: its cards route to
         // Seerr/TMDB, unreachable offline.
-        directArrEnabled = true
         coEvery { arrRepository.refreshCalendar(any(), any()) } returns Result.success(Unit)
         coEvery { arrRepository.calendar(any(), any()) } returns flowOf(
             listOf(ArrCalendarItem(title = "Coming", mediaType = ArrMediaType.MOVIE)),

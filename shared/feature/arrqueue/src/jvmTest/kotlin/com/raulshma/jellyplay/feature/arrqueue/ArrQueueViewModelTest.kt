@@ -1,14 +1,11 @@
 package com.raulshma.jellyplay.feature.arrqueue
 
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
-import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
+import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.Res
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_grab_sent
@@ -19,7 +16,6 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -35,7 +31,8 @@ import kotlin.test.assertTrue
 import org.junit.Rule
 
 /**
- * ArrQueue ViewModel coverage: the DIRECT_ARR_INTEGRATION flag gate on refresh,
+ * ArrQueue ViewModel coverage: the no-servers gate on refresh (ADR-0019: the
+ * retired experimental flag's replacement — servers configured or none),
  * the queue-flow mirror, selection state (toggle/selectAll/clear incl. the
  * rowKey format with the empty-serverId fallback), pending-action dialog state,
  * the single-row delete's flag hand-off to the repository's deep deleteQueueRow
@@ -46,12 +43,6 @@ import org.junit.Rule
  * filtering, and the ArrQueueMessage seal emissions per action outcome
  * (identity asserts on the generated StringResource; cold first() works
  * because the channel is BUFFERED).
- *
- * Init-timing note pinned by the flag tests: the gate's flow is
- * stateIn(Eagerly, initial = false) on the test Main scope, and init calls
- * refresh() synchronously BEFORE the sharing coroutine runs — so the very
- * first refresh always sees the initial false and no-ops (rationale lives in
- * ExperimentalFeatureGate's KDoc).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArrQueueViewModelTest {
@@ -60,10 +51,7 @@ class ArrQueueViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var arrRepository: ArrRepository
-    private lateinit var experimentalStore: ExperimentalStore
 
-    /** Backing flow behind ExperimentalStore.experimental (the flag gate). */
-    private lateinit var experimentalSlice: MutableStateFlow<ExperimentalSlice>
 
     /** Backing flow behind ArrRepository.queue() (the queue mirror source). */
     private lateinit var queueFlow: MutableStateFlow<List<ArrQueueItem>>
@@ -71,23 +59,14 @@ class ArrQueueViewModelTest {
     @BeforeTest
     fun setUp() {
         arrRepository = mockk()
-        experimentalStore = mockk()
-        experimentalSlice = MutableStateFlow(ExperimentalSlice())
         queueFlow = MutableStateFlow(emptyList())
-        every { experimentalStore.experimental } returns experimentalSlice
         every { arrRepository.queue() } returns queueFlow
         coEvery { arrRepository.refreshQueue() } returns Result.success(Unit)
-    }
-
-    private fun enableDirectArr() {
-        experimentalSlice.value = ExperimentalSlice(
-            enabledExperimentalFeatures = setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION),
-        )
+        coEvery { arrRepository.resolveServers() } returns Result.success(ArrServiceSummary())
     }
 
     private fun newViewModel(): ArrQueueViewModel = ArrQueueViewModel(
         arrRepository = arrRepository,
-        experimentalGate = ExperimentalFeatureGate(experimentalStore, CoroutineScope(mainDispatcherRule.testDispatcher)),
     )
 
     private fun item(
@@ -105,41 +84,46 @@ class ArrQueueViewModelTest {
         serverId = serverId,
     )
 
-    // ── flag gate + refresh ───────────────────────────────────────────────
+    // ── server gate + refresh ────────────────────────────────────────────
 
     @Test
-    fun flag_disabled_refresh_is_noop_and_clears_transient_state() = runTest(mainDispatcherRule.testDispatcher) {
-        val viewModel = newViewModel()
-        advanceUntilIdle()
-
-        viewModel.refresh()
-        advanceUntilIdle()
-
-        coVerify(exactly = 0) { arrRepository.refreshQueue() }
-        val state = viewModel.state.value
-        assertFalse(state.isLoading)
-        assertNull(state.error)
-    }
-
-    @Test
-    fun flag_on_init_refresh_noops_then_warmed_refresh_drives_load_and_error() = runTest(mainDispatcherRule.testDispatcher) {
-        enableDirectArr()
+    fun init_refresh_drives_load_and_error() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { arrRepository.refreshQueue() } returns Result.failure(RuntimeException("offline"))
 
         val viewModel = newViewModel()
-        // Init's synchronous refresh() read the pre-share initial false (see
-        // class KDoc) — nothing fired yet.
-        coVerify(exactly = 0) { arrRepository.refreshQueue() }
-        advanceUntilIdle()
-
-        // Once the Eagerly-shared flag has collected, refresh drives the load.
-        viewModel.refresh()
         advanceUntilIdle()
 
         coVerify(exactly = 1) { arrRepository.refreshQueue() }
         val state = viewModel.state.value
         assertEquals("offline", state.error)
         assertFalse(state.isLoading)
+    }
+
+    @Test
+    fun no_servers_refresh_marks_the_gate_without_a_cold_start_flash() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = newViewModel()
+        // Before the first resolution lands the gate reads "not resolved"
+        // (false), never "no servers".
+        assertFalse(viewModel.state.value.noServers)
+
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.noServers)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun configured_servers_clear_the_gate_on_the_next_refresh() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.noServers)
+
+        coEvery { arrRepository.resolveServers() } returns Result.success(
+            ArrServiceSummary(sonarrServers = listOf(mockk())),
+        )
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.noServers)
     }
 
     // ── queue-flow mirror ─────────────────────────────────────────────────
@@ -338,7 +322,6 @@ class ArrQueueViewModelTest {
 
     @Test
     fun grabItem_success_emits_info_with_title_arg_and_refreshes() = runTest(mainDispatcherRule.testDispatcher) {
-        enableDirectArr()
         coEvery { arrRepository.grabQueueItem(any()) } returns Result.success(Unit)
         val viewModel = newViewModel()
         advanceUntilIdle()
@@ -350,9 +333,8 @@ class ArrQueueViewModelTest {
             ArrQueueMessage.Info(Res.string.arrqueue_grab_sent, listOf("Movie 4K")),
             viewModel.messages.first(),
         )
-        // Only the post-grab refresh fired — init's synchronous refresh()
-        // no-ops on the pre-share initial false (class KDoc).
-        coVerify(exactly = 1) { arrRepository.refreshQueue() }
+        // init's ungated refresh() + the post-action refresh (ADR-0019).
+        coVerify(exactly = 2) { arrRepository.refreshQueue() }
     }
 
     @Test
@@ -369,7 +351,6 @@ class ArrQueueViewModelTest {
 
     @Test
     fun importItem_success_emits_info_with_title_arg_and_refreshes() = runTest(mainDispatcherRule.testDispatcher) {
-        enableDirectArr()
         coEvery { arrRepository.importQueueItem(any()) } returns Result.success(Unit)
         val viewModel = newViewModel()
         advanceUntilIdle()
@@ -381,7 +362,7 @@ class ArrQueueViewModelTest {
             ArrQueueMessage.Info(Res.string.arrqueue_import_sent, listOf("Episode 1")),
             viewModel.messages.first(),
         )
-        coVerify(exactly = 1) { arrRepository.refreshQueue() }
+        coVerify(exactly = 2) { arrRepository.refreshQueue() }
     }
 
     @Test

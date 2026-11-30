@@ -28,8 +28,8 @@
     <string name="arrqueue_status_unknown">Unknown</string>
 
     <!-- Feature disabled state -->
-    <string name="arrqueue_disabled_title">Direct *arr Integration is off</string>
-    <string name="arrqueue_disabled_body">Enable it in Settings → Integrations to view the combined download queue.</string>
+    <string name="arrqueue_no_servers_title">No Radarr or Sonarr servers</string>
+    <string name="arrqueue_no_servers_body">No Radarr or Sonarr server was found. Add one or turn on Seerr discovery in Settings → Integrations to see the combined download queue.</string>
     <string name="arrqueue_open_settings">Open *arr Settings</string>
 
     <!-- Empty state -->

@@ -16,9 +16,6 @@ kotlin {
             implementation(project(":shared:core:model"))
             implementation(project(":shared:core:designsystem"))
             implementation(project(":shared:core:data"))
-            // ExperimentalStore — the DIRECT_ARR_INTEGRATION flag gate behind
-            // the *arr download-progress enrichment.
-            implementation(project(":shared:core:datastore"))
             implementation(project(":shared:core:ui"))
             // (The legacy build's lifecycle-viewmodel-navigation3 edge was
             // dropped with the syncplay move: no requests file imports it —

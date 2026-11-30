@@ -7,8 +7,7 @@ import kotlin.test.assertTrue
 /**
  * Surface ratchet for [ArrRepository] (the PlaybackRepositorySurfaceTest
  * precedent): the interface is the feature-visible Radarr+Sonarr aggregate
- * consumed by the requests/calendar/settings features behind the
- * DIRECT_ARR_INTEGRATION flag, so every member added to it is coupling paid
+ * consumed by the requests/calendar/settings features, so every member added to it is coupling paid
  * across all of them. This test parses the interface's source, counts its
  * members (fun/val declarations, overloads counted separately — matching the
  * impl's override count), and pins that count so it can only move DOWN.

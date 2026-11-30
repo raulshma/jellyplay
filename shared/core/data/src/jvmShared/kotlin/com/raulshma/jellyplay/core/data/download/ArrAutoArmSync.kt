@@ -4,7 +4,6 @@ import com.raulshma.jellyplay.core.data.log.Log
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
 import com.raulshma.jellyplay.core.network.api.AuthApiClient
 import com.raulshma.jellyplay.core.network.api.MediaInfoApiClient
@@ -24,10 +23,9 @@ import kotlinx.coroutines.flow.first
  * Gates (in order, cheapest first — any closed gate is a silent no-op):
  *  1. the `autoArmFromArr` preference (read off the slice the pass already
  *     loaded — one DataStore read per pass, no second one here);
- *  2. the Direct *arr Integration experimental flag
- *     ([ExperimentalFeatureGate.directArrEnabled] — the flag gates the whole
- *     feature);
- *  3. at least one Sonarr server configured ([ArrRepository.resolveServers]).
+ *  2. at least one Sonarr server configured, Seerr-discovered or manual
+ *     ([ArrRepository.resolveServers]) — the retired experimental flag's
+ *     replacement (ADR-0019).
  * There is no separate offline gate: the pass runs online-only and arr/
  * Jellyfin reads fail offline exactly as they do on every other arr surface —
  * the failure arms below turn that into "stage skipped".
@@ -67,8 +65,6 @@ import kotlinx.coroutines.flow.first
  *    in the pass's own loop over the widened universe).
  */
 class ArrAutoArmSync(
-    /** The Direct *arr Integration gate (`directArrEnabled`, hot + eager). */
-    private val featureGate: ExperimentalFeatureGate,
     /** Server resolution (manual + Seerr-discovered Sonarr instances). */
     private val arrRepository: ArrRepository,
     /** The per-server `GET /api/v3/series` read. */
@@ -93,12 +89,10 @@ class ArrAutoArmSync(
         // Gate 1 — the opt-in pref. The overwhelmingly common exit: one field
         // check on the already-loaded slice, no Koin resolution beyond the ctor.
         if (!prefs.autoArmFromArr) return
-        // Gate 2 — the experimental flag gates the whole Direct *arr feature.
-        if (!featureGate.directArrEnabled.value) return
 
-        // Gate 3 — server resolution. A resolution failure is a stage failure
+        // Gate 2 — server resolution. A resolution failure is a stage failure
         // (the discovery stack may be mid-retry); an empty Sonarr list is a
-        // legitimate no-op (the feature is on but nothing points at Sonarr).
+        // legitimate no-op (nothing points at Sonarr).
         val summary = arrRepository.resolveServers().getOrElse {
             Log.w(TAG, "arr auto-arm skipped: server resolution failed", it)
             return

@@ -25,7 +25,7 @@
     <string name="calendar_no_detail">该条目没有可用的详情。</string>
 
     <!-- Feature disabled -->
-    <string name="calendar_feature_disabled_title">*arr 直连集成已关闭</string>
-    <string name="calendar_feature_disabled_desc">在「设置 → 集成」中启用，即可查看来自 Sonarr 和 Radarr 的即将发布内容。</string>
+    <string name="calendar_no_servers_title">没有 Radarr 或 Sonarr 服务器</string>
+    <string name="calendar_no_servers_desc">未找到 Radarr 或 Sonarr 服务器。请添加服务器，或在 设置 → 集成 中开启 Seerr 自动发现，以查看即将发布的内容。</string>
     <string name="calendar_open_settings">打开 *arr 设置</string>
 </resources>

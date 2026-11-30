@@ -34,7 +34,7 @@ object ExperimentalPreferenceSpecs {
     const val ROUTE_ARR_SETTINGS = "arr_settings"
 
     // ------------------------------------------------------------------
-    // Opt-in feature toggles — three user-facing knobs over ONE persisted
+    // Opt-in feature toggles — two user-facing knobs over ONE persisted
     // JSON set key (`enabled_experimental_features`); the per-feature read
     // (membership) and write (set ± feature) are the store's codec.
     // ------------------------------------------------------------------
@@ -69,15 +69,6 @@ object ExperimentalPreferenceSpecs {
         isAdvanced = true,
     )
 
-    private val searchDirectArrIntegration = PreferenceSearchSpec(
-        id = "DIRECT_ARR_INTEGRATION",
-        titleKey = "ss_DIRECT_ARR_INTEGRATION_title",
-        subtitleKey = "ss_DIRECT_ARR_INTEGRATION_subtitle",
-        categoryKey = "ss_cat_experimental",
-        keywords = listOf("radarr", "sonarr", "arr", "download", "queue", "calendar", "coming soon", "grabbed", "imported"),
-        routeKind = ROUTE_EXPERIMENTAL_SETTINGS,
-    )
-
     /** The *arr settings hub entry — navigation into the arr screen, no knob. */
     private val searchArrSettings = PreferenceSearchSpec(
         id = "arr_settings",
@@ -102,13 +93,6 @@ object ExperimentalPreferenceSpecs {
         search = searchMediaCardPeek,
     )
 
-    val DIRECT_ARR_INTEGRATION: PreferenceSpec<Boolean> = PreferenceSpec.custom(
-        keyName = "enabled_experimental_features",
-        default = false,
-        resetCategory = PreferenceResetCategory.EXPERIMENTAL,
-        search = searchDirectArrIntegration,
-    )
-
     /**
      * The per-feature toggle specs, keyed by the persisted enum — the single
      * registry a new `ExperimentalFeature` joins (its spec is where the
@@ -118,7 +102,6 @@ object ExperimentalPreferenceSpecs {
     val featureSpecs: Map<ExperimentalFeature, PreferenceSpec<Boolean>> = mapOf(
         ExperimentalFeature.HOME_CARD_CLIPPING to HOME_CARD_CLIPPING,
         ExperimentalFeature.MEDIA_CARD_PEEK to MEDIA_CARD_PEEK,
-        ExperimentalFeature.DIRECT_ARR_INTEGRATION to DIRECT_ARR_INTEGRATION,
     )
 
     fun featureSpec(feature: ExperimentalFeature): PreferenceSpec<Boolean> =
@@ -200,14 +183,13 @@ object ExperimentalPreferenceSpecs {
     /**
      * The domain's settings-search declaration, in catalog order — the
      * single source the settings feature derives its
-     * `ExperimentalSettingsSearchItems` from (the screen entry, the three
+     * `ExperimentalSettingsSearchItems` from (the screen entry, the two
      * feature toggles, the *arr settings hub).
      */
     val searchEntries: List<PreferenceSearchSpec> = listOf(
         searchExperimentalScreen,
         searchHomeCardClipping,
         searchMediaCardPeek,
-        searchDirectArrIntegration,
         searchArrSettings,
     )
 
@@ -217,7 +199,7 @@ object ExperimentalPreferenceSpecs {
      * history toggles render in the appearance "Library & Cards" group):
      * same declarations as their rows above, listed separately from
      * [searchEntries] so the experimental screen's own derivation
-     * keeps its exact five-entry binding contract.
+     * keeps its exact four-entry binding contract.
      */
     val appearanceSearchEntries: List<PreferenceSearchSpec> = listOf(
         SHOW_SHARE_MEDIA_OPTION.searchEntry(),
@@ -232,7 +214,6 @@ object ExperimentalPreferenceSpecs {
     val all: List<PreferenceSpec<*>> = listOf(
         HOME_CARD_CLIPPING,
         MEDIA_CARD_PEEK,
-        DIRECT_ARR_INTEGRATION,
         SELF_UPDATE_CHECK_ENABLED,
         SELF_UPDATE_DOWNLOAD_ENABLED,
         APP_LANGUAGE,

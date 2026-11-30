@@ -10,8 +10,6 @@ import com.raulshma.jellyplay.core.ui.generated.resources.ss_cat_experimental
 import com.raulshma.jellyplay.core.ui.generated.resources.ss_cat_integrations
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_exp_press_hold_preview_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.ss_DIRECT_ARR_INTEGRATION_subtitle
-import com.raulshma.jellyplay.feature.settings.generated.resources.ss_DIRECT_ARR_INTEGRATION_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_HOME_CARD_CLIPPING_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_HOME_CARD_CLIPPING_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_MEDIA_CARD_PEEK_title
@@ -32,7 +30,6 @@ internal object ExperimentalSettingsIds {
     const val EXPERIMENTAL = "experimental"
     const val HOME_CARD_CLIPPING = "HOME_CARD_CLIPPING"
     const val MEDIA_CARD_PEEK = "MEDIA_CARD_PEEK"
-    const val DIRECT_ARR_INTEGRATION = "DIRECT_ARR_INTEGRATION"
     const val ARR_SETTINGS = "arr_settings"
 }
 
@@ -45,7 +42,7 @@ internal object ExperimentalSettingsIds {
  * [com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore];
  * this file is only the id → resource/icon binding table, the domain's
  * routeKind → Route map, plus the derivation call. The ids below cover the
- * screen entry, the three feature toggles and the *arr settings hub, so
+ * screen entry, the two feature toggles and the *arr settings hub, so
  * deep-linking and `SettingsScreenGroups` membership stay stable.
  * Aggregated in [SettingsSearchCatalog] via [SettingsScreenGroups].
  */
@@ -78,13 +75,6 @@ internal val ExperimentalSettingsSearchItems: List<SettingsSearchItem> =
                 subtitleRes = Res.string.settings_exp_press_hold_preview_subtitle,
                 categoryRes = CoreUiRes.string.ss_cat_experimental,
                 icon = Tabler.Outline.HandFinger,
-            ),
-            SettingsSearchBinding(
-                id = ExperimentalSettingsIds.DIRECT_ARR_INTEGRATION,
-                titleRes = Res.string.ss_DIRECT_ARR_INTEGRATION_title,
-                subtitleRes = Res.string.ss_DIRECT_ARR_INTEGRATION_subtitle,
-                categoryRes = CoreUiRes.string.ss_cat_experimental,
-                icon = Tabler.Outline.Download,
             ),
             SettingsSearchBinding(
                 id = ExperimentalSettingsIds.ARR_SETTINGS,

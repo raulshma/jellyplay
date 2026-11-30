@@ -5,9 +5,9 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
+import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 import com.raulshma.jellyplay.core.model.seerr.buildPosterUrl
 import com.raulshma.jellyplay.core.model.seerr.pick
@@ -45,12 +45,17 @@ data class UpcomingCalendarUiState(
     val filter: CalendarFilter = CalendarFilter.ALL,
     val isLoading: Boolean = false,
     val error: String? = null,
+    /**
+     * No Radarr/Sonarr server resolved (neither Seerr-discovered nor manual) —
+     * the feature's only gate (ADR-0019). False until the first resolution
+     * lands, so a cold start never flashes the disabled state.
+     */
+    val noServers: Boolean = false,
 )
 
 class UpcomingCalendarViewModel(
     private val arrRepository: ArrRepository,
     private val seerrRepository: SeerrRepository,
-    experimentalGate: ExperimentalFeatureGate,
 ) : JellyPlayViewModel() {
 
     private val _state = composeState(UpcomingCalendarUiState())
@@ -74,14 +79,6 @@ class UpcomingCalendarViewModel(
      */
     fun enrichedPosterFor(tmdbId: Int): Flow<String?> =
         enrichedPosters.map { it[tmdbId] }.distinctUntilChanged()
-
-    /**
-     * Whether the Direct *arr Integration experimental flag is enabled —
-     * [ExperimentalFeatureGate.directArrEnabled] (rationale and init-timing
-     * notes live on the gate). Exposed so the screen can render
-     * the feature-disabled state.
-     */
-    val featureEnabled: StateFlow<Boolean> = experimentalGate.directArrEnabled
 
     /**
      * The poster enrichment fan-out over the [IdEnricher] core:
@@ -185,10 +182,6 @@ private fun ArrMediaType.toSeerrKind(): SeerrMediaKind = when (this) {
 
     /** Re-fetches the calendar for the visible month. Never throws. */
     fun refresh() {
-        if (!featureEnabled.value) {
-            _state.value = _state.value.copy(isLoading = false, error = null)
-            return
-        }
         launch {
             loadInto(
                 start = { _state.value = _state.value.copy(isLoading = true, error = null) },
@@ -201,7 +194,10 @@ private fun ArrMediaType.toSeerrKind(): SeerrMediaKind = when (this) {
                 onSuccess = { },
                 onFailure = { _state.value = _state.value.copy(error = it.message) },
             )
-            _state.value = _state.value.copy(isLoading = false)
+            // The server gate settles once after the ladder (the refresh
+            // already resolved the servers, so this read rides the cache).
+            val summary = arrRepository.resolveServers().getOrDefault(ArrServiceSummary())
+            _state.value = _state.value.copy(isLoading = false, noServers = summary.isEmpty)
         }
     }
 

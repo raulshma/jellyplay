@@ -102,9 +102,6 @@ class StorageSettingsViewModelTest {
     private val downloadPrefs = MutableStateFlow(DownloadPreferences())
     private val showAdvanced = MutableStateFlow(false)
 
-    /** The mocked gate's flow (named to disambiguate from the mock property inside `every { }`). */
-    private val directArrFlag = MutableStateFlow(false)
-
     @BeforeTest
     fun setUp() {
         projections = mockk(relaxed = true)
@@ -142,7 +139,6 @@ class StorageSettingsViewModelTest {
         every { appearanceStore.showAdvancedSettings } returns showAdvanced
         coEvery { storageMountsProvider.availableMounts() } returns emptyList()
         autoDownloadSyncs.clear()
-        directArrFlag.value = false
     }
 
     /** Real editor over the mocked scope so `edit { … }` blocks actually run. */
@@ -197,9 +193,6 @@ class StorageSettingsViewModelTest {
             storageAreas = storageAreas,
             storageMountsProvider = storageMountsProvider,
             authRepository = authRepository,
-            experimentalGate = mockk {
-                every { directArrEnabled } returns directArrFlag
-            },
         )
     }
 
@@ -227,19 +220,6 @@ class StorageSettingsViewModelTest {
         advanceUntilIdle()
 
         assertTrue(vm.storageMounts.isEmpty(), "a dead mount provider must not crash construction")
-    }
-
-    // ------------------------------------------------------------- arr gate mirror
-
-    @Test
-    fun `init mirrors the experimental Direct arr flag for the auto-arm row`() = runTest(mainDispatcherRule.testDispatcher) {
-        val vm = viewModel()
-        advanceUntilIdle()
-        assertEquals(false, vm.directArrEnabled)
-
-        directArrFlag.value = true
-        advanceUntilIdle()
-        assertEquals(true, vm.directArrEnabled)
     }
 
     // ---------------------------------------------------------------- breakdown

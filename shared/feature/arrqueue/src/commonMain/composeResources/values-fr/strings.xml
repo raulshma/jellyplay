@@ -28,8 +28,8 @@
     <string name="arrqueue_status_unknown">Inconnu</string>
 
     <!-- Feature disabled state -->
-    <string name="arrqueue_disabled_title">L'intégration *arr directe est désactivée</string>
-    <string name="arrqueue_disabled_body">Activez-la dans Paramètres → Intégrations pour voir la file de téléchargement combinée.</string>
+    <string name="arrqueue_no_servers_title">Aucun serveur Radarr ni Sonarr</string>
+    <string name="arrqueue_no_servers_body">Aucun serveur Radarr ni Sonarr n'a été trouvé. Ajoutez-en un ou activez la découverte automatique Seerr dans Paramètres → Intégrations pour voir la file de téléchargement combinée.</string>
     <string name="arrqueue_open_settings">Ouvrir les paramètres *arr</string>
 
     <!-- Empty state -->

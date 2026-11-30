@@ -471,8 +471,6 @@
     <string name="ss_experimental_subtitle">開発中の早期アクセス機能</string>
     <string name="ss_HOME_CARD_CLIPPING_title">カードのクリッピング</string>
     <string name="ss_HOME_CARD_CLIPPING_subtitle">ホーム画面のカードを角丸の形状にクリップします</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_title">直接 *arr 連携</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_subtitle">Radarr/Sonarr からのダウンロードキューの進捗と近日公開のカレンダー</string>
     <string name="ss_arr_settings_title">Radarr / Sonarr サーバー</string>
     <string name="ss_arr_settings_subtitle">Radarr/Sonarr サーバーへの直接接続を設定します</string>
     <string name="ss_screensaver_transition_style_subtitle">スクリーンセーバーが画像を切り替える方法</string>

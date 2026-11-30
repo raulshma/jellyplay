@@ -6,10 +6,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
-import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.SelectionState
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
@@ -30,7 +26,6 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -52,7 +47,7 @@ import org.junit.Rule
  * legacy suite existed): init polling + first-page load, the no-pending
  * filter fallback, filter/sort/pagination state transitions, the 400 ms
  * debounced search (incl. the init echo of the empty query), bulk-selection
- * fan-out, the DIRECT_ARR_INTEGRATION gate over the *arr enrichment, queue
+ * fan-out, the ungated *arr enrichment (ADR-0019), queue
  * removal, and the visibility-bound polling pair (start/stop; the repository
  * is NOT touched by VM construction or clear).
  */
@@ -64,10 +59,7 @@ class RequestsViewModelTest {
 
     private lateinit var seerrRepository: SeerrRepository
     private lateinit var arrRepository: ArrRepository
-    private lateinit var experimentalStore: ExperimentalStore
 
-    /** Backing flow behind ExperimentalStore.experimental (the flag gate). */
-    private lateinit var experimentalSlice: MutableStateFlow<ExperimentalSlice>
 
     /** Every getRequests() invocation, most-recent-last, for param assertions. */
     private val requestCalls = mutableListOf<SeerrCall>()
@@ -87,9 +79,6 @@ class RequestsViewModelTest {
     fun setUp() {
         seerrRepository = mockk()
         arrRepository = mockk()
-        experimentalStore = mockk()
-        experimentalSlice = MutableStateFlow(ExperimentalSlice())
-        every { experimentalStore.experimental } returns experimentalSlice
         every { seerrRepository.currentUser } returns MutableStateFlow(null)
         every { seerrRepository.pendingRequestCount } returns MutableStateFlow(0)
         every { seerrRepository.startPolling() } just Runs
@@ -122,7 +111,6 @@ class RequestsViewModelTest {
     private fun newViewModel(): RequestsViewModel = RequestsViewModel(
         seerrRepository = seerrRepository,
         arrRepository = arrRepository,
-        experimentalGate = ExperimentalFeatureGate(experimentalStore, CoroutineScope(mainDispatcherRule.testDispatcher)),
     )
 
     private fun page(items: List<SeerrRequestItem>, pages: Int = 1) =
@@ -576,26 +564,25 @@ class RequestsViewModelTest {
         assertEquals("T106", viewModel.mediaInfo.value[106]?.title)
     }
 
-    // ── DIRECT_ARR_INTEGRATION gating + queue management ──────────────────
+    // ── *arr queue enrichment + queue management ─────────────────────────
 
     @Test
-    fun direct_arr_flag_off_skips_queue_enrichment_entirely() = runTest(mainDispatcherRule.testDispatcher) {
+    fun enrichment_runs_without_a_flag_and_empty_lookups_leave_the_maps_empty() = runTest(mainDispatcherRule.testDispatcher) {
         stubRequests { Result.success(page(listOf(item(1, tmdbId = 42)))) }
+        // The repository answers null when no Radarr/Sonarr server is
+        // configured — the feature's only gate (ADR-0019).
         coEvery { arrRepository.getQueueForTmdb(any()) } returns null
 
         val viewModel = newViewModel()
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { arrRepository.getQueueForTmdb(any()) }
+        coVerify(atLeast = 1) { arrRepository.getQueueForTmdb(42) }
         assertTrue(viewModel.downloadProgress.value.isEmpty())
         assertTrue(viewModel.queueItems.value.isEmpty())
     }
 
     @Test
-    fun direct_arr_flag_on_enriches_download_progress_and_queue_items() = runTest(mainDispatcherRule.testDispatcher) {
-        experimentalSlice.value = ExperimentalSlice(
-            enabledExperimentalFeatures = setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION),
-        )
+    fun enriches_download_progress_and_queue_items() = runTest(mainDispatcherRule.testDispatcher) {
         // tmdbId=0 is deliberately skipped by the enrichment.
         stubRequests { Result.success(page(listOf(item(1, tmdbId = 42), item(2, tmdbId = 0)))) }
         val queueItem = ArrQueueItem(
@@ -625,9 +612,6 @@ class RequestsViewModelTest {
 
     @Test
     fun removeQueueItem_success_drops_entry_and_searches_when_asked() = runTest(mainDispatcherRule.testDispatcher) {
-        experimentalSlice.value = ExperimentalSlice(
-            enabledExperimentalFeatures = setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION),
-        )
         stubRequests { Result.success(page(listOf(item(1, tmdbId = 42)))) }
         val queueItem = ArrQueueItem(
             queueId = 9,
@@ -674,9 +658,6 @@ class RequestsViewModelTest {
 
     @Test
     fun removeQueueItem_failure_surfaces_actionError_and_keeps_cached_entry() = runTest(mainDispatcherRule.testDispatcher) {
-        experimentalSlice.value = ExperimentalSlice(
-            enabledExperimentalFeatures = setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION),
-        )
         stubRequests { Result.success(page(listOf(item(1, tmdbId = 42)))) }
         val queueItem = ArrQueueItem(
             queueId = 9,

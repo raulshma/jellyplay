@@ -417,7 +417,6 @@
     <string name="settings_exp_card_clipping_subtitle">スクロール中にホーム画面のカードを行端（と角丸）にクリップ</string>
     <string name="settings_exp_press_hold_preview">長押しプレビュー</string>
     <string name="settings_exp_press_hold_preview_subtitle">メディアカードを長押ししてぼかした詳細プレビューを表示、離して閉じる</string>
-    <string name="settings_exp_arr_integration_subtitle">Radarr/Sonarr からリクエストのダウンロードキュー進行とホームの近日カレンダーを表示。サーバー詳細は Seerr から自動検出、*arr 設定で手動上書き</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 

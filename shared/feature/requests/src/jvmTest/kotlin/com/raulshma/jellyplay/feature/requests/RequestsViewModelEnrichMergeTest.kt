@@ -2,10 +2,6 @@ package com.raulshma.jellyplay.feature.requests
 
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
-import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.seerr.SeerrMovieDetails
@@ -21,7 +17,6 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -57,7 +52,6 @@ class RequestsViewModelEnrichMergeTest {
 
     private lateinit var seerrRepository: SeerrRepository
     private lateinit var arrRepository: ArrRepository
-    private lateinit var experimentalStore: ExperimentalStore
 
     /** Per-tmdb suspension gates + call log for getMovieDetails. */
     private val movieGates = mutableMapOf<Int, CompletableDeferred<Unit>>()
@@ -67,8 +61,6 @@ class RequestsViewModelEnrichMergeTest {
     fun setUp() {
         seerrRepository = mockk()
         arrRepository = mockk()
-        experimentalStore = mockk()
-        every { experimentalStore.experimental } returns MutableStateFlow(ExperimentalSlice())
         every { seerrRepository.currentUser } returns MutableStateFlow(null)
         every { seerrRepository.pendingRequestCount } returns MutableStateFlow(0)
         every { seerrRepository.startPolling() } just Runs
@@ -89,7 +81,6 @@ class RequestsViewModelEnrichMergeTest {
     private fun newViewModel(): RequestsViewModel = RequestsViewModel(
         seerrRepository = seerrRepository,
         arrRepository = arrRepository,
-        experimentalGate = ExperimentalFeatureGate(experimentalStore, CoroutineScope(mainDispatcherRule.testDispatcher)),
     )
 
     private fun page(items: List<SeerrRequestItem>) = SeerrRequestPage(
@@ -208,9 +199,6 @@ class RequestsViewModelEnrichMergeTest {
 
     @Test
     fun out_of_order_queue_completions_fill_both_maps() = runTest(mainDispatcherRule.testDispatcher) {
-        every {
-            experimentalStore.experimental
-        } returns MutableStateFlow(ExperimentalSlice(enabledExperimentalFeatures = setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION)))
         val q11 = CompletableDeferred<ArrQueueItem?>()
         val q22 = CompletableDeferred<ArrQueueItem?>()
         coEvery { arrRepository.getQueueForTmdb(11) } coAnswers { q11.await() }

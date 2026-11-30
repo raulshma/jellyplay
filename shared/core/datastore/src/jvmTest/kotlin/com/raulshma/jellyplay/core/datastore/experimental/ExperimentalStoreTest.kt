@@ -7,6 +7,8 @@ import com.raulshma.jellyplay.core.datastore.TestDataStoreProvider
 import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
@@ -81,13 +83,25 @@ class ExperimentalStoreTest {
     @Test
     fun `setEnabledExperimentalFeatures ignores unknown stored names`() = runTest {
         // An unknown name persisted by a prior app version must not break the decode.
-        store.setEnabledExperimentalFeatures(setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION))
+        store.setEnabledExperimentalFeatures(setOf(ExperimentalFeature.MEDIA_CARD_PEEK))
         dataStore.edit {
             it[androidx.datastore.preferences.core.stringPreferencesKey("enabled_experimental_features")] =
-                """["DIRECT_ARR_INTEGRATION","BOGUS_FEATURE"]"""
+                """["MEDIA_CARD_PEEK","BOGUS_FEATURE"]"""
         }
-        val slice = awaitSlice { it.enabledExperimentalFeatures == setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION) }
-        assertEquals(setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION), slice.enabledExperimentalFeatures)
+        val slice = awaitSlice { it.enabledExperimentalFeatures == setOf(ExperimentalFeature.MEDIA_CARD_PEEK) }
+        assertEquals(setOf(ExperimentalFeature.MEDIA_CARD_PEEK), slice.enabledExperimentalFeatures)
+    }
+
+    @Test
+    fun `backup slice decode drops a retired feature name and keeps the rest of the slice`() {
+        // ADR-0019: the flag was retired; a backup written before that must
+        // not lose app language / the other toggles over the stale name.
+        val json = """{"enabledExperimentalFeatures":["DIRECT_ARR_INTEGRATION","HOME_CARD_CLIPPING"],
+            "selfUpdateCheckEnabled":false,"appLanguage":"de"}"""
+        val slice = Json { ignoreUnknownKeys = true }.decodeFromString<ExperimentalSlice>(json)
+        assertEquals(setOf(ExperimentalFeature.HOME_CARD_CLIPPING), slice.enabledExperimentalFeatures)
+        assertFalse(slice.selfUpdateCheckEnabled)
+        assertEquals("de", slice.appLanguage)
     }
 
     @Test

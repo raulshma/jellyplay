@@ -18,7 +18,6 @@ import com.raulshma.jellyplay.core.data.repository.UserDataMutator
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
-import com.raulshma.jellyplay.core.datastore.experimental.directArrEnabled
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.CollectionSummary
 import com.raulshma.jellyplay.core.model.MediaDetail
@@ -298,18 +297,18 @@ class DetailViewModel internal constructor(
 
     /**
      * Whether the "Manage Series" action should be shown. True iff:
-     * - The DIRECT_ARR_INTEGRATION experimental flag is enabled, AND
      * - The current item is a SERIES (episode navigation goes via the parent
      * series detail, so the menu naturally appears there), AND
      * - The series has a tvdb id (Sonarr resolves series by tvdb), AND
-     * - At least one Sonarr server is resolved.
+     * - At least one Sonarr server is resolved (Seerr-discovered or manual —
+     * the feature's only gate, ADR-0019).
      *
      * Server resolution is deferred past the cheap checks and performed once
      * per series detail load (in [reduceLoaded]'s remote side effects) rather
-     * than inside this combine. The actual series lookup happens inside
+     * than inside this projection. The actual series lookup happens inside
      * ManageSeriesScreen.
      */
-    val canManageSeries: StateFlow<Boolean> = combine(
+    val canManageSeries: StateFlow<Boolean> =
         // ONE content-state projection + dedupe: only a change to one of the
         // identity-relevant fields re-runs the gate below. Favorite/played
         // toggles change isFavorite/isPlayed but not id/mediaType, so their
@@ -320,14 +319,12 @@ class DetailViewModel internal constructor(
                 tvdbId = it.detail?.providerIds?.get("tvdb"),
                 sonarrResolved = it.sonarrServersResolved,
             )
-        }.distinctUntilChanged(),
-        stores.experimentalStore.directArrEnabled(),
-    ) { inputs, flagEnabled ->
-        if (!flagEnabled || inputs.identity == null) false
-        else if (inputs.identity.mediaType != MediaType.SERIES) false
-        else if (inputs.tvdbId?.toIntOrNull() == null) false
-        else inputs.sonarrResolved
-    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
+        }.distinctUntilChanged().map { inputs ->
+            if (inputs.identity == null) false
+            else if (inputs.identity.mediaType != MediaType.SERIES) false
+            else if (inputs.tvdbId?.toIntOrNull() == null) false
+            else inputs.sonarrResolved
+        }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val seerrRequestState = SeerrRequestStateHolder(scope, remoteDiscovery.seerrRequestDelegate)
 

@@ -419,7 +419,6 @@
     <string name="settings_exp_card_clipping_subtitle">Recortar os cartões do ecrã inicial para as margens da linha (e forma arredondada) durante a deslocação</string>
     <string name="settings_exp_press_hold_preview">Pré-visualização premir-manter</string>
     <string name="settings_exp_press_hold_preview_subtitle">Prima sem soltar um cartão de mídia para espreitar uma pré-visualização desfocada; solte para fechar</string>
-    <string name="settings_exp_arr_integration_subtitle">Mostrar o progresso da fila de downloads em Pedidos e um calendário futuro no Início a partir do seu Radarr/Sonarr. Os detalhes do servidor são detetados do Seerr; substituição manual nas definições *arr</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 

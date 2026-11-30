@@ -89,9 +89,9 @@ the retention sweep and BEFORE universe derivation, so newly armed
 series join the SAME pass (their lookahead anchor builds from the
 catalogue snapshot that pass loads; a stage that ran after derivation
 would only arm for next time). Gate order cheapest-first, any closed
-gate a silent no-op: the `autoArmFromArr` pref (read off the slice the
-pass already loaded — no second DataStore read) → the
-`directArrEnabled` experimental flag → configured Sonarr servers
+gate a silent no-op: *(gate list superseded by ADR-0019 — the
+Direct *arr Integration flag rung is removed; pref → configured Sonarr)*. the `autoArmFromArr` pref (read off the slice the
+pass already loaded — no second DataStore read) → configured Sonarr servers
 (`ArrRepository.resolveServers`, all servers fan-out; a series-list
 failure on ANY server skips the whole stage — arming from the healthy
 half of a partially-down fleet would make the armed set depend on which
@@ -132,7 +132,7 @@ action re-arms a stop. The sheet's policy-chips flow is untouched.
 downloads spec row (plain boolean, default false, DOWNLOADS_NETWORK
 reset category); the fused Storage settings row `AutoArmFromArr` is
 `RowAdmission.ContentGated` on the Direct *arr Integration experimental
-flag (the flag gates the whole feature, the pref gates the stage); the
+flag (the flag gates the whole feature, the pref gates the stage) — **superseded by ADR-0019:** the flag is gone, the row is always admitted and the stage no-ops without a Sonarr server; the
 plugin settings catalog artifact is regenerated and strings propagated
 to all 8 locales (PENDING TRANSLATION). The toggle's write rides a VM
 member that pokes `autoDownloadSync.sync()` after the pref write (the

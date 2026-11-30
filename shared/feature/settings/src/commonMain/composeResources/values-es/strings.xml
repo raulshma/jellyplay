@@ -419,7 +419,6 @@
     <string name="settings_exp_card_clipping_subtitle">Recortar las tarjetas de la pantalla de inicio a los bordes de su fila (y forma redondeada) al desplazarse</string>
     <string name="settings_exp_press_hold_preview">Vista previa al mantener pulsado</string>
     <string name="settings_exp_press_hold_preview_subtitle">Mantén pulsado una tarjeta de medios para ver una vista previa difuminada; suelta para cerrar</string>
-    <string name="settings_exp_arr_integration_subtitle">Mostrar el progreso de la cola de descarga en Solicitudes y un próximo calendario en Inicio desde tu Radarr/Sonarr. Los detalles del servidor se detectan automáticamente desde Seerr; anulación manual en los ajustes *arr</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 

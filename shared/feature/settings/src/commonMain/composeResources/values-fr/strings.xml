@@ -419,7 +419,6 @@
     <string name="settings_exp_card_clipping_subtitle">Rogner les cartes de l'écran d'accueil aux bords de leur ligne (et forme arrondie) pendant le défilement</string>
     <string name="settings_exp_press_hold_preview">Aperçu appui-maintien</string>
     <string name="settings_exp_press_hold_preview_subtitle">Appuyez longuement sur une carte média pour afficher un aperçu flou ; relâchez pour fermer</string>
-    <string name="settings_exp_arr_integration_subtitle">Afficher la progression de la file de téléchargement dans Demandes et un calendrier à venir sur l'Accueil depuis votre Radarr/Sonarr. Les détails du serveur sont découverts automatiquement depuis Seerr ; remplacement manuel dans les réglages *arr</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 

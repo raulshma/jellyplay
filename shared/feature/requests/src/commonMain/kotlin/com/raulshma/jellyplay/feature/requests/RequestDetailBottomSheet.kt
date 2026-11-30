@@ -98,7 +98,7 @@ fun RequestDetailBottomSheet(
     onDelete: () -> Unit = {},
     onRemoveFromService: () -> Unit = {},
     onNavigateToDetail: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
-    /** Direct *arr download progress; null when the feature is off or no download exists. */
+    /** Direct *arr download progress; null when no *arr server is configured or no download exists. */
     downloadProgress: ArrDownloadSummary? = null,
     /**
      * When non-null + [downloadProgress] present, renders queue-management

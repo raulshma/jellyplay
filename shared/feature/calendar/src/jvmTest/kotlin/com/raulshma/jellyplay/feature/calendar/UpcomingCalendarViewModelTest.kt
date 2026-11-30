@@ -1,14 +1,8 @@
 package com.raulshma.jellyplay.feature.calendar
 
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
-import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
@@ -40,6 +34,7 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrTvDetails
 import com.raulshma.jellyplay.core.model.seerr.TmdbImageUrls
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
+import io.mockk.mockk
 import kotlinx.datetime.LocalDate as KotlinLocalDate
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinLocalDate
@@ -52,10 +47,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,9 +62,9 @@ import org.junit.Rule
 
 /**
  * UpcomingCalendarViewModel coverage (hand-rolled fakes over the repository
- * interfaces — no mocking library): the feature-disabled refresh gate, the
- * month-collector window swap, the enrichment semaphore + append-only poster
- * map, and stableRowId identity.
+ * interfaces — no mocking library): the no-servers refresh gate (ADR-0019: the
+ * retired experimental flag's replacement), the month-collector window swap,
+ * the enrichment semaphore + append-only poster map, and stableRowId identity.
  *
  * The VM does real work in `init` (month collector + snapshotFlow enrichment
  * watcher + refresh), so Main is a [StandardTestDispatcher] and every
@@ -87,34 +80,16 @@ class UpcomingCalendarViewModelTest {
 
     private lateinit var arr: FakeArrRepository
     private lateinit var seerr: FakeSeerrRepository
-    private lateinit var experimentalStore: ExperimentalStore
 
     @BeforeTest
     fun setUp() {
         arr = FakeArrRepository()
         seerr = FakeSeerrRepository()
-        // Real store over an in-memory DataStore — no tmpdir file (concurrent
-        // Gradle builds on one machine would fight over the fixed
-        // TestDataStoreProvider path). Store scope runs Unconfined so the
-        // Eagerly-shared experimental slice is current right after writes.
-        experimentalStore = ExperimentalStore(
-            dataStore = FakePreferencesDataStore(),
-            externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-        )
-    }
-
-    private suspend fun enableDirectArr() {
-        experimentalStore.setEnabledExperimentalFeatures(setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION))
     }
 
     private fun newViewModel() = UpcomingCalendarViewModel(
         arrRepository = arr,
         seerrRepository = seerr,
-        // The gate rides the test Main dispatcher (not the store's Unconfined
-        // scope) so it still reports the cold `false` seed while VM init's
-        // synchronous refresh() runs — the init timing the flag tests pin
-        // (ExperimentalFeatureGate's KDoc). advanceUntilIdle warms it.
-        experimentalGate = ExperimentalFeatureGate(experimentalStore, CoroutineScope(mainDispatcherRule.testDispatcher)),
     )
 
     private fun item(
@@ -146,38 +121,48 @@ class UpcomingCalendarViewModelTest {
         }
     }
 
-    // ── feature-disabled gate ──────────────────────────────────────────────
+    // ── server gate ────────────────────────────────────────────────────────
 
     @Test
-    fun refreshIsAGatekeeperNoOpWhileFeatureDisabled() = runTest {
+    fun noServers_refreshRunsAndMarksTheGateWithoutAColdStartFlash() = runTest {
         val vm = newViewModel()
+        // Before the first resolution lands the gate reads "not resolved"
+        // (false), never "no servers".
+        assertFalse(vm.state.value.noServers)
+
         advanceUntilIdle()
 
-        vm.refresh()
-        advanceUntilIdle()
-
-        assertTrue(arr.refreshCalls.isEmpty(), "refreshCalendar must not be called while the flag is off")
+        assertEquals(1, arr.refreshCalls.size, "refresh is never held back by a flag")
+        assertTrue(vm.state.value.noServers)
         assertFalse(vm.state.value.isLoading)
         assertNull(vm.state.value.error)
     }
 
     @Test
-    fun refreshFetchesTheVisibleMonthWindowWhenEnabled() = runTest {
-        enableDirectArr()
+    fun configuredServers_keepTheGateOpen() = runTest {
+        arr.servers = ArrServiceSummary(sonarrServers = listOf(mockk()))
         val vm = newViewModel()
         advanceUntilIdle()
+
+        assertFalse(vm.state.value.noServers)
+    }
+
+    @Test
+    fun refreshFetchesTheVisibleMonthWindow() = runTest {
+        val vm = newViewModel()
+        advanceUntilIdle()
+        assertEquals(1, arr.refreshCalls.size, "init refresh")
 
         vm.refresh()
         advanceUntilIdle()
 
         val month = YearMonth.now()
-        assertEquals(month.atDay(1) to month.atEndOfMonth(), arr.refreshCalls.single())
+        assertEquals(month.atDay(1) to month.atEndOfMonth(), arr.refreshCalls.last())
         assertFalse(vm.state.value.isLoading)
     }
 
     @Test
     fun refreshFailureSurfacesErrorMessage() = runTest {
-        enableDirectArr()
         arr.refreshResult = Result.failure(RuntimeException("boom"))
         val vm = newViewModel()
         advanceUntilIdle()
@@ -193,7 +178,6 @@ class UpcomingCalendarViewModelTest {
 
     @Test
     fun calendarFlowItemsMirrorIntoState() = runTest {
-        enableDirectArr()
         val vm = newViewModel()
         advanceUntilIdle()
 
@@ -207,7 +191,6 @@ class UpcomingCalendarViewModelTest {
 
     @Test
     fun changeMonthClearsItemsAndRestartsCollectorOnNewWindow() = runTest {
-        enableDirectArr()
         arr.calendarItems.value = listOf(item(1))
         val vm = newViewModel()
         advanceUntilIdle()
@@ -234,7 +217,6 @@ class UpcomingCalendarViewModelTest {
 
     @Test
     fun goToDateReportsWhetherTheMonthChanged() = runTest {
-        enableDirectArr()
         val vm = newViewModel()
         advanceUntilIdle()
         val windowsBefore = arr.calendarWindows.size
@@ -258,17 +240,17 @@ class UpcomingCalendarViewModelTest {
     fun setFilterIsPureClientSideState() = runTest {
         val vm = newViewModel()
         advanceUntilIdle()
+        val refreshesBefore = arr.refreshCalls.size
 
         vm.setFilter(CalendarFilter.SERIES)
         assertEquals(CalendarFilter.SERIES, vm.state.value.filter)
-        assertTrue(arr.refreshCalls.isEmpty())
+        assertEquals(refreshesBefore, arr.refreshCalls.size)
     }
 
     // ── enrichment ─────────────────────────────────────────────────────────
 
     @Test
     fun enrichmentResolvesPostersThroughTheRightDetailsEndpoint() = runTest {
-        enableDirectArr()
         arr.calendarItems.value = listOf(
             item(101, mediaType = com.raulshma.jellyplay.core.model.arr.ArrMediaType.MOVIE),
             item(202, mediaType = com.raulshma.jellyplay.core.model.arr.ArrMediaType.SERIES),
@@ -294,7 +276,6 @@ class UpcomingCalendarViewModelTest {
 
     @Test
     fun enrichmentSemaphoreBoundsConcurrentLookups() = runTest {
-        enableDirectArr()
         seerr.lookupDelayMs = 100
         arr.calendarItems.value = (1..8).map { item(it) }
         val vm = newViewModel()
@@ -310,7 +291,6 @@ class UpcomingCalendarViewModelTest {
 
     @Test
     fun enrichmentIsAppendOnlyAndSkipsAlreadyEnrichedIds() = runTest {
-        enableDirectArr()
         arr.calendarItems.value = listOf(item(1))
         val vm = newViewModel()
         advanceUntilIdle()
@@ -404,7 +384,10 @@ private class FakeArrRepository : ArrRepository {
         return refreshResult
     }
 
-    override suspend fun resolveServers(): Result<ArrServiceSummary> = unused()
+    /** The resolved server set the gate reads; empty by default (no servers). */
+    var servers: ArrServiceSummary = ArrServiceSummary()
+
+    override suspend fun resolveServers(): Result<ArrServiceSummary> = Result.success(servers)
     override fun invalidateServers() = unused()
     override fun queue(): Flow<List<ArrQueueItem>> = unused()
     override fun blocklist(): Flow<List<ArrBlocklistItem>> = unused()
@@ -527,15 +510,4 @@ private class FakeSeerrRepository : SeerrRepository {
     override fun stopPolling() = unused()
 
     private fun unused(): Nothing = error("unused in calendar tests")
-}
-
-/** In-memory [DataStore] — single-threaded sequential updates, re-emits on write. */
-private class FakePreferencesDataStore : DataStore<Preferences> {
-    private val state = MutableStateFlow(emptyPreferences())
-    override val data: Flow<Preferences> = state
-    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
-        val next = transform(state.value)
-        state.value = next
-        return next
-    }
 }

@@ -28,8 +28,8 @@
     <string name="arrqueue_status_unknown">不明</string>
 
     <!-- Feature disabled state -->
-    <string name="arrqueue_disabled_title">*arr直接連携はオフです</string>
-    <string name="arrqueue_disabled_body">設定 → 連携で有効化すると、統合ダウンロードキューを表示できます。</string>
+    <string name="arrqueue_no_servers_title">Radarr / Sonarr サーバーがありません</string>
+    <string name="arrqueue_no_servers_body">Radarr または Sonarr サーバーが見つかりませんでした。サーバーを追加するか、設定 → 連携で Seerr からの自動検出を有効にすると、統合ダウンロードキューを表示できます。</string>
     <string name="arrqueue_open_settings">*arr設定を開く</string>
 
     <!-- Empty state -->

@@ -398,13 +398,12 @@ internal class HomeRefresher(
                 val discoverDeferred = if (fetchInputs.discoverEnabled()) {
                     async { runCatchingRethrowingCancellation { discoverSources.fetchDiscoverSections(fetchInputs.seerrPreferences()) } }
                 } else null
-                // Direct *arr "Recently Grabbed" calendar — gated by the
-                // DIRECT_ARR_INTEGRATION flag and the same TTL gate as
-                // discover sections so it never adds extra round-trips on
-                // every refresh.
-                val arrDeferred = if (fetchInputs.directArrEnabled()) {
-                    async { runCatchingRethrowingCancellation { discoverSources.fetchRecentlyGrabbed() } }
-                } else null
+                // Direct *arr "Recently Grabbed" calendar — rides the same
+                // TTL gate as discover sections so it never adds extra
+                // round-trips on every refresh. No feature flag (ADR-0019): the
+                // repository answers empty when no Radarr/Sonarr server is
+                // configured, and the row hides on an empty list.
+                val arrDeferred = async { runCatchingRethrowingCancellation { discoverSources.fetchRecentlyGrabbed() } }
 
                 mainDeferred.await()
                     .onSuccess { homeResult ->
@@ -520,7 +519,7 @@ internal class HomeRefresher(
                 // swallowed by runCatching above; the results are
                 // intentionally ignored.
                 discoverDeferred?.await()
-                arrDeferred?.await()
+                arrDeferred.await()
             }
         } finally {
             // Defensive phase settle — but only if this fetch was NOT

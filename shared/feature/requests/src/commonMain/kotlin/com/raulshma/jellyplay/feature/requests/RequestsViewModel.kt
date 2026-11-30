@@ -7,8 +7,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import com.raulshma.jellyplay.core.concurrency.mapConcurrent
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.SelectionState
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadSummary
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
@@ -112,7 +110,6 @@ internal fun RequestsUiState.liveSelectedIds(): List<Int> {
 class RequestsViewModel(
     private val seerrRepository: SeerrRepository,
     private val arrRepository: ArrRepository,
-    private val experimentalGate: ExperimentalFeatureGate,
 ) : JellyPlayViewModel() {
 
     private val _state = composeState(RequestsUiState())
@@ -126,7 +123,7 @@ class RequestsViewModel(
     // structural list.
     private val _mediaInfo = MutableStateFlow<Map<Int, RequestMediaInfo>>(emptyMap())
     val mediaInfo: StateFlow<Map<Int, RequestMediaInfo>> = _mediaInfo.asStateFlow()
-    /** Direct *arr download progress, keyed by Seerr request `media.tmdbId`. Empty when the feature flag is off or no *arr is configured. */
+    /** Direct *arr download progress, keyed by Seerr request `media.tmdbId`. Empty when no *arr server is configured. */
     private val _downloadProgress = MutableStateFlow<Map<Int, ArrDownloadSummary>>(emptyMap())
     val downloadProgress: StateFlow<Map<Int, ArrDownloadSummary>> = _downloadProgress.asStateFlow()
     /** Full queue items (for management actions), keyed by tmdbId. */
@@ -211,8 +208,8 @@ class RequestsViewModel(
     )
 
     // Eagerly shared (not `WhileSubscribed`): [loadRequests] reads it via
-    // `.value` without holding a collector (the same trap that pins
-    // [ExperimentalFeatureGate.directArrEnabled]'s Eagerly sharing) and no
+    // `.value` without holding a collector (under `WhileSubscribed` the
+    // upstream flow would never start) and no
     // screen collects it — under `WhileSubscribed` the value would stay
     // `null` forever and "My Requests" would never filter.
     val currentUser: StateFlow<SeerrCurrentUser?> = seerrRepository.currentUser
@@ -305,7 +302,7 @@ class RequestsViewModel(
                         isLoading = false,
                     )
                     enrichRequests(page.items)
-                    // Direct *arr download progress (no-op when flag off or unconfigured).
+                    // Direct *arr download progress (no-op when no server is configured).
                     enrichDownloadProgress(page.items)
                 },
                 onFailure = {
@@ -350,14 +347,14 @@ class RequestsViewModel(
 
     /**
      * Enriches each distinct request tmdbId with its direct *arr download
-     * progress + full queue row (no-op when the
-     * [ExperimentalFeature.DIRECT_ARR_INTEGRATION] flag is off). Per-tmdb
+     * progress + full queue row. With no Radarr/Sonarr server configured
+     * (Seerr-discovered or manual — the only gate, ADR-0019) the repository
+     * resolves nothing, so every lookup degrades to null. Per-tmdb
      * failures are swallowed (the *arr repository already degrades to null);
      * a missing download simply leaves the maps untouched and the bottom
      * sheet falls back to Seerr's raw `downloadStatus` text.
      */
     private fun enrichDownloadProgress(requests: List<SeerrRequestItem>) {
-        if (!experimentalGate.directArrEnabled.value) return
         val distinctTmdbIds = requests.mapNotNull { it.media.tmdbId.takeIf { id -> id != 0 } }.distinct()
         if (distinctTmdbIds.isEmpty()) return
         downloadEnricher.enrich(ids = distinctTmdbIds)

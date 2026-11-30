@@ -378,13 +378,12 @@ internal val diffFieldOmissions: Map<PreferenceResetCategory, Set<String>> = map
         "ss_unhide_cw_title",
     ),
     PreferenceResetCategory.EXPERIMENTAL to setOf(
-        // All three are members of the ONE enabled_experimental_features set
-        // key (keyName identical on the three spec rows): the reset review
+        // Both are members of the ONE enabled_experimental_features set
+        // key (keyName identical on the two spec rows): the reset review
         // surfaces the set (diff_experimental_enabled_features, count) —
-        // per-member rows would triple-count a single reset key.
+        // per-member rows would double-count a single reset key.
         "ss_HOME_CARD_CLIPPING_title",
         "ss_MEDIA_CARD_PEEK_title",
-        "ss_DIRECT_ARR_INTEGRATION_title",
     ),
 )
 

@@ -23,7 +23,7 @@ class ExperimentalPreferenceSpecsTest {
     @Test
     fun `search entries keep the retired hand-written ids in catalog order`() {
         assertEquals(
-            listOf("experimental", "HOME_CARD_CLIPPING", "MEDIA_CARD_PEEK", "DIRECT_ARR_INTEGRATION", "arr_settings"),
+            listOf("experimental", "HOME_CARD_CLIPPING", "MEDIA_CARD_PEEK", "arr_settings"),
             ExperimentalPreferenceSpecs.searchEntries.map { it.id },
         )
     }
@@ -58,17 +58,6 @@ class ExperimentalPreferenceSpecsTest {
         assertEquals(listOf("press", "hold", "peek", "preview", "media card", "long press", "experimental"), peek.keywords)
         assertEquals("experimental_settings", peek.routeKind)
         assertEquals(true, peek.isAdvanced)
-
-        val directArr = entry("DIRECT_ARR_INTEGRATION")
-        assertEquals("ss_DIRECT_ARR_INTEGRATION_title", directArr.titleKey)
-        assertEquals("ss_DIRECT_ARR_INTEGRATION_subtitle", directArr.subtitleKey)
-        assertEquals("ss_cat_experimental", directArr.categoryKey)
-        assertEquals(
-            listOf("radarr", "sonarr", "arr", "download", "queue", "calendar", "coming soon", "grabbed", "imported"),
-            directArr.keywords,
-        )
-        assertEquals("experimental_settings", directArr.routeKind)
-        assertFalse(directArr.isAdvanced)
 
         val arrSettings = entry("arr_settings")
         assertEquals("ss_arr_settings_title", arrSettings.titleKey)
@@ -114,7 +103,6 @@ class ExperimentalPreferenceSpecsTest {
     fun `knob specs bind the store's canonical keys, defaults and reset categories`() {
         assertBindsKey(ExperimentalStore.Keys.ENABLED_EXPERIMENTAL_FEATURES, ExperimentalPreferenceSpecs.HOME_CARD_CLIPPING.typedKey())
         assertBindsKey(ExperimentalStore.Keys.ENABLED_EXPERIMENTAL_FEATURES, ExperimentalPreferenceSpecs.MEDIA_CARD_PEEK.typedKey())
-        assertBindsKey(ExperimentalStore.Keys.ENABLED_EXPERIMENTAL_FEATURES, ExperimentalPreferenceSpecs.DIRECT_ARR_INTEGRATION.typedKey())
         assertBindsKey(ExperimentalStore.Keys.SELF_UPDATE_CHECK_ENABLED, ExperimentalPreferenceSpecs.SELF_UPDATE_CHECK_ENABLED.typedKey())
         assertBindsKey(ExperimentalStore.Keys.SELF_UPDATE_DOWNLOAD_ENABLED, ExperimentalPreferenceSpecs.SELF_UPDATE_DOWNLOAD_ENABLED.typedKey())
         assertBindsKey(ExperimentalStore.Keys.APP_LANGUAGE, ExperimentalPreferenceSpecs.APP_LANGUAGE.typedKey())

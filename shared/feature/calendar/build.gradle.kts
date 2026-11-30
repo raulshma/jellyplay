@@ -20,8 +20,6 @@ kotlin {
             // The whole module runs kotlinx.datetime — grouping helpers,
             // VM month windows, and the date-picker epoch math included.
             implementation(libs.kotlinx.datetime)
-            // ExperimentalStore (DIRECT_ARR_INTEGRATION flag slice).
-            implementation(project(":shared:core:datastore"))
             implementation(project(":shared:core:ui"))
             // (The legacy build's lifecycle-viewmodel-navigation3 edge was
             // dropped: no calendar file imports it — navigation entries use

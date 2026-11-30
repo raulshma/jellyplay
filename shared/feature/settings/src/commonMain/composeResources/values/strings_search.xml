@@ -564,8 +564,6 @@
     <string name="ss_experimental_subtitle">Early-access features in development</string>
     <string name="ss_HOME_CARD_CLIPPING_title">Card Clipping</string>
     <string name="ss_HOME_CARD_CLIPPING_subtitle">Clip home-screen cards to their rounded shape</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_title">Direct *arr Integration</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_subtitle">Download-queue progress and a coming-soon calendar from your Radarr/Sonarr</string>
     <string name="ss_arr_settings_title">Radarr / Sonarr Servers</string>
     <string name="ss_arr_settings_subtitle">Configure direct Radarr/Sonarr server connections</string>
     <string name="ss_screensaver_transition_style_subtitle">How the screensaver switches between images</string>

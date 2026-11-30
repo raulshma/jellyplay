@@ -417,7 +417,6 @@ class FusedRowsRatchetTest {
                 ExperimentalSettingsIds.EXPERIMENTAL,
                 ExperimentalSettingsIds.HOME_CARD_CLIPPING,
                 ExperimentalSettingsIds.MEDIA_CARD_PEEK,
-                ExperimentalSettingsIds.DIRECT_ARR_INTEGRATION,
                 ExperimentalSettingsIds.ARR_SETTINGS,
             )
             ).toSet()

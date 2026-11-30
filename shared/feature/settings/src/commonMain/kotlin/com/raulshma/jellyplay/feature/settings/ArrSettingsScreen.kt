@@ -85,15 +85,16 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_refr
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_sonarr
 
 /**
- * Settings surface for the Direct *arr Integration experimental feature.
+ * Settings surface for the direct Radarr/Sonarr integration.
  *
  * Lists every server JellyPlay will contact (auto-discovered via Seerr first,
  * then manual overrides), lets the user toggle Seerr auto-discovery, and
  * provides add/remove for manual server entries. Discovered servers are
  * read-only — to remove one, edit it in Seerr.
  *
- * The screen assumes the caller has already gated on the
- * `DIRECT_ARR_INTEGRATION` experimental flag; it does not re-check.
+ * The server list resolved here is the *arr features' only gate (ADR-0019):
+ * queue, calendar, requests enrichment and Manage Series run when at least
+ * one server is configured and stay inert otherwise.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable

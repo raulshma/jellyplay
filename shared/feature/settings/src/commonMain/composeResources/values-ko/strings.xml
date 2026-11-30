@@ -417,7 +417,6 @@
     <string name="settings_exp_card_clipping_subtitle">스크롤 중 홈 화면 카드를 행 가장자리(및 둥근 모서리)로 클리핑</string>
     <string name="settings_exp_press_hold_preview">길게 눌러 미리보기</string>
     <string name="settings_exp_press_hold_preview_subtitle">미디어 카드를 길게 눌러 흐려진 미리보기를 보고, 놓으면 닫기</string>
-    <string name="settings_exp_arr_integration_subtitle">Radarr/Sonarr에서 요청의 다운로드 대기열 진행률과 홈의 예정된 캘린더를 표시. 서버 세부 정보는 Seerr에서 자동 감지되며 *arr 설정에서 수동 재정의</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 

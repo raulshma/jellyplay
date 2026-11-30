@@ -643,7 +643,6 @@
     <string name="settings_exp_card_clipping_subtitle">Clip home-screen cards to their row edges (and rounded shape) while scrolling</string>
     <string name="settings_exp_press_hold_preview">Press-and-Hold Preview</string>
     <string name="settings_exp_press_hold_preview_subtitle">Long-press a media card to peek a blurred detail preview; release to dismiss</string>
-    <string name="settings_exp_arr_integration_subtitle">Show download-queue progress on Requests and a coming-soon calendar on Home from your Radarr/Sonarr. Server details are auto-discovered from Seerr; manual override in *arr settings</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 

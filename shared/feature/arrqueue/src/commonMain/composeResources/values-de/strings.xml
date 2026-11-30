@@ -28,8 +28,8 @@
     <string name="arrqueue_status_unknown">Unbekannt</string>
 
     <!-- Feature disabled state -->
-    <string name="arrqueue_disabled_title">Direkte *arr-Integration ist deaktiviert</string>
-    <string name="arrqueue_disabled_body">Aktiviere sie unter Einstellungen → Integrationen, um die kombinierte Download-Warteschlange anzuzeigen.</string>
+    <string name="arrqueue_no_servers_title">Keine Radarr- oder Sonarr-Server</string>
+    <string name="arrqueue_no_servers_body">Es wurde kein Radarr- oder Sonarr-Server gefunden. Füge einen hinzu oder aktiviere die Seerr-Auto-Erkennung unter Einstellungen → Integrationen, um die kombinierte Download-Warteschlange anzuzeigen.</string>
     <string name="arrqueue_open_settings">*arr-Einstellungen öffnen</string>
 
     <!-- Empty state -->
