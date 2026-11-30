@@ -547,7 +547,8 @@ class PreferenceProjections constructor(
             stores.audio.audio,
             stores.subtitle.subtitle,
             stores.security.security,
-            ::OnboardingPlayerAudioSubSecurityBundle,
+            stores.downloads.downloads,
+            ::OnboardingPlayerAudioSubSecurityDownloadsBundle,
         ),
     ) { g1, g2 ->
         OnboardingPreferences(
@@ -583,6 +584,10 @@ class PreferenceProjections constructor(
             audioNormalizationEnabled = g2.audio.audioNormalizationEnabled,
             audioAutoplayNext = g2.audio.audioAutoplayNext,
             subtitleStyle = g2.subtitle.subtitleStyle,
+            wifiOnlyDownloads = g2.downloads.wifiOnlyDownloads,
+            downloadQuality = g2.downloads.downloadQuality,
+            smartDownloadsEnabled = g2.downloads.smartDownloadsEnabled,
+            autoDownloadMode = g2.downloads.autoDownloadMode,
             pinLockEnabled = g2.security.pinLockEnabled,
             biometricLockEnabled = g2.security.biometricLockEnabled,
             autoLockTimerMs = g2.security.autoLockTimerMs,

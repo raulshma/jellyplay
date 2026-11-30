@@ -47,6 +47,19 @@ import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_security_title
 import org.jetbrains.compose.resources.stringResource
 
+private val AUTO_LOCK_CHOICES = listOf(0L, 15_000L, 30_000L, 60_000L, 300_000L)
+
+@Composable
+private fun Long.autoLockLabel(): String = stringResource(
+    when (this) {
+        0L -> Res.string.onboarding_security_lock_never
+        15_000L -> Res.string.onboarding_security_lock_15s
+        30_000L -> Res.string.onboarding_security_lock_30s
+        60_000L -> Res.string.onboarding_security_lock_1m
+        else -> Res.string.onboarding_security_lock_5m
+    },
+)
+
 @Composable
 fun SecurityStep(
     pinLockEnabled: Boolean,
@@ -70,7 +83,12 @@ fun SecurityStep(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(
+                start = OnboardingPageHorizontalPadding,
+                top = 12.dp,
+                end = OnboardingPageHorizontalPadding,
+                bottom = 16.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         OnboardingStepScaffold(
@@ -160,33 +178,15 @@ fun SecurityStep(
 
             Spacer(Modifier.height(8.dp))
 
-            Text(
-                text = stringResource(Res.string.onboarding_security_auto_lock_timer),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                listOf(0L, 15_000L, 30_000L, 60_000L, 300_000L).forEach { duration ->
-                    val selected = duration == autoLockTimerMs
-                    OnboardingOptionCard(
-                        label = when (duration) {
-                            0L -> stringResource(Res.string.onboarding_security_lock_never)
-                            15_000L -> stringResource(Res.string.onboarding_security_lock_15s)
-                            30_000L -> stringResource(Res.string.onboarding_security_lock_30s)
-                            60_000L -> stringResource(Res.string.onboarding_security_lock_1m)
-                            300_000L -> stringResource(Res.string.onboarding_security_lock_5m)
-                            else -> "?"
-                        },
-                        selected = selected,
-                        onClick = { onAutoLockTimerMsChange(duration) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+            OnboardingField(label = stringResource(Res.string.onboarding_security_auto_lock_timer)) {
+                // Chips, not equal shares: five cards across a phone are 40dp
+                // each, too narrow for "Never" at a large font scale.
+                OnboardingChoiceChips(
+                    options = AUTO_LOCK_CHOICES,
+                    selected = autoLockTimerMs,
+                    label = { it.autoLockLabel() },
+                    onSelect = onAutoLockTimerMsChange,
+                )
             }
         }
     }

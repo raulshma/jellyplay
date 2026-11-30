@@ -24,8 +24,8 @@ import kotlinx.coroutines.withContext
  *  - **Preferences**, projected centrally off the owning store slices by
  *    [PreferenceProjections]. The fields span 8 domains (appearance, home
  *    discovery, navigation, playback, video player, audio, subtitle,
- *    security) and are combined into one holder so the screen keeps its
- *    single `preferences.field` read pattern.
+ *    downloads, security) and are combined into one holder so the screen
+ *    keeps its single `preferences.field` read pattern.
  *
  *  - **Page truth** — [currentPage] is the single source for which wizard
  *    page is live; the pager only mirrors it. Every turn (Next button,
@@ -66,6 +66,26 @@ class OnboardingViewModel(
     /** One-shot wizard exits, consumed exactly once by the screen. */
     private val _exits = Channel<WizardExit>(Channel.BUFFERED)
     val exits = _exits.receiveAsFlow()
+
+    /**
+     * Bumped whenever page truth is rewound for a new visit. The screen uses it
+     * to jump its pager back to WELCOME without animating through (and
+     * re-reporting) the pages in between — nav3's state holder can retain the
+     * pager state across a wizard pop/re-open.
+     */
+    private val _entryEpoch = stateFlow(0)
+    val entryEpoch = _entryEpoch.flow
+
+    /**
+     * Starts a new wizard visit at WELCOME. nav3 installs no per-entry
+     * ViewModelStoreOwner, so this activity-scoped ViewModel survives a pop and
+     * a re-open from Settings → Setup wizard. Without the reset, re-running the
+     * wizard would resume at the page the last run left on (often Completion).
+     */
+    fun startFresh() {
+        _currentPage.set(0)
+        _entryEpoch.set(_entryEpoch.value + 1)
+    }
 
     /**
      * Turns to [target]: lands a pending debounced Seerr field write first,
@@ -114,6 +134,12 @@ class OnboardingViewModel(
             seerrEditActions.flushPendingFieldWrites()
             if (markComplete) completeOnboarding()
             _exits.trySend(if (markComplete) WizardExit.Complete else WizardExit.Abandon)
+            // Rewind page truth on the way out: the VM is activity-scoped and
+            // nav3's state holder can retain the screen composition, so a
+            // LaunchedEffect on re-entry is not guaranteed to run. Resetting
+            // here keeps every re-run of the wizard at WELCOME.
+            _currentPage.set(0)
+            _entryEpoch.set(_entryEpoch.value + 1)
         }
     }
 

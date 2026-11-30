@@ -65,19 +65,22 @@ servers as you want and switch between them with a tap.
 The Onboarding Wizard continues with:
 
 - **Appearance** — light, dark, OLED, or system theme; dynamic theming
-  extracted from your library artwork
-- **Performance** — enable Performance Mode to disable animations on
+  extracted from your library artwork; Performance Mode toggle for
   low-end devices
 - **Home Layout** — choose Video or Music-first home, customize which
   sections appear
-- **Video Player** — pick your preferred engine (ExoPlayer / libmpv /
-  LibVLC), streaming quality, seek duration, gesture preferences
-- **Audio Player** — default speed, gapless playback, crossfade, normalization
+- **Playback** — one step for video and audio: preferred engine
+  (ExoPlayer / libmpv / LibVLC), streaming quality, gesture preferences,
+  orientation, default speed, gapless playback, crossfade, normalization
 - **Subtitles** — font, size, color, background
+- **Offline & Downloads** — Wi-Fi-only downloads, download quality, smart
+  downloads, and auto-download policy
 - **Security** — PIN lock and biometric lock with auto-lock timer
 - **Seerr** *(optional)* — connect your Seerr / Overseerr
   server for media requests — see the
   [Seerr integration guide](./jellyseerr-integration.md)
+- **Review** — a read-only recap of your choices with an Edit jump back to
+  any step, followed by the completion page
 
 You can re-run the wizard at any time from **Settings → System → Setup Wizard**.
 

@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.datastore.settings
 import com.raulshma.jellyplay.core.datastore.appearance.AppearanceSlice
 import com.raulshma.jellyplay.core.datastore.audio.AudioSlice
 import com.raulshma.jellyplay.core.datastore.audioeffects.AudioEffectsSlice
+import com.raulshma.jellyplay.core.datastore.downloads.DownloadsSlice
 import com.raulshma.jellyplay.core.datastore.engine.PlayerEngineSlice
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoverySlice
@@ -217,12 +218,13 @@ internal data class OnboardingThemeHomeNavPlaybackBundle(
     val playback: PlaybackSlice,
 )
 
-/** Second half of the onboarding combine: player + audio + subtitle + security. */
-internal data class OnboardingPlayerAudioSubSecurityBundle(
+/** Second half of the onboarding combine: player + audio + subtitle + security + downloads. */
+internal data class OnboardingPlayerAudioSubSecurityDownloadsBundle(
     val video: VideoPlayerSlice,
     val audio: AudioSlice,
     val subtitle: SubtitleSlice,
     val security: SecuritySlice,
+    val downloads: DownloadsSlice,
 )
 
 /** Slice half of the settings-screen combine. */

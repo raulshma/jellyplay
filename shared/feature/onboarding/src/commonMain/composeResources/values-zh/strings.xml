@@ -127,4 +127,61 @@
 
     <!-- auto-localized: previously translatable="false" (1) -->
     <string name="onboarding_feature_syncplay">SyncPlay — 一起观看</string>
+
+    <!-- Redesigned onboarding steps (playback merge, downloads, review) -->
+    <string name="onboarding_playback_title">播放</string>
+    <string name="onboarding_playback_subtitle">根据观看和聆听习惯调整视频与音频</string>
+    <string name="onboarding_playback_video_section">视频</string>
+    <string name="onboarding_playback_audio_section">音频</string>
+    <string name="onboarding_downloads_title">离线与下载</string>
+    <string name="onboarding_downloads_subtitle">选择 JellyPlay 如何下载媒体以供离线播放</string>
+    <string name="onboarding_downloads_wifi_only">仅通过 Wi-Fi 下载</string>
+    <string name="onboarding_downloads_wifi_only_subtitle">避免使用移动数据进行下载</string>
+    <string name="onboarding_downloads_quality">下载画质</string>
+    <string name="onboarding_downloads_smart">智能下载</string>
+    <string name="onboarding_downloads_smart_subtitle">观看时自动获取下一集</string>
+    <string name="onboarding_downloads_auto_mode">自动下载新剧集</string>
+    <string name="onboarding_downloads_auto_never">从不</string>
+    <string name="onboarding_downloads_auto_instant">立即</string>
+    <string name="onboarding_downloads_auto_ask">询问我</string>
+    <string name="onboarding_review_title">检查设置</string>
+    <string name="onboarding_review_subtitle">一切就绪。开始前可返回修改任何内容。</string>
+    <string name="onboarding_review_edit">编辑</string>
+    <string name="onboarding_review_item_appearance">外观</string>
+    <string name="onboarding_review_item_home">主屏幕布局</string>
+    <string name="onboarding_review_item_playback">播放</string>
+    <string name="onboarding_review_item_subtitles">字幕</string>
+    <string name="onboarding_review_item_downloads">离线与下载</string>
+    <string name="onboarding_review_item_security">隐私与安全</string>
+    <string name="onboarding_review_item_seerr">集成 (Seerr)</string>
+    <string name="onboarding_review_on">开启</string>
+    <string name="onboarding_review_off">关闭</string>
+    <string name="onboarding_review_connected">已连接</string>
+    <string name="onboarding_review_not_configured">未配置</string>
+    <string name="onboarding_review_theme">主题</string>
+    <string name="onboarding_review_player">播放器</string>
+    <string name="onboarding_review_subtitle_size">字幕大小</string>
+    <string name="onboarding_review_pin">PIN 锁定</string>
+    <string name="onboarding_review_seerr">Seerr</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="onboarding_next_finish">Finish setup</string>
+    <string name="onboarding_up_next">Up next: %1$s</string>
+    <string name="onboarding_chapter_intro">Getting started</string>
+    <string name="onboarding_chapter_look">Make it yours</string>
+    <string name="onboarding_chapter_play">Play your way</string>
+    <string name="onboarding_chapter_safety">Safety &amp; extras</string>
+    <string name="onboarding_chapter_finish">Finish up</string>
+    <string name="onboarding_seerr_set_up_later">Set up later</string>
+    <!-- Redesign: localized enum labels + welcome action -->
+    <string name="onboarding_get_started">开始使用</string>
+    <string name="onboarding_home_layout_mode_video">视频</string>
+    <string name="onboarding_home_layout_mode_music">音乐</string>
+    <string name="onboarding_appearance_contrast_default">默认</string>
+    <string name="onboarding_appearance_contrast_medium">中</string>
+    <string name="onboarding_appearance_contrast_high">高</string>
+    <string name="onboarding_subtitles_edge_none">无</string>
+    <string name="onboarding_subtitles_edge_outline">描边</string>
+    <string name="onboarding_subtitles_edge_drop_shadow">投影</string>
+    <string name="onboarding_subtitles_edge_raised">凸起</string>
+    <string name="onboarding_subtitles_edge_depressed">凹陷</string>
 </resources>

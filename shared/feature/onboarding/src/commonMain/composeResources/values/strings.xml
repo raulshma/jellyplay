@@ -8,7 +8,17 @@
     <!-- OnboardingScreen bottom bar -->
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>
+    <string name="onboarding_next_finish">Finish setup</string>
+    <string name="onboarding_up_next">Up next: %1$s</string>
     <string name="onboarding_step_progress">Step %1$d of %2$d</string>
+    <string name="onboarding_get_started">Get started</string>
+
+    <!-- Wizard chapters — derived from OnboardingStep, not a second step axis -->
+    <string name="onboarding_chapter_intro">Getting started</string>
+    <string name="onboarding_chapter_look">Make it yours</string>
+    <string name="onboarding_chapter_play">Play your way</string>
+    <string name="onboarding_chapter_safety">Safety &amp; extras</string>
+    <string name="onboarding_chapter_finish">Finish up</string>
 
     <!-- CompletionStep -->
     <string name="onboarding_completion_title">All Set!</string>
@@ -35,10 +45,16 @@
     <string name="onboarding_subtitles_font_size">Font Size</string>
     <string name="onboarding_subtitles_font_color">Font Color</string>
     <string name="onboarding_subtitles_edge_type">Edge Type</string>
+    <string name="onboarding_subtitles_edge_none">None</string>
+    <string name="onboarding_subtitles_edge_outline">Outline</string>
+    <string name="onboarding_subtitles_edge_drop_shadow">Drop shadow</string>
+    <string name="onboarding_subtitles_edge_raised">Raised</string>
+    <string name="onboarding_subtitles_edge_depressed">Depressed</string>
 
     <!-- SeerrStep -->
     <string name="onboarding_seerr_title">Integrations</string>
     <string name="onboarding_seerr_subtitle">Optionally connect Seerr (Jellyseerr/Overseerr) for enhanced features. You can skip this step.</string>
+    <string name="onboarding_seerr_set_up_later">Set up later</string>
     <string name="onboarding_seerr_server_url">Server URL</string>
     <string name="onboarding_seerr_server_url_placeholder" translatable="false">http://localhost:5055</string>
     <string name="onboarding_seerr_api_key">API Key</string>
@@ -86,6 +102,8 @@
     <string name="onboarding_home_layout_title">Home Layout</string>
     <string name="onboarding_home_layout_subtitle">Choose what appears on your home screen</string>
     <string name="onboarding_home_layout_home_mode">Home Mode</string>
+    <string name="onboarding_home_layout_mode_video">Video</string>
+    <string name="onboarding_home_layout_mode_music">Music</string>
     <string name="onboarding_home_layout_nav_labels">Show navigation labels</string>
     <string name="onboarding_home_layout_nav_labels_subtitle">Display text labels under navigation bar icons</string>
     <string name="onboarding_home_layout_home_sections">Home Sections</string>
@@ -99,6 +117,9 @@
     <string name="onboarding_appearance_theme_dark">Dark</string>
     <string name="onboarding_appearance_theme_scheduled">Scheduled</string>
     <string name="onboarding_appearance_contrast">Contrast</string>
+    <string name="onboarding_appearance_contrast_default">Default</string>
+    <string name="onboarding_appearance_contrast_medium">Medium</string>
+    <string name="onboarding_appearance_contrast_high">High</string>
     <string name="onboarding_appearance_dynamic_theming">Dynamic theming</string>
     <string name="onboarding_appearance_dynamic_theming_subtitle">Match colors to your wallpaper</string>
     <string name="onboarding_appearance_oled_mode">OLED mode</string>
@@ -135,4 +156,40 @@
     <string name="onboarding_performance_description">Switches between the Standard and Performance levels: the Performance level suppresses animations, transitions and image work for smoother playback on lower-end devices. Fine-tune per-effect and pick Balanced any time in Settings → Performance.</string>
     <string name="onboarding_performance_enable">Enable performance mode</string>
     <string name="onboarding_performance_enable_subtitle">Lower-end device optimization (the Performance level)</string>
+
+    <!-- Redesigned onboarding steps (playback merge, downloads, review) -->
+    <string name="onboarding_playback_title">Playback</string>
+    <string name="onboarding_playback_subtitle">Tune video and audio to how you watch and listen</string>
+    <string name="onboarding_playback_video_section">Video</string>
+    <string name="onboarding_playback_audio_section">Audio</string>
+    <string name="onboarding_downloads_title">Offline &amp; Downloads</string>
+    <string name="onboarding_downloads_subtitle">Choose how JellyPlay downloads media for offline playback</string>
+    <string name="onboarding_downloads_wifi_only">Download over Wi-Fi only</string>
+    <string name="onboarding_downloads_wifi_only_subtitle">Avoid using mobile data for downloads</string>
+    <string name="onboarding_downloads_quality">Download quality</string>
+    <string name="onboarding_downloads_smart">Smart downloads</string>
+    <string name="onboarding_downloads_smart_subtitle">Automatically fetch the next episodes as you watch</string>
+    <string name="onboarding_downloads_auto_mode">Auto-download new episodes</string>
+    <string name="onboarding_downloads_auto_never">Never</string>
+    <string name="onboarding_downloads_auto_instant">Instantly</string>
+    <string name="onboarding_downloads_auto_ask">Ask me</string>
+    <string name="onboarding_review_title">Review your setup</string>
+    <string name="onboarding_review_subtitle">Everything is ready. Jump back to change anything before you start.</string>
+    <string name="onboarding_review_edit">Edit</string>
+    <string name="onboarding_review_item_appearance">Appearance</string>
+    <string name="onboarding_review_item_home">Home layout</string>
+    <string name="onboarding_review_item_playback">Playback</string>
+    <string name="onboarding_review_item_subtitles">Subtitles</string>
+    <string name="onboarding_review_item_downloads">Offline &amp; downloads</string>
+    <string name="onboarding_review_item_security">Privacy &amp; security</string>
+    <string name="onboarding_review_item_seerr">Integrations (Seerr)</string>
+    <string name="onboarding_review_on">On</string>
+    <string name="onboarding_review_off">Off</string>
+    <string name="onboarding_review_connected">Connected</string>
+    <string name="onboarding_review_not_configured">Not configured</string>
+    <string name="onboarding_review_theme">Theme</string>
+    <string name="onboarding_review_player">Player</string>
+    <string name="onboarding_review_subtitle_size">Subtitle size</string>
+    <string name="onboarding_review_pin">PIN lock</string>
+    <string name="onboarding_review_seerr">Seerr</string>
 </resources>

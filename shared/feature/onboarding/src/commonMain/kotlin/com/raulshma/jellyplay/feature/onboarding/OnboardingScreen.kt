@@ -46,26 +46,42 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.model.AutoDownloadMode
+import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.GestureMode
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import com.raulshma.jellyplay.core.ui.components.biometricPromptAvailable
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_completion_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_downloads_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_get_started
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_home_layout_title
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_next
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_next_finish
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_playback_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_review_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_security_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_subtitles_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_up_next
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_welcome_title
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowRight
 import com.raulshma.jellyplay.feature.onboarding.components.AppearanceStep
-import com.raulshma.jellyplay.feature.onboarding.components.AudioPlayerStep
 import com.raulshma.jellyplay.feature.onboarding.components.CompletionStep
+import com.raulshma.jellyplay.feature.onboarding.components.DownloadsStep
 import com.raulshma.jellyplay.feature.onboarding.components.HomeLayoutStep
 import com.raulshma.jellyplay.feature.onboarding.components.OnboardingProgressHeader
-import com.raulshma.jellyplay.feature.onboarding.components.PerformanceStep
+import com.raulshma.jellyplay.feature.onboarding.components.PlaybackStep
+import com.raulshma.jellyplay.feature.onboarding.components.ReviewStep
 import com.raulshma.jellyplay.feature.onboarding.components.SeerrStep
 import com.raulshma.jellyplay.feature.onboarding.components.SecurityStep
 import com.raulshma.jellyplay.feature.onboarding.components.SubtitlesStep
-import com.raulshma.jellyplay.feature.onboarding.components.VideoPlayerStep
 import com.raulshma.jellyplay.feature.onboarding.components.WelcomeStep
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -84,8 +100,16 @@ fun OnboardingScreen(
     val pagerState = rememberPagerState(pageCount = { OnboardingStep.count })
     val lastPage = OnboardingStep.count - 1
     var bottomBarVisible by remember { mutableStateOf(false) }
+    // A forced rewind jumps the pager; those intermediate pages must not be
+    // reported back as user turns (they would move page truth off WELCOME).
+    var suppressSettle by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { bottomBarVisible = true }
+    LaunchedEffect(Unit) {
+        // The VM is activity-scoped (nav3 has no per-entry owner), so a wizard
+        // re-opened from Settings must explicitly start a new visit at page 0.
+        viewModel.startFresh()
+        bottomBarVisible = true
+    }
 
     // Pager <-> ViewModel two-way sync. Each direction acts only on a
     // difference, so the pair cannot feed each other a loop: a ViewModel
@@ -94,7 +118,20 @@ fun OnboardingScreen(
     // yet — the only case the ack acts on.
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }
-            .collect { page -> viewModel.onPageSettled(page) }
+            .collect { page ->
+                if (!suppressSettle) viewModel.onPageSettled(page)
+            }
+    }
+
+    // A new visit (or an exit rewind) lands the pager on WELCOME immediately.
+    LaunchedEffect(viewModel) {
+        viewModel.entryEpoch.collect {
+            if (pagerState.currentPage != 0) {
+                suppressSettle = true
+                pagerState.scrollToPage(0)
+                suppressSettle = false
+            }
+        }
     }
     LaunchedEffect(pagerState) {
         viewModel.currentPage.collect { page ->
@@ -187,6 +224,7 @@ fun OnboardingScreen(
                                 accentColorSwatch = preferences.theme.accentColorSwatch,
                                 colorStyle = preferences.theme.colorStyle,
                                 homeHeroEnabled = preferences.homeHeroEnabled,
+                                performanceMode = preferences.performanceMode,
                                 onThemeModeChange = { mode -> viewModel.edit { it.appearance.setThemeMode(mode) } },
                                 onDynamicThemingChange = { enabled -> viewModel.edit { it.appearance.setDynamicTheming(enabled) } },
                                 onOledModeChange = { enabled -> viewModel.edit { it.appearance.setOledMode(enabled) } },
@@ -194,13 +232,6 @@ fun OnboardingScreen(
                                 onAccentColorSwatchChange = { swatch -> viewModel.edit { it.appearance.setAccentColorSwatch(swatch) } },
                                 onColorStyleChange = { style -> viewModel.edit { it.appearance.setColorStyle(style) } },
                                 onHomeHeroEnabledChange = { enabled -> viewModel.edit { it.homeDiscovery.setHomeHeroEnabled(enabled) } },
-                                modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
-                            )
-                        }
-
-                        OnboardingStep.PERFORMANCE -> {
-                            PerformanceStep(
-                                performanceMode = preferences.performanceMode,
                                 onPerformanceModeChange = { enabled -> viewModel.edit { it.appearance.setPerformanceMode(enabled) } },
                                 modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
                             )
@@ -218,20 +249,25 @@ fun OnboardingScreen(
                             )
                         }
 
-                        OnboardingStep.VIDEO_PLAYER -> {
+                        OnboardingStep.PLAYBACK -> {
                             // One binary switch can't express GestureMode's three
-                            // states: re-enabling must restore a TAP_ONLY user's
+                            // states: re-enabling must restore the user's prior
                             // choice, not silently upgrade them to ALL.
                             var lastEnabledGestureMode by remember {
                                 mutableStateOf(preferences.videoGestureMode.takeIf { it != GestureMode.NONE })
                             }
-                            VideoPlayerStep(
+                            PlaybackStep(
                                 preferredPlayer = preferences.preferredPlayer,
                                 streamingQuality = preferences.streamingQuality,
                                 seekDurationMs = preferences.videoSeekDurationMs,
                                 gesturesEnabled = preferences.videoGestureMode.tapsEnabled,
                                 defaultOrientation = preferences.videoDefaultOrientation,
-                                autoplayNext = preferences.videoAutoplayNext,
+                                videoAutoplayNext = preferences.videoAutoplayNext,
+                                defaultSpeed = preferences.audioDefaultSpeed,
+                                gaplessEnabled = preferences.audioGaplessEnabled,
+                                crossfadeDurationMs = preferences.audioCrossfadeDurationMs,
+                                normalizationEnabled = preferences.audioNormalizationEnabled,
+                                audioAutoplayNext = preferences.audioAutoplayNext,
                                 onPreferredPlayerChange = { playerType -> viewModel.edit { it.playback.setPreferredPlayer(playerType) } },
                                 onStreamingQualityChange = { quality -> viewModel.edit { it.playback.setStreamingQuality(quality) } },
                                 onSeekDurationChange = { ms -> viewModel.edit { it.videoPlayer.setVideoSeekDurationMs(ms) } },
@@ -246,23 +282,12 @@ fun OnboardingScreen(
                                     }
                                 },
                                 onDefaultOrientationChange = { mode -> viewModel.edit { it.videoPlayer.setVideoDefaultOrientation(mode) } },
-                                onAutoplayNextChange = { enabled -> viewModel.edit { it.videoPlayer.setVideoAutoplayNext(enabled) } },
-                                modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
-                            )
-                        }
-
-                        OnboardingStep.AUDIO_PLAYER -> {
-                            AudioPlayerStep(
-                                defaultSpeed = preferences.audioDefaultSpeed,
-                                gaplessEnabled = preferences.audioGaplessEnabled,
-                                crossfadeDurationMs = preferences.audioCrossfadeDurationMs,
-                                normalizationEnabled = preferences.audioNormalizationEnabled,
-                                autoplayNext = preferences.audioAutoplayNext,
+                                onVideoAutoplayNextChange = { enabled -> viewModel.edit { it.videoPlayer.setVideoAutoplayNext(enabled) } },
                                 onDefaultSpeedChange = { speed -> viewModel.edit { it.audio.setAudioDefaultSpeed(speed) } },
                                 onGaplessEnabledChange = { enabled -> viewModel.edit { it.audio.setAudioGaplessEnabled(enabled) } },
                                 onCrossfadeDurationChange = { ms -> viewModel.edit { it.audio.setAudioCrossfadeDurationMs(ms) } },
                                 onNormalizationEnabledChange = { enabled -> viewModel.edit { it.audio.setAudioNormalizationEnabled(enabled) } },
-                                onAutoplayNextChange = { enabled -> viewModel.edit { it.audio.setAudioAutoplayNext(enabled) } },
+                                onAudioAutoplayNextChange = { enabled -> viewModel.edit { it.audio.setAudioAutoplayNext(enabled) } },
                                 modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
                             )
                         }
@@ -271,6 +296,20 @@ fun OnboardingScreen(
                             SubtitlesStep(
                                 subtitleStyle = preferences.subtitleStyle,
                                 onSubtitleStyleChange = { style -> viewModel.edit { it.subtitle.setSubtitleStyle(style) } },
+                                modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
+                            )
+                        }
+
+                        OnboardingStep.DOWNLOADS -> {
+                            DownloadsStep(
+                                wifiOnlyDownloads = preferences.wifiOnlyDownloads,
+                                downloadQuality = preferences.downloadQuality,
+                                smartDownloadsEnabled = preferences.smartDownloadsEnabled,
+                                autoDownloadMode = preferences.autoDownloadMode,
+                                onWifiOnlyDownloadsChange = { enabled -> viewModel.edit { it.downloads.setWifiOnlyDownloads(enabled) } },
+                                onDownloadQualityChange = { quality -> viewModel.edit { it.downloads.setDownloadQuality(quality) } },
+                                onSmartDownloadsChange = { enabled -> viewModel.edit { it.downloads.setSmartDownloadsEnabled(enabled) } },
+                                onAutoDownloadModeChange = { mode -> viewModel.edit { it.downloads.setAutoDownloadMode(mode) } },
                                 modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
                             )
                         }
@@ -296,6 +335,17 @@ fun OnboardingScreen(
                             SeerrStep(
                                 seerrPreferences = seerrPrefs,
                                 actions = viewModel.seerrEditActions,
+                                onSkipStep = { viewModel.navigateToPage(OnboardingStep.REVIEW.index) },
+                                modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
+                            )
+                        }
+
+                        OnboardingStep.REVIEW -> {
+                            val seerrPrefs by viewModel.seerrPreferences.collectAsStateWithLifecycle()
+                            ReviewStep(
+                                preferences = preferences,
+                                seerrConnected = seerrPrefs.serverUrl.isNotBlank(),
+                                onEdit = { step -> viewModel.navigateToPage(step.index) },
                                 modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
                             )
                         }
@@ -308,6 +358,23 @@ fun OnboardingScreen(
                         }
                     }
                 }
+            }
+
+            // Flow affordance: name where the primary action lands. The review
+            // page is the last actionable step (Completion has its own button),
+            // so its primary action is "Finish setup" instead of "Next".
+            val nextStep = OnboardingStep.nextStepAfter(currentPage)
+            val upNextHint = if (nextStep != null && nextStep != OnboardingStep.COMPLETION) {
+                stringResource(Res.string.onboarding_up_next, stepTitle(nextStep))
+            } else {
+                null
+            }
+            val nextLabel = when (currentPage) {
+                // The welcome page promises nothing to "continue" past — its
+                // action is the invitation itself.
+                OnboardingStep.WELCOME.index -> stringResource(Res.string.onboarding_get_started)
+                OnboardingStep.REVIEW.index -> stringResource(Res.string.onboarding_next_finish)
+                else -> stringResource(Res.string.onboarding_next)
             }
 
             AnimatedVisibility(
@@ -323,6 +390,8 @@ fun OnboardingScreen(
             ) {
                 OnboardingBottomBar(
                     onNext = { viewModel.navigateToPage(currentPage + 1) },
+                    label = nextLabel,
+                    hint = upNextHint,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -331,14 +400,17 @@ fun OnboardingScreen(
 }
 
 /**
- * Sticky primary action: one full-width Next button, matching the completion
- * step's Start Watching button. Back and skip live in [OnboardingProgressHeader]
- * so the bottom bar never splits attention between competing controls.
+ * Sticky primary action: one full-width button, matching the completion step's
+ * Start Watching button. Back and skip live in [OnboardingProgressHeader] so
+ * the bottom bar never splits attention between competing controls. An "Up
+ * next" line tells the user where the tap lands before they commit to it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OnboardingBottomBar(
     onNext: () -> Unit,
+    label: String,
+    hint: String?,
     modifier: Modifier = Modifier,
 ) {
     val isTv = LocalTvMode.current
@@ -353,31 +425,65 @@ private fun OnboardingBottomBar(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
         tonalElevation = 3.dp,
+        // Only the top is rounded: the bar meets the screen edge, so bottom
+        // rounding would expose slivers of the background underneath.
         shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
-        Button(
-            onClick = onNext,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                // max(nav bar, IME) so the button rises above the keyboard too
+                // max(nav bar, IME) so the action rises above the keyboard too
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-                .height(56.dp)
-                .focusRequester(nextFocusRequester)
-                .then(nextFocusState.focusModifier)
-                .tvFocusIndicator(nextFocusState, ShapeCache.smooth16),
-            shape = ShapeCache.smooth16,
+                .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.onboarding_next),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Tabler.Outline.ArrowRight,
-                contentDescription = null,
-            )
+            if (hint != null) {
+                // Centered under the button's own axis so the two read as one
+                // announcement ("where this tap lands" + the tap target).
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+            Button(
+                onClick = onNext,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .focusRequester(nextFocusRequester)
+                    .then(nextFocusState.focusModifier)
+                    .tvFocusIndicator(nextFocusState, ShapeCache.smooth16),
+                shape = ShapeCache.smooth16,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = Tabler.Outline.ArrowRight,
+                    contentDescription = null,
+                )
+            }
         }
     }
+}
+
+/** Step names for the bottom bar's "Up next" line — read from the one step axis. */
+@Composable
+private fun stepTitle(step: OnboardingStep): String = when (step) {
+    OnboardingStep.WELCOME -> stringResource(Res.string.onboarding_welcome_title).replace('\n', ' ')
+    OnboardingStep.APPEARANCE -> stringResource(Res.string.onboarding_appearance_title)
+    OnboardingStep.HOME_LAYOUT -> stringResource(Res.string.onboarding_home_layout_title)
+    OnboardingStep.PLAYBACK -> stringResource(Res.string.onboarding_playback_title)
+    OnboardingStep.SUBTITLES -> stringResource(Res.string.onboarding_subtitles_title)
+    OnboardingStep.DOWNLOADS -> stringResource(Res.string.onboarding_downloads_title)
+    OnboardingStep.SECURITY -> stringResource(Res.string.onboarding_security_title)
+    OnboardingStep.SEERR -> stringResource(Res.string.onboarding_seerr_title)
+    OnboardingStep.REVIEW -> stringResource(Res.string.onboarding_review_title)
+    OnboardingStep.COMPLETION -> stringResource(Res.string.onboarding_completion_title)
 }

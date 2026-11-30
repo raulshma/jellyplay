@@ -127,4 +127,61 @@
 
     <!-- auto-localized: previously translatable="false" (1) -->
     <string name="onboarding_feature_syncplay">SyncPlay — 함께 시청</string>
+
+    <!-- Redesigned onboarding steps (playback merge, downloads, review) -->
+    <string name="onboarding_playback_title">재생</string>
+    <string name="onboarding_playback_subtitle">보고 듣는 방식에 맞게 동영상과 오디오를 조정하세요</string>
+    <string name="onboarding_playback_video_section">동영상</string>
+    <string name="onboarding_playback_audio_section">오디오</string>
+    <string name="onboarding_downloads_title">오프라인 및 다운로드</string>
+    <string name="onboarding_downloads_subtitle">오프라인 재생용 미디어를 JellyPlay가 다운로드하는 방식을 선택하세요</string>
+    <string name="onboarding_downloads_wifi_only">Wi-Fi를 통해서만 다운로드</string>
+    <string name="onboarding_downloads_wifi_only_subtitle">다운로드에 모바일 데이터를 사용하지 않기</string>
+    <string name="onboarding_downloads_quality">다운로드 품질</string>
+    <string name="onboarding_downloads_smart">스마트 다운로드</string>
+    <string name="onboarding_downloads_smart_subtitle">시청하는 동안 다음 에피소드를 자동으로 가져오기</string>
+    <string name="onboarding_downloads_auto_mode">새 에피소드 자동 다운로드</string>
+    <string name="onboarding_downloads_auto_never">사용 안 함</string>
+    <string name="onboarding_downloads_auto_instant">즉시</string>
+    <string name="onboarding_downloads_auto_ask">매번 묻기</string>
+    <string name="onboarding_review_title">설정 확인</string>
+    <string name="onboarding_review_subtitle">모든 준비가 완료되었습니다. 시작하기 전에 돌아가서 변경할 수 있습니다.</string>
+    <string name="onboarding_review_edit">편집</string>
+    <string name="onboarding_review_item_appearance">외관</string>
+    <string name="onboarding_review_item_home">홈 화면 레이아웃</string>
+    <string name="onboarding_review_item_playback">재생</string>
+    <string name="onboarding_review_item_subtitles">자막</string>
+    <string name="onboarding_review_item_downloads">오프라인 및 다운로드</string>
+    <string name="onboarding_review_item_security">개인정보 및 보안</string>
+    <string name="onboarding_review_item_seerr">연동 (Seerr)</string>
+    <string name="onboarding_review_on">켜짐</string>
+    <string name="onboarding_review_off">꺼짐</string>
+    <string name="onboarding_review_connected">연결됨</string>
+    <string name="onboarding_review_not_configured">설정되지 않음</string>
+    <string name="onboarding_review_theme">테마</string>
+    <string name="onboarding_review_player">플레이어</string>
+    <string name="onboarding_review_subtitle_size">자막 크기</string>
+    <string name="onboarding_review_pin">PIN 잠금</string>
+    <string name="onboarding_review_seerr">Seerr</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="onboarding_next_finish">Finish setup</string>
+    <string name="onboarding_up_next">Up next: %1$s</string>
+    <string name="onboarding_chapter_intro">Getting started</string>
+    <string name="onboarding_chapter_look">Make it yours</string>
+    <string name="onboarding_chapter_play">Play your way</string>
+    <string name="onboarding_chapter_safety">Safety &amp; extras</string>
+    <string name="onboarding_chapter_finish">Finish up</string>
+    <string name="onboarding_seerr_set_up_later">Set up later</string>
+    <!-- Redesign: localized enum labels + welcome action -->
+    <string name="onboarding_get_started">시작하기</string>
+    <string name="onboarding_home_layout_mode_video">동영상</string>
+    <string name="onboarding_home_layout_mode_music">음악</string>
+    <string name="onboarding_appearance_contrast_default">기본</string>
+    <string name="onboarding_appearance_contrast_medium">중간</string>
+    <string name="onboarding_appearance_contrast_high">높음</string>
+    <string name="onboarding_subtitles_edge_none">없음</string>
+    <string name="onboarding_subtitles_edge_outline">외곽선</string>
+    <string name="onboarding_subtitles_edge_drop_shadow">그림자</string>
+    <string name="onboarding_subtitles_edge_raised">돌출</string>
+    <string name="onboarding_subtitles_edge_depressed">음각</string>
 </resources>
