@@ -76,11 +76,12 @@ class MpvSubtitleStyleApplierTest {
             listOf(
                 // App-owned visibility flag first.
                 Write.Flag("sub-visibility", true),
-                // The mapping's custom string pairs.
+                // The mapping's custom string pairs. Back colour is the
+                // opaque edge colour here: outline-and-shadow only paints
+                // BackColour as a drop shadow.
                 Write.Str("sub-color", "#FFFFFFFF"),
-                Write.Str("sub-back-color", "#00000000"),
+                Write.Str("sub-back-color", "#FF000000"),
                 Write.Str("sub-border-color", "#FF000000"),
-                Write.Str("sub-shadow-color", "#FF000000"),
                 Write.Str("sub-border-style", "outline-and-shadow"),
                 Write.Str("sub-ass-override", "scale"),
                 Write.Str("sub-ass-justify", "yes"),
@@ -121,7 +122,6 @@ class MpvSubtitleStyleApplierTest {
                 Write.Str("sub-color", "#FFFFFFFF"),
                 Write.Str("sub-back-color", "#00000000"),
                 Write.Str("sub-border-color", "#FF000000"),
-                Write.Str("sub-shadow-color", "#FF000000"),
                 Write.Str("sub-border-style", "outline-and-shadow"),
                 Write.Str("sub-ass-override", "no"),
                 Write.Flag("sub-ass-justify", false),
@@ -156,9 +156,8 @@ class MpvSubtitleStyleApplierTest {
         assertEquals<List<Write>>(
             listOf(
                 Write.Opt("sub-color", "#FFFFFFFF"),
-                Write.Opt("sub-back-color", "#00000000"),
+                Write.Opt("sub-back-color", "#FF000000"),
                 Write.Opt("sub-border-color", "#FF000000"),
-                Write.Opt("sub-shadow-color", "#FF000000"),
                 Write.Opt("sub-border-style", "outline-and-shadow"),
                 Write.Opt("sub-ass-override", "scale"),
                 Write.Opt("sub-ass-justify", "yes"),
@@ -259,6 +258,55 @@ class MpvSubtitleStyleApplierTest {
                 surface.writes.contains(Write.Dbl("sub-scale", size / 24.0)),
                 "size=$size",
             )
+        }
+    }
+
+    @Test
+    fun writeAssOverrideFalse_dropsExactlyTheOverridePair_inBothBranchesAndPhases() {
+        // The runtime funnel withholds `sub-ass-override` while only converted
+        // tracks are selected (mpv flushes every decoded cue on a changed
+        // value, yet it changes nothing on screen there). Withholding must
+        // cost exactly that one pair — every other write of the pass lands
+        // unchanged, so a slider drag still applies in full.
+        fun nameOf(write: Write): String = when (write) {
+            is Write.Opt -> write.name
+            is Write.Str -> write.name
+            is Write.Dbl -> write.name
+            is Write.Num -> write.name
+            is Write.Flag -> write.name
+        }
+
+        val styles = listOf(
+            customStyle,
+            SubtitleStyle(applyCustomStyle = false, verticalPosition = 0.2f),
+        )
+        for (phase in MpvSubtitleStylePhase.entries) {
+            for (style in styles) {
+                fun run(writeAssOverride: Boolean): List<Write> {
+                    val surface = FakeSurface()
+                    MpvSubtitleStyleApplier.apply(
+                        surface = surface,
+                        style = style,
+                        phase = phase,
+                        ownedKeys = emptySet(),
+                        fallbackFontFamily = "BundledSans",
+                        subtitleDelayMs = 0L,
+                        writeAssOverride = writeAssOverride,
+                    )
+                    return surface.writes
+                }
+
+                val full = run(writeAssOverride = true)
+                val withheld = run(writeAssOverride = false)
+                val overridePair = full.filter { nameOf(it) == "sub-ass-override" }
+
+                assertEquals(1, overridePair.size, "$phase custom=${style.applyCustomStyle}: the default pass writes it")
+                assertEquals(
+                    full - overridePair,
+                    withheld,
+                    "$phase custom=${style.applyCustomStyle}: only the override pair is withheld",
+                )
+            }
         }
     }
 }

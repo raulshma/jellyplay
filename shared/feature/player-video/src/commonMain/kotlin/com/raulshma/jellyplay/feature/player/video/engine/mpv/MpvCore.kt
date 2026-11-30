@@ -461,6 +461,51 @@ public class MpvCore(
     @Volatile
     private var stallHwdecOverride: String? = null
 
+    /**
+     * The last `sub-ass-override` value written through this core; null while
+     * the user owns the key or before the first write. A changed value makes
+     * mpv re-initialize libass, flushing every decoded cue, so
+     * [applySubtitleStyleRuntime] compares against this to tell a real
+     * transition from a same-value write. Only a pass that carried the pair
+     * moves it: a RUNTIME pass that withheld it leaves mpv on this value.
+     */
+    @Volatile
+    private var lastAppliedAssOverride: String? = null
+
+    /**
+     * The style's `sub-ass-override` value a RUNTIME pass withheld because
+     * only lavc-converted tracks were selected (the write is inert there, but
+     * would still have flushed them). Landed before the decoder exists — by
+     * [selectTrack] / [setSecondarySubtitleTrack] when a native ASS track is
+     * picked, or by the subtitle `TrackSwitch` fold when mpv selected one on
+     * its own (auto-selection at load, `sub-add`) — so an ASS track never
+     * renders on a stale value. Survives [beginLoad]: the desktop handle
+     * persists across items without a per-load style pass.
+     */
+    @Volatile
+    private var withheldAssOverride: String? = null
+
+    /**
+     * The runtime style re-prime's `no` → id round trip as the property
+     * observer may still echo it: the re-selected PRIMARY subtitle track, and
+     * how many of its (at most two) `TrackSwitch` reports are still to come.
+     * mpv reports an observed property only when the core re-reads a value
+     * different from the last one it reported, so the round trip yields two
+     * reports, one, or none (both writes landing within one core pass), and
+     * they arrive after the fact — by then `sid` already reads the
+     * re-selected id — so the echoes cannot be recognized from the live
+     * value; they are counted. Those reports re-selected the SAME track, so
+     * the fold must not treat them as a track change for the cue history (see
+     * [onSubtitleTrackSwitch]). An unspent window is harmless: the next user
+     * pick or load closes it, and a report of another id is a genuine switch.
+     * A secondary-track re-prime arms nothing: `secondary-sid` is not
+     * observed, so its round trip is never reported.
+     */
+    private data class ReprimeEcho(val trackId: Int, val remaining: Int)
+
+    @Volatile
+    private var reprimeEcho: ReprimeEcho? = null
+
     // ── HDR probe machine state (the former per-host @Volatile twins) ───────
 
     /**
@@ -511,8 +556,16 @@ public class MpvCore(
             livePaused = livePaused,
             previousChannelCount = observedChannelCount,
         )) {
-            is MpvPropertyIntakeResult.Event ->
-                foldApplier.apply(intake.event, refreshReason = "property:$property")
+            is MpvPropertyIntakeResult.Event -> {
+                val event = intake.event
+                if (event is MpvPlaybackEvent.TrackSwitch &&
+                    event.kind == MpvPlaybackEvent.TrackKind.SUBTITLE
+                ) {
+                    onSubtitleTrackSwitch(refreshReason = "property:$property")
+                } else {
+                    foldApplier.apply(event, refreshReason = "property:$property")
+                }
+            }
             is MpvPropertyIntakeResult.CachedPositionMs -> cachedPositionMs = intake.ms
             is MpvPropertyIntakeResult.CachedDurationMs -> cachedDurationMs = intake.ms
             is MpvPropertyIntakeResult.CachedBufferedMs -> landBufferedScalar(intake.ms)
@@ -641,6 +694,7 @@ public class MpvCore(
         serverDurationMs = request.serverDurationMs
         currentCuesSink.value = emptyList()
         liveSubtitleCueSink.value = null
+        reprimeEcho = null
         stallWatchdog.reset()
         aimagereaderFailureObserved = false
     }
@@ -965,13 +1019,18 @@ public class MpvCore(
                     } else {
                         binding.writeIntOrString(MpvProperties.AID, index)
                     }
-                TrackType.SUBTITLE ->
+                TrackType.SUBTITLE -> {
+                    // A user pick: whatever `TrackSwitch` mpv reports next is a
+                    // real track change for the fold, not a re-prime's echo.
+                    reprimeEcho = null
                     if (index < 0) {
                         binding.setPropertyString(MpvProperties.SID, MpvProperties.SELECT_NO)
                     } else {
+                        applyWithheldAssOverrideBeforeSelecting(index)
                         binding.writeIntOrString(MpvProperties.SID, index)
                         binding.setPropertyBoolean(MpvProperties.SUB_VISIBILITY, true)
                     }
+                }
             }
         } catch (e: Exception) {
             hosts.onTransportError("select MPV ${type.name.lowercase()} track id=$index", e)
@@ -983,13 +1042,16 @@ public class MpvCore(
      * alongside the primary; index < 0 clears it. The desktop's former
      * string-only positive write normalizes onto the same
      * int-then-string discipline the rest of its track writes already used
-     * (mpv parses both to the same id).
+     * (mpv parses both to the same id). A withheld `sub-ass-override` lands
+     * before a native ASS track is selected here exactly as in [selectTrack].
      */
     public fun setSecondarySubtitleTrack(index: Int) {
         if (!binding.isAlive()) return
+        reprimeEcho = null
         if (index < 0) {
             binding.setPropertyString(MpvProperties.SECONDARY_SID, MpvProperties.SELECT_NO)
         } else {
+            applyWithheldAssOverrideBeforeSelecting(index)
             binding.writeIntOrString(MpvProperties.SECONDARY_SID, index)
         }
     }
@@ -1031,6 +1093,40 @@ public class MpvCore(
     // ── Subtitle style ──────────────────────────────────────────────────────
 
     /**
+     * Runs [MpvSubtitleStyleApplier.apply] against an explicit [surface] (used by
+     * Android `initOptions` / `configureMpvForRequest` before `mpvView` is
+     * published to [binding]) and keeps the `sub-ass-override` bookkeeping in
+     * step: a pass that carried the pair is what mpv holds now; one that
+     * withheld it leaves a [withheldAssOverride] when the style's value
+     * differs from that.
+     */
+    public fun applySubtitleStyleWithSurface(
+        surface: MpvPropertySurface,
+        style: SubtitleStyle,
+        phase: MpvSubtitleStylePhase,
+        writeAssOverride: Boolean = true,
+    ) {
+        MpvSubtitleStyleApplier.apply(
+            surface = surface,
+            style = style,
+            phase = phase,
+            ownedKeys = ownedStyleKeys,
+            fallbackFontFamily = hosts.fallbackFontFamily(),
+            subtitleDelayMs = hosts.subtitleDelayMs(),
+            writeAssOverride = writeAssOverride,
+        )
+        if (MpvUserSubtitleKeys.ASS_OVERRIDE_KEY !in ownedStyleKeys) {
+            val desired = MpvStyleMapping.assOverridePropertyValue(style)
+            if (writeAssOverride) {
+                lastAppliedAssOverride = desired
+                withheldAssOverride = null
+            } else {
+                withheldAssOverride = desired.takeIf { it != lastAppliedAssOverride }
+            }
+        }
+    }
+
+    /**
      * One [MpvSubtitleStyleApplier] pass — the canonical `sub-*` write
      * choreography (ownership gating, font fallback chain, reference-pinned
      * `sub-font-size` + multiplicative `sub-scale`, `sub-pos`, margins,
@@ -1039,32 +1135,200 @@ public class MpvCore(
      * had it (the Android init phase lets a failure surface into the
      * view-initialization catch).
      */
-    public fun applySubtitleStylePhase(style: SubtitleStyle, phase: MpvSubtitleStylePhase) {
+    public fun applySubtitleStylePhase(
+        style: SubtitleStyle,
+        phase: MpvSubtitleStylePhase,
+        writeAssOverride: Boolean = true,
+    ) {
         if (!binding.isAlive()) return
-        MpvSubtitleStyleApplier.apply(
-            surface = binding,
-            style = style,
-            phase = phase,
-            ownedKeys = ownedStyleKeys,
-            fallbackFontFamily = hosts.fallbackFontFamily(),
-            subtitleDelayMs = hosts.subtitleDelayMs(),
-        )
+        applySubtitleStyleWithSurface(binding, style, phase, writeAssOverride)
     }
 
     /**
-     * The runtime style funnel: one RUNTIME pass (contained) followed by the
-     * host's [Hosts.onStyleApplied] extras (Android's `sub-reload` +
-     * render-state log) — the shape [MpvPlayerEngine.applySubtitleStyle] and
-     * the desktop adapter both shipped.
+     * The runtime style funnel: one contained RUNTIME pass, a re-prime only
+     * where the pass could have flushed cues, then [Hosts.onStyleApplied].
+     *
+     * `sub-ass-override` is the one write mpv answers with a libass re-init
+     * that drops every decoded cue, and it only changes rendering on native
+     * ASS tracks ([MpvStyleMapping.assOverrideAffects]). So:
+     *
+     * - only converted tracks selected (SRT, WebVTT, ...): the pair is
+     *   withheld — it would change nothing on screen — and nothing is
+     *   flushed. (The R3 collapse: toggling the override on a stacked SRT
+     *   window.) [withheldAssOverride] carries the value until a native ASS
+     *   track is selected.
+     * - no subtitle track selected: written, since there is nothing to
+     *   flush, which keeps mpv in sync for whatever is selected next.
+     * - a native ASS track selected and the value really changed: written,
+     *   then re-primed by re-selecting that track. mpv answers a re-selection
+     *   with its own demuxer refresh seek (10 s back for subtitles) plus
+     *   `demuxer-mkv-subtitle-preroll`, re-feeding the active stack the same
+     *   way picking the track in the UI does. (A same-position seek is
+     *   served from the demuxer cache instead, which re-feeds only the
+     *   packets still queued behind the playhead.) Cues whose packets lie
+     *   before the preroll entry are not re-fed — mpv's own limit on every
+     *   seek. With two subtitle tracks selected only the native one is
+     *   re-selected: a refresh seek re-feeds the stream whose selection was
+     *   reset — the other keeps whatever its decoder retained.
      */
     public fun applySubtitleStyleRuntime(style: SubtitleStyle) {
         if (!binding.isAlive()) return
-        try {
-            applySubtitleStylePhase(style, MpvSubtitleStylePhase.RUNTIME)
+        val assOverrideOwned = MpvUserSubtitleKeys.ASS_OVERRIDE_KEY in ownedStyleKeys
+        val nextAssOverride =
+            if (assOverrideOwned) null else MpvStyleMapping.assOverridePropertyValue(style)
+        val selected = if (assOverrideOwned) emptyList() else selectedSubtitleTracks()
+        val nativeTrack = selected.firstOrNull { MpvStyleMapping.assOverrideAffects(it.codec) }
+        // Read before the pass: a pass that carries the pair moves it.
+        val previousAssOverride = lastAppliedAssOverride
+        val stylePassLanded = try {
+            applySubtitleStylePhase(
+                style = style,
+                phase = MpvSubtitleStylePhase.RUNTIME,
+                // Worth its flush only where it can change rendering: on a
+                // native track, or with no track to flush at all.
+                writeAssOverride = nativeTrack != null || selected.isEmpty(),
+            )
+            true
         } catch (e: Exception) {
             hosts.onTransportError("apply MPV subtitle style", e)
+            false
+        }
+        // Only a pass that wrote a changed pair can have flushed cues. An
+        // unknown previous value (the app has not written the key this
+        // session) counts as changed: nothing says mpv holds the style's value.
+        if (stylePassLanded && nativeTrack != null &&
+            nextAssOverride != previousAssOverride &&
+            foldApplier.latches.fileLoaded
+        ) {
+            reselectSubtitleTrack(nativeTrack)
         }
         hosts.onStyleApplied(style)
+    }
+
+    /** A selected subtitle track: the property holding its id, the id, and its codec when known. */
+    private data class SelectedSubtitleTrack(val property: String, val id: Int, val codec: String?)
+
+    /**
+     * The selected subtitle tracks — primary (`sid`), then secondary
+     * (`secondary-sid`) — each with its codec from the live `track-list`.
+     * A numeric selection whose row is missing (not enumerated yet, read
+     * failure) is kept with an unknown codec, so the callers' decisions stay
+     * on the conservative side (write, re-prime) instead of skipping
+     * something that may have mattered.
+     */
+    private fun selectedSubtitleTracks(): List<SelectedSubtitleTrack> {
+        val subtitleRows = readTrackEntries().filter { it.type == "sub" }
+        val primary = selectedTrackId(MpvProperties.SID) ?: subtitleRows.firstOrNull { it.selected }?.id
+        val secondary = selectedTrackId(MpvProperties.SECONDARY_SID)
+        fun entry(property: String, id: Int) =
+            SelectedSubtitleTrack(property, id, subtitleRows.firstOrNull { it.id == id }?.codec)
+        return listOfNotNull(
+            primary?.let { entry(MpvProperties.SID, it) },
+            secondary?.let { entry(MpvProperties.SECONDARY_SID, it) },
+        )
+    }
+
+    /** The track id a `sid`-like property holds, or null for "no"/"auto"/unreadable. */
+    private fun selectedTrackId(property: String): Int? =
+        try {
+            binding.readString(property)?.trim()?.toIntOrNull()
+        } catch (_: Exception) {
+            null
+        }
+
+    /** The codec of subtitle track [id] in the live `track-list`, or null when its row is not known. */
+    private fun subtitleTrackCodec(id: Int): String? =
+        readTrackEntries().firstOrNull { it.type == "sub" && it.id == id }?.codec
+
+    /**
+     * Lands a withheld `sub-ass-override` right before the native ASS track
+     * [id] is selected: written now, its flush can only hit the track being
+     * replaced; written after the switch, it would flush the new one.
+     * Selecting a converted track leaves the value withheld.
+     */
+    private fun applyWithheldAssOverrideBeforeSelecting(id: Int) {
+        if (withheldAssOverride == null) return
+        if (MpvStyleMapping.assOverrideAffects(subtitleTrackCodec(id))) applyWithheldAssOverride()
+    }
+
+    /** Writes [withheldAssOverride] to mpv; any flush it causes is the caller's to re-prime. */
+    private fun applyWithheldAssOverride() {
+        val value = withheldAssOverride ?: return
+        try {
+            binding.setPropertyString(MpvUserSubtitleKeys.ASS_OVERRIDE_KEY, value)
+            lastAppliedAssOverride = value
+            withheldAssOverride = null
+        } catch (e: Exception) {
+            hosts.onTransportError("apply MPV sub-ass-override", e)
+        }
+    }
+
+    /**
+     * Re-prime of a selected subtitle track: `no`, then its id again. mpv
+     * takes a re-selection like a fresh pick — `uninit_sub`, then a
+     * demuxer-level refresh seek with `demuxer-mkv-subtitle-preroll` — so the
+     * cues a libass re-init flushed are re-fed in full. Unlike
+     * [selectTrack] it leaves `sub-visibility` alone (no user pick here) and
+     * does not move the playhead: the other streams drop packets until the
+     * old position.
+     */
+    private fun reselectSubtitleTrack(track: SelectedSubtitleTrack) {
+        // Only the primary's round trip is ever reported (see [ReprimeEcho]).
+        reprimeEcho =
+            if (track.property == MpvProperties.SID) ReprimeEcho(trackId = track.id, remaining = 2)
+            else null
+        try {
+            binding.setPropertyString(track.property, MpvProperties.SELECT_NO)
+            binding.writeIntOrString(track.property, track.id)
+        } catch (e: Exception) {
+            reprimeEcho = null
+            hosts.onTransportError("re-prime MPV subtitle track id=${track.id}", e)
+        }
+    }
+
+    /**
+     * A subtitle `TrackSwitch` from the property observer. The switch folds
+     * first, with what only this core knows about it:
+     *
+     * - a report still owed to the runtime re-prime ([reprimeEcho])
+     *   re-selected the same track, so it reaches the fold as
+     *   [MpvPlaybackEvent.TrackSwitch.sameTrack]: its lines still belong to
+     *   the cue history. The echo window ends with its reports, or as soon
+     *   as another track is the selection — a genuine switch. A round trip
+     *   mpv reports as nothing leaves the window open (see [ReprimeEcho]).
+     *
+     * Then, if a withheld `sub-ass-override` now sits on a native ASS track
+     * mpv selected on its own (auto-selection at load, `sub-add`), it is
+     * written and the track re-primed — the decoder already exists, so the
+     * write flushes it.
+     */
+    private fun onSubtitleTrackSwitch(refreshReason: String) {
+        // The echo is the primary `sid`'s, so it is matched against the
+        // primary alone: mid-round-trip `sid` reads "no" while a secondary
+        // track is still selected, which is still the same selection.
+        val primary = selectedTrackId(MpvProperties.SID)
+        val echo = reprimeEcho
+        val sameTrack = echo != null && (primary == null || primary == echo.trackId)
+        reprimeEcho = when {
+            echo == null || (primary != null && primary != echo.trackId) -> null
+            echo.remaining <= 1 -> null
+            else -> echo.copy(remaining = echo.remaining - 1)
+        }
+        foldApplier.apply(
+            MpvPlaybackEvent.TrackSwitch(
+                MpvPlaybackEvent.TrackKind.SUBTITLE,
+                sameTrack = sameTrack,
+            ),
+            refreshReason = refreshReason,
+        )
+        // Only the primary is reported (see [ReprimeEcho]), so only a native
+        // primary can have appeared unannounced here.
+        if (withheldAssOverride != null && primary != null &&
+            MpvStyleMapping.assOverrideAffects(subtitleTrackCodec(primary))
+        ) {
+            applyWithheldAssOverride()
+            reselectSubtitleTrack(SelectedSubtitleTrack(MpvProperties.SID, primary, null))
+        }
     }
 
     // ── Ownership ──────────────────────────────────────────────

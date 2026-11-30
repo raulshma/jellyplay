@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import android.view.View
@@ -46,6 +45,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import com.raulshma.jellyplay.core.data.playback.BassBoostHelper
@@ -76,6 +76,8 @@ import com.raulshma.jellyplay.feature.player.video.subtitle.AssStyleOverridePars
 import com.raulshma.jellyplay.feature.player.video.subtitle.AssStyleOverrideExtractorsFactory
 import com.raulshma.jellyplay.feature.player.video.subtitle.AssSupport
 import com.raulshma.jellyplay.feature.player.video.subtitle.AndroidFontProvider
+import com.raulshma.jellyplay.feature.player.video.subtitle.CueCapturingExtractorsFactory
+import com.raulshma.jellyplay.feature.player.video.subtitle.ExoCueCollisionResolver
 import com.raulshma.jellyplay.feature.player.video.subtitle.OffsettingSubtitleParserFactory
 import com.raulshma.jellyplay.feature.player.video.subtitle.SubtitleFormatCatalog
 import io.github.peerless2012.ass.media.AssHandler
@@ -118,6 +120,8 @@ private const val TAG = "ExoPlayerEngine"
  * a start move smaller than this keeps the previous band published.
  */
 private const val BUFFERED_BAND_START_STEP_MS = 500L
+private const val SUBTITLE_STACK_GAP_DP = 4f
+private const val CUE_GROUP_TIME_ALIGNMENT_TOLERANCE_US = 1_000_000L
 
 class ExoPlayerEngine(
     private val context: Context,
@@ -163,6 +167,37 @@ class ExoPlayerEngine(
     private var trackSelector: DefaultTrackSelector? = null
     private var playerView: PlayerView? = null
     private var frameSizeListener: android.view.View.OnLayoutChangeListener? = null
+    // Engine-owned SubtitleView receiving collision-resolved cues (PlayerView's
+    // built-in SubtitleView stays View.GONE so simultaneous cues never draw on
+    // top of one another).
+    private var managedSubtitleView: SubtitleView? = null
+    private var subtitleViewSizeListener: android.view.View.OnLayoutChangeListener? = null
+    private var latestRawCues: List<Cue> = emptyList()
+    private val cueWindowCacheLock = Any()
+    private val cueWindowCache = CueWindowCache<List<Cue>>()
+    private var awaitingPostSeekEmptyClear: Boolean = false
+    private var lastSeekWasBackward: Boolean = false
+    private var needsPostSeekWindowRecheck: Boolean = false
+    private var showingSeekRestoredCues: Boolean = false
+    private var lastSeekDiscontinuityPositionMs: Long? = null
+    private var seekRestoreExpiryRunnable: Runnable? = null
+
+    /**
+     * The renderer's last reported active cue set, valid until the next
+     * position reset (seek / track change / empty `onCues`).
+     *
+     * A cue Media3 is rendering right now is authoritative. [cueWindowCache]
+     * exists to ADD cues the renderer missed after a seek; it must never veto
+     * or displace a renderer-live cue. Two cache-driven publishes used to do
+     * exactly that — the reconciliation rejected incoming cues that merely
+     * matched an inactive cache window, and every cache-only refresh
+     * (expiry tick, play state, stale-position recheck) replaced the displayed
+     * set with the cache's alone — so a live cue the cache disagreed with
+     * vanished until the next cue boundary.
+     */
+    private var rendererLiveCues: List<Cue> = emptyList()
+    private val cueCollisionResolver = ExoCueCollisionResolver(context)
+    private var lastLoadedRequest: PlaybackRequest? = null
     // Optional screen-pinned host. When non-null, [reparentSubtitleViews]
     // parents the SubtitleView/AssSubtitleView here (a sibling of the zoomed
     // video surface, outside the pinch/crop transform) instead of the
@@ -218,6 +253,30 @@ class ExoPlayerEngine(
         java.util.concurrent.CopyOnWriteArrayList<MediaItem.SubtitleConfiguration>()
 
     override val media3Player: Player? get() = player
+
+    @androidx.annotation.VisibleForTesting
+    internal var activeTrackKeyOverrideForTesting: (() -> CueTrackKey?)? = null
+
+    @androidx.annotation.VisibleForTesting
+    internal val playerListenerForTesting: Player.Listener get() = listener
+
+    @androidx.annotation.VisibleForTesting
+    internal val managedSubtitleViewForTesting: SubtitleView? get() = managedSubtitleView
+
+    @androidx.annotation.VisibleForTesting
+    internal val displayedRawCuesForTesting: List<Cue> get() = latestRawCues
+
+    @androidx.annotation.VisibleForTesting
+    internal fun recordCueWindowForTesting(
+        trackKey: CueTrackKey,
+        startTimeUs: Long,
+        durationUs: Long,
+        cues: List<Cue>,
+    ) {
+        synchronized(cueWindowCacheLock) {
+            cueWindowCache.record(trackKey, startTimeUs, durationUs, cues)
+        }
+    }
 
     /**
      * Per-track ReplayGain (dB) from the current [PlaybackRequest], used
@@ -354,6 +413,41 @@ class ExoPlayerEngine(
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
+            if (showingSeekRestoredCues) {
+                if (isPlaying) {
+                    refreshSeekRestoredCuesFromCache()
+                } else {
+                    cancelSeekRestoreExpiry()
+                }
+            }
+        }
+
+        override fun onPlaybackParametersChanged(
+            playbackParameters: androidx.media3.common.PlaybackParameters,
+        ) {
+            if (showingSeekRestoredCues && player?.isPlaying == true) {
+                refreshSeekRestoredCuesFromCache()
+            }
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+            ) {
+                val targetMs = newPosition.positionMs.coerceAtLeast(0L)
+                lastSeekDiscontinuityPositionMs = targetMs
+                lastSeekWasBackward = oldPosition.positionMs > targetMs + 500L
+                awaitingPostSeekEmptyClear = true
+                needsPostSeekWindowRecheck = true
+                // The reset flushes the renderer's resolver: its next group
+                // describes the NEW position, so the old live set is void.
+                rendererLiveCues = emptyList()
+                refreshSeekRestoredCuesFromCache(overridePositionMs = newPosition.positionMs)
+            }
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -397,7 +491,11 @@ class ExoPlayerEngine(
             val currentTextId = snapshot.selectedTextTrackId
             if (currentTextId != lastSelectedTextTrackId) {
                 lastSelectedTextTrackId = currentTextId
+                resetSeekRestoreState()
+                rendererLiveCues = emptyList()
                 _currentCues.value = emptyList()
+                latestRawCues = emptyList()
+                managedSubtitleView?.setCues(emptyList())
                 // Clear the malformed-track latch only when a subtitle track
                 // becomes *selected* (null → non-null). The auto-disable path
                 // sets TRACK_TYPE_TEXT disabled, which itself fires this
@@ -407,6 +505,10 @@ class ExoPlayerEngine(
                 // first auto-select on load) should clear the latch.
                 if (currentTextId != null) {
                     subtitleTrackAutoDisabled = false
+                    if (!(assEnabledForSession && activeTrackIsAss)) {
+                        needsPostSeekWindowRecheck = true
+                        refreshSeekRestoredCuesFromCache()
+                    }
                 }
             }
             // The selected audio track defines the playing format the spatial
@@ -431,6 +533,87 @@ class ExoPlayerEngine(
 
         override fun onCues(cueGroup: CueGroup) {
             accumulateCues(cueGroup)
+            if (subtitleTrackAutoDisabled) {
+                resetSeekRestoreState()
+                rendererLiveCues = emptyList()
+                latestRawCues = emptyList()
+                publishResolvedCuesToView()
+                return
+            }
+            if (assEnabledForSession && activeTrackIsAss) {
+                resetSeekRestoreState()
+                latestRawCues = cueGroup.cues
+                publishResolvedCuesToView()
+                return
+            }
+            val p = player
+            if (cueGroup.cues.isEmpty()) {
+                // The renderer declaring nothing active (a position reset is
+                // the same declaration, for the NEW position).
+                rendererLiveCues = emptyList()
+                if (awaitingPostSeekEmptyClear) {
+                    awaitingPostSeekEmptyClear = false
+                    refreshSeekRestoredCuesFromCache(overridePositionMs = lastSeekDiscontinuityPositionMs)
+                    return
+                }
+                if (showingSeekRestoredCues) {
+                    refreshSeekRestoredCuesFromCache()
+                    return
+                }
+                val trackKey = p?.let(::activeTextTrackKey)
+                val queryUs = p?.let { resolveCueQueryPositionUs(it, cueGroup.presentationTimeUs) }
+                val match = if (trackKey != null && queryUs != null) {
+                    synchronized(cueWindowCacheLock) { cueWindowCache.activeAt(trackKey, queryUs) }
+                } else {
+                    null
+                }
+                if (match != null && queryUs != null) {
+                    applyCachedCueMatch(match, queryUs)
+                    return
+                }
+                latestRawCues = emptyList()
+                publishResolvedCuesToView()
+                return
+            }
+
+            if (awaitingPostSeekEmptyClear && p != null) {
+                val seekPosUs = lastSeekDiscontinuityPositionMs?.times(1000L)
+                val cuePosUs = cueGroup.presentationTimeUs
+                if (lastSeekWasBackward &&
+                    seekPosUs != null &&
+                    cuePosUs != C.TIME_UNSET &&
+                    cuePosUs != Long.MIN_VALUE &&
+                    cuePosUs > seekPosUs + CUE_GROUP_TIME_ALIGNMENT_TOLERANCE_US
+                ) {
+                    // Stale pre-backward-seek CueGroup queued before onPositionReset():
+                    // keep the seek-target window active instead of flashing old cues.
+                    refreshSeekRestoredCuesFromCache(overridePositionMs = lastSeekDiscontinuityPositionMs)
+                    return
+                }
+                awaitingPostSeekEmptyClear = false
+                lastSeekWasBackward = false
+            }
+
+            val trackKey = p?.let(::activeTextTrackKey)
+            val queryUs = p?.let { resolveCueQueryPositionUs(it, cueGroup.presentationTimeUs) }
+            val match = if (trackKey != null && queryUs != null) {
+                synchronized(cueWindowCacheLock) { cueWindowCache.activeAt(trackKey, queryUs) }
+            } else {
+                null
+            }
+            if (match != null && queryUs != null && trackKey != null) {
+                // Renderer-live for this position: never dropped, whatever the
+                // cache holds. The cache only fills in what the renderer missed.
+                rendererLiveCues = cueGroup.cues
+                publishRestoredCues(flattenPayloads(match.payloads))
+                scheduleSeekRestoreExpiry(match.nextReevaluationTimeUs, queryUs)
+                return
+            }
+
+            resetSeekRestoreState()
+            rendererLiveCues = cueGroup.cues
+            latestRawCues = cueGroup.cues
+            publishResolvedCuesToView()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -516,58 +699,13 @@ class ExoPlayerEngine(
     private val currentExoConfig: ExoPlayerEngineConfig
         get() = (currentConfig.engineSpecific as? ExoPlayerEngineConfig) ?: ExoPlayerEngineConfig()
 
-    // ── Dedicated background thread for the player teardown ────────────────
-    // Same shape as the mpv/libVLC release threads in this package: the
-    // blocking final teardown of the native handle runs off the main looper.
-    //
-    // ExoPlayerImpl.release() blocks the CALLING thread — up to its release
-    // timeout — while the internal playback thread runs resetInternal +
-    // renderer/codec teardown (a ConditionVariable join). On the main looper
-    // (which invokes release() from the Compose onDispose, and from load()'s
-    // teardown-as-reset before a rebuild) that join is a frame stall sized
-    // by codec release. The instance handed to this thread is fully
-    // detached first — both listeners removed, PlayerView cleared, engine
-    // field nulled, all on main BEFORE the post — so the posted release is
-    // the final operation on it and no callback can observe the teardown
-    // (callback delivery stops at the listener removal, which happens on
-    // the same main looper that would have received them). Media3 enforces
-    // its application-thread contract with a log line (the throwing variant
-    // is a debug opt-in), so the posted release surfaces one
-    // "player-accessed-on-wrong-thread" warning per teardown — the accepted
-    // cost of keeping the join off main.
-    //
-    // The in-sink AudioProcessor instances are the one shared resource the
-    // draining player still touches during this window (the old sink's
-    // reset() resets them from the old playback thread); [load]'s rebuild
-    // path installs a fresh set into the new player (see
-    // [rebuildAudioEffectSet]) so the drain and the new pipeline never race
-    // one.
-    //
-    // Self-healing like [BasePlayerEngine.engineScope]: every release quits
-    // the thread, so each read must return a live generation — a Handler
-    // cached across releases would post into the quit looper, which
-    // silently discards the message and skips the release entirely.
-    private var releaseThreadGeneration: HandlerThread? = null
-
-    private val releaseThread: HandlerThread
-        get() = releaseThreadGeneration
-            ?.takeIf { it.isAlive }
-            ?: HandlerThread("ExoRelease", android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                .also { it.start() }
-                .also { releaseThreadGeneration = it }
-    private val releaseHandler: Handler get() = Handler(releaseThread.looper)
-
     /**
      * Fresh in-sink processor instances (and the chain/dialogue-boost
      * wrappers that hold them) for a rebuilt player. Called on the full
-     * rebuild path of [load] AFTER the old player's release has been handed
-     * to the release thread: the old player's drain resets the OLD
-     * processors on the old playback thread while the new player's playback
-     * thread configures the NEW ones — unsynchronized `AudioProcessor`
-     * implementations must never be shared across those two threads. Every
-     * processor knob is config-derived ([AudioEffectChain.apply] re-applies
-     * the full surface from `currentConfig` at the end of [load]), so the
-     * fresh instances need no state carried over.
+     * rebuild path of [load] after [release] tears down the previous player.
+     * Every processor knob is config-derived ([AudioEffectChain.apply]
+     * re-applies the full surface from `currentConfig` at the end of [load]),
+     * so the fresh instances need no state carried over.
      */
     private fun rebuildAudioEffectSet() {
         highPassFilter = HighPassFilterAudioProcessor()
@@ -590,6 +728,9 @@ class ExoPlayerEngine(
     }
 
     override fun load(request: PlaybackRequest) {
+        // Per-request epoch first (see bumpLoadEpoch): the session watcher's
+        // stale-baseline drop reads it, so it must move before any state write.
+        bumpLoadEpoch()
         ensurePlayerThread("load")
 
         currentNormalizationGain = request.requestSpecific?.normalizationGain
@@ -628,6 +769,7 @@ class ExoPlayerEngine(
                 newInputs = inputs,
             )
         ) {
+            lastLoadedRequest = request
             reusePlayerForRequest(existingPlayer, request, exoCfg, assForRequest)
             return
         }
@@ -661,10 +803,11 @@ class ExoPlayerEngine(
             externalSubtitleHost = preservedSubtitleHost
             preservedListener?.let { preservedView.addOnLayoutChangeListener(it) }
         }
-        // The released player's release() is draining on the release thread;
-        // the rebuild below must not share the in-sink processors with it.
+        // Rebuild audio-effect set + store the active request for mid-session
+        // side-loaded ASS rebuilds after release() clears the prior one.
         rebuildAudioEffectSet()
         lastRebuildInputs = inputs
+        lastLoadedRequest = request
 
         // The rebuild's ordered build decisions, folded once (the plan owns
         // the DECISIONS — sink shape, ASS session, extractor pairing, buffer
@@ -800,11 +943,43 @@ class ExoPlayerEngine(
             assParserFactory?.let {
                 AssStyleOverrideParserFactory(it) { currentConfig.subtitleStyle }
             } ?: DefaultSubtitleParserFactory()
-        val offsetFactory = OffsettingSubtitleParserFactory(delegateParserFactory, offsetUsProvider)
+        val recordCueWindow: (CueTrackKey, Long, Long, List<Cue>) -> Unit = { trackKey, startTimeUs, durationUs, cues ->
+            synchronized(cueWindowCacheLock) {
+                cueWindowCache.record(trackKey, startTimeUs, durationUs, cues)
+            }
+        }
+        val recheckPostSeekWindow: (CueTrackKey) -> Unit = { _ ->
+            if (needsPostSeekWindowRecheck) {
+                runOnPlayerThread {
+                    if (needsPostSeekWindowRecheck &&
+                        (showingSeekRestoredCues || awaitingPostSeekEmptyClear || latestRawCues.isEmpty())
+                    ) {
+                        needsPostSeekWindowRecheck = false
+                        refreshSeekRestoredCuesFromCache(overridePositionMs = lastSeekDiscontinuityPositionMs)
+                    } else {
+                        needsPostSeekWindowRecheck = false
+                    }
+                }
+            }
+        }
+        val extractorTranscodedTracks = java.util.concurrent.ConcurrentHashMap.newKeySet<CueTrackKey>()
+        val offsetFactory = OffsettingSubtitleParserFactory(
+            delegate = delegateParserFactory,
+            offsetUsProvider = offsetUsProvider,
+            onCuesParsed = recordCueWindow,
+            onBatchParsed = recheckPostSeekWindow,
+            shouldCaptureTrack = { key -> key !in extractorTranscodedTracks },
+        )
 
-        val extractorsFactory = DefaultExtractorsFactory().apply {
+        val baseExtractorsFactory = DefaultExtractorsFactory().apply {
             setSubtitleParserFactory(offsetFactory)
         }
+        val extractorsFactory = CueCapturingExtractorsFactory(
+            delegate = baseExtractorsFactory,
+            onCuesCaptured = recordCueWindow,
+            onSampleCaptured = recheckPostSeekWindow,
+            onTrackConfigured = { key -> extractorTranscodedTracks += key },
+        )
 
         val dataSourceFactory = createAuthenticatedDataSourceFactory(
             serverUrl = request.serverUrl,
@@ -824,10 +999,15 @@ class ExoPlayerEngine(
         // AssSubtitleParserFactory).
         val (finalRenderersFactory, msf) = when (plan.extractorPairing) {
             ExoBuildPlan.ExtractorPairing.AssAwareExtractors -> {
-                val assExtractors = AssStyleOverrideExtractorsFactory(
-                    extractorsFactory,
-                    delegateParserFactory,
-                    assHandler!!,
+                val assExtractors = CueCapturingExtractorsFactory(
+                    delegate = AssStyleOverrideExtractorsFactory(
+                        baseExtractorsFactory,
+                        delegateParserFactory,
+                        assHandler!!,
+                    ),
+                    onCuesCaptured = recordCueWindow,
+                    onSampleCaptured = recheckPostSeekWindow,
+                    onTrackConfigured = { key -> extractorTranscodedTracks += key },
                 )
                 // Own clock-pump factory instead of ass-media's AssRenderersFactory:
                 // the library's appended AssRenderer derives the render clock from
@@ -946,6 +1126,9 @@ class ExoPlayerEngine(
                 }
             }
         }
+        // Attach/re-create subtitle overlays when PlayerView survived a rebuild
+        // (createSurfaceView does not re-run when preservedView was reused).
+        playerView?.let { pv -> ensureSubtitleViews(pv) }
 
         // Build media item
         val subtitleConfigs = buildSubtitleConfigurations(request)
@@ -1003,6 +1186,11 @@ class ExoPlayerEngine(
     override fun onResetItemScopedState() {
         lastSelectedTextTrackId = null
         subtitleTrackAutoDisabled = false
+        resetSeekRestoreState()
+        rendererLiveCues = emptyList()
+        synchronized(cueWindowCacheLock) { cueWindowCache.clear() }
+        latestRawCues = emptyList()
+        managedSubtitleView?.setCues(emptyList())
         resetStatsGuard()
         // The change-guard's sample dies with the item too — the new item's
         // first stats tick must never be suppressed by the previous one.
@@ -1371,17 +1559,15 @@ class ExoPlayerEngine(
         playerView?.player = null
         playerView = null
         releasedPlayer?.let { exo ->
-            // The codec/renderer teardown joins the internal playback thread
-            // (blocking the caller for up to the release timeout) — the same
-            // blocking-native-destroy shape mpv/libVLC post to their release
-            // threads. The instance is fully detached at this point; this is
-            // its final operation.
-            releaseHandler.post {
-                try {
-                    exo.release()
-                } catch (e: Exception) {
-                    Log.w(TAG, "ExoPlayer release failed", e)
-                }
+            // Media3 1.11.1 defaults ExoPlayerImpl.throwsWhenUsingWrongThread to
+            // true, so calling release() on a background thread aborts in
+            // verifyApplicationThread() before tearing down internalPlayer,
+            // codecs, or wakelocks. release() already asserts main-thread entry
+            // via ensurePlayerThread("release"), matching exo.applicationLooper.
+            try {
+                exo.release()
+            } catch (e: Exception) {
+                Log.w(TAG, "ExoPlayer release failed", e)
             }
         }
         trackSelector = null
@@ -1407,26 +1593,24 @@ class ExoPlayerEngine(
         volumeChassis.resetUnmuteMemory()
         resetPublishedEngineState()
 
-        // Drop the libass overlay + handler so the next load() rebuilds them
-        // fresh. The AssSubtitleView is a child of the (now-cleared) subtitle
-        // target, which was torn down with playerView above; nulling the
-        // references avoids leaks and lets the GC reclaim the native
-        // Ass/AssRender handles the handler owns. (ass-media has no explicit
-        // release() on AssHandler; it relies on the player release propagating
-        // to the renderer it injected.)
+        // Drop the libass overlay + handler and the managed SubtitleView so
+        // the next load() rebuilds them fresh (including detaching from any
+        // preserved PlayerView contentFrame / externalSubtitleHost).
+        (assOverlayView?.parent as? ViewGroup)?.removeView(assOverlayView)
         assOverlayView = null
         assHandler = null
         assEnabledForSession = false
         activeTrackIsAss = false
-        // The post scheduled above is already due — quitSafely dispatches due
-        // messages before the looper dies, so the release runs to completion
-        // while no new work can be enqueued onto a dying thread. The
-        // self-healing accessor resurrects the thread if the engine is ever
-        // re-used.
-        val releaseThread = releaseThreadGeneration
-        if (releaseThread?.isAlive == true) {
-            runCatching { releaseThread.quitSafely() }
-        }
+
+        subtitleViewSizeListener?.let { managedSubtitleView?.removeOnLayoutChangeListener(it) }
+        subtitleViewSizeListener = null
+        (managedSubtitleView?.parent as? ViewGroup)?.removeView(managedSubtitleView)
+        managedSubtitleView = null
+        resetSeekRestoreState()
+        rendererLiveCues = emptyList()
+        synchronized(cueWindowCacheLock) { cueWindowCache.clear() }
+        latestRawCues = emptyList()
+        lastLoadedRequest = null
     }
 
     override fun play() = runOnPlayerThread {
@@ -1504,7 +1688,7 @@ class ExoPlayerEngine(
         }
 
         if (delta.subtitleStyleChanged) {
-            applySubtitleStyle(newConfig.subtitleStyle)
+            runOnPlayerThread { applySubtitleStyle(newConfig.subtitleStyle) }
             // The delay rides SubtitleStyle.offsetMs and is mirrored into
             // subtitleDelayMs by EngineConfigBuilder, so delta.subtitleDelayChanged
             // is exactly the old inner offsetMs re-diff. Media3 caches parsed
@@ -1581,6 +1765,12 @@ class ExoPlayerEngine(
         val exo = player ?: return
         val mediaItem = currentMediaItem ?: return
         runOnPlayerThread {
+            synchronized(cueWindowCacheLock) { cueWindowCache.clear() }
+            rendererLiveCues = emptyList()
+            cancelSeekRestoreExpiry()
+            showingSeekRestoredCues = false
+            awaitingPostSeekEmptyClear = true
+            needsPostSeekWindowRecheck = true
             withPreservedPlayback { snap ->
                 exo.setMediaItem(mediaItem, snap.positionMs)
                 exo.prepare()
@@ -1670,6 +1860,12 @@ class ExoPlayerEngine(
             frameSizeListener?.let { old.removeOnLayoutChangeListener(it) }
         }
         frameSizeListener = null
+        subtitleViewSizeListener?.let { managedSubtitleView?.removeOnLayoutChangeListener(it) }
+        subtitleViewSizeListener = null
+        (managedSubtitleView?.parent as? ViewGroup)?.removeView(managedSubtitleView)
+        managedSubtitleView = null
+        (assOverlayView?.parent as? ViewGroup)?.removeView(assOverlayView)
+        assOverlayView = null
 
         val pv = PlayerView(context).apply {
             this.player = this@ExoPlayerEngine.player
@@ -1678,6 +1874,10 @@ class ExoPlayerEngine(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
+            // Keep PlayerView's built-in SubtitleView hidden: it receives raw
+            // unstacked cues directly from PlayerView.ComponentListener, while
+            // managedSubtitleView renders collision-resolved cues.
+            subtitleView?.visibility = View.GONE
         }
         pv.post { reparentSubtitleViews(pv) }
         // Re-parent the subtitle views into the (re-laid-out) target after every
@@ -1712,12 +1912,45 @@ class ExoPlayerEngine(
         pv.addOnLayoutChangeListener(layoutListener)
         playerView = pv
 
+        ensureSubtitleViews(pv)
+        return pv
+    }
+
+    /**
+     * Ensures [managedSubtitleView] and (for ASS sessions) [assOverlayView] exist
+     * for [pv], are parented into their targets, and carry the current style.
+     * Shared by [createSurfaceView] and [load]'s preserved-view rebuild path.
+     */
+    private fun ensureSubtitleViews(pv: PlayerView) {
+        pv.subtitleView?.visibility = View.GONE
+        if (managedSubtitleView == null) {
+            var lastSubW = -1
+            var lastSubH = -1
+            val subView = SubtitleView(pv.context).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+            val sizeListener = android.view.View.OnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+                val w = right - left
+                val h = bottom - top
+                if (w == lastSubW && h == lastSubH) return@OnLayoutChangeListener
+                lastSubW = w
+                lastSubH = h
+                subView.post { publishResolvedCuesToView() }
+            }
+            subView.addOnLayoutChangeListener(sizeListener)
+            subtitleViewSizeListener = sizeListener
+            managedSubtitleView = subView
+        }
+
         // libass overlay: only created for ASS-enabled sessions. Inserted into
         // the content frame alongside the native SubtitleView so ASS coordinates
         // map to the letterboxed video rectangle, not the full screen.
-        if (assEnabledForSession && assHandler != null) {
+        if (assEnabledForSession && assHandler != null && assOverlayView == null) {
             val handler = assHandler!!
-            val assView = AssSubtitleView(context, handler).apply {
+            val assView = AssSubtitleView(pv.context, handler).apply {
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1727,16 +1960,187 @@ class ExoPlayerEngine(
                 visibility = if (activeTrackIsAss) View.VISIBLE else View.GONE
             }
             assOverlayView = assView
-            // Parent the ASS overlay via the unified reparent path — which
-            // pins it to the content frame (the letterboxed video rectangle)
-            // so libass's video-space coordinates map 1:1 onto the surface,
-            // regardless of any screen-pinned host. Idempotent, so the initial
-            // reparent above plus this one collapse to a single add.
-            pv.post { reparentSubtitleViews(pv) }
         }
 
+        reparentSubtitleViews(pv)
+        pv.post { reparentSubtitleViews(pv) }
         applySubtitleStyle(currentConfig.subtitleStyle)
-        return pv
+    }
+
+    private fun cancelSeekRestoreExpiry() {
+        seekRestoreExpiryRunnable?.let { mainHandler.removeCallbacks(it) }
+        seekRestoreExpiryRunnable = null
+    }
+
+    private fun resetSeekRestoreState() {
+        cancelSeekRestoreExpiry()
+        awaitingPostSeekEmptyClear = false
+        lastSeekWasBackward = false
+        needsPostSeekWindowRecheck = false
+        showingSeekRestoredCues = false
+        lastSeekDiscontinuityPositionMs = null
+    }
+
+    private fun activeTextTrackKey(p: Player): CueTrackKey? {
+        activeTrackKeyOverrideForTesting?.invoke()?.let { return it }
+        val groups = p.currentTracks.groups
+        for (i in groups.indices) {
+            val group = groups[i]
+            if (group.type != C.TRACK_TYPE_TEXT) continue
+            val selected = (0 until group.length).any { group.isTrackSelected(it) }
+            if (!selected) continue
+            val format = group.getTrackFormat(0)
+            return CueTrackKey(
+                id = format.id?.takeIf { it.isNotBlank() },
+                mimeType = (format.codecs ?: format.sampleMimeType)?.takeIf { it.isNotBlank() },
+                language = format.language?.takeIf { it.isNotBlank() },
+                label = format.label?.takeIf { it.isNotBlank() },
+            )
+        }
+        return null
+    }
+
+    private fun scheduleSeekRestoreExpiry(earliestEndTimeUs: Long, currentPositionUs: Long) {
+        cancelSeekRestoreExpiry()
+        val p = player ?: return
+        if (!p.isPlaying) return
+        val speed = p.playbackParameters.speed.coerceAtLeast(0.1f)
+        val remainingMediaMs = ((earliestEndTimeUs - currentPositionUs) / 1000L).coerceAtLeast(0L)
+        val delayMs = (remainingMediaMs / speed).toLong().coerceAtLeast(16L)
+        val runnable = Runnable {
+            seekRestoreExpiryRunnable = null
+            refreshSeekRestoredCuesFromCache()
+        }
+        seekRestoreExpiryRunnable = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun refreshSeekRestoredCuesFromCache(overridePositionMs: Long? = null) {
+        val p = player ?: return
+        if (subtitleTrackAutoDisabled || (assEnabledForSession && activeTrackIsAss)) {
+            resetSeekRestoreState()
+            return
+        }
+        val trackKey = activeTextTrackKey(p) ?: return
+        val positionUs = ((overridePositionMs ?: p.currentPosition).coerceAtLeast(0L)) * 1000L
+        val match = synchronized(cueWindowCacheLock) {
+            cueWindowCache.activeAt(trackKey, positionUs)
+        }
+        val live = rendererLiveCues
+        if (match != null) {
+            applyCachedCueMatch(match, positionUs)
+        } else if (live.isNotEmpty()) {
+            // No cache window covers this position while the renderer is still
+            // reporting live cues: the renderer is the authority (a recheck at
+            // a stale seek target must not blank cues the renderer is drawing).
+            resetSeekRestoreState()
+            latestRawCues = live
+            publishResolvedCuesToView()
+        } else if (showingSeekRestoredCues || awaitingPostSeekEmptyClear) {
+            showingSeekRestoredCues = false
+            cancelSeekRestoreExpiry()
+            latestRawCues = emptyList()
+            publishResolvedCuesToView()
+        }
+    }
+
+    private fun applyCachedCueMatch(
+        match: ActiveCueWindowMatch<List<Cue>>,
+        positionUs: Long,
+    ) {
+        publishRestoredCues(flattenPayloads(match.payloads))
+        scheduleSeekRestoreExpiry(match.nextReevaluationTimeUs, positionUs)
+    }
+
+    /**
+     * Publishes the seek-restore set: the cache's [activeFromCache] windows
+     * plus every renderer-live cue. Membership is decided by the renderer —
+     * the cache can only add cues the renderer missed after a seek, never
+     * remove one it is drawing ([rendererLiveCues]).
+     */
+    private fun publishRestoredCues(activeFromCache: List<Cue>) {
+        val live = rendererLiveCues
+        val merged = if (live.isEmpty()) {
+            activeFromCache
+        } else {
+            activeFromCache + live.filter { incoming ->
+                activeFromCache.none { isEquivalentCue(it, incoming) }
+            }
+        }
+        showingSeekRestoredCues = true
+        latestRawCues = merged
+        publishResolvedCuesToView()
+    }
+
+    private fun resolveCueQueryPositionUs(player: Player, cuePresentationTimeUs: Long): Long {
+        val playerPosUs = player.currentPosition.coerceAtLeast(0L) * 1000L
+        if (cuePresentationTimeUs == C.TIME_UNSET || cuePresentationTimeUs == Long.MIN_VALUE) {
+            return playerPosUs
+        }
+        if (playerPosUs == 0L && cuePresentationTimeUs > 0L) {
+            return cuePresentationTimeUs
+        }
+        return if (kotlin.math.abs(cuePresentationTimeUs - playerPosUs) <= CUE_GROUP_TIME_ALIGNMENT_TOLERANCE_US) {
+            maxOf(playerPosUs, cuePresentationTimeUs)
+        } else {
+            playerPosUs
+        }
+    }
+
+    private fun flattenPayloads(payloads: List<List<Cue>>): List<Cue> {
+        if (payloads.size == 1) return payloads[0]
+        val merged = ArrayList<Cue>(payloads.sumOf { it.size })
+        for (batch in payloads) {
+            for (cue in batch) {
+                if (merged.none { isEquivalentCue(it, cue) }) {
+                    merged += cue
+                }
+            }
+        }
+        return merged
+    }
+
+    private fun isEquivalentCue(a: Cue, b: Cue): Boolean =
+        a == b || (
+            a.text?.toString() == b.text?.toString() &&
+                a.bitmap == b.bitmap &&
+                a.line == b.line &&
+                a.position == b.position
+            )
+
+    private fun publishResolvedCuesToView() {
+        val sv = managedSubtitleView ?: return
+        val raw = latestRawCues
+        if (raw.size < 2) {
+            sv.setCues(raw)
+            return
+        }
+        val style = currentConfig.subtitleStyle
+        val contentW = sv.width - sv.paddingLeft - sv.paddingRight
+        val contentH = sv.height - sv.paddingTop - sv.paddingBottom
+        val fontSizeSp = if (style.applyCustomStyle) {
+            style.fontSize.toFloat()
+        } else {
+            DEFAULT_SUBTITLE_SIZE_SP
+        }
+        val typeface = if (style.applyCustomStyle) {
+            fontProvider.typefaceFor(style)
+        } else {
+            android.graphics.Typeface.SANS_SERIF
+        }
+        val metrics = sv.resources.displayMetrics
+        val gapPx = (SUBTITLE_STACK_GAP_DP * metrics.density).toInt()
+        val resolved = cueCollisionResolver.resolve(
+            cues = raw,
+            parentWidth = contentW,
+            parentHeight = contentH,
+            fontSizeSp = fontSizeSp,
+            typeface = typeface,
+            bottomPaddingFraction = style.verticalPosition,
+            displayMetrics = metrics,
+            gapPx = gapPx,
+        )
+        sv.setCues(resolved)
     }
 
     /**
@@ -1767,10 +2171,11 @@ class ExoPlayerEngine(
      * in [createSurfaceView]).
      */
     private fun reparentSubtitleViews(pv: PlayerView) {
+        pv.subtitleView?.visibility = View.GONE
         val contentFrame: android.view.ViewGroup =
             pv.findViewById(androidx.media3.ui.R.id.exo_content_frame) ?: return
         val nativeTarget: android.view.ViewGroup = externalSubtitleHost ?: contentFrame
-        reparentInto(pv.subtitleView, nativeTarget)
+        reparentInto(managedSubtitleView, nativeTarget)
         reparentInto(assOverlayView, contentFrame)
     }
 
@@ -1807,8 +2212,8 @@ class ExoPlayerEngine(
         }
     }
 
-    override fun applySubtitleStyle(style: SubtitleStyle) {
-        val pv = playerView ?: return
+    override fun applySubtitleStyle(style: SubtitleStyle) = runOnPlayerThread {
+        val pv = playerView ?: return@runOnPlayerThread
         // Bitmap-subtitle (PGS/VobSub) scale mode (issue #29): the Exo side is
         // FIT-ONLY. Media3 1.11.1's SubtitleView draws Cue.bitmap planes at
         // intrinsic size inside its package-private CanvasSubtitleOutput /
@@ -1824,7 +2229,8 @@ class ExoPlayerEngine(
         val bgAlpha = (style.backgroundOpacity * 255).toInt()
         val bgColorWithAlpha = (bgAlpha shl 24) or
             (com.raulshma.jellyplay.feature.player.video.subtitle.SubtitleColorResolver.resolveBackgroundColor(style) and 0x00FFFFFF)
-        pv.subtitleView?.let { sv ->
+        pv.subtitleView?.visibility = View.GONE
+        managedSubtitleView?.let { sv ->
             if (style.applyCustomStyle) {
                 sv.setApplyEmbeddedStyles(false)
                 sv.setStyle(
@@ -1881,6 +2287,7 @@ class ExoPlayerEngine(
             // sessions without an ASS handler always show the native view.
             sv.setVisibility(if (activeTrackIsAss && assOverlayView != null) View.GONE else View.VISIBLE)
         }
+        publishResolvedCuesToView()
 
         // libass (AssSubtitleView) styling — two mechanisms, per override mode.
         //
@@ -2312,6 +2719,9 @@ class ExoPlayerEngine(
         Log.w(TAG, "Disabling subtitle track: malformed cue batch detected (${">"}$MAX_INCOMING_CUES_PER_BATCH simultaneous cues)")
         subtitleTrackAutoDisabled = true
         _currentCues.value = emptyList()
+        rendererLiveCues = emptyList()
+        latestRawCues = emptyList()
+        managedSubtitleView?.setCues(emptyList())
         try {
             val params = selector.buildUponParameters()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -2422,6 +2832,25 @@ class ExoPlayerEngine(
                 Log.w(TAG, "Dropping external subtitle with unmappable codec: codec=${source.codec}, label=${source.label}")
                 return@runOnPlayerThread
             }
+
+        val updatedRequest = lastLoadedRequest?.let { req ->
+            req.copy(
+                externalSubtitles = req.externalSubtitles + source,
+                startPositionMs = currentPositionMs,
+            )
+        }
+        lastLoadedRequest = updatedRequest
+
+        // Side-loading an ASS/SSA subtitle onto a session built without
+        // libass requires rebuilding ExoPlayer with AssHandler/AssSubtitleView.
+        if ((AssSupport.isAssCodec(source.codec) || mimeType == MimeTypes.TEXT_SSA) &&
+            !assEnabledForSession &&
+            updatedRequest != null
+        ) {
+            Log.d("SubtitleUse", "exo side-load ASS requires libass rebuild: id=${source.id}")
+            load(updatedRequest)
+            return@runOnPlayerThread
+        }
 
         val newSubConfig = MediaItem.SubtitleConfiguration.Builder(Uri.parse(source.url))
             .setId(source.id)

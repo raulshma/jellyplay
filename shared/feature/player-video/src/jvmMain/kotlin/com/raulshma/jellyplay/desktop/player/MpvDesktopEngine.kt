@@ -505,6 +505,7 @@ open class MpvDesktopEngine(
             yield(MpvProperties.CONFIG to "no")            // never read user mpv.conf
             yield(MpvProperties.IDLE to "yes")             // survive empty playlist
             yield(MpvProperties.KEEP_OPEN to "yes")        // EOF pauses on last frame; no END_FILE
+            yield(MpvProperties.DEMUXER_MKV_SUBTITLE_PREROLL to "yes")
             yield(MpvProperties.INPUT_DEFAULT_BINDINGS to "no")
             yield(MpvProperties.INPUT_VO_KEYBOARD to "no")
             yield(MpvProperties.OSC to "no")
@@ -728,6 +729,9 @@ open class MpvDesktopEngine(
     // ── MediaEngine: source loading & teardown ──────────────────────────────
 
     override fun load(request: PlaybackRequest) {
+        // Per-request epoch first (see bumpLoadEpoch): the session watcher's
+        // stale-baseline drop reads it, so it must move before any state write.
+        bumpLoadEpoch()
         val context = ctx ?: run {
             _errorFlow.tryEmit(EngineError.Render(IllegalStateException("mpv not initialized")))
             return

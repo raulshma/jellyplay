@@ -20,9 +20,76 @@ class MpvSubtitleStyleMappingTest {
 
     @Test
     fun borderStyle_toMpvProperty() {
-        assertEquals(SubtitleBorderStyle.OUTLINE_AND_SHADOW.toMpvBorderStyle(), "outline-and-shadow")
-        assertEquals(SubtitleBorderStyle.OPAQUE_BOX.toMpvBorderStyle(), "box")
-        assertEquals(SubtitleBorderStyle.BACKGROUND_BOX.toMpvBorderStyle(), "background-box")
+        // libass BorderStyle 1 / 3 / 4. "box" — the former OPAQUE_BOX value —
+        // is not an mpv choice, so the property write was rejected and the
+        // "Opaque box" control silently did nothing.
+        assertEquals("outline-and-shadow", SubtitleBorderStyle.OUTLINE_AND_SHADOW.toMpvBorderStyle(0f).propertyValue)
+        assertEquals("opaque-box", SubtitleBorderStyle.OPAQUE_BOX.toMpvBorderStyle(0f).propertyValue)
+        assertEquals("background-box", SubtitleBorderStyle.BACKGROUND_BOX.toMpvBorderStyle(0f).propertyValue)
+    }
+
+    @Test
+    fun borderStyle_outlineAndShadow_promotesToBackgroundBoxOnceOpacityIsSet() {
+        // libass paints no box under BorderStyle 1, so OUTLINE_AND_SHADOW with a
+        // non-zero background opacity has to run as BorderStyle 4 for the
+        // opacity to be visible. The fixed modes are unaffected by opacity.
+        val promoted = SubtitleBorderStyle.OUTLINE_AND_SHADOW.toMpvBorderStyle(0.36f)
+        assertEquals("background-box", promoted.propertyValue)
+        assertTrue(promoted.paintsBackColourBox)
+        assertFalse(SubtitleBorderStyle.OUTLINE_AND_SHADOW.toMpvBorderStyle(0f).paintsBackColourBox)
+        assertFalse(SubtitleBorderStyle.OPAQUE_BOX.toMpvBorderStyle(0.36f).paintsBackColourBox)
+        assertTrue(SubtitleBorderStyle.BACKGROUND_BOX.toMpvBorderStyle(0f).paintsBackColourBox)
+    }
+
+    @Test
+    fun backgroundOpacity36_withDefaultBorderStyle_paintsASemiTransparentBox() {
+        // R3 F-D on-device case: Background Opacity 36% on an SRT track with the
+        // default OUTLINE_AND_SHADOW border style. The former mapping left the
+        // border style at outline-and-shadow (libass BorderStyle 1 paints no
+        // box), so the slider had no effect at all on mpv.
+        val entries = MpvStyleMapping.customStyleEntries(
+            SubtitleStyle(applyCustomStyle = true, backgroundOpacity = 0.36f),
+        ).toMap()
+
+        assertEquals("background-box", entries["sub-border-style"])
+        // 36% of 255 = 91.8 -> 0x5B: the box alpha, on the background colour.
+        assertEquals("#5B000000", entries["sub-back-color"])
+        // The glyph fill and outline stay fully opaque — the alpha belongs to
+        // the box layer only.
+        assertEquals("#FFFFFFFF", entries["sub-color"])
+        assertEquals("#FF000000", entries["sub-border-color"])
+    }
+
+    @Test
+    fun backColor_followsWhatTheDerivedBorderStylePaints() {
+        fun entries(style: SubtitleStyle) = MpvStyleMapping.customStyleEntries(style.copy(applyCustomStyle = true)).toMap()
+
+        // Box modes paint BackColour as the box: background colour at opacity.
+        assertEquals("#5B112233", entries(
+            SubtitleStyle(borderStyle = SubtitleBorderStyle.BACKGROUND_BOX, backgroundOpacity = 0.36f, backgroundColorArgb = 0xFF112233.toInt()),
+        )["sub-back-color"])
+        assertEquals("#00000000", entries(
+            SubtitleStyle(borderStyle = SubtitleBorderStyle.BACKGROUND_BOX, backgroundOpacity = 0f),
+        )["sub-back-color"])
+
+        // Shadow-only modes paint BackColour as the drop shadow: the opaque
+        // edge colour, whatever the background opacity is. Folding the
+        // (default, zero) background opacity in here made every drop shadow
+        // invisible.
+        assertEquals("#FFFF0000", entries(
+            SubtitleStyle(edgeType = SubtitleEdgeType.DROP_SHADOW, edgeColorArgb = 0xFFFF0000.toInt(), backgroundOpacity = 0f),
+        )["sub-back-color"])
+        assertEquals("#FFFF0000", entries(
+            SubtitleStyle(borderStyle = SubtitleBorderStyle.OPAQUE_BOX, edgeColorArgb = 0xFFFF0000.toInt(), backgroundOpacity = 0.36f),
+        )["sub-back-color"])
+
+        // A set opacity promotes OUTLINE_AND_SHADOW to the box, even where a
+        // shadow was asked for: libass cannot paint both from one slot.
+        val promotedShadow = entries(
+            SubtitleStyle(edgeType = SubtitleEdgeType.DROP_SHADOW, backgroundOpacity = 0.36f),
+        )
+        assertEquals("background-box", promotedShadow["sub-border-style"])
+        assertEquals("#5B000000", promotedShadow["sub-back-color"])
     }
 
     @Test
@@ -32,6 +99,43 @@ class MpvSubtitleStyleMappingTest {
         val entries = MpvStyleMapping.customStyleEntries(style)
         val overrideEntry = entries.first { it.first == "sub-ass-override" }
         assertEquals(overrideEntry.second, "force")
+    }
+
+    @Test
+    fun assOverridePropertyValue_isThePropertyValueForAnyStyle() {
+        // The runtime funnel compares this against what mpv holds; it must
+        // read exactly what the pair lists write — the style's mode on the
+        // custom branch, the reset "no" otherwise.
+        assertEquals("scale", MpvStyleMapping.assOverridePropertyValue(SubtitleStyle(applyCustomStyle = true)))
+        assertEquals(
+            "force",
+            MpvStyleMapping.assOverridePropertyValue(
+                SubtitleStyle(applyCustomStyle = true, assOverride = AssOverrideMode.FORCE),
+            ),
+        )
+        assertEquals(
+            "no",
+            MpvStyleMapping.assOverridePropertyValue(
+                SubtitleStyle(applyCustomStyle = false, assOverride = AssOverrideMode.FORCE),
+            ),
+        )
+    }
+
+    @Test
+    fun assOverrideAffects_onlyNativeAssTracks() {
+        // mpv styles every lavc-converted text track from the sub-* options
+        // whatever sub-ass-override says; only sd_ass ("ass", plus the "null"
+        // alias of EDL delay-open subtitle streams) reads the flag. R3 F-C:
+        // writing it on an SRT track changed nothing on screen but still
+        // flushed the paused 3-cue stack.
+        assertTrue(MpvStyleMapping.assOverrideAffects("ass"))
+        assertTrue(MpvStyleMapping.assOverrideAffects("null"))
+        for (codec in listOf("subrip", "webvtt", "mov_text", "hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle")) {
+            assertFalse(MpvStyleMapping.assOverrideAffects(codec), "codec=$codec is styled from sub-* alone")
+        }
+        // An unknown codec (row not enumerated yet, read failure) is
+        // significant: a runtime write may only be skipped when provably inert.
+        assertTrue(MpvStyleMapping.assOverrideAffects(null))
     }
 
     @Test
@@ -67,7 +171,6 @@ class MpvSubtitleStyleMappingTest {
         assertEquals(entries["sub-color"], "#FFFFFFFF")
         assertEquals(entries["sub-back-color"], "#00000000")
         assertEquals(entries["sub-border-color"], "#FF000000")
-        assertEquals(entries["sub-shadow-color"], "#FF000000")
         assertEquals(entries["sub-border-style"], "outline-and-shadow")
         assertEquals(entries["sub-ass-override"], "no")
         assertEquals(entries["sub-ass-justify"], "no")

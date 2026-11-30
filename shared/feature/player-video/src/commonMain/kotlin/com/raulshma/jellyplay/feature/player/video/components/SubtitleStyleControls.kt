@@ -692,7 +692,6 @@ fun SubtitleStyleControls(
                 val resetFocusState = rememberTvFocusState(focusedScale = 1.05f)
                 FilterChip(
                     selected = false,
-                    enabled = applyCustomStyle,
                     onClick = { onReset() },
                     label = { Text(stringResource(Res.string.player_video_reset), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium) },
                     shape = ShapeCache.smoothPill,

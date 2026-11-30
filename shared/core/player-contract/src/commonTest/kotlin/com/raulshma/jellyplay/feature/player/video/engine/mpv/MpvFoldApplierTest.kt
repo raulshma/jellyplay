@@ -77,6 +77,28 @@ class MpvFoldApplierTest {
         assertNull(h.liveSubtitleCue.value, "a sid switch clears the live line")
     }
 
+    @Test
+    fun apply_sameTrackSwitch_keepsTheCueHistoryAndTheLiveLine() {
+        // The runtime style re-prime's own echo: the stacked cues on screen
+        // are the track's own lines and stay in the sync preview — R3 F-C
+        // collapsed them.
+        val h = Harness()
+        val stack = listOf(
+            TimedCue(150_000L, 290_000L, "CAROL"),
+            TimedCue(152_000L, 290_000L, "DAVID"),
+        )
+        h.currentCues.value = stack
+        h.liveSubtitleCue.value = "CAROL\nDAVID"
+        h.applier.apply(
+            MpvPlaybackEvent.TrackSwitch(MpvPlaybackEvent.TrackKind.SUBTITLE, sameTrack = true),
+            refreshReason = "property:sid",
+        )
+        assertEquals(stack, h.currentCues.value)
+        assertEquals<CharSequence?>("CAROL\nDAVID", h.liveSubtitleCue.value)
+        assertEquals(listOf("property:sid"), h.refreshReasons, "the track-list is still re-enumerated")
+        assertTrue(h.liveLines.isEmpty(), "an echo carries no line of its own")
+    }
+
     // ── the refreshReason parameter (Android's declared extra) ──────────────
 
     @Test

@@ -81,9 +81,14 @@ sealed interface MpvPlaybackEvent {
      */
     data class EofReachedChanged(val eof: Boolean, val pausedNow: Boolean) : MpvPlaybackEvent
 
-    /** The `sid`/`aid` selection property changed. */
+    /**
+     * The `sid`/`aid` selection property changed. [sameTrack] marks a subtitle
+     * switch that re-selected the track already selected (the runtime style
+     * re-prime's `no` → id round trip): its lines still belong to the cue
+     * history and its caption is still the live line, so the fold keeps both.
+     */
     enum class TrackKind { SUBTITLE, AUDIO }
-    data class TrackSwitch(val kind: TrackKind) : MpvPlaybackEvent
+    data class TrackSwitch(val kind: TrackKind, val sameTrack: Boolean = false) : MpvPlaybackEvent
 
     /**
      * The `sub-text` property changed — the raw line (may be blank; mpv emits
@@ -265,10 +270,14 @@ object MpvEventFold {
                     latches = latches,
                     // Track switch: lines from the prior track must not bleed
                     // into the sync preview, and a stale caption must not
-                    // linger in the zoom-safe overlay.
+                    // linger in the zoom-safe overlay. A re-selection of the
+                    // same track keeps both: it shows the same line again, and
+                    // the re-fed `sub-text` may equal the value mpv last
+                    // reported — no property event then follows to restore a
+                    // caption this fold cleared.
                     refreshTracks = true,
-                    clearCueHistory = true,
-                    clearLiveCue = true,
+                    clearCueHistory = !event.sameTrack,
+                    clearLiveCue = !event.sameTrack,
                 )
                 MpvPlaybackEvent.TrackKind.AUDIO -> MpvEventFoldResult(
                     latches = latches,

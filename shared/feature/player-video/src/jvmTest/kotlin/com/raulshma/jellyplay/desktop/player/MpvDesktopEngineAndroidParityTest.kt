@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.feature.player.video.engine.AspectRatio
 import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
 import com.raulshma.jellyplay.feature.player.video.engine.PlaybackRequest
 import com.raulshma.jellyplay.feature.player.video.engine.SubtitleSource
+import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvProperties
 import com.sun.jna.Pointer
 import java.io.File
 import kotlin.test.Test
@@ -403,6 +404,22 @@ class MpvDesktopEngineAndroidParityTest {
             assertFalse(
                 headerFields?.contains("User-Agent", ignoreCase = true) == true,
                 "the UA entry must not also be buried in http-header-fields: $headerFields",
+            )
+        } finally {
+            engine.release()
+        }
+    }
+
+    @Test
+    fun initOptions_enablesMkvSubtitlePreroll_byDefault() {
+        assumeTrue(libmpvAvailable(), { "libmpv not available on this machine" })
+        val engine = MpvDesktopEngine(extraOptions = mapOf("vo" to "null", "ao" to "null"))
+        try {
+            val handle = checkNotNull(engine.liveMpvHandle())
+            assertEquals(
+                "yes",
+                MpvLib.getPropertyString(handle, MpvProperties.DEMUXER_MKV_SUBTITLE_PREROLL),
+                "demuxer-mkv-subtitle-preroll must be enabled by default so MKV seeks render active ASS cues",
             )
         } finally {
             engine.release()
