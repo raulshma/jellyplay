@@ -201,6 +201,8 @@ class LibVlcPlayerEngine(
     private var pendingPlay = false
     private var hasRenderer = false
     private var pendingRendererItem: RendererItem? = null
+    @Volatile
+    private var cachedPlaybackSpeed: Float = 1f
 
     /**
      * The deferred-play verify machine for [pendingPlay] — the mpv
@@ -513,6 +515,7 @@ class LibVlcPlayerEngine(
         media.release()
 
         // Apply pre-set speed
+        cachedPlaybackSpeed = 1f
         mp.rate = 1f
         // Note: subtitle delay (setSpuDelay) is NOT applied here — LibVLC
         // resets SPU state when it initialises tracks during mp.play().
@@ -718,6 +721,7 @@ class LibVlcPlayerEngine(
     }
 
     override fun setPlaybackSpeed(speed: Float) {
+        cachedPlaybackSpeed = speed
         try { mediaPlayer?.rate = speed } catch (_: Exception) {}
     }
 
@@ -1187,7 +1191,7 @@ class LibVlcPlayerEngine(
         }
 
     override val playbackSpeed: Float
-        get() = try { mediaPlayer?.rate ?: 1f } catch (_: Exception) { 1f }
+        get() = cachedPlaybackSpeed
 
     override val audioSessionId: Int
         // LibVLC 3.7.x MediaPlayer exposes no audio-session-id API (only

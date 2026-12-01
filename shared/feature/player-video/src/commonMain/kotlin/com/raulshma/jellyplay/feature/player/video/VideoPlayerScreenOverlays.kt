@@ -205,16 +205,19 @@ internal fun BoxScope.PlayerCenterOverlayTier(
                 durationMs = inputs.durationMs,
                 showTimestamp = uiState.uiPrefs.seekPreviewTime,
             )
-            is TrickplayPresentation.Filmstrip -> TrickplayFilmstripOverlay(
-                tileIndices = presentation.tileIndices,
-                intervalMs = inputs.trickplayInfo?.interval ?: 0,
-                tileAspect = trickplayTileAspect(inputs.trickplayInfo),
-                positionMs = gestureSeekPositionMs,
-                loadTile = { position ->
-                    viewModel.loadTrickplayThumbnail(position) as? PlatformBitmap
-                },
-                showTimestamp = uiState.uiPrefs.seekPreviewTime,
-            )
+            is TrickplayPresentation.Filmstrip -> {
+                val loadGestureTile: suspend (Long) -> PlatformBitmap? = remember(viewModel) {
+                    { position -> viewModel.loadTrickplayThumbnail(position) as? PlatformBitmap }
+                }
+                TrickplayFilmstripOverlay(
+                    tileIndices = presentation.tileIndices,
+                    intervalMs = inputs.trickplayInfo?.interval ?: 0,
+                    tileAspect = trickplayTileAspect(inputs.trickplayInfo),
+                    positionMs = gestureSeekPositionMs,
+                    loadTile = loadGestureTile,
+                    showTimestamp = uiState.uiPrefs.seekPreviewTime,
+                )
+            }
             TrickplayPresentation.Fullscreen -> TrickplayFullscreenOverlay(
                 bitmap = gestureBitmap,
                 positionMs = gestureSeekPositionMs,
@@ -490,7 +493,7 @@ internal fun BoxScope.PlayerSeekScrubTrickplayOverlay(
     trickplayMode: TrickplayMode,
     trickplayInfo: TrickplayInfo?,
     bitmap: PlatformBitmap?,
-    positionMs: Long,
+    positionMsProvider: () -> Long,
     durationMs: Long,
     loadTile: suspend (positionMs: Long) -> PlatformBitmap?,
     /** The scrub preview's target timestamp (the seek-preview-time pref). */
@@ -512,6 +515,7 @@ internal fun BoxScope.PlayerSeekScrubTrickplayOverlay(
                 Modifier.align(Alignment.Center).fillMaxSize()
         },
     ) {
+        val positionMs = positionMsProvider()
         when (
             val presentation = trickplayPresentation(
                 mode = trickplayMode,
@@ -647,7 +651,8 @@ internal fun rememberExitConfirmController(
  * reassertion. A null diagnostics slice (no diagnostics telemetry) simply
  * means never visible.
  */
-internal class RecoveryBannerLadder(
+@Immutable
+internal data class RecoveryBannerLadder(
     val focusRequester: FocusRequester,
     val isVisible: Boolean,
     val onDismiss: () -> Unit,
@@ -679,11 +684,16 @@ internal fun rememberRecoveryBannerLadder(
                 .distinctUntilChanged()
         }.collectAsStateWithLifecycle(initialValue = diagnostics.activeRecovery.value != null).value
     }
-    return RecoveryBannerLadder(
-        focusRequester = remember { FocusRequester() },
-        isVisible = diagnosticsEnabled && offerPresent,
-        onDismiss = { diagnostics?.dismissRecovery() },
-    )
+    val focusRequester = remember { FocusRequester() }
+    val isVisible = diagnosticsEnabled && offerPresent
+    val onDismiss = remember(diagnostics) { { diagnostics?.dismissRecovery() ?: Unit } }
+    return remember(focusRequester, isVisible, onDismiss) {
+        RecoveryBannerLadder(
+            focusRequester = focusRequester,
+            isVisible = isVisible,
+            onDismiss = onDismiss,
+        )
+    }
 }
 
 /**

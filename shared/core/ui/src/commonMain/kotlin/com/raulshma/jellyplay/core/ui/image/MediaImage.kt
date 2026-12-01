@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -41,7 +42,6 @@ import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_THRESHOLD_PX
 import com.raulshma.jellyplay.core.model.ResolvedPerformanceConfig
 import com.raulshma.jellyplay.core.ui.adaptive.AdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import coil3.size.Size as CoilSize
 import com.composables.icons.tabler.Tabler
@@ -467,8 +467,23 @@ private fun FallbackAsyncImage(
     placeholderIcon: ImageVector = Tabler.Outline.Photo,
 ) {
     val context = LocalPlatformContext.current
-    val fallbackKey = remember(fallbackUrls) { fallbackUrls.joinToString("|") }
-    val allUrls = remember(primaryRequest.data, fallbackKey) { listOf(primaryRequest.data.toString()) + fallbackUrls }
+    val fallbackKey = remember(fallbackUrls) {
+        when (fallbackUrls.size) {
+            0 -> ""
+            1 -> fallbackUrls[0]
+            else -> fallbackUrls.joinToString("|")
+        }
+    }
+    val allUrls = remember(primaryRequest.data, fallbackKey) {
+        if (fallbackUrls.isEmpty()) {
+            listOf(primaryRequest.data.toString())
+        } else {
+            ArrayList<String>(fallbackUrls.size + 1).apply {
+                add(primaryRequest.data.toString())
+                addAll(fallbackUrls)
+            }
+        }
+    }
     // The reload epoch keys the holder: bumping it discards the chain state
     // (error flag cleared, index back to the primary URL, retry budget
     // restored) and re-enters AsyncImage, which issues a fresh request. A
@@ -490,47 +505,32 @@ private fun FallbackAsyncImage(
         }
     } }
 
-    // Terminal-error auto-retry: a chain that exhausted every URL waits out
-    // the next backoff step, then bumps [FallbackImageState.retryEpoch] to
-    // remount AsyncImage and re-issue the request. The effect re-launches on
-    // every error transition (each retry resets isError to false, and the
-    // next failure flips it true again), a pending delay cancels with the
-    // composition, and a spent budget parks the chain dead — the blurHash or
-    // icon placeholder beneath — until a manual escape hatch. Transient
-    // failures (server restart, network blip) therefore self-heal instead of
-    // stranding the image on its blurHash until the host screen's next
-    // pull-to-refresh.
-    LaunchedEffect(imageState.isError) {
-        if (!imageState.isError) return@LaunchedEffect
-        val backoff = autoRetryBackoffMs(imageState.retriesLeft) ?: return@LaunchedEffect
-        delay(backoff)
-        imageState.retriesLeft--
-        imageState.retryEpoch++
+    // Terminal-error auto-retry: gated on imageState.isError so healthy images
+    // (99%+ of cards) launch zero retry coroutines.
+    if (imageState.isError) {
+        LaunchedEffect(imageState) {
+            val backoff = autoRetryBackoffMs(imageState.retriesLeft) ?: return@LaunchedEffect
+            delay(backoff)
+            imageState.retriesLeft--
+            imageState.retryEpoch++
+        }
     }
 
-    // Foreground-return refresh: a long offline ride (subway, wifi blip)
-    // burns the ladder while the screen sits error-parked, so returning to
-    // the app is the natural "try again" moment — every ON_RESUME restores
-    // the full budget and, when the chain is parked, remounts AsyncImage
-    // immediately. Bounded per resume (the ladder still exhausts before the
-    // next park), and a no-op when the budget is untouched so a plain mount
-    // or a foreground flip never re-requests a healthy image. The same
-    // observer idiom as the hero's clip gate (HomeHeroController); all state
-    // goes through the stable holder, so the long-lived closure can't go
-    // stale.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
-            if (imageState.retriesLeft == AUTO_RETRY_BACKOFF_MS.size) return@LifecycleEventObserver
-            imageState.retriesLeft = AUTO_RETRY_BACKOFF_MS.size
-            if (imageState.isError) imageState.retryEpoch++
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        try {
-            awaitCancellation()
-        } finally {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+    // Foreground-return refresh: gated on an error or spent retry budget so
+    // healthy images attach zero LifecycleEventObservers and park zero coroutines.
+    if (imageState.isError || imageState.retriesLeft < AUTO_RETRY_BACKOFF_MS.size) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner, imageState) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
+                if (imageState.retriesLeft == AUTO_RETRY_BACKOFF_MS.size) return@LifecycleEventObserver
+                imageState.retriesLeft = AUTO_RETRY_BACKOFF_MS.size
+                if (imageState.isError) imageState.retryEpoch++
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
         }
     }
 

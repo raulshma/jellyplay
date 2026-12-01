@@ -106,8 +106,10 @@ internal class OfflineHomeGate(
                 // a progress tick skips the O(n) whole-item
                 // structural compare and the suspend TOC decode below only
                 // runs for a real render change.
-                .distinctUntilChangedBy { (gate, emission) ->
-                    offlineRenderKey(gate, emission)
+                .distinctUntilChanged { (oldGate, oldEmission), (newGate, newEmission) ->
+                    oldGate == newGate &&
+                        oldEmission.pending == newEmission.pending &&
+                        oldEmission.items.rendersSameListAs(newEmission.items)
                 }
                 .collect { (gate, emission) ->
                     // Book progress decodes ride the library emission (the
@@ -157,8 +159,8 @@ internal class OfflineHomeGate(
                 // here, so a progress tick skips the state write and the
                 // downstream offline rebuild it would trigger — the same
                 // render-key dedupe the library collector above applies.
-                .distinctUntilChangedBy { episodes ->
-                    offlineEpisodesRenderKey(episodes)
+                .distinctUntilChanged { oldEpisodes, newEpisodes ->
+                    oldEpisodes.rendersSameListAs(newEpisodes)
                 }
                 .collect { episodes ->
                     _state.update { it.copy(offlineEpisodes = episodes) }
@@ -266,69 +268,55 @@ internal data class OfflineLibraryEmission(
 )
 
 /**
- * The per-item fields the offline home renders that can realistically churn
- * while the gate is open: the download lifecycle (local art and download
- * paths, status, the episode-derived badge and child count), the playback
- * lifecycle (played flag, resume position, last-played) — everything else is
- * either static per download (metadata, cast, chapters) or never rendered by
- * home (byte counters). One shared list so the gate's flow dedupe and
- * the screen layer's remember fingerprints can never drift.
+ * Allocation-free field comparator over the 10 render-relevant fields of
+ * [OfflineMediaItem] (excluding byte-count download-progress ticks that Home
+ * never displays).
  */
-internal fun OfflineMediaItem.offlineRenderKeyFields(): List<Any?> = listOf(
-    id,
-    posterPath,
-    backdropPath,
-    downloadPath,
-    downloadStatus,
-    isPlayed,
-    playbackPositionTicks,
-    lastPlayedDate,
-    unplayedEpisodeCount,
-    childCount,
-)
+private fun OfflineMediaItem.rendersSameAs(other: OfflineMediaItem): Boolean =
+    id == other.id &&
+        posterPath == other.posterPath &&
+        backdropPath == other.backdropPath &&
+        downloadPath == other.downloadPath &&
+        downloadStatus == other.downloadStatus &&
+        isPlayed == other.isPlayed &&
+        playbackPositionTicks == other.playbackPositionTicks &&
+        lastPlayedDate == other.lastPlayedDate &&
+        unplayedEpisodeCount == other.unplayedEpisodeCount &&
+        childCount == other.childCount
 
-/**
- * The render-relevant fingerprint of a gated library emission: the gate, the
- * pending flag, and the per-item [offlineRenderKeyFields]. The repository
- * flow re-emits on every download-progress write with byte-count mutations
- * home never shows, so keying the gate's dedupe on this instead of
- * whole-[OfflineMediaItem] equality collapses those ticks before the suspend
- * TOC decode and the downstream offline rebuild — the same render-relevant
- * idiom as the screen layer's `offlineResolverKey`. [pending] rides along so
- * the empty pending emission never dedupes against the closed-gate empty
- * emission it precedes (the FallbackPending → known-empty transition).
- */
-private fun offlineRenderKey(gate: OfflineGate, emission: OfflineLibraryEmission): List<Any?> =
-    buildList(emission.items.size + 2) {
-        add(gate)
-        add(emission.pending)
-        emission.items.forEach { addAll(it.offlineRenderKeyFields()) }
+private fun List<OfflineMediaItem>.rendersSameListAs(other: List<OfflineMediaItem>): Boolean {
+    if (size != other.size) return false
+    for (i in indices) {
+        if (!this[i].rendersSameAs(other[i])) return false
     }
+    return true
+}
+
+private fun OfflineMediaItem.offlineRenderHash(): Int {
+    var h = id.hashCode()
+    h = 31 * h + (posterPath?.hashCode() ?: 0)
+    h = 31 * h + (backdropPath?.hashCode() ?: 0)
+    h = 31 * h + (downloadPath?.hashCode() ?: 0)
+    h = 31 * h + downloadStatus.hashCode()
+    h = 31 * h + if (isPlayed) 1231 else 1237
+    h = 31 * h + playbackPositionTicks.hashCode()
+    h = 31 * h + (lastPlayedDate?.hashCode() ?: 0)
+    h = 31 * h + (unplayedEpisodeCount ?: 0)
+    h = 31 * h + (childCount ?: 0)
+    return h
+}
 
 /**
- * The render-relevant fingerprint of a gated episodes emission: the per-item
- * [offlineRenderKeyFields]. The episodes repository flow re-emits on every
- * download-progress write with fields home never renders, so keying the
- * collector's dedupe on this instead of whole-[OfflineMediaItem] equality
- * collapses those ticks before the state write — the mirror of
- * [offlineRenderKey] for the episodes collector.
- */
-private fun offlineEpisodesRenderKey(episodes: List<OfflineMediaItem>): List<Any?> =
-    buildList(episodes.size + 1) {
-        episodes.forEach { addAll(it.offlineRenderKeyFields()) }
-    }
-
-/**
- * A cheap, order-sensitive Int fingerprint over an offline item list's
- * [offlineRenderKeyFields] (size folded in). Remembered off the coarse list
- * at the screen layer, so the hashing runs only when a new list arrives,
- * while the remember keys there compare one Int per body recomposition
- * instead of deep-equals over every item.
+ * A cheap, order-sensitive, allocation-free Int fingerprint over an offline
+ * item list's render-relevant fields (size folded in). Remembered off the
+ * coarse list at the screen layer, so the hashing runs only when a new list
+ * arrives, while the remember keys there compare one Int per body
+ * recomposition instead of deep-equals over every item.
  */
 internal fun offlineHomeRenderFingerprint(items: List<OfflineMediaItem>): Int {
     var hash = items.size
-    for (item in items) {
-        hash = hash * 31 + item.offlineRenderKeyFields().hashCode()
+    for (i in items.indices) {
+        hash = hash * 31 + items[i].offlineRenderHash()
     }
     return hash
 }

@@ -480,8 +480,11 @@ public class HomeSectionsFetcher(
         // else. A null transport or a gate reading false resolves locally
         // with no port calls — the row is silently absent, never an error.
         val pluginRowsDeferred = async {
-            fetchSeasonalPluginRow(force = force, identity = identity) +
-                fetchTitledPluginRows(force = force, identity = identity)
+            coroutineScope {
+                val seasonalDeferred = async { fetchSeasonalPluginRow(force = force, identity = identity) }
+                val titledDeferred = async { fetchTitledPluginRows(force = force, identity = identity) }
+                seasonalDeferred.await() + titledDeferred.await()
+            }
         }
 
         // The plugin-curated hero: fetched ALWAYS beside the plugin rows (the
@@ -966,14 +969,18 @@ public class HomeSectionsFetcher(
         // /Items/Resume and /Shows/NextUp round-trips within the same load.
         val seedItems = when {
             seeds.isNotEmpty() -> seeds.distinctBy { it.id }.take(5)
-            seedSourcesDisabled -> {
-                val continueWatching = sources.getContinueWatching(
-                    limit = 5,
-                    classicRows = classicRows,
-                    excludeActiveSessions = excludeActiveSessions,
-                ).getOrDefault(emptyList())
-                val nextUp = sources.getNextUp(limit = 5, enableRewatching = false, maxDays = 0).getOrDefault(emptyList())
-                (continueWatching + nextUp).distinctBy { it.id }.take(5)
+            seedSourcesDisabled -> coroutineScope {
+                val continueWatchingDeferred = async {
+                    sources.getContinueWatching(
+                        limit = 5,
+                        classicRows = classicRows,
+                        excludeActiveSessions = excludeActiveSessions,
+                    ).getOrDefault(emptyList())
+                }
+                val nextUpDeferred = async {
+                    sources.getNextUp(limit = 5, enableRewatching = false, maxDays = 0).getOrDefault(emptyList())
+                }
+                (continueWatchingDeferred.await() + nextUpDeferred.await()).distinctBy { it.id }.take(5)
             }
             // Seeds empty AND their source rows ran this load: there is
             // genuinely nothing to recommend from.

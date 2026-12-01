@@ -51,7 +51,13 @@ internal class CueWindowCache<T>(
         val payload: T,
     )
 
-    private val buckets = LinkedHashMap<CueTrackKey, MutableList<CueWindow<T>>>()
+    private class TrackBucket<T> {
+        val windows = mutableListOf<CueWindow<T>>()
+        var maxDurationUs: Long = 0L
+    }
+
+    private val buckets = LinkedHashMap<CueTrackKey, TrackBucket<T>>()
+    private val trackMatchCache = HashMap<CueTrackKey, CueTrackKey?>()
 
     fun record(
         track: CueTrackKey,
@@ -65,19 +71,42 @@ internal class CueWindowCache<T>(
         val endTimeUs = safeAddEndTimeUs(startTimeUs, durationUs) ?: return
         if (endTimeUs <= startTimeUs) return
 
-        val windows = buckets.getOrPut(track) { mutableListOf() }
-        // Re-parsing overlapping MKV clusters or SRT segments after a seek
-        // must not accumulate duplicate copies of the same window.
-        if (windows.any { it.startTimeUs == startTimeUs && it.endTimeUs == endTimeUs && it.payload == payload }) {
-            return
+        var bucket = buckets[track]
+        if (bucket == null) {
+            bucket = TrackBucket()
+            buckets[track] = bucket
+            trackMatchCache.clear()
         }
-
+        val windows = bucket.windows
         val entry = CueWindow(startTimeUs, endTimeUs, payload)
+
+        // Windows are kept sorted by startTimeUs. Check duplicates only within
+        // the contiguous run sharing startTimeUs — O(1) on monotonic appends,
+        // O(log N) on out-of-order inserts instead of O(N) per cue.
         if (windows.isEmpty() || windows.last().startTimeUs <= startTimeUs) {
+            var i = windows.lastIndex
+            while (i >= 0 && windows[i].startTimeUs == startTimeUs) {
+                val existing = windows[i]
+                if (existing.endTimeUs == endTimeUs && existing.payload == payload) {
+                    return
+                }
+                i--
+            }
             windows += entry
         } else {
             val insertAt = findInsertionIndex(windows, startTimeUs)
+            var i = insertAt - 1
+            while (i >= 0 && windows[i].startTimeUs == startTimeUs) {
+                val existing = windows[i]
+                if (existing.endTimeUs == endTimeUs && existing.payload == payload) {
+                    return
+                }
+                i--
+            }
             windows.add(insertAt, entry)
+        }
+        if (durationUs > bucket.maxDurationUs) {
+            bucket.maxDurationUs = durationUs
         }
         if (windows.size > maxWindowsPerTrack) {
             windows.removeAt(0)
@@ -86,11 +115,20 @@ internal class CueWindowCache<T>(
 
     fun activeAt(query: CueTrackKey, positionUs: Long): ActiveCueWindowMatch<T>? {
         val matchedTrack = findMatchingTrack(query) ?: return null
-        val windows = buckets[matchedTrack] ?: return null
+        val bucket = buckets[matchedTrack] ?: return null
+        val windows = bucket.windows
+        if (windows.isEmpty()) return null
+        // Any window with startTimeUs <= positionUs - maxDurationUs is
+        // guaranteed to have endTimeUs <= positionUs and cannot be active.
+        val startIndex = if (bucket.maxDurationUs > 0L && positionUs > Long.MIN_VALUE + bucket.maxDurationUs) {
+            findInsertionIndex(windows, positionUs - bucket.maxDurationUs)
+        } else {
+            0
+        }
         var matchingPayloads: MutableList<T>? = null
         var earliestEnd = Long.MAX_VALUE
         var nextStart: Long? = null
-        for (i in windows.indices) {
+        for (i in startIndex until windows.size) {
             val window = windows[i]
             if (window.startTimeUs > positionUs) {
                 nextStart = window.startTimeUs
@@ -117,6 +155,9 @@ internal class CueWindowCache<T>(
 
     internal fun findMatchingTrack(query: CueTrackKey): CueTrackKey? {
         if (buckets.isEmpty()) return null
+        if (query in buckets) return query
+        if (trackMatchCache.containsKey(query)) return trackMatchCache[query]
+
         val queryIds = normalizedTrackIdCandidates(query.id)
         val queryMime = query.mimeType?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val queryLang = query.language?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
@@ -131,26 +172,30 @@ internal class CueWindowCache<T>(
                 bestCandidate = candidate
             }
         }
-        if (bestCandidate != null) return bestCandidate
-
-        // Single-track sidecar fallback when Media3 swaps synthetic ids or leaves
-        // track metadata partially populated, while never leaking across explicit
-        // language or mime mismatches.
-        if (buckets.size == 1) {
-            val sole = buckets.keys.first()
-            val soleLang = sole.language?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            val soleMime = sole.mimeType?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            val langCompatible = queryLang == null || soleLang == null || queryLang == soleLang
-            val mimeCompatible = queryMime == null || soleMime == null || queryMime == soleMime
-            if (langCompatible && mimeCompatible) {
-                return sole
+        val matched = bestCandidate ?: run {
+            // Single-track sidecar fallback when Media3 swaps synthetic ids or leaves
+            // track metadata partially populated, while never leaking across explicit
+            // language or mime mismatches.
+            if (buckets.size == 1) {
+                val sole = buckets.keys.first()
+                val soleLang = sole.language?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                val soleMime = sole.mimeType?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                val langCompatible = queryLang == null || soleLang == null || queryLang == soleLang
+                val mimeCompatible = queryMime == null || soleMime == null || queryMime == soleMime
+                if (langCompatible && mimeCompatible) sole else null
+            } else {
+                null
             }
         }
-        return null
+        if (trackMatchCache.size < MAX_TRACK_MATCH_CACHE_ENTRIES) {
+            trackMatchCache[query] = matched
+        }
+        return matched
     }
 
     fun clear() {
         buckets.clear()
+        trackMatchCache.clear()
     }
 
     private fun scoreTrackMatch(
@@ -209,5 +254,6 @@ internal class CueWindowCache<T>(
     internal companion object {
         const val CUE_TIME_UNSET: Long = Long.MIN_VALUE + 1
         const val DEFAULT_MAX_WINDOWS_PER_TRACK: Int = 10_000
+        private const val MAX_TRACK_MATCH_CACHE_ENTRIES: Int = 64
     }
 }

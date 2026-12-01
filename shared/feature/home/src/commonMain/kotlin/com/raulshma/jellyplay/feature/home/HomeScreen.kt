@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -462,7 +463,10 @@ private fun MainHomeContent(
         dynamicTheming = state.appearance.dynamicTheming,
         backdropUrl = heroController.backdropUrl,
     )
-    val backgroundColor = bgState.backgroundColor
+    // Kept as State<Color> (never read in composition here) so dynamic-theme
+    // color transitions animate purely in drawBehind / drawWithCache with zero
+    // full-screen recompositions.
+    val backgroundColorState = bgState.backgroundColorState
     val isLightTheme = bgState.isLightTheme
 
     // NOTE: scrollFraction / appBarIconColor / appBarIconColorFaded are no
@@ -513,18 +517,17 @@ private fun MainHomeContent(
     // item so the dialog survives the card leaving composition while it's open.
     val removeDownloadState = rememberRemoveDownloadState()
 
-    // Collected (not read as a .value snapshot inside the resolve lambda) so
-    // the resolver is rebuilt when the downloaded set changes — a download
-    // completing flips the card's Download↔Remove-download action without
-    // waiting for an unrelated recomposition. The set is distinct-collapsed
-    // upstream, so active transfers don't churn it.
-    val downloadedIds by viewModel.downloadedIds.collectAsStateWithLifecycle()
+    // Held as State (not delegated with `by`) so MainHomeContent does not
+    // recompose when downloadedIds flips; resolveActions reads `.value`
+    // lazily inside MediaQuickActionHost when the quick-action sheet is open,
+    // keeping download-completion updates reactive without widening root scope.
+    val downloadedIdsState = viewModel.downloadedIds.collectAsStateWithLifecycle()
 
     // Quick actions on card long-press and the TV Menu key on the focused
     // card. Provided to every PosterCard in scope via
     // CompositionLocal — the cards wire their own long-press.
     val quickActionController = rememberMediaQuickActionController(
-        resolveActions = remember(viewModel, downloadedIds, explicitOffline, state.hiddenCwItemIds) {
+        resolveActions = remember(viewModel, downloadedIdsState, explicitOffline, state.hiddenCwItemIds) {
             { item: com.raulshma.jellyplay.core.model.MediaItem ->
                 // Download/Remove-download are gated by real download state
                 // (works online and off); the offline home additionally offers
@@ -538,7 +541,7 @@ private fun MainHomeContent(
                     MediaQuickActionScope.HOME,
                     includeDownload = true,
                     includeRemoveDownload = explicitOffline,
-                    isDownloaded = item.id in downloadedIds,
+                    isDownloaded = item.id in downloadedIdsState.value,
                     includeCwToggle = item.hasPlaybackPosition,
                     isHiddenFromContinueWatching = item.id in state.hiddenCwItemIds,
                 )
@@ -715,7 +718,7 @@ private fun MainHomeContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(backgroundColor) }
+                .drawBehind { drawRect(backgroundColorState.value) }
                 .onDpadKey(
                     onMenu = {
                         // TV remote Menu button: open the focused card's quick
@@ -795,7 +798,7 @@ private fun MainHomeContent(
                     isLightTheme = isLightTheme,
                     blurHash = heroController.featuredItem?.blurHashes?.backdrop,
                     backdropUrl = heroController.backdropUrl,
-                    backgroundColor = backgroundColor,
+                    backgroundColorState = backgroundColorState,
                 ).withFocusBackdrop(focusBackdrop),
             )
             CompositionLocalProvider(
@@ -830,7 +833,7 @@ private fun MainHomeContent(
                     callbacks = callbacks,
                     musicContent = musicContent,
                     contentPad = contentPad,
-                    backgroundColor = backgroundColor,
+                    backgroundColorState = backgroundColorState,
                     isLightTheme = isLightTheme,
                     headerHeight = headerHeight,
                     heroController = heroController,
@@ -912,7 +915,7 @@ private fun HomeSurfaceContent(
     callbacks: HomeCallbacks,
     musicContent: @Composable () -> Unit,
     contentPad: Dp,
-    backgroundColor: Color,
+    backgroundColorState: State<Color>,
     isLightTheme: Boolean,
     headerHeight: Dp,
     heroController: HeroController,
@@ -951,7 +954,7 @@ private fun HomeSurfaceContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(backgroundColor),
+                    .drawBehind { drawRect(backgroundColorState.value) },
                 contentAlignment = Alignment.Center,
             ) {
                 ScreenEmptyState(
@@ -1033,7 +1036,7 @@ private fun HomeSurfaceContent(
                     curatedHeroOverlay = curatedHeroOverlay,
                     heroStyleDecision = heroStyleDecision,
                     heroCandidates = heroCandidates,
-                    backgroundColor = backgroundColor,
+                    backgroundColorState = backgroundColorState,
                     contentPad = contentPad,
                     headerHeight = headerHeight,
                     // The CR progress bars ride the fold too —
@@ -1145,8 +1148,6 @@ private fun HomeDockArea(
     closeSearch: () -> Unit,
     onShowSyncDetails: () -> Unit,
 ) {
-    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
-
     // Lift the search-results-overlay lambdas (recreated per keystroke
     // below) into remembered locals so HomeSearchResultsOverlay's
     // results LazyColumn stops being re-scored each keystroke.
@@ -1275,12 +1276,11 @@ private fun HomeDockArea(
         },
         searchResultsMaxHeightDp = state.homeSearchResultsHeightDp.dp,
         searchResultsContent = { settingsResults ->
-            // The results slice is collected in this slot (NOT mirrored into
-            // HomeUiState, like the per-keystroke query) so each isSearching →
-            // results → clear emission recomposes only this overlay, never the
-            // MainHomeContent orchestrator. The flow is a StateFlow, so the
-            // cleared reset is the value seen on the next collection.
+            // The results slice and search history are collected in this slot
+            // (ONLY while the search overlay is expanded) so neither recomposes
+            // MainHomeContent or runs Room collection while collapsed.
             val search by viewModel.searchState.collectAsStateWithLifecycle()
+            val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
             if (state.isSearchActive || searchHistory.isNotEmpty()) {
                 HomeSearchResultsOverlay(
                     jellyfinResults = search.jellyfinResults,
@@ -1538,10 +1538,25 @@ private fun HomeTopDockScrim(
     searchResultsMaxHeightDp: Dp = 400.dp,
 ) {
     val onSurface = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
-    val baseIconColor = if (isLightTheme) onSurface else androidx.compose.ui.graphics.Color.White
-    val fraction = homeScrollState.scrollFraction
-    val appBarIconColor = lerp(baseIconColor, onSurface, fraction)
-    val appBarIconColorFaded = appBarIconColor.copy(alpha = 0.9f)
+    // Light theme lerps onSurface → onSurface (constant), so short-circuit to
+    // static State holders with zero scroll reads; dark theme defers the
+    // scrollFraction read into derivedStateOf passed as State<Color> so
+    // HomeTopDockScrim and HomeTopDock never recompose on scroll pixels.
+    val appBarIconColorState: State<Color> = if (isLightTheme) {
+        remember(onSurface) { StaticState(onSurface) }
+    } else {
+        val scrollFractionState = homeScrollState.rememberScrollFractionState()
+        remember(onSurface, scrollFractionState) {
+            derivedStateOf { lerp(Color.White, onSurface, scrollFractionState.value) }
+        }
+    }
+    val appBarIconColorFadedState: State<Color> = if (isLightTheme) {
+        remember(onSurface) { StaticState(onSurface.copy(alpha = 0.9f)) }
+    } else {
+        remember(appBarIconColorState) {
+            derivedStateOf { appBarIconColorState.value.copy(alpha = 0.9f) }
+        }
+    }
     // Collect the per-keystroke query string here (a leaf), not in
     // MainHomeContent. Only this composable + HomeTopDock + the TextField
     // recompose on each keystroke; the orchestrator stays untouched. Mirrors
@@ -1590,7 +1605,6 @@ private fun HomeTopDockScrim(
             canHide = { dockCanHideNow },
         )
     }
-    val isHeaderVisible = scrollVisibility.visible
     LaunchedEffect(canHide, dockState.isSearchFocused) {
         if (!canHide || dockState.isSearchFocused) {
             scrollVisibility.resetToVisible()
@@ -1609,17 +1623,22 @@ private fun HomeTopDockScrim(
             scrollVisibility.onListScrolled(index, offset.toFloat())
         }
     }
-    val hideProgress by animateFloatAsState(
-        targetValue = if (isHeaderVisible) 0f else 1f,
-        animationSpec = tween(durationMillis = 200),
-        label = "topHeaderHide",
-    )
+    val hideProgressState: State<Float> = if (canHide) {
+        val isHeaderVisible = scrollVisibility.visible
+        animateFloatAsState(
+            targetValue = if (isHeaderVisible) 0f else 1f,
+            animationSpec = tween(durationMillis = 200),
+            label = "topHeaderHide",
+        )
+    } else {
+        remember { StaticState(0f) }
+    }
     var headerHeightPx by remember { mutableIntStateOf(0) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         HomeTopDock(
-        appBarIconColor = appBarIconColor,
-        appBarIconColorFaded = appBarIconColorFaded,
+        appBarIconColorState = appBarIconColorState,
+        appBarIconColorFadedState = appBarIconColorFadedState,
         searchQuery = query,
         pendingSyncCount = pendingSyncCount,
         currentServerUsers = currentServerUsers,
@@ -1644,6 +1663,7 @@ private fun HomeTopDockScrim(
                     Modifier
                         .onSizeChanged { headerHeightPx = it.height }
                         .graphicsLayer {
+                            val hideProgress = hideProgressState.value
                             translationY = -headerHeightPx * hideProgress
                             alpha = 1f - hideProgress
                         }

@@ -15,13 +15,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -62,22 +61,27 @@ internal fun TrickplayFilmstripOverlay(
     showTimestamp: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    // Resolve the window's tiles; the state key resets per window so a slid
-    // window re-renders immediately with placeholders for tiles not yet
-    // decoded. Center-first load order: the tile at the seek position lands
-    // before its neighbors.
-    var tiles by remember(tileIndices) { mutableStateOf(tileIndices.map { null as PlatformBitmap? }) }
+    // Resolve the window's tiles into a SnapshotStateList of ImageBitmaps so each
+    // tile converts once on arrival instead of re-converting every already-loaded
+    // tile whenever a neighbor finishes. Center-first load order: the tile at the
+    // seek position lands before its neighbors.
+    val imageBitmaps = remember(tileIndices) {
+        mutableStateListOf<ImageBitmap?>().apply {
+            repeat(tileIndices.size) { add(null) }
+        }
+    }
     LaunchedEffect(tileIndices, intervalMs) {
-        val ordered = tileIndices.sortedBy { kotlin.math.abs(it - tileCenterIndex(tileIndices)) }
-        for ((index, tileIndex) in ordered.withIndex()) {
-            val bitmap = loadTile(tileIndex.toLong() * intervalMs.coerceAtLeast(1).toLong())
-            tiles = tiles.toMutableList().also { list ->
-                val slot = tileIndices.indexOf(tileIndex)
-                if (slot in list.indices) list[slot] = bitmap
+        val center = tileCenterIndex(tileIndices)
+        val orderedSlots = tileIndices.indices.sortedBy { kotlin.math.abs(tileIndices[it] - center) }
+        val stepMs = intervalMs.coerceAtLeast(1).toLong()
+        for ((index, slot) in orderedSlots.withIndex()) {
+            val bitmap = loadTile(tileIndices[slot].toLong() * stepMs)
+            if (slot in imageBitmaps.indices) {
+                imageBitmaps[slot] = bitmap?.asPlatformImageBitmap()
             }
             // Only yield between loads (the center slot's bitmap must paint
             // even if a neighbor load cancels); sequential-by-design.
-            if (index != ordered.lastIndex) kotlinx.coroutines.yield()
+            if (index != orderedSlots.lastIndex) kotlinx.coroutines.yield()
         }
     }
 
@@ -93,11 +97,8 @@ internal fun TrickplayFilmstripOverlay(
                 .padding(FILMSTRIP_TILE_GAP),
         ) {
             val tileWidth = FILMSTRIP_TILE_HEIGHT * tileAspect
-            // ONE keyed conversion (tiles are tiny; the list re-derives per
-            // resolved tile) — a remember PER loop slot would shift positional
-            // slots when a manifest's window size differs from the last drag's.
-            val imageBitmaps = remember(tiles) { tiles.map { it?.asPlatformImageBitmap() } }
-            imageBitmaps.forEach { imageBitmap ->
+            for (slot in 0 until imageBitmaps.size) {
+                val imageBitmap = imageBitmaps[slot]
                 Box(
                     modifier = Modifier
                         .width(tileWidth)

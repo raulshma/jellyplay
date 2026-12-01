@@ -137,7 +137,9 @@ public class MpvConfigApplier(
 
     private fun dispatch(old: EngineConfig?, new: EngineConfig, delta: EngineConfigDelta, full: Boolean) {
         val s = surface() ?: return
-        refreshOwnedKeys()
+        if (full || delta.sharedPairsChanged || delta.subtitleStyleChanged) {
+            refreshOwnedKeys()
+        }
         val mpvCfg = new.engineSpecific as? MpvEngineConfig ?: MpvEngineConfig()
         val oldMpvCfg = old?.engineSpecific as? MpvEngineConfig
 

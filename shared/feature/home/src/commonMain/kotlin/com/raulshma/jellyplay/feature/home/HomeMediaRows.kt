@@ -363,12 +363,8 @@ private fun HorizontalMediaScroller(
     key: ((index: Int) -> Any)? = null,
     itemContent: @Composable (index: Int) -> Unit,
 ) {
-    // Hoist the carousel state out of the clipping branch so toggling
-    // clippingEnabled (the experimental card-clipping flag) doesn't recreate
-    // the CarouselState and reset scroll position. It's only consumed in the
-    // carousel branch below.
-    val carouselState = rememberCarouselState { itemCount }
     if (clippingEnabled) {
+        val carouselState = rememberCarouselState { itemCount }
         // The carousel implements contentPadding by SHRINKING every item's mask
         // (Strategy.createShiftedKeylineListForContentPadding divides the padding
         // across all non-anchor keylines) instead of adding real space. At scroll

@@ -177,7 +177,7 @@ internal actual fun NativePinnedSubtitleHost(engine: MediaEngine) {
 
 @Composable
 internal actual fun ZoomedSubtitleOverlayHost(
-    cue: CharSequence?,
+    liveCueFlow: kotlinx.coroutines.flow.StateFlow<CharSequence?>,
     style: SubtitleStyle,
     viewModel: VideoPlayerViewModel,
 ) {

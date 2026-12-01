@@ -408,13 +408,6 @@ internal class HomeRefresher(
                 mainDeferred.await()
                     .onSuccess { homeResult ->
                         val fetchedSections = homeResult.sections
-                        // Surface a non-blocking notice only when a section
-                        // type actually failed to load (403/500/network).
-                        // Sections that returned zero items (e.g. no watch
-                        // history, no Next Up) are NOT failures — a
-                        // size-mismatch heuristic false-positives on new
-                        // users and after merges.
-                        _state.update { it.copy(partialLoadError = homeResult.failedSectionTypes.isNotEmpty()) }
                         // OrderHomeSectionsUseCase is pure and operates on a
                         // handful of sections (sub-microsecond), so no thread
                         // offload. A withContext(Dispatchers.Default) hop here
@@ -455,12 +448,8 @@ internal class HomeRefresher(
                         // between this drain and the write below, by
                         // construction.
                         val rolledSections = discoverRows.drainRolls(finalSections)
-                        // The batch arm of [applySectionOutcome] — the shared
-                        // post-fetch choreography (single-emission write; CW
-                        // widget store under the mutex with the broadcast /
-                        // Watch-Next side effect captured past it). The
-                        // fractions were decoded BEFORE the drain above, per
-                        // the helper's pairing contract.
+                        // Coalesce partialLoadError + section outcome +
+                        // loadPhase=succeeded into one atomic _state.update.
                         pendingCwSideEffect = applySectionOutcome(
                             sections = rolledSections,
                             bookProgressFractions = bookFractions,
@@ -472,18 +461,9 @@ internal class HomeRefresher(
                             continueWatching = rolledSections
                                 .find { it.type == HomeSectionType.CONTINUE_WATCHING }
                                 ?.items ?: emptyList(),
+                            partialLoadError = homeResult.failedSectionTypes.isNotEmpty(),
+                            markSucceeded = true,
                         )
-
-                        // The load-phase success rule (see
-                        // [HomeLoadPhaseTransitions.succeeded]): clears a
-                        // recorded failure so the implicit-offline gate and
-                        // the hard-error verdict close — the former
-                        // `error = null` write, and the ONLY thing it did
-                        // (the spinner clear belongs to the guarded finally
-                        // below, as it always did).
-                        _state.update {
-                            it.copy(loadPhase = HomeLoadPhaseTransitions.succeeded(it.loadPhase))
-                        }
 
                         // A successful foreground library scan is the shared
                         // hook for the auto_download foreground drain and the
@@ -503,15 +483,14 @@ internal class HomeRefresher(
                         // freezing the pre-offline server snapshot. The
                         // failure REPLACES the active phase, spinner included
                         // ([HomeLoadPhaseTransitions.failed]).
-                        _state.update {
-                            s ->
+                        _state.update { s ->
                             s.copy(
                                 loadPhase = HomeLoadPhaseTransitions.failed(
                                     UserErrorMessages.resolve(throwable, "${throwable::class.simpleName}"),
                                 ),
+                                partialLoadError = false,
                             )
                         }
-                        _state.update { it.copy(partialLoadError = false) }
                     }
 
                 // Await the optional groups so coroutineScope doesn't return
@@ -1351,12 +1330,16 @@ internal class HomeRefresher(
         bookProgressFractions: Map<String, Float>? = null,
         curatedHero: List<CuratedHeroEntry>? = null,
         continueWatching: List<MediaItem>? = null,
+        partialLoadError: Boolean? = null,
+        markSucceeded: Boolean = false,
     ): (() -> Unit)? {
         _state.update {
             it.copy(
                 sections = sections,
                 bookProgressFractions = bookProgressFractions ?: it.bookProgressFractions,
                 curatedHero = curatedHero ?: it.curatedHero,
+                partialLoadError = partialLoadError ?: it.partialLoadError,
+                loadPhase = if (markSucceeded) HomeLoadPhaseTransitions.succeeded(it.loadPhase) else it.loadPhase,
             )
         }
         if (continueWatching == null) return null

@@ -10,11 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +26,13 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import org.jetbrains.compose.resources.stringResource
 
 // ── Section split: the header row's indicator + time labels ───────────────
@@ -98,10 +101,10 @@ internal fun SyncPlayHeaderIndicator(
 }
 
 /**
- * Renders the "Ends at HH:mm" header label. Collects [currentPositionFlow]
- * here at the leaf so the 4 Hz position tick recomposes only this tiny
- * composable, not the entire PlayerControls body. `duration` and
- * `playbackSpeed` are stable/low-churn scalars, safe to pass by value.
+ * Renders the "Ends at HH:mm" header label. Collects a minute-bucketed
+ * projection of [currentPositionFlow] merged with a wall-clock minute timer
+ * (only while [controlsVisible]) so steady 1x playback emits zero updates and
+ * seeks, speed changes, or paused minute boundaries update accurately.
  */
 @Composable
 internal fun EndsAtLabel(
@@ -110,10 +113,34 @@ internal fun EndsAtLabel(
     playbackSpeed: Float,
     controlsVisible: Boolean,
 ) {
-    val currentPosition by currentPositionFlow.collectAsStateWithLifecycle()
-    val remainingMs = (duration - currentPosition).coerceAtLeast(0)
-    val realRemainingMs = if (playbackSpeed > 0f) (remainingMs / playbackSpeed).toLong() else remainingMs
-    val endsAt = rememberEndsAtTime(realRemainingMs, controlsVisible)
+    val endsAtMinuteFlow = remember(currentPositionFlow, duration, playbackSpeed, controlsVisible) {
+        if (!controlsVisible) {
+            emptyFlow()
+        } else {
+            val minuteTick = flow {
+                while (true) {
+                    val now = System.currentTimeMillis()
+                    emit(Unit)
+                    val msToNextMinute = 60_000L - (now % 60_000L)
+                    delay(msToNextMinute.coerceAtLeast(1_000L))
+                }
+            }
+            merge(
+                currentPositionFlow.map { Unit },
+                minuteTick,
+            ).map {
+                computeEndsAtMinute(currentPositionFlow.value, duration, playbackSpeed)
+            }.distinctUntilChanged()
+        }
+    }
+    val initialMinute = computeEndsAtMinute(currentPositionFlow.value, duration, playbackSpeed)
+    val endsAtMinute by endsAtMinuteFlow.collectAsStateWithLifecycle(initialValue = initialMinute)
+    val is24Hour = rememberIs24HourFormat()
+    val pattern = if (is24Hour) "HH:mm" else "h:mm a"
+    val formatter = remember(pattern) { SimpleDateFormat(pattern, Locale.getDefault()) }
+    val endsAt = remember(endsAtMinute, formatter) {
+        formatter.format(Date(endsAtMinute * 60_000L))
+    }
     Text(
         text = stringResource(Res.string.player_video_ends_at, endsAt),
         style = MaterialTheme.typography.bodyMedium,
@@ -121,26 +148,12 @@ internal fun EndsAtLabel(
     )
 }
 
-@Composable
-private fun rememberEndsAtTime(remainingMs: Long, controlsVisible: Boolean): String {
-    val is24Hour = rememberIs24HourFormat()
-    val pattern = if (is24Hour) "HH:mm" else "h:mm a"
-    val formatter = remember(pattern) { SimpleDateFormat(pattern, Locale.getDefault()) }
-    var currentSystemTime by remember { mutableStateOf(System.currentTimeMillis()) }
-    // Only poll while the controls (and therefore the "ends-at" label) are
-    // visible, and align the delay to the wall-clock minute boundary — the
-    // label only needs minute precision, so sub-minute updates are invisible.
-    // Was an unconditional 5 s poll for the lifetime of PlayerControls.
-    LaunchedEffect(controlsVisible) {
-        if (!controlsVisible) return@LaunchedEffect
-        while (true) {
-            currentSystemTime = System.currentTimeMillis()
-            val msToNextMinute = 60_000L - (currentSystemTime % 60_000L)
-            kotlinx.coroutines.delay(msToNextMinute.coerceAtLeast(1_000L))
-        }
-    }
-    return remember((currentSystemTime + remainingMs) / 60_000L, formatter) {
-        val endsAtDate = Date(currentSystemTime + remainingMs)
-        formatter.format(endsAtDate)
-    }
+private fun computeEndsAtMinute(
+    currentPositionMs: Long,
+    durationMs: Long,
+    playbackSpeed: Float,
+): Long {
+    val remainingMs = (durationMs - currentPositionMs).coerceAtLeast(0L)
+    val realRemainingMs = if (playbackSpeed > 0f) (remainingMs / playbackSpeed).toLong() else remainingMs
+    return (System.currentTimeMillis() + realRemainingMs) / 60_000L
 }

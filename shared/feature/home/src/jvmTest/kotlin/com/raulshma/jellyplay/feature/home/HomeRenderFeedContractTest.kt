@@ -79,7 +79,7 @@ class HomeRenderFeedContractTest {
         ),
         feed = feed,
         featuredItem = null,
-        backgroundColor = Color.Black,
+        backgroundColorState = StaticState(Color.Black),
         contentPad = 0.dp,
         headerHeight = 0.dp,
         discoverRows = emptyList<List<SeerrSearchItem>>(),

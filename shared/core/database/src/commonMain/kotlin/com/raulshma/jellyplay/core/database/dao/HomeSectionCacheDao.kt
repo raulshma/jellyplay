@@ -18,6 +18,15 @@ interface HomeSectionCacheDao {
     )
     suspend fun get(serverId: String, userId: String, cacheKey: String): HomeSectionCacheEntity?
 
+    @Query(
+        """
+        SELECT fetchedAt FROM home_section_cache
+        WHERE serverId = :serverId AND userId = :userId AND cacheKey = :cacheKey
+        LIMIT 1
+        """
+    )
+    suspend fun getFetchedAt(serverId: String, userId: String, cacheKey: String): Long?
+
     /**
      * Most recently persisted snapshot for the identity, across cacheKeys.
      * Backs the offline home's layout mirror: while offline the

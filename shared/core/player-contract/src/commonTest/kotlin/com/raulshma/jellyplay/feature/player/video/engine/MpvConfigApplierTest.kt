@@ -111,16 +111,16 @@ class MpvConfigApplierTest {
     }
 
     @Test
-    fun noopDeltaRefreshesOwnershipAndConsultsTheAudioHook_butWritesNothing() {
+    fun noopDeltaSkipsOwnershipRefreshAndConsultsTheAudioHook_writingNothing() {
         val harness = Harness()
         harness.applier.applyFull(base)
         harness.log.clear()
 
         harness.applier.applyDelta(base, base)
 
-        // The audio hook is always invoked (the engines gate their native
-        // arms on the delta inside it); every mpv write is cache/delta-gated.
-        assertEquals(listOf("owned", "audio(af=false,full=false)"), harness.log)
+        // Ownership refresh is gated on full || sharedPairsChanged || subtitleStyleChanged
+        // so video-effect slider drags / delay tweaks / no-ops never touch disk on Main.
+        assertEquals(listOf("audio(af=false,full=false)"), harness.log)
     }
 
     // ── the hwdec arm's union condition ──────────────────────────────────────

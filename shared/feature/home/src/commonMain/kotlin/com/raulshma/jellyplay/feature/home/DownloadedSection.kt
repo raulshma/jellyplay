@@ -1,12 +1,13 @@
 package com.raulshma.jellyplay.feature.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.Dp
@@ -36,12 +37,12 @@ fun DownloadedSection(
     offlineLibrary: List<OfflineMediaItem>,
     onOfflineLibraryClick: () -> Unit,
     contentPad: Dp,
-    backgroundColor: Color,
+    backgroundColorState: State<Color>,
     modifier: Modifier = Modifier,
 ) {
     val metrics = homeRowMetrics()
 
-    Column(modifier = modifier.fillMaxWidth().background(backgroundColor)) {
+    Column(modifier = modifier.fillMaxWidth().drawBehind { drawRect(backgroundColorState.value) }) {
         HomeRowTitle(
             title = stringResource(Res.string.home_downloaded),
             contentPad = contentPad,

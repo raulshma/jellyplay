@@ -317,9 +317,18 @@ internal class SessionLoadPipeline(
         // force-stream while offline fails fast with the offline-stream error
         // rather than silently falling back to the file.
         if (request.forceStream) {
-            sessionManager.loadMedia(PlaybackSource.Online(request.itemId, request.mediaSourceId), resolvedStartTicks)
+            sessionManager.loadMedia(
+                source = PlaybackSource.Online(request.itemId, request.mediaSourceId),
+                startPositionTicks = resolvedStartTicks,
+                preHydratedAgg = agg,
+            )
         } else {
-            sessionManager.loadMedia(request.itemId, request.mediaSourceId, resolvedStartTicks)
+            sessionManager.loadMedia(
+                itemId = request.itemId,
+                mediaSourceId = request.mediaSourceId,
+                startPositionTicks = resolvedStartTicks,
+                preHydratedAgg = agg,
+            )
         }
 
         // loadMedia reports its own failures (offline gate, detail-fetch miss,
@@ -410,7 +419,12 @@ internal class SessionLoadPipeline(
         // seek bar's first paint is the correct resume fraction (no 0-flicker or secondary stall).
         outputs.onInitializing(false)
 
-        hooks.initializeTrickplay(request.itemId, source)
+        // Launch trickplay setup concurrently on the caller's scope so a slow
+        // Arm 3 server manifest fetch (or offline timeout) never blocks
+        // position tracking, progress reporting, segments, or Up Next.
+        scope.launch {
+            hooks.initializeTrickplay(request.itemId, source)
+        }
 
         // Fire-and-forget start report: the POST runs on the caller's scope
         // (the same outlive-the-load-coroutine pattern as fetchMediaSegments

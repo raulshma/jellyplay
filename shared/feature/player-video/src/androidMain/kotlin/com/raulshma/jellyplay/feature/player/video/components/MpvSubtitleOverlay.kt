@@ -79,6 +79,32 @@ internal fun MpvSubtitleOverlay(
         val bottomPaddingDp = maxHeight * effectiveStyle.verticalPosition.coerceIn(0f, 0.5f)
         val strokeWidthDp = (effectiveStyle.borderWidth * (effectiveStyle.fontSize.toFloat() / SubtitleDefaults.REFERENCE_FONT_SIZE.toFloat())).dp
         val strokeWidthPx = with(density) { strokeWidthDp.toPx() }
+        val strokeTextStyle = remember(strokeWidthPx) {
+            androidx.compose.ui.text.TextStyle(
+                drawStyle = Stroke(
+                    width = strokeWidthPx,
+                    join = StrokeJoin.Round,
+                ),
+            )
+        }
+        val fillTextStyle = remember(effectiveStyle) {
+            androidx.compose.ui.text.TextStyle(
+                drawStyle = Fill,
+                shadow = computeShadow(effectiveStyle),
+            )
+        }
+        val backgroundModifier = remember(effectiveStyle.backgroundAlpha, effectiveStyle.backgroundColor) {
+            if (effectiveStyle.backgroundAlpha > 0f) {
+                Modifier
+                    .background(
+                        color = effectiveStyle.backgroundColor.copy(alpha = effectiveStyle.backgroundAlpha),
+                        shape = RoundedCornerShape(6.dp),
+                    )
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            } else {
+                Modifier
+            }
+        }
 
         val cueText = cue.toString()
 
@@ -86,18 +112,7 @@ internal fun MpvSubtitleOverlay(
             modifier = Modifier
                 .padding(horizontal = 24.dp)
                 .padding(bottom = bottomPaddingDp.coerceAtLeast(8.dp))
-                .then(
-                    if (effectiveStyle.backgroundAlpha > 0f) {
-                        Modifier
-                            .background(
-                                color = effectiveStyle.backgroundColor.copy(alpha = effectiveStyle.backgroundAlpha),
-                                shape = RoundedCornerShape(6.dp),
-                            )
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                    } else {
-                        Modifier
-                    }
-                ),
+                .then(backgroundModifier),
             contentAlignment = Alignment.Center,
         ) {
             // Background stroke layer for crisp 360° outline.
@@ -110,12 +125,7 @@ internal fun MpvSubtitleOverlay(
                     fontWeight = fontWeight,
                     fontStyle = fontStyle,
                     textAlign = TextAlign.Center,
-                    style = androidx.compose.ui.text.TextStyle(
-                        drawStyle = Stroke(
-                            width = strokeWidthPx,
-                            join = StrokeJoin.Round,
-                        ),
-                    ),
+                    style = strokeTextStyle,
                 )
             }
 
@@ -128,10 +138,7 @@ internal fun MpvSubtitleOverlay(
                 fontWeight = fontWeight,
                 fontStyle = fontStyle,
                 textAlign = TextAlign.Center,
-                style = androidx.compose.ui.text.TextStyle(
-                    drawStyle = Fill,
-                    shadow = computeShadow(effectiveStyle),
-                ),
+                style = fillTextStyle,
             )
         }
     }

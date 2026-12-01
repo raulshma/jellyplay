@@ -33,6 +33,7 @@ import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
 import com.raulshma.jellyplay.feature.player.video.engine.EnginePositionTicker
 import com.raulshma.jellyplay.feature.player.video.engine.EngineStateChassis
 import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
+import com.raulshma.jellyplay.feature.player.video.engine.InternalPositionSource
 import com.raulshma.jellyplay.feature.player.video.engine.MpvConfigApplier
 import com.raulshma.jellyplay.feature.player.video.engine.MpvConfigMapping
 import com.raulshma.jellyplay.feature.player.video.engine.MpvErrorTaxonomy
@@ -52,7 +53,9 @@ import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvSubtitleSideLoa
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvVideoEffectChain
 import com.raulshma.jellyplay.feature.player.video.engine.PlaybackRequest
 import com.raulshma.jellyplay.feature.player.video.engine.PlaybackVolumePolicy
+import com.raulshma.jellyplay.feature.player.video.engine.StatsPublishGuard
 import com.raulshma.jellyplay.feature.player.video.engine.SubtitleSource
+import com.raulshma.jellyplay.feature.player.video.engine.TimePosDedupe
 import com.raulshma.jellyplay.feature.player.video.engine.TrackRefreshCoalescer
 import com.raulshma.jellyplay.feature.player.video.engine.TimedCue
 import com.raulshma.jellyplay.feature.player.video.engine.VolumeCommandChassis
@@ -72,8 +75,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -168,7 +175,8 @@ open class MpvDesktopEngine(
     errorExtraBufferCapacity = 8,
     subtitleExtraBufferCapacity = 8,
 ),
-    DesktopFrameCaptureEngine {
+    DesktopFrameCaptureEngine,
+    InternalPositionSource {
 
     override val displayName: String = PlayerType.MPV.displayName
 
@@ -257,6 +265,12 @@ open class MpvDesktopEngine(
         ).launch()
         awaitClose { ticker.cancel() }
     }.conflate()
+
+    override val internalPositionFlow: SharedFlow<Long> = positionFlow.shareIn(
+        scope = engineScope,
+        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L, replayExpirationMillis = 0L),
+        replay = 1,
+    )
 
     // ── mpv context + event pump ────────────────────────────────────────────
 
@@ -484,13 +498,15 @@ open class MpvDesktopEngine(
             core.applyTargetColorspaceHint(requested = true)
         }
 
-        // Stats projector: polls while enabled, mirroring the Android engines'
-        // videoStatsEnabled gating — high-churn properties are only read while
-        // the stats overlay is open.
+        // Stats projector: suspends completely while the stats overlay is
+        // closed (zero idle 1 Hz wakeup), and polls at 1 Hz only while enabled.
         engineScope.launch {
-            while (isActive) {
-                if (videoStatsEnabled.value) projectVideoStats()
-                delay(VIDEO_STATS_POLL_MS)
+            videoStatsEnabled.collectLatest { enabled ->
+                if (!enabled) return@collectLatest
+                while (isActive) {
+                    projectVideoStats()
+                    delay(VIDEO_STATS_POLL_MS)
+                }
             }
         }
     }
@@ -690,10 +706,22 @@ open class MpvDesktopEngine(
      * observations left payload-free (the core re-reads through
      * [MpvLib.readNode] instead of decoding the event's node memory).
      */
+    // Per-frame `time-pos` dedupe shared with Android (50 ms window, half of
+    // SyncPlay's 100 ms threshold; reset on load/play/pause/stop/seek/track-switch).
+    private val timePosDedupe = TimePosDedupe()
+
+    // Shared stats change-guard mirroring Android MpvPlayerEngine so idle/paused
+    // ticks skip the ~10 static string/track JNA reads until a scalar moves or
+    // FULL_STATS_REREAD_MS elapses.
+    private val statsGuard = StatsPublishGuard(
+        fullRereadCadenceMs = FULL_STATS_REREAD_MS,
+        nowMs = { System.nanoTime() / 1_000_000L },
+    )
+
     private fun handlePropertyChange(event: MpvEvent) {
-        val prop = event.data?.let { MpvEventProperty(it).also { it.read() } } ?: return
-        val name = prop.name?.getString(0) ?: return
-        val data = prop.data
+        val propPtr = event.data ?: return
+        val name = propPtr.getPointer(0L)?.getString(0L) ?: return
+        val data = propPtr.getPointer(MpvLib.EVENT_PROPERTY_DATA_OFFSET)
         when (name) {
             MpvProperties.PAUSE, MpvProperties.PAUSED_FOR_CACHE ->
                 core.onPropertyChange(name, MpvIntakeValue.Flag(data != null && data.getInt(0) != 0))
@@ -706,23 +734,35 @@ open class MpvDesktopEngine(
                 // FILE_LOADED seed).
                 livePaused = aliveCtx()?.let { propFlag(it, MpvProperties.PAUSE) } ?: true,
             )
-            MpvProperties.SID, MpvProperties.AID -> core.onPropertyChange(name, MpvIntakeValue.Unread)
+            MpvProperties.SID, MpvProperties.AID -> {
+                timePosDedupe.reset()
+                core.onPropertyChange(name, MpvIntakeValue.Unread)
+            }
             MpvProperties.SUB_TEXT ->
                 // Contract: null when no line is active — mpv emits "" on
                 // clear. FORMAT_STRING event data is a char** (client.h hands
                 // the value behind one pointer) — reading the bytes AT data
                 // yielded pointer garbage; dereference first.
                 core.onPropertyChange(name, MpvIntakeValue.Text(data?.getPointer(0)?.getString(0).orEmpty()))
-            MpvProperties.TIME_POS, MpvProperties.DURATION, MpvProperties.SPEED ->
+            MpvProperties.TIME_POS -> data?.let {
+                val seconds = it.getDouble(0)
+                if (!timePosDedupe.accept(seconds)) return
+                core.onPropertyChange(name, MpvIntakeValue.Decimal(seconds))
+            }
+            MpvProperties.DURATION, MpvProperties.SPEED ->
                 data?.let { core.onPropertyChange(name, MpvIntakeValue.Decimal(it.getDouble(0))) }
             MpvProperties.DEMUXER_CACHE_TIME, MpvProperties.AUDIO_PARAMS_CHANNEL_COUNT ->
                 data?.let { core.onPropertyChange(name, MpvIntakeValue.Whole(it.getLong(0))) }
-            MpvProperties.TRACK_LIST, MpvProperties.DEMUXER_CACHE_STATE ->
-                // NODE observation arrives as a raw mpv_node pointer in the
-                // event; the core re-reads the property through
-                // [MpvLib.readNode] (parsed Kotlin tree) at the sink instead
-                // of decoding the event's node memory here.
-                core.onPropertyChange(name, MpvIntakeValue.Node)
+            MpvProperties.TRACK_LIST -> core.onPropertyChange(name, MpvIntakeValue.Node)
+            MpvProperties.DEMUXER_CACHE_STATE ->
+                // Decode only the three buffered-range fields directly from the
+                // event's `mpv_node` pointer (zero extra mpv_get_property call
+                // and zero full-tree map allocation); null falls back to readNode.
+                core.onPropertyChange(
+                    name,
+                    MpvIntakeValue.Node,
+                    nodePayload = data?.let(MpvLib::readDemuxerCacheStateAt),
+                )
         }
     }
 
@@ -739,6 +779,8 @@ open class MpvDesktopEngine(
         // The shared per-item resets (pending batch, fold latches, side-load
         // registry, server duration rung, cue/live-cue flows).
         core.beginLoad(request)
+        timePosDedupe.reset()
+        statsGuard.reset()
         // Per-item published resets: the previous item's duration/buffer must
         // not leak into this item's BUFFERING window (Android resets both —
         // and the played-range cue history too, which belongs to the previous
@@ -868,6 +910,8 @@ open class MpvDesktopEngine(
      */
     override fun onResetItemScopedState() {
         _liveSubtitleCue.value = null
+        timePosDedupe.reset()
+        statsGuard.reset()
     }
 
     /**
@@ -884,16 +928,20 @@ open class MpvDesktopEngine(
 
     override fun play() {
         core.play()
+        timePosDedupe.reset()
     }
 
     override fun pause() {
         core.pause()
+        timePosDedupe.reset()
     }
 
     override fun stop() {
         val context = aliveCtx() ?: return
         binding.command(MpvProperties.CMD_STOP)
         core.resetFoldLatches()
+        timePosDedupe.reset()
+        statsGuard.reset()
         core.cachedPositionMs = 0L
         core.cachedDurationMs = 0L
         // The server rung of the duration ladder dies with the item — leaving
@@ -920,6 +968,7 @@ open class MpvDesktopEngine(
 
     override fun seekTo(positionMs: Long) {
         core.seekTo(positionMs)
+        timePosDedupe.reset()
     }
 
     override fun setPlaybackSpeed(speed: Float) {
@@ -1332,16 +1381,31 @@ open class MpvDesktopEngine(
         // names); the desktop merges its one declared extra, the
         // cached HDR-target verdict (badge + fallback notice).
         val reads = DesktopStatsReads(context)
-        _videoStats.value = MpvStatsProjection.project(
+        val scalars = MpvStatsProjection.readGuardScalars(reads)
+        val bufferedMs = bufferedPositionMs.value
+        if (!statsGuard.admit(
+                scalars.videoBitrateBps,
+                scalars.audioBitrateBps,
+                bufferedMs,
+                scalars.droppedFrames,
+                scalars.totalVideoFrames,
+            )
+        ) {
+            return
+        }
+        val next = MpvStatsProjection.project(
             reads = reads,
-            scalars = MpvStatsProjection.readGuardScalars(reads),
+            scalars = scalars,
             positionMs = core.cachedPositionMs,
-            bufferedPositionMs = bufferedPositionMs.value,
+            bufferedPositionMs = bufferedMs,
         ).copy(
             videoHdrType = hdrStatsType,
             hdrOutputActive = hdrStatsActive,
             hdrOutputNotice = hdrStatsNotice,
         )
+        if (_videoStats.value != next) {
+            _videoStats.value = next
+        }
     }
 
     /** The desktop [MpvStatsReads] over the JNA binding's null-on-failure reads. */
@@ -1440,17 +1504,11 @@ open class MpvDesktopEngine(
         }
     }
 
-    private fun propDouble(context: Pointer, name: String): Double? {
-        val mem = Memory(8)
-        val rc = MpvLib.mpv.mpv_get_property(context, name, FORMAT_DOUBLE, mem)
-        return if (rc >= 0) mem.getDouble(0) else null
-    }
+    private fun propDouble(context: Pointer, name: String): Double? =
+        MpvLib.getPropertyDouble(context, name)
 
-    private fun propFlag(context: Pointer, name: String): Boolean {
-        val mem = Memory(4)
-        val rc = MpvLib.mpv.mpv_get_property(context, name, FORMAT_FLAG, mem)
-        return rc >= 0 && mem.getInt(0) != 0
-    }
+    private fun propFlag(context: Pointer, name: String): Boolean =
+        MpvLib.getPropertyFlag(context, name)
 
     // ── Error taxonomy (shared MpvErrorTaxonomy — identical mapping to the
     // ── Android MpvPlayerEngine) ────────────────────────────────────────────
@@ -1482,6 +1540,7 @@ open class MpvDesktopEngine(
         private const val TAG = "MpvDesktopEngine"
         // DEFAULT_POLLING_INTERVAL_MS lives on the state chassis (protected).
         private const val VIDEO_STATS_POLL_MS = 1000L
+        private const val FULL_STATS_REREAD_MS = 2_000L
         private const val RELEASE_JOIN_TIMEOUT_MS = 2_000L
         private const val RELEASE_JOIN_ATTEMPTS = 3
 

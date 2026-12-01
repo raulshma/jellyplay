@@ -749,7 +749,7 @@ class PlaybackSessionLifecycleTest {
         session.advanceCinemaIntro()
 
         assertNull(graph.uiState.value.cinemaIntroState, "no intro state was ever published")
-        coVerify(exactly = 0) { playerSessionManager.loadMedia(any(), any(), any()) }
+        coVerify(exactly = 0) { playerSessionManager.loadMedia(any<String>(), any(), any(), any()) }
     }
 
     @Test
@@ -764,7 +764,7 @@ class PlaybackSessionLifecycleTest {
             "intro-3" to CompletableDeferred<Unit>(),
         )
         val liveLoads = mutableSetOf<String>()
-        coEvery { playerSessionManager.loadMedia(any(), any(), any()) } coAnswers {
+        coEvery { playerSessionManager.loadMedia(any<String>(), any(), any(), any()) } coAnswers {
             val itemId = firstArg<String>()
             liveLoads += itemId
             try {
@@ -816,7 +816,7 @@ class PlaybackSessionLifecycleTest {
         buildSession(realHooks = true)
         var introBodyResumed = false
         val gate = CompletableDeferred<Unit>()
-        coEvery { playerSessionManager.loadMedia(any(), any(), any()) } coAnswers {
+        coEvery { playerSessionManager.loadMedia(any<String>(), any(), any(), any()) } coAnswers {
             gate.await()
             introBodyResumed = true
         }
@@ -870,7 +870,7 @@ class PlaybackSessionLifecycleTest {
         session.advanceCinemaIntro()
 
         assertNull(graph.uiState.value.cinemaIntroState)
-        coVerify(exactly = 1) { playerSessionManager.loadMedia(any(), any(), any()) }
+        coVerify(exactly = 1) { playerSessionManager.loadMedia(any<String>(), any(), any(), any()) }
         coVerify(exactly = 0) { pipeline.start(any(), any()) }
     }
 

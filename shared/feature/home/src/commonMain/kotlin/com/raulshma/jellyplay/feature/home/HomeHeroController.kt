@@ -40,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 
 /**
@@ -195,16 +197,22 @@ internal class HeroVideoGates(
 internal fun rememberHeroVideoGates(): HeroVideoGates {
     val isTv = LocalTvMode.current
     val homeDiscovery = koinInject<HomeDiscoveryStore>()
-    val discoverySlice by homeDiscovery.homeDiscovery.collectAsStateWithLifecycle()
+    // Project down to the single active form-factor boolean before collecting
+    // so unrelated HomeDiscoveryPreferences writes (row order, banners, stats)
+    // never recompose the hero.
+    val initialPrefEnabled = remember(homeDiscovery, isTv) {
+        val current = homeDiscovery.homeDiscovery.value
+        if (isTv) current.homeHeroVideoTvEnabled else current.homeHeroVideoEnabled
+    }
+    val prefEnabled by remember(homeDiscovery, isTv) {
+        homeDiscovery.homeDiscovery
+            .map { if (isTv) it.homeHeroVideoTvEnabled else it.homeHeroVideoEnabled }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = initialPrefEnabled)
     val ambientHeroVideo = LocalPerformanceConfig.current.ambientHeroVideo
-    // Only the two hero-video flags are consumed — map them out and key
-    // on them, not the whole slice, so an unrelated home-pref change (row
-    // order, banners, stats) doesn't invalidate the gates and their readers.
-    val videoEnabled = discoverySlice.homeHeroVideoEnabled
-    val videoTvEnabled = discoverySlice.homeHeroVideoTvEnabled
-    return remember(isTv, videoEnabled, videoTvEnabled, ambientHeroVideo) {
+    return remember(prefEnabled, ambientHeroVideo) {
         HeroVideoGates(
-            prefEnabled = if (isTv) videoTvEnabled else videoEnabled,
+            prefEnabled = prefEnabled,
             ambientHeroVideo = ambientHeroVideo,
         )
     }

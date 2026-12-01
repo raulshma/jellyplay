@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,8 +50,8 @@ internal data class HomeBackdropState(
     val blurHash: String?,
     /** URL used to extract the ambient palette when no blur hash is available. */
     val backdropUrl: String?,
-    /** The screen's resolved background colour (the flat fill behind this layer). */
-    val backgroundColor: Color,
+    /** The screen's animated background colour state, read in the draw phase. */
+    val backgroundColorState: State<Color>,
 )
 
 /**
@@ -238,7 +239,7 @@ internal fun HomeBackdrop(state: HomeBackdropState) {
     // Legibility scrim, drawn in the draw phase so animated background colours
     // don't trigger recomposition. Drawn over the whole backdrop layer.
     ScrimOverlay(
-        backgroundColor = state.backgroundColor,
+        backgroundColorState = state.backgroundColorState,
         oledMode = state.oledMode,
         isLightTheme = state.isLightTheme,
         dim = com.raulshma.jellyplay.core.ui.components.LocalBackdropDim.current.multiplier,
@@ -254,7 +255,7 @@ internal fun HomeBackdrop(state: HomeBackdropState) {
  */
 @Composable
 private fun ScrimOverlay(
-    backgroundColor: Color,
+    backgroundColorState: State<Color>,
     oledMode: Boolean,
     isLightTheme: Boolean,
     dim: Float,
@@ -264,7 +265,7 @@ private fun ScrimOverlay(
             .fillMaxSize()
             .drawWithCache {
                 val overlay = scrimColors(
-                    backgroundColor = backgroundColor,
+                    backgroundColor = backgroundColorState.value,
                     oledMode = oledMode,
                     isLightTheme = isLightTheme,
                     dim = dim,

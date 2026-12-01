@@ -68,6 +68,12 @@ class AndroidFontProvider(
     @Volatile
     private var bundledFallbackVerified: Boolean = false
 
+    @Volatile
+    private var legacyFontsConfCleaned: Boolean = false
+
+    @Volatile
+    private var cachedFontBytesSnapshot: Map<String, ByteArray>? = null
+
     /**
      * Copies the bundled fallback in when missing. Re-checked once per process
      * until verified present (reset only if a user font install fails to find
@@ -108,6 +114,9 @@ class AndroidFontProvider(
     override suspend fun prewarm() {
         withContext(Dispatchers.IO) {
             loadFontBytesInternal()
+            // Parse the bundled TTF family name off Main so the first MPV
+            // initOptions() call never triggers synchronous TTFFile.open().
+            bundledFallbackFamily
             migratePersistedFontPaths()
         }
     }
@@ -139,6 +148,7 @@ class AndroidFontProvider(
                     result[ttf.nameWithoutExtension] = bytes
                 }
             }
+        cachedFontBytesSnapshot = result
         return result
     }
 
@@ -157,13 +167,12 @@ class AndroidFontProvider(
 
     /**
      * Font bytes for the ass-media `AssHandler.addFont(name, bytes)` API, as a
-     * `(familyName, bytes)` map. Cache-first — the name says so — synchronous
-     * on purpose because the engine's `load()` is Main-thread, and populated
-     * by [prewarm]; on a cold cache (first playback before the startup
-     * pre-warm lands) it falls back to a disk read, byte-identical to the
-     * previous behavior.
+     * `(familyName, bytes)` map. Cache-first — returns the prewarmed snapshot
+     * with zero disk I/O on Main once [prewarm] has run; on a cold cache it
+     * falls back to a disk read.
      */
-    fun cachedFontBytes(): Map<String, ByteArray> = loadFontBytesInternal()
+    fun cachedFontBytes(): Map<String, ByteArray> =
+        cachedFontBytesSnapshot ?: loadFontBytesInternal()
 
     /**
      * Returns the selected font with the requested synthetic weight and slant.
@@ -178,26 +187,28 @@ class AndroidFontProvider(
      */
     fun typefaceFor(style: SubtitleStyle): Typeface {
         ensureBundledFallback()
-        val fontFile = style.fontFamilyPath
-            ?.let(::File)
-            ?.takeIf(File::isFile)
-            ?: bundledFallback
         val typefaceStyle = when {
             style.bold && style.italic -> Typeface.BOLD_ITALIC
             style.bold -> Typeface.BOLD
             style.italic -> Typeface.ITALIC
             else -> Typeface.NORMAL
         }
-        val key = "${fontFile.absolutePath}|${style.bold}|${style.italic}|$typefaceStyle"
-        // Access-order LinkedHashMap touched from Main here and from IO in
-        // [installUserFont] eviction — every read/write holds the map lock.
-        // Cache lookup and insert hold the lock, but the disk IO + TTF parse
-        // of a first-use miss run outside it, so concurrent IO-thread cache
-        // work never queues behind a parse. A race may parse the same file
-        // twice; [Typeface] is immutable and only one instance is cached,
-        // so the observable behavior is unchanged.
+        val requestedPath = style.fontFamilyPath ?: bundledFallback.absolutePath
+        val requestedKey = "$requestedPath|${style.bold}|${style.italic}|$typefaceStyle"
+        // Check the cache BEFORE calling File.isFile so hot Main-thread calls
+        // avoid synchronous stat() syscalls; installUserFont evicts stale keys.
         synchronized(typefaceCache) {
-            typefaceCache[key]?.let { return it }
+            typefaceCache[requestedKey]?.let { return it }
+        }
+        val fontFile = style.fontFamilyPath
+            ?.let(::File)
+            ?.takeIf(File::isFile)
+            ?: bundledFallback
+        val key = "${fontFile.absolutePath}|${style.bold}|${style.italic}|$typefaceStyle"
+        if (key != requestedKey) {
+            synchronized(typefaceCache) {
+                typefaceCache[key]?.let { return it }
+            }
         }
         val base = runCatching { Typeface.createFromFile(fontFile) }
             .getOrDefault(Typeface.SANS_SERIF)
@@ -224,7 +235,10 @@ class AndroidFontProvider(
      */
     fun provideFontsDir(): File {
         ensureBundledFallback()
-        runCatching { File(fontsDir, "fonts.conf").delete() }
+        if (!legacyFontsConfCleaned) {
+            runCatching { File(fontsDir, "fonts.conf").delete() }
+            legacyFontsConfCleaned = true
+        }
         return fontsDir
     }
 
@@ -273,6 +287,10 @@ class AndroidFontProvider(
             // this, but evicting keeps the cache from serving a renamed file).
             fontBytesCache.remove(finalName)
             synchronized(typefaceCache) { typefaceCache.keys.removeIf { it.startsWith(finalFile.absolutePath + "|") } }
+            // Rebuild the prewarmed snapshot on IO so Main-thread cachedFontBytes()
+            // picks up the newly installed font without a Main-thread scan.
+            cachedFontBytesSnapshot = null
+            loadFontBytesInternal()
             InstalledFont(finalFile, family ?: finalFile.nameWithoutExtension)
         } catch (e: Exception) {
             null

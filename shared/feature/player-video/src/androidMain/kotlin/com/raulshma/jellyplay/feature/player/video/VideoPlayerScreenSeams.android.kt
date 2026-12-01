@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -513,10 +515,11 @@ internal actual fun NativePinnedSubtitleHost(engine: MediaEngine) {
 
 @Composable
 internal actual fun ZoomedSubtitleOverlayHost(
-    cue: CharSequence?,
+    liveCueFlow: kotlinx.coroutines.flow.StateFlow<CharSequence?>,
     style: SubtitleStyle,
     viewModel: VideoPlayerViewModel,
 ) {
+    val cue by liveCueFlow.collectAsStateWithLifecycle()
     MpvSubtitleOverlay(
         cue = cue,
         style = style,
