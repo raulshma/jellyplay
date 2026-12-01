@@ -30,8 +30,26 @@ class UnrememberedComposeStateRatchetTest {
     /** Floor: production Kotlin files scanned under shared/ + app/src/. */
     private val minScannedProductionFiles = 1_000
 
-    private val stateFactoryRegex = Regex(
-        """\bmutable(?:Int|Long|Float|Double)?State(?:Of|ListOf|MapOf)\s*(?:<[^>\n]+>)?\s*\(""",
+    private val stateFactoryNames = setOf(
+        "mutableStateOf",
+        "mutableIntStateOf",
+        "mutableLongStateOf",
+        "mutableFloatStateOf",
+        "mutableDoubleStateOf",
+        "mutableStateListOf",
+        "mutableStateMapOf",
+    )
+
+    private val stateFactoryNameRegex = Regex(
+        """\bmutable(?:Int|Long|Float|Double)?State(?:Of|ListOf|MapOf)\b""",
+    )
+
+    private val declarationBoundaryKeywords = setOf(
+        "fun", "val", "var", "class", "object", "interface", "typealias",
+        "enum", "sealed", "data", "private", "internal", "public", "protected",
+        "override", "inline", "suspend", "operator", "infix", "tailrec",
+        "external", "expect", "actual", "const", "lateinit", "abstract",
+        "open", "final", "annotation",
     )
 
     private val productionSourceRegex = Regex("""(?:^|/)src/(?:main|commonMain|jvmShared|jvmMain|androidMain|phone|tv|store|fdroid|phoneStore|phoneFdroid|tvStore|tvFdroid)/kotlin/""")
@@ -53,7 +71,7 @@ class UnrememberedComposeStateRatchetTest {
         for (file in sources) {
             val rel = file.relativeTo(root).invariantSeparatorsPath
             val text = file.readText(Charsets.UTF_8)
-            if ("@Composable" !in text || !stateFactoryRegex.containsMatchIn(text)) continue
+            if ("@Composable" !in text || !stateFactoryNameRegex.containsMatchIn(text)) continue
             violations += findViolations(rel, text)
         }
 
@@ -96,13 +114,23 @@ class UnrememberedComposeStateRatchetTest {
                     mutableStateOf(start)
                 }
                 // mutableStateOf("commented out")
+                /* outer /* inner */ mutableStateOf(0) */
+                val `${'$'}state` = remember { mutableStateOf(0) }
                 val note = "mutableStateOf(0)"
             }
 
             @Composable
+            fun GoodExprBody() = remember { mutableStateOf(0) }
+
+            @Composable
+            fun BadExprBody() = mutableStateOf(0)
+
+            @Composable
             fun BadDirect(reducedMotion: Boolean) {
                 val initOnly = rememberSaveable(init = { mutableStateOf(0) })
+                val eagerKey = remember(mutableStateOf(0)) { 1 }
                 val leaked = mutableStateOf(0)
+                val nested = mutableStateOf<List<Pair<String, Int>>>(emptyList())
                 val qualified = if (reducedMotion) {
                     androidx.compose.runtime.mutableStateOf(1f)
                 } else {
@@ -115,11 +143,14 @@ class UnrememberedComposeStateRatchetTest {
 
         val hits = findViolations("Sample.kt", sample)
         assertEquals(
-            4,
+            7,
             hits.size,
-            "Expected exactly 4 violations in positive/negative control fixture, got: $hits",
+            "Expected exactly 7 violations in positive/negative control fixture, got: $hits",
         )
-        assertTrue(hits.any { "mutableStateOf(0)" in it.snippet })
+        assertTrue(hits.any { "BadExprBody" in it.snippet })
+        assertTrue(hits.any { "eagerKey" in it.snippet })
+        assertTrue(hits.any { "leaked = mutableStateOf(0)" in it.snippet })
+        assertTrue(hits.any { "mutableStateOf<List<Pair<String, Int>>>" in it.snippet })
         assertTrue(hits.any { "mutableStateOf(1f)" in it.snippet })
         assertTrue(hits.any { "mutableStateListOf" in it.snippet })
         assertTrue(hits.any { "mutableStateMapOf" in it.snippet })
@@ -137,6 +168,8 @@ class UnrememberedComposeStateRatchetTest {
         // nested class/object/non-composable scope.
         var pendingComposable = false
         var waitingForComposableBody = false
+        var inComposableExpressionBody = false
+        var composableExprBaseBraceDepth = 0
         val composableBodyDepths = ArrayDeque<Int>()
         val nonComposableTypeDepths = ArrayDeque<Int>()
         val rememberBraceDepths = ArrayDeque<Int>()
@@ -162,6 +195,14 @@ class UnrememberedComposeStateRatchetTest {
                     continue
                 }
 
+                // Backtick-quoted identifiers (e.g. ``val `$state` = ...``) are
+                // single identifier tokens; advance cleanly past the closing backtick.
+                if (c == '`') {
+                    val closing = line.indexOf('`', col + 1)
+                    col = if (closing >= 0) closing + 1 else line.length
+                    continue
+                }
+
                 if (!c.isWhitespace()) {
                     if (awaitingRememberCallTarget && c != '<' && c != '(' && c != '{') {
                         awaitingRememberCallTarget = false
@@ -173,17 +214,34 @@ class UnrememberedComposeStateRatchetTest {
 
                 // Detect `@Composable` only at declaration level (not inside
                 // parameter lists like `content: @Composable () -> Unit`).
-                if (c == '@' && parenDepth == 0 && line.startsWith("@Composable", col) &&
-                    !line.isIdentCharAt(col + "@Composable".length)
-                ) {
-                    pendingComposable = true
-                    col += "@Composable".length
-                    continue
+                if (c == '@' && parenDepth == 0) {
+                    if (inComposableExpressionBody && braceDepth == composableExprBaseBraceDepth) {
+                        inComposableExpressionBody = false
+                    }
+                    if (line.startsWith("@Composable", col) &&
+                        !line.isIdentCharAt(col + "@Composable".length)
+                    ) {
+                        pendingComposable = true
+                        col += "@Composable".length
+                        continue
+                    }
                 }
 
-                if (c.isJavaIdentifierStart() && !line.isIdentCharAt(col - 1)) {
+                if ((c.isLetter() || c == '_') && !line.isIdentCharAt(col - 1)) {
                     val end = line.identEnd(col)
                     val ident = line.substring(col, end)
+
+                    if (
+                        inComposableExpressionBody &&
+                        braceDepth == composableExprBaseBraceDepth &&
+                        parenDepth == 0 &&
+                        ident in declarationBoundaryKeywords
+                    ) {
+                        inComposableExpressionBody = false
+                    }
+
+                    val inComposableScope =
+                        composableBodyDepths.isNotEmpty() || inComposableExpressionBody
 
                     if (pendingComposable && ident == "fun") {
                         pendingComposable = false
@@ -191,7 +249,7 @@ class UnrememberedComposeStateRatchetTest {
                     } else if (ident == "class" || ident == "object" || ident == "interface") {
                         // A nested class/object inside a composable owns its own
                         // instance fields rather than composition-scoped calls.
-                        if (composableBodyDepths.isNotEmpty()) {
+                        if (inComposableScope) {
                             waitingForTypeBody = true
                         }
                         pendingComposable = false
@@ -199,11 +257,11 @@ class UnrememberedComposeStateRatchetTest {
                     } else if (ident == "remember" || ident == "rememberSaveable") {
                         awaitingRememberCallTarget = true
                     } else if (
-                        composableBodyDepths.isNotEmpty() &&
+                        inComposableScope &&
                         nonComposableTypeDepths.isEmpty() &&
                         rememberBraceDepths.isEmpty() &&
-                        rememberParenDepths.isEmpty() &&
-                        stateFactoryRegex.matchAt(line, col) != null
+                        ident in stateFactoryNames &&
+                        isFollowedByCall(strippedLines, lineIdx, end)
                     ) {
                         val snippet = rawLines.getOrElse(lineIdx) { "" }.trim()
                         violations += Violation(path, lineIdx + 1, snippet)
@@ -219,10 +277,17 @@ class UnrememberedComposeStateRatchetTest {
                     if (prev !in charArrayOf('=', '!', '<', '>') && next != '=') {
                         // Expression-bodied @Composable fun (no `{ ... }` block).
                         waitingForComposableBody = false
+                        inComposableExpressionBody = true
+                        composableExprBaseBraceDepth = braceDepth
                     }
                 }
 
                 when (c) {
+                    ';' -> {
+                        if (inComposableExpressionBody && braceDepth == composableExprBaseBraceDepth && parenDepth == 0) {
+                            inComposableExpressionBody = false
+                        }
+                    }
                     '<' -> {
                         if (awaitingRememberCallTarget) {
                             rememberAngleDepth = 1
@@ -261,6 +326,12 @@ class UnrememberedComposeStateRatchetTest {
                                 awaitingRememberTrailingLambda = false
                                 rememberBraceDepths.addLast(braceDepth)
                             }
+                            rememberParenDepths.isNotEmpty() -> {
+                                // Deferred lambda passed as a remember/rememberSaveable argument
+                                // (e.g. `init = { ... }`, `Saver(restore = { ... })`). Eager
+                                // non-lambda arguments directly inside `remember(...)` stay unexempt.
+                                rememberBraceDepths.addLast(braceDepth)
+                            }
                         }
                     }
                     '}' -> {
@@ -274,6 +345,9 @@ class UnrememberedComposeStateRatchetTest {
                             composableBodyDepths.removeLast()
                         }
                         braceDepth = (braceDepth - 1).coerceAtLeast(0)
+                        if (inComposableExpressionBody && braceDepth < composableExprBaseBraceDepth) {
+                            inComposableExpressionBody = false
+                        }
                     }
                 }
                 col++
@@ -281,6 +355,41 @@ class UnrememberedComposeStateRatchetTest {
         }
 
         return violations
+    }
+
+    /**
+     * Checks whether the token ending at ([startLineIdx], [startCol]) is
+     * followed by an optional balanced generic type argument list `<...>` (with
+     * arbitrary nesting, e.g. `mutableStateOf<List<Pair<String, Int>>>(...)`)
+     * and an opening `(` call parenthesis.
+     */
+    private fun isFollowedByCall(lines: List<String>, startLineIdx: Int, startCol: Int): Boolean {
+        var lineIdx = startLineIdx
+        var col = startCol
+        var angleDepth = 0
+        while (lineIdx < lines.size) {
+            val line = lines[lineIdx]
+            while (col < line.length) {
+                val c = line[col]
+                if (angleDepth > 0) {
+                    when (c) {
+                        '<' -> angleDepth++
+                        '>' -> angleDepth--
+                    }
+                } else {
+                    when {
+                        c.isWhitespace() -> Unit
+                        c == '<' -> angleDepth = 1
+                        c == '(' -> return true
+                        else -> return false
+                    }
+                }
+                col++
+            }
+            lineIdx++
+            col = 0
+        }
+        return false
     }
 
     private fun String.isIdentCharAt(index: Int): Boolean =
@@ -326,7 +435,7 @@ class UnrememberedComposeStateRatchetTest {
         val out = StringBuilder(length)
         var i = 0
         var inLine = false
-        var inBlock = false
+        var blockDepth = 0
         var inString = false
         var inRawString = false
         var inChar = false
@@ -336,7 +445,11 @@ class UnrememberedComposeStateRatchetTest {
             val tripleQuote = c == '"' && next == '"' && i + 2 < length && this[i + 2] == '"'
             when {
                 inLine -> if (c == '\n') { inLine = false; out.append(c) }
-                inBlock -> if (c == '*' && next == '/') { inBlock = false; i++ } else if (c == '\n') out.append(c)
+                blockDepth > 0 -> when {
+                    c == '/' && next == '*' -> { blockDepth++; i++ }
+                    c == '*' && next == '/' -> { blockDepth--; i++ }
+                    c == '\n' -> out.append(c)
+                }
                 inRawString -> when {
                     tripleQuote -> { inRawString = false; out.append("\"\"\""); i += 2 }
                     c == '\n' -> out.append(c)
@@ -354,8 +467,8 @@ class UnrememberedComposeStateRatchetTest {
                     else -> out.append(' ')
                 }
                 else -> when {
-                    c == '/' && next == '/' -> inLine = true
-                    c == '/' && next == '*' -> inBlock = true
+                    c == '/' && next == '/' -> { inLine = true; i++ }
+                    c == '/' && next == '*' -> { blockDepth = 1; i++ }
                     tripleQuote -> { inRawString = true; out.append("\"\"\""); i += 2 }
                     c == '"' -> { inString = true; out.append(c) }
                     c == '\'' -> { inChar = true; out.append(c) }

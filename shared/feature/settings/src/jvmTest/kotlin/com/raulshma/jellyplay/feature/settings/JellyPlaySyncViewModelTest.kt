@@ -18,6 +18,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -115,7 +116,15 @@ class JellyPlaySyncViewModelTest {
         every { statusStore.hasFeature(JellyPlayPluginFeatures.SettingsSync) } returns true
     }
 
-    private fun viewModel() = JellyPlaySyncViewModel(syncRepository, pluginApi, deviceRegistry, statusStore)
+    private fun viewModel(
+        ioDispatcher: CoroutineDispatcher = mainDispatcherRule.testDispatcher,
+    ) = JellyPlaySyncViewModel(
+        syncRepository,
+        pluginApi,
+        deviceRegistry,
+        statusStore,
+        ioDispatcher = ioDispatcher,
+    )
 
     @Test
     fun setSyncEnabled_off_deArmsThePeriodicCatchUp() {
@@ -555,13 +564,13 @@ class JellyPlaySyncViewModelTest {
         coEvery { pluginApi.adminSyncOverview() } coAnswers {
             awaitAllFive()
             Result.success(
-                com.raulshma.jellyplay.core.network.api.JellyPlayAdminSyncOverview(
+                com.raulshma.jellyplay.core.network.api.JellyPlaySyncAdminOverview(
                     users = listOf(
                         com.raulshma.jellyplay.core.network.api.JellyPlaySyncAdminUser(
                             userId = "u1",
-                            username = "alice",
-                            totalKeys = 3,
-                            totalBytes = 128,
+                            userName = "alice",
+                            keys = 3,
+                            bytes = 128,
                             deviceCount = 1,
                         ),
                     ),
@@ -583,7 +592,7 @@ class JellyPlaySyncViewModelTest {
             )
         }
 
-        val viewModel = viewModel()
+        val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
         viewModel.refresh()
         awaitUntil { viewModel.uiState.value.loadPhase is SyncLoadPhase.Loaded }
 

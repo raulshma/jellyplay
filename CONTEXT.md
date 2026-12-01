@@ -8,7 +8,7 @@ KMP migration is complete: features live in `shared/feature/*` (`commonMain` + p
 
 Player code lives in two shared modules: `shared/core/player-contract` (engine-agnostic `MediaEngine` contract + engine-shared machinery) and `shared/feature/player-video` (VOD screen, VM, session collaborators).
 
-- **All `shared/core/player-contract` `commonMain` files declare package `com.raulshma.jellyplay.feature.player.video.engine`** (zero import churn at the split — do NOT guess `core/data/video/engine/`).
+- **With the three exceptions below, `shared/core/player-contract` `commonMain` files declare package `com.raulshma.jellyplay.feature.player.video.engine`** (zero import churn at the split — do NOT guess `core/data/video/engine/`).
 - Three files borrow other packages: `PlayerLifecycleCallbacks` + `RemotePlayableEngine` borrow `com.raulshma.jellyplay.core.data`; `SessionPositionStore` keeps `com.raulshma.jellyplay.feature.player.video` so shared `FakePositionStore` satisfies it without a core→feature edge.
 - Grepping by package cannot tell module — the module boundary lives in `shared/core/player-contract/build.gradle.kts`. New contract files keep the canonical feature package.
 - `EngineStateChassis` (published flows, reset choreography, `updateConfig` dedup, buffer capacities as ctor params) is contract `commonMain`; `BasePlayerEngine` + `MpvDesktopEngine` extend it — a new published flow is declared once.

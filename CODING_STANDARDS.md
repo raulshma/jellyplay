@@ -32,7 +32,7 @@ When removing or graduating an experimental feature flag:
 
 ## i18n & Compose string resources
 
-- **Default + 8 locales (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`) stay in parity.** Either translate new strings across all 9 locale files in the change, or scaffold via `./gradlew propagateStrings` when deferring translation (remember `PENDING` blocks still count as missing under `I18nParityRatchetTest`).
+- **Default + 8 locales (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`) stay in parity.** Either translate new strings across all 9 locale files in the change, or scaffold via `./gradlew propagateStrings` when deferring translation. `PENDING` entries still count as missing under `I18nParityRatchetTest`, and its baseline is empty, so a deferred key fails CI until it is translated or added to `baselineMissingKeys` with a KDoc reference to a tracking issue.
 - **Mark non-translatable strings explicitly.** Brand names, URLs, acronyms, and proper nouns take `translatable="false"`; intentionally default-locale-only diff keys use the `diff_` prefix.
 - Always verify with `./gradlew checkStrings` after editing `strings*.xml`.
 
@@ -42,4 +42,4 @@ When removing or graduating an experimental feature flag:
 - JVM-only seams (threading, `java.time`, file IO, OkHttp `MockWebServer`, repo-wide source ratchets) → `jvmTest`.
 - Android actuals / Robolectric Compose & worker suites → `androidHostTest` (ensure the module declares `withHostTest {` so CI picks it up automatically).
 - Shared fakes/doubles → `:shared:core:test-fixtures` (test-scoped only).
-- Whenever touching `androidMain` or a module declaring `withHostTest {`, run `<module>:testAndroidHostTest` locally — do not stop at `jvmTest`.
+- Whenever touching `androidMain`: run `<module>:testAndroidHostTest` locally if the module declares `withHostTest {`, or `<module>:compileAndroidMain` for `androidMain`-only modules without a host test lane — do not stop at `jvmTest`.
