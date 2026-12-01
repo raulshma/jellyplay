@@ -973,6 +973,12 @@ class ExoPlayerEngine(
 
         val baseExtractorsFactory = DefaultExtractorsFactory().apply {
             setSubtitleParserFactory(offsetFactory)
+            // Embedded cover art (MP4 `covr`, fMP4, MP3/FLAC pictures) is never
+            // read on this path: the session's title/artwork are pinned from the
+            // request (see the onMediaMetadataChanged note above), so parsing
+            // the bitmaps only holds their bytes for the file's duration. A
+            // build constant, not a plan verdict — no input varies it.
+            setDisableArtworkMetadata(true)
         }
         val extractorsFactory = CueCapturingExtractorsFactory(
             delegate = baseExtractorsFactory,
