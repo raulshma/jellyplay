@@ -21,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -36,12 +39,15 @@ import coil3.size.pxOrElse
 import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_TIER_PX
 import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_THRESHOLD_PX
 import com.raulshma.jellyplay.core.model.ResolvedPerformanceConfig
+import com.raulshma.jellyplay.core.ui.adaptive.AdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import coil3.size.Size as CoilSize
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * [MediaImage]'s default decode size (384²), hoisted as a single val: a
@@ -142,6 +148,63 @@ fun rowCardDecodeSize(width: Int, aspectRatio: Float): CoilSize =
     CoilSize(width, (width / aspectRatio).toInt().coerceIn(240, 810))
 
 /**
+ * Wide-card width multiplier and minimum width shared between Home's wide rows
+ * and [wideCardDecodeSize] so list decode bounds and detail backdrop handoff
+ * keys derive from one source of truth.
+ */
+const val WIDE_CARD_WIDTH_SCALE = 1.6f
+val WIDE_CARD_MIN_WIDTH: Dp = 260.dp
+
+/**
+ * Wide (16:9) home-row card decode bounds — shared by `WideMediaCard` and
+ * `DetailBackdrop`'s `placeholderMemoryCacheKey` handoff so Coil's `coil#size`
+ * extra matches identically across the list→detail transition (independent of
+ * `homeCardScale`, matching `PosterCard`'s fixed-tier handoff posture).
+ */
+fun wideCardDecodeSize(adaptiveInfo: AdaptiveInfo, isTv: Boolean): CoilSize {
+    val baseWidthDp = (adaptiveInfo.rowCardWidth(isTv).value * WIDE_CARD_WIDTH_SCALE)
+        .coerceAtLeast(WIDE_CARD_MIN_WIDTH.value)
+    return rowCardDecodeSize(
+        width = (baseWidthDp * 2f).roundToInt(),
+        aspectRatio = 16f / 9f,
+    )
+}
+
+/**
+ * Pure density-to-pixel sizing for small fixed-dp thumbnails (track rows,
+ * channel icons, download rows, adaptive square tiles). Kept pure so it is
+ * directly JVM/common-testable; composables call [rememberDpDecodeSize].
+ */
+fun dpDecodeSize(
+    density: Density,
+    width: Dp,
+    height: Dp = width,
+    maxPx: Int = Int.MAX_VALUE,
+): CoilSize = with(density) {
+    CoilSize(
+        width.roundToPx().coerceIn(1, maxPx),
+        height.roundToPx().coerceIn(1, maxPx),
+    )
+}
+
+/**
+ * Density-derived [CoilSize] for a fixed-dp [MediaImage] box so small
+ * thumbnails decode to their rendered pixel box instead of [DefaultDecodeSize]'s
+ * 384² (~5–16× oversampling in Coil's RAM cache for 48–64 dp views).
+ */
+@Composable
+fun rememberDpDecodeSize(
+    width: Dp,
+    height: Dp = width,
+    maxPx: Int = Int.MAX_VALUE,
+): CoilSize {
+    val density = LocalDensity.current
+    return remember(density, width, height, maxPx) {
+        dpDecodeSize(density = density, width = width, height = height, maxPx = maxPx)
+    }
+}
+
+/**
  * The `coil#size` extra key Coil's MemoryCacheService appends to a request's
  * auto-derived memory-cache key (transformation-free requests carry the
  * resolved size string under this extra; [MediaImage] requests never set
@@ -149,6 +212,26 @@ fun rowCardDecodeSize(width: Int, aspectRatio: Float): CoilSize =
  * handoff helper below reproduces the derivation without drift.
  */
 private const val COIL_SIZE_EXTRA_KEY = "coil#size"
+
+/** Pure key derivation behind [rememberMediaImageMemoryCacheKey]; testable without a composition. */
+internal fun mediaImageMemoryCacheKey(
+    url: String?,
+    size: CoilSize,
+    perfConfig: ResolvedPerformanceConfig,
+    qualityCap: Int?,
+): MemoryCache.Key? {
+    val effectiveUrl = if (url.isNullOrEmpty()) null else mediaImageUrl(url, qualityCap)
+    return if (effectiveUrl.isNullOrEmpty()) {
+        null
+    } else {
+        MemoryCache.Key(
+            key = effectiveUrl,
+            extras = mapOf(
+                COIL_SIZE_EXTRA_KEY to mediaImageDecodeSize(size, perfConfig).toString(),
+            ),
+        )
+    }
+}
 
 /**
  * The exact memory-cache key a [MediaImage] request for [url] at [size]
@@ -174,18 +257,13 @@ fun rememberMediaImageMemoryCacheKey(url: String?, size: CoilSize): MemoryCache.
     // [mediaImageDecodeSize]).
     val perfConfig = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current
     val qualityCap = com.raulshma.jellyplay.core.ui.components.LocalImageQualityCap.current
-    val effectiveUrl = if (url.isNullOrEmpty()) null else mediaImageUrl(url, qualityCap)
-    return remember(effectiveUrl, size, perfConfig) {
-        if (effectiveUrl.isNullOrEmpty()) {
-            null
-        } else {
-            MemoryCache.Key(
-                key = effectiveUrl,
-                extras = mapOf(
-                    COIL_SIZE_EXTRA_KEY to mediaImageDecodeSize(size, perfConfig).toString(),
-                ),
-            )
-        }
+    return remember(url, size, perfConfig, qualityCap) {
+        mediaImageMemoryCacheKey(
+            url = url,
+            size = size,
+            perfConfig = perfConfig,
+            qualityCap = qualityCap,
+        )
     }
 }
 

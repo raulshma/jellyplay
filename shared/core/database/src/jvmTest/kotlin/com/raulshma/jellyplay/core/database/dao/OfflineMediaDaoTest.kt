@@ -89,6 +89,68 @@ class OfflineMediaDaoTest {
     }
 
     @Test
+    fun `deleteByIds removes exactly the requested rows and tolerates unknown ids`() = runTest {
+        offlineMediaDao.upsertAll(listOf(createMedia(id = "m1"), createMedia(id = "m2"), createMedia(id = "m3")))
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m1"))
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m2"))
+
+        offlineMediaDao.deleteByIds(listOf("m1", "m2", "missing"))
+        playbackStateDao.deleteByIds(listOf("m1", "m2", "missing"))
+
+        assertNull(offlineMediaDao.getById("m1"))
+        assertNull(offlineMediaDao.getById("m2"))
+        assertNotNull(offlineMediaDao.getById("m3"))
+        assertNull(playbackStateDao.getById("m1"))
+        assertNull(playbackStateDao.getById("m2"))
+    }
+
+    @Test
+    fun `list projections keep every browsable column and skip the detail-only blobs`() = runTest {
+        // The list paths read an explicit column list; the row must carry the
+        // same values the full join would, while the four blob columns are
+        // simply not part of the projection.
+        offlineMediaDao.upsert(
+            OfflineMediaEntity(
+                id = "m1", name = "Matrix", mediaType = "MOVIE", year = 1999,
+                overview = "ov", communityRating = 8.5f, officialRating = "R", runTimeTicks = 42L,
+                posterPath = "/p", backdropPath = "/b", blurHashPrimary = "bh1", blurHashBackdrop = "bh2",
+                genres = "Action,SciFi", studios = "A24", tagline = "tg", originalTitle = "OT", criticRating = 7.0f,
+                childCount = 3,
+                peopleJson = """[{"id":"p1","name":"A"}]""",
+                providerIdsJson = """{"tmdb":"1"}""",
+                externalUrlsJson = """[]""",
+                chaptersJson = """[]""",
+            ),
+        )
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m1", playedPercentage = 55.0, playbackPositionTicks = 10L))
+
+        val row = offlineMediaDao.getTopLevelItems().first().single()
+
+        assertEquals("m1", row.id)
+        assertEquals("Matrix", row.name)
+        assertEquals("MOVIE", row.mediaType)
+        assertEquals("ov", row.overview)
+        assertEquals(1999, row.year)
+        assertEquals(8.5f, row.communityRating)
+        assertEquals("R", row.officialRating)
+        assertEquals(42L, row.runTimeTicks)
+        assertEquals("/p", row.posterPath)
+        assertEquals("/b", row.backdropPath)
+        assertEquals("bh1", row.blurHashPrimary)
+        assertEquals("bh2", row.blurHashBackdrop)
+        assertEquals("Action,SciFi", row.genres)
+        assertEquals("A24", row.studios)
+        assertEquals("tg", row.tagline)
+        assertEquals("OT", row.originalTitle)
+        assertEquals(7.0f, row.criticRating)
+        assertEquals(3, row.childCount)
+        assertEquals(55.0, row.playedPercentage)
+        assertEquals(10L, row.playbackPositionTicks)
+        // The detail read still carries the blobs.
+        assertEquals("""[{"id":"p1","name":"A"}]""", offlineMediaDao.getByIdWithPlayback("m1")!!.media.peopleJson)
+    }
+
+    @Test
     fun `deleteBySeriesId removes all items with seriesId`() = runTest {
         offlineMediaDao.upsert(createMedia(id = "m1", seriesId = "series-1"))
         offlineMediaDao.upsert(createMedia(id = "m2", seriesId = "series-1"))
@@ -358,7 +420,7 @@ class OfflineMediaDaoTest {
 
         val items = offlineMediaDao.getTopLevelItemsInLibrary("lib-1").first()
 
-        assertEquals(setOf("m1", "m2"), items.map { it.media.id }.toSet())
+        assertEquals(setOf("m1", "m2"), items.map { it.id }.toSet())
     }
 
     @Test
@@ -377,7 +439,7 @@ class OfflineMediaDaoTest {
 
         val seasons = offlineMediaDao.getSeasonsForSeries("series-1").first()
 
-        assertEquals(listOf("s1", "s2", "s3"), seasons.map { it.media.id })
+        assertEquals(listOf("s1", "s2", "s3"), seasons.map { it.id })
     }
 
     @Test
@@ -393,7 +455,7 @@ class OfflineMediaDaoTest {
 
         val episodes = offlineMediaDao.getEpisodesForSeason("season-1").first()
 
-        assertEquals(listOf("e2", "e3", "e4"), episodes.map { it.media.id })
+        assertEquals(listOf("e2", "e3", "e4"), episodes.map { it.id })
     }
 
     @Test
@@ -416,7 +478,7 @@ class OfflineMediaDaoTest {
 
         val episodes = offlineMediaDao.getEpisodesForSeries("series-1")
 
-        assertEquals(listOf("s1e1", "s1e2", "s2e1"), episodes.map { it.media.id })
+        assertEquals(listOf("s1e1", "s1e2", "s2e1"), episodes.map { it.id })
     }
 
     @Test
@@ -431,7 +493,7 @@ class OfflineMediaDaoTest {
 
         val episodes = offlineMediaDao.getDownloadedEpisodes().first()
 
-        assertEquals(setOf("e1", "e2"), episodes.map { it.media.id }.toSet())
+        assertEquals(setOf("e1", "e2"), episodes.map { it.id }.toSet())
     }
 
     @Test
@@ -446,7 +508,7 @@ class OfflineMediaDaoTest {
 
         val children = offlineMediaDao.getChildrenByParent("p-1").first()
 
-        assertEquals(listOf("c1", "c2", "c3"), children.map { it.media.id })
+        assertEquals(listOf("c1", "c2", "c3"), children.map { it.id })
     }
 
     // ── metadata lookups ─────────────────────────────────────────────
@@ -587,7 +649,7 @@ class OfflineMediaDaoTest {
         val results = offlineMediaDao.search("%inte%", "inte%", 10)
 
         // Prefix hit first, then the contains-hits alphabetically (NOCASE).
-        assertEquals(listOf("a", "b", "c"), results.map { it.media.id })
+        assertEquals(listOf("a", "b", "c"), results.map { it.id })
     }
 
     @Test
@@ -602,7 +664,7 @@ class OfflineMediaDaoTest {
         // The escaped pattern matches only a LITERAL '%' in the name.
         val results = offlineMediaDao.search("%\\%%", "\\%%", 10)
 
-        assertEquals(listOf("pct"), results.map { it.media.id })
+        assertEquals(listOf("pct"), results.map { it.id })
     }
 
     @Test
@@ -722,7 +784,7 @@ class OfflineMediaDaoTest {
 
         val related = offlineMediaDao.getRelatedByGenre("cur", "Action", 10)
 
-        assertEquals(listOf("yes"), related.map { it.media.id })
+        assertEquals(listOf("yes"), related.map { it.id })
     }
 
     @Test
@@ -739,7 +801,7 @@ class OfflineMediaDaoTest {
 
         val related = offlineMediaDao.getRelatedByStudio("cur", "A24", 10)
 
-        assertEquals(listOf("yes"), related.map { it.media.id })
+        assertEquals(listOf("yes"), related.map { it.id })
     }
 
     @Test

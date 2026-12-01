@@ -543,6 +543,7 @@ fun MediaDetailScreen(
                         // no MediaItem in scope). The same read the screen's
                         // own backdropUrl fold makes below.
                         getBackdropUrl = viewModel::getBackdropUrl,
+                        getWideCardBackdropUrl = viewModel::getWideCardBackdropUrl,
                     )
                 }
 

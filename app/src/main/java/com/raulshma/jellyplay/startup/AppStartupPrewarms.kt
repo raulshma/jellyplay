@@ -14,6 +14,9 @@ import com.raulshma.jellyplay.core.data.worker.PlaybackSyncReconnectListener
 import com.raulshma.jellyplay.core.data.worker.PlaybackSyncScheduler
 import com.raulshma.jellyplay.core.data.worker.SettingsSyncBackgroundTrigger
 import com.raulshma.jellyplay.core.data.worker.UserDataSyncScheduler
+import com.raulshma.jellyplay.core.datastore.ArrSecureCredentialsStore
+import com.raulshma.jellyplay.core.datastore.SeerrSecureCredentialsStore
+import com.raulshma.jellyplay.core.datastore.SubtitleProviderSecureCredentialsStore
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
@@ -209,6 +212,15 @@ class AppStartupPrewarms(
     private val updateCoordinator: Lazy<AppUpdateCoordinator>,
     private val whatsNewCoordinator: Lazy<WhatsNewCoordinator>,
     private val syncPlayOpenCoordinator: Lazy<SyncPlayOpenCoordinator>,
+    // Off-main construction warmups for the three integration credential stores
+    // (Seerr, *arr, SubtitleProvider). Each wraps AndroidSecureKeyValueStorage
+    // -> SecureStorageHealMachine, which opens EncryptedSharedPreferences
+    // (Keystore + Tink) synchronously in its constructor; warming them here
+    // keeps that Keystore/Tink initialization off the Main thread during first
+    // Home composition (where HomeViewModel eagerly resolves Seerr and *arr).
+    private val seerrSecureCredentialsStore: Lazy<SeerrSecureCredentialsStore>,
+    private val arrSecureCredentialsStore: Lazy<ArrSecureCredentialsStore>,
+    private val subtitleProviderSecureCredentialsStore: Lazy<SubtitleProviderSecureCredentialsStore>,
 ) {
 
     /**
@@ -327,6 +339,9 @@ class AppStartupPrewarms(
             updateCoordinator.value
             whatsNewCoordinator.value
             syncPlayOpenCoordinator.value
+            seerrSecureCredentialsStore.value
+            arrSecureCredentialsStore.value
+            subtitleProviderSecureCredentialsStore.value
         }
     }
 

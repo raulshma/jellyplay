@@ -17,12 +17,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.image.MediaImage
-import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
+import com.raulshma.jellyplay.core.ui.image.wideCardDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
-import kotlin.math.roundToInt
 
 /**
  * Wide (16:9 landscape) media card for Home continue-watching / next-up rows.
@@ -61,6 +61,7 @@ fun WideMediaCard(
     trickplayPeek: TrickplayPeekTile? = null,
 ) {
     val isTv = LocalTvMode.current
+    val adaptiveInfo = LocalAdaptiveInfo.current
     val dominantColor = rememberDominantColor(backdropUrl.ifBlank { imageUrl }, itemId = item.id)
     // Memoized on the item's identity and its playback position/runtime ticks
     // (was recomputed on every recomposition of the card).
@@ -118,14 +119,11 @@ fun WideMediaCard(
                 modifier = imageModifier,
                 contentScale = ContentScale.Crop,
                 crossfade = false,
-                // Aspect-correct decode bounds (rowCardDecodeSize, ~2× density
-                // of the card's width): without it the 16:9 frame silently fell
-                // to MediaImage's 384² square default and under-decoded the
-                // width on ≥2× density phones.
-                size = rowCardDecodeSize(
-                    width = (cardWidth.value * 2).roundToInt(),
-                    aspectRatio = 16f / 9f,
-                ),
+                // Aspect-correct decode bounds shared with DetailBackdrop's
+                // placeholderMemoryCacheKey handoff (wideCardDecodeSize, ~2×
+                // density of the tier's base wide-card width): without a
+                // shared key the detail backdrop drops to blurHash on tap.
+                size = wideCardDecodeSize(adaptiveInfo, isTv),
             )
         },
         title = title,

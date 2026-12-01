@@ -72,6 +72,7 @@ import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.PhotoFolderPoster
+import com.raulshma.jellyplay.core.ui.image.mediaImageUrl
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.ui.preview.rememberMediaPeek
 import com.raulshma.jellyplay.core.ui.preview.rememberReleaseDismiss
@@ -95,8 +96,17 @@ fun rememberDominantColor(
     // aggressive posture opts out of. At all-AUTO this is byte-identical to
     // the old performanceMode read.
     val suppressAnimations = LocalPerformanceConfig.current.suppressAnimations
+    val qualityCap = LocalImageQualityCap.current
     val isScrollIdle = LocalScrollIdle.current
-    val cacheKey = itemId ?: imageUrl
+    // Apply the same quality cap MediaImage attaches to display URLs so the
+    // palette request reuses Coil's URL-keyed disk cache entry instead of
+    // triggering a second full-quality download under reduced presets.
+    // PlatformDominantColor keeps its separate `#palette-dominant` memory key
+    // on top of this URL so the 64 px decode never evicts a display bitmap.
+    val effectiveUrl = remember(imageUrl, qualityCap) {
+        imageUrl?.takeIf { it.isNotBlank() }?.let { mediaImageUrl(it, qualityCap) }
+    }
+    val cacheKey = itemId ?: effectiveUrl
     var color by remember(cacheKey) { mutableStateOf(cacheKey?.let { dominantColorCache.get(it) } ?: fallback) }
 
     // Skip swatch extraction entirely under the aggressive posture: every
@@ -109,8 +119,8 @@ fun rememberDominantColor(
     // the visible-card decodes. Reading LocalScrollIdle as a LaunchedEffect key
     // re-triggers the effect when scroll stops, so colors populate ~150ms after
     // the user stops flinging.
-    LaunchedEffect(imageUrl, suppressAnimations, isScrollIdle()) {
-        if (suppressAnimations || imageUrl.isNullOrBlank()) return@LaunchedEffect
+    LaunchedEffect(effectiveUrl, suppressAnimations, isScrollIdle()) {
+        if (suppressAnimations || effectiveUrl == null) return@LaunchedEffect
         if (!isScrollIdle()) return@LaunchedEffect
         if (cacheKey != null) {
             dominantColorCache.get(cacheKey)?.let {
@@ -120,7 +130,7 @@ fun rememberDominantColor(
         }
         withContext(Dispatchers.Default) {
             try {
-                extractDominantColor(context, imageUrl)?.let { c ->
+                extractDominantColor(context, effectiveUrl)?.let { c ->
                     if (cacheKey != null) {
                         dominantColorCache.put(cacheKey, c)
                     }

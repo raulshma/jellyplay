@@ -521,4 +521,77 @@ class JellyPlaySyncViewModelTest {
         assertEquals(0, resetCalls.size)
         assertFalse(viewModel.uiState.value.safetySnapshotMissed)
     }
+
+    @Test
+    fun refresh_fansOutAllFivePluginReadsConcurrently() = runTest {
+        gateOpen()
+        // Five-party barrier: sequential execution deadlocks here because the
+        // first endpoint would block waiting for the other four to arrive.
+        val barrier = java.util.concurrent.CountDownLatch(5)
+        fun awaitAllFive() {
+            barrier.countDown()
+            assertTrue(
+                barrier.await(3, java.util.concurrent.TimeUnit.SECONDS),
+                "all 5 plugin reads must overlap concurrently",
+            )
+        }
+
+        coEvery { pluginApi.getSyncStatus() } coAnswers {
+            awaitAllFive()
+            Result.success(
+                JellyPlaySyncStatus(
+                    namespaces = listOf(JellyPlaySyncNamespaceUsage("prefs", keys = 3, bytes = 128)),
+                ),
+            )
+        }
+        coEvery { pluginApi.getSyncHistory(any(), any()) } coAnswers {
+            awaitAllFive()
+            Result.success(JellyPlaySyncHistory(entries = listOf(JellyPlaySyncHistoryEntry(seq = 7, op = "push"))))
+        }
+        coEvery { deviceRegistry.getDevices() } coAnswers {
+            awaitAllFive()
+            Result.success(listOf(JellyPlayDevice(deviceId = "dev-1", name = "Desk", platform = "desktop")))
+        }
+        coEvery { pluginApi.adminSyncOverview() } coAnswers {
+            awaitAllFive()
+            Result.success(
+                com.raulshma.jellyplay.core.network.api.JellyPlayAdminSyncOverview(
+                    users = listOf(
+                        com.raulshma.jellyplay.core.network.api.JellyPlaySyncAdminUser(
+                            userId = "u1",
+                            username = "alice",
+                            totalKeys = 3,
+                            totalBytes = 128,
+                            deviceCount = 1,
+                        ),
+                    ),
+                ),
+            )
+        }
+        coEvery { pluginApi.getSnapshots() } coAnswers {
+            awaitAllFive()
+            Result.success(
+                listOf(
+                    com.raulshma.jellyplay.core.network.api.JellyPlaySnapshot(
+                        id = 11L,
+                        createdAt = 1_700_000_000_000,
+                        origin = "manual",
+                        keys = 3,
+                        bytes = 128,
+                    ),
+                ),
+            )
+        }
+
+        val viewModel = viewModel()
+        viewModel.refresh()
+        awaitUntil { viewModel.uiState.value.loadPhase is SyncLoadPhase.Loaded }
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(7L), state.history.map { it.seq })
+        assertEquals(listOf("dev-1"), state.devices.map { it.deviceId })
+        assertEquals(1, state.adminUsers.dataOrNull?.size)
+        assertEquals(1, state.snapshots.dataOrNull?.size)
+        assertTrue(state.status is SyncCapabilityState.Available)
+    }
 }

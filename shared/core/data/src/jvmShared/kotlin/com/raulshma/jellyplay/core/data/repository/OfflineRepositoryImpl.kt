@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.data.repository
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
@@ -11,8 +12,9 @@ import com.raulshma.jellyplay.core.model.TimeSource
 import com.raulshma.jellyplay.core.datastore.toEnumOrNull
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
 import com.raulshma.jellyplay.core.database.dao.DownloadDao
+import com.raulshma.jellyplay.core.database.dao.OfflineDownloadJoinRow
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
-import com.raulshma.jellyplay.core.database.dao.OfflineMediaWithPlayback
+import com.raulshma.jellyplay.core.database.dao.OfflineMediaListWithPlayback
 import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.SeriesSizeAggregate
 import com.raulshma.jellyplay.core.database.dao.SyncBaselineDao
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -57,6 +60,13 @@ const val MIN_OFFLINE_SEARCH_LENGTH: Int = 2
  * counters, all defaulting when there is no download.
  */
 private fun OfflineMediaItem.withDownload(download: DownloadEntity?): OfflineMediaItem = copy(
+    downloadPath = download?.downloadPath,
+    downloadStatus = download?.status.toEnumOrNull(),
+    downloadedBytes = download?.downloadedBytes ?: 0L,
+    totalSizeBytes = download?.totalSizeBytes ?: 0L,
+)
+
+private fun OfflineMediaItem.withDownload(download: OfflineDownloadJoinRow?): OfflineMediaItem = copy(
     downloadPath = download?.downloadPath,
     downloadStatus = download?.status.toEnumOrNull(),
     downloadedBytes = download?.downloadedBytes ?: 0L,
@@ -87,6 +97,12 @@ class OfflineRepositoryImpl constructor(
      * process-lifetime singles are long constructed.
      */
     private val policyStore: Lazy<SeriesDownloadPolicyStore>,
+    /**
+     * Dispatcher running downstream mapping, download joins, and
+     * `distinctUntilChanged` transforms on reactive offline flows off the UI
+     * collector thread.
+     */
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : OfflineRepository, SeriesArtReads {
 
     /**
@@ -135,21 +151,25 @@ class OfflineRepositoryImpl constructor(
                 }.distinctUntilChanged()
             }
         }.distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override fun getChildren(parentId: String): Flow<List<OfflineMediaItem>> =
         offlineMediaDao.getChildrenByParent(parentId).flatMapLatest { rows ->
             rowsWithDownloadsAndArtwork(rows)
         }.distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override fun getOfflineLibrary(): Flow<List<OfflineMediaItem>> =
         offlineMediaDao.getTopLevelItems().flatMapLatest { rows ->
             buildOfflineLibrary(rows)
         }.distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override fun getOfflineLibraryInFolder(folderId: String): Flow<List<OfflineMediaItem>> =
         offlineMediaDao.getTopLevelItemsInLibrary(folderId).flatMapLatest { rows ->
             buildOfflineLibrary(rows)
         }.distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override fun getOfflineEpisodes(): Flow<List<OfflineMediaItem>> =
         offlineMediaDao.getDownloadedEpisodes().flatMapLatest { rows ->
@@ -163,6 +183,7 @@ class OfflineRepositoryImpl constructor(
             // detail hero keeps the substitution — see resolveEpisodeArtwork.
             rowsWithDownloadsAndArtwork(rows, episodeSeriesArtworkFallback = false)
         }.distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     /**
      * Assembles the browsable offline library (download rows joined, series
@@ -170,7 +191,7 @@ class OfflineRepositoryImpl constructor(
      * top-level metadata rows. Shared by the whole-library and per-library-folder
      * variants — only the row source differs.
      */
-    private fun buildOfflineLibrary(rows: List<OfflineMediaWithPlayback>): Flow<List<OfflineMediaItem>> {
+    private fun buildOfflineLibrary(rows: List<OfflineMediaListWithPlayback>): Flow<List<OfflineMediaItem>> {
         if (rows.isEmpty()) {
             return kotlinx.coroutines.flow.flowOf(emptyList())
         }
@@ -181,22 +202,22 @@ class OfflineRepositoryImpl constructor(
         // join. Querying each partition only by the ids it can match
         // avoids a wasted left-join against every series id.
         val seriesIds = rows.asSequence()
-            .filter { it.media.mediaType == MediaType.SERIES.name }
-            .map { it.media.id }
+            .filter { it.mediaType == MediaType.SERIES.name }
+            .map { it.id }
             .toList()
         val directIds = rows.asSequence()
-            .filter { it.media.mediaType != MediaType.SERIES.name }
-            .map { it.media.id }
+            .filter { it.mediaType != MediaType.SERIES.name }
+            .map { it.id }
             .toList()
         // Map metadata rows to models once per metadata emission: the
         // mapping depends solely on offline_media/playback_state
         // columns, so re-running it inside the combine below would only
-        // repeat the JSON/CSV decodes on every downloads re-emission
+        // repeat the CSV splits on every downloads re-emission
         // (2 s progress ticks during transfers). The combine instead
         // projects just the download-derived fields onto these items
         // via cheap data-class copies.
         val baseItems = rows.map { it.toOfflineMediaItem() }
-        val directDownloadsFlow: Flow<Map<String, DownloadEntity>> =
+        val directDownloadsFlow: Flow<Map<String, OfflineDownloadJoinRow>> =
             downloadsByItemIdsFlow(directIds)
         val seriesAggregatesFlow: Flow<Map<String, SeriesSizeAggregate>> =
             if (seriesIds.isEmpty()) {
@@ -249,7 +270,7 @@ class OfflineRepositoryImpl constructor(
      * episodes flow passes false — see [getOfflineEpisodes].
      */
     private fun rowsWithDownloadsAndArtwork(
-        rows: List<OfflineMediaWithPlayback>,
+        rows: List<OfflineMediaListWithPlayback>,
         episodeSeriesArtworkFallback: Boolean = true,
     ): Flow<List<OfflineMediaItem>> {
         val baseItems = rows.map { it.toOfflineMediaItem() }
@@ -262,12 +283,12 @@ class OfflineRepositoryImpl constructor(
             }
     }
 
-    private fun downloadsByItemIdsFlow(ids: List<String>): Flow<Map<String, DownloadEntity>> =
+    private fun downloadsByItemIdsFlow(ids: List<String>): Flow<Map<String, OfflineDownloadJoinRow>> =
         if (ids.isEmpty()) {
             flowOf(emptyMap())
         } else {
             combine(ids.chunked(SQLITE_HOST_VARIABLE_CHUNK_SIZE).map { chunk ->
-                downloadDao.getDownloadsByMediaItemIdsFlow(chunk)
+                downloadDao.getDownloadJoinRowsByMediaItemIdsFlow(chunk)
                     .map { list -> list.associateBy { it.mediaItemId } }
             }) { maps -> maps.reduce { acc, map -> acc + map } }
         }
@@ -292,9 +313,9 @@ class OfflineRepositoryImpl constructor(
             }) { maps -> maps.reduce { acc, map -> acc + map } }
         }
 
-    private suspend fun downloadsByItemIds(ids: List<String>): Map<String, DownloadEntity> =
+    private suspend fun downloadsByItemIds(ids: List<String>): Map<String, OfflineDownloadJoinRow> =
         ids.chunked(SQLITE_HOST_VARIABLE_CHUNK_SIZE)
-            .flatMap { downloadDao.getDownloadsByMediaItemIds(it) }
+            .flatMap { downloadDao.getDownloadJoinRowsByMediaItemIds(it) }
             .associateBy { it.mediaItemId }
 
     override fun getSeasonsForSeries(seriesId: String): Flow<List<OfflineMediaItem>> =
@@ -315,6 +336,7 @@ class OfflineRepositoryImpl constructor(
                 }
             }.flatMapLatest { items -> flow { emit(artworkResolver.resolveArtworkList(items)) } }
         }.distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     /**
      * Unwatched downloaded-episode count per SEASON row — empty map when the
@@ -333,13 +355,14 @@ class OfflineRepositoryImpl constructor(
         offlineMediaDao.getEpisodesForSeason(seasonId).flatMapLatest { rows ->
             rowsWithDownloadsAndArtwork(rows)
         }.distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override suspend fun getEpisodesForSeries(seriesId: String): List<OfflineMediaItem> {
         val rows = offlineMediaDao.getEpisodesForSeries(seriesId)
         if (rows.isEmpty()) return emptyList()
-        val downloadMap = downloadsByItemIds(rows.map { it.media.id })
+        val downloadMap = downloadsByItemIds(rows.map { it.id })
         return artworkResolver.resolveArtworkList(rows.map { row ->
-            row.toOfflineMediaItem().withDownload(downloadMap[row.media.id])
+            row.toOfflineMediaItem().withDownload(downloadMap[row.id])
         })
     }
 
@@ -520,7 +543,7 @@ class OfflineRepositoryImpl constructor(
         val seen = HashSet<String>()
         val matches = ArrayList<OfflineMediaItem>()
 
-        suspend fun addAll(rows: List<OfflineMediaWithPlayback>) {
+        suspend fun addAll(rows: List<OfflineMediaListWithPlayback>) {
             for (row in rows) {
                 val item = row.toOfflineMediaItem()
                 if (seen.add(item.id)) {
@@ -605,7 +628,7 @@ internal class JsonBlobCodec<T : Any>(
     private val serializer: KSerializer<T>,
     private val fallback: T,
 ) {
-    private val cache = LruCache<String, T>(256)
+    private val cache = LruCache<String, T>(512)
     /** Encodes [value] into the persisted JSON column form. */
     fun encode(value: T): String = offlineJson.encodeToString(serializer, value)
 

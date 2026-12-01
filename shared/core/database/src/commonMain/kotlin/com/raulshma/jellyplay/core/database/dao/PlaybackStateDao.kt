@@ -120,6 +120,9 @@ interface PlaybackStateDao {
     @Query("DELETE FROM playback_state WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    @Query("DELETE FROM playback_state WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
     /** Cascade helper for series deletes (the `seriesId` link lives on offline_media). */
     @Query(
         """

@@ -3,11 +3,10 @@ package com.raulshma.jellyplay.core.data.repository
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
 import com.raulshma.jellyplay.core.database.dao.DownloadDao
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
-import com.raulshma.jellyplay.core.database.dao.OfflineMediaWithPlayback
+import com.raulshma.jellyplay.core.database.dao.OfflineMediaListWithPlayback
 import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.SyncBaselineDao
 import com.raulshma.jellyplay.core.database.dao.UnplayedCountRow
-import com.raulshma.jellyplay.core.database.entity.OfflineMediaEntity
 import com.raulshma.jellyplay.core.model.TimeSource
 import com.raulshma.jellyplay.core.model.OFFLINE_WATCHED_THRESHOLD
 import com.raulshma.jellyplay.core.model.MediaType
@@ -56,13 +55,10 @@ class OfflineRepositoryImplUnplayedCountsTest {
         )
     }
 
-    private fun seriesRow(id: String) = OfflineMediaWithPlayback(
-        media = OfflineMediaEntity(id = id, name = id, mediaType = MediaType.SERIES.name),
-        playbackPositionTicks = null,
-        playedPercentage = null,
-        isPlayed = null,
-        isFavorite = null,
-        lastPlayedDate = null,
+    private fun seriesRow(id: String) = OfflineMediaListWithPlayback(
+        id = id,
+        name = id,
+        mediaType = MediaType.SERIES.name,
     )
 
     @Test

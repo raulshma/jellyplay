@@ -238,13 +238,13 @@ class AuthApiClientImpl(
 
     override suspend fun isQuickConnectEnabled(): Result<Boolean> = engine.apiResultWithRetry {
         val server = engine.currentServer.value ?: throw IllegalStateException("Not connected to server")
-        val client = engine.api ?: engine.jellyfin.createApi(server.address)
+        val client = engine.api ?: engine.createApiClient(server.address, accessToken = null)
         client.quickConnectApi.getQuickConnectEnabled().content
     }
 
     override suspend fun initiateQuickConnect(): Result<QuickConnectInfo> = engine.apiResultWithRetry {
         val server = engine.currentServer.value ?: throw IllegalStateException("Not connected to server")
-        val client = engine.api ?: engine.jellyfin.createApi(server.address)
+        val client = engine.api ?: engine.createApiClient(server.address, accessToken = null)
         val result = client.quickConnectApi.initiateQuickConnect().content
         QuickConnectInfo(
             secret = result.secret,
@@ -254,7 +254,7 @@ class AuthApiClientImpl(
 
     override suspend fun getQuickConnectState(secret: String): Result<QuickConnectState> = engine.apiResultWithRetry {
         val server = engine.currentServer.value ?: throw IllegalStateException("Not connected to server")
-        val client = engine.api ?: engine.jellyfin.createApi(server.address)
+        val client = engine.api ?: engine.createApiClient(server.address, accessToken = null)
         val result = client.quickConnectApi.getQuickConnectState(secret = secret).content
         QuickConnectState(
             authenticated = result.authenticated,

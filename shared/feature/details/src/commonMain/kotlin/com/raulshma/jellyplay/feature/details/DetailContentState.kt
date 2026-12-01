@@ -186,6 +186,12 @@ internal data class ArtworkCallbacks(
      * Item-backed ids go through [urls]; only bare ids land here.
      */
     val getBackdropUrl: (itemId: String) -> String = { _ -> "" },
+    /**
+     * Wide-card backdrop width (`maxWidth = 960`) twin of [getBackdropUrl] for
+     * bare/parent-series ids, matching Home wide rows so Coil's
+     * `placeholderMemoryCacheKey` hits across the list→detail transition.
+     */
+    val getWideCardBackdropUrl: (itemId: String) -> String = { _ -> "" },
 )
 
 /**

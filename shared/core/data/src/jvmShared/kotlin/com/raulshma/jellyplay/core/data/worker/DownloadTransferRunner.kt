@@ -11,6 +11,9 @@ import com.raulshma.jellyplay.core.database.entity.DownloadEntity
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.wallNowMillis
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
@@ -70,6 +73,13 @@ class DownloadTransferRunner(
     private val updateForeground: suspend (name: String, progress: Int, downloaded: Long, total: Long, speed: Long, notificationId: Int) -> Unit,
     /** Cancels the progress notification on completion; best-effort, swallowed by the caller. */
     private val dismissForeground: suspend (notificationId: Int) -> Unit,
+    /**
+     * Dispatcher owning the blocking file and stream I/O in [transfer] /
+     * [performDownload]. Defaults to [Dispatchers.IO] so callers running on
+     * WorkManager's `Dispatchers.Default` (or desktop's default pool) never
+     * pin compute threads on blocking `input.read` / `FileOutputStream` calls.
+     */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
     /**
@@ -102,7 +112,7 @@ class DownloadTransferRunner(
         notificationId: Int,
         accessToken: String?,
         probedTotalSize: Long,
-    ): TransferOutcome {
+    ): TransferOutcome = withContext(ioDispatcher) {
         val response = try {
             client.execute(
                 TransferRequest(
@@ -115,7 +125,7 @@ class DownloadTransferRunner(
             // Pre-body transport failure (request build / connect). No bytes
             // written this run, so madeProgress = false; existingBytes is what
             // the row held at start. Single-connection strategy.
-            return routeThrowable(e, entity.id, madeProgress = false, preservedBytes = existingBytes, downloadPath = entity.downloadPath)
+            return@withContext routeThrowable(e, entity.id, madeProgress = false, preservedBytes = existingBytes, downloadPath = entity.downloadPath)
         }
 
         // 416 "stale range": the server can't honour our resume offset. Recover
@@ -125,7 +135,7 @@ class DownloadTransferRunner(
         if (response.code == 416) {
             response.close()
             dao.updateProgress(entity.id, 0L, DownloadStatus.PENDING.name)
-            return recoverFromStaleRange(
+            return@withContext recoverFromStaleRange(
                 entity = entity,
                 notificationId = notificationId,
                 accessToken = accessToken,
@@ -146,10 +156,10 @@ class DownloadTransferRunner(
             // AND deletes the partial in one place, so the row can never say
             // "N bytes present" while the file is gone (which would make the
             // next retry append a Range tail to a fresh file).
-            return outcome.applyAndRoute(dao, entity.id, File(entity.downloadPath), existingBytes)
+            return@withContext outcome.applyAndRoute(dao, entity.id, File(entity.downloadPath), existingBytes)
         }
 
-        return performDownload(
+        performDownload(
             entity = entity,
             response = response,
             existingBytes = existingBytes,
@@ -332,8 +342,6 @@ class DownloadTransferRunner(
 
         response.close()
 
-        dao.updateProgressWithSpeed(downloadId, downloadedBytes, DownloadStatus.DOWNLOADING.name, 0L)
-
         // Integrity checks. When an authoritative size is known — from the GET
         // Content-Length/Range (ORIGINAL) or the HEAD probe (transcoded/chunked
         // bodies with no Content-Length) — verify the final byte count matches
@@ -349,8 +357,9 @@ class DownloadTransferRunner(
             return sizeMismatch(downloadId, entity.downloadPath, downloadedBytes)
         }
 
+        // One-statement completion write: marks COMPLETED, zeroes speed, resets
+        // retryCount, and clears errorMessage atomically.
         dao.markCompleted(downloadId, downloadedBytes, wallNowMillis())
-        dao.resetRetryCount(downloadId)
         dismissForeground(notificationId)
         return TransferOutcome.Success
     }

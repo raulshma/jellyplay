@@ -120,12 +120,13 @@ interface DownloadDao {
     /**
      * One-statement completion write: final bytes + `COMPLETED` + the
      * completion timestamp the keep-days retention sweep ages on, with the
-     * speed column zeroed (the same end state the transfer strategies' former
-     * `updateProgressWithSpeed(id, bytes, COMPLETED, 0L)` produced, plus the
-     * timestamp). Both completion points (single-connection transfer runner
-     * and multi-connection strategy) write through this.
+     * speed column zeroed, `retryCount` reset to 0, and `errorMessage` cleared
+     * (folding the former `updateErrorMessage(null)` + `markCompleted` +
+     * `resetRetryCount` writes into one commit and one Room invalidation). Both
+     * completion points (single-connection transfer runner and multi-connection
+     * strategy) write through this.
      */
-    @Query("UPDATE downloads SET downloadedBytes = :bytes, status = 'COMPLETED', speedBytesPerSec = 0, completedAt = :completedAt WHERE id = :id")
+    @Query("UPDATE downloads SET downloadedBytes = :bytes, status = 'COMPLETED', speedBytesPerSec = 0, completedAt = :completedAt, retryCount = 0, errorMessage = NULL WHERE id = :id")
     suspend fun markCompleted(id: String, bytes: Long, completedAt: Long)
 
     @Query("UPDATE downloads SET downloadedBytes = :bytes, status = :status WHERE id = :id")
@@ -278,11 +279,33 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE mediaItemId IN (:mediaItemIds)")
     suspend fun getDownloadsByMediaItemIds(mediaItemIds: List<String>): List<DownloadEntity>
 
+    /**
+     * Narrow 5-column projection for the offline library/episodes download-row
+     * join (`OfflineRepositoryImpl.withDownload`). Reads only the columns the
+     * join consumes (`mediaItemId`, `downloadPath`, `status`, `downloadedBytes`,
+     * `totalSizeBytes`) instead of full 23-column [DownloadEntity] rows on
+     * every Room emission.
+     */
+    @Query("SELECT mediaItemId, downloadPath, status, downloadedBytes, totalSizeBytes FROM downloads WHERE mediaItemId IN (:mediaItemIds)")
+    fun getDownloadJoinRowsByMediaItemIdsFlow(mediaItemIds: List<String>): Flow<List<OfflineDownloadJoinRow>>
+
+    /** One-shot variant of [getDownloadJoinRowsByMediaItemIdsFlow] for suspend callers. */
+    @Query("SELECT mediaItemId, downloadPath, status, downloadedBytes, totalSizeBytes FROM downloads WHERE mediaItemId IN (:mediaItemIds)")
+    suspend fun getDownloadJoinRowsByMediaItemIds(mediaItemIds: List<String>): List<OfflineDownloadJoinRow>
+
     @Query("UPDATE downloads SET status = 'PENDING' WHERE status IN ('DOWNLOADING', 'QUEUED')")
     suspend fun resetStuckDownloading()
 
     @Query("SELECT * FROM downloads WHERE status = 'FAILED' LIMIT 100")
     suspend fun getFailedDownloads(): List<DownloadEntity>
+
+    /** Highest priority across all rows (0 when the table is empty) for queue move-to-front. */
+    @Query("SELECT COALESCE(MAX(priority), 0) FROM downloads")
+    suspend fun getMaxPriority(): Int
+
+    /** Lowest priority across all rows (0 when the table is empty) for queue move-to-back. */
+    @Query("SELECT COALESCE(MIN(priority), 0) FROM downloads")
+    suspend fun getMinPriority(): Int
 
     @Query("UPDATE downloads SET priority = :priority WHERE id = :id")
     suspend fun updatePriority(id: String, priority: Int)
@@ -499,4 +522,17 @@ data class DownloadProgressRow(
     val downloadedBytes: Long,
     val speedBytesPerSec: Long,
     val totalSizeBytes: Long = 0,
+)
+
+/**
+ * Narrow 5-column download projection used by `OfflineRepositoryImpl` to join
+ * download path, status, and byte counters onto offline browse/episode rows
+ * without materializing full 23-column [DownloadEntity] rows.
+ */
+data class OfflineDownloadJoinRow(
+    val mediaItemId: String,
+    val downloadPath: String,
+    val status: String,
+    val downloadedBytes: Long,
+    val totalSizeBytes: Long,
 )

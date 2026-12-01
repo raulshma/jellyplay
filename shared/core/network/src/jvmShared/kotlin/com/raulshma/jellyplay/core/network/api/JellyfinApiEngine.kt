@@ -27,6 +27,7 @@ import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.model.api.ClientCapabilitiesDto
 import org.jellyfin.sdk.model.api.GeneralCommandType
 import org.jellyfin.sdk.model.api.MediaType as SdkMediaType
+import kotlin.time.Duration
 
 class JellyfinApiEngine(
     // LazyProvider ctor params (the local seam in LazyProvider.kt — this used
@@ -213,15 +214,20 @@ class JellyfinApiEngine(
      * adoptUser, rebuildApiFor, and the auth client's round-trip legs all
      * build clients through here). Arguments are passed EXPLICITLY —
      * clientInfo/deviceInfo resolved from the Jellyfin instance's options
-     * and a fresh default [HttpClientOptions] — instead of riding the SDK's
+     * and an explicit [HttpClientOptions] — instead of riding the SDK's
      * default-args overload: the `$default` static evaluates
      * `options.clientInfo`/`options.deviceInfo` BEFORE dispatching to the
      * (stubbed) instance method, which NPEs whenever `options` is null —
      * the asynchronous-rebuild trap the test suites mock the address router
-     * flat to avoid. For a real instance this resolves to EXACTLY the
-     * arguments the SDK defaults would have used (the static reads
-     * `options.clientInfo`/`options.deviceInfo` and constructs a fresh
-     * `HttpClientOptions()`), so production behavior is unchanged.
+     * flat to avoid.
+     *
+     * `requestTimeout = Duration.ZERO` disables the SDK's hardcoded 30 s
+     * OkHttp `callTimeout` (`OkHttpFactory.createClient` maps
+     * `requestTimeout` to `OkHttpClient.Builder.callTimeout`). Connect,
+     * read, and write timeouts are enforced dynamically per request by the
+     * preset-aware interceptor on the shared base `OkHttpClient`
+     * (`NetworkKoinModules`), so `RELAXED` / `VERY_RELAXED` presets up to
+     * 60 s take effect without rebuilding `_api`.
      */
     internal fun createApiClient(baseUrl: String, accessToken: String?): ApiClient =
         jellyfin.createApi(
@@ -229,7 +235,7 @@ class JellyfinApiEngine(
             accessToken = accessToken,
             clientInfo = jellyfin.options.clientInfo,
             deviceInfo = jellyfin.options.deviceInfo,
-            httpClientOptions = HttpClientOptions(),
+            httpClientOptions = HttpClientOptions(requestTimeout = Duration.ZERO),
         )
 
     /**

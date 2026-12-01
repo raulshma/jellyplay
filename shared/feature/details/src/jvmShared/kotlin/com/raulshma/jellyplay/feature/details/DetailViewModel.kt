@@ -1118,6 +1118,10 @@ class DetailViewModel internal constructor(
     fun getBackdropUrl(itemId: String): String =
         imageUrlProvider.getBackdropUrl(itemId)
 
+    /** Wide-card backdrop width matching Home's resume/next-up rows for Coil placeholder handoff. */
+    fun getWideCardBackdropUrl(itemId: String): String =
+        imageUrlProvider.getBackdropUrl(itemId, maxWidth = ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH)
+
     /**
      * The item/tag-aware artwork resolver (the [ArtworkUrls] seam): one
      * MediaItem/PersonInfo in, the URL for the slot it renders with the right

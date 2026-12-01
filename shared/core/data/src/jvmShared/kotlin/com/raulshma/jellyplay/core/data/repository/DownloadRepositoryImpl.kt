@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.core.data.download.TrackDownloadStatusWindow
 import com.raulshma.jellyplay.core.data.log.Log
 import com.raulshma.jellyplay.core.data.util.DownloadDelegate
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
+import com.raulshma.jellyplay.core.data.util.SQLITE_HOST_VARIABLE_CHUNK_SIZE
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.datastore.toEnumOrNull
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
@@ -37,12 +38,14 @@ import com.raulshma.jellyplay.core.model.OfflineSubtitleManifest
 import com.raulshma.jellyplay.core.model.TimeSource
 import com.raulshma.jellyplay.core.model.TrickplayInfo
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
@@ -113,6 +116,11 @@ class DownloadRepositoryImpl(
      * The per-item download recipe (prepare + execute + artifact bundle).
      */
     private val downloadDelegate: DownloadDelegate,
+    /**
+     * Dispatcher running downstream mapping / `distinctUntilChanged` transforms
+     * on reactive download flows off the UI collector thread.
+     */
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : DownloadRepository,
     // The promoted feature-facing read seams (DownloadQueue,
     // TrackDownloadStatusWindow, ActiveDownloadCount, SeriesEpisodeDownloads)
@@ -172,6 +180,7 @@ class DownloadRepositoryImpl(
         downloadDao.getAllDownloads().map { entities ->
             entities.map { it.toDownloadItem() }
         }.distinctUntilChanged { old, new -> old.rendersSameAs(new) }
+            .flowOn(computeDispatcher)
 
     override fun getActiveDownloadProgress(): Flow<Map<String, DownloadProgress>> =
         downloadDao.getActiveDownloadProgress()
@@ -180,6 +189,7 @@ class DownloadRepositoryImpl(
             // move an active row's bytes/speed (e.g. a COMPLETED flip on some
             // other row) collapse to nothing downstream.
             .distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override suspend fun getAllDownloadsSnapshot(): List<DownloadItem> =
         downloadDao.getAllDownloadsSnapshot().map { it.toDownloadItem() }
@@ -194,6 +204,7 @@ class DownloadRepositoryImpl(
         downloadDao.getDownloadsByMediaItemIdsFlow(mediaItemIds).map { entities ->
             entities.map { it.toDownloadItem() }
         }.distinctUntilChanged { old, new -> old.rendersSameAs(new) }
+            .flowOn(computeDispatcher)
 
     override fun getActiveDownloadCount(): Flow<Int> =
         downloadDao.getActiveDownloadCount()
@@ -209,7 +220,10 @@ class DownloadRepositoryImpl(
     override val isSupported: Boolean = true
 
     override fun observeCompletedDownloadedIds(): Flow<Set<String>> =
-        downloadDao.getCompletedDownloadedItemIds().map(List<String>::toSet).distinctUntilChanged()
+        downloadDao.getCompletedDownloadedItemIds()
+            .map(List<String>::toSet)
+            .distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override suspend fun getDownloadByMediaItemId(mediaItemId: String): DownloadItem? =
         downloadDao.getDownloadByMediaItemId(mediaItemId)?.toDownloadItem()
@@ -619,12 +633,12 @@ class DownloadRepositoryImpl(
     // so the write is the notify (no count re-issue — see the mutation-sites
     // note above resumeInterruptedDownloads).
     override suspend fun moveToFront(id: String): Result<Unit> = runCatchingRethrowingCancellation {
-        val front = downloadDao.getAllDownloadsSnapshot().maxOfOrNull { it.priority } ?: 0
+        val front = downloadDao.getMaxPriority()
         downloadDao.updatePriority(id, front + 1)
     }
 
     override suspend fun moveToBack(id: String): Result<Unit> = runCatchingRethrowingCancellation {
-        val back = downloadDao.getAllDownloadsSnapshot().minOfOrNull { it.priority } ?: 0
+        val back = downloadDao.getMinPriority()
         downloadDao.updatePriority(id, back - 1)
     }
 
@@ -677,11 +691,14 @@ class DownloadRepositoryImpl(
             deletionCore.delete(
                 downloads = deletable,
                 deleteMetadataRows = {
-                    deletable.forEach { entity ->
-                        offlineMediaDao.deleteById(entity.mediaItemId)
-                        playbackStateDao.deleteById(entity.mediaItemId)
-                        syncBaselineDao.deleteById(entity.mediaItemId)
-                    }
+                    deletable.map { it.mediaItemId }
+                        .distinct()
+                        .chunked(SQLITE_HOST_VARIABLE_CHUNK_SIZE)
+                        .forEach { ids ->
+                            offlineMediaDao.deleteByIds(ids)
+                            playbackStateDao.deleteByIds(ids)
+                            syncBaselineDao.deleteByIds(ids)
+                        }
                 },
             )
         } ?: return AutoDownloadSweepResult.EMPTY

@@ -230,10 +230,9 @@ object MultiConnectionDownloadStrategy {
                 return TransferOutcome.Retry
             }
 
-            dao.updateErrorMessage(downloadId, null)
+            // One-statement completion write: marks COMPLETED, zeroes speed,
+            // resets retryCount, and clears errorMessage atomically.
             dao.markCompleted(downloadId, finalBytes, wallNowMillis())
-            // A successful download clears the auto-retry budget.
-            dao.resetRetryCount(downloadId)
             notifications.dismissNotification(notificationId)
             // No summary refresh: the COMPLETED write above is what the
             // summary surface's count flow observes.

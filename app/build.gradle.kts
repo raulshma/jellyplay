@@ -121,6 +121,23 @@ android {
     // AGP 9 replacement for the legacy defaultConfig.resourceConfigurations.
     androidResources {
         localeFilters += listOf("en", "de", "es", "fr", "it", "pt", "ja", "ko", "zh")
+        // Keep AGP's default AAPT ignore patterns while dropping pdfbox-android's
+        // bundled fontbox assets (assets/com/tom_roush/fontbox/**, ~3.47 MB):
+        // Android uses pdfbox-android only for PDF outline parsing (never font
+        // rendering), while keeping assets/com/tom_roush/pdfbox/** intact.
+        ignoreAssetsPatterns += listOf(
+            "!.svn",
+            "!.git",
+            "!.ds_store",
+            "!*.scc",
+            ".*",
+            "<dir>_*",
+            "!CVS",
+            "!thumbs.db",
+            "!picasa.ini",
+            "!*~",
+            "!<dir>fontbox",
+        )
     }
 
     // Two orthogonal flavor dimensions:
@@ -307,6 +324,11 @@ android {
                 "lib/x86/libc++_shared.so",
                 "lib/x86_64/libc++_shared.so"
             )
+        }
+        resources {
+            // Drop unused BouncyCastle post-quantum (SIKE / Picnic) parameter
+            // tables (~8.16 MB) pulled in transitively by pdfbox-android -> bcprov.
+            excludes += "org/bouncycastle/pqc/**"
         }
     }
 }

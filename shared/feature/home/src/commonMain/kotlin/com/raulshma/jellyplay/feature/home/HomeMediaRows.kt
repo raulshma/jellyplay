@@ -95,6 +95,8 @@ import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.ui.components.rememberEpisodeCardImage
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_MIN_WIDTH
+import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_WIDTH_SCALE
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.composables.icons.tabler.Tabler
@@ -271,7 +273,7 @@ internal fun homeRowMetrics(widthScale: Float? = null): HomeRowMetrics {
     val baseWidth = adaptiveInfo.rowCardWidth(isTv) * LocalHomeRowChrome.current.cardScale
     return HomeRowMetrics(
         cardWidth = widthScale
-            ?.let { scale -> (baseWidth * scale).coerceAtLeast(260.dp) }
+            ?.let { scale -> (baseWidth * scale).coerceAtLeast(WIDE_CARD_MIN_WIDTH) }
             ?: baseWidth,
         contentPad = adaptiveInfo.contentPadding(isTv),
         spacing = adaptiveInfo.itemSpacing(isTv),
@@ -453,7 +455,7 @@ internal fun <T> ContinueWatchingRow(
 ) {
     // Continue-watching cards are wide (landscape thumbnails + progress/metadata), so they
     // scale ~1.6× the portrait poster-card width rather than using [rowCardWidth] directly.
-    val metrics = homeRowMetrics(widthScale = 1.6f)
+    val metrics = homeRowMetrics(widthScale = WIDE_CARD_WIDTH_SCALE)
     val cardWidth = metrics.cardWidth
     // The bottom scrim gradient is identical across every card in the same theme
     // state, so compute it once per row instead of allocating a Brush per card

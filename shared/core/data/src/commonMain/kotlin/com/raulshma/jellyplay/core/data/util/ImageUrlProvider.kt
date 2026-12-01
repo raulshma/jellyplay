@@ -50,6 +50,7 @@ interface ImageUrlProvider {
     companion object {
         const val DEFAULT_MAX_WIDTH = 400
         const val MUSIC_MAX_WIDTH = 300
+        const val WIDE_CARD_BACKDROP_WIDTH = 960
         const val DEFAULT_BACKDROP_WIDTH = 1920
     }
 }
