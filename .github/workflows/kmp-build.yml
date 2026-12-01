@@ -266,16 +266,40 @@ jobs:
           # Same fork-safe policy as shared-targets above.
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
+      - name: Derive androidHostTest lanes from shared modules
+        id: android-host-tests
+        # SINGLE SOURCE OF TRUTH for shared Robolectric/hostTest lanes: every
+        # included `:shared:…` module whose build.gradle.kts declares a
+        # `withHostTest {` block joins the android-app lane automatically. The
+        # earlier hand-maintained list let feature:admin, feature:player-live,
+        # and feature:settings run dark in CI; SharedModuleCiLaneGuardTest
+        # ratchets this derivation and verifies no module carries
+        # src/androidHostTest sources without withHostTest.
+        run: |
+          set -eu
+          modules=$(grep -oE 'include\("(:shared:[^"]+)"\)' settings.gradle.kts | sed -E 's/^include\("([^"]+)"\)$/\1/')
+          host_test_tasks=""
+          count=0
+          for m in $modules; do
+            dir=$(printf '%s' "$m" | sed -E 's/^://; s/:/\//g')
+            if grep -qE '^\s*withHostTest\s*\{' "$dir/build.gradle.kts"; then
+              host_test_tasks="$host_test_tasks $m:testAndroidHostTest"
+              count=$((count + 1))
+            fi
+          done
+          if [ "$count" -lt 8 ]; then
+            echo "::error::Derived only $count androidHostTest modules from settings.gradle.kts + build.gradle.kts — scan rotted or hostTest modules disappeared."
+            exit 1
+          fi
+          echo "Derived $count androidHostTest modules:$host_test_tasks"
+          echo "tasks=$host_test_tasks" >> "$GITHUB_OUTPUT"
+
       - name: App unit tests + compose-resources guard
         # Run in CI, not just as local gate runs (baseline:
         # 94 phone / 98 tv tests).
-        # :shared:core:{ui,data}:testAndroidHostTest are the cutover
-        # homes of every legacy core module's Robolectric suites — the legacy
-        # :core:ui/:core:data/:core:notification modules dissolved into the
-        # shared tree's androidHostTest lanes (worker suites incl. the
-        # OfflineWatchSyncContractTest regression pin; the drain-policy
-        # bodies run portable in the core:data jvmTest lane above; the former
-        # instrumented-only sheet/scrim pairs now execute under Robolectric).
+        # The shared hostTest lanes are DERIVED above from every included
+        # `:shared:…` module declaring `withHostTest {` (core:data, core:ui,
+        # and the feature Robolectric screen/surface suites).
         # Runner-sized heap/worker overrides (same medicine as the
         # shared-targets lane above): gradle.properties is tuned for an
         # 18-core dev box, and the stock 3g Kotlin daemon heap / 12 workers
@@ -283,19 +307,13 @@ jobs:
         # full shared feature graph for both phone+tv unit-test variants
         # (compileAndroidMain died with "GC overhead limit exceeded" in four
         # feature modules before these were added).
-        # :shared:feature:{player-video,syncplay,player-audio}:testAndroidHostTest
-        # are the feature-side hostTest lanes (Robolectric screen/surface
-        # suites) — they compiled in no CI lane before this was added.
-        # (HostTest lanes are NOT part of the derived shared-module scan
-        # above: which modules own an androidHostTest source set is not
-        # derivable from settings.gradle.kts.)
         # One invocation (was two): the compose-resources guard
         # (verifyPhoneStoreDebugComposeResources) dependsOn
         # assemblePhoneStoreDebug, so a single call overlaps its packaging
         # with the test compiles and saves a full configuration phase. The
         # full R8 fdroid RELEASE smoke build lives in the fdroid-smoke job
         # below (deferred off PRs).
-        run: ./gradlew :app:testPhoneStoreDebugUnitTest :app:testTvStoreDebugUnitTest :shared:core:data:testAndroidHostTest :shared:core:ui:testAndroidHostTest :shared:feature:player-video:testAndroidHostTest :shared:feature:syncplay:testAndroidHostTest :shared:feature:player-audio:testAndroidHostTest :app:verifyPhoneStoreDebugComposeResources --stacktrace --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" "-Pkotlin.daemon.jvmargs=-Xmx5g -XX:+UseParallelGC"
+        run: ./gradlew :app:testPhoneStoreDebugUnitTest :app:testTvStoreDebugUnitTest ${{ steps.android-host-tests.outputs.tasks }} :app:verifyPhoneStoreDebugComposeResources --stacktrace --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" "-Pkotlin.daemon.jvmargs=-Xmx5g -XX:+UseParallelGC"
 
       - name: AboutLibraries fdroid asset drift check
         # The fdroid lane ships a COMMITTED aboutlibraries.json
