@@ -8,6 +8,7 @@ import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
 import com.raulshma.jellyplay.core.network.auth.tokenAuthHeader
 import java.io.BufferedReader
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,7 @@ import okhttp3.Request
  */
 class JellyPlayPluginApiClientImpl(
     private val engine: JellyfinApiEngine,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : JellyPlayPluginApiClient {
 
     private val requester = JellyfinRawRequester(engine)
@@ -458,8 +460,10 @@ class JellyPlayPluginApiClientImpl(
     // plumbing
     // ------------------------------------------------------------------
 
-    private suspend inline fun <T> runCatchingIO(block: () -> T): Result<T> =
-        runCatchingRethrowingCancellation(block)
+    private suspend fun <T> runCatchingIO(block: suspend () -> T): Result<T> =
+        withContext(ioDispatcher) {
+            runCatchingRethrowingCancellation { block() }
+        }
 
     /**
      * The one GET → body-text shape every mandatory-plugin-payload endpoint
