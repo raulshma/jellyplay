@@ -561,10 +561,10 @@ fun HeroHeader(
             label = "ratingPulse"
         )
     } else {
-        breathScaleState = androidx.compose.runtime.mutableStateOf(1.0f)
-        playPulseScaleState = androidx.compose.runtime.mutableStateOf(1.0f)
-        playPulseAlphaState = androidx.compose.runtime.mutableStateOf(0.45f)
-        ratingPulseState = androidx.compose.runtime.mutableStateOf(0.9f)
+        breathScaleState = remember { androidx.compose.runtime.mutableFloatStateOf(1.0f) }
+        playPulseScaleState = remember { androidx.compose.runtime.mutableFloatStateOf(1.0f) }
+        playPulseAlphaState = remember { androidx.compose.runtime.mutableFloatStateOf(0.45f) }
+        ratingPulseState = remember { androidx.compose.runtime.mutableFloatStateOf(0.9f) }
     }
 
     val heroShape = remember(isTv, adaptiveInfo.windowSizeClass) {
