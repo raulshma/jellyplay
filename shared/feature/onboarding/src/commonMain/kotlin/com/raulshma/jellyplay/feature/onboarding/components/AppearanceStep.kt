@@ -1,52 +1,32 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.composables.icons.tabler.outline.BrightnessHalf
+import com.composables.icons.tabler.outline.BrightnessUp
+import com.composables.icons.tabler.outline.Clock
+import com.composables.icons.tabler.outline.Moon
+import com.composables.icons.tabler.outline.Palette
 import com.raulshma.jellyplay.core.model.ColorStyle
 import com.raulshma.jellyplay.core.model.ContrastLevel
 import com.raulshma.jellyplay.core.model.ThemeMode
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
-import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.AccentColorPicker
 import com.raulshma.jellyplay.core.ui.components.ColorStylePicker
 import com.raulshma.jellyplay.core.ui.components.supportsDynamicColor
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_contrast
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_contrast_default
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_contrast_high
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_contrast_medium
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_dynamic_theming
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_dynamic_theming_subtitle
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_home_hero
@@ -60,6 +40,9 @@ import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_theme_scheduled
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_theme_system
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_appearance_title
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_performance_enable
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_performance_enable_subtitle
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_performance_mode
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -71,6 +54,7 @@ fun AppearanceStep(
     accentColorSwatch: String,
     colorStyle: ColorStyle,
     homeHeroEnabled: Boolean,
+    performanceMode: Boolean,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicThemingChange: (Boolean) -> Unit,
     onOledModeChange: (Boolean) -> Unit,
@@ -78,12 +62,18 @@ fun AppearanceStep(
     onAccentColorSwatchChange: (String) -> Unit,
     onColorStyleChange: (ColorStyle) -> Unit,
     onHomeHeroEnabledChange: (Boolean) -> Unit,
+    onPerformanceModeChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(
+                start = OnboardingPageHorizontalPadding,
+                top = 12.dp,
+                end = OnboardingPageHorizontalPadding,
+                bottom = 16.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         OnboardingStepScaffold(
@@ -91,78 +81,56 @@ fun AppearanceStep(
             subtitle = stringResource(Res.string.onboarding_appearance_subtitle),
             icon = Tabler.Outline.Palette,
         ) {
-            Text(
-                text = stringResource(Res.string.onboarding_appearance_theme),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                ThemeMode.entries.forEach { mode ->
-                    val selected = mode == themeMode
-                    OnboardingOptionCard(
-                        label = when (mode) {
-                            ThemeMode.SYSTEM -> stringResource(Res.string.onboarding_appearance_theme_system)
-                            ThemeMode.LIGHT -> stringResource(Res.string.onboarding_appearance_theme_light)
-                            ThemeMode.DARK -> stringResource(Res.string.onboarding_appearance_theme_dark)
-                            ThemeMode.SCHEDULED -> stringResource(Res.string.onboarding_appearance_theme_scheduled)
-                        },
-                        icon = when (mode) {
-                            ThemeMode.SYSTEM -> Tabler.Outline.BrightnessHalf
-                            ThemeMode.LIGHT -> Tabler.Outline.BrightnessUp
-                            ThemeMode.DARK -> Tabler.Outline.Moon
-                            ThemeMode.SCHEDULED -> Tabler.Outline.Clock
-                        },
-                        selected = selected,
-                        onClick = { onThemeModeChange(mode) },
-                        modifier = Modifier.weight(1f),
-                    )
+            OnboardingField(label = stringResource(Res.string.onboarding_appearance_theme)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Two-up: four icon cards in one row break long labels mid-word
+                    // ("Syst/em", "Sch/edul/ed") at high device density and clip the
+                    // selection checkmark. Two per row keeps every label on one line.
+                    ThemeMode.entries.chunked(2).forEach { rowModes ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                        ) {
+                            rowModes.forEach { mode ->
+                                OnboardingOptionCard(
+                                    label = mode.label(),
+                                    icon = when (mode) {
+                                        ThemeMode.SYSTEM -> Tabler.Outline.BrightnessHalf
+                                        ThemeMode.LIGHT -> Tabler.Outline.BrightnessUp
+                                        ThemeMode.DARK -> Tabler.Outline.Moon
+                                        ThemeMode.SCHEDULED -> Tabler.Outline.Clock
+                                    },
+                                    selected = mode == themeMode,
+                                    onClick = { onThemeModeChange(mode) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(Res.string.onboarding_appearance_contrast),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                ContrastLevel.entries.forEach { level ->
-                    val selected = level == contrastLevel
-                    OnboardingOptionCard(
-                        label = level.name.lowercase().replaceFirstChar { it.uppercase() },
-                        selected = selected,
-                        onClick = { onContrastLevelChange(level) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+            OnboardingField(label = stringResource(Res.string.onboarding_appearance_contrast)) {
+                OnboardingChoiceChips(
+                    options = ContrastLevel.entries,
+                    selected = contrastLevel,
+                    label = { it.label() },
+                    onSelect = onContrastLevelChange,
+                )
             }
-
-            Spacer(Modifier.height(8.dp))
 
             AccentColorPicker(
                 selectedSwatch = accentColorSwatch,
                 onSwatchSelected = onAccentColorSwatchChange,
             )
 
-            Spacer(Modifier.height(8.dp))
-
             ColorStylePicker(
                 selectedStyle = colorStyle,
                 onStyleSelected = onColorStyleChange,
             )
-
-            Spacer(Modifier.height(8.dp))
 
             if (supportsDynamicColor) {
                 OnboardingToggleRow(
@@ -186,155 +154,32 @@ fun AppearanceStep(
                 checked = homeHeroEnabled,
                 onCheckedChange = onHomeHeroEnabledChange,
             )
+
+            // Performance used to be its own single-toggle step; it rides this
+            // step now so no setting is lost and the wizard stays at 10 pages.
+            OnboardingField(label = stringResource(Res.string.onboarding_performance_mode)) {
+                OnboardingToggleRow(
+                    title = stringResource(Res.string.onboarding_performance_enable),
+                    subtitle = stringResource(Res.string.onboarding_performance_enable_subtitle),
+                    checked = performanceMode,
+                    onCheckedChange = onPerformanceModeChange,
+                )
+            }
         }
     }
 }
 
 @Composable
-fun OnboardingOptionCard(
-    label: String,
-    icon: ImageVector? = null,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val selectionScale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "optionCardSelectionScale",
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceVariant,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "optionCardColor",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "optionCardContentColor",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary
-        else Color.Transparent,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "optionCardBorder",
-    )
-
-    Box(
-        modifier = modifier
-            .height(72.dp)
-            .pressScale(
-                interactionSource = interactionSource,
-                defaultScale = AnimationTokens.CardPressScale,
-                spec = MaterialTheme.motionScheme.fastSpatialSpec(),
-            )
-            .clip(ShapeCache.smooth16)
-            .background(containerColor)
-            .drawBehind {
-                if (selectionScale > 0.01f) {
-                    val strokeWidth = 2.dp.toPx()
-                    val cornerRadius = 16.dp.toPx()
-                    drawRoundRect(
-                        color = borderColor,
-                        topLeft = Offset.Zero,
-                        size = size,
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius),
-                        style = Stroke(width = strokeWidth),
-                        alpha = selectionScale,
-                    )
-                }
-            }
-            .focusIndicator()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = contentColor,
-            )
-        }
-    }
+private fun ThemeMode.label(): String = when (this) {
+    ThemeMode.SYSTEM -> stringResource(Res.string.onboarding_appearance_theme_system)
+    ThemeMode.LIGHT -> stringResource(Res.string.onboarding_appearance_theme_light)
+    ThemeMode.DARK -> stringResource(Res.string.onboarding_appearance_theme_dark)
+    ThemeMode.SCHEDULED -> stringResource(Res.string.onboarding_appearance_theme_scheduled)
 }
 
 @Composable
-fun OnboardingToggleRow(
-    title: String,
-    subtitle: String? = null,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val backgroundColor by animateColorAsState(
-        targetValue = if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "toggleRowBg",
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressScale(
-                interactionSource = interactionSource,
-                defaultScale = AnimationTokens.CardPressScale,
-                spec = MaterialTheme.motionScheme.fastSpatialSpec(),
-            )
-            .focusIndicator(ShapeCache.smooth16)
-            .clip(ShapeCache.smooth16)
-            .background(backgroundColor)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = { onCheckedChange(!checked) },
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            modifier = Modifier.focusProperties { canFocus = false },
-        )
-    }
+private fun ContrastLevel.label(): String = when (this) {
+    ContrastLevel.DEFAULT -> stringResource(Res.string.onboarding_appearance_contrast_default)
+    ContrastLevel.MEDIUM -> stringResource(Res.string.onboarding_appearance_contrast_medium)
+    ContrastLevel.HIGH -> stringResource(Res.string.onboarding_appearance_contrast_high)
 }

@@ -471,8 +471,6 @@
     <string name="ss_experimental_subtitle">Early-Access-Funktionen in Entwicklung</string>
     <string name="ss_HOME_CARD_CLIPPING_title">Karten-Clipping</string>
     <string name="ss_HOME_CARD_CLIPPING_subtitle">Startseiten-Karten an ihre abgerundete Form zuschneiden</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_title">Direkte *arr-Integration</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_subtitle">Download-Warteschlangen-Fortschritt und einen Kalender für kommende Inhalte von deinem Radarr/Sonarr</string>
     <string name="ss_arr_settings_title">Radarr-/Sonarr-Server</string>
     <string name="ss_arr_settings_subtitle">Direkte Radarr-/Sonarr-Serververbindungen konfigurieren</string>
     <string name="ss_screensaver_transition_style_subtitle">So wechselt der Bildschirmschoner zwischen Bildern</string>

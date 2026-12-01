@@ -67,7 +67,7 @@ import kotlinx.datetime.LocalDate
  *    to the in-memory cache) then returns the first match. Used by Requests to
  *    enrich a single row.
  *
- * All public methods are safe to call when the experimental flag is off —
+ * All public methods are safe to call when no server is configured —
  * they degrade to empty results without throwing, so the consuming ViewModels
  * do not need their own try/catch around *arr.
  *

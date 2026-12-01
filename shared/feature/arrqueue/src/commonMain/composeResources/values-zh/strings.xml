@@ -28,8 +28,8 @@
     <string name="arrqueue_status_unknown">未知</string>
 
     <!-- Feature disabled state -->
-    <string name="arrqueue_disabled_title">*arr 直接集成已关闭</string>
-    <string name="arrqueue_disabled_body">在 设置 → 集成 中启用即可查看合并的下载队列。</string>
+    <string name="arrqueue_no_servers_title">没有 Radarr 或 Sonarr 服务器</string>
+    <string name="arrqueue_no_servers_body">未找到 Radarr 或 Sonarr 服务器。请添加服务器，或在 设置 → 集成 中开启 Seerr 自动发现，以查看合并的下载队列。</string>
     <string name="arrqueue_open_settings">打开 *arr 设置</string>
 
     <!-- Empty state -->

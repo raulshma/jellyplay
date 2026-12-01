@@ -50,7 +50,7 @@ import kotlinx.coroutines.flow.first
  *    downloads are never reclaimed).
  *  - **arr auto-arm** — the [ArrAutoArmSync] stage runs right after the sweep
  *    and before the universe derivation (gh-225 follow-up): gated on the
- *    `autoArmFromArr` pref + the Direct *arr flag + a configured Sonarr, it
+ *    `autoArmFromArr` pref + a configured Sonarr (ADR-0019), it
  *    arms Sonarr-monitored series the Jellyfin library contains (add-only,
  *    insert-if-absent — an explicit NEVER tombstone is never re-armed), so the
  *    union below picks them up the same pass. Failures skip the stage, never

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.JellyPlayExpressiveTitles
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_feature_download
@@ -209,43 +211,49 @@ fun WelcomeStep(
         Spacer(Modifier.height(32.dp))
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
-                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
                 .graphicsLayer {
                     alpha = featuresAlpha
                     translationY = featuresOffset
                 },
         ) {
-            StaggeredFeatureHighlight(
-                icon = Tabler.Outline.PlayerPlay,
-                text = stringResource(Res.string.onboarding_feature_stream),
-                index = 0,
-            )
-            StaggeredFeatureHighlight(
-                icon = Tabler.Outline.Headphones,
-                text = stringResource(Res.string.onboarding_feature_music),
-                index = 1,
-            )
-            StaggeredFeatureHighlight(
-                icon = Tabler.Outline.CloudDownload,
-                text = stringResource(Res.string.onboarding_feature_download),
-                index = 2,
-            )
-            StaggeredFeatureHighlight(
-                icon = Tabler.Outline.Users,
-                text = stringResource(Res.string.onboarding_feature_syncplay),
-                index = 3,
-            )
+            // Two tiles per row: four stacked lines pushed the first screen's
+            // content below the fold on short phones.
+            FEATURES.chunked(2).forEachIndexed { rowIndex, rowFeatures ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    rowFeatures.forEachIndexed { column, (icon, labelRes) ->
+                        StaggeredFeatureHighlight(
+                            icon = icon,
+                            text = stringResource(labelRes),
+                            index = rowIndex * 2 + column,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
         }
     }
 }
+
+/** The four headline capabilities, in reading order. */
+private val FEATURES = listOf(
+    Tabler.Outline.PlayerPlay to Res.string.onboarding_feature_stream,
+    Tabler.Outline.Headphones to Res.string.onboarding_feature_music,
+    Tabler.Outline.CloudDownload to Res.string.onboarding_feature_download,
+    Tabler.Outline.Users to Res.string.onboarding_feature_syncplay,
+)
 
 @Composable
 private fun StaggeredFeatureHighlight(
     icon: ImageVector,
     text: String,
     index: Int,
+    modifier: Modifier = Modifier,
 ) {
     var visible by remember { mutableStateOf(false) }
     val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
@@ -261,20 +269,35 @@ private fun StaggeredFeatureHighlight(
         label = "featureAlpha_$index",
     )
 
+    // Tile: the icon sits in its own tinted well so each capability reads as
+    // one unit at a glance rather than a line of text.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.graphicsLayer { this.alpha = alpha },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .clip(ShapeCache.smooth16)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .graphicsLayer { this.alpha = alpha },
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }

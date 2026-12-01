@@ -137,7 +137,6 @@ class HomeRefresherFactoryTest {
                 },
                 seerrPreferences = { SeerrPreferences() },
                 discoverEnabled = { false },
-                directArrEnabled = { false },
                 androidTvWatchNextEnabled = { true },
                 refreshCadence = { com.raulshma.jellyplay.core.model.HomeRefreshCadence.DEFAULT },
             ),

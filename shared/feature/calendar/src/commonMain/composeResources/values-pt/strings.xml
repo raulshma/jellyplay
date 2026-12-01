@@ -25,7 +25,7 @@
     <string name="calendar_no_detail">Sem detalhes disponíveis para este item.</string>
 
     <!-- Feature disabled -->
-    <string name="calendar_feature_disabled_title">A integração direta com *arr está desativada</string>
-    <string name="calendar_feature_disabled_desc">Ative-a em Configurações → Integrações para ver os próximos lançamentos do Sonarr e Radarr.</string>
+    <string name="calendar_no_servers_title">Nenhum servidor Radarr ou Sonarr</string>
+    <string name="calendar_no_servers_desc">Não foi encontrado nenhum servidor Radarr ou Sonarr. Adicione um ou ative a deteção automática do Seerr em Configurações → Integrações para ver os próximos lançamentos.</string>
     <string name="calendar_open_settings">Abrir configurações de *arr</string>
 </resources>

@@ -494,7 +494,7 @@ Client-side architecture, sync semantics and the wire contract are documented in
   - `jellyplay://media/{id}`, `jellyplay://newsletter/{section}`, `jellyplay://seerr/{tmdbId}/{type}`
   - HTTPS equivalents under `https://raulshma.github.io/jellyplay/...`
   - Widgets, notifications, and shortcuts all use deep links for navigation
-- **Onboarding Wizard** — 10-step first-run setup (appearance, performance, home layout, player, audio, subtitles, security, Seerr), re-accessible anytime from Settings
+- **Onboarding Wizard** — 10-step first-run setup (appearance incl. performance, home layout, merged video/audio playback, subtitles, offline downloads, security, Seerr, review), re-accessible anytime from Settings
 - **Newsletter digest** — weekly server library-activity digest (Recently Added, Continue Watching, Next Up, Fresh Picks, Activity Digest, Library Stats) with Home banner, pull-to-refresh, and configurable schedule
 - **Settings search** — find any setting instantly by name
 - **New media notifications** — real-time per-library notifications when new content is added, with quiet hours, seen-media tracking, grouped notifications, and notification actions (configurable check interval, per-library channels, 30-day seen pruning, Open-detail / Mark-as-seen actions)

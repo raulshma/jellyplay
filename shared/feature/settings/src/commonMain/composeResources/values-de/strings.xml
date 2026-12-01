@@ -419,7 +419,6 @@
     <string name="settings_exp_card_clipping_subtitle">Startbildschirm-Karten beim Scrollen an ihre Reihenränder (und abgerundete Form) beschneiden</string>
     <string name="settings_exp_press_hold_preview">Drück-Halte-Vorschau</string>
     <string name="settings_exp_press_hold_preview_subtitle">Lange auf eine Medienkarte drücken, um eine weichgezeichnete Detailvorschau zu sehen; Loslassen zum Schließen</string>
-    <string name="settings_exp_arr_integration_subtitle">Download-Warteschlangen-Fortschritt bei Anfragen und einen kommenden Kalender auf dem Startbildschirm aus deinem Radarr/Sonarr zeigen. Serverdetails werden automatisch über Seerr erkannt; manuelle Überschreibung in den *arr-Einstellungen</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 

@@ -127,4 +127,61 @@
 
     <!-- auto-localized: previously translatable="false" (1) -->
     <string name="onboarding_feature_syncplay">SyncPlay — 一緒に視聴</string>
+
+    <!-- Redesigned onboarding steps (playback merge, downloads, review) -->
+    <string name="onboarding_playback_title">再生</string>
+    <string name="onboarding_playback_subtitle">見方や聴き方に合わせて動画と音声を調整</string>
+    <string name="onboarding_playback_video_section">動画</string>
+    <string name="onboarding_playback_audio_section">音声</string>
+    <string name="onboarding_downloads_title">オフラインとダウンロード</string>
+    <string name="onboarding_downloads_subtitle">オフライン再生用のメディアを JellyPlay がダウンロードする方法を選択</string>
+    <string name="onboarding_downloads_wifi_only">Wi-Fi 経由でのみダウンロード</string>
+    <string name="onboarding_downloads_wifi_only_subtitle">ダウンロードにモバイルデータを使用しない</string>
+    <string name="onboarding_downloads_quality">ダウンロード画質</string>
+    <string name="onboarding_downloads_smart">スマートダウンロード</string>
+    <string name="onboarding_downloads_smart_subtitle">視聴中に次のエピソードを自動的に取得</string>
+    <string name="onboarding_downloads_auto_mode">新しいエピソードを自動ダウンロード</string>
+    <string name="onboarding_downloads_auto_never">しない</string>
+    <string name="onboarding_downloads_auto_instant">すぐに</string>
+    <string name="onboarding_downloads_auto_ask">確認する</string>
+    <string name="onboarding_review_title">設定を確認</string>
+    <string name="onboarding_review_subtitle">すべて準備ができました。開始前に戻って変更できます。</string>
+    <string name="onboarding_review_edit">編集</string>
+    <string name="onboarding_review_item_appearance">外観</string>
+    <string name="onboarding_review_item_home">ホーム画面のレイアウト</string>
+    <string name="onboarding_review_item_playback">再生</string>
+    <string name="onboarding_review_item_subtitles">字幕</string>
+    <string name="onboarding_review_item_downloads">オフラインとダウンロード</string>
+    <string name="onboarding_review_item_security">プライバシーとセキュリティ</string>
+    <string name="onboarding_review_item_seerr">連携 (Seerr)</string>
+    <string name="onboarding_review_on">オン</string>
+    <string name="onboarding_review_off">オフ</string>
+    <string name="onboarding_review_connected">接続済み</string>
+    <string name="onboarding_review_not_configured">未設定</string>
+    <string name="onboarding_review_theme">テーマ</string>
+    <string name="onboarding_review_player">プレーヤー</string>
+    <string name="onboarding_review_subtitle_size">字幕サイズ</string>
+    <string name="onboarding_review_pin">PIN ロック</string>
+    <string name="onboarding_review_seerr">Seerr</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="onboarding_next_finish">Finish setup</string>
+    <string name="onboarding_up_next">Up next: %1$s</string>
+    <string name="onboarding_chapter_intro">Getting started</string>
+    <string name="onboarding_chapter_look">Make it yours</string>
+    <string name="onboarding_chapter_play">Play your way</string>
+    <string name="onboarding_chapter_safety">Safety &amp; extras</string>
+    <string name="onboarding_chapter_finish">Finish up</string>
+    <string name="onboarding_seerr_set_up_later">Set up later</string>
+    <!-- Redesign: localized enum labels + welcome action -->
+    <string name="onboarding_get_started">始める</string>
+    <string name="onboarding_home_layout_mode_video">動画</string>
+    <string name="onboarding_home_layout_mode_music">音楽</string>
+    <string name="onboarding_appearance_contrast_default">標準</string>
+    <string name="onboarding_appearance_contrast_medium">中</string>
+    <string name="onboarding_appearance_contrast_high">高</string>
+    <string name="onboarding_subtitles_edge_none">なし</string>
+    <string name="onboarding_subtitles_edge_outline">縁取り</string>
+    <string name="onboarding_subtitles_edge_drop_shadow">ドロップシャドウ</string>
+    <string name="onboarding_subtitles_edge_raised">浮き出し</string>
+    <string name="onboarding_subtitles_edge_depressed">沈み込み</string>
 </resources>

@@ -471,8 +471,6 @@
     <string name="ss_experimental_subtitle">Funciones de acceso anticipado en desarrollo</string>
     <string name="ss_HOME_CARD_CLIPPING_title">Recorte de tarjetas</string>
     <string name="ss_HOME_CARD_CLIPPING_subtitle">Recorta las tarjetas de la pantalla de inicio a su forma redondeada</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_title">Integración directa con *arr</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_subtitle">Progreso de la cola de descargas y un calendario próximamente desde tu Radarr/Sonarr</string>
     <string name="ss_arr_settings_title">Servidores de Radarr / Sonarr</string>
     <string name="ss_arr_settings_subtitle">Configura conexiones directas a servidores de Radarr/Sonarr</string>
     <string name="ss_screensaver_transition_style_subtitle">Cómo cambia el salvapantallas entre imágenes</string>

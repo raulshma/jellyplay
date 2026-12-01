@@ -158,16 +158,15 @@ class SettingsSummariesTest {
 
     @Test
     fun `experimental plural carries the enabled feature count`() {
-        val threeEnabled = SettingsScreenPreferences(
+        val bothEnabled = SettingsScreenPreferences(
             enabledExperimentalFeatures = setOf(
                 ExperimentalFeature.HOME_CARD_CLIPPING,
                 ExperimentalFeature.MEDIA_CARD_PEEK,
-                ExperimentalFeature.DIRECT_ARR_INTEGRATION,
             ),
         )
         assertEquals(
-            "settings_features_enabled:3",
-            renderExperimental(threeEnabled),
+            "settings_features_enabled:2",
+            renderExperimental(bothEnabled),
         )
     }
 

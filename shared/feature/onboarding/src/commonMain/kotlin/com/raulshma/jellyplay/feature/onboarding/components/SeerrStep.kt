@@ -80,6 +80,7 @@ import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_search_subtitle
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_server_url
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_server_url_placeholder
+import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_set_up_later
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_streaming_region
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_subtitle
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_seerr_title
@@ -92,6 +93,7 @@ import org.jetbrains.compose.resources.stringResource
 fun SeerrStep(
     seerrPreferences: SeerrPreferences,
     actions: SeerrEditActions,
+    onSkipStep: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The text fields seed from the store and re-seed on EXTERNAL store
@@ -130,11 +132,17 @@ fun SeerrStep(
     var password by remember { mutableStateOf("") }
     val isConnected = seerrPreferences.serverUrl.isNotBlank()
     val focusManager = LocalFocusManager.current
+    val skipFocusState = rememberTvFocusState(focusedScale = 1.04f)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(
+                start = OnboardingPageHorizontalPadding,
+                top = 12.dp,
+                end = OnboardingPageHorizontalPadding,
+                bottom = 16.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         OnboardingStepScaffold(
@@ -142,6 +150,21 @@ fun SeerrStep(
             subtitle = stringResource(Res.string.onboarding_seerr_subtitle),
             icon = Tabler.Outline.Puzzle,
         ) {
+            // This step is optional. A one-tap "Set up later" turns the page
+            // through the wizard's one navigation verb — no exit, no flag write.
+            OutlinedButton(
+                onClick = onSkipStep,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(skipFocusState.focusModifier)
+                    .tvFocusIndicator(skipFocusState, ShapeCache.smooth12),
+                shape = ShapeCache.smooth12,
+            ) {
+                Text(stringResource(Res.string.onboarding_seerr_set_up_later))
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             Text(
                 text = stringResource(Res.string.onboarding_seerr_connection),
                 style = MaterialTheme.typography.titleSmall,

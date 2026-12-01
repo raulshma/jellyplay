@@ -136,9 +136,7 @@ beginning: the check queues its first episodes (up to your lookahead
 count), not nothing — so arming from Sonarr or the picker really does
 start downloading without a hand-download first.
 
-**Auto-Arm Series Tracked in Sonarr** (experimental) — once the Direct
-*arr Integration experimental flag is enabled, **Settings → Storage**
-gains an opt-in row that arms every series your Sonarr instances
+**Auto-Arm Series Tracked in Sonarr** — **Settings → Storage** has an opt-in row that arms every series your Sonarr instances
 monitor *and* your Jellyfin library actually contains (matched by TVDB
 id), so new episodes start downloading as they air without you ever
 downloading one by hand. The match runs inside the same periodic pass,
@@ -181,7 +179,7 @@ Open **Settings → Storage** to tune downloads. Defaults are shown below.
 | **Download quality** | Original | Global quality cap (Original / 1080p / 720p / 480p) |
 | **Smart downloads** | Off | Auto-deletes episodes you've watched ≥95% |
 | **Auto-download new episodes** | Off | Periodically fetches new episodes of downloaded series |
-| **Auto-Arm Series Tracked in Sonarr** | Off | Arms every Sonarr-monitored series in your library for auto-download, even with nothing downloaded (experimental; requires the Direct *arr Integration flag and a configured Sonarr server) |
+| **Auto-Arm Series Tracked in Sonarr** | Off | Arms every Sonarr-monitored series in your library for auto-download, even with nothing downloaded (requires a configured Sonarr server; inert without one) |
 | **Download schedule** | Off | Restrict downloads to a start–end time window (optionally Wi-Fi-only during the window) |
 | **Live Updates** (Android 16+) | Off | Promotes the download-progress notification to the lock screen and status area (ProgressStyle); requires the system Live Updates grant — tap the row to open the Android settings screen. Hidden below Android 16 and on desktop. |
 | **Max download storage** | Unlimited (0) | Cap the downloads directory at 5/10/20/50 GB |

@@ -471,8 +471,6 @@
     <string name="ss_experimental_subtitle">Funcionalidades de acesso antecipado em desenvolvimento</string>
     <string name="ss_HOME_CARD_CLIPPING_title">Recorte de Cartões</string>
     <string name="ss_HOME_CARD_CLIPPING_subtitle">Recortar os cartões do ecrã inicial para a sua forma arredondada</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_title">Integração Direta com *arr</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_subtitle">Progresso da fila de transferências e um calendário em breve do seu Radarr/Sonarr</string>
     <string name="ss_arr_settings_title">Servidores Radarr / Sonarr</string>
     <string name="ss_arr_settings_subtitle">Configurar ligações diretas aos servidores Radarr/Sonarr</string>
     <string name="ss_screensaver_transition_style_subtitle">Como o protetor de ecrã alterna entre imagens</string>

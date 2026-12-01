@@ -128,7 +128,6 @@ class PreferenceSpecDiffFieldRatchetTest {
                 PreferenceResetCategory.EXPERIMENTAL to setOf(
                     "ss_HOME_CARD_CLIPPING_title",
                     "ss_MEDIA_CARD_PEEK_title",
-                    "ss_DIRECT_ARR_INTEGRATION_title",
                 ),
             ),
             diffFieldOmissions,

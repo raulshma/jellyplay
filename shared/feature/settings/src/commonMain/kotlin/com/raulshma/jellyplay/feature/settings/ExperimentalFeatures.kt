@@ -6,8 +6,6 @@ import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import org.jetbrains.compose.resources.StringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_arr_direct_integration
-import com.raulshma.jellyplay.feature.settings.generated.resources.settings_exp_arr_integration_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_exp_card_clipping
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_exp_card_clipping_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_exp_press_hold_preview
@@ -42,12 +40,6 @@ object ExperimentalFeatures {
             titleRes = Res.string.settings_exp_press_hold_preview,
             subtitleRes = Res.string.settings_exp_press_hold_preview_subtitle,
             icon = Tabler.Outline.Eye,
-        ),
-        ExperimentalFeatureInfo(
-            feature = ExperimentalFeature.DIRECT_ARR_INTEGRATION,
-            titleRes = Res.string.settings_arr_direct_integration,
-            subtitleRes = Res.string.settings_exp_arr_integration_subtitle,
-            icon = Tabler.Outline.Download,
         ),
     )
 

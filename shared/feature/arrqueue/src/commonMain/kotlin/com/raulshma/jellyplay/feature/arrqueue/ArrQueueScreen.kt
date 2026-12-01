@@ -81,8 +81,8 @@ import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_bloc
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_cancel
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_clear_selection
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_delete
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_disabled_body
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_disabled_title
+import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_no_servers_body
+import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_no_servers_title
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_empty_body
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_empty_title
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_grab
@@ -118,7 +118,6 @@ fun ArrQueueScreen(
     releaseSearchViewModel: ReleaseSearchViewModel = koinViewModel(),
 ) {
     val state by viewModel.state
-    val featureEnabled by viewModel.featureEnabled.collectAsStateWithLifecycle()
     val releaseSearchState by releaseSearchViewModel.state
     val isTv = LocalTvMode.current
 
@@ -148,7 +147,7 @@ fun ArrQueueScreen(
     val listFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (!featureEnabled || state.isLoading || state.error != null) 0 else state.queue.size,
+        itemCount = if (state.isLoading || state.error != null || state.noServers) 0 else state.queue.size,
         tag = "arrqueue_init",
     )
 
@@ -172,9 +171,9 @@ fun ArrQueueScreen(
 
         Box(modifier = Modifier.fillMaxSize()) {
             when {
-                !featureEnabled -> FeatureDisabledState(
-                    title = stringResource(Res.string.arrqueue_disabled_title),
-                    body = stringResource(Res.string.arrqueue_disabled_body),
+                state.noServers -> FeatureDisabledState(
+                    title = stringResource(Res.string.arrqueue_no_servers_title),
+                    body = stringResource(Res.string.arrqueue_no_servers_body),
                     ctaLabel = stringResource(Res.string.arrqueue_open_settings),
                     onOpenSettings = onOpenArrSettings,
                     modifier = Modifier.fillMaxSize(),

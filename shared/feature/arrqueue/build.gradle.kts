@@ -16,9 +16,6 @@ kotlin {
             // (the former core:network edge dropped: the /release cache-miss
             // leak folded into the data seam's ArrReleaseCacheUnavailable —
             // the sheet branches on the seam type, never a network exception.)
-            // ExperimentalStore — the DIRECT_ARR_INTEGRATION flag gate behind
-            // the combined-queue screen.
-            implementation(project(":shared:core:datastore"))
             implementation(project(":shared:core:ui"))
             // (The legacy build's lifecycle-viewmodel-navigation3 edge was
             // dropped with the syncplay move: no arrqueue file imports it —

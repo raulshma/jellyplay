@@ -21,7 +21,8 @@ import kotlinx.datetime.LocalDate
 
 /**
  * Aggregates Radarr + Sonarr into a single read + management surface for the
- * `DIRECT_ARR_INTEGRATION` experimental feature.
+ * direct *arr features (queue / calendar / requests enrichment / series
+ * management). Gated on configured servers alone (ADR-0019).
  *
  * Server credentials are resolved once (via [resolveServers]) by merging
  * Seerr's auto-discovered servers with the manual override list, then cached
@@ -39,7 +40,7 @@ import kotlinx.datetime.LocalDate
  * Refresh is **pull-based** (ViewModels call [refreshQueue] /
  * [refreshCalendar] / [refreshBlocklist]); there is no background singleton
  * poller, mirroring the `SeerrRepository.startPolling` doc rationale — the
- * flag is opt-in and battery-sensitive.
+ * reads hit the user's own hosts and are battery-sensitive.
  *
  * promoted from jvmShared to commonMain, so the calendar window
  * takes `kotlinx.datetime.LocalDate` (the JVM `java.time.LocalDate` in these
@@ -49,9 +50,9 @@ import kotlinx.datetime.LocalDate
  * the old `ISO_LOCAL_DATE` formatting because `LocalDate.toString()` emits
  * the same ISO-8601 shape.
  *
- * Every read method is safe to call when the flag is disabled: queue/calendar
- * flows simply emit empty lists, and [resolveServers] returns an empty
- * [ArrServiceSummary].
+ * Every read method is safe to call when no server is configured: queue/
+ * calendar flows simply emit empty lists, and [resolveServers] returns an
+ * empty [ArrServiceSummary].
  *
  * The Sonarr series-management family this interface used to carry
  * (resolve/get/monitor/delete/search/refresh/rescan per tvdb id) moved to its

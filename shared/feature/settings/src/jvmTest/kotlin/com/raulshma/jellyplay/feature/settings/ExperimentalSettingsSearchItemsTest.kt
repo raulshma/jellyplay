@@ -23,7 +23,7 @@ class ExperimentalSettingsSearchItemsTest {
     @Test
     fun `derived entries stay byte-equivalent to the retired hand-written list`() {
         val items = ExperimentalSettingsSearchItems
-        assertEquals(5, items.size)
+        assertEquals(4, items.size)
 
         val experimental = items[0]
         assertEquals("experimental", experimental.id)
@@ -59,21 +59,7 @@ class ExperimentalSettingsSearchItemsTest {
         assertTrue(peek.isAdvanced)
         assertEquals(PlatformKind.entries.toSet(), peek.platforms)
 
-        val directArr = items[3]
-        assertEquals("DIRECT_ARR_INTEGRATION", directArr.id)
-        assertEquals("ss_DIRECT_ARR_INTEGRATION_title", directArr.titleRes.key)
-        assertEquals("ss_DIRECT_ARR_INTEGRATION_subtitle", directArr.subtitleRes.key)
-        assertEquals("ss_cat_experimental", directArr.categoryRes.key)
-        assertEquals(
-            listOf("radarr", "sonarr", "arr", "download", "queue", "calendar", "coming soon", "grabbed", "imported"),
-            directArr.keywords,
-        )
-        assertEquals(Route.ExperimentalSettings(), directArr.route)
-        assertSame(Tabler.Outline.Download, directArr.icon)
-        assertFalse(directArr.isAdvanced)
-        assertEquals(PlatformKind.entries.toSet(), directArr.platforms)
-
-        val arrSettings = items[4]
+        val arrSettings = items[3]
         assertEquals("arr_settings", arrSettings.id)
         assertEquals("ss_arr_settings_title", arrSettings.titleRes.key)
         assertEquals("ss_arr_settings_subtitle", arrSettings.subtitleRes.key)

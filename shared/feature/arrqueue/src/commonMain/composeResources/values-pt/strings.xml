@@ -28,8 +28,8 @@
     <string name="arrqueue_status_unknown">Desconhecido</string>
 
     <!-- Feature disabled state -->
-    <string name="arrqueue_disabled_title">A integração direta com *arr está desativada</string>
-    <string name="arrqueue_disabled_body">Ative-a em Configurações → Integrações para ver a fila de download combinada.</string>
+    <string name="arrqueue_no_servers_title">Nenhum servidor Radarr ou Sonarr</string>
+    <string name="arrqueue_no_servers_body">Não foi encontrado nenhum servidor Radarr ou Sonarr. Adicione um ou ative a deteção automática do Seerr em Configurações → Integrações para ver a fila de download combinada.</string>
     <string name="arrqueue_open_settings">Abrir configurações do *arr</string>
 
     <!-- Empty state -->

@@ -36,7 +36,6 @@ import com.raulshma.jellyplay.core.data.util.PhotoFolderPrefetcher
 import com.raulshma.jellyplay.core.datastore.PreferencesEditor
 import com.raulshma.jellyplay.core.datastore.appearance.AppearanceSlice
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
-import com.raulshma.jellyplay.core.datastore.experimental.directArrEnabled
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoverySlice
 import com.raulshma.jellyplay.core.datastore.home.toSectionPrefs
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackSlice
@@ -340,16 +339,15 @@ internal class HomeViewModel(
     private var homeRefreshCadence = com.raulshma.jellyplay.core.model.HomeRefreshCadence.DEFAULT
 
     /**
-     * The discover / *arr flags the refresher re-reads per fetch. Private
-     * mirrors owned by the prefs collectors below, like [seerrPreferences] —
-     * NOT reads of the render state: `HomeUiState.discoverEnabled` /
-     * `directArrEnabled` are render fields a screen reads, and letting the
+     * The discover flag the refresher re-reads per fetch. Private mirror
+     * owned by the prefs collectors below, like [seerrPreferences] —
+     * NOT a read of the render state: `HomeUiState.discoverEnabled` is a
+     * render field a screen reads, and letting the
      * refresher consume them made its fetch gating depend on uiState write
      * timing (the mirrors lag no hop and are written exactly where the
      * refresher's input changes).
      */
     private var discoverEnabled = false
-    private var directArrEnabled = false
 
     /** Saved home-list scroll anchor (see [ScrollPositionStore]); the VM's get/save/reset methods are delegates. */
     private val scrollPositionStore = ScrollPositionStore()
@@ -377,7 +375,6 @@ internal class HomeViewModel(
             sectionPrefs = { sectionPrefs },
             seerrPreferences = { seerrPreferences },
             discoverEnabled = { discoverEnabled },
-            directArrEnabled = { directArrEnabled },
             androidTvWatchNextEnabled = { androidTvWatchNextEnabled },
             refreshCadence = { homeRefreshCadence },
         ),
@@ -757,7 +754,6 @@ internal class HomeViewModel(
                 hasSeenHomePreferences = true
                 sectionPrefs = newSectionPrefs
                 androidTvWatchNextEnabled = prefs.playback.androidTvWatchNextEnabled
-                directArrEnabled = prefs.experimental.directArrEnabled()
                 homeRefreshCadence = prefs.home.homeRefreshCadence
                 // The NEW-badge window cutoff: computed once per prefs
                 // emission against the VM clock — arrivals older than this
@@ -832,7 +828,6 @@ internal class HomeViewModel(
                     homeSearchResultsHeightDp = prefs.home.homeSearchResultsHeightDp,
                     homeTrickplayPeekMs = prefs.home.homeTrickplayPeekMs,
                     experimentalCardClippingEnabled = ExperimentalFeature.HOME_CARD_CLIPPING in prefs.experimental.enabledExperimentalFeatures,
-                    directArrEnabled = prefs.experimental.directArrEnabled(),
                     // The section-config sheet's mirrors, likewise one slice.
                     sectionConfig = SectionConfigState(
                         enabledHomeSectionTypes = prefs.home.enabledHomeSectionTypes,

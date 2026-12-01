@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.datastore.SeerrSecureCredentialsStore
 import com.raulshma.jellyplay.core.datastore.UserPreferencesStore
 import com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore
 import com.raulshma.jellyplay.core.datastore.audio.AudioStore
+import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryStore
 import com.raulshma.jellyplay.core.datastore.navigation.NavigationStore
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackStore
@@ -17,7 +18,9 @@ import com.raulshma.jellyplay.core.datastore.settings.PreferenceStores
 import com.raulshma.jellyplay.core.datastore.subtitle.SubtitleLanguageStore
 import com.raulshma.jellyplay.core.datastore.videoplayer.VideoPlayerStore
 import com.raulshma.jellyplay.core.model.ColorStyle
+import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.ContrastLevel
+import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.HomeMode
 import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.model.GestureMode
@@ -58,7 +61,7 @@ import org.junit.Rule
  * PreferencesEditor (fire-and-forget edit over the owning
  * AppRuntimeStateStore), every store write the wizard's `edit { }` command
  * surfaces (appearance / home / navigation / playback / video / audio /
- * subtitle / security), and the Seerr credential fan-out (prefs store vs
+ * subtitle / downloads / security), and the Seerr credential fan-out (prefs store vs
  * secure-credentials store routing).
  *
  * The editor under test is REAL, built over a PreferencesEditScope of relaxed
@@ -88,6 +91,7 @@ class OnboardingViewModelTest {
     private lateinit var navigationStore: NavigationStore
     private lateinit var securityStore: SecurityStore
     private lateinit var subtitleStore: SubtitleLanguageStore
+    private lateinit var downloadsStore: DownloadsStore
     private lateinit var appRuntimeStateStore: AppRuntimeStateStore
 
     private val onboardingPreferences = MutableStateFlow(OnboardingPreferences())
@@ -106,6 +110,7 @@ class OnboardingViewModelTest {
         navigationStore = mockk(relaxed = true)
         securityStore = mockk(relaxed = true)
         subtitleStore = mockk(relaxed = true)
+        downloadsStore = mockk(relaxed = true)
         appRuntimeStateStore = mockk(relaxed = true)
 
         every { projections.onboardingPreferences } returns onboardingPreferences
@@ -136,7 +141,7 @@ class OnboardingViewModelTest {
                 library = mockk(relaxed = true),
                 navigation = navigationStore,
                 shortcuts = mockk(relaxed = true),
-                downloads = mockk(relaxed = true),
+                downloads = downloadsStore,
                 networkOffline = mockk(relaxed = true),
                 notification = mockk(relaxed = true),
                 syncPlayCast = mockk(relaxed = true),
@@ -182,6 +187,30 @@ class OnboardingViewModelTest {
         vm.navigateToPage(4)
         advanceUntilIdle()
         assertEquals(4, vm.currentPage.value)
+    }
+
+    @Test
+    fun `startFresh rewinds the activity-scoped VM on a wizard re-entry`() = runTest(mainDispatcherRule.testDispatcher) {
+        val vm = newViewModel()
+        vm.navigateToPage(OnboardingStep.COMPLETION.index)
+        advanceUntilIdle()
+        assertEquals(OnboardingStep.COMPLETION.index, vm.currentPage.value)
+
+        vm.startFresh()
+
+        assertEquals(0, vm.currentPage.value)
+    }
+
+    @Test
+    fun `exitWizard rewinds page truth for the next wizard visit`() = runTest(mainDispatcherRule.testDispatcher) {
+        val vm = newViewModel()
+        vm.navigateToPage(OnboardingStep.SEERR.index)
+        advanceUntilIdle()
+
+        vm.exitWizard(markComplete = true)
+        advanceUntilIdle()
+
+        assertEquals(0, vm.currentPage.value)
     }
 
     @Test
@@ -395,6 +424,22 @@ class OnboardingViewModelTest {
 
         coVerify(exactly = 1) { subtitleStore.setSubtitleStyle(style) }
         coVerify(exactly = 1) { subtitleStore.setPreferredSubtitleLanguage("de") }
+    }
+
+    @Test
+    fun `download delegations reach the downloads store`() = runTest(mainDispatcherRule.testDispatcher) {
+        val vm = newViewModel()
+
+        vm.edit { it.downloads.setWifiOnlyDownloads(false) }
+        vm.edit { it.downloads.setDownloadQuality(DownloadQuality.HIGH_1080P) }
+        vm.edit { it.downloads.setSmartDownloadsEnabled(true) }
+        vm.edit { it.downloads.setAutoDownloadMode(AutoDownloadMode.INSTANT) }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { downloadsStore.setWifiOnlyDownloads(false) }
+        coVerify(exactly = 1) { downloadsStore.setDownloadQuality(DownloadQuality.HIGH_1080P) }
+        coVerify(exactly = 1) { downloadsStore.setSmartDownloadsEnabled(true) }
+        coVerify(exactly = 1) { downloadsStore.setAutoDownloadMode(AutoDownloadMode.INSTANT) }
     }
 
     @Test

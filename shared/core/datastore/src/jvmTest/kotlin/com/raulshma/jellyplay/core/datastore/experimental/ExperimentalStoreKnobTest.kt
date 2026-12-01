@@ -66,15 +66,14 @@ class ExperimentalStoreKnobTest {
         // set setter inside the one `enabled_experimental_features` JSON key.
         store.setEnabledExperimentalFeatures(setOf(ExperimentalFeature.MEDIA_CARD_PEEK))
         store.featureKnob(ExperimentalFeature.HOME_CARD_CLIPPING).set(true)
-        store.featureKnob(ExperimentalFeature.DIRECT_ARR_INTEGRATION).set(true)
 
         assertEquals(
-            setOf(ExperimentalFeature.MEDIA_CARD_PEEK, ExperimentalFeature.HOME_CARD_CLIPPING, ExperimentalFeature.DIRECT_ARR_INTEGRATION),
+            setOf(ExperimentalFeature.MEDIA_CARD_PEEK, ExperimentalFeature.HOME_CARD_CLIPPING),
             store.experimental.first().enabledExperimentalFeatures,
         )
         val raw = dataStore.data.first()[stringPreferencesKey("enabled_experimental_features")]
         assertEquals(
-            setOf("MEDIA_CARD_PEEK", "HOME_CARD_CLIPPING", "DIRECT_ARR_INTEGRATION"),
+            setOf("MEDIA_CARD_PEEK", "HOME_CARD_CLIPPING"),
             raw?.let { Json { ignoreUnknownKeys = true }.decodeFromString<Set<String>>(it) },
             "the persisted blob must stay the name-set JSON under the legacy key",
         )
@@ -119,8 +118,8 @@ class ExperimentalStoreKnobTest {
         store.setSelfUpdateCheckEnabled(true)
         assertTrue(store.selfUpdateCheckEnabled.value.first())
 
-        store.setEnabledExperimentalFeatures(setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION))
-        assertTrue(store.featureKnob(ExperimentalFeature.DIRECT_ARR_INTEGRATION).value.first())
+        store.setEnabledExperimentalFeatures(setOf(ExperimentalFeature.HOME_CARD_CLIPPING))
+        assertTrue(store.featureKnob(ExperimentalFeature.HOME_CARD_CLIPPING).value.first())
         assertFalse(store.featureKnob(ExperimentalFeature.MEDIA_CARD_PEEK).value.first())
     }
 }

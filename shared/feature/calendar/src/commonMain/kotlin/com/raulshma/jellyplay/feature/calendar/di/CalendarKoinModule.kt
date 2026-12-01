@@ -7,12 +7,10 @@ import org.koin.dsl.module
 
 /**
  * Koin construction owner for the calendar feature. Koin is the single
- * constructor owner (one framework per type). All three ctor deps resolve
+ * constructor owner (one framework per type). Both ctor deps resolve
  * from the shared graph — no platform interop edges:
  *  - ArrRepository + SeerrRepository resolve from dataJvmModule
  *    (:shared:core:data) on both platforms;
- *  - ExperimentalFeatureGate resolves from datastoreCommonModule
- *    (:shared:core:datastore) — the shared eagerly-created Direct-*arr gate.
  *
  * The desktop registration is fully live: nav v1 renders calendarSection in
  * the rail.
@@ -22,7 +20,6 @@ val calendarModule: Module = module {
         UpcomingCalendarViewModel(
             arrRepository = get(),
             seerrRepository = get(),
-            experimentalGate = get(),
         )
     }
 }

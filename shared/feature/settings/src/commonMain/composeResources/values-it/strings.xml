@@ -419,7 +419,6 @@
     <string name="settings_exp_card_clipping_subtitle">Ritaglia le card della home ai bordi della riga (e alla forma arrotondata) durante lo scorrimento</string>
     <string name="settings_exp_press_hold_preview">Anteprima premi-e- tieni</string>
     <string name="settings_exp_press_hold_preview_subtitle">Tieni premuto su una card per un'anteprima sfocata; rilascia per chiudere</string>
-    <string name="settings_exp_arr_integration_subtitle">Mostra l'avanzamento della coda di download in Richieste e un calendario in arrivo in Home dal tuo Radarr/Sonarr. I dettagli del server sono individuati da Seerr; override manuale nelle impostazioni *arr</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 

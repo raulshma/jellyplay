@@ -22,7 +22,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
@@ -388,6 +394,11 @@ class ExperimentalStore constructor(
 @Immutable
 @Serializable
 data class ExperimentalSlice(
+    // By name, unknown names dropped: a backup written before a feature was
+    // retired still restores the rest of this slice (the typed default would
+    // reject the whole slice on one stale name). Same codec as
+    // [ExperimentalStore]'s live read.
+    @Serializable(with = ExperimentalFeatureSetSerializer::class)
     val enabledExperimentalFeatures: Set<ExperimentalFeature> = emptySet(),
     val selfUpdateCheckEnabled: Boolean = true,
     val selfUpdateDownloadEnabled: Boolean = false,
@@ -400,20 +411,17 @@ data class ExperimentalSlice(
     val updateDismissPeriod: UpdateDismissPeriod = UpdateDismissPeriod.DEFAULT,
 )
 
-/**
- * The canonical `Direct *arr Integration` flag projection: a boolean flow that
- * emits whether [ExperimentalFeature.DIRECT_ARR_INTEGRATION] is enabled.
- * Shared by every *arr-gated feature site (requests / arr-queue / calendar /
- * details) instead of a hand-copied `experimental.map { ... }` per site.
- * Callers decide their own sharing (`stateIn`, `combine` input, ...).
- */
-fun ExperimentalStore.directArrEnabled(): Flow<Boolean> =
-    experimental.map { it.enabledExperimentalFeatures.contains(ExperimentalFeature.DIRECT_ARR_INTEGRATION) }
+/** Name-keyed codec for the feature set over a backup / sync payload (see [ExperimentalSlice]). */
+object ExperimentalFeatureSetSerializer : KSerializer<Set<ExperimentalFeature>> {
+    private val delegate = ListSerializer(String.serializer())
+    override val descriptor: SerialDescriptor = delegate.descriptor
 
-/**
- * Slice-level read of the same flag, for sites that already hold an
- * [ExperimentalSlice] (e.g. a multi-store combine collector) and must not
- * re-collect the store flow just to test one bit.
- */
-fun ExperimentalSlice.directArrEnabled(): Boolean =
-    enabledExperimentalFeatures.contains(ExperimentalFeature.DIRECT_ARR_INTEGRATION)
+    override fun deserialize(decoder: Decoder): Set<ExperimentalFeature> =
+        decoder.decodeSerializableValue(delegate)
+            .mapNotNull { name -> ExperimentalFeature.entries.find { e -> e.name == name } }
+            .toSet()
+
+    override fun serialize(encoder: Encoder, value: Set<ExperimentalFeature>) {
+        encoder.encodeSerializableValue(delegate, value.map { it.name })
+    }
+}

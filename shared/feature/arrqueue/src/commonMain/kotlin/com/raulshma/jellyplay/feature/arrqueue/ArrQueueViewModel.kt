@@ -5,11 +5,11 @@ import androidx.compose.runtime.State
 import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
 import com.raulshma.jellyplay.core.concurrency.mapConcurrent
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
 import com.raulshma.jellyplay.core.model.PendingConfirmation
 import com.raulshma.jellyplay.core.model.SelectionState
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
+import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
@@ -19,7 +19,6 @@ import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_impo
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_unknown_error
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Semaphore
 
@@ -43,6 +42,12 @@ data class ArrQueueUiState(
     val queue: List<ArrQueueItem> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
+    /**
+     * No Radarr/Sonarr server resolved (neither Seerr-discovered nor manual) —
+     * the feature's only gate (ADR-0019). False until the first resolution
+     * lands, so a cold start never flashes the disabled state.
+     */
+    val noServers: Boolean = false,
     /** Stable row keys currently in selection mode. */
     val selection: SelectionState<String> = SelectionState(),
     val actionInProgress: Boolean = false,
@@ -63,7 +68,6 @@ data class ArrQueueUiState(
 
 class ArrQueueViewModel(
     private val arrRepository: ArrRepository,
-    experimentalGate: ExperimentalFeatureGate,
 ) : JellyPlayViewModel() {
 
     private val _state = composeState(ArrQueueUiState())
@@ -78,13 +82,6 @@ class ArrQueueViewModel(
     private val messageChannel = Channel<ArrQueueMessage>(Channel.BUFFERED)
     val messages: Flow<ArrQueueMessage> = messageChannel.receiveAsFlow()
 
-    /**
-     * Whether the Direct *arr Integration experimental flag is enabled —
-     * [ExperimentalFeatureGate.directArrEnabled] (rationale and init-timing
-     * notes live on the gate).
-     */
-    val featureEnabled: StateFlow<Boolean> = experimentalGate.directArrEnabled
-
     init {
         // Mirror the repository's queue flow into UI state. Empty until the
         // first successful refresh; safe to collect regardless of flag state.
@@ -97,21 +94,20 @@ class ArrQueueViewModel(
     }
 
     fun refresh() {
-        if (!featureEnabled.value) {
-            _state.value = _state.value.copy(isLoading = false, error = null)
-            return
-        }
         launch {
             loadInto(
                 start = { _state.value = _state.value.copy(isLoading = true, error = null) },
                 // The success arm is deliberately empty (the queue arrives
                 // through the repository collector above); only the failure
-                // arm writes the error. The flag settles once after the ladder.
+                // arm writes the error. The server gate settles once after
+                // the ladder (the refresh already resolved the servers, so
+                // this read rides the repository's cache).
                 fetch = { arrRepository.refreshQueue() },
                 onSuccess = { },
                 onFailure = { _state.value = _state.value.copy(error = it.message) },
             )
-            _state.value = _state.value.copy(isLoading = false)
+            val summary = arrRepository.resolveServers().getOrDefault(ArrServiceSummary())
+            _state.value = _state.value.copy(isLoading = false, noServers = summary.isEmpty)
         }
     }
 

@@ -11,10 +11,7 @@ import org.koin.dsl.module
  * constructor owner (one framework per type). Both ctor deps resolve from the
  * shared graph:
  *  - ArrRepository resolves from dataJvmModule (the ArrModule @Provides
- *    binding bridges Hilt→Koin);
- *  - ExperimentalFeatureGate resolves from the shared-datastore graph
- *    (datastoreCommonModule; SharedStoreModule bridges Hilt injectors) — the
- *    shared eagerly-created Direct-*arr gate.
+ *    binding bridges Hilt→Koin).
  *
  * The whole dep graph resolves on BOTH platforms — the desktop startKoin
  * (dataJvmModule + datastoreCommonModule) can instantiate it directly once a
@@ -24,7 +21,6 @@ val arrqueueModule: Module = module {
     viewModel {
         ArrQueueViewModel(
             arrRepository = get(),
-            experimentalGate = get(),
         )
     }
     // The release sheet's driver over the ArrReleaseOperations seam (the

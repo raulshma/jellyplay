@@ -471,8 +471,6 @@
     <string name="ss_experimental_subtitle">开发中的早期访问功能</string>
     <string name="ss_HOME_CARD_CLIPPING_title">卡片裁剪</string>
     <string name="ss_HOME_CARD_CLIPPING_subtitle">将主页屏幕卡片裁剪为其圆角形状</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_title">直接 *arr 集成</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_subtitle">来自您的 Radarr/Sonarr 的下载队列进度以及即将推出的日历</string>
     <string name="ss_arr_settings_title">Radarr / Sonarr 服务器</string>
     <string name="ss_arr_settings_subtitle">配置直接的 Radarr/Sonarr 服务器连接</string>
     <string name="ss_screensaver_transition_style_subtitle">屏保切换图片的方式</string>

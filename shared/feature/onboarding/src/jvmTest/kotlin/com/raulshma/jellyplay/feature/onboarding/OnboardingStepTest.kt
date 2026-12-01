@@ -18,13 +18,13 @@ class OnboardingStepTest {
             listOf(
                 "WELCOME",
                 "APPEARANCE",
-                "PERFORMANCE",
                 "HOME_LAYOUT",
-                "VIDEO_PLAYER",
-                "AUDIO_PLAYER",
+                "PLAYBACK",
                 "SUBTITLES",
+                "DOWNLOADS",
                 "SECURITY",
                 "SEERR",
+                "REVIEW",
                 "COMPLETION",
             ),
             OnboardingStep.entries.map { it.name },
@@ -61,5 +61,36 @@ class OnboardingStepTest {
     fun progress_fraction_coerces_pages_outside_the_wizard() {
         assertEquals(OnboardingStep.progressFraction(0), OnboardingStep.progressFraction(-4))
         assertEquals(1f, OnboardingStep.progressFraction(OnboardingStep.count + 3))
+    }
+
+    @Test
+    fun chapters_derive_from_the_one_step_axis() {
+        assertEquals(
+            listOf(
+                OnboardingChapter.INTRO,
+                OnboardingChapter.LOOK,
+                OnboardingChapter.LOOK,
+                OnboardingChapter.PLAY,
+                OnboardingChapter.PLAY,
+                OnboardingChapter.PLAY,
+                OnboardingChapter.SAFETY,
+                OnboardingChapter.SAFETY,
+                OnboardingChapter.FINISH,
+                OnboardingChapter.FINISH,
+            ),
+            OnboardingStep.entries.map { it.chapter },
+        )
+    }
+
+    @Test
+    fun chapter_boundaries_and_next_step_follow_the_axis() {
+        assertEquals(
+            listOf(0, 1, 3, 6, 8),
+            OnboardingStep.entries.indices.filter { OnboardingStep.startsChapter(it) },
+        )
+        assertEquals(OnboardingStep.HOME_LAYOUT, OnboardingStep.nextStepAfter(OnboardingStep.APPEARANCE.index))
+        assertEquals(OnboardingStep.COMPLETION, OnboardingStep.nextStepAfter(OnboardingStep.REVIEW.index))
+        assertEquals(null, OnboardingStep.nextStepAfter(OnboardingStep.COMPLETION.index))
+        assertEquals(OnboardingChapter.INTRO, OnboardingStep.chapterAt(-1))
     }
 }

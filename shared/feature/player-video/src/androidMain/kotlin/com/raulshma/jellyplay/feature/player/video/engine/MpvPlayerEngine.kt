@@ -65,6 +65,10 @@ import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvSurfaceReattach
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvSurfaceReattachPolicy
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.resolveMpvFramePresentation
 
+internal fun applyMpvAdmissionIntent(core: MpvCore, pauseRequested: Boolean) {
+    if (pauseRequested) core.pause() else core.play()
+}
+
 class MpvPlayerEngine(
     private val context: Context,
     private val fontProvider: AndroidFontProvider,
@@ -81,8 +85,7 @@ class MpvPlayerEngine(
         private const val WATCHDOG_TICK_MS = 1_000L
         // The load-verification window: a healthy loadfile produces its
         // start-file well inside one second (the green runs: 0.5-1.2s);
-        // past this, the surface-attach race consumed the lib's one-shot
-        // loadfile with an empty path and the play must be bridged.
+        // past this, a deferred or dropped loadfile needs the direct bridge.
         private const val LOAD_CONFIRM_MS = 3_000L
         private const val LOAD_RETRIES_MAX = 2
         // Upper bound on how long the cheap-scalar guard in
@@ -461,10 +464,10 @@ class MpvPlayerEngine(
         // callbacks and the observer both run there) — no sync needed.
 
         /**
-         * A `playFile` is armed on this handle and its start-file has not
-         * arrived yet — the lib's one-shot surfaceCreated-loadfile is still
-         * the pending (and only) initial-load issuer. Armed in [playDirect],
-         * closed by the observer's START_FILE arm below.
+         * A `playFile` load has been issued or armed on this handle and its
+         * start-file has not arrived yet. With a surface, libmpv 0.2.2 issues
+         * loadfile immediately; otherwise surfaceCreated issues it. Armed in
+         * [playDirect], closed by the observer's START_FILE arm below.
          */
         var awaitingInitialStartFile: Boolean = false
 
@@ -502,18 +505,14 @@ class MpvPlayerEngine(
         }
 
         /**
-         * The issue-#220 guard. The lib's `surfaceCreated` has two arms
-         * (bytecode-verified): an ARMED ONE-SHOT `loadfile` for its recorded
-         * path — the sole initial-load issuer — and a no-reload arm that
-         * restores the video output. Two failure shapes hang off it:
+         * The issue-#220 guard. In libmpv 0.2.2, `playFile` issues `loadfile`
+         * immediately when a surface exists; otherwise it records the path for
+         * `surfaceCreated`. The policy keeps that initial-load window narrow
+         * and makes every later surface recreation a no-reload re-attach:
          *
-         * - RESTART: `playFile` records the path, but no surface event may
-         *   ever consume the one-shot (the surface usually ALREADY exists
-         *   when `load()` arms it, and the load-verification bridge issues
-         *   its loadfile directly), so the FIRST later surface re-create — a
-         *   screen lock/unlock — hits the loadfile arm and RESTARTS the
-         *   session: position lost to the request's start, fresh decode
-         *   pipeline on the re-attached surface.
+         * - RESTART: a deferred initial load must be consumed by the first
+         *   surfaceCreated, but a surface re-create after START_FILE must never
+         *   reload the item or lose its position.
          *
          * - BLACK (device-proven on the POCO F1, round 2): `surfaceDestroyed`
          *   writes the runtime property `vo=null`, and a re-attach that does
@@ -523,12 +522,10 @@ class MpvPlayerEngine(
          *   over a black screen. And even with the VO back, a PAUSED session
          *   pushes no frame on its own.
          *
-         * The policy splits the events: the initial-load window still
-         * delegates to the lib (its one-shot is the sole initial-load issuer
-         * — the v0.11.8 attach-race semantics the load-verification bridge
-         * repairs are untouched); every mid-session re-attach attaches
-         * WITHOUT any loadfile, restores the video output stashed at
-         * destroy, and re-presents the paused frame explicitly.
+         * The policy splits the events: until START_FILE it delegates a deferred
+         * initial load to the lib; every mid-session re-attach attaches WITHOUT
+         * any loadfile, restores the video output stashed at destroy, and
+         * re-presents the paused frame explicitly.
          */
         override fun surfaceCreated(holder: SurfaceHolder) {
             // The kick gate is READY-paused, not just "not playing":
@@ -700,7 +697,9 @@ class MpvPlayerEngine(
                         // never reload (see MpvSurfaceReattachPolicy).
                         awaitingInitialStartFile = false
                         hasEverStartedFile = true
+                        // Fold first so play() cannot seek an old ENDED item to 0.
                         core.onStartFile()
+                        applyMpvAdmissionIntent(core, pauseRequested)
                     }
                     MPV.mpvEvent.MPV_EVENT_FILE_LOADED -> {
                         Log.d(TAG, "MPV file loaded")
@@ -1056,7 +1055,7 @@ class MpvPlayerEngine(
     /**
      * The load-verification record: the request whose loadfile was handed to
      * mpv and when it was issued. Cleared by the observer's START_FILE event
-     * (mpv accepted the file); the watchdog ticker re-issues the play when no
+     * (mpv accepted the file); the watchdog ticker re-issues loadfile when no
      * start-file arrives within [LOAD_CONFIRM_MS] — a loadfile can land
      * inside mpv's initialization tail and be silently dropped (JNI success,
      * no playback, no error surfaced: the engine-side probes caught the
@@ -1133,10 +1132,10 @@ class MpvPlayerEngine(
     }
 
     /**
-     * The single direct-play path shared by [load]'s arm, the
-     * pendingRequest-consume arm and the ticker's load-verification re-issue:
+     * The direct-play path shared by [load] and the pending-surface arm:
      * audio effects, the per-request option ladder, playFile, speed + pause.
-     * Arms the load-verification record on success.
+     * The ticker bridges a dropped load directly; both paths share the
+     * START_FILE admission intent. Arms the load-verification record on success.
      */
     private fun playDirect(view: PlayerMPVView, request: PlaybackRequest) {
         try {
@@ -1144,8 +1143,8 @@ class MpvPlayerEngine(
             configureMpvForRequest(view, request)
             view.playFile(request.uri)
             // Arm the surface-reload policy's initial-load window: until this
-            // load's start-file arrives, a surfaceCreated must delegate to the
-            // lib's one-shot loadfile issuer (see MpvSurfaceReattachPolicy).
+            // load's start-file arrives, a surfaceCreated may still need to
+            // consume the deferred load (see MpvSurfaceReattachPolicy).
             view.awaitingInitialStartFile = true
             loadVerify = request to android.os.SystemClock.elapsedRealtime()
             core.setPlaybackSpeed(requestedPlaybackSpeed)
@@ -1760,22 +1759,11 @@ class MpvPlayerEngine(
                                     "Load verification: no start-file ${elapsed}ms after playFile — issuing loadfile directly " +
                                         "(attempt $loadRetryCount/$LOAD_RETRIES_MAX)",
                                 )
-                                // playFile only RECORDS the path — the lib's
-                                // surfaceCreated callback is the sole loadfile
-                                // issuer FOR THE INITIAL-LOAD WINDOW, and a
-                                // surface that attached before playFile
-                                // consumed that one-shot with an empty path
-                                // (bytecode-verified: playFile is just
-                                // `filePath = path`; surfaceCreated is the
-                                // only lib-side `loadfile` site — the
-                                // MpvSurfaceReattachPolicy keeps this window
-                                // delegating to it and owns the mid-session
-                                // re-attach, issue #220). Bridge the lost race:
-                                // re-attach the current surface (benign if the
-                                // lib already attached it) and issue the load
-                                // against the handle directly. A late lib-side
-                                // surfaceCreated would re-loadfile the same
-                                // path — replace-playlist, same net effect.
+                                // playFile issues immediately when a surface exists
+                                // and otherwise defers to surfaceCreated. If neither
+                                // path produced START_FILE, re-attach the current
+                                // surface and issue loadfile directly. The shared
+                                // START_FILE handler applies the same pause/play intent.
                                 runCatching { view.holder.surface?.let { view.mpv.attachSurface(it) } }
                                     .onFailure { Log.w(TAG, "Load verification: attachSurface in bridge failed", it) }
                                 runCatching { view.mpv.command("loadfile", request.uri) }

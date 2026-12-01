@@ -127,4 +127,61 @@
 
     <!-- auto-localized: previously translatable="false" (1) -->
     <string name="onboarding_feature_syncplay">SyncPlay — regarder ensemble</string>
+
+    <!-- Redesigned onboarding steps (playback merge, downloads, review) -->
+    <string name="onboarding_playback_title">Lecture</string>
+    <string name="onboarding_playback_subtitle">Ajustez la vidéo et l'audio à votre façon de regarder et d'écouter</string>
+    <string name="onboarding_playback_video_section">Vidéo</string>
+    <string name="onboarding_playback_audio_section">Audio</string>
+    <string name="onboarding_downloads_title">Hors ligne et téléchargements</string>
+    <string name="onboarding_downloads_subtitle">Choisissez comment JellyPlay télécharge les médias pour la lecture hors ligne</string>
+    <string name="onboarding_downloads_wifi_only">Télécharger uniquement via le Wi-Fi</string>
+    <string name="onboarding_downloads_wifi_only_subtitle">Évitez d'utiliser les données mobiles pour les téléchargements</string>
+    <string name="onboarding_downloads_quality">Qualité de téléchargement</string>
+    <string name="onboarding_downloads_smart">Téléchargements intelligents</string>
+    <string name="onboarding_downloads_smart_subtitle">Récupère automatiquement les épisodes suivants pendant que vous regardez</string>
+    <string name="onboarding_downloads_auto_mode">Télécharger automatiquement les nouveaux épisodes</string>
+    <string name="onboarding_downloads_auto_never">Jamais</string>
+    <string name="onboarding_downloads_auto_instant">Immédiatement</string>
+    <string name="onboarding_downloads_auto_ask">Me demander</string>
+    <string name="onboarding_review_title">Vérifiez votre configuration</string>
+    <string name="onboarding_review_subtitle">Tout est prêt. Revenez en arrière pour modifier ce que vous voulez avant de commencer.</string>
+    <string name="onboarding_review_edit">Modifier</string>
+    <string name="onboarding_review_item_appearance">Apparence</string>
+    <string name="onboarding_review_item_home">Mise en page de l'accueil</string>
+    <string name="onboarding_review_item_playback">Lecture</string>
+    <string name="onboarding_review_item_subtitles">Sous-titres</string>
+    <string name="onboarding_review_item_downloads">Hors ligne et téléchargements</string>
+    <string name="onboarding_review_item_security">Confidentialité et sécurité</string>
+    <string name="onboarding_review_item_seerr">Intégrations (Seerr)</string>
+    <string name="onboarding_review_on">Activé</string>
+    <string name="onboarding_review_off">Désactivé</string>
+    <string name="onboarding_review_connected">Connecté</string>
+    <string name="onboarding_review_not_configured">Non configuré</string>
+    <string name="onboarding_review_theme">Thème</string>
+    <string name="onboarding_review_player">Lecteur</string>
+    <string name="onboarding_review_subtitle_size">Taille des sous-titres</string>
+    <string name="onboarding_review_pin">Verrouillage par code PIN</string>
+    <string name="onboarding_review_seerr">Seerr</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="onboarding_next_finish">Finish setup</string>
+    <string name="onboarding_up_next">Up next: %1$s</string>
+    <string name="onboarding_chapter_intro">Getting started</string>
+    <string name="onboarding_chapter_look">Make it yours</string>
+    <string name="onboarding_chapter_play">Play your way</string>
+    <string name="onboarding_chapter_safety">Safety &amp; extras</string>
+    <string name="onboarding_chapter_finish">Finish up</string>
+    <string name="onboarding_seerr_set_up_later">Set up later</string>
+    <!-- Redesign: localized enum labels + welcome action -->
+    <string name="onboarding_get_started">Commencer</string>
+    <string name="onboarding_home_layout_mode_video">Vidéo</string>
+    <string name="onboarding_home_layout_mode_music">Musique</string>
+    <string name="onboarding_appearance_contrast_default">Par défaut</string>
+    <string name="onboarding_appearance_contrast_medium">Moyen</string>
+    <string name="onboarding_appearance_contrast_high">Élevé</string>
+    <string name="onboarding_subtitles_edge_none">Aucun</string>
+    <string name="onboarding_subtitles_edge_outline">Contour</string>
+    <string name="onboarding_subtitles_edge_drop_shadow">Ombre portée</string>
+    <string name="onboarding_subtitles_edge_raised">Élevé</string>
+    <string name="onboarding_subtitles_edge_depressed">Enfoncé</string>
 </resources>

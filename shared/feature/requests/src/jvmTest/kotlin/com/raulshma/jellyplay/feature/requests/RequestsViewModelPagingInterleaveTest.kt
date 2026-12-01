@@ -2,9 +2,6 @@ package com.raulshma.jellyplay.feature.requests
 
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
 import com.raulshma.jellyplay.core.model.seerr.SeerrMovieDetails
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestCount
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestItem
@@ -18,7 +15,6 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -47,7 +43,6 @@ class RequestsViewModelPagingInterleaveTest {
 
     private lateinit var seerrRepository: SeerrRepository
     private lateinit var arrRepository: ArrRepository
-    private lateinit var experimentalStore: ExperimentalStore
 
     /** Every getRequests() skip, most-recent-last. */
     private val requestSkips = mutableListOf<Int>()
@@ -59,8 +54,6 @@ class RequestsViewModelPagingInterleaveTest {
     fun setUp() {
         seerrRepository = mockk()
         arrRepository = mockk()
-        experimentalStore = mockk()
-        every { experimentalStore.experimental } returns MutableStateFlow(ExperimentalSlice())
         every { seerrRepository.currentUser } returns MutableStateFlow(null)
         every { seerrRepository.pendingRequestCount } returns MutableStateFlow(0)
         every { seerrRepository.startPolling() } just Runs
@@ -95,7 +88,6 @@ class RequestsViewModelPagingInterleaveTest {
     private fun newViewModel(): RequestsViewModel = RequestsViewModel(
         seerrRepository = seerrRepository,
         arrRepository = arrRepository,
-        experimentalGate = ExperimentalFeatureGate(experimentalStore, CoroutineScope(mainDispatcherRule.testDispatcher)),
     )
 
     @Test

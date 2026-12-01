@@ -471,8 +471,6 @@
     <string name="ss_experimental_subtitle">Funzionalità in accesso anticipato in fase di sviluppo</string>
     <string name="ss_HOME_CARD_CLIPPING_title">Ritaglio schede</string>
     <string name="ss_HOME_CARD_CLIPPING_subtitle">Ritaglia le schede della home secondo la loro forma arrotondata</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_title">Integrazione diretta *arr</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_subtitle">Avanzamento della coda di download e un calendario in arrivo dal tuo Radarr/Sonarr</string>
     <string name="ss_arr_settings_title">Server Radarr / Sonarr</string>
     <string name="ss_arr_settings_subtitle">Configura le connessioni dirette ai server Radarr/Sonarr</string>
     <string name="ss_screensaver_transition_style_subtitle">Come il salvaschermo cambia tra le immagini</string>

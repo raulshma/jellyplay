@@ -1,18 +1,15 @@
 package com.raulshma.jellyplay.feature.arrqueue
 
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
+import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -54,24 +51,19 @@ class ArrQueueViewModelDialogGapsTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var arrRepository: ArrRepository
-    private lateinit var experimentalStore: ExperimentalStore
-    private lateinit var experimentalSlice: MutableStateFlow<ExperimentalSlice>
     private lateinit var queueFlow: MutableStateFlow<List<ArrQueueItem>>
 
     @BeforeTest
     fun setUp() {
         arrRepository = mockk()
-        experimentalStore = mockk()
-        experimentalSlice = MutableStateFlow(ExperimentalSlice())
         queueFlow = MutableStateFlow(emptyList())
-        every { experimentalStore.experimental } returns experimentalSlice
         every { arrRepository.queue() } returns queueFlow
         coEvery { arrRepository.refreshQueue() } returns Result.success(Unit)
+        coEvery { arrRepository.resolveServers() } returns Result.success(ArrServiceSummary())
     }
 
     private fun newViewModel(): ArrQueueViewModel = ArrQueueViewModel(
         arrRepository = arrRepository,
-        experimentalGate = ExperimentalFeatureGate(experimentalStore, CoroutineScope(mainDispatcherRule.testDispatcher)),
     )
 
     private fun item(queueId: Int) = ArrQueueItem(

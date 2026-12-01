@@ -127,4 +127,61 @@
 
     <!-- auto-localized: previously translatable="false" (1) -->
     <string name="onboarding_feature_syncplay">SyncPlay — ver juntos</string>
+
+    <!-- Redesigned onboarding steps (playback merge, downloads, review) -->
+    <string name="onboarding_playback_title">Reprodução</string>
+    <string name="onboarding_playback_subtitle">Ajuste o vídeo e o áudio à forma como assiste e ouve</string>
+    <string name="onboarding_playback_video_section">Vídeo</string>
+    <string name="onboarding_playback_audio_section">Áudio</string>
+    <string name="onboarding_downloads_title">Offline e transferências</string>
+    <string name="onboarding_downloads_subtitle">Escolha como o JellyPlay transfere a mídia para reprodução offline</string>
+    <string name="onboarding_downloads_wifi_only">Transferir apenas por Wi-Fi</string>
+    <string name="onboarding_downloads_wifi_only_subtitle">Evite usar dados móveis para transferências</string>
+    <string name="onboarding_downloads_quality">Qualidade da transferência</string>
+    <string name="onboarding_downloads_smart">Transferências inteligentes</string>
+    <string name="onboarding_downloads_smart_subtitle">Buscar automaticamente os próximos episódios enquanto você assiste</string>
+    <string name="onboarding_downloads_auto_mode">Transferir novos episódios automaticamente</string>
+    <string name="onboarding_downloads_auto_never">Nunca</string>
+    <string name="onboarding_downloads_auto_instant">Imediatamente</string>
+    <string name="onboarding_downloads_auto_ask">Perguntar-me</string>
+    <string name="onboarding_review_title">Reveja a configuração</string>
+    <string name="onboarding_review_subtitle">Tudo pronto. Volte atrás para alterar o que quiser antes de começar.</string>
+    <string name="onboarding_review_edit">Editar</string>
+    <string name="onboarding_review_item_appearance">Aparência</string>
+    <string name="onboarding_review_item_home">Layout da página inicial</string>
+    <string name="onboarding_review_item_playback">Reprodução</string>
+    <string name="onboarding_review_item_subtitles">Legendas</string>
+    <string name="onboarding_review_item_downloads">Offline e transferências</string>
+    <string name="onboarding_review_item_security">Privacidade e segurança</string>
+    <string name="onboarding_review_item_seerr">Integrações (Seerr)</string>
+    <string name="onboarding_review_on">Ativado</string>
+    <string name="onboarding_review_off">Desativado</string>
+    <string name="onboarding_review_connected">Conectado</string>
+    <string name="onboarding_review_not_configured">Não configurado</string>
+    <string name="onboarding_review_theme">Tema</string>
+    <string name="onboarding_review_player">Reprodutor</string>
+    <string name="onboarding_review_subtitle_size">Tamanho das legendas</string>
+    <string name="onboarding_review_pin">Bloqueio por PIN</string>
+    <string name="onboarding_review_seerr">Seerr</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="onboarding_next_finish">Finish setup</string>
+    <string name="onboarding_up_next">Up next: %1$s</string>
+    <string name="onboarding_chapter_intro">Getting started</string>
+    <string name="onboarding_chapter_look">Make it yours</string>
+    <string name="onboarding_chapter_play">Play your way</string>
+    <string name="onboarding_chapter_safety">Safety &amp; extras</string>
+    <string name="onboarding_chapter_finish">Finish up</string>
+    <string name="onboarding_seerr_set_up_later">Set up later</string>
+    <!-- Redesign: localized enum labels + welcome action -->
+    <string name="onboarding_get_started">Começar</string>
+    <string name="onboarding_home_layout_mode_video">Vídeo</string>
+    <string name="onboarding_home_layout_mode_music">Música</string>
+    <string name="onboarding_appearance_contrast_default">Padrão</string>
+    <string name="onboarding_appearance_contrast_medium">Médio</string>
+    <string name="onboarding_appearance_contrast_high">Alto</string>
+    <string name="onboarding_subtitles_edge_none">Nenhum</string>
+    <string name="onboarding_subtitles_edge_outline">Contorno</string>
+    <string name="onboarding_subtitles_edge_drop_shadow">Sombra projetada</string>
+    <string name="onboarding_subtitles_edge_raised">Elevado</string>
+    <string name="onboarding_subtitles_edge_depressed">Recesso</string>
 </resources>

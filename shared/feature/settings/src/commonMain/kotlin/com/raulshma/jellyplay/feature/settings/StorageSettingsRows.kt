@@ -476,12 +476,9 @@ internal object StorageRows {
 
     /**
      * The gh-225 follow-up opt-in: the auto-download pass arms Sonarr-monitored
-     * series even with zero downloaded episodes. Its admission rides the
-     * experimental Direct *arr Integration flag ([RowAdmission.ContentGated] —
-     * the screen reads the flag through the VM's
-     * [com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate]
-     * and owns both the emission `if` and the explicit count term), not a
-     * [RowAdmissionFlags]-expressible gate.
+     * series even with zero downloaded episodes. Always admitted and counted in
+     * the downloads total (ADR-0019 retired the experimental flag that used
+     * to hide it): with no Sonarr server configured the stage is a no-op.
      */
     val AutoArmFromArr = SettingsRow(
         id = "auto_arm_from_arr",
@@ -492,7 +489,7 @@ internal object StorageRows {
         searchSubtitleRes = Res.string.ss_auto_arm_from_arr_subtitle,
         keywords = listOf("auto arm", "sonarr", "arr", "auto download", "arm series", "tracked", "monitor"),
         route = Route.DownloadsSettings(),
-        gate = RowAdmission.ContentGated,
+        gate = RowAdmission.Always,
     )
 
     val AutoDownloadCleanUpNow = SettingsRow(
@@ -688,11 +685,6 @@ internal val StorageAutoDownloadRetentionRows: List<SettingsRow> = listOf(
 /** The clean-up action riding [StorageRows.AutoDownloadKeepDays] (the non-zero keep-days window the screen feeds). */
 internal val StorageAutoDownloadCleanUpNowRows: List<SettingsRow> = listOf(
     StorageRows.AutoDownloadCleanUpNow,
-)
-
-/** The auto-arm row's [RowAdmission.ContentGated] exception — counted by no total (the strict derivation); the screen adds its term off the experimental Direct *arr flag. */
-internal val StorageAutoArmContentGatedRows: List<SettingsRow> = listOf(
-    StorageRows.AutoArmFromArr,
 )
 
 /**

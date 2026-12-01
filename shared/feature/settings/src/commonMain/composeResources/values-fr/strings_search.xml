@@ -471,8 +471,6 @@
     <string name="ss_experimental_subtitle">Fonctionnalités en accès anticipé en cours de développement</string>
     <string name="ss_HOME_CARD_CLIPPING_title">Découpe des cartes</string>
     <string name="ss_HOME_CARD_CLIPPING_subtitle">Découper les cartes de l'écran d'accueil selon leur forme arrondie</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_title">Intégration *arr directe</string>
-    <string name="ss_DIRECT_ARR_INTEGRATION_subtitle">Progression de la file de téléchargement et calendrier à venir de votre Radarr/Sonarr</string>
     <string name="ss_arr_settings_title">Serveurs Radarr / Sonarr</string>
     <string name="ss_arr_settings_subtitle">Configurer les connexions directes aux serveurs Radarr/Sonarr</string>
     <string name="ss_screensaver_transition_style_subtitle">Mode de transition entre les images</string>

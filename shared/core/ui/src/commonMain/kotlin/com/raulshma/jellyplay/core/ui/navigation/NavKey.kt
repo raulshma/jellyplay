@@ -669,8 +669,8 @@ sealed class Route : NavKey {
 
     /**
      * Direct Radarr/Sonarr integration settings — manual server override +
-     * Seerr auto-discovery toggle. Gated by
-     * [com.raulshma.jellyplay.core.model.ExperimentalFeature.DIRECT_ARR_INTEGRATION].
+     * Seerr auto-discovery toggle. Reached from the Integrations hub; no
+     * feature flag (ADR-0019).
      */
     @Serializable data class ArrSettings(val highlightSettingId: String? = null) : Route(),
         HighlightableRoute {
@@ -929,9 +929,9 @@ sealed class Route : NavKey {
     }
 
     /**
-     * Combined Sonarr + Radarr upcoming-releases calendar. Modal entry gated
-     * by [com.raulshma.jellyplay.core.model.ExperimentalFeature.DIRECT_ARR_INTEGRATION],
-     * mirroring [ArrQueue] / [Requests].
+     * Combined Sonarr + Radarr upcoming-releases calendar. The modal entry is
+     * always reachable; the screen shows a no-servers state until a Radarr or
+     * Sonarr server is configured (ADR-0019), mirroring [ArrQueue].
      */
     @Serializable data object UpcomingCalendar : Route() {
         override val isModal = true

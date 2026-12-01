@@ -66,8 +66,8 @@ import com.raulshma.jellyplay.feature.calendar.generated.resources.Res
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_empty_desc
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_empty_title
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_error_unknown
-import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_feature_disabled_desc
-import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_feature_disabled_title
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_no_servers_desc
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_no_servers_title
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_filter_all
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_filter_movies
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_filter_series
@@ -99,7 +99,6 @@ fun UpcomingCalendarScreen(
     viewModel: UpcomingCalendarViewModel = koinViewModel(),
 ) {
     val state by viewModel.state
-    val featureEnabled by viewModel.featureEnabled.collectAsStateWithLifecycle()
     // The hot poster map is NOT collected here: each card collects its own
     // slice through the VM's per-item flow (the photoFolderChildUrlsFor
     // pattern), so a poster-enrichment merge — which produces a new Map
@@ -119,7 +118,7 @@ fun UpcomingCalendarScreen(
     val listFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (!featureEnabled || state.isLoading || state.error != null || state.items.isEmpty()) 0 else 1,
+        itemCount = if (state.noServers || state.isLoading || state.error != null || state.items.isEmpty()) 0 else 1,
         tag = "calendar_init",
     )
 
@@ -155,9 +154,9 @@ fun UpcomingCalendarScreen(
 
         Box(modifier = Modifier.fillMaxSize()) {
             when {
-                !featureEnabled -> FeatureDisabledState(
-                    title = stringResource(Res.string.calendar_feature_disabled_title),
-                    body = stringResource(Res.string.calendar_feature_disabled_desc),
+                state.noServers -> FeatureDisabledState(
+                    title = stringResource(Res.string.calendar_no_servers_title),
+                    body = stringResource(Res.string.calendar_no_servers_desc),
                     ctaLabel = stringResource(Res.string.calendar_open_settings),
                     onOpenSettings = onOpenArrSettings,
                     modifier = Modifier.fillMaxSize(),

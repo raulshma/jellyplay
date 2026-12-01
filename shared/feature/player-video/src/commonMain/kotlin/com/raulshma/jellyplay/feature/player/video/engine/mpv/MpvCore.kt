@@ -629,9 +629,9 @@ public class MpvCore(
     /**
      * FILE_LOADED: host extras (desktop: per-item resets + pending-subtitle
      * flush + config full-apply; Android: the track re-polls), then the fold
-     * seeds READY + isPlaying from the LIVE core pause state — when the core
-     * auto-plays (default), `pause` never *changes*, so the pause observer
-     * alone would never fire (shared [MpvEventFold] semantics).
+     * seeds READY + isPlaying from the LIVE core pause state. Hosts may admit
+     * a file paused or playing, and `pause` need not change during startup,
+     * so the pause observer alone cannot seed this state.
      */
     public fun onFileLoaded() {
         hosts.onBeforeFileLoaded()

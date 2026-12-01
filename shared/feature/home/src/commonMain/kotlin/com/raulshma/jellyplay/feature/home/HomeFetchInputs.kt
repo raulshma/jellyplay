@@ -8,9 +8,9 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
  * ONE construction seam for the refresher's per-call inputs: the VM's mutable
  * preference mirrors stay in the VM and cross the seam as read-only providers,
  * re-read on every fetch, so a preference change can never half-apply
- * mid-fetch. Five separate constructor lambdas
+ * mid-fetch. Four separate constructor lambdas
  * (sectionPrefsProvider / seerrPreferencesProvider / discoverEnabledProvider /
- * directArrEnabledProvider / androidTvWatchNextEnabledProvider) would make
+ * androidTvWatchNextEnabledProvider) would make
  * every new home preference widen [HomeRefresher]'s constructor, both platform
  * factories and every test harness; here a new pref is one documented
  * member and a single argument site at each construction surface.
@@ -47,13 +47,6 @@ internal data class HomeFetchInputs(
      * VM's `discoverEnabled` mirror (Seerr enabled AND discover enabled).
      */
     val discoverEnabled: () -> Boolean,
-    /**
-     * Whether the direct *arr "Recently Grabbed" calendar row fetches — the
-     * WHAT gate for the arr fetch group inside [HomeRefresher.fetchOnce]
-     * (DIRECT_ARR_INTEGRATION experimental flag). Backed by the VM's
-     * `directArrEnabled` mirror.
-     */
-    val directArrEnabled: () -> Boolean,
     /**
      * Whether a Continue-Watching change also refreshes the Android TV
      * "Watch Next" OS row — read AFTER the fetch lands (inside the deferred

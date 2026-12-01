@@ -127,7 +127,7 @@ fun DownloadsSettingsScreen(
  * The `storage.downloads` group body — moved verbatim off the former combined
  * storage screen: the declared rows in catalog order (the schedule-window and
  * auto-download retention clusters behind their WhenOn parents, the
- * ContentGated auto-arm row behind the experimental Direct *arr flag), plus
+ * always-admitted auto-arm row), plus
  * the platform-conditional Live Updates opt-in row (outside the search
  * registry — the explicit +1 term).
  */
@@ -159,13 +159,7 @@ private fun DownloadsGroupBody(
         // carries — the emission `if`s below read it too).
         SettingsItemList(
             total = rowTotalFor(SettingsScreenGroups.storageDownloads, rowFlags) +
-                (if (showLiveUpdatesRow) 1 else 0) +
-                // The auto-arm row's ContentGated term: its
-                // admission rides the experimental Direct *arr
-                // flag (viewModel.directArrEnabled), not a
-                // flags-vocabulary gate — the +1 is explicit,
-                // like the Live Updates row's.
-                (if (viewModel.directArrEnabled) 1 else 0),
+                (if (showLiveUpdatesRow) 1 else 0),
         ) {
 
         // Shared picker labels — resolved in the composable body so
@@ -347,11 +341,10 @@ private fun DownloadsGroupBody(
             )
         }
 
-        // The gh-225 opt-in rides the experimental Direct *arr
-        // Integration flag: [RowAdmission.ContentGated] on the
-        // row (the screen owns the gate AND the +1 count term
-        // above — rowAdmitted would admit it unconditionally).
-        if (viewModel.directArrEnabled) {
+        // The gh-225 opt-in. Always admitted (ADR-0019 retired the
+        // experimental flag that used to gate it): with no Sonarr server
+        // configured the auto-arm stage is a no-op.
+        if (SettingsScreenGroups.storageDownloads.rowAdmitted(StorageRows.AutoArmFromArr.id, rowFlags)) {
             SettingToggleItem(
                 icon = Tabler.Outline.Rss,
                 title = rowTitle(StorageRows.AutoArmFromArr),

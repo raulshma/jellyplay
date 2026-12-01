@@ -148,7 +148,7 @@ class SettingsSearchCatalogTest {
         assertEquals(7, SettingsScreenGroups.security.items.size)
         assertEquals(4, SettingsScreenGroups.backup.items.size)
         assertEquals(1, SettingsScreenGroups.about.items.size)
-        assertEquals(5, SettingsScreenGroups.experimental.items.size)
+        assertEquals(4, SettingsScreenGroups.experimental.items.size)
         // Curated flat order starts with the account/session pair, and the
         // aggregation is a pure concatenation of the decorated per-screen
         // groups (no dedup, no reordering).

@@ -28,8 +28,8 @@
     <string name="arrqueue_status_unknown">Sconosciuto</string>
 
     <!-- Feature disabled state -->
-    <string name="arrqueue_disabled_title">L'integrazione *arr diretta è disattivata</string>
-    <string name="arrqueue_disabled_body">Abilitala in Impostazioni → Integrazioni per visualizzare la coda di download combinata.</string>
+    <string name="arrqueue_no_servers_title">Nessun server Radarr o Sonarr</string>
+    <string name="arrqueue_no_servers_body">Non è stato trovato alcun server Radarr o Sonarr. Aggiungine uno o attiva il rilevamento automatico di Seerr in Impostazioni → Integrazioni per visualizzare la coda di download combinata.</string>
     <string name="arrqueue_open_settings">Apri impostazioni *arr</string>
 
     <!-- Empty state -->

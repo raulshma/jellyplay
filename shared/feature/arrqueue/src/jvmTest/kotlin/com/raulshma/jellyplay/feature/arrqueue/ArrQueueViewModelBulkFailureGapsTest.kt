@@ -1,20 +1,16 @@
 package com.raulshma.jellyplay.feature.arrqueue
 
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
-import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
+import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -49,30 +45,19 @@ class ArrQueueViewModelBulkFailureGapsTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var arrRepository: ArrRepository
-    private lateinit var experimentalStore: ExperimentalStore
-    private lateinit var experimentalSlice: MutableStateFlow<ExperimentalSlice>
     private lateinit var queueFlow: MutableStateFlow<List<ArrQueueItem>>
 
     @BeforeTest
     fun setUp() {
         arrRepository = mockk()
-        experimentalStore = mockk()
-        experimentalSlice = MutableStateFlow(ExperimentalSlice())
         queueFlow = MutableStateFlow(emptyList())
-        every { experimentalStore.experimental } returns experimentalSlice
         every { arrRepository.queue() } returns queueFlow
         coEvery { arrRepository.refreshQueue() } returns Result.success(Unit)
-    }
-
-    private fun enableDirectArr() {
-        experimentalSlice.value = ExperimentalSlice(
-            enabledExperimentalFeatures = setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION),
-        )
+        coEvery { arrRepository.resolveServers() } returns Result.success(ArrServiceSummary())
     }
 
     private fun newViewModel(): ArrQueueViewModel = ArrQueueViewModel(
         arrRepository = arrRepository,
-        experimentalGate = ExperimentalFeatureGate(experimentalStore, CoroutineScope(mainDispatcherRule.testDispatcher)),
     )
 
     private fun item(queueId: Int, tmdbId: Int? = queueId) = ArrQueueItem(
@@ -86,7 +71,6 @@ class ArrQueueViewModelBulkFailureGapsTest {
 
     @Test
     fun deleteSelected_failure_emitsRaw_keepsSelection_andResetsTheBusyFlag() = runTest(mainDispatcherRule.testDispatcher) {
-        enableDirectArr()
         coEvery { arrRepository.deleteQueueItems(any(), any()) } returns
             Result.failure(RuntimeException("radarr offline"))
         queueFlow.value = listOf(item(1), item(2))
@@ -109,7 +93,6 @@ class ArrQueueViewModelBulkFailureGapsTest {
 
     @Test
     fun deleteSelected_success_withoutSearchAgain_firesNoSearches() = runTest(mainDispatcherRule.testDispatcher) {
-        enableDirectArr()
         coEvery { arrRepository.deleteQueueItems(any(), any()) } returns Result.success(Unit)
         queueFlow.value = listOf(item(1, tmdbId = 11), item(2, tmdbId = null))
         val viewModel = newViewModel()
@@ -130,7 +113,6 @@ class ArrQueueViewModelBulkFailureGapsTest {
 
     @Test
     fun refresh_failure_withNullMessage_surfacesNoError() = runTest(mainDispatcherRule.testDispatcher) {
-        enableDirectArr()
         coEvery { arrRepository.refreshQueue() } returns Result.failure(RuntimeException(null as String?))
         val viewModel = newViewModel()
         advanceUntilIdle()

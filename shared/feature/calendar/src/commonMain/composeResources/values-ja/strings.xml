@@ -25,7 +25,7 @@
     <string name="calendar_no_detail">このアイテムの詳細はありません。</string>
 
     <!-- Feature disabled -->
-    <string name="calendar_feature_disabled_title">*arr連携はオフです</string>
-    <string name="calendar_feature_disabled_desc">SonarrとRadarrからの今後のリリースを表示するには、設定 → 連携で有効にしてください。</string>
+    <string name="calendar_no_servers_title">Radarr / Sonarr サーバーがありません</string>
+    <string name="calendar_no_servers_desc">Radarr または Sonarr サーバーが見つかりませんでした。サーバーを追加するか、設定 → 連携で Seerr からの自動検出を有効にすると、今後のリリースを表示できます。</string>
     <string name="calendar_open_settings">*arrの設定を開く</string>
 </resources>

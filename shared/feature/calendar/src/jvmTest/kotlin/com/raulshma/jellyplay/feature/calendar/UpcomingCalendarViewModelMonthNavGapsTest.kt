@@ -2,17 +2,13 @@ package com.raulshma.jellyplay.feature.calendar
 
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalFeatureGate
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
-import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
-import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
+import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -32,7 +28,7 @@ import org.junit.Rule
 /**
  * Month-navigation and transient-state gaps in [UpcomingCalendarViewModel] NOT
  * pinned by [UpcomingCalendarViewModelTest] (which covers changeMonth/goToDate
- * windows, the feature gate and the enrichment):
+ * windows, the server gate and the enrichment):
  *
  * 1. [UpcomingCalendarViewModel.goToToday] — the third nav entry was untested:
  *    - already on the current month → no-op (no collector restart, no refresh);
@@ -40,7 +36,7 @@ import org.junit.Rule
  *      current month and refreshes.
  * 2. A month swap clears a previously surfaced refresh error (both
  *    [UpcomingCalendarViewModel.changeMonth] and [UpcomingCalendarViewModel.goToDate]
- *    copy `error = null` — the flag tests never observe the error path).
+ *    copy `error = null` — the main suite never observes the error path).
  * 3. The stale-emission guard in the month collector: items arriving after the
  *    visible month moved on are dropped, not mirrored into state.
  * 4. [UpcomingCalendarViewModel.setFilter] keeps items intact (pure state).
@@ -53,8 +49,6 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
 
     private lateinit var arr: ArrRepository
     private lateinit var seerr: SeerrRepository
-    private lateinit var experimentalStore: ExperimentalStore
-    private lateinit var experimentalSlice: MutableStateFlow<ExperimentalSlice>
 
     /** Backing flow behind ArrRepository.calendar; reseated per window. */
     private lateinit var calendarFlow: MutableStateFlow<List<ArrCalendarItem>>
@@ -65,9 +59,6 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
     fun setUp() {
         arr = mockk()
         seerr = mockk(relaxed = true)
-        experimentalStore = mockk()
-        experimentalSlice = MutableStateFlow(ExperimentalSlice())
-        every { experimentalStore.experimental } returns experimentalSlice
         calendarFlow = MutableStateFlow(emptyList())
         every { arr.calendar(any(), any()) } answers {
             calendarWindows += firstArg<LocalDate>() to secondArg<LocalDate>()
@@ -77,23 +68,14 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
             refreshCalls += firstArg<LocalDate>() to secondArg<LocalDate>()
             Result.success(Unit)
         }
+        coEvery { arr.resolveServers() } returns Result.success(ArrServiceSummary())
         // The enrichment watcher must never fire during these tests: no items
         // carry a tmdbId, and even if they did the seerr mock is relaxed.
-    }
-
-    private fun enableDirectArr() {
-        experimentalSlice.value = ExperimentalSlice(
-            enabledExperimentalFeatures = setOf(ExperimentalFeature.DIRECT_ARR_INTEGRATION),
-        )
     }
 
     private fun newViewModel() = UpcomingCalendarViewModel(
         arrRepository = arr,
         seerrRepository = seerr,
-        // Gate on the test Main dispatcher: cold `false` seed during VM init's
-        // synchronous refresh(), warmed by advanceUntilIdle (init timing —
-        // see ExperimentalFeatureGate's KDoc).
-        experimentalGate = ExperimentalFeatureGate(experimentalStore, CoroutineScope(mainDispatcherRule.testDispatcher)),
     )
 
     private fun item(title: String) = ArrCalendarItem(
@@ -107,7 +89,6 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
 
     @Test
     fun goToToday_onTheCurrentMonth_isANoop() = runTest {
-        enableDirectArr()
         val vm = newViewModel()
         advanceUntilIdle()
         val windowsBefore = calendarWindows.size
@@ -123,7 +104,6 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
 
     @Test
     fun goToToday_fromAnotherMonth_resetsTheWindowAndRefreshes() = runTest {
-        enableDirectArr()
         val vm = newViewModel()
         advanceUntilIdle()
         vm.changeMonth(-1)
@@ -141,7 +121,6 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
 
     @Test
     fun changeMonth_clearsAPreviouslySurfacedRefreshError() = runTest {
-        enableDirectArr()
         coEvery { arr.refreshCalendar(any(), any()) } coAnswers {
             refreshCalls += firstArg<LocalDate>() to secondArg<LocalDate>()
             Result.failure(RuntimeException("boom"))
@@ -165,7 +144,6 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
 
     @Test
     fun collector_dropsEmissionsFromAStaleMonthWindow() = runTest {
-        enableDirectArr()
         // A fresh flow per calendar() call, each starting EMPTY so only
         // explicit emissions can populate state: each collector window gets
         // its own flow, so a late emission into the OLD flow can only travel
@@ -202,7 +180,6 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
 
     @Test
     fun setFilter_keepsTheLoadedItemsIntact() = runTest {
-        enableDirectArr()
         val vm = newViewModel()
         advanceUntilIdle()
         calendarFlow.value = listOf(item("kept"))

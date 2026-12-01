@@ -419,7 +419,6 @@
     <string name="settings_exp_card_clipping_subtitle">滚动时将主页卡片裁剪到其行边缘（和圆角形状）</string>
     <string name="settings_exp_press_hold_preview">长按预览</string>
     <string name="settings_exp_press_hold_preview_subtitle">长按媒体卡片以窥视模糊的详情预览；松开以关闭</string>
-    <string name="settings_exp_arr_integration_subtitle">从你的 Radarr/Sonarr 在请求中显示下载队列进度，并在主页显示即将到来的日历。服务器详情从 Seerr 自动发现；在 *arr 设置中手动覆盖</string>
 
     <!-- LanguageSettingsScreen.kt subtitle section -->
 
