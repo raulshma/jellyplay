@@ -163,15 +163,15 @@
     <string name="onboarding_review_subtitle_size">Tamanho das legendas</string>
     <string name="onboarding_review_pin">Bloqueio por PIN</string>
     <string name="onboarding_review_seerr">Seerr</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="onboarding_next_finish">Finish setup</string>
-    <string name="onboarding_up_next">Up next: %1$s</string>
-    <string name="onboarding_chapter_intro">Getting started</string>
-    <string name="onboarding_chapter_look">Make it yours</string>
-    <string name="onboarding_chapter_play">Play your way</string>
-    <string name="onboarding_chapter_safety">Safety &amp; extras</string>
-    <string name="onboarding_chapter_finish">Finish up</string>
-    <string name="onboarding_seerr_set_up_later">Set up later</string>
+    <!-- Chapters & navigation -->
+    <string name="onboarding_next_finish">Concluir configuração</string>
+    <string name="onboarding_up_next">A seguir: %1$s</string>
+    <string name="onboarding_chapter_intro">Primeiros passos</string>
+    <string name="onboarding_chapter_look">Deixe do seu jeito</string>
+    <string name="onboarding_chapter_play">Reproduza do seu jeito</string>
+    <string name="onboarding_chapter_safety">Segurança e extras</string>
+    <string name="onboarding_chapter_finish">Finalização</string>
+    <string name="onboarding_seerr_set_up_later">Configurar depois</string>
     <!-- Redesign: localized enum labels + welcome action -->
     <string name="onboarding_get_started">Começar</string>
     <string name="onboarding_home_layout_mode_video">Vídeo</string>

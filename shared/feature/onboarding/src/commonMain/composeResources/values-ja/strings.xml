@@ -163,15 +163,15 @@
     <string name="onboarding_review_subtitle_size">字幕サイズ</string>
     <string name="onboarding_review_pin">PIN ロック</string>
     <string name="onboarding_review_seerr">Seerr</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="onboarding_next_finish">Finish setup</string>
-    <string name="onboarding_up_next">Up next: %1$s</string>
-    <string name="onboarding_chapter_intro">Getting started</string>
-    <string name="onboarding_chapter_look">Make it yours</string>
-    <string name="onboarding_chapter_play">Play your way</string>
-    <string name="onboarding_chapter_safety">Safety &amp; extras</string>
-    <string name="onboarding_chapter_finish">Finish up</string>
-    <string name="onboarding_seerr_set_up_later">Set up later</string>
+    <!-- Chapters & navigation -->
+    <string name="onboarding_next_finish">セットアップを完了</string>
+    <string name="onboarding_up_next">次へ: %1$s</string>
+    <string name="onboarding_chapter_intro">はじめに</string>
+    <string name="onboarding_chapter_look">自分好みにカスタマイズ</string>
+    <string name="onboarding_chapter_play">好みの再生設定</string>
+    <string name="onboarding_chapter_safety">セキュリティと追加機能</string>
+    <string name="onboarding_chapter_finish">仕上げ</string>
+    <string name="onboarding_seerr_set_up_later">後で設定する</string>
     <!-- Redesign: localized enum labels + welcome action -->
     <string name="onboarding_get_started">始める</string>
     <string name="onboarding_home_layout_mode_video">動画</string>
