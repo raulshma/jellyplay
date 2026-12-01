@@ -1115,12 +1115,12 @@ class DetailViewModel internal constructor(
     fun getChapterImageUrl(itemId: String, imageIndex: Int, tag: String?): String =
         imageUrlProvider.getChapterImageUrl(itemId, imageIndex, tag)
 
-    fun getBackdropUrl(itemId: String): String =
-        imageUrlProvider.getBackdropUrl(itemId)
-
-    /** Wide-card backdrop width matching Home's resume/next-up rows for Coil placeholder handoff. */
-    fun getWideCardBackdropUrl(itemId: String): String =
-        imageUrlProvider.getBackdropUrl(itemId, maxWidth = ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH)
+    fun getBackdropUrl(itemId: String, maxWidth: Int? = null): String =
+        if (maxWidth != null) {
+            imageUrlProvider.getBackdropUrl(itemId, maxWidth = maxWidth)
+        } else {
+            imageUrlProvider.getBackdropUrl(itemId)
+        }
 
     /**
      * The item/tag-aware artwork resolver (the [ArtworkUrls] seam): one

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import com.raulshma.jellyplay.core.data.download.toSeriesPolicyChoice
+import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -542,8 +543,10 @@ fun MediaDetailScreen(
                         // leg of the content tree's backdrop fold (an id with
                         // no MediaItem in scope). The same read the screen's
                         // own backdropUrl fold makes below.
-                        getBackdropUrl = viewModel::getBackdropUrl,
-                        getWideCardBackdropUrl = viewModel::getWideCardBackdropUrl,
+                        getBackdropUrl = { id -> viewModel.getBackdropUrl(id) },
+                        getWideCardBackdropUrl = { id ->
+                            viewModel.getBackdropUrl(id, maxWidth = ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH)
+                        },
                     )
                 }
 
