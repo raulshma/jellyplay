@@ -1082,7 +1082,12 @@ class MpvPlayerEngine(
      * v0.11.8 black-screen repro in exactly that state), so the engine
      * verifies its own play commands instead of trusting the return code.
      */
-    private var loadVerify: Pair<PlaybackRequest, Long>? = null
+    private val loadVerifyFlow = MutableStateFlow<Pair<PlaybackRequest, Long>?>(null)
+    private var loadVerify: Pair<PlaybackRequest, Long>?
+        get() = loadVerifyFlow.value
+        set(value) {
+            loadVerifyFlow.value = value
+        }
     private var loadRetryCount = 0
 
     /**
@@ -1775,14 +1780,24 @@ class MpvPlayerEngine(
         watchdogTickerJob?.cancel()
         watchdogTickerJob = engineScope.launch {
             while (isActive) {
-                if (loadVerify == null && (!_isPlaying.value || _playbackState.value != EnginePlaybackState.READY)) {
+                if (!shouldWatchdogRun(
+                        hasPendingLoadVerify = loadVerify != null,
+                        isPlaying = _isPlaying.value,
+                        playbackState = _playbackState.value,
+                    )
+                ) {
                     // Let the watchdog clear its stall windows once, then
-                    // suspend until playback resumes (or a new load restarts
-                    // this job) instead of waking the Main looper every second
-                    // while paused or ended.
+                    // suspend until playback resumes or a deferred surface load
+                    // arms loadVerify (so pendingRequest -> createView() ->
+                    // playDirect() wakes the load-verification check even when
+                    // mpv drops loadfile before playback becomes READY).
                     core.onStallWatchdogTick(nowMs = android.os.SystemClock.elapsedRealtime())
-                    combine(_isPlaying, _playbackState) { playing, state ->
-                        playing && state == EnginePlaybackState.READY
+                    combine(_isPlaying, _playbackState, loadVerifyFlow) { playing, state, verify ->
+                        shouldWatchdogRun(
+                            hasPendingLoadVerify = verify != null,
+                            isPlaying = playing,
+                            playbackState = state,
+                        )
                     }.first { it }
                     continue
                 }
@@ -2402,3 +2417,16 @@ class MpvPlayerEngine(
 // channelMixModeToAudioChannels, audioNormalizationModeToAfFilter) moved to
 // commonMain (MpvAudioMappings.kt) so the tables stay unit-testable from
 // jvmTest; same package, call-sites unchanged.
+
+/**
+ * Pure wake/run predicate for [MpvPlayerEngine]'s watchdog ticker: stays
+ * awake while a `loadfile` confirmation (`loadVerify`) is armed (including
+ * before playback reaches `READY` after a deferred surface attach) or while
+ * active playback is `READY`, and suspends with zero 1 Hz ticks when idle,
+ * paused, or ended with no pending load verification.
+ */
+internal fun shouldWatchdogRun(
+    hasPendingLoadVerify: Boolean,
+    isPlaying: Boolean,
+    playbackState: EnginePlaybackState,
+): Boolean = hasPendingLoadVerify || (isPlaying && playbackState == EnginePlaybackState.READY)

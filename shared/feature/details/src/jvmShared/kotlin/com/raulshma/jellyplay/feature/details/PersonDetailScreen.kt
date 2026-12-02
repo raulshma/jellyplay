@@ -17,9 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,9 +50,11 @@ import com.raulshma.jellyplay.core.ui.components.rememberQuickActionIntake
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableGrid
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
+import com.raulshma.jellyplay.core.ui.tv.defaultGridCacheWindow
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
@@ -146,14 +151,31 @@ private fun PersonFilmography(
                 }
         }
     }
-    // Hoisted seen-set so filmography cards animate in once per screen visit
-    // and compose settled when scrolling back into view.
-    val animatedIds = remember { mutableSetOf<String>() }
+    // Hoisted grid state + seen-set so filmography cards animate in once per
+    // screen visit via a single list-level observer (no per-card effects).
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    val gridState = rememberLazyGridState(cacheWindow = defaultGridCacheWindow())
+    val animatedIds = remember { mutableStateMapOf<String, Unit>() }
+    LaunchedEffect(gridState, visibleFilmography) {
+        val knownIds = visibleFilmography.mapTo(HashSet(visibleFilmography.size * 2)) { it.id }
+        snapshotFlow {
+            gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+                (info.key as? String)?.takeIf { it in knownIds && it !in animatedIds }
+            }
+        }
+            .distinctUntilChanged()
+            .collect { newlyVisibleIds ->
+                if (newlyVisibleIds.isNotEmpty()) {
+                    newlyVisibleIds.forEach { animatedIds[it] = Unit }
+                }
+            }
+    }
 
     TvFocusableGrid(
         itemCount = visibleFilmography.size,
         key = { visibleFilmography[it].id },
         columns = GridCells.Adaptive(gridMin),
+        state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = contentPad,
@@ -214,17 +236,10 @@ private fun PersonFilmography(
         },
     ) { index, itemModifier ->
         val item = visibleFilmography[index]
-        val alreadyAnimated = item.id in animatedIds
-        val visible = remember { mutableStateOf(alreadyAnimated) }
+        val isVisible by remember(item.id) { derivedStateOf { item.id in animatedIds } }
         val clickHandler = remember(item.id) { { onItemClick(item.id) } }
-        if (!alreadyAnimated) {
-            LaunchedEffect(item.id) {
-                visible.value = true
-                animatedIds += item.id
-            }
-        }
         AnimatedVisibility(
-            visible = visible.value,
+            visible = isVisible,
             enter = fadeIn(
                 animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
             ) + slideInVertically(
