@@ -32,6 +32,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
@@ -75,6 +76,7 @@ fun CalendarCard(
                 url = item.posterPath ?: "",
                 fallbackUrls = listOfNotNull(enrichedPosterUrl),
                 contentDescription = item.title,
+                size = rememberDpDecodeSize(54.dp, 80.dp),
                 modifier = Modifier.size(width = 54.dp, height = 80.dp),
                 placeholderIcon = Tabler.Outline.Checks,
             )

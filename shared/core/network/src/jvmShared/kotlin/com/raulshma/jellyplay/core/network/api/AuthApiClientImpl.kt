@@ -236,15 +236,30 @@ class AuthApiClientImpl(
         // entries miss by construction.
     }
 
+    @Volatile
+    private var unauthenticatedClient: Pair<String, ApiClient>? = null
+
+    private fun quickConnectClient(serverAddress: String): ApiClient =
+        engine.api ?: run {
+            val cached = unauthenticatedClient
+            if (cached != null && cached.first == serverAddress) {
+                cached.second
+            } else {
+                engine.createApiClient(serverAddress, accessToken = null).also { created ->
+                    unauthenticatedClient = serverAddress to created
+                }
+            }
+        }
+
     override suspend fun isQuickConnectEnabled(): Result<Boolean> = engine.apiResultWithRetry {
         val server = engine.currentServer.value ?: throw IllegalStateException("Not connected to server")
-        val client = engine.api ?: engine.createApiClient(server.address, accessToken = null)
+        val client = quickConnectClient(server.address)
         client.quickConnectApi.getQuickConnectEnabled().content
     }
 
     override suspend fun initiateQuickConnect(): Result<QuickConnectInfo> = engine.apiResultWithRetry {
         val server = engine.currentServer.value ?: throw IllegalStateException("Not connected to server")
-        val client = engine.api ?: engine.createApiClient(server.address, accessToken = null)
+        val client = quickConnectClient(server.address)
         val result = client.quickConnectApi.initiateQuickConnect().content
         QuickConnectInfo(
             secret = result.secret,
@@ -254,7 +269,7 @@ class AuthApiClientImpl(
 
     override suspend fun getQuickConnectState(secret: String): Result<QuickConnectState> = engine.apiResultWithRetry {
         val server = engine.currentServer.value ?: throw IllegalStateException("Not connected to server")
-        val client = engine.api ?: engine.createApiClient(server.address, accessToken = null)
+        val client = quickConnectClient(server.address)
         val result = client.quickConnectApi.getQuickConnectState(secret = secret).content
         QuickConnectState(
             authenticated = result.authenticated,

@@ -26,6 +26,7 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.OfflineMediaItem
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.OFFLINE_WATCHED_THRESHOLD_PERCENT
+import com.raulshma.jellyplay.core.model.isWatchedPercentage
 import com.raulshma.jellyplay.core.model.toMediaItem
 import com.raulshma.jellyplay.core.model.OfflinePersonInfo
 import com.raulshma.jellyplay.core.model.OfflineSyncState
@@ -103,7 +104,7 @@ class OfflineRepositoryImpl constructor(
      * collector thread.
      */
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
-) : OfflineRepository, SeriesArtReads {
+) : OfflineRepository, SeriesArtReads, OfflineWatchedReads {
 
     /**
      * The shared deletion choreography (see the class KDoc for the six-step
@@ -391,6 +392,21 @@ class OfflineRepositoryImpl constructor(
                     ResolvedSeriesArt(poster, row.blurHashPrimary)
                 }
                 if (art != null) put(row.id, art)
+            }
+        }
+    }
+
+    override suspend fun getWatchedItemIds(itemIds: List<String>): Set<String> {
+        if (itemIds.isEmpty()) return emptySet()
+        return buildSet {
+            for (chunk in itemIds.distinct().chunked(SQLITE_HOST_VARIABLE_CHUNK_SIZE)) {
+                for (row in offlineMediaDao.getWatchedProjectionRows(chunk)) {
+                    val isPlayed = row.isPlayed ?: false
+                    val playedPercentage = row.playedPercentage ?: 0.0
+                    if (isPlayed || isWatchedPercentage(playedPercentage)) {
+                        add(row.id)
+                    }
+                }
             }
         }
     }

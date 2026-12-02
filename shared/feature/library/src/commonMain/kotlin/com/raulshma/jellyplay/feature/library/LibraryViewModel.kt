@@ -39,7 +39,10 @@ import com.raulshma.jellyplay.feature.library.generated.resources.data_download_
 import com.raulshma.jellyplay.feature.library.generated.resources.data_download_started
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.PagedMediaGridHost
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -85,6 +88,9 @@ internal class LibraryViewModel(
     val artworkUrls: ArtworkUrls,
     private val photoFolderPrefetcher: PhotoFolderPrefetcher,
     private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore,
+    // Off-main filter/sort dispatcher (the LogsViewModel.parseDispatcher seam):
+    // production omits it; tests pin the test scheduler.
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : JellyPlayViewModel() {
 
     // ---- Browser state: one value type owning {folder, filters, viewMode, ----
@@ -347,7 +353,11 @@ internal class LibraryViewModel(
                         prepend = LoadState.NotLoading(endOfPaginationReached = false),
                         append = LoadState.NotLoading(endOfPaginationReached = false),
                     )
-                    items.map { PagingData.from(it.toFilteredLibraryItems(filters), idleStates) }
+                    items.map { list ->
+                        withContext(computeDispatcher) {
+                            PagingData.from(list.toFilteredLibraryItems(filters), idleStates)
+                        }
+                    }
                 } else {
                     libraryFeed.getMediaItemsPaged(
                         parentId = folder?.id,

@@ -6,13 +6,14 @@ import com.raulshma.jellyplay.core.data.log.Log
 import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.repository.MediaCacheInvalidator
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEntry
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
 import com.raulshma.jellyplay.core.data.repository.UserDataAnnouncer
 import com.raulshma.jellyplay.core.data.repository.UserDataWriteOperations
-import com.raulshma.jellyplay.core.model.isWatchedOffline
 import kotlinx.coroutines.sync.Semaphore
 
 /**
@@ -27,10 +28,12 @@ import kotlinx.coroutines.sync.Semaphore
  */
 class PlaybackOutboxDrainerImpl(
     private val outbox: PlaybackOutboxRepository,
+    private val outboxIntentReads: PlaybackOutboxIntentReads,
     private val outboxReplay: PlaybackOutboxReplay,
     private val offlineModeManager: OfflineModeManager,
     private val playedStateSync: PlayedStateSync,
     private val offlineRepository: OfflineRepository,
+    private val offlineWatchedReads: OfflineWatchedReads,
     /**
      * The derived watched flips route through the write seam's deep
      * [UserDataWriteOperations.recordDrainedPlays] (not raw
@@ -183,14 +186,13 @@ class PlaybackOutboxDrainerImpl(
      * The check reads the outbox, not just this drain's snapshot: a
      * dead-lettered PLAYED row is as authoritative as a pending one.
      */
-    private suspend fun stagedPlayedIntentItemIds(pending: List<PlaybackOutboxEntry>): Set<String> =
-        pending
-            .map { it.itemId }
-            .distinct()
-            .filter { itemId ->
-                runCatchingRethrowingCancellation { outbox.hasUnsyncedPlayedIntent(itemId) }.getOrDefault(false)
-            }
-            .toSet()
+    private suspend fun stagedPlayedIntentItemIds(pending: List<PlaybackOutboxEntry>): Set<String> {
+        val itemIds = pending.map { it.itemId }.distinct()
+        if (itemIds.isEmpty()) return emptySet()
+        return runCatchingRethrowingCancellation {
+            outboxIntentReads.getUnsyncedIntentItemIds(itemIds, PlaybackOutboxEventType.PLAYED)
+        }.getOrDefault(emptySet())
+    }
 
     /**
      * Second net for #153: a watched offline session whose PLAYED outbox row
@@ -205,21 +207,22 @@ class PlaybackOutboxDrainerImpl(
     private suspend fun deriveWatchedItemIds(
         pending: List<PlaybackOutboxEntry>,
         playedIntentItemIds: Set<String>,
-    ): Set<String> =
-        pending
+    ): Set<String> {
+        val candidates = pending
             .filter { it.eventType in TELEMETRY_EVENT_TYPES }
             .map { it.itemId }
             .distinct()
             .filter { it !in playedIntentItemIds }
-            .filter { itemId ->
-                runCatchingRethrowingCancellation { !outbox.hasUnsyncedUnplayedIntent(itemId) }.getOrDefault(false)
-            }
-            .filter { itemId ->
-                runCatchingRethrowingCancellation { offlineRepository.getOfflineItem(itemId) }.getOrNull()
-                    ?.let { row -> row.isWatchedOffline }
-                    ?: false
-            }
-            .toSet()
+        if (candidates.isEmpty()) return emptySet()
+        val unplayedIntentIds = runCatchingRethrowingCancellation {
+            outboxIntentReads.getUnsyncedIntentItemIds(candidates, PlaybackOutboxEventType.UNPLAYED)
+        }.getOrElse { return emptySet() }
+        val remaining = candidates.filter { it !in unplayedIntentIds }
+        if (remaining.isEmpty()) return emptySet()
+        return runCatchingRethrowingCancellation {
+            offlineWatchedReads.getWatchedItemIds(remaining)
+        }.getOrDefault(emptySet())
+    }
 
     /**
      * Replays the pending entries oldest-first, returning an
@@ -321,16 +324,16 @@ class PlaybackOutboxDrainerImpl(
         reconciledItems: MutableSet<String>,
         selfAnnouncedItemIds: MutableSet<String>,
     ): Boolean {
+        if (derivedWatchedItemIds.isEmpty()) return false
         var anyFailure = false
-        if (derivedWatchedItemIds.isNotEmpty()) {
-            runCatchingRethrowingCancellation { userDataWrites.recordDrainedPlays(derivedWatchedItemIds.toList()) }
-                .onFailure { anyFailure = true }
-        }
+        runCatchingRethrowingCancellation { userDataWrites.recordDrainedPlays(derivedWatchedItemIds.toList()) }
+            .onFailure { anyFailure = true }
+        val candidateList = derivedWatchedItemIds.toList()
+        val undeliveredIds = runCatchingRethrowingCancellation {
+            outboxIntentReads.getUnsyncedIntentItemIds(candidateList, PlaybackOutboxEventType.PLAYED)
+        }.getOrElse { candidateList.toSet() }
         for (itemId in derivedWatchedItemIds) {
-            val delivered = runCatchingRethrowingCancellation {
-                outbox.isPlayedStateIntentDelivered(itemId, played = true)
-            }.getOrDefault(false)
-            if (delivered) {
+            if (itemId !in undeliveredIds) {
                 reconciledItems.add(itemId)
                 selfAnnouncedItemIds.add(itemId)
             } else {

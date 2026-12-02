@@ -35,6 +35,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
 import com.raulshma.jellyplay.feature.music.generated.resources.music_play
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import androidx.compose.animation.core.animateFloatAsState
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -92,6 +93,7 @@ fun HeartShapeArtistCard(
                         url = imageUrl,
                         contentDescription = artist.name,
                         blurHash = artist.blurHashes.primary,
+                        size = rememberDpDecodeSize(120.dp),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(120.dp)

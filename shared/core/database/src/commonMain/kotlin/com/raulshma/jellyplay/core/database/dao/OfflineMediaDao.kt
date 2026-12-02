@@ -261,6 +261,14 @@ interface OfflineMediaDao {
     suspend fun getSeriesArtRows(ids: List<String>): List<SeriesArtRow>
 
     /**
+     * Narrow `(id, isPlayed, playedPercentage)` projection of the rows for
+     * [ids] in one read — used by `PlaybackOutboxDrainerImpl` so watched-status
+     * derivation skips loading full metadata blobs and resolving local artwork.
+     */
+    @Query("SELECT id, isPlayed, playedPercentage FROM offline_media_with_playback WHERE id IN (:ids)")
+    suspend fun getWatchedProjectionRows(ids: List<String>): List<OfflineWatchedProjectionRow>
+
+    /**
      * Whether any offline row's `peopleJson` references the person whose
      * [personReferenceLikePattern] built [pattern]. Per-candidate existence
      * check for cast-image cleanup after a delete (see
@@ -360,6 +368,17 @@ data class SeriesArtRow(
     val id: String,
     val posterPath: String?,
     val blurHashPrimary: String?,
+)
+
+/**
+ * `(id, isPlayed, playedPercentage)` projection used by
+ * [OfflineMediaDao.getWatchedProjectionRows] for watched-predicate checks
+ * without decoding metadata blobs or resolving artwork.
+ */
+data class OfflineWatchedProjectionRow(
+    val id: String,
+    val isPlayed: Boolean?,
+    val playedPercentage: Double?,
 )
 
 /**

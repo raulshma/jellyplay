@@ -181,3 +181,17 @@ data class ResolvedSeriesArt(
     val posterPath: String?,
     val blurHashPrimary: String?,
 )
+
+/**
+ * Narrow watched-predicate batch read beside [OfflineRepository] (whose surface
+ * ratchet keeps the offline-library seam closed), implemented by the same
+ * [OfflineRepositoryImpl] single. Used by `PlaybackOutboxDrainerImpl` so
+ * deriving played flips skips full metadata blob decodes and artwork resolution.
+ */
+interface OfflineWatchedReads {
+    /**
+     * Returns the subset of [itemIds] whose offline mirror row currently reads
+     * as watched (`isPlayed || isWatchedPercentage(playedPercentage)`).
+     */
+    suspend fun getWatchedItemIds(itemIds: List<String>): Set<String>
+}

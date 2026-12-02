@@ -37,7 +37,10 @@ kotlin {
             // cancellation-safety seam (zero-dependency leaf, no cycle).
             implementation(project(":shared:core:concurrency"))
             implementation(libs.jb.compose.saveable)
-            implementation(libs.coil.compose)
+            // MediaImage/rememberDpDecodeSize expose coil3.size.Size in their
+            // public signatures — `api` so feature callers pass decode hints
+            // without redeclaring Coil (kotlinx-datetime precedent above).
+            api(libs.coil.compose)
             // MarkdownText's engine: the mikepenz 0.41.0 pin
             // publishes Kotlin-2.3-built klibs, so the SAME GFM pipeline
             // renders on android + desktop (see the catalog note).

@@ -68,6 +68,7 @@ import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.episodeCode
 import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayName
 import java.io.File
 import java.text.DateFormat
@@ -482,6 +483,7 @@ private fun HeroMediaSummaryBar(
             MediaImage(
                 url = resolvedPosterUrl,
                 contentDescription = item.name,
+                size = rememberDpDecodeSize(36.dp, 54.dp),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(width = 36.dp, height = 54.dp)

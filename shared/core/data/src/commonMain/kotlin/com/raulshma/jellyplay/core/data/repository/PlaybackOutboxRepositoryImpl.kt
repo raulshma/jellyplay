@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.data.repository
 
 import com.raulshma.jellyplay.core.model.EpochMillisSource
+import com.raulshma.jellyplay.core.data.util.SQLITE_HOST_VARIABLE_CHUNK_SIZE
 import com.raulshma.jellyplay.core.data.util.ioDispatcher
 import com.raulshma.jellyplay.core.database.dao.PlaybackOutboxDao
 import com.raulshma.jellyplay.core.database.entity.PlaybackOutboxEntity
@@ -27,7 +28,7 @@ class PlaybackOutboxRepositoryImpl constructor(
     private val dao: PlaybackOutboxDao,
     /** Clock seam for the outbox rows' `recordedAt`/`createdAt` stamps. */
     private val timeSource: EpochMillisSource,
-) : PlaybackOutboxRepository {
+) : PlaybackOutboxRepository, PlaybackOutboxIntentReads {
 
     // Serialises the read-modify-write coalescence so concurrent PROGRESS
     // reports from the reporter loop and a STOP from release do not interleave.
@@ -243,6 +244,18 @@ class PlaybackOutboxRepositoryImpl constructor(
 
     override suspend fun hasUnsyncedUnplayedIntent(itemId: String): Boolean = withContext(ioDispatcher) {
         dao.hasUnsyncedIntent(itemId, PlaybackOutboxEventType.UNPLAYED.name)
+    }
+
+    override suspend fun getUnsyncedIntentItemIds(
+        itemIds: List<String>,
+        eventType: PlaybackOutboxEventType,
+    ): Set<String> = withContext(ioDispatcher) {
+        if (itemIds.isEmpty()) return@withContext emptySet()
+        buildSet {
+            for (chunk in itemIds.distinct().chunked(SQLITE_HOST_VARIABLE_CHUNK_SIZE)) {
+                addAll(dao.getUnsyncedIntentItemIds(chunk, eventType.name))
+            }
+        }
     }
 
     override suspend fun deletePlayedStateIntents(itemId: String) = withContext(ioDispatcher) {

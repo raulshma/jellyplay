@@ -396,72 +396,74 @@ fun JellyPlayTheme(
         }
     }
 
-    val shapes = when (variant) {
-        ThemeVariant.SYNTHWAVE -> {
-            Shapes(
-                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                small = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-            )
-        }
-        ThemeVariant.AURORA -> {
-            Shapes(
-                extraSmall = AbsoluteSmoothCornerShape(12.dp, 60),
-                small = AbsoluteSmoothCornerShape(16.dp, 60),
-                medium = AbsoluteSmoothCornerShape(22.dp, 60),
-                large = AbsoluteSmoothCornerShape(30.dp, 60),
-                extraLarge = AbsoluteSmoothCornerShape(38.dp, 60),
-            )
-        }
-        ThemeVariant.SOOTHING -> {
-            Shapes(
-                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-            )
-        }
-        ThemeVariant.SAKURA -> {
-            Shapes(
-                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
-            )
-        }
-        ThemeVariant.MONOCHROME -> {
-            Shapes(
-                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
-            )
-        }
-        ThemeVariant.VECTOR_POP -> {
-            Shapes(
-                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-                small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            )
-        }
-        ThemeVariant.VIVID -> {
-            Shapes(
-                extraSmall = AbsoluteSmoothCornerShape(14.dp, 60),
-                small = AbsoluteSmoothCornerShape(18.dp, 60),
-                medium = AbsoluteSmoothCornerShape(24.dp, 60),
-                large = AbsoluteSmoothCornerShape(30.dp, 60),
-                extraLarge = AbsoluteSmoothCornerShape(36.dp, 60),
-            )
-        }
-        ThemeVariant.STANDARD -> {
-            DefaultShapes
+    val shapes = remember(variant) {
+        when (variant) {
+            ThemeVariant.SYNTHWAVE -> {
+                Shapes(
+                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+                    small = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+                    medium = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+                    large = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+                )
+            }
+            ThemeVariant.AURORA -> {
+                Shapes(
+                    extraSmall = AbsoluteSmoothCornerShape(12.dp, 60),
+                    small = AbsoluteSmoothCornerShape(16.dp, 60),
+                    medium = AbsoluteSmoothCornerShape(22.dp, 60),
+                    large = AbsoluteSmoothCornerShape(30.dp, 60),
+                    extraLarge = AbsoluteSmoothCornerShape(38.dp, 60),
+                )
+            }
+            ThemeVariant.SOOTHING -> {
+                Shapes(
+                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    large = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                )
+            }
+            ThemeVariant.SAKURA -> {
+                Shapes(
+                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+                )
+            }
+            ThemeVariant.MONOCHROME -> {
+                Shapes(
+                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+                )
+            }
+            ThemeVariant.VECTOR_POP -> {
+                Shapes(
+                    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+                    small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                    medium = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    large = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                )
+            }
+            ThemeVariant.VIVID -> {
+                Shapes(
+                    extraSmall = AbsoluteSmoothCornerShape(14.dp, 60),
+                    small = AbsoluteSmoothCornerShape(18.dp, 60),
+                    medium = AbsoluteSmoothCornerShape(24.dp, 60),
+                    large = AbsoluteSmoothCornerShape(30.dp, 60),
+                    extraLarge = AbsoluteSmoothCornerShape(36.dp, 60),
+                )
+            }
+            ThemeVariant.STANDARD -> {
+                DefaultShapes
+            }
         }
     }
 

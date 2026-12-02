@@ -302,6 +302,7 @@ class LibVlcPlayerEngine(
         }
     }
     private var cachedDurationMs: Long = 0L
+    private var lengthProbeExhausted: Boolean = false
 
     /**
      * Event-cached playhead (ms), maintained by the `TimeChanged` listener —
@@ -441,6 +442,7 @@ class LibVlcPlayerEngine(
                 val len = event.lengthChanged
                 if (len > 0L) {
                     cachedDurationMs = len
+                    lengthProbeExhausted = false
                 }
             }
             MediaPlayer.Event.ESAdded,
@@ -571,6 +573,7 @@ class LibVlcPlayerEngine(
     /** The libVLC residue cleared alongside the base published-state reset: the cached duration. */
     override fun onResetItemScopedState() {
         cachedDurationMs = 0L
+        lengthProbeExhausted = false
         // The stats model dies with the item too — the new item's first stats
         // tick must read + publish fresh, never suppressed by the previous
         // item's sample (the Exo/mpv resetStatsGuard arm).
@@ -616,6 +619,7 @@ class LibVlcPlayerEngine(
         // media's first events land).
         cachedPositionMs = 0L
         cachedDurationMs = 0L
+        lengthProbeExhausted = false
         // The buffering quantization's last-applied stamp ditto: the new
         // media's first (0%) event must publish even though it quantizes to
         // the same whole percent the previous media ended on.
@@ -1181,12 +1185,21 @@ class LibVlcPlayerEngine(
     override val durationMs: Long
         get() {
             // Event-cached (LengthChanged) first; until the event lands, the
-            // legacy JNI length read fills the cache — the unknown window
-            // only, never the steady state.
+            // legacy JNI length read fills the cache — once active playback
+            // reports no length, stop polling JNI on every tick for live streams.
             cachedDurationMs.takeIf { it > 0L }?.let { return it }
+            if (lengthProbeExhausted) return 0L
             return try {
                 val len = (mediaPlayer?.length ?: 0L).coerceAtLeast(0L)
-                if (len > 0) { cachedDurationMs = len; len } else 0L
+                if (len > 0) {
+                    cachedDurationMs = len
+                    len
+                } else {
+                    if (cachedPositionMs > 0L) {
+                        lengthProbeExhausted = true
+                    }
+                    0L
+                }
             } catch (_: Exception) { 0L }
         }
 

@@ -814,4 +814,23 @@ class OfflineMediaDaoTest {
 
         assertEquals(1, related.size)
     }
+
+    @Test
+    fun `getWatchedProjectionRows returns id isPlayed and playedPercentage for matching rows`() = runTest {
+        offlineMediaDao.upsertAll(listOf(createMedia(id = "m1"), createMedia(id = "m2"), createMedia(id = "m3")))
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m1", isPlayed = true, playedPercentage = 100.0))
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m2", isPlayed = false, playedPercentage = 42.5))
+
+        val rows = offlineMediaDao.getWatchedProjectionRows(listOf("m1", "m2", "m3", "missing"))
+            .associateBy { it.id }
+
+        assertEquals(3, rows.size)
+        assertEquals(true, rows["m1"]?.isPlayed)
+        assertEquals(100.0, rows["m1"]?.playedPercentage)
+        assertEquals(false, rows["m2"]?.isPlayed)
+        assertEquals(42.5, rows["m2"]?.playedPercentage)
+        assertNull(rows["m3"]?.isPlayed)
+        assertNull(rows["m3"]?.playedPercentage)
+        assertNull(rows["missing"])
+    }
 }

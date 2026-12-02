@@ -42,6 +42,7 @@ import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberInlineConfirm
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.feature.requests.generated.resources.Res
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_approve
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_cancel
@@ -146,6 +147,7 @@ fun RequestListItem(
                     MediaImage(
                         url = mediaInfo.posterUrl,
                         contentDescription = displayTitle,
+                        size = rememberDpDecodeSize(48.dp, 72.dp),
                         modifier = Modifier.size(width = 48.dp, height = 72.dp),
                         contentScale = ContentScale.Crop,
                         crossfade = true,

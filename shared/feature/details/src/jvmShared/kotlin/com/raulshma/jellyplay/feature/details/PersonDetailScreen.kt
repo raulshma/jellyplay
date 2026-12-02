@@ -146,6 +146,9 @@ private fun PersonFilmography(
                 }
         }
     }
+    // Hoisted seen-set so filmography cards animate in once per screen visit
+    // and compose settled when scrolling back into view.
+    val animatedIds = remember { mutableSetOf<String>() }
 
     TvFocusableGrid(
         itemCount = visibleFilmography.size,
@@ -211,9 +214,15 @@ private fun PersonFilmography(
         },
     ) { index, itemModifier ->
         val item = visibleFilmography[index]
-        val visible = remember { mutableStateOf(false) }
+        val alreadyAnimated = item.id in animatedIds
+        val visible = remember { mutableStateOf(alreadyAnimated) }
         val clickHandler = remember(item.id) { { onItemClick(item.id) } }
-        LaunchedEffect(Unit) { visible.value = true }
+        if (!alreadyAnimated) {
+            LaunchedEffect(item.id) {
+                visible.value = true
+                animatedIds += item.id
+            }
+        }
         AnimatedVisibility(
             visible = visible.value,
             enter = fadeIn(

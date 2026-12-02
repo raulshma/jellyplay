@@ -358,6 +358,7 @@ internal fun NextTrackBar(
                 com.raulshma.jellyplay.core.ui.image.MediaImage(
                     url = artworkUrl,
                     contentDescription = title,
+                    size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(36.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 )

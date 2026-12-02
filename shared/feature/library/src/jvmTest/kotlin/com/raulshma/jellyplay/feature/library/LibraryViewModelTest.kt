@@ -162,6 +162,7 @@ class LibraryViewModelTest {
         artworkUrls = ArtworkUrls.EMPTY,
         photoFolderPrefetcher = photoFolderPrefetcher,
         libraryStore = libraryStore,
+        computeDispatcher = mainDispatcherRule.testDispatcher,
     )
 
     /** Browser-state snapshot, the single source of truth post-refactor. */
