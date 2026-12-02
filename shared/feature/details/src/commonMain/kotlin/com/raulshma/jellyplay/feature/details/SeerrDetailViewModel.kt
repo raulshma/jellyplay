@@ -30,6 +30,8 @@ import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialogHolder
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.model.seerr.buildPosterUrl
 import com.raulshma.jellyplay.core.model.seerr.buildBackdropUrl
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -155,30 +157,29 @@ class SeerrDetailViewModel constructor(
 
                 val type = kind.toMediaType()
 
-                // The ratings/recommendations/similar legs ride the shared
-                // holder. Joined, not fire-and-forget: the isLoading flag must
-                // stay up (and the Jellyfin resolution below must wait) until
-                // every leg settles — the former coroutineScope semantics.
-                // hasRatings (from the primary detail above) skips the
-                // redundant secondary-ratings fetch inside the holder.
-                tmdbCompanion.load(
-                    TmdbCompanionRequest(
-                        tmdbId = tmdbId,
-                        mediaType = type,
-                        connected = true,
-                        recommendationsEnabled = true,
-                        hasRatings = hasRatings,
-                        loadRatings = true,
-                        loadRecommendations = true,
-                        limits = TmdbCompanionLimits.NONE,
-                        onLanding = ::foldCompanionLanding,
-                    ),
-                ).join()
-
-                // Once details are loaded, try to resolve the Jellyfin library item
-                // so the "Available" action can open it directly. Best-effort: a
-                // null result simply leaves the button disabled.
-                resolveJellyfinItemId(tmdbId, mediaType)
+                // The ratings/recommendations/similar legs and the Jellyfin item
+                // resolution depend only on the primary detail above, so run
+                // them concurrently while keeping isLoading up until both settle.
+                coroutineScope {
+                    val companionDeferred = async {
+                        tmdbCompanion.load(
+                            TmdbCompanionRequest(
+                                tmdbId = tmdbId,
+                                mediaType = type,
+                                connected = true,
+                                recommendationsEnabled = true,
+                                hasRatings = hasRatings,
+                                loadRatings = true,
+                                loadRecommendations = true,
+                                limits = TmdbCompanionLimits.NONE,
+                                onLanding = ::foldCompanionLanding,
+                            ),
+                        ).join()
+                    }
+                    val resolveDeferred = async { resolveJellyfinItemId(tmdbId, mediaType) }
+                    companionDeferred.await()
+                    resolveDeferred.await()
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to fetch Seerr details: ${e.message}")
             }

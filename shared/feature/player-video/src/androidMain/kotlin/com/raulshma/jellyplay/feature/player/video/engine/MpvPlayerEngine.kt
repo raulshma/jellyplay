@@ -53,6 +53,7 @@ import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvIntakeHost
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvIntakeValue
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvLoadOptionsPlan
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvProperties
+import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStaticStatsCache
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStatsProjection
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStatsReads
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStallRecoveryAction
@@ -90,23 +91,6 @@ class MpvPlayerEngine(
         // past this, a deferred or dropped loadfile needs the direct bridge.
         private const val LOAD_CONFIRM_MS = 3_000L
         private const val LOAD_RETRIES_MAX = 2
-        // Upper bound on how long the cheap-scalar guard in
-        // updateVideoStatsOnly may skip the full property re-read.
-        private const val FULL_STATS_REREAD_MS = 2_000L
-        private val STATIC_STATS_STRING_KEYS = setOf(
-            "video-format",
-            "hwdec-current",
-            "current-tracks/audio/codec",
-            "audio-codec-name",
-            "audio-codec",
-        )
-        private val STATIC_STATS_DOUBLE_KEYS = setOf(
-            "video-params/w",
-            "video-params/h",
-            "container-fps",
-            "audio-params/samplerate",
-            "audio-params/channel-count",
-        )
         // Prefix/text filter for which verbose (below WARN) mpv messages are
         // surfaced in debug builds. Covers the subtitle/font/render pipeline
         // (sub/ass/libass/vtt/srt) plus the demux/vo/decode paths that feed it,
@@ -1901,7 +1885,11 @@ class MpvPlayerEngine(
     // fields the guard never sees move (hwdec switches, avsync, vo-delayed,
     // track changes) — is forced at least every FULL_STATS_REREAD_MS anyway.
     private val statsGuard = StatsPublishGuard(
-        fullRereadCadenceMs = FULL_STATS_REREAD_MS,
+        fullRereadCadenceMs = MpvStatsProjection.FULL_STATS_REREAD_MS,
+        nowMs = android.os.SystemClock::elapsedRealtime,
+    )
+    private val staticStatsCache = MpvStaticStatsCache(
+        rereadCadenceMs = MpvStatsProjection.FULL_STATS_REREAD_MS,
         nowMs = android.os.SystemClock::elapsedRealtime,
     )
 
@@ -1912,7 +1900,7 @@ class MpvPlayerEngine(
             // [MpvStatsProjection] (player-contract, desktop parity); this
             // adapter owns only the reads seam — the change-guard and its
             // cadence are the shared guard's now.
-            val reads = MpvStatsReadSource(m)
+            val reads = staticStatsCache.wrap(MpvStatsReadSource(m))
             val scalars = MpvStatsProjection.readGuardScalars(reads)
             val bufferedPositionMs = _bufferedPositionMs.value
 
@@ -1977,66 +1965,25 @@ class MpvPlayerEngine(
         }
     }
 
-    // Static/per-track stats properties cached across ticks and invalidated on
-    // FILE_LOADED, track switches, item resets, or FULL_STATS_REREAD_MS so
-    // adaptive HLS rendition / hwdec switches still refresh within 2 seconds.
-    private val staticStatsStringCache = HashMap<String, String?>()
-    private val staticStatsDoubleCache = HashMap<String, Double?>()
-    private var staticStatsCacheAtMs: Long = 0L
-
+    // Static/per-track stats properties cached across ticks via [MpvStaticStatsCache]
+    // and invalidated on FILE_LOADED, track switches, item resets, or
+    // FULL_STATS_REREAD_MS so adaptive HLS rendition / hwdec switches still
+    // refresh within 2 seconds.
     private fun invalidateStaticStatsCache() {
-        staticStatsStringCache.clear()
-        staticStatsDoubleCache.clear()
-        staticStatsCacheAtMs = 0L
+        staticStatsCache.invalidate()
     }
 
     /**
      * The Android [MpvStatsReads] over the mpv wrapper: each read absorbs the
-     * wrapper's throw-on-unavailable contract, short-circuits
-     * `displayed-frame-count` once known unavailable on this libmpv build, and
-     * caches per-item/per-track static properties between cadence refreshes.
+     * wrapper's throw-on-unavailable contract and short-circuits
+     * `displayed-frame-count` once known unavailable on this libmpv build.
      */
     private inner class MpvStatsReadSource(private val mpv: MPV) : MpvStatsReads {
-        private val nowMs = android.os.SystemClock.elapsedRealtime()
+        override fun readString(name: String): String? =
+            try { mpv.getPropertyString(name) } catch (_: Exception) { null }
 
-        init {
-            if (staticStatsCacheAtMs == 0L || nowMs - staticStatsCacheAtMs >= FULL_STATS_REREAD_MS) {
-                staticStatsStringCache.clear()
-                staticStatsDoubleCache.clear()
-                staticStatsCacheAtMs = nowMs
-            }
-        }
-
-        override fun readString(name: String): String? {
-            if (name in STATIC_STATS_STRING_KEYS) {
-                if (staticStatsStringCache.containsKey(name)) {
-                    val cached = staticStatsStringCache[name]
-                    // Retry codec/hwdec until the decoder first resolves them.
-                    if (cached != null || name != "video-format") return cached
-                }
-                val value = try { mpv.getPropertyString(name) } catch (_: Exception) { null }
-                if (value != null || name != "video-format") {
-                    staticStatsStringCache[name] = value
-                }
-                return value
-            }
-            return try { mpv.getPropertyString(name) } catch (_: Exception) { null }
-        }
-
-        override fun readDouble(name: String): Double? {
-            if (name in STATIC_STATS_DOUBLE_KEYS) {
-                if (staticStatsDoubleCache.containsKey(name)) {
-                    val cached = staticStatsDoubleCache[name]
-                    if (cached != null && cached > 0.0) return cached
-                }
-                val value = try { mpv.getPropertyDouble(name) } catch (_: Exception) { null }
-                if (value != null && value > 0.0) {
-                    staticStatsDoubleCache[name] = value
-                }
-                return value
-            }
-            return try { mpv.getPropertyDouble(name) } catch (_: Exception) { null }
-        }
+        override fun readDouble(name: String): Double? =
+            try { mpv.getPropertyDouble(name) } catch (_: Exception) { null }
 
         override fun readLong(name: String): Long? {
             if (name == "displayed-frame-count") {

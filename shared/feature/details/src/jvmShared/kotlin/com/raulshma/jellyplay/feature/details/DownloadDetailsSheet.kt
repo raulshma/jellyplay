@@ -358,6 +358,7 @@ private fun HeroMediaCard(
                         modifier = Modifier
                             .size(width = 80.dp, height = 120.dp)
                             .clip(ShapeCache.smooth14),
+                        size = rememberDpDecodeSize(80.dp, 120.dp),
                     )
                 } else {
                     Box(

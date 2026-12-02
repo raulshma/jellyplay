@@ -82,7 +82,7 @@ fun RatingBadge(
     textColor: Color = Color.White,
 ) {
     if (rating == null) return
-    val ratingText = formatOneDecimal(rating.toDouble())
+    val ratingText = remember(rating) { formatOneDecimal(rating.toDouble()) }
     GlassBadge(modifier = modifier) {
         Icon(
             imageVector = Tabler.Filled.Star,

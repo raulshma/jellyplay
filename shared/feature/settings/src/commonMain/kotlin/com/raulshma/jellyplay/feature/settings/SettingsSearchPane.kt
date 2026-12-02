@@ -285,16 +285,18 @@ private val nonEntranceQuickCategories: Map<Route, Pair<StringResource, ImageVec
  * never the navigation. This is DATA derivation only, no row
  * emission.
  */
+private val entranceQuickCategories: List<Pair<SettingsEntranceSectionRow, Route>> = listOf(
+    AppearanceEntrance to Route.AppearanceSettings(),
+    PlaybackEntrance to Route.PlaybackSettings(),
+    AudioEntrance to Route.AudioSettings(),
+    LanguageEntrance to Route.LanguageSettings(),
+    StorageEntrance to Route.StorageSettings(),
+    SecurityEntrance to Route.SecuritySettings(),
+)
+
 @Composable
 private fun quickCategories(): List<QuickCategory> =
-    listOf(
-        AppearanceEntrance to Route.AppearanceSettings(),
-        PlaybackEntrance to Route.PlaybackSettings(),
-        AudioEntrance to Route.AudioSettings(),
-        LanguageEntrance to Route.LanguageSettings(),
-        StorageEntrance to Route.StorageSettings(),
-        SecurityEntrance to Route.SecuritySettings(),
-    )
+    entranceQuickCategories
         .map { (entrance, route) -> QuickCategory(stringResource(entrance.titleRes), entrance.icon, route) } +
         nonEntranceQuickCategories.map { (route, face) ->
             QuickCategory(stringResource(face.first), face.second, route)

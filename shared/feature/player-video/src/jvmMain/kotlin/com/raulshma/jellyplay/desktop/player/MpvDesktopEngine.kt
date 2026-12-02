@@ -45,6 +45,7 @@ import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvIntakeHost
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvIntakeValue
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvLoadOptionsPlan
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvProperties
+import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStaticStatsCache
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStatsProjection
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStatsReads
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStallRecoveryAction
@@ -306,6 +307,7 @@ open class MpvDesktopEngine(
         }
 
         override fun onBeforeFileLoaded() {
+            staticStatsCache.invalidate()
             core.cachedPositionMs = 0L
             // New file → the display-target probe starts over (the target
             // of the previous item must not leak into this one's stats). The
@@ -714,7 +716,11 @@ open class MpvDesktopEngine(
     // ticks skip the ~10 static string/track JNA reads until a scalar moves or
     // FULL_STATS_REREAD_MS elapses.
     private val statsGuard = StatsPublishGuard(
-        fullRereadCadenceMs = FULL_STATS_REREAD_MS,
+        fullRereadCadenceMs = MpvStatsProjection.FULL_STATS_REREAD_MS,
+        nowMs = { System.nanoTime() / 1_000_000L },
+    )
+    private val staticStatsCache = MpvStaticStatsCache(
+        rereadCadenceMs = MpvStatsProjection.FULL_STATS_REREAD_MS,
         nowMs = { System.nanoTime() / 1_000_000L },
     )
 
@@ -736,6 +742,7 @@ open class MpvDesktopEngine(
             )
             MpvProperties.SID, MpvProperties.AID -> {
                 timePosDedupe.reset()
+                staticStatsCache.invalidate()
                 core.onPropertyChange(name, MpvIntakeValue.Unread)
             }
             MpvProperties.SUB_TEXT ->
@@ -781,6 +788,7 @@ open class MpvDesktopEngine(
         core.beginLoad(request)
         timePosDedupe.reset()
         statsGuard.reset()
+        staticStatsCache.invalidate()
         // Per-item published resets: the previous item's duration/buffer must
         // not leak into this item's BUFFERING window (Android resets both —
         // and the played-range cue history too, which belongs to the previous
@@ -912,6 +920,7 @@ open class MpvDesktopEngine(
         _liveSubtitleCue.value = null
         timePosDedupe.reset()
         statsGuard.reset()
+        staticStatsCache.invalidate()
     }
 
     /**
@@ -942,6 +951,7 @@ open class MpvDesktopEngine(
         core.resetFoldLatches()
         timePosDedupe.reset()
         statsGuard.reset()
+        staticStatsCache.invalidate()
         core.cachedPositionMs = 0L
         core.cachedDurationMs = 0L
         // The server rung of the duration ladder dies with the item — leaving
@@ -1380,7 +1390,7 @@ open class MpvDesktopEngine(
         // Android parity — see MpvStatsProjection's KDoc for the unified
         // names); the desktop merges its one declared extra, the
         // cached HDR-target verdict (badge + fallback notice).
-        val reads = DesktopStatsReads(context)
+        val reads = staticStatsCache.wrap(DesktopStatsReads(context))
         val scalars = MpvStatsProjection.readGuardScalars(reads)
         val bufferedMs = bufferedPositionMs.value
         if (!statsGuard.admit(
@@ -1540,7 +1550,6 @@ open class MpvDesktopEngine(
         private const val TAG = "MpvDesktopEngine"
         // DEFAULT_POLLING_INTERVAL_MS lives on the state chassis (protected).
         private const val VIDEO_STATS_POLL_MS = 1000L
-        private const val FULL_STATS_REREAD_MS = 2_000L
         private const val RELEASE_JOIN_TIMEOUT_MS = 2_000L
         private const val RELEASE_JOIN_ATTEMPTS = 3
 

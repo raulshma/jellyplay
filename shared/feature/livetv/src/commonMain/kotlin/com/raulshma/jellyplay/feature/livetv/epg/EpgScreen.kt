@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.TimeZone
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -358,7 +359,12 @@ private fun TimeHeaderRow(
     channelColumnWidth: androidx.compose.ui.unit.Dp,
     horizontalScrollState: androidx.compose.foundation.ScrollState,
 ) {
-    val markers = remember(windowStart, windowEnd) { buildTimeMarkers(windowStart, windowEnd) }
+    val timeZone = TimeZone.currentSystemDefault()
+    val markers = remember(windowStart, windowEnd, timeZone) {
+        buildTimeMarkers(windowStart, windowEnd).map { marker ->
+            marker.offsetDp(windowStart) to marker.formatTimeHeader(timeZone)
+        }
+    }
     Row(modifier = Modifier.fillMaxWidth()) {
         // Sticky channel-column header
         Box(
@@ -384,10 +390,9 @@ private fun TimeHeaderRow(
                 .horizontalScroll(horizontalScrollState),
         ) {
             Box(modifier = Modifier.width(totalWidthDp.dp)) {
-                markers.forEach { marker ->
-                    val x = marker.offsetDp(windowStart)
+                markers.forEach { (x, label) ->
                     Text(
-                        text = marker.formatTimeHeader(),
+                        text = label,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier

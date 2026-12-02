@@ -45,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -438,7 +437,7 @@ internal fun AlbumArtwork(
     albumArtUrl: String,
     albumArtBlurHash: String?,
     title: String,
-    scale: Float,
+    scaleProvider: () -> Float,
     isExpanded: Boolean,
     lyricsVisible: Boolean = false,
     lyrics: List<com.raulshma.jellyplay.core.model.LyricsLine> = emptyList(),
@@ -468,7 +467,11 @@ internal fun AlbumArtwork(
         modifier = Modifier
             .fillMaxWidth(if (isExpanded) 0.85f else 0.75f)
             .aspectRatio(1f)
-            .scale(scale)
+            .graphicsLayer {
+                val s = scaleProvider()
+                scaleX = s
+                scaleY = s
+            }
             .shadow(
                 elevation = 24.dp,
                 shape = ShapeCache.smooth24,

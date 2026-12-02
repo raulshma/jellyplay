@@ -95,6 +95,7 @@ import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.ui.components.rememberEpisodeCardImage
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_MIN_WIDTH
 import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_WIDTH_SCALE
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -807,6 +808,8 @@ private val LibraryTileScrimBrush = Brush.verticalGradient(
  * form factors their gesture: tap routes into the library, long-press opens
  * the tile's curation sheet.
  */
+private val HomeLibraryTileDecodeSize = rowCardDecodeSize(width = 360, aspectRatio = 16f / 9f)
+
 @Composable
 private fun HomeLibraryTile(
     item: MediaItem,
@@ -827,6 +830,7 @@ private fun HomeLibraryTile(
             contentDescription = item.name,
             modifier = Modifier.fillMaxSize(),
             placeholderIcon = Tabler.Outline.Folders,
+            size = HomeLibraryTileDecodeSize,
         )
         Box(
             modifier = Modifier

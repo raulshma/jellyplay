@@ -63,6 +63,14 @@ class PhotoViewerViewModelTest {
         // slideshow navigations included).
         coEvery { detailFeed.getMediaDetail(any(), force = false) } returns
             Result.success(MediaDetail(item = photo1))
+        coEvery {
+            libraryApiClient.getMediaItems(
+                parentId = any(),
+                filters = any(),
+                startIndex = any(),
+                limit = any(),
+            )
+        } returns Result.success(SearchResult(items = emptyList(), totalRecordCount = 0, startIndex = 0))
     }
 
     private fun createViewModel(): PhotoViewerViewModel = PhotoViewerViewModel(

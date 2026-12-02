@@ -2206,16 +2206,10 @@ class ExoPlayerEngine(
 
     override fun setExternalSubtitleHost(host: android.view.ViewGroup?) {
         externalSubtitleHost = host
-        // Re-parent into the new target immediately when a surface exists. Called
-        // on the main thread by the screen's AndroidView factory/onRelease.
+        // Re-parent into the new target (or back into the content frame when
+        // host == null so the views don't orphan if PlayerView outlives it).
+        // Called on the main thread by the screen's AndroidView factory/onRelease.
         playerView?.let { pv -> pv.post { reparentSubtitleViews(pv) } }
-        // If the host is being detached (host == null) the screen's onRelease is
-        // about to tear the host down; reparent back into the content frame so
-        // the views don't orphan if the PlayerView outlives the host (it won't in
-        // practice — both share key(currentEngine) lifetime — but stay safe).
-        if (host == null) {
-            playerView?.let { pv -> pv.post { reparentSubtitleViews(pv) } }
-        }
     }
 
     override fun applySubtitleStyle(style: SubtitleStyle) = runOnPlayerThread {

@@ -832,10 +832,11 @@ class LibVlcPlayerEngine(
      */
     private fun slavePollTick(generation: Int) {
         if (mediaPlayer == null) return
+        val spuTrackIds = readSpuTrackIds()
         when (val verdict = slaveRegistration.tick(
             generation = generation,
             currentGeneration = mediaGeneration,
-            spuTrackIds = readSpuTrackIds(),
+            spuTrackIds = spuTrackIds,
             claimedTrackIds = sideLoadedSubtitleIds.keys,
         )) {
             is SlaveTickVerdict.Register -> {
@@ -844,11 +845,11 @@ class LibVlcPlayerEngine(
                 // Republish: the ESAdded event may have fired before this
                 // registration landed, leaving the picker without the id.
                 _availableTracks.value = buildTracks()
-                slaveRegistration.advance(readSpuTrackIds(), mediaGeneration)
+                slaveRegistration.advance(spuTrackIds, mediaGeneration)
             }
             is SlaveTickVerdict.Exhausted -> {
                 Log.w(TAG, "Side-loaded subtitle did not surface as a track: id=${verdict.sourceId}")
-                slaveRegistration.advance(readSpuTrackIds(), mediaGeneration)
+                slaveRegistration.advance(spuTrackIds, mediaGeneration)
             }
             SlaveTickVerdict.PollRescheduled, SlaveTickVerdict.Abandoned -> {}
         }

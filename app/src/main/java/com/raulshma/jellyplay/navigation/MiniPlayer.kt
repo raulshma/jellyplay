@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -319,7 +318,7 @@ private fun AnimatedIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val iconFocusState = rememberTvFocusState(focusedScale = 1.1f)
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.85f else 1f,
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "miniPlayerButtonScale",
@@ -330,7 +329,11 @@ private fun AnimatedIconButton(
     Box(
         modifier = modifier
             .size(size)
-            .scale(scale)
+            .graphicsLayer {
+                val scale = scaleState.value
+                scaleX = scale
+                scaleY = scale
+            }
             .then(
                 if (containerColor != null) {
                     Modifier.clip(shape).background(containerColor)

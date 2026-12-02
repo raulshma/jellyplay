@@ -423,7 +423,7 @@ internal fun MainContent(
                         audioPlaybackManager = audioPlaybackManager,
                         audioItemId = audioItemId,
                         onDismissMiniPlayer = { isMiniPlayerDismissed = true },
-                        animatedNavBarColor = environment.animatedNavBarColor,
+                        animatedNavBarColorState = environment.animatedNavBarColorState,
                         showNavBarLabels = navPrefs.navBarShowLabels,
                         offlineMode = offlineMode,
                         isGoingOnline = isGoingOnline,

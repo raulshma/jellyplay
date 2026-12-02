@@ -46,6 +46,7 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
@@ -244,6 +245,8 @@ internal fun UpcomingEpisodeCard(
  * badge pinned bottom-start. Both card layouts share it; only the size/shape
  * chrome differs per branch.
  */
+private val UpcomingThumbnailDecodeSize = rowCardDecodeSize(width = 360, aspectRatio = 16f / 9f)
+
 @Composable
 private fun UpcomingThumbnail(
     episode: MediaItem,
@@ -263,6 +266,7 @@ private fun UpcomingThumbnail(
             blurHash = episode.blurHashes.primary,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
+            size = UpcomingThumbnailDecodeSize,
         )
         UpcomingAirBadge(
             premiereDate = episode.premiereDate,
