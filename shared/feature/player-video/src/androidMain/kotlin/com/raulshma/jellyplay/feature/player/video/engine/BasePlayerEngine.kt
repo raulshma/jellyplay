@@ -5,6 +5,10 @@ import android.os.Looper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 
 /**
@@ -103,15 +107,43 @@ abstract class BasePlayerEngine : EngineStateChassis() {
      * former helper; a hypothetical concurrent double-replace leaks one
      * childless SupervisorJob to GC, which is benign.
      */
+    private val scopeLock = Any()
     private var scopeGeneration = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var scopeEpochCounter = 0
+    private val _scopeEpoch = MutableStateFlow(0)
+
+    /**
+     * Monotonic counter bumped every time [engineScope] replaces a cancelled
+     * generation. Reactive position streams observe this so active collectors
+     * (e.g. `DiagnosticsTelemetry` or `MediaEngineSessionPlayer` staying
+     * subscribed across `ExoPlayerEngine.load`'s `release()`-as-reset) rebind
+     * onto the new generation without re-creating the engine wrapper.
+     */
+    protected val scopeEpoch: StateFlow<Int> = _scopeEpoch.asStateFlow()
 
     protected val engineScope: CoroutineScope
         get() {
-            if (!scopeGeneration.isActive) {
-                scopeGeneration = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+            var bumpedEpoch: Int? = null
+            val current = synchronized(scopeLock) {
+                if (!scopeGeneration.isActive) {
+                    scopeGeneration = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+                    bumpedEpoch = ++scopeEpochCounter
+                }
+                scopeGeneration
             }
-            return scopeGeneration
+            if (bumpedEpoch != null) {
+                val target = bumpedEpoch!!
+                _scopeEpoch.update { existing -> maxOf(existing, target) }
+            }
+            return current
         }
+
+    /**
+     * Revives [engineScope] (advancing [scopeEpoch] if replaced) after a
+     * `load()` / internal `release()`-as-reset so active and subsequent
+     * collectors bind to the live generation.
+     */
+    protected fun ensureLiveEngineScope(): CoroutineScope = engineScope
 
     protected val mainHandler = Handler(Looper.getMainLooper())
 }

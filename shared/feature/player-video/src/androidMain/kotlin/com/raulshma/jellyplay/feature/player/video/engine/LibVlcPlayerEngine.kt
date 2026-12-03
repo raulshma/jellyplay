@@ -468,6 +468,7 @@ class LibVlcPlayerEngine(
         // Per-request epoch first (see bumpLoadEpoch): the session watcher's
         // stale-baseline drop reads it, so it must move before any state write.
         bumpLoadEpoch()
+        ensureLiveEngineScope()
         // Per-media teardown only: the previous item's MediaPlayer dies here;
         // the libVLC handle survives when the option list computed below is
         // unchanged (the common binge advance) — see the cache block comment.
