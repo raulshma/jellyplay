@@ -120,7 +120,21 @@ val settingsModule: Module = module {
     // gated at the settings root's "Sync" entry (probe AND the `settings-sync`
     // meta key — no user toggle exists for meta keys); the VM still re-checks
     // the same probe-only gate before every api call.
-    viewModelOf(::JellyPlaySyncViewModel)
+    // Hand-written, not viewModelOf: the ctor's trailing ioDispatcher default
+    // (the plain settingsIoDispatcher property — never a Koin definition) was
+    // resolved by viewModelOf's per-param hard get() and crashed the screen
+    // with NoDefinitionFound on first navigation. The optional scheduler seam
+    // rides getOrNull like the PlaybackSettings optional seams (always bound in
+    // production); ioDispatcher stays at its default.
+    viewModel {
+        JellyPlaySyncViewModel(
+            syncRepository = get(),
+            pluginApiClient = get(),
+            deviceRegistry = get(),
+            statusStore = get(),
+            syncScheduler = getOrNull(),
+        )
+    }
 
     viewModelOf(::AppearanceSettingsViewModel)
 

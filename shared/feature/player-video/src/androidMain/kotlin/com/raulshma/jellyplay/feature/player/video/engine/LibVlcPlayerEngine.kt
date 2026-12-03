@@ -531,22 +531,35 @@ class LibVlcPlayerEngine(
         // DEFERRED_PLAY_CONFIRM_MS, the timeout surfaces the stranded load.
         deferredPlayVerifier.arm()
 
-        // Re-attach view if it exists
-        videoLayout?.let {
-            try {
-                mp.attachPreviewViews(it)
-                mp.play()
-                pendingPlay = false
-                deferredPlayVerifier.consume()
-            } catch (e: Exception) {
-                Log.e(TAG, "attachViews/play failed", e)
+        // Consume the latch inline when the seam's layout already sits in a
+        // window: that view is attached for good (one per engine instance —
+        // see [resetForNextMedia]), so the attach listener will NOT fire again
+        // for it. Two ways to get here: the seam's factory ran in a
+        // suspension window between this engine's publication and its load
+        // (the listener then found no player yet), or the engine object was
+        // reused for the next media. A layout that is not in a window yet
+        // stays deferred for its attach listener.
+        videoLayout
+            ?.takeIf { it.isAttachedToWindow }
+            ?.let { layout ->
+                try {
+                    mp.attachPreviewViews(layout)
+                    mp.play()
+                    pendingPlay = false
+                    deferredPlayVerifier.consume()
+                } catch (e: Exception) {
+                    Log.e(TAG, "attachViews/play failed", e)
+                }
             }
-        }
     }
 
     override fun release() {
         engineScope.cancel()
         resetForNextMedia()
+        // The seam-owned layout dies with the engine: nothing re-attaches to
+        // it after a terminal release, and the seam drops its view when the
+        // engine instance leaves composition.
+        videoLayout = null
         // Terminal teardown stays DESTRUCTIVE for the handle: the cache is
         // dropped here too, so a defensive re-use of a released engine can
         // never adopt the retiring instance (it observes an empty cache and
@@ -639,11 +652,15 @@ class LibVlcPlayerEngine(
             try { mp.release() } catch (_: Exception) {}
         }
         mediaPlayer = null
-        // The layout is recomposed per item/attach cycle by the screen seam;
-        // clearing it here forces the same attach choreography a full VLC
-        // rebuild used to take, so the cached-handle path is view-for-view
-        // identical to the old behavior.
-        videoLayout = null
+        // The seam-owned layout deliberately SURVIVES the per-media reset (it
+        // dies with the ENGINE, in [release]): the screen seam creates ONE
+        // VLCVideoLayout per engine instance (key(currentEngine) — the factory
+        // never re-runs for a later load on the same object), so dropping the
+        // reference here strands the next media's deferred play on an attach
+        // event that never fires: dead air until the deferred-play timeout on
+        // every same-engine load (a binge advance, or a load that ran after
+        // the factory's suspension window). It equally left [onResumingNative]
+        // with no layout to re-attach.
     }
 
     /**

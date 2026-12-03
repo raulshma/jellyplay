@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.datastore.playback.PlaybackStore
 import com.raulshma.jellyplay.core.model.MediaStreamSelection
 import com.raulshma.jellyplay.core.model.PlaybackMode
 import com.raulshma.jellyplay.core.model.PlayerType
+import com.raulshma.jellyplay.core.model.ResolvedPlayback
 import com.raulshma.jellyplay.core.model.StreamingQuality
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -225,25 +226,43 @@ internal class PlaybackReload(
     }
 
     /**
-     * The two stream re-issue arms' shared gate: with no live engine there is
-     * nothing to re-issue a stream for — the funnel short-circuits before the
-     * load coroutine even launches.
+     * The two stream re-issue arms' shared body ([ReloadVariant.StreamChange]
+     * / [ReloadVariant.SourceSwitch] differ only in the pending-stream seed and
+     * the session-manager verb). Gate: with no live engine there is nothing to
+     * re-issue a stream for — the funnel short-circuits before the load
+     * coroutine even launches.
+     *
+     * Tail: a URL swap never reuses the live engine — [swap] releases the
+     * outgoing engine and loads a replacement — so the arm MUST end in the
+     * rebind. The position tracking job and the media session both captured
+     * the engine instance they were started against; left alone they stay
+     * bound to the released one and go silent while the replacement plays
+     * (frozen seek bar / stats, dead auto-skip and watched-threshold checks).
+     * A `null` result means the re-resolve never reached the swap (unplayable,
+     * or a source the manager refused): the outgoing engine is untouched and
+     * still the tracked one, and a rebind there would re-arm the reporter's
+     * error latches for a failure that is already on screen.
      */
-    private fun streamChange(selection: MediaStreamSelection): Job {
+    private fun reissueStream(
+        pendingStreams: MediaStreamSelection?,
+        swap: suspend (positionMs: Long) -> ResolvedPlayback?,
+    ): Job {
         if (playerSessionManager.engine == null) return noReloadJob
         val positionMs = positionLedger.getReportPositionMs()
         return scope.launch {
-            setPendingStreams(selection)
-            playerSessionManager.reloadForStreamChange(selection, positionMs)
+            setPendingStreams(pendingStreams)
+            if (swap(positionMs) == null) return@launch
+            rebindSessionTracking(playerSessionManager.sessionState.value.currentItemId ?: "")
         }
     }
 
-    private fun sourceSwitch(mediaSourceId: String): Job {
-        if (playerSessionManager.engine == null) return noReloadJob
-        val positionMs = positionLedger.getReportPositionMs()
-        return scope.launch {
-            setPendingStreams(null)
+    private fun streamChange(selection: MediaStreamSelection): Job =
+        reissueStream(pendingStreams = selection) { positionMs ->
+            playerSessionManager.reloadForStreamChange(selection, positionMs)
+        }
+
+    private fun sourceSwitch(mediaSourceId: String): Job =
+        reissueStream(pendingStreams = null) { positionMs ->
             playerSessionManager.switchMediaSource(mediaSourceId, positionMs)
         }
-    }
 }

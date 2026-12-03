@@ -2,10 +2,12 @@ package com.raulshma.jellyplay.core.network.library
 
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.filterableMediaTypes
 import com.raulshma.jellyplay.core.model.parentalRatingAge
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Pins the canonical commonMain wire-policy tables that survived the wasmJs
@@ -13,7 +15,9 @@ import kotlin.test.assertNull
  * [MediaType.toWireItemKind]) — the tables the jvmShared mappers delegate to
  * (cases ported from the deleted `LibraryWireMapperTest`; the wire-DTO
  * mapping pins they were interleaved with are covered jvmShared-side by
- * `JellyfinDtoMappersTest` / `LibraryApiClientImplTest`).
+ * `JellyfinDtoMappersTest` / `LibraryApiClientImplTest`) — and the offered
+ * media-type filter set's agreement with the wire table
+ * ([filterableMediaTypes]).
  */
 class LibraryWirePolicyTest {
 
@@ -70,6 +74,31 @@ class LibraryWirePolicyTest {
         assertEquals("LiveTvChannel", MediaType.CHANNEL.toWireItemKind())
         assertEquals("LiveTvProgram", MediaType.LIVE_TV.toWireItemKind())
         assertNull(MediaType.UNKNOWN.toWireItemKind(), "UNKNOWN drops the include filter")
+    }
+
+    /**
+     * The offered filter chips must stay in one-to-one agreement with the wire
+     * table: two offered types that fold to ONE item kind are two chips with
+     * one query between them (identical labels, identical results — the
+     * duplicate "Music" pair, MUSIC being AUDIO's legacy name), and an offered
+     * type with no wire kind is a chip that filters nothing.
+     */
+    @Test
+    fun `offered filter types never collide on the wire`() {
+        val byWireKind = filterableMediaTypes.groupBy { it.toWireItemKind() }
+
+        assertTrue(
+            !byWireKind.containsKey(null),
+            "an offered filter type must constrain the query — unconstrained: ${byWireKind[null]}",
+        )
+        val collisions = byWireKind.filterValues { it.size > 1 }
+        assertTrue(
+            collisions.isEmpty(),
+            "two filter chips would share one server query (and one label): " +
+                collisions.entries.joinToString { (kind, types) ->
+                    "${types.joinToString("/") { it.name }} -> $kind"
+                },
+        )
     }
 
     @Test

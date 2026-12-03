@@ -54,7 +54,14 @@ interface ArtworkUrls {
     /** The item's clear-logo with its own tag (details title block). */
     fun logo(item: MediaItem): String
 
-    /** A credited person's portrait with their own tag. */
+    /**
+     * A credited person's portrait with their own tag. Empty when the person
+     * carries no portrait tag: the tag is what says the portrait exists
+     * ([PersonInfo.hasPortrait]), so an untagged credit has nothing to fetch —
+     * callers render the placeholder. The resolver is the one home of this
+     * rule: until it moved here, only the Cast & Crew screen guarded it, at
+     * its own call site — the cast rail and the player's People tab never did.
+     */
     fun personPortrait(person: PersonInfo, maxWidth: Int = ImageUrlProvider.DEFAULT_MAX_WIDTH): String
 
     /**
@@ -106,5 +113,9 @@ class DefaultArtworkUrls(
         provider.getLogoUrl(item.id, tag = item.imageTags.logo)
 
     override fun personPortrait(person: PersonInfo, maxWidth: Int): String =
-        provider.getImageUrl(person.id, maxWidth = maxWidth, tag = person.primaryImageTag)
+        if (person.hasPortrait()) {
+            provider.getImageUrl(person.id, maxWidth = maxWidth, tag = person.primaryImageTag)
+        } else {
+            ""
+        }
 }

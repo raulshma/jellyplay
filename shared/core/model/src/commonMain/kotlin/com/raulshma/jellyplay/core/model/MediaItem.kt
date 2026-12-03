@@ -32,10 +32,26 @@ enum class MediaType {
 /**
  * The content types offered as media-type filter chips. FOLDER is a
  * container, not a content type, and UNKNOWN names nothing — neither is ever
- * offered as a filter (library chips, library sheet, search sheet).
+ * offered as a filter (library chips, library sheet, search sheet). Nor is
+ * MUSIC: it is AUDIO's legacy name ([MediaType.filterSlot]) — one label, one
+ * query — and offering both put two "Music" chips on every picker.
  */
 val filterableMediaTypes: List<MediaType> =
-    MediaType.entries.filter { it != MediaType.UNKNOWN && it != MediaType.FOLDER }
+    MediaType.entries.filter {
+        it != MediaType.UNKNOWN && it != MediaType.FOLDER && it != MediaType.MUSIC
+    }
+
+/**
+ * The filter slot a content type occupies. [MediaType.MUSIC] is the legacy
+ * name of [MediaType.AUDIO] — one label ("Music"), one server query — so the
+ * two names are ONE slot. A selection persisted under the legacy name still
+ * exists (the pickers offered it as a chip of its own until
+ * [filterableMediaTypes] stopped listing it), which is why the fold lives
+ * here and not only in that list: chips highlight and toggles clear by slot,
+ * never by the raw enum.
+ */
+val MediaType.filterSlot: MediaType
+    get() = if (this == MediaType.MUSIC) MediaType.AUDIO else this
 
 val MediaType.isAudioType: Boolean
     get() = this == MediaType.AUDIO || this == MediaType.MUSIC || this == MediaType.ALBUM || this == MediaType.ARTIST

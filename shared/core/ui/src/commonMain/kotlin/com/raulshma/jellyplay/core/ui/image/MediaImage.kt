@@ -345,6 +345,14 @@ fun MediaImage(
     // stays a pure memory/quality optimization and ignores the motion fold.
     val effectiveCrossfade = if (perfConfig.imageCrossfade && !perfConfig.reducedMotion) crossfade else false
     val effectiveUrl = remember(url, qualityCap) { mediaImageUrl(url, qualityCap) }
+    // Nothing to request at all: an empty primary URL with no fallback is a
+    // slot whose artwork is known to be absent (an untagged person's portrait,
+    // an item without that image type). Requesting it is a failure the chain
+    // would spend its whole retry budget on before parking on the placeholder
+    // anyway — the placeholder is the right answer from the first frame.
+    // Decided on the raw [url]: a quality cap alone turns "" into
+    // "?quality=N", which is just as unfetchable.
+    val hasUrl = remember(url, fallbackUrls) { url.isNotEmpty() || fallbackUrls.any { it.isNotEmpty() } }
     val context = LocalPlatformContext.current
     val imageRequest = remember(effectiveUrl, effectiveSize, effectiveCrossfade, placeholderMemoryCacheKey) {
         val builder = ImageRequest.Builder(context)
@@ -376,6 +384,12 @@ fun MediaImage(
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
+            }
+        } else if (!hasUrl) {
+            // With a blurHash the blur keeps showing, exactly as a parked
+            // chain would leave it.
+            if (effectiveBlurHash.isNullOrEmpty()) {
+                ImagePlaceholder(placeholderIcon)
             }
         } else {
             // The fallback chain lives in a dedicated child composable so a state
@@ -452,6 +466,19 @@ private class FallbackImageState {
 
     /** Remaining auto-retry attempts; counts down the [AUTO_RETRY_BACKOFF_MS] ladder. */
     var retriesLeft by mutableIntStateOf(AUTO_RETRY_BACKOFF_MS.size)
+
+    /**
+     * Re-enters the request after a terminal error. The keyed [AsyncImage]
+     * composes only OUTSIDE the error state, so a retry that bumps the epoch
+     * while leaving `isError` raised has no listener — the request never
+     * re-issues, and the chain waits out a budget it is not spending. Both
+     * retry sites (the backoff ladder, the foreground-return observer) come
+     * through here for exactly that reason.
+     */
+    fun rearm() {
+        retryEpoch++
+        isError = false
+    }
 }
 
 @Composable
@@ -512,7 +539,7 @@ private fun FallbackAsyncImage(
             val backoff = autoRetryBackoffMs(imageState.retriesLeft) ?: return@LaunchedEffect
             delay(backoff)
             imageState.retriesLeft--
-            imageState.retryEpoch++
+            imageState.rearm()
         }
     }
 
@@ -525,7 +552,7 @@ private fun FallbackAsyncImage(
                 if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
                 if (imageState.retriesLeft == AUTO_RETRY_BACKOFF_MS.size) return@LifecycleEventObserver
                 imageState.retriesLeft = AUTO_RETRY_BACKOFF_MS.size
-                if (imageState.isError) imageState.retryEpoch++
+                if (imageState.isError) imageState.rearm()
             }
             lifecycleOwner.lifecycle.addObserver(observer)
             onDispose {
@@ -566,18 +593,24 @@ private fun FallbackAsyncImage(
         // retries remain, render nothing so the blurHash beneath (or the
         // surrounding surface when there is none — the same look as a load
         // in flight) keeps showing through the pending retry.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = placeholderIcon,
-                contentDescription = stringResource(Res.string.core_ui_image_placeholder),
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ImagePlaceholder(placeholderIcon)
+    }
+}
+
+/** What a chain shows with nothing to render: the icon over the plain surface. */
+@Composable
+private fun ImagePlaceholder(placeholderIcon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = placeholderIcon,
+            contentDescription = stringResource(Res.string.core_ui_image_placeholder),
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

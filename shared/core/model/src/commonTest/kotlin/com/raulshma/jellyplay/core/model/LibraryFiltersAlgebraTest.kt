@@ -33,6 +33,44 @@ class LibraryFiltersAlgebraTest {
     }
 
     @Test
+    fun withMediaTypeToggled_legacyAliasName_isTheSameSlot() {
+        // MUSIC is AUDIO's legacy wire name: one label, one query. While the
+        // alias was still offered as a chip of its own, a selection could be
+        // (and was) persisted under it — toggling Audio must read AND clear
+        // that slot, or the chip shows off while the list stays filtered.
+        val legacy = LibraryFilters(mediaTypes = listOf(MediaType.MOVIE, MediaType.MUSIC))
+
+        assertEquals(listOf(MediaType.MOVIE), legacy.withMediaTypeToggled(MediaType.AUDIO).mediaTypes)
+        assertEquals(
+            emptyList<MediaType>(),
+            LibraryFilters(mediaTypes = listOf(MediaType.AUDIO, MediaType.MUSIC))
+                .withMediaTypeToggled(MediaType.AUDIO)
+                .mediaTypes,
+            "both names selected through the old duplicate chips clear together",
+        )
+        // Selecting a free slot keeps the tapped name — it is the one offered.
+        assertEquals(listOf(MediaType.AUDIO), LibraryFilters().withMediaTypeToggled(MediaType.AUDIO).mediaTypes)
+    }
+
+    @Test
+    fun selectsFilterSlot_readsTheSlotUnderEitherName() {
+        assertTrue(LibraryFilters(mediaTypes = listOf(MediaType.MUSIC)).mediaTypes.selectsFilterSlot(MediaType.AUDIO))
+        assertTrue(LibraryFilters(mediaTypes = listOf(MediaType.AUDIO)).mediaTypes.selectsFilterSlot(MediaType.MUSIC))
+        assertFalse(LibraryFilters(mediaTypes = listOf(MediaType.MOVIE)).mediaTypes.selectsFilterSlot(MediaType.AUDIO))
+        assertFalse(LibraryFilters().mediaTypes.selectsFilterSlot(MediaType.MOVIE))
+    }
+
+    @Test
+    fun filterableMediaTypes_offersOneChipPerSlot() {
+        assertEquals(
+            filterableMediaTypes.size,
+            filterableMediaTypes.map { it.filterSlot }.toSet().size,
+            "an offered type sharing a slot with another is a duplicate chip: $filterableMediaTypes",
+        )
+        assertTrue(MediaType.AUDIO in filterableMediaTypes, "Audio is the name the slot is offered under")
+    }
+
+    @Test
     fun withMediaTypeToggled_leavesOtherDimensionsUntouched() {
         val filters = LibraryFilters(genres = listOf("Drama"), years = listOf(2020), minRating = 6f)
 
