@@ -103,6 +103,42 @@ object TrackLabelFormatter {
     }
 
     /**
+     * Render-time cleanup for picker rows: strips redundant role markers
+     * (`- Default`, `- Forced`, `(SDH)`, `[CC]`, …) that are ALREADY surfaced
+     * as inline [badges] beside the label — e.g. Jellyfin's server
+     * `displayTitle` `"English - Default - MOV_TEXT"` paired with
+     * [TrackBadge.DEFAULT] renders as `"English - MOV_TEXT"`.
+     *
+     * Kept separate from [TrackOption.label] (which stays verbatim for
+     * server-stream / stored-selection exact matching). Never returns blank:
+     * if stripping would empty the label, returns [label] unchanged.
+     */
+    fun displayLabel(label: String, badges: List<TrackBadge>): String {
+        if (badges.isEmpty() || label.isBlank()) return label
+        val badgeSet = badges.toSet()
+        val hasDefault = TrackBadge.DEFAULT in badgeSet
+        val hasForced = TrackBadge.FORCED in badgeSet
+        val hasSdh = TrackBadge.SDH in badgeSet
+
+        val cleanedSegments = label
+            .split(DASH_SEPARATOR)
+            .mapNotNull { rawSegment ->
+                var seg = rawSegment
+                if (hasDefault) seg = seg.replace(BRACKETED_DEFAULT, " ")
+                if (hasForced) seg = seg.replace(BRACKETED_FORCED, " ")
+                if (hasSdh) seg = seg.replace(BRACKETED_SDH, " ")
+                seg = seg.replace(WHITESPACE, " ").trim()
+                if (seg.isEmpty()) return@mapNotNull null
+                val drop = (hasDefault && seg.equals("default", ignoreCase = true)) ||
+                    (hasForced && seg.equals("forced", ignoreCase = true)) ||
+                    (hasSdh && SDH_SEGMENT_EXACT.matches(seg))
+                if (drop) null else seg
+            }
+
+        return cleanedSegments.joinToString(" - ").ifBlank { label }
+    }
+
+    /**
      * The single audio-description title heuristic shared by every consumer:
      * the track picker's [TrackBadge.AD] badge, the selection policy's
      * preferred-audio-description match, and the label-based engine bridge.
@@ -223,6 +259,14 @@ object TrackLabelFormatter {
 
     /** Collapses runs of whitespace left after stripping markers. */
     private val WHITESPACE = Regex("""\s+""")
+
+    /** Dash separator used by Jellyfin `displayTitle` and [primary] (`" - "`). */
+    private val DASH_SEPARATOR = Regex("""\s+-\s+""")
+
+    private val BRACKETED_DEFAULT = Regex("""(?i)\s*[(\[{]\s*default\s*[)\]}]\s*""")
+    private val BRACKETED_FORCED = Regex("""(?i)\s*[(\[{]\s*forced\s*[)\]}]\s*""")
+    private val BRACKETED_SDH = Regex("""(?i)\s*[(\[{]\s*(sdh|cc|hi|hearing(?:[- ]?impaired)?)\s*[)\]}]\s*""")
+    private val SDH_SEGMENT_EXACT = Regex("""(?i)^(sdh|cc|hi|hearing(?:[- ]?impaired)?)$""")
 
     /** Title markers that imply a forced-narrative subtitle, case-insensitive. */
     private val FORCED_MARKER = Regex("""(?i)\bforced\b""")

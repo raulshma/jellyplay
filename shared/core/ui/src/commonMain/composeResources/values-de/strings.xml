@@ -419,4 +419,7 @@
     <string name="download_sheet_policy_instant">Sofort</string>
     <string name="download_sheet_policy_ask">Nachfragen</string>
     <string name="download_sheet_policy_never">Nie</string>
+
+    <string name="core_version_grouping_badge">Gruppierung</string>
+    <string name="core_version_placeholder_badge">Platzhalter</string>
 </resources>

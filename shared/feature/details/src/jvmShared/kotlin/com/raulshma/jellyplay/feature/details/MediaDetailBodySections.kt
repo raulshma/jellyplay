@@ -54,6 +54,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isAudioType
+import com.raulshma.jellyplay.core.model.preferredMediaSource
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -800,7 +801,7 @@ internal fun DetailMediaInfoSection(
         //    alone — the file couldn't be probed (missing/corrupt/legacy).
         // Each branch is gated independently so a plain remote item with no
         // source still renders nothing.
-        val source = detail.mediaSources.firstOrNull()
+        val source = detail.preferredMediaSource(state.selectedVersionId)
         when {
             state.core.capabilities.remoteStreamSelection && source != null -> {
                 MediaInfoSection(

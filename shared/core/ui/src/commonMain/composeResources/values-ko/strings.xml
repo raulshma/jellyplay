@@ -415,4 +415,7 @@
     <string name="download_sheet_policy_instant">즉시</string>
     <string name="download_sheet_policy_ask">묻기</string>
     <string name="download_sheet_policy_never">안 함</string>
+
+    <string name="core_version_grouping_badge">그룹화</string>
+    <string name="core_version_placeholder_badge">자리 표시자</string>
 </resources>

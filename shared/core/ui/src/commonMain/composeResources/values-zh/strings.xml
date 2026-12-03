@@ -415,4 +415,7 @@
     <string name="download_sheet_policy_instant">立即</string>
     <string name="download_sheet_policy_ask">询问</string>
     <string name="download_sheet_policy_never">从不</string>
+
+    <string name="core_version_grouping_badge">分组</string>
+    <string name="core_version_placeholder_badge">占位</string>
 </resources>

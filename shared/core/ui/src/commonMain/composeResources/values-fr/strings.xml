@@ -418,4 +418,7 @@
     <string name="download_sheet_policy_instant">Immédiat</string>
     <string name="download_sheet_policy_ask">Demander</string>
     <string name="download_sheet_policy_never">Jamais</string>
+
+    <string name="core_version_grouping_badge">Groupement</string>
+    <string name="core_version_placeholder_badge">Espace réservé</string>
 </resources>
