@@ -47,7 +47,11 @@ branches are unverified**, so run the touched modules' lanes yourself:
 
 Combine 2–3 touched module tasks in a single `./gradlew` call to amortize
 startup, but run at most two heavy lanes together — four heavy lanes at once
-OOM-kills the Gradle daemon on this 15 GB box (exit 137).
+can OOM-kill the Gradle daemon (exit 137). Narrow iterative
+debugging on one failing test with `--tests '*TestName*'` before running the
+full module lane. Before pushing a multi-commit `dev/*` PR, include every
+`:shared:*` module changed in `git diff --name-only main...HEAD`, not just the
+current turn's edits.
 
 Both the shared module lanes (`jvmJar`/`compileAndroidMain`/`jvmTest`) and the
 `androidHostTest` lanes (every included `:shared:…` module declaring

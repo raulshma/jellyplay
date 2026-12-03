@@ -180,8 +180,8 @@ jobs:
         # mid-list task fragment, exit 127), and a `#` inside the scalar
         # comments out everything after it — which is why the first two
         # OOM-fix attempts were no-ops. The overrides are
-        # runner-sized because gradle.properties is tuned for an 18-core dev
-        # box (6g daemon, 12 workers) and OOMs the Kotlin daemon on 4-core
+        # runner-sized because gradle.properties is tuned for local multi-core
+        # builds (6g daemon, 12 workers) and OOMs the Kotlin daemon on 4-core
         # runners across the full multi-target graph (same medicine
         # codeql.yml takes).
         run: ./gradlew ${{ steps.shared-modules.outputs.build_tasks }} --stacktrace --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" "-Pkotlin.daemon.jvmargs=-Xmx5g -XX:+UseParallelGC"
@@ -301,8 +301,8 @@ jobs:
         # `:shared:…` module declaring `withHostTest {` (core:data, core:ui,
         # and the feature Robolectric screen/surface suites).
         # Runner-sized heap/worker overrides (same medicine as the
-        # shared-targets lane above): gradle.properties is tuned for an
-        # 18-core dev box, and the stock 3g Kotlin daemon heap / 12 workers
+        # shared-targets lane above): gradle.properties is tuned for local
+        # multi-core builds, and the stock 3g Kotlin daemon heap / 12 workers
         # GC-thrash OOMs on 4-core 16GB runners once this lane compiles the
         # full shared feature graph for both phone+tv unit-test variants
         # (compileAndroidMain died with "GC overhead limit exceeded" in four

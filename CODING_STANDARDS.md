@@ -10,6 +10,7 @@ Mechanical invariants are enforced deterministically by test suites rather than 
 - **Delete dead flags.** A state flag with a reader and no writer must be deleted, not migrated or extended.
 - **Dialogs clear before commands dispatch.** A confirmation/discard dialog clears its visibility slot *before* firing its mutating command so the dialog can never outlive the action.
 - **Sync `.value` consumers need read-through projections.** When callers read `StateFlow.value` synchronously, project via a read-through flow rather than `stateIn(SharingStarted.Eagerly)` (which introduces an async stale window).
+- **Every wake condition of a suspended loop must be an observable signal.** When converting a polling loop to `combine(...).first { ... }` or `snapshotFlow`, ensure every predicate input is a reactive `StateFlow`/`State` (never a plain `var` mutated elsewhere while suspended) and pin the wake predicate with a unit test.
 - **Never silently "fix" pinned quirks.** If a doc/KDoc pins a suspected bug or deliberate quirk, preserve it verbatim unless the task explicitly scopes fixing it with pins.
 
 ## Composition shape vs behavior (ADR-0009)

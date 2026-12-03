@@ -2,6 +2,19 @@
 
 Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each entry carries the term, its essence, and its defect rules; mechanics live in `CONTEXT.md` and entries point there by section name. The companion plugin's vocabulary (contract, capability probe, namespaces, tombstones, dispatch, resilient fetch…) lives in `jellyfin-plugin-jellyplay/GLOSSARY.md` and is not duplicated here. A "defect" note marks a shape the codebase forbids — usually source-scan or test pinned.
 
+## Sections (`Read(offset, limit)` only your domain)
+
+- State sync (client side): lines 18–29
+- Plugin client: lines 30–37
+- Data layer: lines 38–47
+- Home: lines 48–69
+- Details: lines 70–85
+- Downloads: lines 86–99
+- Playback: lines 100–175
+- Admin (logs, plugins): lines 176–183
+- Settings: lines 184–201
+- Cross-feature: lines 202–260
+
 ## State sync (client side)
 
 **Sync reservation** — the `jpsync.*` key space (mirrors, cursors, per-namespace toggles, device id). One module owns the grammar; adapters/engine acquire keys through it, never raw literals. It is the one classifier of key kinds: a derived per-device payload beside settings (e.g. a widget's CW buffer) is never a setting, and its exclusion belongs to the reservation's policy — **a store hand-rolling its own exclusion is a defect**.

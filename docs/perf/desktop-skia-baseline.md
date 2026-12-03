@@ -59,16 +59,15 @@ beside the JVM until both exit together. Either way up to TWO processes can be
 live (shell + JVM), hence sampling ALL live `JellyPlay.exe` instances and the
 combined-vs-single working set labels below.
 
-## Machine
+## Environment
 
 | Field | Value |
 |---|---|
-| OS | Microsoft Windows 11 Home Single Language build 26200 |
-| CPU | Intel(R) Core(TM) Ultra 5 125H (18 logical cores) |
-| RAM | 15805 MB |
+| OS | Windows 11 (x64) |
+| Hardware | Consumer laptop (x86_64, 16 GB RAM class) |
 | Build | Compose Multiplatform 1.11.1 desktop, JDK 17 toolchain, `includeAllModules=true` as measured — the build has since switched to explicit module enumeration, so numbers describe the 2026-08-27 packaging, **proguard disabled** (see limits) |
 
-## Results (this machine, canonical harness execution)
+## Results (single local baseline, canonical harness execution)
 
 Per-run table (warmup row shown but excluded from aggregates). Canonical run
 executed the exact committed-tree binary:
