@@ -492,13 +492,13 @@ fun VideoPlayerScreen(
     // The "Still watching?" confirm overlay (feature 1.3) — collected at the
     // root like the other controller-owned slices and passed into the tier.
     val stillWatchingPrompt by viewModel.sessionSlices.overlay.stillWatchingPrompt.collectAsStateWithLifecycle()
-    // Manual up-next queue: the overflow entry shows the count (the Queue
-    // sheet re-collects the full list inside its router branch). The Up Next
-    // CARD does not read this list — it renders the Up Next controller's
-    // projection (upNextCard), which resolves queue-head-over-sibling with the
-    // advance's precedence. Only the size projection is collected here so a
-    // queue reorder/metadata edit that preserves the count never recomposes
-    // the screen root.
+    // Manual up-next queue: the overflow entry and the control bar's queue
+    // button show the count (the Queue sheet re-collects the full list inside
+    // its router branch). The Up Next CARD does not read this list — it renders
+    // the Up Next controller's projection (upNextCard), which resolves
+    // queue-head-over-sibling with the advance's precedence. Only the size
+    // projection is collected here so a queue reorder/metadata edit that
+    // preserves the count never recomposes the screen root.
     val queueItemCount by remember(viewModel) {
         viewModel.sessionSlices.sheets.queueItems.map { it.size }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.sessionSlices.sheets.queueItems.value.size)
