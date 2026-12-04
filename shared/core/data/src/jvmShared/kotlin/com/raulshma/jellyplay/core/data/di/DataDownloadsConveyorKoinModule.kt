@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.data.download.ArrAutoArmSync
 import com.raulshma.jellyplay.core.data.download.BatchDownloadCore
 import com.raulshma.jellyplay.core.data.download.DownloadIntake
 import com.raulshma.jellyplay.core.data.download.MediaDownloadActions
+import com.raulshma.jellyplay.core.data.download.PlaylistDownloadCore
 import com.raulshma.jellyplay.core.data.download.QuickDownloadActions
 import com.raulshma.jellyplay.core.data.repository.DownloadEnqueueCoordinator
 import com.raulshma.jellyplay.core.data.repository.DownloadProgressNotifier
@@ -17,6 +18,8 @@ import com.raulshma.jellyplay.core.data.repository.MediaRepositoryAccess
 import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriterCore
 import com.raulshma.jellyplay.core.data.repository.OfflineImagePreloader
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistStore
 import com.raulshma.jellyplay.core.data.util.DownloadDelegate
 import com.raulshma.jellyplay.core.data.worker.DownloadSummarySurface
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
@@ -113,6 +116,28 @@ internal val dataDownloadsConveyorModule: Module = module {
             delegate = get(),
             downloadsStore = get(),
             storagePolicy = get(),
+        )
+    }
+
+    // The offline playlist's saved entry list: the OfflinePlaylistEntries seam
+    // the detail screen reads a downloaded playlist through, and the table's
+    // one write edge (replaceAll) for the playlist batch below.
+    single { OfflinePlaylistStore(entryDao = get()) }
+    single<OfflinePlaylistEntries> { get<OfflinePlaylistStore>() }
+
+    // The playlist batch verb behind DownloadIntake.startPlaylist. A leaf over
+    // the fan-out single above, the playlist entries reader, the deferred
+    // detail seam (MediaRepositoryAccess, for the playlist's own row — same
+    // cycle-breaker as the fan-out), the writer core's metadata write, and the
+    // saved-entry store.
+    single {
+        PlaylistDownloadCore(
+            playlistEntriesReader = get(),
+            mediaRepository = get(),
+            imageUrlProvider = get(),
+            writer = get(),
+            offlinePlaylistStore = get(),
+            downloadBatch = get(),
         )
     }
 

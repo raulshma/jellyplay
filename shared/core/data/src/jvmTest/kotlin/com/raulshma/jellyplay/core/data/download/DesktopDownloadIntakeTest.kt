@@ -56,6 +56,7 @@ class DesktopDownloadIntakeTest {
         policyStore = policyStore,
         detailFeed = detailFeed,
         downloadsStore = downloadsStore,
+        playlistDownloads = mockk(),
     )
 
     private fun trackDetail(id: String = "track-1") = MediaDetail(
