@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.data.di
 
 import com.raulshma.jellyplay.core.data.download.ArrAutoArmSync
+import com.raulshma.jellyplay.core.data.download.BatchDownloadCore
 import com.raulshma.jellyplay.core.data.download.DownloadIntake
 import com.raulshma.jellyplay.core.data.download.MediaDownloadActions
 import com.raulshma.jellyplay.core.data.download.QuickDownloadActions
@@ -98,6 +99,23 @@ internal val dataDownloadsConveyorModule: Module = module {
         )
     }
 
+    // The shared multi-item enqueue fan-out (series batch, playlist batch):
+    // a leaf over the delegate, the deferred detail seam, the downloads
+    // store, and the storage policy. ONE single on purpose — its permit set
+    // is per instance, so overlapping batches share the same width instead
+    // of doubling it. It resolves MediaRepositoryAccess (not DetailFeed) so
+    // the DownloadRepository ↔ MediaRepository construction cycle stays
+    // broken.
+    single {
+        val mediaRepository = get<MediaRepositoryAccess>()
+        BatchDownloadCore(
+            resolveDetail = { itemId -> mediaRepository().getMediaDetail(itemId, force = false).getOrNull() },
+            delegate = get(),
+            downloadsStore = get(),
+            storagePolicy = get(),
+        )
+    }
+
     single {
         DownloadRepositoryImpl(
             downloadDao = get(),
@@ -114,6 +132,7 @@ internal val dataDownloadsConveyorModule: Module = module {
             timeSource = get(),
             writer = get(),
             downloadDelegate = get(),
+            downloadBatch = get(),
         )
     }
     single<DownloadRepository> { get<DownloadRepositoryImpl>() }
