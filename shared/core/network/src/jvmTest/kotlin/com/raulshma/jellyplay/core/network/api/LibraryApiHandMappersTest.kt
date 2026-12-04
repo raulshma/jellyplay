@@ -74,6 +74,7 @@ class LibraryApiHandMappersTest {
         private val responseBody: String,
     ) : org.jellyfin.sdk.api.client.ApiClient() {
         val requests = mutableListOf<String>()
+        val paths = mutableListOf<Map<String, Any?>>()
         val queries = mutableListOf<Map<String, Any?>>()
         override val baseUrl = "https://test.example.com"
         override val accessToken = "token-123"
@@ -95,6 +96,7 @@ class LibraryApiHandMappersTest {
             requestBody: Any?,
         ): org.jellyfin.sdk.api.client.RawResponse {
             requests += "${method.name} $pathTemplate"
+            paths += pathParameters
             queries += queryParameters
             return org.jellyfin.sdk.api.client.RawResponse(responseBody.toByteArray(), 200, emptyMap())
         }
@@ -174,6 +176,71 @@ class LibraryApiHandMappersTest {
         assertEquals(MediaType.EPISODE, second.mediaType)
         assertEquals(null, second.artist)
         assertEquals(null, second.runTimeTicks)
+    }
+
+    @Test
+    fun `getPlaylistEntries reads the dedicated playlist route and maps token MediaItem and totalRecordCount`() = runTest {
+        val api = RecordingApiClient(
+            responseBody = """
+                {"Items":[
+                    {"Id":"88888888-8888-4888-8888-888888888888","Name":"Pilot",
+                     "Type":"Episode","PlaylistItemId":"88888888888848888888888888888888","SeriesName":"Show",
+                     "ParentIndexNumber":1,"IndexNumber":1,"RunTimeTicks":24000000000,
+                     "ImageTags":{"Primary":"img1"}},
+                    {"Id":"99999999-9999-4999-8999-999999999999","Name":"Inception",
+                     "Type":"Movie","PlaylistItemId":"99999999999949998999999999999999","ProductionYear":2010}
+                ],"TotalRecordCount":12,"StartIndex":0}
+            """.trimIndent(),
+        )
+        engine.updateApi(api)
+
+        val page = playlistClient.getPlaylistEntries(PLAYLIST_ID, startIndex = 0, limit = 200).getOrThrow()
+
+        // The dedicated route, NOT the generic /Items?parentId= browse read:
+        // the only read that carries PlaylistItemId (the generic one leaves it
+        // null on Jellyfin 12, which strands remove/reorder). The playlist id
+        // rides the path; paging and the list projection ride the query.
+        assertEquals("GET /Playlists/{playlistId}/Items", api.requests.single())
+        assertEquals(PLAYLIST_ID, api.paths.single()["playlistId"].toString())
+        val query = api.queries.single()
+        assertEquals("0", queryParam(query, "startIndex"))
+        assertEquals("200", queryParam(query, "limit"))
+        assertEquals("Overview,PrimaryImageAspectRatio", queryParam(query, "fields"))
+        assertEquals(null, query["parentId"])
+        assertEquals(12, page.totalRecordCount)
+        assertEquals(2, page.entries.size)
+        // The entry token maps VERBATIM: the server issues it hyphen-less and
+        // matches it back by string comparison in remove/move — any
+        // reformatting is a silent 204 no-op behind the optimistic UI.
+        assertEquals("88888888888848888888888888888888", page.entries[0].playlistItemId)
+        assertEquals(MediaType.EPISODE, page.entries[0].item.mediaType)
+        assertEquals("Show", page.entries[0].item.seriesName)
+        assertEquals(1, page.entries[0].item.seasonNumber)
+        assertEquals(1, page.entries[0].item.episodeNumber)
+        assertEquals("img1", page.entries[0].item.imageTags.primary)
+        assertEquals("99999999999949998999999999999999", page.entries[1].playlistItemId)
+        assertEquals(MediaType.MOVIE, page.entries[1].item.mediaType)
+        assertEquals(2010, page.entries[1].item.year)
+    }
+
+    @Test
+    fun `playlist entry mutations send the entry token back verbatim`() = runTest {
+        val api = RecordingApiClient(responseBody = "")
+        engine.updateApi(api)
+        val token = "88888888888848888888888888888888"
+
+        playlistClient.removeItemsFromPlaylist(PLAYLIST_ID, listOf(token)).getOrThrow()
+        playlistClient.movePlaylistItem(PLAYLIST_ID, token, newIndex = 2).getOrThrow()
+
+        // Remove carries the token in EntryIds, move in the path — both exactly
+        // as the server issued it (see the read test above for why).
+        assertEquals("DELETE /Playlists/{playlistId}/Items", api.requests[0])
+        assertEquals(PLAYLIST_ID, api.paths[0]["playlistId"])
+        assertEquals(token, queryParam(api.queries[0], "entryIds"))
+        assertEquals("POST /Playlists/{playlistId}/Items/{itemId}/Move/{newIndex}", api.requests[1])
+        assertEquals(PLAYLIST_ID, api.paths[1]["playlistId"])
+        assertEquals(token, api.paths[1]["itemId"])
+        assertEquals(2, api.paths[1]["newIndex"])
     }
 
     // ── collections (getCollections) ────────────────────────────────────────

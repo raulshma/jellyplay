@@ -109,6 +109,26 @@
     <!-- %1$s = playlist name -->
     <string name="detail_msg_playlist_created">已创建“%1$s”并添加项目</string>
     <string name="detail_msg_couldnt_add_to_playlist">无法添加到播放列表</string>
+    <string name="detail_playlist_empty">此播放列表为空</string>
+    <string name="detail_playlist_empty_hint">请在影片、剧集或曲目的详情页中添加内容。</string>
+    <string name="detail_playlist_offline">连接服务器以查看播放列表项目</string>
+    <string name="detail_playlist_load_failed">加载播放列表项目失败</string>
+    <string name="detail_playlist_load_more">加载更多（剩余 %1$d 项）</string>
+    <string name="detail_playlist_move_up">上移</string>
+    <string name="detail_playlist_move_down">下移</string>
+    <string name="detail_playlist_remove">从播放列表移除</string>
+    <string name="detail_playlist_removed">已从播放列表移除“%1$s”</string>
+    <string name="detail_playlist_undo">撤销</string>
+    <string name="detail_playlist_remove_failed">从播放列表移除失败</string>
+    <string name="detail_playlist_restore_failed">恢复到播放列表失败</string>
+    <string name="detail_playlist_reorder_failed">重新排序播放列表失败</string>
+    <string name="detail_playlist_rename">重命名播放列表</string>
+    <string name="detail_playlist_rename_failed">重命名播放列表失败</string>
+    <string name="detail_playlist_delete">删除播放列表</string>
+    <string name="detail_playlist_delete_confirm">删除“%1$s”？仅删除播放列表本身，不会删除媒体文件。</string>
+    <string name="detail_playlist_delete_failed">删除播放列表失败</string>
+    <string name="detail_playlist_save">保存</string>
+    <string name="detail_playlist_more_options">更多选项</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="other">%1$d 个项目</item>
     </plurals>

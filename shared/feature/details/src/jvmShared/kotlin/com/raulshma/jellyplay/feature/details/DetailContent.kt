@@ -197,7 +197,7 @@ internal fun DetailContent(
         canAddToCollection = state.core.capabilities.remoteDiscovery,
         canInstantMix = isAudio && state.core.capabilities.remoteDiscovery,
         canStartRadio = isAudio && state.core.capabilities.remoteDiscovery,
-        canStartWatchParty = state.core.capabilities.remoteWorkAllowed,
+        canStartWatchParty = state.core.capabilities.remoteWorkAllowed && item?.mediaType != MediaType.PLAYLIST,
         isOffline = state.core.origin?.isLocal == true,
         onClose = { /* menus close themselves */ },
         onEditClick = callbacks.navigation.onEditClick,
@@ -226,6 +226,12 @@ internal fun DetailContent(
         onStartInstantMix = callbacks.playback.onStartInstantMix,
         onStartRadio = callbacks.playback.onStartRadio,
         onStartWatchParty = callbacks.playback.onStartWatchParty,
+        canRenamePlaylist = item?.mediaType == MediaType.PLAYLIST && state.core.capabilities.remoteDiscovery,
+        onRenamePlaylist = callbacks.playlist.onOpenRenameDialog,
+        canDeletePlaylist = item?.mediaType == MediaType.PLAYLIST &&
+            state.core.capabilities.remoteDiscovery &&
+            state.core.detail?.canDelete != false,
+        onDeletePlaylist = callbacks.playlist.onOpenDeleteDialog,
     )
 
     // ── promoted rail resolution ─────────────────────────────────────

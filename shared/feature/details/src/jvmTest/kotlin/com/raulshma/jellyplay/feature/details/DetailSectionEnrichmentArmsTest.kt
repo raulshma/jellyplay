@@ -12,6 +12,8 @@ import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaDetailSnapshot
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.RemoteConnectivity
 import com.raulshma.jellyplay.core.model.SearchResult
 import kotlinx.coroutines.test.runTest
@@ -81,12 +83,14 @@ class DetailSectionEnrichmentArmsTest {
         private val boxSetResults: Map<String, Result<List<CollectionSummary>>> = emptyMap(),
         private val collectionResults: Map<String, Result<SearchResult>> = emptyMap(),
         private val upcomingResult: Result<List<MediaItem>> = Result.success(emptyList()),
+        private val playlistResults: Map<String, Result<PlaylistEntriesPage>> = emptyMap(),
         private val stale: Boolean = false,
     ) : DetailSectionEnrichmentHost, DetailCollectionStripRoles, DetailSimilarRoles {
         var written: DetailUiState? = null
         val boxSetCalls = mutableListOf<String>()
         val collectionCalls = mutableListOf<String>()
         val upcomingCalls = mutableListOf<String>()
+        val playlistCalls = mutableListOf<String>()
 
         override fun isCurrent(itemId: String): Boolean = !stale
 
@@ -116,6 +120,15 @@ class DetailSectionEnrichmentArmsTest {
         override suspend fun upcomingEpisodes(parentId: String, limit: Int): Result<List<MediaItem>> {
             upcomingCalls += parentId
             return upcomingResult
+        }
+
+        override suspend fun playlistEntries(
+            playlistId: String,
+            startIndex: Int,
+            limit: Int,
+        ): Result<PlaylistEntriesPage> {
+            playlistCalls += playlistId
+            return playlistResults[playlistId] ?: Result.success(PlaylistEntriesPage(emptyList()))
         }
 
         override fun detailPreferences(): DetailPreferences = preferences
@@ -516,5 +529,45 @@ class DetailSectionEnrichmentArmsTest {
         assertFalse(MoreInCollectionSectionModule.isAdmitted(stateWith(mapOf("i3" to setOf("box1", "box2"))), detail))
         // Hides are keyed per item: another item's hides don't leak in.
         assertTrue(MoreInCollectionSectionModule.isAdmitted(stateWith(mapOf("other" to setOf("box1", "box2"))), detail))
+    }
+
+    @Test
+    fun playlistItems_admitsOnlyForPlaylists_atSlot7_andFetchesEntries() = runTest {
+        val playlist = item("pl1", MediaType.PLAYLIST)
+        val movie = item("m1", MediaType.MOVIE)
+        assertTrue(
+            PlaylistItemsSectionModule.isAdmitted(
+                admissionState(playlist),
+                detailOf(playlist),
+            ),
+        )
+        assertFalse(
+            PlaylistItemsSectionModule.isAdmitted(
+                admissionState(movie),
+                detailOf(movie),
+            ),
+        )
+        assertEquals(7, DetailSectionKind.PLAYLIST_ITEMS.delayIndex)
+
+        val entries = listOf(
+            PlaylistEntry(item = movie, playlistItemId = "pi-1"),
+        )
+        val host = FakeHost(
+            playlistResults = mapOf(
+                "pl1" to Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 1)),
+            ),
+        )
+        val arm = PlaylistItemsSectionModule.enrichments(host, host).single()
+
+        assertFalse(arm.gate(inputs(movie)))
+        assertFalse(arm.gate(inputs(playlist, remoteDiscoveryAllowed = false)))
+        assertTrue(arm.gate(inputs(playlist, remoteDiscoveryAllowed = true)))
+
+        arm.run(inputs(playlist))
+
+        assertEquals(listOf("pl1"), host.playlistCalls)
+        assertEquals(entries, host.written?.playlistState?.entries)
+        assertEquals(1, host.written?.playlistState?.totalCount)
+        assertEquals(PlaylistEntriesPhase.Loaded, host.written?.playlistState?.phase)
     }
 }

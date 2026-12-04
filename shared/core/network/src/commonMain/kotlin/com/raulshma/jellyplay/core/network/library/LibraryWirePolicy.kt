@@ -37,6 +37,7 @@ internal fun MediaType.toWireItemKind(): String? = when (this) {
     MediaType.PHOTO_FOLDER -> "PhotoAlbum"
     MediaType.BOOK -> "Book"
     MediaType.FOLDER -> "Folder"
+    MediaType.PLAYLIST -> "Playlist"
     MediaType.CHANNEL -> "LiveTvChannel"
     MediaType.LIVE_TV -> "LiveTvProgram"
     MediaType.MUSIC -> "Audio"

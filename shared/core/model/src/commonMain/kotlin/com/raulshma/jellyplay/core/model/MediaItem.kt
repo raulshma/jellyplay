@@ -26,19 +26,20 @@ enum class MediaType {
     // kind, plain folders serialize as "Folder"). Not playable itself: item
     // clicks drill into its children (resolveItemDestination).
     FOLDER,
+    PLAYLIST,
     UNKNOWN,
 }
 
 /**
- * The content types offered as media-type filter chips. FOLDER is a
- * container, not a content type, and UNKNOWN names nothing — neither is ever
- * offered as a filter (library chips, library sheet, search sheet). Nor is
- * MUSIC: it is AUDIO's legacy name ([MediaType.filterSlot]) — one label, one
- * query — and offering both put two "Music" chips on every picker.
+ * The content types offered as media-type filter chips. FOLDER and PLAYLIST
+ * are containers, not content types, and UNKNOWN names nothing — none of
+ * them is offered as a filter (library chips, library sheet, search sheet).
+ * Nor is MUSIC: it is AUDIO's legacy name ([MediaType.filterSlot]) — one
+ * label, one query — and offering both put two "Music" chips on every picker.
  */
 val filterableMediaTypes: List<MediaType> =
     MediaType.entries.filter {
-        it != MediaType.UNKNOWN && it != MediaType.FOLDER && it != MediaType.MUSIC
+        it != MediaType.UNKNOWN && it != MediaType.FOLDER && it != MediaType.PLAYLIST && it != MediaType.MUSIC
     }
 
 /**

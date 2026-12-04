@@ -30,4 +30,6 @@ sealed interface DetailMessage {
     data class Text(val text: String) : DetailMessage
     data class SeriesDownload(val queuedCount: Int, val error: String?) : DetailMessage
     data class WatchPartyStarted(val itemId: String) : DetailMessage
+    data class PlaylistItemRemoved(val text: String, val undoLabel: String, val itemId: String) : DetailMessage
+    data object PlaylistDeleted : DetailMessage
 }

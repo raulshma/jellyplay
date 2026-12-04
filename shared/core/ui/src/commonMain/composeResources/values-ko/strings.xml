@@ -51,6 +51,7 @@
     <string name="core_media_book">책</string>
 
     <string name="core_media_collection">컬렉션</string>
+    <string name="core_media_playlist">재생목록</string>
     <string name="core_media_photo">사진</string>
     <string name="core_media_photo_album">사진 앨범</string>
     <string name="core_media_live_tv">실시간 TV</string>
@@ -69,6 +70,7 @@
     <string name="core_media_book_plural">책</string>
 
     <string name="core_media_collection_plural">컬렉션</string>
+    <string name="core_media_playlist_plural">재생목록</string>
     <string name="core_media_photo_plural">사진</string>
     <string name="core_media_photo_album_plural">사진 앨범</string>
     <string name="core_media_live_tv_plural">실시간 TV</string>

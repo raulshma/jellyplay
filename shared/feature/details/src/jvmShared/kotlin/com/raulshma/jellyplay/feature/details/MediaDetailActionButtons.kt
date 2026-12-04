@@ -58,6 +58,7 @@ import com.raulshma.jellyplay.core.model.BookProgressPolicy
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.isAudioType
+import com.raulshma.jellyplay.core.model.isVideoType
 import com.raulshma.jellyplay.core.model.preferredMediaSource
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
@@ -125,6 +126,10 @@ internal fun DetailActionButtons(
     // still land here, so the ladder must never offer Play on one.
     val isBook = item.mediaType == MediaType.BOOK
     val isFolder = item.mediaType == MediaType.FOLDER
+    val isPlaylist = item.mediaType == MediaType.PLAYLIST
+    val hasPlayablePlaylistItems = isPlaylist && state.core.playlistState.entries.any {
+        it.item.mediaType.isVideoType || it.item.mediaType.isAudioType
+    }
     val bookFormat = if (isBook) BookFormat.fromPath(detail.path) else null
     val isReadableBook = bookFormat != null
     val isFormatUnknownBook = isBook && !isReadableBook && detail.path.isNullOrBlank()
@@ -166,6 +171,7 @@ internal fun DetailActionButtons(
     // extension (e.g. .mobi) is download-only. A folder is never playable (container).
     val canPlayPrimary = when {
         isFolder -> false
+        isPlaylist -> hasPlayablePlaylistItems
         isBook -> isReadableBook || isFormatUnknownBook
         else -> isAudio || !isSeriesLike || target != null
     }
@@ -173,7 +179,7 @@ internal fun DetailActionButtons(
         // Smart-play resume math: the position is the resolver's
         // startPositionTicks, not the episode's saved playbackPositionTicks.
         target.episode.progressFraction(positionTicks = target.startPositionTicks) ?: 0f
-    } else if (hasProgress) {
+    } else if (!isPlaylist && hasProgress) {
         itemProgressFraction
     } else 0f
 
@@ -185,7 +191,7 @@ internal fun DetailActionButtons(
         isResolvingSeriesTarget -> stringResource(Res.string.detail_play_finding_episode)
         hasNoEpisodes -> stringResource(Res.string.detail_play_no_episodes_available)
         isSeriesLike -> stringResource(Res.string.detail_play_no_episodes)
-        hasProgress -> stringResource(Res.string.detail_play_resume)
+        !isPlaylist && hasProgress -> stringResource(Res.string.detail_play_resume)
         else -> stringResource(Res.string.detail_play_play)
     }
 
@@ -214,12 +220,14 @@ internal fun DetailActionButtons(
     // Shared click handler — identical for vertical and horizontal so the two
     // branches can never diverge in play-resolution logic.
     val playConfirmHaptic = rememberConfirmHaptic()
-    val onPlay = remember(canPlayPrimary, isBook, isAlbum, isAudio, target, item, detail, state.selectedVersionId, callbacks, state.core.albumTracks) {
+    val onPlay = remember(canPlayPrimary, isBook, isPlaylist, isAlbum, isAudio, target, item, detail, state.selectedVersionId, callbacks, state.core.albumTracks) {
         {
             if (!canPlayPrimary) return@remember
             playConfirmHaptic()
             if (isBook) {
                 callbacks.playback.onReadClick(item.id, null, null)
+            } else if (isPlaylist) {
+                callbacks.playback.onPlayPlaylist(0)
             } else if (isAlbum && state.core.albumTracks.isNotEmpty()) {
                 callbacks.playback.onPlayAlbumTrack(0)
                 state.core.albumTracks.firstOrNull()?.let { track ->
@@ -245,8 +253,8 @@ internal fun DetailActionButtons(
     }
     // The version chevron sits beside Play only when the item actually has
     // more than one version (media source) to choose between — video items
-    // only (audio/albums resolve playback elsewhere; books have no sources).
-    val canPickVersion = !isBook && !isFolder && !isAudio && detail.mediaSources.size > 1
+    // only (audio/albums resolve playback elsewhere; books/playlists have no sources).
+    val canPickVersion = !isBook && !isFolder && !isPlaylist && !isAudio && detail.mediaSources.size > 1
 
     if (vertical) {
         Column(
@@ -291,16 +299,18 @@ internal fun DetailActionButtons(
                 val markTvFocusState = rememberTvFocusState(focusedScale = 1.08f)
                 val favoriteTvFocusState = rememberTvFocusState(focusedScale = 1.08f)
 
-                FadingItem(modifier = Modifier.weight(1f)) {
-                    MarkWatchedButton(
-                        style = IconButtonStyle.Vertical,
-                        isPlayed = item.isPlayed,
-                        scale = markScale,
-                        interactionSource = markInteractionSource,
-                        focusState = markTvFocusState,
-                        isBook = isBook,
-                        onClick = { if (item.isPlayed) callbacks.userData.onMarkUnplayed() else callbacks.userData.onMarkPlayed() },
-                    )
+                if (!isPlaylist) {
+                    FadingItem(modifier = Modifier.weight(1f)) {
+                        MarkWatchedButton(
+                            style = IconButtonStyle.Vertical,
+                            isPlayed = item.isPlayed,
+                            scale = markScale,
+                            interactionSource = markInteractionSource,
+                            focusState = markTvFocusState,
+                            isBook = isBook,
+                            onClick = { if (item.isPlayed) callbacks.userData.onMarkUnplayed() else callbacks.userData.onMarkPlayed() },
+                        )
+                    }
                 }
                 FadingItem(modifier = Modifier.weight(1f)) {
                     FavoriteButton(
@@ -352,16 +362,18 @@ internal fun DetailActionButtons(
                 }
             }
 
-            FadingItem {
-                MarkWatchedButton(
-                    style = IconButtonStyle.Horizontal,
-                    isPlayed = item.isPlayed,
-                    scale = markScale,
-                    interactionSource = markInteractionSource,
-                    focusState = markHFocusState,
-                    isBook = isBook,
-                    onClick = { if (item.isPlayed) callbacks.userData.onMarkUnplayed() else callbacks.userData.onMarkPlayed() },
-                )
+            if (!isPlaylist) {
+                FadingItem {
+                    MarkWatchedButton(
+                        style = IconButtonStyle.Horizontal,
+                        isPlayed = item.isPlayed,
+                        scale = markScale,
+                        interactionSource = markInteractionSource,
+                        focusState = markHFocusState,
+                        isBook = isBook,
+                        onClick = { if (item.isPlayed) callbacks.userData.onMarkUnplayed() else callbacks.userData.onMarkPlayed() },
+                    )
+                }
             }
 
             FadingItem {

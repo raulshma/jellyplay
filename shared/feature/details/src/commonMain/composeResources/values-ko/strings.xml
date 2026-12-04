@@ -109,6 +109,26 @@
     <!-- %1$s = playlist name -->
     <string name="detail_msg_playlist_created">"%1$s" 재생목록을 만들고 항목을 추가했습니다</string>
     <string name="detail_msg_couldnt_add_to_playlist">재생목록에 추가할 수 없습니다</string>
+    <string name="detail_playlist_empty">이 재생목록은 비어 있습니다</string>
+    <string name="detail_playlist_empty_hint">영화, 에피소드 또는 트랙의 세부정보 페이지에서 추가하세요.</string>
+    <string name="detail_playlist_offline">재생목록 항목을 보려면 서버에 연결하세요</string>
+    <string name="detail_playlist_load_failed">재생목록 항목을 불러오지 못했습니다</string>
+    <string name="detail_playlist_load_more">더 불러오기 (%1$d개 남음)</string>
+    <string name="detail_playlist_move_up">위로 이동</string>
+    <string name="detail_playlist_move_down">아래로 이동</string>
+    <string name="detail_playlist_remove">재생목록에서 제거</string>
+    <string name="detail_playlist_removed">재생목록에서 "%1$s"을(를) 제거했습니다</string>
+    <string name="detail_playlist_undo">실행 취소</string>
+    <string name="detail_playlist_remove_failed">재생목록에서 제거하지 못했습니다</string>
+    <string name="detail_playlist_restore_failed">재생목록으로 복원하지 못했습니다</string>
+    <string name="detail_playlist_reorder_failed">재생목록 순서를 변경하지 못했습니다</string>
+    <string name="detail_playlist_rename">재생목록 이름 바꾸기</string>
+    <string name="detail_playlist_rename_failed">재생목록 이름을 바꾸지 못했습니다</string>
+    <string name="detail_playlist_delete">재생목록 삭제</string>
+    <string name="detail_playlist_delete_confirm">"%1$s"을(를) 삭제하시겠습니까? 미디어 파일은 삭제되지 않고 재생목록만 삭제됩니다.</string>
+    <string name="detail_playlist_delete_failed">재생목록을 삭제하지 못했습니다</string>
+    <string name="detail_playlist_save">저장</string>
+    <string name="detail_playlist_more_options">추가 옵션</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="other">항목 %1$d개</item>
     </plurals>

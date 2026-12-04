@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
+import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionFetches
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionLanding
@@ -32,6 +33,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSegment
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.NetworkStatus
+import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.SearchResult
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.seerr.SeerrRatings
@@ -150,6 +152,8 @@ internal class DetailLoadOrchestrator(
      * flags that only exist after the fold — never on the raw content state.
      */
     private val publishedState: () -> DetailUiState,
+    /** Narrow playlist entries reader (null in unwired direct-construction tests). */
+    private val playlistEntriesReader: PlaylistEntriesReader? = null,
 ) {
 
     /**
@@ -189,6 +193,9 @@ internal class DetailLoadOrchestrator(
 
     /** The BOOK item whose extras (TOC cache + marks counts) are being observed. */
     private var bookExtrasJob: Job? = null
+
+    /** In-flight retry / load-more / reload job for playlist entries. */
+    private var playlistLoadJob: Job? = null
 
     /**
      * The series whose provider catalogue the current screen consumes — the
@@ -277,6 +284,7 @@ internal class DetailLoadOrchestrator(
         // command-time reads immediately (the content sections fill in
         // reduceLoaded once the provider resolves).
         session.value = DetailSession(itemId = itemId)
+        playlistLoadJob?.cancel()
         loadJob?.cancel()
         loadJob = scope.launch {
             // Single atomic reset: one emission replaces ~14 separate
@@ -693,6 +701,14 @@ internal class DetailLoadOrchestrator(
 
         override suspend fun upcomingEpisodes(parentId: String, limit: Int): Result<List<MediaItem>> =
             libraryApiClient.getUpcoming(parentId = parentId, limit = limit)
+
+        override suspend fun playlistEntries(
+            playlistId: String,
+            startIndex: Int,
+            limit: Int,
+        ): Result<PlaylistEntriesPage> =
+            playlistEntriesReader?.getPlaylistEntries(playlistId, startIndex = startIndex, limit = limit)
+                ?: Result.success(PlaylistEntriesPage(emptyList()))
     }
 
     private val ambientRoles = object : DetailAmbientRoles {
@@ -1042,5 +1058,95 @@ internal class DetailLoadOrchestrator(
         seerrDataLoaded = true
         val generation = loadGuard.bump()
         loadSeerrData(detail, generation)
+    }
+
+    /** Retries fetching the initial page of playlist entries after a load failure. */
+    fun retryPlaylistEntries() {
+        val state = _state.value
+        val detail = state.detail ?: return
+        if (detail.item.mediaType != MediaType.PLAYLIST || !state.capabilities.remoteDiscovery) return
+        val itemId = detail.item.id
+        playlistLoadJob?.cancel()
+        playlistLoadJob = scope.launch {
+            _state.update { it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Loading)) }
+            collectionStripRoles.playlistEntries(itemId, startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE)
+                .onSuccess { page ->
+                    if (!loadGuard.isCurrent(itemId)) return@onSuccess
+                    _state.update {
+                        it.copy(
+                            playlistState = it.playlistState.copy(
+                                entries = page.entries,
+                                totalCount = page.totalRecordCount,
+                                phase = PlaylistEntriesPhase.Loaded,
+                            ),
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    if (!loadGuard.isCurrent(itemId)) return@onFailure
+                    _state.update {
+                        it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Failed(error.message)))
+                    }
+                }
+        }
+    }
+
+    /** Appends the next page of playlist entries when `playlistState.hasMore` is true. */
+    fun loadMorePlaylistEntries() {
+        val state = _state.value
+        val detail = state.detail ?: return
+        if (detail.item.mediaType != MediaType.PLAYLIST || !state.capabilities.remoteDiscovery) return
+        val pl = state.playlistState
+        if (pl.phase !is PlaylistEntriesPhase.Loaded || !pl.hasMore || pl.isMutating) return
+        val itemId = detail.item.id
+        val offset = pl.entries.size
+        playlistLoadJob?.cancel()
+        playlistLoadJob = scope.launch {
+            _state.update { it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.LoadingMore)) }
+            collectionStripRoles.playlistEntries(itemId, startIndex = offset, limit = PLAYLIST_ITEMS_PAGE_SIZE)
+                .onSuccess { page ->
+                    if (!loadGuard.isCurrent(itemId)) return@onSuccess
+                    _state.update { cur ->
+                        cur.copy(
+                            playlistState = cur.playlistState.copy(
+                                entries = cur.playlistState.entries + page.entries,
+                                totalCount = page.totalRecordCount,
+                                phase = PlaylistEntriesPhase.Loaded,
+                            ),
+                        )
+                    }
+                }
+                .onFailure {
+                    if (!loadGuard.isCurrent(itemId)) return@onFailure
+                    _state.update { cur ->
+                        cur.copy(playlistState = cur.playlistState.copy(phase = PlaylistEntriesPhase.Loaded))
+                    }
+                }
+        }
+    }
+
+    /** Re-fetches the currently loaded span of playlist entries (e.g. after undo restore or rollback). */
+    fun reloadPlaylistEntries() {
+        val state = _state.value
+        val detail = state.detail ?: return
+        if (detail.item.mediaType != MediaType.PLAYLIST || !state.capabilities.remoteDiscovery) return
+        val itemId = detail.item.id
+        val limit = maxOf(PLAYLIST_ITEMS_PAGE_SIZE, state.playlistState.entries.size)
+        playlistLoadJob?.cancel()
+        playlistLoadJob = scope.launch {
+            collectionStripRoles.playlistEntries(itemId, startIndex = 0, limit = limit)
+                .onSuccess { page ->
+                    if (!loadGuard.isCurrent(itemId)) return@onSuccess
+                    _state.update { cur ->
+                        cur.copy(
+                            playlistState = cur.playlistState.copy(
+                                entries = page.entries,
+                                totalCount = page.totalRecordCount,
+                                phase = PlaylistEntriesPhase.Loaded,
+                            ),
+                        )
+                    }
+                }
+        }
     }
 }

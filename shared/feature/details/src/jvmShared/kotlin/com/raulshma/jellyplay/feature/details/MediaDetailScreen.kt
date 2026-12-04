@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +37,9 @@ import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.MediaQuickActionScope
 import com.raulshma.jellyplay.core.model.PendingConfirmation
+import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.isAudioType
+import com.raulshma.jellyplay.core.model.isVideoType
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmState
@@ -76,6 +81,8 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_se
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_no_episodes_queued
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_watch_party_started
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_confirm
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_split_confirm_message
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_split_confirm_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_episodes_queued
@@ -122,6 +129,7 @@ fun MediaDetailScreen(
     // Declared before the load-item effect below so the trailer-dismiss reset
     // can be merged into it (was previously a separate LaunchedEffect(itemId)).
     var activeTrailerKey by remember { mutableStateOf<String?>(null) }
+    var activePlaylistDialog by remember { mutableStateOf<PlaylistDialogKind?>(null) }
 
     // The POST_NOTIFICATIONS runtime-flow seam (Android actual fires the
     // Android 13+ system dialog when not granted; desktop is a no-op). The
@@ -134,6 +142,7 @@ fun MediaDetailScreen(
         // Dismiss any open trailer dialog when navigating to a different item
         // (previously a separate LaunchedEffect(itemId) block).
         activeTrailerKey = null
+        activePlaylistDialog = null
     }
 
     // The root's BASE projection: the uiState with the late-landing
@@ -416,6 +425,19 @@ fun MediaDetailScreen(
                     // start; the SyncPlayBridge auto-detects the active session.
                     onPlayClick(message.itemId, null, 0L, null, null)
                 }
+                is DetailMessage.PlaylistItemRemoved -> {
+                    screenScope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = message.text,
+                            actionLabel = message.undoLabel,
+                            duration = SnackbarDuration.Short,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.onEvent(DetailUiEvent.RestorePlaylistEntry(message.itemId))
+                        }
+                    }
+                }
+                is DetailMessage.PlaylistDeleted -> onBack()
             }
         }
     }
@@ -691,6 +713,41 @@ fun MediaDetailScreen(
                                 onPlayClick(order.start.id, null, 0L, null, null)
                             }
                         },
+                        onPlayPlaylist = { requestedIndex ->
+                            val entries = viewModel.uiState.value.playlistState.entries
+                            val startIndex = entries.getOrNull(requestedIndex)
+                                ?.takeIf { it.item.mediaType.isVideoType || it.item.mediaType.isAudioType }
+                                ?.let { requestedIndex }
+                                ?: entries.indexOfFirst { it.item.mediaType.isVideoType || it.item.mediaType.isAudioType }
+                            if (startIndex != -1) {
+                                val target = entries[startIndex].item
+                                if (target.mediaType.isAudioType) {
+                                    val audioEntries = entries.filter { it.item.mediaType.isAudioType }
+                                    val audioIndex = entries.take(startIndex).count { it.item.mediaType.isAudioType }
+                                    if (audioEntries.isNotEmpty()) {
+                                        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(audioIndex))
+                                        onAudioClick(target.id)
+                                    }
+                                } else if (target.mediaType.isVideoType) {
+                                    seams.videoQueue.clear()
+                                    entries.drop(startIndex + 1)
+                                        .map { it.item }
+                                        .filter { it.mediaType.isVideoType }
+                                        .forEach { queued ->
+                                            seams.videoQueue.enqueueLast(
+                                                com.raulshma.jellyplay.core.data.playback.VideoQueueItem(
+                                                    itemId = queued.id,
+                                                    title = queued.name,
+                                                    subtitle = queued.seriesName ?: queued.year?.toString(),
+                                                    imageUrl = viewModel.artwork.poster(queued),
+                                                    runTimeTicks = queued.runTimeTicks,
+                                                ),
+                                            )
+                                        }
+                                    onPlayClick(target.id, null, target.playbackPositionTicks ?: 0L, null, null)
+                                }
+                            }
+                        },
                     )
                 }
 
@@ -838,6 +895,29 @@ fun MediaDetailScreen(
                     )
                 }
 
+                val playlistCallbacks = remember(viewModel, playbackCallbacks) {
+                    PlaylistCallbacks(
+                        onRetry = { viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries) },
+                        onLoadMore = { viewModel.onEvent(DetailUiEvent.LoadMorePlaylistEntries) },
+                        onPlayEntry = { index -> playbackCallbacks.onPlayPlaylist(index) },
+                        onMoveUp = { entry ->
+                            val idx = viewModel.uiState.value.playlistState.entries
+                                .indexOfFirst { it.playlistItemId == entry.playlistItemId }
+                            if (idx > 0) viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, idx - 1))
+                        },
+                        onMoveDown = { entry ->
+                            val entries = viewModel.uiState.value.playlistState.entries
+                            val idx = entries.indexOfFirst { it.playlistItemId == entry.playlistItemId }
+                            if (idx != -1 && idx < entries.lastIndex) {
+                                viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, idx + 1))
+                            }
+                        },
+                        onRemoveEntry = { entry -> viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(entry)) },
+                        onOpenRenameDialog = { activePlaylistDialog = PlaylistDialogKind.RENAME },
+                        onOpenDeleteDialog = { activePlaylistDialog = PlaylistDialogKind.DELETE_CONFIRM },
+                    )
+                }
+
                 val callbacks = remember(
                     artworkCallbacks,
                     playbackCallbacks,
@@ -849,6 +929,7 @@ fun MediaDetailScreen(
                     navigationCallbacks,
                     screenCallbacks,
                     metadataCallbacks,
+                    playlistCallbacks,
                 ) {
                     DetailContentCallbacks(
                         artwork = artworkCallbacks,
@@ -861,6 +942,7 @@ fun MediaDetailScreen(
                         navigation = navigationCallbacks,
                         screen = screenCallbacks,
                         metadata = metadataCallbacks,
+                        playlist = playlistCallbacks,
                     )
                 }
 
@@ -1115,6 +1197,41 @@ fun MediaDetailScreen(
                 },
                 onDismiss = { dialogSession.dismissSplitConfirm() },
             )
+        }
+
+        if (detailItem != null) {
+            when (activePlaylistDialog) {
+                PlaylistDialogKind.RENAME -> {
+                    RenamePlaylistDialog(
+                        initialName = detailItem.name,
+                        initialOverview = detailItem.overview.orEmpty(),
+                        isLoading = uiState.playlistState.isMutating,
+                        onConfirm = { name, overview ->
+                            activePlaylistDialog = null
+                            viewModel.onEvent(DetailUiEvent.RenamePlaylist(name, overview))
+                        },
+                        onDismiss = { activePlaylistDialog = null },
+                    )
+                }
+
+                PlaylistDialogKind.DELETE_CONFIRM -> {
+                    ConfirmDialog(
+                        title = stringResource(Res.string.detail_playlist_delete),
+                        message = stringResource(Res.string.detail_playlist_delete_confirm, detailItem.name),
+                        confirmText = stringResource(Res.string.detail_delete),
+                        dismissText = stringResource(CoreUiRes.string.core_cancel),
+                        tone = ConfirmTone.DESTRUCTIVE,
+                        confirmEnabled = !uiState.playlistState.isMutating,
+                        onConfirm = {
+                            activePlaylistDialog = null
+                            viewModel.onEvent(DetailUiEvent.DeletePlaylist)
+                        },
+                        onDismiss = { activePlaylistDialog = null },
+                    )
+                }
+
+                null -> Unit
+            }
         }
 
         // ── "Refresh metadata" mode sheet (⋮ menu). The sheet body is shared
@@ -1422,3 +1539,8 @@ fun rememberMediaDetailPlaybackSeams(): MediaDetailPlaybackSeams = MediaDetailPl
     syncPlayManager = org.koin.compose.koinInject(),
     videoPlayerStore = org.koin.compose.koinInject(),
 )
+
+private enum class PlaylistDialogKind {
+    RENAME,
+    DELETE_CONFIRM,
+}

@@ -60,6 +60,7 @@ fun volumeBucketFor(mediaType: MediaType): VolumeBucket = when (mediaType) {
     MediaType.PHOTO,
     MediaType.PHOTO_FOLDER,
     MediaType.FOLDER,
+    MediaType.PLAYLIST,
     MediaType.UNKNOWN,
     -> VolumeBucket.OTHER
 }

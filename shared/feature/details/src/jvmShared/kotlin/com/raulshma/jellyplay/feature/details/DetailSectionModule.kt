@@ -36,6 +36,7 @@ import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSegment
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.SearchResult
 import com.raulshma.jellyplay.core.model.seerr.SeerrRatings
 import com.raulshma.jellyplay.core.model.seerr.TmdbDetails
@@ -297,6 +298,13 @@ internal interface DetailCollectionStripRoles {
 
     /** The series "Airing next" strip read ([LibraryApiClient.getUpcoming]) — the UPCOMING_EPISODES arm. */
     suspend fun upcomingEpisodes(parentId: String, limit: Int): Result<List<MediaItem>>
+
+    /** Rich playlist entries page read ([PlaylistEntriesReader.getPlaylistEntries]) — the PLAYLIST_ITEMS arm. */
+    suspend fun playlistEntries(
+        playlistId: String,
+        startIndex: Int = 0,
+        limit: Int = PLAYLIST_ITEMS_PAGE_SIZE,
+    ): Result<PlaylistEntriesPage> = Result.success(PlaylistEntriesPage(emptyList()))
 }
 
 /**
@@ -632,6 +640,73 @@ internal object CollectionItemsSectionModule : DetailSectionModule {
     }
 }
 
+internal const val PLAYLIST_ITEMS_PAGE_SIZE = 200
+
+/**
+ * The PLAYLIST_ITEMS section module: ordered playlist entries list for
+ * `MediaType.PLAYLIST` items. Fetches rich [PlaylistEntriesPage] rows (200
+ * initially; subsequent pages load on demand via `LoadMorePlaylistEntries`).
+ */
+internal object PlaylistItemsSectionModule : DetailSectionModule {
+
+    override val kind: DetailSectionKind = DetailSectionKind.PLAYLIST_ITEMS
+
+    override fun isAdmitted(
+        state: DetailContentState,
+        detail: MediaDetail,
+        showActionButtons: Boolean,
+        showMediaInfo: Boolean,
+    ): Boolean =
+        detail.item.mediaType == MediaType.PLAYLIST
+
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        strip: DetailCollectionStripRoles,
+    ): List<DetailEnrichment> = listOf(
+        DetailEnrichment(
+            name = "playlistEntries",
+            gate = { it.remoteDiscoveryAllowed && it.mediaType == MediaType.PLAYLIST },
+        ) { inputs ->
+            host.updateState {
+                it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Loading))
+            }
+            strip.playlistEntries(playlistId = inputs.itemId, startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE)
+                .onSuccess { page ->
+                    if (!host.isCurrent(inputs.itemId)) return@onSuccess
+                    host.updateState {
+                        it.copy(
+                            playlistState = it.playlistState.copy(
+                                entries = page.entries,
+                                totalCount = page.totalRecordCount,
+                                phase = PlaylistEntriesPhase.Loaded,
+                            ),
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    if (!host.isCurrent(inputs.itemId)) return@onFailure
+                    host.updateState {
+                        it.copy(
+                            playlistState = it.playlistState.copy(
+                                phase = PlaylistEntriesPhase.Failed(error.message),
+                            ),
+                        )
+                    }
+                }
+        },
+    )
+
+    @Composable
+    override fun Content(scope: DetailSectionRenderScope) {
+        DetailPlaylistItemsSection(
+            delayIndex = kind.delayIndex,
+            state = scope.state,
+            callbacks = scope.callbacks,
+            bodyContentPad = scope.bodyContentPad,
+        )
+    }
+}
+
 /**
  * The UPCOMING_EPISODES section module (wave 2): the "Airing next" strip,
  * SERIES detail only. Admission is content + the `show_upcoming_strip`
@@ -820,6 +895,7 @@ internal object DetailSectionRegistry {
         UpcomingEpisodesSectionModule,
         SeasonsSectionModule,
         CollectionItemsSectionModule,
+        PlaylistItemsSectionModule,
         CastSectionModule,
         RelatedVideosSectionModule,
         MoreInCollectionSectionModule,
@@ -890,6 +966,7 @@ internal object DetailSectionRegistry {
         PluginRatingsSectionModule.enrichments(host, pluginGate, ratings) +
             UpcomingEpisodesSectionModule.enrichments(host, strip) +
             CollectionItemsSectionModule.enrichments(host, strip) +
+            PlaylistItemsSectionModule.enrichments(host, strip) +
             MoreInCollectionSectionModule.enrichments(host, strip, similar) +
             SpecialFeaturesSectionModule.enrichments(host, strip)
 }

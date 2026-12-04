@@ -28,6 +28,8 @@ import com.raulshma.jellyplay.core.model.MediaSourceType
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.MissingEpisodeReason
 import com.raulshma.jellyplay.core.model.PersonInfo
+import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.ScheduledTaskInfo
 import com.raulshma.jellyplay.core.model.SessionInfo
 import com.raulshma.jellyplay.core.model.SessionNowPlayingItem
@@ -40,6 +42,7 @@ import com.raulshma.jellyplay.core.model.TrickplayInfo
 import com.raulshma.jellyplay.core.network.library.parentalRatingAllowed
 import com.raulshma.jellyplay.core.network.library.parseItemSortList as parseItemSortTokens
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.LocationType
@@ -346,6 +349,7 @@ internal fun BaseItemDto.toMediaDetail() = MediaDetail(
     preferredMetadataLanguage = preferredMetadataLanguage,
     preferredMetadataCountryCode = preferredMetadataCountryCode,
     dateCreated = dateCreated?.toString(),
+    canDelete = canDelete,
     people = (people?.map { person ->
         PersonInfo(
             id = person.id.toString(),
@@ -411,6 +415,29 @@ internal fun List<BaseItemDto>.toFilteredMediaItems(maxParentalRating: Int?): Li
     }
 }
 
+/**
+ * Maps a playlist-items query result into rich [PlaylistEntry] rows paired with
+ * each server `playlistItemId` and [totalRecordCount], filtering by parental
+ * rating with the same single-timestamp clock pass as [toFilteredMediaItems].
+ */
+internal fun BaseItemDtoQueryResult.toPlaylistEntriesPage(maxParentalRating: Int?): PlaylistEntriesPage {
+    val now = DateTime.now()
+    val entries = items.mapNotNull { dto ->
+        if (parentalRatingAllowed(dto.officialRating, maxParentalRating)) {
+            PlaylistEntry(
+                item = dto.toMediaItem(now),
+                playlistItemId = dto.playlistItemId?.toString(),
+            )
+        } else {
+            null
+        }
+    }
+    return PlaylistEntriesPage(
+        entries = entries,
+        totalRecordCount = totalRecordCount,
+    )
+}
+
 internal fun BaseItemKind.toMediaType(): MediaType = when (this) {
     BaseItemKind.MOVIE -> MediaType.MOVIE
     BaseItemKind.SERIES -> MediaType.SERIES
@@ -421,6 +448,7 @@ internal fun BaseItemKind.toMediaType(): MediaType = when (this) {
     BaseItemKind.MUSIC_ARTIST -> MediaType.ARTIST
     BaseItemKind.MUSIC_VIDEO -> MediaType.MUSIC_VIDEO
     BaseItemKind.BOX_SET -> MediaType.COLLECTION
+    BaseItemKind.PLAYLIST -> MediaType.PLAYLIST
     BaseItemKind.PHOTO -> MediaType.PHOTO
     BaseItemKind.PHOTO_ALBUM -> MediaType.PHOTO_FOLDER
     BaseItemKind.BOOK -> MediaType.BOOK
@@ -444,6 +472,7 @@ internal fun MediaType.toBaseItemKind(): BaseItemKind? = when (this) {
     MediaType.ARTIST -> BaseItemKind.MUSIC_ARTIST
     MediaType.MUSIC_VIDEO -> BaseItemKind.MUSIC_VIDEO
     MediaType.COLLECTION -> BaseItemKind.BOX_SET
+    MediaType.PLAYLIST -> BaseItemKind.PLAYLIST
     MediaType.PHOTO -> BaseItemKind.PHOTO
     MediaType.PHOTO_FOLDER -> BaseItemKind.PHOTO_ALBUM
     MediaType.BOOK -> BaseItemKind.BOOK

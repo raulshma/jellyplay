@@ -27,6 +27,7 @@ import com.raulshma.jellyplay.core.network.api.LazyProvider
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.network.api.PlaylistApiClient
 import com.raulshma.jellyplay.core.network.api.PlaylistApiClientImpl
+import com.raulshma.jellyplay.core.network.api.PlaylistEntriesApiClient
 import com.raulshma.jellyplay.core.network.api.LibraryApiClientImpl
 import com.raulshma.jellyplay.core.network.api.UserDataApiClient
 import com.raulshma.jellyplay.core.network.api.UserDataApiClientImpl
@@ -174,6 +175,7 @@ val networkJvmModule: Module = module {
     // surface.
     single { PlaylistApiClientImpl(get()) }
     single<PlaylistApiClient> { get<PlaylistApiClientImpl>() }
+    single<PlaylistEntriesApiClient> { get<PlaylistApiClientImpl>() }
     single { CollectionApiClientImpl(get()) }
     single<CollectionApiClient> { get<CollectionApiClientImpl>() }
     single {

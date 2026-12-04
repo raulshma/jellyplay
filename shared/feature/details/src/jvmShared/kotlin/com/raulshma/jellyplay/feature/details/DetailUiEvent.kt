@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 
 /**
  * Every user intent the media-detail screen can express (the home feature's
@@ -117,6 +118,30 @@ sealed interface DetailUiEvent {
 
     /** Toggles the detail screen's own Up Next section (the ⋮ menu pair). */
     data class SetShowDetailUpNext(val enabled: Boolean) : DetailUiEvent
+
+    /** Retries loading the initial page of playlist entries after a load error. */
+    data object RetryPlaylistEntries : DetailUiEvent
+
+    /** Loads the next page of playlist entries when `playlistState.hasMore` is true. */
+    data object LoadMorePlaylistEntries : DetailUiEvent
+
+    /** Plays the playlist's audio items starting at [startIndex] (index within audio entries). */
+    data class PlayPlaylistAudio(val startIndex: Int) : DetailUiEvent
+
+    /** Reorders [entry] to [newIndex] in the current playlist (optimistic with server rollback). */
+    data class MovePlaylistEntry(val entry: PlaylistEntry, val newIndex: Int) : DetailUiEvent
+
+    /** Removes [entry] from the current playlist (optimistic with undo snackbar). */
+    data class RemovePlaylistEntry(val entry: PlaylistEntry) : DetailUiEvent
+
+    /** Restores a recently removed item back into the current playlist (Undo action). */
+    data class RestorePlaylistEntry(val itemId: String) : DetailUiEvent
+
+    /** Updates the current playlist's name and overview. */
+    data class RenamePlaylist(val name: String, val overview: String) : DetailUiEvent
+
+    /** Deletes the current playlist on the server and signals [DetailMessage.PlaylistDeleted]. */
+    data object DeletePlaylist : DetailUiEvent
 
     /**
      * Inline eye-hide: hides one "More in this collection" franchise row

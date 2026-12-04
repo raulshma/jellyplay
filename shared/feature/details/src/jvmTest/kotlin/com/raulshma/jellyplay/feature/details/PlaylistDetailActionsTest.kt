@@ -1,0 +1,358 @@
+package com.raulshma.jellyplay.feature.details
+
+import com.raulshma.jellyplay.core.data.download.DownloadIntake
+import com.raulshma.jellyplay.core.data.download.MediaDownloadActions
+import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
+import com.raulshma.jellyplay.core.data.playback.AudioQueueFacade
+import com.raulshma.jellyplay.core.data.playback.AudioQueueOutcome
+import com.raulshma.jellyplay.core.data.repository.ArrRepository
+import com.raulshma.jellyplay.core.data.repository.AuthRepository
+import com.raulshma.jellyplay.core.data.repository.CollectionOperations
+import com.raulshma.jellyplay.core.data.repository.DetailFeed
+import com.raulshma.jellyplay.core.data.repository.DetailLoadState
+import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
+import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
+import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineRepository
+import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
+import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
+import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
+import com.raulshma.jellyplay.core.data.repository.SeerrRepository
+import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
+import com.raulshma.jellyplay.core.data.repository.SyncPlayRepository
+import com.raulshma.jellyplay.core.data.repository.UserDataChanges
+import com.raulshma.jellyplay.core.data.seerr.SeerrRequestDelegate
+import com.raulshma.jellyplay.core.data.sync.OfflineSyncManager
+import com.raulshma.jellyplay.core.data.syncplay.SyncPlayManager
+import com.raulshma.jellyplay.core.data.util.ArtworkUrls
+import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
+import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
+import com.raulshma.jellyplay.core.datastore.engine.PlayerEngineSlice
+import com.raulshma.jellyplay.core.datastore.engine.PlayerEngineStore
+import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
+import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
+import com.raulshma.jellyplay.core.datastore.home.HomeDiscoverySlice
+import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryStore
+import com.raulshma.jellyplay.core.datastore.library.LibrarySlice
+import com.raulshma.jellyplay.core.datastore.library.LibraryStore
+import com.raulshma.jellyplay.core.datastore.notification.NotificationSlice
+import com.raulshma.jellyplay.core.datastore.notification.NotificationStore
+import com.raulshma.jellyplay.core.datastore.runtime.AppRuntimeStateStore
+import com.raulshma.jellyplay.core.datastore.settings.PreferenceProjections
+import com.raulshma.jellyplay.core.model.DetailAssets
+import com.raulshma.jellyplay.core.model.DetailCapabilities
+import com.raulshma.jellyplay.core.model.DetailContext
+import com.raulshma.jellyplay.core.model.DetailOrigin
+import com.raulshma.jellyplay.core.model.DetailPreferences
+import com.raulshma.jellyplay.core.model.MediaDetail
+import com.raulshma.jellyplay.core.model.MediaDetailSnapshot
+import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.NetworkStatus
+import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
+import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.RemoteConnectivity
+import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
+import com.raulshma.jellyplay.core.network.api.CollectionApiClient
+import com.raulshma.jellyplay.core.network.api.LibraryApiClient
+import com.raulshma.jellyplay.core.testfixtures.FakeUserDataMutator
+import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlaylistDetailActionsTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private lateinit var mediaDetailProvider: MediaDetailProvider
+    private lateinit var playlistEntriesReader: PlaylistEntriesReader
+    private lateinit var playlistRepository: PlaylistRepository
+    private lateinit var audioQueueFacade: AudioQueueFacade
+    private lateinit var viewModel: DetailViewModel
+
+    @BeforeTest
+    fun setUp() {
+        mediaDetailProvider = mockk(relaxed = true)
+        playlistEntriesReader = mockk()
+        playlistRepository = mockk()
+        audioQueueFacade = mockk(relaxed = true)
+
+        val projections = mockk<PreferenceProjections>(relaxed = true).also {
+            every { it.detailPreferences } returns MutableStateFlow(DetailPreferences())
+        }
+        val seerrRepository = mockk<SeerrRepository>(relaxed = true).also {
+            every { it.preferences } returns MutableStateFlow(SeerrPreferences())
+            coEvery { it.getTmdbVideos(any(), any()) } returns Result.success(emptyList())
+            coEvery { it.getTmdbReviews(any(), any()) } returns Result.success(emptyList())
+            coEvery { it.getRatings(any(), any()) } returns
+                Result.success(com.raulshma.jellyplay.core.model.seerr.SeerrRatings())
+        }
+        val playbackRepository = mockk<PlaybackRepository>(relaxed = true).also {
+            coEvery { it.getMediaSegments(any()) } returns Result.success(emptyList())
+        }
+        val themeMusicPlayer = mockk<DetailThemeMusic>(relaxed = true).also {
+            every { it.isPlaying } returns MutableStateFlow(false)
+        }
+        val libraryApiClient = mockk<LibraryApiClient>(relaxed = true).also {
+            coEvery { it.getSpecialFeatures(any()) } returns Result.success(emptyList())
+            coEvery { it.getUpcoming(any(), any(), any()) } returns Result.success(emptyList())
+            coEvery { it.getLocalTrailers(any()) } returns Result.success(emptyList())
+            coEvery { it.getThemeVideos(any()) } returns Result.success(emptyList())
+        }
+        val detailFeed = mockk<DetailFeed>(relaxed = true).also {
+            coEvery { it.getSimilarItems(any(), any()) } returns Result.success(emptyList())
+        }
+        val userDataChanges = mockk<UserDataChanges>(relaxed = true).also {
+            every { it.userDataChanges } returns MutableSharedFlow()
+        }
+
+        viewModel = DetailViewModel(
+            storageProbe = mockk(relaxed = true),
+            strings = fakeDetailStrings(),
+            detailFeed = detailFeed,
+            collectionOperations = mockk(relaxed = true),
+            userDataChanges = userDataChanges,
+            mediaCatalogueEnrichments = mockk(relaxed = true),
+            libraryApiClient = libraryApiClient,
+            collectionApiClient = mockk<CollectionApiClient>(relaxed = true),
+            userDataMutator = FakeUserDataMutator(mediaDetailProvider),
+            mediaDetailProvider = mediaDetailProvider,
+            playbackRepository = playbackRepository,
+            imageUrlProvider = mockk<ImageUrlProvider>(relaxed = true),
+            artworkUrls = ArtworkUrls.EMPTY,
+            offlineRepository = mockk(relaxed = true),
+            stores = DetailStores(
+                projections = projections,
+                libraryStore = mockk<LibraryStore>(relaxed = true).also {
+                    every { it.library } returns MutableStateFlow(LibrarySlice())
+                },
+                homeDiscoveryStore = mockk<HomeDiscoveryStore>(relaxed = true).also {
+                    every { it.homeDiscovery } returns MutableStateFlow(HomeDiscoverySlice())
+                },
+                experimentalStore = mockk<ExperimentalStore>(relaxed = true).also {
+                    every { it.experimental } returns MutableStateFlow(ExperimentalSlice())
+                },
+                engineStore = mockk<PlayerEngineStore>(relaxed = true).also {
+                    every { it.playerEngine } returns MutableStateFlow(PlayerEngineSlice())
+                },
+                notificationStore = mockk<NotificationStore>(relaxed = true).also {
+                    every { it.notification } returns MutableStateFlow(NotificationSlice())
+                },
+            ),
+            remoteDiscovery = RemoteDiscoveryClients(
+                seerrRepository = seerrRepository,
+                seerrRequestDelegate = mockk<SeerrRequestDelegate>(relaxed = true),
+                arrRepository = mockk<ArrRepository>(relaxed = true),
+                offlineModeManager = mockk<OfflineModeManager>(relaxed = true).also {
+                    every { it.networkStatus } returns MutableStateFlow(NetworkStatus.Online)
+                },
+            ),
+            audioQueueFacade = audioQueueFacade,
+            themeMusicPlayer = themeMusicPlayer,
+            actionFactories = DetailActionFactories(
+                downloads = DownloadLifecycleActions.Factory(
+                    downloadIntake = mockk<DownloadIntake>(relaxed = true),
+                    downloadsStore = mockk<DownloadsStore>(relaxed = true),
+                    adaptiveBitrateManager = mockk(relaxed = true),
+                    downloadRepository = mockk(relaxed = true),
+                    policyStore = mockk<SeriesDownloadPolicyStore>(relaxed = true),
+                    autoDownloadScheduler = mockk(relaxed = true),
+                ),
+                resync = ResyncActions.Factory(
+                    offlineSyncManager = mockk<OfflineSyncManager>(relaxed = true),
+                    downloadIntake = mockk<DownloadIntake>(relaxed = true),
+                ),
+                playlists = PlaylistTargets.Factory(
+                    playlistRepository = playlistRepository,
+                    appRuntimeStateStore = mockk<AppRuntimeStateStore>(relaxed = true),
+                ),
+                watchParty = WatchPartyActions.Factory(
+                    syncPlayRepository = mockk<SyncPlayRepository>(relaxed = true),
+                    syncPlayManager = mockk<SyncPlayManager>(relaxed = true),
+                ),
+                metadataAdmin = MetadataAdminActions.Factory(
+                    editorRepository = mockk<MetadataEditorRepository>(relaxed = true),
+                    libraryFeed = mockk(relaxed = true),
+                    authRepository = mockk<AuthRepository>(relaxed = true),
+                ),
+            ),
+            mediaDownloadActions = mockk<MediaDownloadActions>(relaxed = true),
+            smartPlayDispatcher = mainDispatcherRule.testDispatcher,
+            playlistEntriesReader = playlistEntriesReader,
+            playlistRepository = playlistRepository,
+        )
+    }
+
+    private fun stubPlaylistLoaded(id: String = "pl-1", name: String = "Watchlist"): List<PlaylistEntry> {
+        val entries = listOf(
+            PlaylistEntry(MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE), playlistItemId = "e1"),
+            PlaylistEntry(MediaItem(id = "ep1", name = "Ep 1", mediaType = MediaType.EPISODE), playlistItemId = "e2"),
+        )
+        val snapshot = MediaDetailSnapshot(
+            detail = MediaDetail(item = MediaItem(id = id, name = name, mediaType = MediaType.PLAYLIST), canDelete = true),
+            context = DetailContext(DetailOrigin.REMOTE, RemoteConnectivity.AVAILABLE, null, null, null),
+            capabilities = DetailCapabilities(
+                remoteDiscovery = true,
+                remoteStreamSelection = true,
+                localSubtitleSelection = false,
+                localStreamInfo = false,
+                personNavigation = true,
+                studioNavigation = true,
+                smartPlay = true,
+                remoteWorkAllowed = true,
+                localDownloadManagement = false,
+                tagNavigation = true,
+                chapters = false,
+            ),
+            assets = DetailAssets(),
+        )
+        every { mediaDetailProvider.observe(id) } returns MutableStateFlow(DetailLoadState.Loaded(snapshot))
+        return entries
+    }
+
+    @Test
+    fun loadsPlaylistEntries_andLoadMoreAppendsNextPage() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        val page1 = stubPlaylistLoaded()
+        val page2 = listOf(
+            PlaylistEntry(MediaItem(id = "m2", name = "Movie 2", mediaType = MediaType.MOVIE), playlistItemId = "e3"),
+        )
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = page1, totalRecordCount = 3))
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 2, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = page2, totalRecordCount = 3))
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1", "ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+        assertTrue(viewModel.uiState.value.playlistState.hasMore)
+
+        viewModel.onEvent(DetailUiEvent.LoadMorePlaylistEntries)
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1", "ep1", "m2"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+        assertFalse(viewModel.uiState.value.playlistState.hasMore)
+    }
+
+    @Test
+    fun moveFailure_rollsBackToServerOrderAndEmitsError() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        val messages = mutableListOf<DetailMessage>()
+        backgroundScope.launch { viewModel.messages.collect { messages += it } }
+        val entries = stubPlaylistLoaded()
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 2))
+        coEvery { playlistRepository.movePlaylistItem("pl-1", "e1", 1) } returns Result.failure(RuntimeException("boom"))
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entries[0], 1))
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1", "ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+        assertTrue(messages.any { it is DetailMessage.Text && it.text == "boom" })
+    }
+
+    @Test
+    fun removeEmitsUndoAndRestoreReAddsAndReloads() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        val messages = mutableListOf<DetailMessage>()
+        backgroundScope.launch { viewModel.messages.collect { messages += it } }
+        val entries = stubPlaylistLoaded()
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returnsMany listOf(
+            Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 2)),
+            Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 2)),
+        )
+        coEvery { playlistRepository.removeItemsFromPlaylist("pl-1", listOf("e1")) } returns Result.success(Unit)
+        coEvery { playlistRepository.addItemsToPlaylist("pl-1", listOf("m1")) } returns Result.success(Unit)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(entries[0]))
+        advanceUntilIdle()
+
+        assertEquals(listOf("ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+        val removedMsg = messages.filterIsInstance<DetailMessage.PlaylistItemRemoved>().single()
+        assertEquals("m1", removedMsg.itemId)
+
+        viewModel.onEvent(DetailUiEvent.RestorePlaylistEntry(removedMsg.itemId))
+        advanceUntilIdle()
+
+        coVerify { playlistRepository.addItemsToPlaylist("pl-1", listOf("m1")) }
+        assertEquals(listOf("m1", "ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+    }
+
+    @Test
+    fun renameAndDeletePlaylistUpdateStateAndEmitDeletedMessage() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        val messages = mutableListOf<DetailMessage>()
+        backgroundScope.launch { viewModel.messages.collect { messages += it } }
+        val entries = stubPlaylistLoaded()
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 2))
+        coEvery { playlistRepository.updatePlaylist("pl-1", "Renamed", "New desc") } returns Result.success(Unit)
+        coEvery { playlistRepository.deletePlaylist("pl-1") } returns Result.success(Unit)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DetailUiEvent.RenamePlaylist("  Renamed  ", "  New desc  "))
+        advanceUntilIdle()
+        assertEquals("Renamed", viewModel.uiState.value.detail?.item?.name)
+        assertEquals("New desc", viewModel.uiState.value.detail?.item?.overview)
+
+        viewModel.onEvent(DetailUiEvent.DeletePlaylist)
+        advanceUntilIdle()
+        assertTrue(messages.any { it is DetailMessage.PlaylistDeleted })
+    }
+
+    @Test
+    fun playPlaylistAudioFiltersAudioTracksOnly() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistLoaded()
+        val mixed = listOf(
+            PlaylistEntry(MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE), "e1"),
+            PlaylistEntry(MediaItem(id = "t1", name = "Track 1", mediaType = MediaType.AUDIO), "e2"),
+            PlaylistEntry(MediaItem(id = "t2", name = "Track 2", mediaType = MediaType.AUDIO), "e3"),
+        )
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = mixed, totalRecordCount = 3))
+        coEvery { audioQueueFacade.playTracks(any<List<MediaItem>>(), any(), any(), any(), any()) } returns
+            AudioQueueOutcome.Started(emptyList(), startIndex = 0)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(startIndex = 1))
+        advanceUntilIdle()
+
+        coVerify {
+            audioQueueFacade.playTracks(
+                tracks = match { it.map(MediaItem::id) == listOf("t1", "t2") },
+                startIndex = 1,
+                shuffled = false,
+                albumFallback = "Watchlist",
+                imageMaxWidth = any(),
+            )
+        }
+    }
+}

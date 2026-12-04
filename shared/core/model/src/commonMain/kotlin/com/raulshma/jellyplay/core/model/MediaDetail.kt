@@ -42,6 +42,8 @@ data class MediaDetail(
      *  store page-based progress as `pageIndex × 10,000` ticks. */
     val playbackPositionTicks: Long = 0L,
     val isPlayed: Boolean = false,
+    /** Server delete permission (`BaseItemDto.CanDelete`), null when unprojected/local. */
+    val canDelete: Boolean? = null,
 )
 
 @Immutable

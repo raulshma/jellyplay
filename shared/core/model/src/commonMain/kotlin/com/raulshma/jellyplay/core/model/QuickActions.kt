@@ -19,8 +19,8 @@ enum class MediaQuickActionScope {
 private val LIBRARY_ACTIONABLE_TYPES = setOf(
     MediaType.MOVIE, MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE,
     MediaType.AUDIO, MediaType.MUSIC, MediaType.ALBUM, MediaType.ARTIST,
-    MediaType.MUSIC_VIDEO, MediaType.COLLECTION, MediaType.LIVE_TV, MediaType.CHANNEL,
-    MediaType.BOOK,
+    MediaType.MUSIC_VIDEO, MediaType.COLLECTION, MediaType.PLAYLIST,
+    MediaType.LIVE_TV, MediaType.CHANNEL, MediaType.BOOK,
 )
 
 private val HOME_ACTIONABLE_TYPES = setOf(
@@ -91,7 +91,9 @@ fun MediaItem.quickActions(
     if (mediaType !in scope.actionableTypes()) return emptyList()
     return buildList {
         add(QuickAction.PLAY)
-        add(if (isPlayed) QuickAction.MARK_UNWATCHED else QuickAction.MARK_WATCHED)
+        if (mediaType != MediaType.PLAYLIST) {
+            add(if (isPlayed) QuickAction.MARK_UNWATCHED else QuickAction.MARK_WATCHED)
+        }
         if (includeFavorite) {
             add(if (isFavorite) QuickAction.UNFAVORITE else QuickAction.FAVORITE)
         }

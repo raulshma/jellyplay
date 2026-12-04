@@ -53,6 +53,7 @@
     <string name="core_media_folder">Folder</string>
 
     <string name="core_media_collection">Collection</string>
+    <string name="core_media_playlist">Playlist</string>
     <string name="core_media_photo">Photo</string>
     <string name="core_media_photo_album">Photo Album</string>
     <string name="core_media_live_tv">Live TV</string>
@@ -72,6 +73,7 @@
     <string name="core_media_folder_plural">Folders</string>
 
     <string name="core_media_collection_plural">Collections</string>
+    <string name="core_media_playlist_plural">Playlists</string>
     <string name="core_media_photo_plural">Photos</string>
     <string name="core_media_photo_album_plural">Photo Albums</string>
     <string name="core_media_live_tv_plural">Live TV</string>

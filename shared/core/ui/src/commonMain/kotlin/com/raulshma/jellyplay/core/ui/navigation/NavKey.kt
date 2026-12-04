@@ -787,10 +787,6 @@ sealed class Route : NavKey {
 
     @Serializable data object Playlists : Route()
 
-    @Serializable data class PlaylistDetail(val playlistId: String, val playlistName: String = "") : Route() {
-        override val isDetail = true
-    }
-
     @Serializable data class GenreDetail(val genreId: String, val genreName: String = "") : Route() {
         override val isDetail = true
     }

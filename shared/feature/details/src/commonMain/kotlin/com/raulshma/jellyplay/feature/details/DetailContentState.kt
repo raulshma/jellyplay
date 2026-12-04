@@ -8,6 +8,7 @@ import com.raulshma.jellyplay.core.model.DownloadItem
 import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.navigation.Route
@@ -252,6 +253,8 @@ internal data class PlaybackCallbacks(
      * (DetailContent's enqueueInQueue precedent), so no VM round-trip.
      */
     val onPlayCollectionInOrder: (DetailUiState.FranchiseCollection) -> Unit = {},
+    /** Plays a playlist starting from [startEntryIndex] (branching video vs audio). */
+    val onPlayPlaylist: (startEntryIndex: Int) -> Unit = {},
 )
 
 /**
@@ -393,6 +396,23 @@ internal data class MetadataCallbacks(
 )
 
 /**
+ * Playlist-specific interactions on [MediaDetailScreen] (`MediaType.PLAYLIST`):
+ * pagination retry/load-more, item play, item move/remove, and playlist-level
+ * rename/delete dialogs.
+ */
+@Immutable
+internal data class PlaylistCallbacks(
+    val onRetry: () -> Unit = {},
+    val onLoadMore: () -> Unit = {},
+    val onPlayEntry: (entryIndex: Int) -> Unit = {},
+    val onMoveUp: (PlaylistEntry) -> Unit = {},
+    val onMoveDown: (PlaylistEntry) -> Unit = {},
+    val onRemoveEntry: (PlaylistEntry) -> Unit = {},
+    val onOpenRenameDialog: () -> Unit = {},
+    val onOpenDeleteDialog: () -> Unit = {},
+)
+
+/**
  * Navigation off the detail screen.
  *
  * Grouping rule: every lambda whose job is to land the user on another screen
@@ -457,4 +477,5 @@ internal data class DetailContentCallbacks(
     val navigation: NavigationCallbacks = NavigationCallbacks(),
     val screen: ScreenCallbacks = ScreenCallbacks(),
     val metadata: MetadataCallbacks = MetadataCallbacks(),
+    val playlist: PlaylistCallbacks = PlaylistCallbacks(),
 )

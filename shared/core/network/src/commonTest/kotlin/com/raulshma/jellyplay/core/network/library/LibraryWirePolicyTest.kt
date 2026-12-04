@@ -71,6 +71,7 @@ class LibraryWirePolicyTest {
         assertEquals("Audio", MediaType.AUDIO.toWireItemKind())
         assertEquals("Book", MediaType.BOOK.toWireItemKind())
         assertEquals("Folder", MediaType.FOLDER.toWireItemKind())
+        assertEquals("Playlist", MediaType.PLAYLIST.toWireItemKind())
         assertEquals("LiveTvChannel", MediaType.CHANNEL.toWireItemKind())
         assertEquals("LiveTvProgram", MediaType.LIVE_TV.toWireItemKind())
         assertNull(MediaType.UNKNOWN.toWireItemKind(), "UNKNOWN drops the include filter")

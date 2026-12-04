@@ -71,6 +71,8 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_technical_info
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_version
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_watch_party
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_rename
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -252,6 +254,10 @@ internal fun rememberMediaOptions(
     seriesNotificationsEnabled: Boolean = false,
     platformSupportsNotifications: Boolean = false,
     onToggleSeriesNotifications: (enabled: Boolean) -> Unit = {},
+    canRenamePlaylist: Boolean = false,
+    onRenamePlaylist: () -> Unit = {},
+    canDeletePlaylist: Boolean = false,
+    onDeletePlaylist: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
     // [LocalActiveDownloadFlow] and is collected HERE (this builder is the
@@ -275,8 +281,9 @@ internal fun rememberMediaOptions(
         activeDownloadRow.downloadedBytes.toFloat() / activeDownloadRow.totalSizeBytes
     } else 0f
 
+    val isPlaylist = item?.mediaType == MediaType.PLAYLIST
     val canDownload = item != null && detail != null && detail.mediaSources.isNotEmpty() &&
-        (item.mediaType.isAudioType || (!isAudio && !isSeries))
+        !isPlaylist && (item.mediaType.isAudioType || (!isAudio && !isSeries))
 
     // Resolve localized labels in the @Composable body — the remember {} calculation lambda
     // below is not a composable scope, so stringResource cannot be called inside it.
@@ -312,8 +319,10 @@ internal fun rememberMediaOptions(
     val labelPlayWithPrerolls = stringResource(Res.string.detail_option_play_with_prerolls)
     val labelNotifyNewEpisodes = stringResource(Res.string.detail_option_notify_new_episodes)
     val labelStopNotifyingNewEpisodes = stringResource(Res.string.detail_option_stop_notify_new_episodes)
+    val labelRenamePlaylist = stringResource(Res.string.detail_playlist_rename)
+    val labelDeletePlaylist = stringResource(Res.string.detail_playlist_delete)
 
-    return remember(item, detail, itemId, isAudio, isSeries, seasons, preferences.showShareMediaOption,
+    return remember(item, detail, itemId, isAudio, isSeries, isPlaylist, seasons, preferences.showShareMediaOption,
         preferences.nextUpExcludedSeriesIds, preferences.hiddenCwItemIds, preferences.showDetailUpNext,
         activeDownload, isDownloading, isDownloadingSeries, isDownloadActive, isDownloadCompleted,
         downloadStatus, downloadProgress, canManageSeries, canDeleteDownloadedSeries, canEditMetadata,
@@ -324,8 +333,19 @@ internal fun rememberMediaOptions(
         labelHideDetailUpNext, labelShowDetailUpNext, labelWatchParty,
         labelPlayNextInQueue, labelPlayLastInQueue, labelPlayWithPrerolls,
         seriesNotificationsEnabled, platformSupportsNotifications,
-        labelNotifyNewEpisodes, labelStopNotifyingNewEpisodes) {
+        labelNotifyNewEpisodes, labelStopNotifyingNewEpisodes,
+        canRenamePlaylist, canDeletePlaylist, labelRenamePlaylist, labelDeletePlaylist) {
         buildList {
+            if (canRenamePlaylist) {
+                add(MediaOption("rename_playlist", labelRenamePlaylist, Tabler.Outline.Pencil) {
+                    onClose(); onRenamePlaylist()
+                })
+            }
+            if (canDeletePlaylist) {
+                add(MediaOption("delete_playlist", labelDeletePlaylist, Tabler.Outline.Trash) {
+                    onClose(); onDeletePlaylist()
+                })
+            }
             // Metadata editor is a remote-only action (feature matrix: local = No);
             // gated on remoteDiscovery so a local origin never offers a server
             // edit it cannot fulfill.
@@ -559,25 +579,29 @@ internal fun rememberMediaOptions(
                     }
                 )
             }
-            val isHiddenFromCw = item?.id in preferences.hiddenCwItemIds
-            add(
-                MediaOption(
-                    id = "continue_watching_visibility",
-                    label = if (isHiddenFromCw) labelShowInContinueWatching else labelHideFromContinueWatching,
-                    icon = if (isHiddenFromCw) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
-                ) {
-                    onClose()
-                    if (isHiddenFromCw) onShowFromContinueWatching() else onHideFromContinueWatching()
-                }
-            )
+            if (!isPlaylist) {
+                val isHiddenFromCw = item?.id in preferences.hiddenCwItemIds
+                add(
+                    MediaOption(
+                        id = "continue_watching_visibility",
+                        label = if (isHiddenFromCw) labelShowInContinueWatching else labelHideFromContinueWatching,
+                        icon = if (isHiddenFromCw) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
+                    ) {
+                        onClose()
+                        if (isHiddenFromCw) onShowFromContinueWatching() else onHideFromContinueWatching()
+                    }
+                )
+            }
             if (canManageSeries) {
                 add(MediaOption("manage_series", labelManageSeries, Tabler.Outline.ListDetails) {
                     onClose(); onManageSeries()
                 })
             }
-            add(MediaOption("technical_info", labelTechnicalInfo, Tabler.Outline.InfoCircle) {
-                onClose(); onTechnicalInfo()
-            })
+            if (!isPlaylist) {
+                add(MediaOption("technical_info", labelTechnicalInfo, Tabler.Outline.InfoCircle) {
+                    onClose(); onTechnicalInfo()
+                })
+            }
         }
     }
 }

@@ -51,6 +51,7 @@
     <string name="core_media_book">ブック</string>
 
     <string name="core_media_collection">コレクション</string>
+    <string name="core_media_playlist">プレイリスト</string>
     <string name="core_media_photo">写真</string>
     <string name="core_media_photo_album">フォトアルバム</string>
     <string name="core_media_live_tv">ライブテレビ</string>
@@ -69,6 +70,7 @@
     <string name="core_media_book_plural">ブック</string>
 
     <string name="core_media_collection_plural">コレクション</string>
+    <string name="core_media_playlist_plural">プレイリスト</string>
     <string name="core_media_photo_plural">写真</string>
     <string name="core_media_photo_album_plural">フォトアルバム</string>
     <string name="core_media_live_tv_plural">ライブテレビ</string>
