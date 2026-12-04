@@ -592,8 +592,22 @@ class UnifiedMediaDetailProviderImpl(
                 // optimistic rewrites) and the content write. A null result is
                 // the resolver's "keep the current resolution" verdict (the
                 // already-remote-through-a-blip branch).
-                resolver.resolve(mode, force, generation.get(), content.value)
-                    ?.let { content.value = it }
+                val resolution = resolver.resolve(mode, force, generation.get(), content.value)
+                    ?: return@withLock
+                // Every published resolution is new content, so it takes the
+                // same stamp the optimistic rewrites take: a fresh generation.
+                // A mode flip re-resolves without a refresh tick, so without
+                // the stamp a remote→local flip published a different detail
+                // under the outgoing resolution's generation; the consumer,
+                // which tells a re-resolution from an attachment tick by the
+                // generation alone, adopted the capability slice and kept the
+                // stale origin. The verdict above still reads the outgoing
+                // generation (its keep test compares against it).
+                content.value = when (resolution) {
+                    is ContentResolution.Resolved -> resolution.copy(contentGen = generation.incrementAndGet())
+                    is ContentResolution.Failed -> resolution.copy(contentGen = generation.incrementAndGet())
+                    ContentResolution.Initial -> resolution
+                }
             }
         }
 
