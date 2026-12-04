@@ -130,6 +130,11 @@
     <string name="detail_playlist_delete_failed">Échec de la suppression de la playlist</string>
     <string name="detail_playlist_save">Enregistrer</string>
     <string name="detail_playlist_more_options">Plus d'options</string>
+    <string name="detail_playlist_download_queued">Téléchargement de %1$d</string>
+    <string name="detail_playlist_download_already">%1$d déjà téléchargés</string>
+    <string name="detail_playlist_download_unavailable">%1$d indisponibles</string>
+    <string name="detail_playlist_entry_not_downloaded">Non téléchargé</string>
+    <string name="detail_playlist_delete_downloads_message">Supprimer de votre appareil les téléchargements de tous les éléments de "%1$s" ? La playlist reste sur le serveur.</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="one">%1$d élément</item>
         <item quantity="other">%1$d éléments</item>

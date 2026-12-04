@@ -130,6 +130,11 @@
     <string name="detail_playlist_delete_failed">Impossibile eliminare la playlist</string>
     <string name="detail_playlist_save">Salva</string>
     <string name="detail_playlist_more_options">Altre opzioni</string>
+    <string name="detail_playlist_download_queued">Download di %1$d</string>
+    <string name="detail_playlist_download_already">%1$d già scaricati</string>
+    <string name="detail_playlist_download_unavailable">%1$d non disponibili</string>
+    <string name="detail_playlist_entry_not_downloaded">Non scaricato</string>
+    <string name="detail_playlist_delete_downloads_message">Rimuovere dal dispositivo i download di tutti gli elementi di "%1$s"? La playlist resta sul server.</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="one">%1$d elemento</item>
         <item quantity="other">%1$d elementi</item>

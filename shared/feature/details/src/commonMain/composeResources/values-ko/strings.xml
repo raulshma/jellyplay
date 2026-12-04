@@ -129,6 +129,11 @@
     <string name="detail_playlist_delete_failed">재생목록을 삭제하지 못했습니다</string>
     <string name="detail_playlist_save">저장</string>
     <string name="detail_playlist_more_options">추가 옵션</string>
+    <string name="detail_playlist_download_queued">%1$d개 다운로드 중</string>
+    <string name="detail_playlist_download_already">%1$d개 다운로드됨</string>
+    <string name="detail_playlist_download_unavailable">%1$d개 사용 불가</string>
+    <string name="detail_playlist_entry_not_downloaded">다운로드되지 않음</string>
+    <string name="detail_playlist_delete_downloads_message">"%1$s"의 모든 항목 다운로드를 기기에서 제거하시겠습니까? 재생목록 자체는 서버에 그대로 남습니다.</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="other">항목 %1$d개</item>
     </plurals>

@@ -130,6 +130,11 @@
     <string name="detail_playlist_delete_failed">Error al eliminar la lista de reproducción</string>
     <string name="detail_playlist_save">Guardar</string>
     <string name="detail_playlist_more_options">Más opciones</string>
+    <string name="detail_playlist_download_queued">Descargando %1$d</string>
+    <string name="detail_playlist_download_already">%1$d ya descargados</string>
+    <string name="detail_playlist_download_unavailable">%1$d no disponibles</string>
+    <string name="detail_playlist_entry_not_downloaded">No descargado</string>
+    <string name="detail_playlist_delete_downloads_message">¿Quitar de tu dispositivo las descargas de todos los elementos de "%1$s"? La lista de reproducción permanece en el servidor.</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="one">%1$d elemento</item>
         <item quantity="other">%1$d elementos</item>

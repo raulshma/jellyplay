@@ -129,6 +129,11 @@
     <string name="detail_playlist_delete_failed">删除播放列表失败</string>
     <string name="detail_playlist_save">保存</string>
     <string name="detail_playlist_more_options">更多选项</string>
+    <string name="detail_playlist_download_queued">正在下载 %1$d 个</string>
+    <string name="detail_playlist_download_already">%1$d 个已下载</string>
+    <string name="detail_playlist_download_unavailable">%1$d 个不可用</string>
+    <string name="detail_playlist_entry_not_downloaded">未下载</string>
+    <string name="detail_playlist_delete_downloads_message">从设备移除“%1$s”中所有项目的下载？播放列表本身仍保留在服务器上。</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="other">%1$d 个项目</item>
     </plurals>

@@ -130,6 +130,11 @@
     <string name="detail_playlist_delete_failed">Falha ao excluir a lista de reprodução</string>
     <string name="detail_playlist_save">Salvar</string>
     <string name="detail_playlist_more_options">Mais opções</string>
+    <string name="detail_playlist_download_queued">Transferindo %1$d</string>
+    <string name="detail_playlist_download_already">%1$d já transferidos</string>
+    <string name="detail_playlist_download_unavailable">%1$d indisponíveis</string>
+    <string name="detail_playlist_entry_not_downloaded">Não transferido</string>
+    <string name="detail_playlist_delete_downloads_message">Remover do seu dispositivo os downloads de todos os itens de "%1$s"? A lista de reprodução permanece no servidor.</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d itens</item>
