@@ -27,6 +27,8 @@ val databaseDaosModule = module {
 
     single { get<JellyPlayDatabase>().offlineMediaDao() }
 
+    single { get<JellyPlayDatabase>().offlinePlaylistEntryDao() }
+
     single { get<JellyPlayDatabase>().playbackStateDao() }
 
     single { get<JellyPlayDatabase>().syncBaselineDao() }

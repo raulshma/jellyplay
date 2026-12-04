@@ -1412,6 +1412,45 @@ class MigrationTest {
     }
 
     /**
+     * Verifies the v64→v65 migration creates `offline_playlist_entries` —
+     * the saved entry list of an offline playlist copy ((playlistId, position)
+     * primary key, `itemId`, `entryJson`). The starting schema is created
+     * from the tracked `64.json` via room3's [MigrationTestHelper] (see
+     * [room3Helper]), and the migrated result is validated against the
+     * tracked `65.json` with the same TableInfo comparison Room 3 itself runs
+     * when opening a migrated database — a drift between [MIGRATION_64_65]'s
+     * DDL and the entity declaration fails loudly here. The probes confirm
+     * the table reads back in playlist order, lets one item sit at two
+     * positions (a playlist may list it twice), and rejects a second row at
+     * the same position.
+     */
+    @Test
+    fun migrateV64_65_createsOfflinePlaylistEntries() = runTest {
+        val helper = room3Helper("migrate-v64-65.db")
+        helper.createDatabase(64).close()
+
+        val db = helper.runMigrationsAndValidate(65, listOf(MIGRATION_64_65))
+
+        val insert =
+            "INSERT INTO offline_playlist_entries (playlistId, position, itemId, entryJson) VALUES (?, ?, ?, ?)"
+        db.execSQL(insert, arrayOf<Any>("pl-1", 1, "item-a", "{\"playlistItemId\":\"b\"}"))
+        db.execSQL(insert, arrayOf<Any>("pl-1", 0, "item-a", "{\"playlistItemId\":\"a\"}"))
+        db.prepare("SELECT playlistId, position, itemId, entryJson FROM offline_playlist_entries ORDER BY playlistId, position").use { c ->
+            assertTrue(c.step())
+            assertEquals("pl-1", c.getText(0))
+            assertEquals(0L, c.getLong(1))
+            assertEquals("item-a", c.getText(2))
+            assertEquals("{\"playlistItemId\":\"a\"}", c.getText(3))
+            assertTrue(c.step(), "the same item may sit at two positions")
+            assertEquals(1L, c.getLong(1))
+            assertFalse(c.step())
+        }
+        val duplicate = runCatching { db.execSQL(insert, arrayOf<Any>("pl-1", 1, "item-b", "{}")) }
+        assertTrue(duplicate.isFailure, "a second row at the same (playlistId, position) must violate the primary key")
+        db.close()
+    }
+
+    /**
      * Verifies the v53→v54 backfill: every `downloads` row whose `container`
      * is NULL gets the container code resolved by the injected
      * [ContainerProbe] (file header magic bytes) persisted, while rows whose

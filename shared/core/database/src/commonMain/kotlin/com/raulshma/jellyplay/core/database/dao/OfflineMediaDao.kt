@@ -211,10 +211,49 @@ interface OfflineMediaDao {
     @Query("DELETE FROM offline_media WHERE mediaType = 'SERIES' AND NOT EXISTS (SELECT 1 FROM offline_media sub WHERE sub.mediaType IN ('SEASON', 'EPISODE') AND sub.seriesId = offline_media.id AND sub.seriesId IS NOT NULL)")
     suspend fun deleteOrphanedSeries()
 
+    /**
+     * An offline playlist copy outlives its entries' downloads only while at
+     * least one saved entry still has a `downloads` row. The copy is the
+     * playlist's own row (no downloads row of its own — the album precedent),
+     * so "somebody is still downloaded" is the only thing keeping it on the
+     * shelf; once the last entry's download goes (single delete, the copy's
+     * delete-downloads sweep, the retention sweep), the copy goes with it.
+     */
+    @Query(
+        """
+        DELETE FROM offline_media
+        WHERE mediaType = 'PLAYLIST'
+          AND NOT EXISTS (
+              SELECT 1 FROM offline_playlist_entries e
+              JOIN downloads d ON d.mediaItemId = e.itemId
+              WHERE e.playlistId = offline_media.id
+          )
+        """
+    )
+    suspend fun deleteOrphanedPlaylists()
+
+    /**
+     * The tail of [deleteOrphanedPlaylists]: a saved list outlives its copy
+     * for no one — no reader reaches it without the playlist row. Must run
+     * AFTER the playlist prune (it keys on the playlist row being gone), and
+     * never the other way round: entries whose own download was deleted are
+     * NOT pruned here, because the saved list is the playlist's content, not
+     * a download index (only a fresh Download rewrites it).
+     */
+    @Query(
+        """
+        DELETE FROM offline_playlist_entries
+        WHERE NOT EXISTS (SELECT 1 FROM offline_media m WHERE m.id = offline_playlist_entries.playlistId)
+        """
+    )
+    suspend fun deleteOrphanedPlaylistEntries()
+
     @Transaction
     suspend fun cleanupOrphans() {
         deleteOrphanedSeasons()
         deleteOrphanedSeries()
+        deleteOrphanedPlaylists()
+        deleteOrphanedPlaylistEntries()
     }
 
     @Query("SELECT COUNT(*) FROM offline_media WHERE mediaType IN ($TOP_LEVEL_MEDIA_TYPES)")
@@ -331,10 +370,10 @@ interface OfflineMediaDao {
         /**
          * The top-level shelf media types — one literal interpolated into the
          * queries above so the lists can't drift apart when a type is added
-         * (BOOK was the latest). Compile-time constant, so Room resolves it
-         * inside @Query.
+         * (PLAYLIST was the latest). Compile-time constant, so Room resolves
+         * it inside @Query.
          */
-        const val TOP_LEVEL_MEDIA_TYPES = "'SERIES', 'MOVIE', 'AUDIO', 'MUSIC', 'BOOK'"
+        const val TOP_LEVEL_MEDIA_TYPES = "'SERIES', 'MOVIE', 'AUDIO', 'MUSIC', 'BOOK', 'PLAYLIST'"
 
         /**
          * Explicit column list matching [OfflineMediaListWithPlayback]: every

@@ -4,7 +4,9 @@ import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
+import com.raulshma.jellyplay.core.database.entity.DownloadEntity
 import com.raulshma.jellyplay.core.database.entity.OfflineMediaEntity
+import com.raulshma.jellyplay.core.database.entity.OfflinePlaylistEntryEntity
 import com.raulshma.jellyplay.core.database.entity.PlaybackStateEntity
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -23,7 +25,9 @@ class OfflineMediaDaoTest {
 
     private lateinit var database: JellyPlayDatabase
     private lateinit var offlineMediaDao: OfflineMediaDao
+    private lateinit var offlinePlaylistEntryDao: OfflinePlaylistEntryDao
     private lateinit var playbackStateDao: PlaybackStateDao
+    private lateinit var downloadDao: DownloadDao
 
     @BeforeTest
     fun setup() {
@@ -31,7 +35,9 @@ class OfflineMediaDaoTest {
             .setDriver(BundledSQLiteDriver())
             .build()
         offlineMediaDao = database.offlineMediaDao()
+        offlinePlaylistEntryDao = database.offlinePlaylistEntryDao()
         playbackStateDao = database.playbackStateDao()
+        downloadDao = database.downloadDao()
     }
 
     @AfterTest
@@ -626,6 +632,75 @@ class OfflineMediaDaoTest {
         assertNotNull(offlineMediaDao.getById("series-1"))
         assertNotNull(offlineMediaDao.getById("season-1"))
         assertNotNull(offlineMediaDao.getById("ep-1"))
+    }
+
+    // ── offline playlist copies ──────────────────────────────────────
+
+    private fun playlistEntry(playlistId: String, position: Int, itemId: String) =
+        OfflinePlaylistEntryEntity(playlistId = playlistId, position = position, itemId = itemId, entryJson = "{}")
+
+    private fun createDownload(id: String, mediaItemId: String, status: String = "COMPLETED") = DownloadEntity(
+        id = id,
+        mediaItemId = mediaItemId,
+        name = id,
+        mediaType = "MOVIE",
+        downloadPath = "/downloads/$id.mkv",
+        downloadUrl = "https://test.example.com/Videos/$mediaItemId/stream",
+        totalSizeBytes = 1000L,
+        downloadedBytes = 1000L,
+        status = status,
+    )
+
+    @Test
+    fun `cleanupOrphans drops a playlist copy once no saved entry has a download row, and its list with it`() = runTest {
+        // playlist-1: one entry is still downloaded → the copy and its WHOLE saved list stay.
+        offlineMediaDao.upsert(createMedia(id = "playlist-1", mediaType = "PLAYLIST"))
+        offlinePlaylistEntryDao.replaceAll(
+            "playlist-1",
+            listOf(playlistEntry("playlist-1", 0, "gone"), playlistEntry("playlist-1", 1, "kept")),
+        )
+        downloadDao.insertDownload(createDownload("dl-kept", "kept"))
+        // playlist-2: its last entry's download was deleted → copy and list go together.
+        offlineMediaDao.upsert(createMedia(id = "playlist-2", mediaType = "PLAYLIST"))
+        offlinePlaylistEntryDao.replaceAll("playlist-2", listOf(playlistEntry("playlist-2", 0, "gone")))
+        // playlist-3: a copy that never got a saved list (nothing was downloadable).
+        offlineMediaDao.upsert(createMedia(id = "playlist-3", mediaType = "PLAYLIST"))
+        // A plain item is not the prune's business — only containers ride orphan hygiene.
+        offlineMediaDao.upsert(createMedia(id = "movie-1", mediaType = "MOVIE"))
+
+        offlineMediaDao.cleanupOrphans()
+
+        assertNotNull(offlineMediaDao.getById("playlist-1"))
+        // An entry whose own download is gone is NOT pruned while a sibling
+        // keeps the copy alive: the saved list is the playlist's content, not
+        // a download index (only a fresh Download rewrites it).
+        assertEquals(listOf("gone", "kept"), offlinePlaylistEntryDao.getItemIds("playlist-1"))
+        assertNull(offlineMediaDao.getById("playlist-2"))
+        assertTrue(offlinePlaylistEntryDao.getItemIds("playlist-2").isEmpty())
+        assertNull(offlineMediaDao.getById("playlist-3"))
+        assertNotNull(offlineMediaDao.getById("movie-1"))
+    }
+
+    @Test
+    fun `cleanupOrphans keeps a playlist copy on a download row in any status`() = runTest {
+        // A FAILED row still counts: the user can retry it, so the copy must stay reachable.
+        offlineMediaDao.upsert(createMedia(id = "playlist-1", mediaType = "PLAYLIST"))
+        offlinePlaylistEntryDao.replaceAll("playlist-1", listOf(playlistEntry("playlist-1", 0, "failed")))
+        downloadDao.insertDownload(createDownload("dl-failed", "failed", status = "FAILED"))
+
+        offlineMediaDao.cleanupOrphans()
+
+        assertNotNull(offlineMediaDao.getById("playlist-1"))
+        assertEquals(listOf("failed"), offlinePlaylistEntryDao.getItemIds("playlist-1"))
+    }
+
+    @Test
+    fun `playlist copies list with the top-level shelf types`() = runTest {
+        offlineMediaDao.upsert(createMedia(id = "playlist-1", mediaType = "PLAYLIST"))
+
+        assertEquals(listOf("playlist-1"), offlineMediaDao.getTopLevelItems().first().map { it.id })
+        assertEquals(1, offlineMediaDao.getOfflineItemCount().first())
+        assertEquals(listOf("playlist-1"), offlineMediaDao.getDownloadedItemIds())
     }
 
     // ── search ───────────────────────────────────────────────────────
