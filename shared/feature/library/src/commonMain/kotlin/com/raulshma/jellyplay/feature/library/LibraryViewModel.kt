@@ -28,6 +28,7 @@ import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.model.LibrarySectionContext
 import com.raulshma.jellyplay.core.model.LibraryViewMode
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.OfflineMode
 import com.raulshma.jellyplay.core.model.SortOption
 import com.raulshma.jellyplay.core.model.toFilteredLibraryItems
@@ -39,7 +40,10 @@ import com.raulshma.jellyplay.feature.library.generated.resources.data_download_
 import com.raulshma.jellyplay.feature.library.generated.resources.data_download_started
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.PagedMediaGridHost
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -85,6 +89,9 @@ internal class LibraryViewModel(
     val artworkUrls: ArtworkUrls,
     private val photoFolderPrefetcher: PhotoFolderPrefetcher,
     private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore,
+    // Off-main filter/sort dispatcher (the LogsViewModel.parseDispatcher seam):
+    // production omits it; tests pin the test scheduler.
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : JellyPlayViewModel() {
 
     // ---- Browser state: one value type owning {folder, filters, viewMode, ----
@@ -333,7 +340,15 @@ internal class LibraryViewModel(
                     // offline library is shown. Filter dimensions and sort are
                     // re-applied client-side over the stored fields (see
                     // toFilteredLibraryItems).
-                    val items = if (folder != null) {
+                    //
+                    // A playlist copy is the exception: the server's playlists
+                    // view is virtual and is not the copy's parent, so a
+                    // parentId query never returns it. That view reads the
+                    // whole offline library instead and narrows it to the
+                    // copies by type — every one on the shelf has at least one
+                    // downloaded entry (the orphan hygiene's own rule).
+                    val playlistsView = folder?.collectionType == "playlists"
+                    val items = if (folder != null && !playlistsView) {
                         offlineRepository.getOfflineLibraryInFolder(folder.id)
                     } else {
                         offlineRepository.getOfflineLibrary()
@@ -347,7 +362,15 @@ internal class LibraryViewModel(
                         prepend = LoadState.NotLoading(endOfPaginationReached = false),
                         append = LoadState.NotLoading(endOfPaginationReached = false),
                     )
-                    items.map { PagingData.from(it.toFilteredLibraryItems(filters), idleStates) }
+                    items.map { list ->
+                        withContext(computeDispatcher) {
+                            // The playlists view's membership rides the type dimension
+                            // of the shared fold: its only top-level entries are playlists.
+                            val scopedFilters =
+                                if (playlistsView) filters.copy(mediaTypes = listOf(MediaType.PLAYLIST)) else filters
+                            PagingData.from(list.toFilteredLibraryItems(scopedFilters), idleStates)
+                        }
+                    }
                 } else {
                     libraryFeed.getMediaItemsPaged(
                         parentId = folder?.id,

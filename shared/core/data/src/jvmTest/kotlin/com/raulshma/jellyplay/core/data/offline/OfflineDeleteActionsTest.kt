@@ -30,12 +30,14 @@ class OfflineDeleteActionsTest {
         episodes: Map<String, List<MediaItem>> = emptyMap(),
         seasons: List<MediaItem> = emptyList(),
         onContentMutated: () -> Unit = {},
+        playlistEntryItemIds: (suspend (playlistId: String) -> List<String>)? = null,
     ): OfflineDeleteActions = OfflineDeleteActions(
         scope = scope,
         offlineRepository = offlineRepository,
         episodesProvider = { episodes },
         seasonsProvider = { seasons },
         onContentMutated = onContentMutated,
+        playlistEntryItemIds = playlistEntryItemIds,
     )
 
     private fun episode(id: String) = MediaItem(
@@ -175,6 +177,60 @@ class OfflineDeleteActionsTest {
 
         coVerify { offlineRepository.deleteOfflineItem("m1") }
         coVerify(exactly = 0) { offlineRepository.deleteOfflineSeries(any()) }
+    }
+    // endregion
+
+    // region playlist deletes — a downloaded playlist copy has no download row of its own
+    @Test
+    fun `deleteDownload routes a playlist to its entries when the saved list is wired`() = runTest {
+        val actions = actions(this, playlistEntryItemIds = { listOf("m1", "e1") })
+
+        actions.deleteDownload(movie("pl1").copy(mediaType = MediaType.PLAYLIST))
+        advanceUntilIdle()
+
+        // Every entry's download goes; the copy's own row is never the target
+        // (dropping it alone would strand the entry files).
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m1") }
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("e1") }
+        coVerify(exactly = 0) { offlineRepository.deleteOfflineItem("pl1") }
+        coVerify(exactly = 0) { offlineRepository.deleteOfflineSeries(any()) }
+    }
+
+    @Test
+    fun `deleteDownload keeps the single-item delete for a playlist when unwired`() = runTest {
+        val actions = actions(this)
+
+        actions.deleteDownload(movie("pl1").copy(mediaType = MediaType.PLAYLIST))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("pl1") }
+    }
+
+    @Test
+    fun `deleteOfflinePlaylist deletes an item listed twice once and signals once`() = runTest {
+        var mutations = 0
+        val actions = actions(
+            this,
+            onContentMutated = { mutations++ },
+            playlistEntryItemIds = { listOf("m1", "m2", "m1") },
+        )
+
+        actions.deleteOfflinePlaylist("pl1")
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m1") }
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m2") }
+        assertEquals(1, mutations)
+    }
+
+    @Test
+    fun `deleteOfflinePlaylist without a saved list deletes nothing`() = runTest {
+        val actions = actions(this)
+
+        actions.deleteOfflinePlaylist("pl1")
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { offlineRepository.deleteOfflineItem(any()) }
     }
     // endregion
 

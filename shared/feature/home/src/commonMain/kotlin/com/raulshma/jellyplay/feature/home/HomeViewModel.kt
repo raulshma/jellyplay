@@ -738,13 +738,38 @@ internal class HomeViewModel(
 
         launch {
             var hasSeenHomePreferences = false
+            var lastNewBadgeDays: Int? = null
+            var cachedNewBadgeCutoff = Long.MIN_VALUE
             combine(
-                prefs.homeDiscovery.homeDiscovery,
-                prefs.appearance.appearance,
-                prefs.experimental.experimental,
-                prefs.playback.playback,
-            ) { home, appearance, experimental, playback ->
-                HomePrefs(home, appearance, experimental, playback)
+                prefs.homeDiscovery.homeDiscovery
+                    // homeLastVisitEpochMs is read once at session start (:662);
+                    // the 10s dwell stamp writes it back and must not re-fold HomeUiState.
+                    .map { it.copy(homeLastVisitEpochMs = 0L) }
+                    .distinctUntilChanged(),
+                prefs.appearance.appearance
+                    .map { appearance ->
+                        AppearanceUiState(
+                            dynamicTheming = appearance.dynamicTheming,
+                            oledMode = appearance.oledMode,
+                            colorStyle = appearance.colorStyle,
+                            accentColorSwatch = appearance.accentColorSwatch,
+                            backdropBlur = PerformanceConfigResolver.resolve(
+                                level = appearance.performanceLevel,
+                                reduceMotionEnabled = appearance.reduceMotionEnabled,
+                                overrides = appearance.performanceOverrides(),
+                            ).backdropBlur,
+                            pullToRefreshEnabled = appearance.pullToRefreshEnabled,
+                        )
+                    }
+                    .distinctUntilChanged(),
+                prefs.experimental.experimental
+                    .map { ExperimentalFeature.HOME_CARD_CLIPPING in it.enabledExperimentalFeatures }
+                    .distinctUntilChanged(),
+                prefs.playback.playback
+                    .map { it.androidTvWatchNextEnabled }
+                    .distinctUntilChanged(),
+            ) { home, appearance, cardClipping, watchNextEnabled ->
+                HomePrefs(home, appearance, cardClipping, watchNextEnabled)
             }.collect { prefs ->
                 // The shared slice→prefs mapping (the store's commands read
                 // through the same function) — no hand-copied field list here.
@@ -753,36 +778,21 @@ internal class HomeViewModel(
 
                 hasSeenHomePreferences = true
                 sectionPrefs = newSectionPrefs
-                androidTvWatchNextEnabled = prefs.playback.androidTvWatchNextEnabled
+                androidTvWatchNextEnabled = prefs.androidTvWatchNextEnabled
                 homeRefreshCadence = prefs.home.homeRefreshCadence
-                // The NEW-badge window cutoff: computed once per prefs
-                // emission against the VM clock — arrivals older than this
-                // stop badgeing even though they postdate the last visit.
-                val newBadgeCutoff = clock.nowEpochMillis() -
-                    prefs.home.homeNewBadgeDays * HOME_NEW_BADGE_WINDOW_MS_PER_DAY
+                // The NEW-badge window cutoff: anchored at session start and
+                // recomputed only when homeNewBadgeDays changes, so unrelated
+                // preference edits do not churn HomeUiState every millisecond.
+                val badgeDays = prefs.home.homeNewBadgeDays
+                if (lastNewBadgeDays != badgeDays) {
+                    lastNewBadgeDays = badgeDays
+                    cachedNewBadgeCutoff = clock.nowEpochMillis() -
+                        badgeDays * HOME_NEW_BADGE_WINDOW_MS_PER_DAY
+                }
+                val newBadgeCutoff = cachedNewBadgeCutoff
                 _uiState.update { it.copy(
                     homeMode = prefs.home.homeMode,
-                    // The appearance quintet as one embedded slice (the
-                    // SeerrRequestState precedent) — one assignment, no
-                    // per-field hand-sync.
-                    appearance = AppearanceUiState(
-                        dynamicTheming = prefs.appearance.dynamicTheming,
-                        oledMode = prefs.appearance.oledMode,
-                        colorStyle = prefs.appearance.colorStyle,
-                        accentColorSwatch = prefs.appearance.accentColorSwatch,
-                        // The resolved posture's backdrop gate (was the raw
-                        // performanceMode boolean): the fold runs ONCE per
-                        // prefs emission here so the screen's backdrop branch
-                        // reads plain data (the pure shouldRenderBackdrop fold
-                        // stays unit-testable). PERFORMANCE still suppresses
-                        // via AUTO; BALANCED keeps the backdrop (intended).
-                        backdropBlur = PerformanceConfigResolver.resolve(
-                            level = prefs.appearance.performanceLevel,
-                            reduceMotionEnabled = prefs.appearance.reduceMotionEnabled,
-                            overrides = prefs.appearance.performanceOverrides(),
-                        ).backdropBlur,
-                        pullToRefreshEnabled = prefs.appearance.pullToRefreshEnabled,
-                    ),
+                    appearance = prefs.appearance,
                     // The resume-row overlay mirror (quick-action toggle
                     // resolution reads it; the same snapshot the section
                     // query rides).
@@ -827,7 +837,7 @@ internal class HomeViewModel(
                     homeRowUnwatchedCounters = prefs.home.homeRowUnwatchedCounters,
                     homeSearchResultsHeightDp = prefs.home.homeSearchResultsHeightDp,
                     homeTrickplayPeekMs = prefs.home.homeTrickplayPeekMs,
-                    experimentalCardClippingEnabled = ExperimentalFeature.HOME_CARD_CLIPPING in prefs.experimental.enabledExperimentalFeatures,
+                    experimentalCardClippingEnabled = prefs.experimentalCardClippingEnabled,
                     // The section-config sheet's mirrors, likewise one slice.
                     sectionConfig = SectionConfigState(
                         enabledHomeSectionTypes = prefs.home.enabledHomeSectionTypes,
@@ -1102,12 +1112,12 @@ internal class HomeViewModel(
         }
     }
 
-    /** Intermediate holder for the four home-preference slices combined above. */
+    /** Intermediate holder for the projected home-preference slices combined above. */
     private data class HomePrefs(
         val home: HomeDiscoverySlice,
-        val appearance: AppearanceSlice,
-        val experimental: ExperimentalSlice,
-        val playback: PlaybackSlice,
+        val appearance: AppearanceUiState,
+        val experimentalCardClippingEnabled: Boolean,
+        val androidTvWatchNextEnabled: Boolean,
     )
 
     /**

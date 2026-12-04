@@ -86,23 +86,13 @@ internal class PlaybackProgressReporter(
     private var cachedSegmentInput: SegmentCalculatorInput? = null
 
     /**
-     * The cache key [cachedSegmentInput] was built against: the uiState
-     * instance BY IDENTITY (the cheap check — a data-class equals would run
-     * the ~95-field comparison per tick) plus the duration it was built
-     * with, because the engine's duration can resolve (0 → real) after the
-     * first tick cached an input without the uiState instance having changed
-     * in between. One object, so the invalidation condition is the key's
-     * equality — not a hand-maintained multi-field condition.
+     * Cache key for [cachedSegmentInput]: the uiState instance BY IDENTITY
+     * (avoids the ~95-field data-class equals per tick) plus the duration it
+     * was built with (duration can resolve 0 → real without uiState changing).
+     * Stored as two plain fields so the 4 Hz tick performs zero allocations.
      */
-    private var cachedInputKey: SegmentInputKey? = null
-
-    /** Identity-based cache key for [cachedSegmentInput] — see the field KDoc. */
-    private class SegmentInputKey(val state: VideoPlayerUiState, val durationMs: Long) {
-        override fun equals(other: Any?) =
-            other is SegmentInputKey && other.state === state && other.durationMs == durationMs
-
-        override fun hashCode() = System.identityHashCode(state) * 31 + durationMs.hashCode()
-    }
+    private var cachedInputState: VideoPlayerUiState? = null
+    private var cachedInputDurationMs: Long = -1L
 
     /**
      * Error latch: set the moment the engine enters ERROR or an
@@ -149,7 +139,8 @@ internal class PlaybackProgressReporter(
         watchedThresholdTriggered = false
         cachedDurationMs = 0L
         cachedSegmentInput = null
-        cachedInputKey = null
+        cachedInputState = null
+        cachedInputDurationMs = -1L
         // A successful (re)load is the recovery point that re-arms the
         // watched-threshold callback after an error — the retry /
         // transcode-fallback / next-item paths all restart tracking here
@@ -237,11 +228,11 @@ internal class PlaybackProgressReporter(
         // only by [startPositionTracking]) and feeds the chapter fallback's
         // last-chapter end, matching the VM overlay path's real-duration
         // input.
-        val key = SegmentInputKey(state, cachedDurationMs)
-        if (input == null || cachedInputKey != key) {
+        if (input == null || cachedInputState !== state || cachedInputDurationMs != cachedDurationMs) {
             input = state.toSegmentInput(cachedDurationMs)
             cachedSegmentInput = input
-            cachedInputKey = key
+            cachedInputState = state
+            cachedInputDurationMs = cachedDurationMs
         }
         val seg = SegmentCalculator.computeActiveSegment(input, currentPositionMs) ?: return
         val behavior = SegmentCalculator.behaviorForType(input, seg.type)

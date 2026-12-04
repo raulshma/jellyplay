@@ -2,12 +2,19 @@ package com.raulshma.jellyplay.feature.player.video.engine
 
 import android.content.Context
 import com.raulshma.jellyplay.core.data.playback.MediaStreamVolume
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Deep module for the three *reloadable* [MediaEngine] adapters (ExoPlayer / MPV / libVLC).
@@ -201,61 +208,97 @@ abstract class ReloadablePlayerEngine(
 
     /**
      * Shared `callbackFlow + EnginePositionTicker` shell. Each adapter keeps
-     * only its `onActive` body (buffered pos + stats). ExoPlayer wraps this
-     * with its extra `Player.Listener` for discontinuities.
+     * only its `onActive` body (buffered pos + stats) and optional readiness /
+     * discontinuity signals. Observes [scopeEpoch] so an internal
+     * `release()`-as-reset followed by `load()` revives the ticker even for
+     * collectors that stayed subscribed across the reset.
      */
     protected fun positionFlowWithTicker(
+        isReady: (() -> Boolean)? = null,
         isCurrentlyPlaying: () -> Boolean = { _isPlaying.value },
+        extraPositions: Flow<Long>? = null,
         onActive: () -> Unit,
     ): Flow<Long> = callbackFlow {
+        ensureLiveEngineScope()
         trySend(currentPositionMs)
-        val ticker = EnginePositionTicker(
-            scopeProvider = { engineScope },
-            pollingIntervalMs = _pollingIntervalMs,
-            isPlayingFlow = _isPlaying,
-            isCurrentlyPlaying = isCurrentlyPlaying,
-            onActive = {
-                trySend(currentPositionMs)
-                onActive()
-            },
-        ).launch()
-        awaitClose { ticker.cancel() }
+        var initialEpoch = true
+        var ticker: Job? = null
+        val epochObserver = launch {
+            scopeEpoch.collect {
+                ticker?.cancel()
+                if (initialEpoch) {
+                    initialEpoch = false
+                } else {
+                    trySend(currentPositionMs)
+                }
+                ticker = EnginePositionTicker(
+                    scopeProvider = { engineScope },
+                    pollingIntervalMs = _pollingIntervalMs,
+                    isPlayingFlow = _isPlaying,
+                    isCurrentlyPlaying = isCurrentlyPlaying,
+                    isReady = isReady,
+                    onActive = {
+                        trySend(currentPositionMs)
+                        onActive()
+                    },
+                ).launch()
+            }
+        }
+        val extraJob = extraPositions?.let { extras ->
+            launch {
+                extras.collect { pos -> trySend(pos) }
+            }
+        }
+        awaitClose {
+            extraJob?.cancel()
+            epochObserver.cancel()
+            ticker?.cancel()
+        }
     }.conflate()
+
+    private val sharedPositionLock = Any()
+    private var sharedPositionScope: CoroutineScope? = null
+    private var sharedPositionFlow: SharedFlow<Long>? = null
+
+    private fun currentSharedPositionFlow(): SharedFlow<Long> {
+        val scope = ensureLiveEngineScope()
+        synchronized(sharedPositionLock) {
+            val existing = sharedPositionFlow
+            if (existing != null && sharedPositionScope === scope && scope.isActive) {
+                return existing
+            }
+            val created = positionFlow.shareIn(
+                scope,
+                SharingStarted.WhileSubscribed(/* stopTimeoutMillis = */ 0L, /* replayExpirationMillis = */ 0L),
+                replay = 1,
+            )
+            sharedPositionScope = scope
+            sharedPositionFlow = created
+            return created
+        }
+    }
 
     /**
      * The ONE shared, replay-1 position stream internal consumers ride
      * ([InternalPositionSource]) — `shareIn` over this engine's public
-     * [positionFlow], so the virtual dispatch picks up whatever the subclass
-     * published (the mpv/VLC `positionFlowWithTicker` shell, ExoPlayer's
-     * listener-driven `callbackFlow`): the shared upstream collector is the
-     * flow's only collection and therefore spawns the engine's only
-     * internally-owned ticker, no matter how many internal consumers subscribe.
-     *
-     * `WhileSubscribed(0, 0)` — both timeouts zero — keeps the sharing
-     * lifecycle exactly as tight as the cold flow's own per-collector
-     * `awaitClose`: the upstream ticker stops the moment the last subscriber
-     * leaves (a released session adapter must not leave a native-handle
-     * polling ticker behind it — `Lazily`/`Eagerly` would leak exactly that),
-     * and the replay cache expires with the sharing so a fresh subscription
-     * never replays a stale playhead (the cold flow's leading
-     * `trySend(currentPositionMs)` re-seeds it immediately anyway).
-     *
-     * Scope lifetime, stated plainly: the sharing job pins the `engineScope`
-     * generation read at first subscription. The public flow's own collectors
-     * carry the identical exposure — an internal release()-as-reset inside a
-     * `load()` cancels the generation the running ticker launched on, which
-     * closes that collection; the provider accessor only helps NEW collections.
-     * This flow is therefore never worse than the flow it shares, and the
-     * session controller's engine-identity check rebuilds the adapter (and
-     * with it this subscription) whenever the engine instance changes.
+     * [positionFlow], keyed by the live [engineScope] generation via
+     * [scopeEpoch]:
+     *  - Multiple internal subscribers (`DiagnosticsTelemetry`,
+     *    `PlaybackProgressReporter`, `MediaEngineSessionPlayer`) share ONE
+     *    upstream `SharedFlow` (and therefore ONE `EnginePositionTicker`) for
+     *    the active generation.
+     *  - `WhileSubscribed(0, 0)` keeps the sharing lifecycle tight: the
+     *    upstream ticker stops when the last subscriber leaves and the replay
+     *    cache clears immediately.
+     *  - Unlike a `by lazy` `shareIn`, cancelling `engineScope` in `release()`
+     *    does NOT permanently brick `internalPositionFlow`: when a subsequent
+     *    `load()` calls `ensureLiveEngineScope()`, [scopeEpoch] advances and
+     *    both active and new subscribers switch onto a fresh `SharedFlow`
+     *    bound to the revived `engineScope`.
      */
-    override val internalPositionFlow: Flow<Long> by lazy {
-        positionFlow.shareIn(
-            engineScope,
-            SharingStarted.WhileSubscribed(/* stopTimeoutMillis = */ 0L, /* replayExpirationMillis = */ 0L),
-            replay = 1,
-        )
-    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val internalPositionFlow: Flow<Long> = scopeEpoch
+        .flatMapLatest { currentSharedPositionFlow() }
 
     // ── videoStats change-guard ─────────────────────────────────────────────
 

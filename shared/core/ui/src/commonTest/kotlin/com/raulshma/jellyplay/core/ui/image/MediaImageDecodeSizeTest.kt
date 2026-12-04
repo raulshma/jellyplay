@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.image
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import coil3.size.Size
 import com.raulshma.jellyplay.core.model.ImageDecodeCap
 import com.raulshma.jellyplay.core.model.PerformanceConfigResolver
@@ -7,6 +9,8 @@ import com.raulshma.jellyplay.core.model.PerformanceLevel
 import com.raulshma.jellyplay.core.model.PerformanceOverride
 import com.raulshma.jellyplay.core.model.PerformanceOverrides
 import com.raulshma.jellyplay.core.model.ResolvedPerformanceConfig
+import com.raulshma.jellyplay.core.ui.adaptive.AdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -124,5 +128,42 @@ class MediaImageDecodeSizeTest {
             Size(384, 384),
             mediaImageDecodeSize(Size(384, 384), ResolvedPerformanceConfig.DEFAULT),
         )
+    }
+
+    @Test
+    fun dpDecodeSize_scalesByDensityAndHonorsMaxCap() {
+        val density2x = Density(2f)
+        val density3x = Density(3f)
+        assertEquals(Size(96, 96), dpDecodeSize(density2x, 48.dp))
+        assertEquals(Size(192, 144), dpDecodeSize(density3x, width = 64.dp, height = 48.dp))
+        assertEquals(Size(168, 168), dpDecodeSize(density3x, 56.dp))
+        assertEquals(Size(300, 300), dpDecodeSize(density2x, 150.dp, maxPx = 384))
+        assertEquals(Size(384, 384), dpDecodeSize(density3x, 150.dp, maxPx = 384))
+    }
+
+    @Test
+    fun wideCardDecodeSize_andHandoffKey_matchAcrossTiersAndQualityCaps() {
+        val compact = AdaptiveInfo(WindowSizeClass.Compact, isLandscape = false)
+        val tv = AdaptiveInfo(WindowSizeClass.Expanded, isLandscape = true)
+        assertEquals(Size(520, 292), wideCardDecodeSize(compact, isTv = false))
+        assertEquals(Size(768, 432), wideCardDecodeSize(tv, isTv = true))
+
+        val perf = resolved(level = PerformanceLevel.PERFORMANCE)
+        val wideUrl = "https://server/Items/abc/Images/Backdrop?maxWidth=960&tag=t1"
+        val wideKey = mediaImageMemoryCacheKey(
+            url = wideUrl,
+            size = wideCardDecodeSize(compact, isTv = false),
+            perfConfig = perf,
+            qualityCap = 75,
+        )
+        val expected = mediaImageMemoryCacheKey(
+            url = wideUrl,
+            size = wideCardDecodeSize(compact, isTv = false),
+            perfConfig = perf,
+            qualityCap = 75,
+        )
+        assertEquals(expected, wideKey)
+        assertEquals("$wideUrl&quality=75", wideKey?.key)
+        assertEquals(Size(256, 256).toString(), wideKey?.extras?.get("coil#size"))
     }
 }

@@ -51,6 +51,7 @@ import com.raulshma.jellyplay.core.model.StudioRef
 import com.raulshma.jellyplay.core.model.TmdbGenreRef
 import com.raulshma.jellyplay.core.model.TmdbGenres
 import com.raulshma.jellyplay.core.model.filterableMediaTypes
+import com.raulshma.jellyplay.core.model.selectsFilterSlot
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayName
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
@@ -481,7 +482,7 @@ private fun JellyfinFilterGroups(
         FilterChipFlow(label = stringResource(Res.string.settings_discover_row_media_types)) {
             filterableMediaTypes.forEach { type ->
                 FilterChip(
-                    selected = type in filters.mediaTypes,
+                    selected = filters.mediaTypes.selectsFilterSlot(type),
                     onClick = {
                         onUpdate { it.copy(filters = it.filters.withMediaTypeToggled(type)) }
                     },

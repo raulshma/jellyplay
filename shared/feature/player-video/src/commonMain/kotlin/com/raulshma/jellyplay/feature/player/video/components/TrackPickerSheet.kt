@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,8 +48,12 @@ import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.verticalWrapAround
 import com.raulshma.jellyplay.feature.player.video.TrackOption
 import com.raulshma.jellyplay.feature.player.video.engine.TrackBadge
+import com.raulshma.jellyplay.feature.player.video.engine.TrackLabelFormatter
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_reset_to_auto
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_track_default
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_track_none
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_off
 import com.raulshma.jellyplay.feature.player.video.generated.resources.track_badge_ad
 import com.raulshma.jellyplay.feature.player.video.generated.resources.track_badge_default
 import com.raulshma.jellyplay.feature.player.video.generated.resources.track_badge_forced
@@ -68,6 +73,7 @@ internal fun TrackPickerSheet(
     onSelect: (TrackOption) -> Unit,
     onReset: (() -> Unit)? = null,
     onDismiss: () -> Unit,
+    icon: ImageVector = Tabler.Outline.Subtitles,
     footer: @Composable (() -> Unit)? = null,
 ) {
     val isTv = LocalTvMode.current
@@ -89,6 +95,7 @@ internal fun TrackPickerSheet(
             onSelect = onSelect,
             onReset = onReset,
             onPickDismiss = onDismiss,
+            icon = icon,
             footer = footer,
             focusRequester = focusRequester,
         )
@@ -111,6 +118,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.TrackPickerSection(
     onSelect: (TrackOption) -> Unit,
     onReset: (() -> Unit)? = null,
     onPickDismiss: () -> Unit = {},
+    icon: ImageVector = Tabler.Outline.Subtitles,
     footer: @Composable (() -> Unit)? = null,
     focusRequester: FocusRequester = remember { FocusRequester() },
     modifier: Modifier = Modifier,
@@ -123,7 +131,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.TrackPickerSection(
         val resetAction = onReset
         SheetHeader(
             title = title,
-            icon = Tabler.Outline.Subtitles,
+            icon = icon,
             trailing = if (resetAction != null) {
                 {
                     val resetFocusState = rememberTvFocusState(focusedScale = 1.04f)
@@ -196,12 +204,22 @@ private fun TrackItem(
         shape = pickerRowShape(itemCount = itemCount, isLast = isLast),
         modifier = modifier,
     ) {
+        val displayLabel = when {
+            track.index < 0 && track.label == "Default" -> stringResource(Res.string.player_track_default)
+            track.index < 0 && track.label == "Off" -> stringResource(Res.string.player_video_off)
+            track.index < 0 && track.label == "None" -> stringResource(Res.string.player_track_none)
+            else -> TrackLabelFormatter.displayLabel(track.label, track.badges)
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f),
         ) {
-            TvOptionRowLabel(text = track.label, selected = track.isSelected)
+            TvOptionRowLabel(
+                text = displayLabel,
+                selected = track.isSelected,
+                modifier = Modifier.weight(1f, fill = false),
+            )
             if (track.badges.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     track.badges.forEach { badge ->

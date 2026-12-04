@@ -13,6 +13,9 @@ import com.raulshma.jellyplay.core.data.worker.PlaybackSyncReconnectListener
 import com.raulshma.jellyplay.core.data.worker.PlaybackSyncScheduler
 import com.raulshma.jellyplay.core.data.worker.SettingsSyncBackgroundTrigger
 import com.raulshma.jellyplay.core.data.worker.UserDataSyncScheduler
+import com.raulshma.jellyplay.core.datastore.ArrSecureCredentialsStore
+import com.raulshma.jellyplay.core.datastore.SeerrSecureCredentialsStore
+import com.raulshma.jellyplay.core.datastore.SubtitleProviderSecureCredentialsStore
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineSlice
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
@@ -171,6 +174,9 @@ class AppStartupPrewarmsTest {
     private val updateCoordinator: AppUpdateCoordinator = mockk(relaxed = true)
     private val whatsNewCoordinator: WhatsNewCoordinator = mockk(relaxed = true)
     private val syncPlayOpenCoordinator: SyncPlayOpenCoordinator = mockk(relaxed = true)
+    private val seerrSecureCredentialsStore: SeerrSecureCredentialsStore = mockk(relaxed = true)
+    private val arrSecureCredentialsStore: ArrSecureCredentialsStore = mockk(relaxed = true)
+    private val subtitleProviderSecureCredentialsStore: SubtitleProviderSecureCredentialsStore = mockk(relaxed = true)
 
     private fun createPrewarms(
         scope: CoroutineScope,
@@ -206,6 +212,9 @@ class AppStartupPrewarmsTest {
         updateCoordinator = updateCoordinatorLazy,
         whatsNewCoordinator = whatsNewCoordinatorLazy,
         syncPlayOpenCoordinator = syncPlayOpenCoordinatorLazy,
+        seerrSecureCredentialsStore = seerrSecureCredentialsLazy,
+        arrSecureCredentialsStore = arrSecureCredentialsLazy,
+        subtitleProviderSecureCredentialsStore = subtitleProviderSecureCredentialsLazy,
     )
 
     private val okHttpLazy = lazy { okHttpClient }
@@ -214,6 +223,9 @@ class AppStartupPrewarmsTest {
     private val updateCoordinatorLazy = lazy { updateCoordinator }
     private val whatsNewCoordinatorLazy = lazy { whatsNewCoordinator }
     private val syncPlayOpenCoordinatorLazy = lazy { syncPlayOpenCoordinator }
+    private val seerrSecureCredentialsLazy = lazy { seerrSecureCredentialsStore }
+    private val arrSecureCredentialsLazy = lazy { arrSecureCredentialsStore }
+    private val subtitleProviderSecureCredentialsLazy = lazy { subtitleProviderSecureCredentialsStore }
 
     private fun indexOf(name: String) = events.indexOfFirst { it.name == name }
     private fun timeOf(name: String) = events.first { it.name == name }.atMs
@@ -292,6 +304,9 @@ class AppStartupPrewarmsTest {
         assertTrue(updateCoordinatorLazy.isInitialized())
         assertTrue(whatsNewCoordinatorLazy.isInitialized())
         assertTrue(syncPlayOpenCoordinatorLazy.isInitialized())
+        assertTrue(seerrSecureCredentialsLazy.isInitialized())
+        assertTrue(arrSecureCredentialsLazy.isInitialized())
+        assertTrue(subtitleProviderSecureCredentialsLazy.isInitialized())
 
         // The prewarm/recovery/sweep work itself stays at t=0 — the deferral
         // gates only the two deferred groups.

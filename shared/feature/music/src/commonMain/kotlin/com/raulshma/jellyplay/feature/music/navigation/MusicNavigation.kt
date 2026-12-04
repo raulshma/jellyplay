@@ -4,7 +4,6 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
-import com.raulshma.jellyplay.core.model.isVideoType
 import com.raulshma.jellyplay.feature.music.albumdetail.AlbumDetailScreen
 import com.raulshma.jellyplay.feature.music.albums.AlbumsScreen
 import com.raulshma.jellyplay.feature.music.artistdetail.ArtistDetailScreen
@@ -16,7 +15,6 @@ import com.raulshma.jellyplay.feature.music.moodplaylist.MoodPlaylistsScreen
 import com.raulshma.jellyplay.feature.music.smartplaylist.SmartPlaylistDetailScreen
 import com.raulshma.jellyplay.feature.music.smartplaylist.SmartPlaylistsScreen
 import com.raulshma.jellyplay.feature.music.browse.MusicBrowseScreen
-import com.raulshma.jellyplay.feature.music.playlists.PlaylistDetailScreen
 import com.raulshma.jellyplay.feature.music.playlists.PlaylistsScreen
 import com.raulshma.jellyplay.feature.music.tracks.TracksScreen
 
@@ -27,7 +25,7 @@ fun EntryProviderScope<NavKey>.musicSection(navigator: Navigator) {
             onAlbumClick = { albumId -> navigator.navigate(Route.AlbumDetail(albumId)) },
             onTrackClick = { trackId -> navigator.navigate(Route.AudioPlayer(trackId)) },
             onGenreClick = { genreId, genreName -> navigator.navigate(Route.GenreDetail(genreId, genreName)) },
-            onPlaylistClick = { playlistId -> navigator.navigate(Route.PlaylistDetail(playlistId, "")) },
+            onPlaylistClick = { playlistId -> navigator.navigate(Route.MediaDetail(playlistId)) },
         )
     }
     entry<Route.Artists> {
@@ -131,25 +129,8 @@ fun EntryProviderScope<NavKey>.musicSection(navigator: Navigator) {
     }
     entry<Route.Playlists> {
         PlaylistsScreen(
-            onPlaylistClick = { playlistId, playlistName ->
-                navigator.navigate(Route.PlaylistDetail(playlistId, playlistName))
-            },
-            onBack = { navigator.goBack() },
-        )
-    }
-    entry<Route.PlaylistDetail> { key ->
-        PlaylistDetailScreen(
-            playlistId = key.playlistId,
-            playlistName = key.playlistName,
-            onPlayItem = { item ->
-                // Video items (movie/episode/music-video) open the video player;
-                // audio items fall back to the audio player. The detail screen
-                // only invokes this for video items (audio goes through playAll).
-                if (item.mediaType.isVideoType) {
-                    navigator.navigate(Route.VideoPlayer(itemId = item.id))
-                } else {
-                    navigator.navigate(Route.AudioPlayer(item.id))
-                }
+            onPlaylistClick = { playlistId, _ ->
+                navigator.navigate(Route.MediaDetail(playlistId))
             },
             onBack = { navigator.goBack() },
         )

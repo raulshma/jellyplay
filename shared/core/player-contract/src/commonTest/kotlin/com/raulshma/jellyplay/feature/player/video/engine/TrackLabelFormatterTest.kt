@@ -192,4 +192,55 @@ class TrackLabelFormatterTest {
         assertEquals("English", TrackLabelFormatter.primary(info))
         assertEquals(listOf(TrackBadge.SDH), TrackLabelFormatter.badges(info))
     }
+
+    // ─── render-time displayLabel deduplication ───────────────────────────────
+
+    @Test
+    fun `displayLabel strips Default segment when DEFAULT badge is present`() {
+        assertEquals(
+            "English - MOV_TEXT",
+            TrackLabelFormatter.displayLabel(
+                "English - Default - MOV_TEXT",
+                listOf(TrackBadge.DEFAULT),
+            ),
+        )
+        assertEquals(
+            "English",
+            TrackLabelFormatter.displayLabel("English - Default", listOf(TrackBadge.DEFAULT)),
+        )
+        assertEquals(
+            "English - aac",
+            TrackLabelFormatter.displayLabel("English (Default) - aac", listOf(TrackBadge.DEFAULT)),
+        )
+    }
+
+    @Test
+    fun `displayLabel strips Forced and SDH markers only when matching badges are present`() {
+        assertEquals(
+            "English - SRT",
+            TrackLabelFormatter.displayLabel("English - Forced - SRT", listOf(TrackBadge.FORCED)),
+        )
+        assertEquals(
+            "English - SRT",
+            TrackLabelFormatter.displayLabel("English (SDH) - SRT", listOf(TrackBadge.SDH)),
+        )
+        // Without the badge, the text stays intact so no information is lost.
+        assertEquals(
+            "English - Default - MOV_TEXT",
+            TrackLabelFormatter.displayLabel("English - Default - MOV_TEXT", emptyList()),
+        )
+        // Real titles containing the word are preserved.
+        assertEquals(
+            "Forced Narrative - English",
+            TrackLabelFormatter.displayLabel("Forced Narrative - English", listOf(TrackBadge.FORCED)),
+        )
+    }
+
+    @Test
+    fun `displayLabel never collapses a label to blank`() {
+        assertEquals(
+            "Default",
+            TrackLabelFormatter.displayLabel("Default", listOf(TrackBadge.DEFAULT)),
+        )
+    }
 }

@@ -84,13 +84,11 @@ import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import io.github.peerless2012.ass.media.widget.AssSubtitleView
-import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
@@ -410,6 +408,11 @@ class ExoPlayerEngine(
     // audioEffectsAttached / lastAudioEffectsConfig / lastAppliedReverbPreset
     // moved into AudioEffectChain.
 
+    private val positionDiscontinuitySignals = MutableSharedFlow<Long>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
@@ -435,6 +438,7 @@ class ExoPlayerEngine(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
+            player?.let { positionDiscontinuitySignals.tryEmit(it.currentPosition) }
             if (reason == Player.DISCONTINUITY_REASON_SEEK ||
                 reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
             ) {
@@ -774,10 +778,12 @@ class ExoPlayerEngine(
             return
         }
 
-        // Full teardown-as-reset before the rebuild. release() still cancels
-        // engineScope (terminal semantics unchanged); BasePlayerEngine's
-        // self-healing engineScope hands positionFlow's ticker a fresh live
-        // generation on its next read, so no paired revive is needed here.
+        // Full teardown-as-reset before the rebuild. release() cancels the
+        // prior engineScope generation (stopping any active ticker / shared
+        // collector tied to the outgoing player); ensureLiveEngineScope() at
+        // the tail of load() revives engineScope and advances scopeEpoch once
+        // the new player is built so active and future position collectors
+        // rebind cleanly.
         //
         // EXCEPT the UI-owned surface wiring must survive this reset:
         // createReplacementEngine publishes the engine object BEFORE this
@@ -1145,6 +1151,7 @@ class ExoPlayerEngine(
         // The fresh session's inputs (config + offload mode); the format
         // arrives with the first tracks/session-id callbacks.
         updateSpatialState()
+        ensureLiveEngineScope()
     }
 
     /**
@@ -2206,16 +2213,10 @@ class ExoPlayerEngine(
 
     override fun setExternalSubtitleHost(host: android.view.ViewGroup?) {
         externalSubtitleHost = host
-        // Re-parent into the new target immediately when a surface exists. Called
-        // on the main thread by the screen's AndroidView factory/onRelease.
+        // Re-parent into the new target (or back into the content frame when
+        // host == null so the views don't orphan if PlayerView outlives it).
+        // Called on the main thread by the screen's AndroidView factory/onRelease.
         playerView?.let { pv -> pv.post { reparentSubtitleViews(pv) } }
-        // If the host is being detached (host == null) the screen's onRelease is
-        // about to tear the host down; reparent back into the content frame so
-        // the views don't orphan if the PlayerView outlives the host (it won't in
-        // practice — both share key(currentEngine) lifetime — but stay safe).
-        if (host == null) {
-            playerView?.let { pv -> pv.post { reparentSubtitleViews(pv) } }
-        }
     }
 
     override fun applySubtitleStyle(style: SubtitleStyle) = runOnPlayerThread {
@@ -2370,67 +2371,46 @@ class ExoPlayerEngine(
     override val playbackSpeed: Float get() = player?.playbackParameters?.speed ?: 1f
     override val audioSessionId: Int get() = player?.audioSessionId ?: C.AUDIO_SESSION_ID_UNSET
 
-    override val positionFlow: Flow<Long> = callbackFlow {
-        val p = player ?: run { close(); return@callbackFlow }
-        val posListener = object : Player.Listener {
-            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-                runCatching { trySend(p.currentPosition) }
-            }
+    override val positionFlow: Flow<Long> = positionFlowWithTicker(
+        isReady = { player != null },
+        isCurrentlyPlaying = { player?.isPlaying == true },
+        extraPositions = positionDiscontinuitySignals,
+    ) {
+        val p = player ?: return@positionFlowWithTicker
+        val pos = p.currentPosition
+        val buffered = p.bufferedPosition.coerceAtLeast(0L)
+        if (buffered != _bufferedPositionMs.value) {
+            _bufferedPositionMs.value = buffered
         }
-        p.addListener(posListener)
-        trySend(p.currentPosition)
-
-        val ticker = EnginePositionTicker(
-            // Provider, not capture: launch() re-reads the accessor, so an
-            // internal release-as-reset inside load() cannot leave this
-            // collection's ticker on the cancelled generation.
-            scopeProvider = { engineScope },
-            pollingIntervalMs = _pollingIntervalMs,
-            isPlayingFlow = _isPlaying,
-            isCurrentlyPlaying = { p.isPlaying },
-            onActive = {
-                val pos = p.currentPosition
-                trySend(pos)
-                val buffered = p.bufferedPosition.coerceAtLeast(0L)
-                if (buffered != _bufferedPositionMs.value) {
-                    _bufferedPositionMs.value = buffered
-                }
-                // conservative single range [position, buffered] v1 —
-                // DefaultLoadControl's back-buffer extent is not exposed
-                // per-range, so the contiguous ahead-window is the honest
-                // band. Normalizes + dedups into the shared flow.
-                //
-                // Only the band's start creeps tick-to-tick (the buffered end
-                // moves on buffer events), so re-derive and publish only when
-                // the end point moved or the start jumped >= 500 ms in either
-                // direction; otherwise the previous publication stands. The
-                // consumers (seek bar band shading, stats ranges readout)
-                // tolerate sub-half-second start staleness, and the gate keeps
-                // the ticker off a fresh List<LongRange> allocation per tick.
-                // The empty-band steady state (buffered <= position) stays
-                // allocation-free: contiguous() returns the shared emptyList.
-                val previous = _bufferedRanges.value.singleOrNull()
-                if (previous == null ||
-                    buffered != previous.last ||
-                    kotlin.math.abs(pos - previous.first) >= BUFFERED_BAND_START_STEP_MS
-                ) {
-                    _bufferedRanges.value = BufferedRanges.contiguous(
-                        startMs = pos,
-                        endMs = buffered,
-                        durationMs = durationMs,
-                    )
-                }
-                if (_videoStatsEnabled.value) {
-                    updateVideoStats()
-                }
-            },
-        ).launch()
-
-        awaitClose {
-            ticker.cancel()
-            try { p.removeListener(posListener) } catch (_: Exception) {}
+        // conservative single range [position, buffered] v1 —
+        // DefaultLoadControl's back-buffer extent is not exposed
+        // per-range, so the contiguous ahead-window is the honest
+        // band. Normalizes + dedups into the shared flow.
+        //
+        // Only the band's start creeps tick-to-tick (the buffered end
+        // moves on buffer events), so re-derive and publish only when
+        // the end point moved or the start jumped >= 500 ms in either
+        // direction; otherwise the previous publication stands. The
+        // consumers (seek bar band shading, stats ranges readout)
+        // tolerate sub-half-second start staleness, and the gate keeps
+        // the ticker off a fresh List<LongRange> allocation per tick.
+        // The empty-band steady state (buffered <= position) stays
+        // allocation-free: contiguous() returns the shared emptyList.
+        val previous = _bufferedRanges.value.singleOrNull()
+        if (previous == null ||
+            buffered != previous.last ||
+            kotlin.math.abs(pos - previous.first) >= BUFFERED_BAND_START_STEP_MS
+        ) {
+            _bufferedRanges.value = BufferedRanges.contiguous(
+                startMs = pos,
+                endMs = buffered,
+                durationMs = durationMs,
+            )
         }
-    }.conflate()
+        if (_videoStatsEnabled.value) {
+            updateVideoStats()
+        }
+    }
 
     // The shared stats change-guard ([StatsPublishGuard], player-contract —
     // the Exo/mpv hand copies unified). No cadence arm: nothing behind this

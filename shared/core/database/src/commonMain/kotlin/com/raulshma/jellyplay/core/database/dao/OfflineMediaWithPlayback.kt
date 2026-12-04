@@ -41,3 +41,50 @@ data class OfflineMediaWithPlayback(
     val isFavorite: Boolean?,
     val lastPlayedDate: String?,
 )
+
+/**
+ * Lightweight list/browse projection over [OFFLINE_MEDIA_WITH_PLAYBACK_VIEW_NAME]
+ * that omits the four detail-only JSON blob columns (`peopleJson`,
+ * `providerIdsJson`, `externalUrlsJson`, `chaptersJson`) and write-only
+ * ordering columns (`parentId`, `indexNumber`, `premiereDate`).
+ *
+ * Keeps the Room [DatabaseView] SQL verbatim (preserving migration validation)
+ * while letting list queries (`getTopLevelItems`, `getDownloadedEpisodes`,
+ * seasons/episodes, search, local-related) avoid transferring multi-KB JSON
+ * blobs across SQLite and decoding them on every Room emission. Single-item
+ * detail reads ([OfflineMediaDao.getByIdWithPlayback] /
+ * [OfflineMediaDao.getByIdWithPlaybackFlow]) keep the full
+ * [OfflineMediaWithPlayback] row.
+ */
+data class OfflineMediaListWithPlayback(
+    val id: String,
+    val name: String,
+    val mediaType: String,
+    val overview: String? = null,
+    val year: Int? = null,
+    val communityRating: Float? = null,
+    val officialRating: String? = null,
+    val runTimeTicks: Long? = null,
+    val seriesId: String? = null,
+    val seasonId: String? = null,
+    val seriesName: String? = null,
+    val seasonName: String? = null,
+    val episodeNumber: Int? = null,
+    val seasonNumber: Int? = null,
+    val childCount: Int? = null,
+    val posterPath: String? = null,
+    val backdropPath: String? = null,
+    val blurHashPrimary: String? = null,
+    val blurHashBackdrop: String? = null,
+    val genres: String? = null,
+    val createdAt: Long = 0L,
+    val originalTitle: String? = null,
+    val criticRating: Float? = null,
+    val studios: String? = null,
+    val tagline: String? = null,
+    val playbackPositionTicks: Long? = null,
+    val playedPercentage: Double? = null,
+    val isPlayed: Boolean? = null,
+    val isFavorite: Boolean? = null,
+    val lastPlayedDate: String? = null,
+)

@@ -9,8 +9,8 @@ package com.raulshma.jellyplay.core.model
  * screen's MUSIC filter didn't).
  *
  * Deliberately Kotlin-side only: the DAO's SQL literals stay as they are —
- * `getTopLevelItems` matches `('SERIES','MOVIE','AUDIO','MUSIC','BOOK')` and
- * deliberately omits ALBUM/ARTIST there, so a divergence in this enum cannot
+ * `getTopLevelItems` matches `('SERIES','MOVIE','AUDIO','MUSIC','BOOK','PLAYLIST')`
+ * and deliberately omits ALBUM/ARTIST there, so a divergence in this enum cannot
  * silently change what a query returns. The DAO's type list is the storage
  * contract; this enum is the presentation partition (and [typeGroup] stays
  * the single lookup).
@@ -21,7 +21,12 @@ enum class OfflineMediaTypeGroup(val mediaTypes: Set<MediaType>) {
     BOOK(setOf(MediaType.BOOK)),
 }
 
-/** Which [OfflineMediaTypeGroup] an offline row belongs to, null for rows with no home-shelf presence (photos, folders, …). */
+/**
+ * Which [OfflineMediaTypeGroup] an offline row belongs to. Null for rows
+ * with no home-shelf presence (photos, folders, …) and for a downloaded
+ * playlist, which is on the shelf but in no group — it is non-music, so it
+ * surfaces under All and in the video home's downloaded rows only.
+ */
 val OfflineMediaItem.typeGroup: OfflineMediaTypeGroup?
     get() = OfflineMediaTypeGroup.entries.firstOrNull { mediaType in it.mediaTypes }
 

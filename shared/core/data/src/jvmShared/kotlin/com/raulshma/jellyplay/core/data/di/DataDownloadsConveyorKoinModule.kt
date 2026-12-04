@@ -1,8 +1,10 @@
 package com.raulshma.jellyplay.core.data.di
 
 import com.raulshma.jellyplay.core.data.download.ArrAutoArmSync
+import com.raulshma.jellyplay.core.data.download.BatchDownloadCore
 import com.raulshma.jellyplay.core.data.download.DownloadIntake
 import com.raulshma.jellyplay.core.data.download.MediaDownloadActions
+import com.raulshma.jellyplay.core.data.download.PlaylistDownloadCore
 import com.raulshma.jellyplay.core.data.download.QuickDownloadActions
 import com.raulshma.jellyplay.core.data.repository.DownloadEnqueueCoordinator
 import com.raulshma.jellyplay.core.data.repository.DownloadProgressNotifier
@@ -16,6 +18,8 @@ import com.raulshma.jellyplay.core.data.repository.MediaRepositoryAccess
 import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriterCore
 import com.raulshma.jellyplay.core.data.repository.OfflineImagePreloader
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistStore
 import com.raulshma.jellyplay.core.data.util.DownloadDelegate
 import com.raulshma.jellyplay.core.data.worker.DownloadSummarySurface
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
@@ -98,6 +102,45 @@ internal val dataDownloadsConveyorModule: Module = module {
         )
     }
 
+    // The shared multi-item enqueue fan-out (series batch, playlist batch):
+    // a leaf over the delegate, the deferred detail seam, the downloads
+    // store, and the storage policy. ONE single on purpose — its permit set
+    // is per instance, so overlapping batches share the same width instead
+    // of doubling it. It resolves MediaRepositoryAccess (not DetailFeed) so
+    // the DownloadRepository ↔ MediaRepository construction cycle stays
+    // broken.
+    single {
+        val mediaRepository = get<MediaRepositoryAccess>()
+        BatchDownloadCore(
+            resolveDetail = { itemId -> mediaRepository().getMediaDetail(itemId, force = false).getOrNull() },
+            delegate = get(),
+            downloadsStore = get(),
+            storagePolicy = get(),
+        )
+    }
+
+    // The offline playlist's saved entry list: the OfflinePlaylistEntries seam
+    // the detail screen reads a downloaded playlist through, and the table's
+    // one write edge (replaceAll) for the playlist batch below.
+    single { OfflinePlaylistStore(entryDao = get()) }
+    single<OfflinePlaylistEntries> { get<OfflinePlaylistStore>() }
+
+    // The playlist batch verb behind DownloadIntake.startPlaylist. A leaf over
+    // the fan-out single above, the playlist entries reader, the deferred
+    // detail seam (MediaRepositoryAccess, for the playlist's own row — same
+    // cycle-breaker as the fan-out), the writer core's metadata write, and the
+    // saved-entry store.
+    single {
+        PlaylistDownloadCore(
+            playlistEntriesReader = get(),
+            mediaRepository = get(),
+            imageUrlProvider = get(),
+            writer = get(),
+            offlinePlaylistStore = get(),
+            downloadBatch = get(),
+        )
+    }
+
     single {
         DownloadRepositoryImpl(
             downloadDao = get(),
@@ -114,6 +157,7 @@ internal val dataDownloadsConveyorModule: Module = module {
             timeSource = get(),
             writer = get(),
             downloadDelegate = get(),
+            downloadBatch = get(),
         )
     }
     single<DownloadRepository> { get<DownloadRepositoryImpl>() }
@@ -174,6 +218,7 @@ internal val dataDownloadsConveyorModule: Module = module {
             downloadIntake = get<DownloadIntake>(),
             offlineRepository = get(),
             messenger = get(),
+            offlinePlaylistEntries = get(),
         )
     }
 

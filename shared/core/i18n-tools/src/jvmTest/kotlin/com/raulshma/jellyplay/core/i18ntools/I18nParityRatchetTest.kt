@@ -61,45 +61,12 @@ class I18nParityRatchetTest {
      * `"module/dir:locale"`, e.g. `"shared/feature/settings:de"`. Absent key
      * means 0 — no missing keys allowed.
      *
-     * Zero-tolerance: the core/ui PreferenceEnumNames 15-key translation
-     * follow-up landed 2026-10-05, so the core/ui entries below read 0; the
-     * map is kept as documentation of the accepted-gap mechanism. A new
+     * Currently empty (zero-tolerance across all guarded modules). A new
      * untranslated key must be translated (preferred) or added here as a
-     * deliberate baseline entry — never raise an existing number, and keep
-     * the entry's KDoc pointed at the tracking issue.
-     *
-     * Accepted gaps recorded 2026-10-12 (multi-feature branch landed feature
-     * strings ahead of their translation pass; the numbers must never rise):
-     *  - `shared/feature/details` 13 keys × 8 locales — the home-detail
-     *    UI strings — translated in-full on 2026-11-04 (PENDING blocks
-     *    folded into their group comments); entries deleted per the
-     *    lower-a-baseline rule.
-     *  - `shared/feature/home` 6 keys × 8 locales — home section/hero strings
-     *    from the same branch; translations tracked as a home-module follow-up.
-     *  - `shared/feature/settings` 98 keys × 8 locales — large settings
-     *    surface landed untranslated; translations tracked as a
-     *    settings-module follow-up.
-     *
-     * Accepted gaps recorded 2026-11-03 (the v0.11.x cycle landed home /
-     * player-video / settings strings ahead of their translation pass) were
-     * translated in-full on 2026-11-04 (422 keys x8 locales folded into
-     * their group comments, PENDING blocks deleted) — the would-be entries
-     * never landed; the numbers must never rise. The Performance Level
-     * feature's 824 pending keys (74 settings + 13 details + 16
-     * player-video, x8 locales) were translated the same day.
+     * deliberate baseline entry with a KDoc reference to the tracking issue —
+     * never raise an existing number, and delete entries once translated.
      */
-    private val baselineMissingKeys: Map<String, Int> = mapOf(
-        "shared/core/ui:de" to 0,
-        "shared/core/ui:es" to 0,
-        "shared/core/ui:fr" to 0,
-        "shared/core/ui:it" to 0,
-        "shared/core/ui:ja" to 0,
-        "shared/core/ui:ko" to 0,
-        "shared/core/ui:pt" to 0,
-        "shared/core/ui:zh" to 0,
-            // 98-baseline gap translated 2026-10-26 (259 settings keys x8 locales
-            // landed with it) — entries deleted per the lower-a-baseline rule.
-    )
+    private val baselineMissingKeys: Map<String, Int> = emptyMap()
 
     @Test
     fun `locale missing-key counts never rise above baseline`() {

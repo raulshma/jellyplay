@@ -87,6 +87,7 @@ internal fun desktopDownloadsSeamsModule(dataDir: Path): Module = module {
             policyStore = get(),
             detailFeed = get(),
             downloadsStore = get(),
+            playlistDownloads = get(),
         )
     }
     single<DownloadIntake> { get<DesktopDownloadIntake>() }

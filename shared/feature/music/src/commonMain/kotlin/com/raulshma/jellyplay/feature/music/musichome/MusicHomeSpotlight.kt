@@ -42,6 +42,7 @@ import com.composables.icons.tabler.outline.PlayerPlay
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
 import com.raulshma.jellyplay.feature.music.generated.resources.music_play
 import org.jetbrains.compose.resources.stringResource
@@ -141,6 +142,7 @@ internal fun MusicHomeSpotlight(
                         url = imageUrl,
                         contentDescription = null,
                         blurHash = item.blurHashes.primary,
+                        size = rememberDpDecodeSize(artworkSize),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )

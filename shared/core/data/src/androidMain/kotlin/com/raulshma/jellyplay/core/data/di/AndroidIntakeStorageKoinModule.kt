@@ -27,6 +27,7 @@ internal fun androidIntakeStorageModule(context: Context): Module = module {
             policyStore = get(),
             detailFeed = get(),
             downloadsStore = get(),
+            playlistDownloads = get(),
         )
     }
     single<DownloadIntake> { get<DownloadIntakeImpl>() }

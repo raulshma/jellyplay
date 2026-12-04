@@ -34,6 +34,7 @@ import com.raulshma.jellyplay.core.model.LiveTvChannel
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -209,6 +210,7 @@ private fun ChannelRow(
                 url = logoUrl,
                 contentDescription = stringResource(Res.string.live_logo_cd, channel.name),
                 blurHash = channel.primaryBlurHash,
+                size = rememberDpDecodeSize(48.dp),
                 modifier = Modifier
                     .size(48.dp)
                     .clip(MaterialTheme.shapes.small),

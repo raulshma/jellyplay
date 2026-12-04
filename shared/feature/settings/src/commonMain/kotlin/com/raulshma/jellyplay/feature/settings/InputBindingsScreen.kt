@@ -160,27 +160,39 @@ fun InputBindingsScreen(
     // half must title with its rebound action, not the side's factory
     // word (InputLabelSeam's verticalSwipeLabel contract), and the search
     // corpus is built from the same titles + subtitles the rows render.
-    val actionLabels = PlayerAction.entries.associateWith { it.localizedDisplayName() }
-    val corpusById = state.map.bindings.associate { binding ->
-        binding.id to (bindingTitle(binding) + " " + actionLabels.getValue(binding.action))
+    val resolvedActionLabels = PlayerAction.entries.map { it.localizedDisplayName() }
+    val actionLabels = remember(resolvedActionLabels) {
+        PlayerAction.entries.zip(resolvedActionLabels).toMap()
     }
-    val model = InputBindingsFilter.build(
-        bindings = state.map.bindings,
-        defaultsById = defaultsById,
-        query = query,
-        corpusById = corpusById,
-    )
+    val resolvedBindingTitles = state.map.bindings.map { bindingTitle(it) }
+    val corpusById = remember(state.map.bindings, resolvedBindingTitles, actionLabels) {
+        state.map.bindings.indices.associate { idx ->
+            val binding = state.map.bindings[idx]
+            binding.id to (resolvedBindingTitles[idx] + " " + actionLabels.getValue(binding.action))
+        }
+    }
+    val model = remember(state.map.bindings, defaultsById, query, corpusById) {
+        InputBindingsFilter.build(
+            bindings = state.map.bindings,
+            defaultsById = defaultsById,
+            query = query,
+            corpusById = corpusById,
+        )
+    }
 
-    val sections = listOf(
-        SectionSpec(InputBindingsSection.TOUCH, model.touch, Res.string.settings_input_bindings_section_touch),
-        SectionSpec(InputBindingsSection.MOUSE, model.mouse, Res.string.settings_input_bindings_section_mouse),
-        SectionSpec(InputBindingsSection.KEYBOARD, model.keyboard, Res.string.settings_input_bindings_section_keyboard),
-        SectionSpec(InputBindingsSection.TV, model.tv, Res.string.settings_input_bindings_section_tv),
-    )
+    val sections = remember(model) {
+        listOf(
+            SectionSpec(InputBindingsSection.TOUCH, model.touch, Res.string.settings_input_bindings_section_touch),
+            SectionSpec(InputBindingsSection.MOUSE, model.mouse, Res.string.settings_input_bindings_section_mouse),
+            SectionSpec(InputBindingsSection.KEYBOARD, model.keyboard, Res.string.settings_input_bindings_section_keyboard),
+            SectionSpec(InputBindingsSection.TV, model.tv, Res.string.settings_input_bindings_section_tv),
+        )
+    }
     val queryActive = query.isNotBlank()
     val items = remember(sections, queryActive, collapsedSections) {
         buildInputBindingsLayout(sections, queryActive, collapsedSections)
     }
+    val highlightGroups = remember(items) { items.map { setOf(it.key) } }
 
     // The capture-collision flash: the scaffold's highlight path scrolls to
     // the row, then the glow clears itself.
@@ -212,7 +224,7 @@ fun InputBindingsScreen(
             onReset = viewModel::resetToDefaults,
         ),
         highlightSettingId = highlightId,
-        highlightGroups = items.map { setOf(it.key) },
+        highlightGroups = highlightGroups,
     ) { activePicker ->
         items(items, key = { it.key }, contentType = { it.contentType }) { item ->
             // The 4dp inter-row gap SettingsGroup gives its rows — this

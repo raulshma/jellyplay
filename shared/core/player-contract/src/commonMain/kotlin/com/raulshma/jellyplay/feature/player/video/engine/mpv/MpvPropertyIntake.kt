@@ -69,7 +69,7 @@ sealed interface MpvPropertyIntakeResult {
     /** `sub-start` — the media-time seconds stamping the next `sub-text` cue (Android's event-cached pairing). */
     data class CachedSubStartSec(val seconds: Double) : MpvPropertyIntakeResult
 
-    /** `speed` — the desktop's cached rate (its getter reads the cache; Android's live-reads). */
+    /** `speed` — observer-cached playback rate read by both hosts' `playbackSpeed` getters. */
     data class CachedSpeed(val speed: Float) : MpvPropertyIntakeResult
 
     /** `audio-params/channel-count` MOVED — rebuild the audio-effects chain against the new output layout (desktop). */
@@ -118,10 +118,6 @@ sealed interface MpvPropertyIntakeResult {
  *    ticker publishes; the desktop does not observe that property at all.
  *    Each platform's formula is its own row below; unifying is NOT done
  *    here.
- *  - **`speed`.** The desktop caches the observed value (its `playbackSpeed`
- *    getter reads the cache); Android registers the same observation and
- *    DROPS it (its getter live-reads the property). Registering an observer
- *    and not consuming it is Android's shipped shape.
  *  - **`sub-visibility`.** Android observes it for a debug log (the toggle
  *    write lives on the engines); the desktop does not observe it at all.
  *  - **`audio-params/channel-count`.** Desktop-only: the balance `pan` af
@@ -230,14 +226,8 @@ object MpvPropertyIntake {
         } else {
             null
         }
-        "speed" -> when (host) {
-            // DECLARED DIVERGENCE: Android registers the observation and
-            // drops the event (its getter live-reads); only the desktop
-            // caches.
-            MpvIntakeHost.ANDROID -> null
-            MpvIntakeHost.DESKTOP -> (value as? MpvIntakeValue.Decimal)?.let {
-                MpvPropertyIntakeResult.CachedSpeed(it.value.toFloat())
-            }
+        "speed" -> (value as? MpvIntakeValue.Decimal)?.let {
+            MpvPropertyIntakeResult.CachedSpeed(it.value.toFloat())
         }
         "sub-visibility" -> if (host == MpvIntakeHost.ANDROID) {
             (value as? MpvIntakeValue.Flag)?.let { MpvPropertyIntakeResult.SubVisibilityObserved(it.value) }

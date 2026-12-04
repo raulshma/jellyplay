@@ -288,12 +288,18 @@ internal fun PreferenceScreenScaffold(
     )
 
     val showAdvanced = advancedToggle?.showAdvanced ?: false
-    val declaredSections = groups?.map { SettingsScreenSection(it.idSet, it.advancedOnly) }
-    val effectiveHighlightGroups = declaredSections?.map { it.idSet } ?: highlightGroups
-    val effectiveAdjust = if (declaredSections != null) {
-        deriveAdjustForAdvanced(declaredSections, showAdvanced)
-    } else {
-        adjustForAdvanced
+    val declaredSections = remember(groups) {
+        groups?.map { SettingsScreenSection(it.idSet, it.advancedOnly) }
+    }
+    val effectiveHighlightGroups = remember(declaredSections, highlightGroups) {
+        declaredSections?.map { it.idSet } ?: highlightGroups
+    }
+    val effectiveAdjust = remember(declaredSections, showAdvanced, adjustForAdvanced) {
+        if (declaredSections != null) {
+            deriveAdjustForAdvanced(declaredSections, showAdvanced)
+        } else {
+            adjustForAdvanced
+        }
     }
 
     val scrollState = rememberLazyListState()
@@ -353,15 +359,21 @@ internal fun PreferenceScreenScaffold(
                     // The declaration path: one slot per group, in declaration
                     // order — the whole-group advanced gate the shell owns (no
                     // hand-written `if (showAdvanced)` twin to drift).
-                    groups.forEach { group ->
+                    groups.forEachIndexed { index, group ->
                         if (!group.advancedOnly || showAdvanced) {
-                            item { group.content(activePicker) }
+                            item(
+                                key = group.idSet.firstOrNull() ?: "prefGroup_$index",
+                                contentType = "prefGroup",
+                            ) { group.content(activePicker) }
                         }
                     }
                     if (hiddenHint != null && !showAdvanced) {
-                        item {
+                        item(key = "hiddenSettingsHint", contentType = "hiddenHint") {
+                            val hiddenCount = remember(groups, hiddenHint.rowFlags) {
+                                hiddenRowsFor(groups, hiddenHint.rowFlags)
+                            }
                             HiddenSettingsHint(
-                                hiddenCount = hiddenRowsFor(groups, hiddenHint.rowFlags),
+                                hiddenCount = hiddenCount,
                                 onShowAdvanced = hiddenHint.onShowAdvanced,
                             )
                         }

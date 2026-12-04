@@ -41,6 +41,7 @@ import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.rememberInt
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
+import com.raulshma.jellyplay.core.ui.util.safeItem
 import com.raulshma.jellyplay.core.ui.util.safeItemKey
 import kotlinx.coroutines.flow.Flow
 
@@ -94,10 +95,10 @@ internal fun LibraryListContent(
         refreshGeneration = refreshGeneration,
         contentType = { "mediaItem" },
         onFocusedIndexChange = { index ->
-            pagedItems[index]?.let(onFocusedItemChange)
+            pagedItems.safeItem(index)?.let(onFocusedItemChange)
         },
     ) { index, itemModifier ->
-        val item = pagedItems[index]
+        val item = pagedItems.safeItem(index)
         if (item != null) {
             val memoizedClick = remember(item.id, item.mediaType, item.parentId, item.name) {
                 { onItemClick(item.id, item.mediaType, item.parentId, item.name) }
@@ -162,9 +163,9 @@ internal fun LibraryThumbContent(
         modifier = modifier.fillMaxSize(),
         refreshGeneration = refreshGeneration,
         contentType = { "mediaItem" },
-        onFocusedIndexChange = { index -> pagedItems[index]?.let(onFocusedItemChange) },
+        onFocusedIndexChange = { index -> pagedItems.safeItem(index)?.let(onFocusedItemChange) },
     ) { index, itemModifier ->
-        val item = pagedItems[index]
+        val item = pagedItems.safeItem(index)
         if (item != null) {
             val memoizedClick = remember(item.id, item.mediaType, item.parentId, item.name) {
                 { onItemClick(item.id, item.mediaType, item.parentId, item.name) }
@@ -226,9 +227,9 @@ internal fun LibraryGridContent(
         modifier = modifier.fillMaxSize(),
         refreshGeneration = refreshGeneration,
         contentType = { "mediaItem" },
-        onFocusedIndexChange = { index -> pagedItems[index]?.let(onFocusedItemChange) },
+        onFocusedIndexChange = { index -> pagedItems.safeItem(index)?.let(onFocusedItemChange) },
     ) { index, itemModifier ->
-        val item = pagedItems[index]
+        val item = pagedItems.safeItem(index)
         if (item != null) {
             val memoizedClick = remember(item.id, item.mediaType, item.parentId, item.name) {
                 { onItemClick(item.id, item.mediaType, item.parentId, item.name) }
@@ -338,7 +339,7 @@ internal fun LibraryMasonryContent(
             key = pagedItems.safeItemKey { it.id },
             contentType = { "mediaItem" },
         ) { index ->
-            val item = pagedItems[index]
+            val item = pagedItems.safeItem(index)
             if (item != null) {
                 val memoizedClick = remember(item.id, item.mediaType, item.parentId, item.name) {
                     { onItemClick(item.id, item.mediaType, item.parentId, item.name) }

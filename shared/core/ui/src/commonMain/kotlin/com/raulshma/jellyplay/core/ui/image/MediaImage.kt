@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -21,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -36,12 +40,14 @@ import coil3.size.pxOrElse
 import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_TIER_PX
 import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_THRESHOLD_PX
 import com.raulshma.jellyplay.core.model.ResolvedPerformanceConfig
-import kotlinx.coroutines.awaitCancellation
+import com.raulshma.jellyplay.core.ui.adaptive.AdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
 import kotlinx.coroutines.delay
 import coil3.size.Size as CoilSize
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * [MediaImage]'s default decode size (384²), hoisted as a single val: a
@@ -142,6 +148,63 @@ fun rowCardDecodeSize(width: Int, aspectRatio: Float): CoilSize =
     CoilSize(width, (width / aspectRatio).toInt().coerceIn(240, 810))
 
 /**
+ * Wide-card width multiplier and minimum width shared between Home's wide rows
+ * and [wideCardDecodeSize] so list decode bounds and detail backdrop handoff
+ * keys derive from one source of truth.
+ */
+const val WIDE_CARD_WIDTH_SCALE = 1.6f
+val WIDE_CARD_MIN_WIDTH: Dp = 260.dp
+
+/**
+ * Wide (16:9) home-row card decode bounds — shared by `WideMediaCard` and
+ * `DetailBackdrop`'s `placeholderMemoryCacheKey` handoff so Coil's `coil#size`
+ * extra matches identically across the list→detail transition (independent of
+ * `homeCardScale`, matching `PosterCard`'s fixed-tier handoff posture).
+ */
+fun wideCardDecodeSize(adaptiveInfo: AdaptiveInfo, isTv: Boolean): CoilSize {
+    val baseWidthDp = (adaptiveInfo.rowCardWidth(isTv).value * WIDE_CARD_WIDTH_SCALE)
+        .coerceAtLeast(WIDE_CARD_MIN_WIDTH.value)
+    return rowCardDecodeSize(
+        width = (baseWidthDp * 2f).roundToInt(),
+        aspectRatio = 16f / 9f,
+    )
+}
+
+/**
+ * Pure density-to-pixel sizing for small fixed-dp thumbnails (track rows,
+ * channel icons, download rows, adaptive square tiles). Kept pure so it is
+ * directly JVM/common-testable; composables call [rememberDpDecodeSize].
+ */
+fun dpDecodeSize(
+    density: Density,
+    width: Dp,
+    height: Dp = width,
+    maxPx: Int = Int.MAX_VALUE,
+): CoilSize = with(density) {
+    CoilSize(
+        width.roundToPx().coerceIn(1, maxPx),
+        height.roundToPx().coerceIn(1, maxPx),
+    )
+}
+
+/**
+ * Density-derived [CoilSize] for a fixed-dp [MediaImage] box so small
+ * thumbnails decode to their rendered pixel box instead of [DefaultDecodeSize]'s
+ * 384² (~5–16× oversampling in Coil's RAM cache for 48–64 dp views).
+ */
+@Composable
+fun rememberDpDecodeSize(
+    width: Dp,
+    height: Dp = width,
+    maxPx: Int = Int.MAX_VALUE,
+): CoilSize {
+    val density = LocalDensity.current
+    return remember(density, width, height, maxPx) {
+        dpDecodeSize(density = density, width = width, height = height, maxPx = maxPx)
+    }
+}
+
+/**
  * The `coil#size` extra key Coil's MemoryCacheService appends to a request's
  * auto-derived memory-cache key (transformation-free requests carry the
  * resolved size string under this extra; [MediaImage] requests never set
@@ -149,6 +212,26 @@ fun rowCardDecodeSize(width: Int, aspectRatio: Float): CoilSize =
  * handoff helper below reproduces the derivation without drift.
  */
 private const val COIL_SIZE_EXTRA_KEY = "coil#size"
+
+/** Pure key derivation behind [rememberMediaImageMemoryCacheKey]; testable without a composition. */
+internal fun mediaImageMemoryCacheKey(
+    url: String?,
+    size: CoilSize,
+    perfConfig: ResolvedPerformanceConfig,
+    qualityCap: Int?,
+): MemoryCache.Key? {
+    val effectiveUrl = if (url.isNullOrEmpty()) null else mediaImageUrl(url, qualityCap)
+    return if (effectiveUrl.isNullOrEmpty()) {
+        null
+    } else {
+        MemoryCache.Key(
+            key = effectiveUrl,
+            extras = mapOf(
+                COIL_SIZE_EXTRA_KEY to mediaImageDecodeSize(size, perfConfig).toString(),
+            ),
+        )
+    }
+}
 
 /**
  * The exact memory-cache key a [MediaImage] request for [url] at [size]
@@ -174,18 +257,13 @@ fun rememberMediaImageMemoryCacheKey(url: String?, size: CoilSize): MemoryCache.
     // [mediaImageDecodeSize]).
     val perfConfig = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current
     val qualityCap = com.raulshma.jellyplay.core.ui.components.LocalImageQualityCap.current
-    val effectiveUrl = if (url.isNullOrEmpty()) null else mediaImageUrl(url, qualityCap)
-    return remember(effectiveUrl, size, perfConfig) {
-        if (effectiveUrl.isNullOrEmpty()) {
-            null
-        } else {
-            MemoryCache.Key(
-                key = effectiveUrl,
-                extras = mapOf(
-                    COIL_SIZE_EXTRA_KEY to mediaImageDecodeSize(size, perfConfig).toString(),
-                ),
-            )
-        }
+    return remember(url, size, perfConfig, qualityCap) {
+        mediaImageMemoryCacheKey(
+            url = url,
+            size = size,
+            perfConfig = perfConfig,
+            qualityCap = qualityCap,
+        )
     }
 }
 
@@ -267,6 +345,14 @@ fun MediaImage(
     // stays a pure memory/quality optimization and ignores the motion fold.
     val effectiveCrossfade = if (perfConfig.imageCrossfade && !perfConfig.reducedMotion) crossfade else false
     val effectiveUrl = remember(url, qualityCap) { mediaImageUrl(url, qualityCap) }
+    // Nothing to request at all: an empty primary URL with no fallback is a
+    // slot whose artwork is known to be absent (an untagged person's portrait,
+    // an item without that image type). Requesting it is a failure the chain
+    // would spend its whole retry budget on before parking on the placeholder
+    // anyway — the placeholder is the right answer from the first frame.
+    // Decided on the raw [url]: a quality cap alone turns "" into
+    // "?quality=N", which is just as unfetchable.
+    val hasUrl = remember(url, fallbackUrls) { url.isNotEmpty() || fallbackUrls.any { it.isNotEmpty() } }
     val context = LocalPlatformContext.current
     val imageRequest = remember(effectiveUrl, effectiveSize, effectiveCrossfade, placeholderMemoryCacheKey) {
         val builder = ImageRequest.Builder(context)
@@ -298,6 +384,12 @@ fun MediaImage(
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
+            }
+        } else if (!hasUrl) {
+            // With a blurHash the blur keeps showing, exactly as a parked
+            // chain would leave it.
+            if (effectiveBlurHash.isNullOrEmpty()) {
+                ImagePlaceholder(placeholderIcon)
             }
         } else {
             // The fallback chain lives in a dedicated child composable so a state
@@ -374,6 +466,19 @@ private class FallbackImageState {
 
     /** Remaining auto-retry attempts; counts down the [AUTO_RETRY_BACKOFF_MS] ladder. */
     var retriesLeft by mutableIntStateOf(AUTO_RETRY_BACKOFF_MS.size)
+
+    /**
+     * Re-enters the request after a terminal error. The keyed [AsyncImage]
+     * composes only OUTSIDE the error state, so a retry that bumps the epoch
+     * while leaving `isError` raised has no listener — the request never
+     * re-issues, and the chain waits out a budget it is not spending. Both
+     * retry sites (the backoff ladder, the foreground-return observer) come
+     * through here for exactly that reason.
+     */
+    fun rearm() {
+        retryEpoch++
+        isError = false
+    }
 }
 
 @Composable
@@ -389,8 +494,23 @@ private fun FallbackAsyncImage(
     placeholderIcon: ImageVector = Tabler.Outline.Photo,
 ) {
     val context = LocalPlatformContext.current
-    val fallbackKey = remember(fallbackUrls) { fallbackUrls.joinToString("|") }
-    val allUrls = remember(primaryRequest.data, fallbackKey) { listOf(primaryRequest.data.toString()) + fallbackUrls }
+    val fallbackKey = remember(fallbackUrls) {
+        when (fallbackUrls.size) {
+            0 -> ""
+            1 -> fallbackUrls[0]
+            else -> fallbackUrls.joinToString("|")
+        }
+    }
+    val allUrls = remember(primaryRequest.data, fallbackKey) {
+        if (fallbackUrls.isEmpty()) {
+            listOf(primaryRequest.data.toString())
+        } else {
+            ArrayList<String>(fallbackUrls.size + 1).apply {
+                add(primaryRequest.data.toString())
+                addAll(fallbackUrls)
+            }
+        }
+    }
     // The reload epoch keys the holder: bumping it discards the chain state
     // (error flag cleared, index back to the primary URL, retry budget
     // restored) and re-enters AsyncImage, which issues a fresh request. A
@@ -412,47 +532,32 @@ private fun FallbackAsyncImage(
         }
     } }
 
-    // Terminal-error auto-retry: a chain that exhausted every URL waits out
-    // the next backoff step, then bumps [FallbackImageState.retryEpoch] to
-    // remount AsyncImage and re-issue the request. The effect re-launches on
-    // every error transition (each retry resets isError to false, and the
-    // next failure flips it true again), a pending delay cancels with the
-    // composition, and a spent budget parks the chain dead — the blurHash or
-    // icon placeholder beneath — until a manual escape hatch. Transient
-    // failures (server restart, network blip) therefore self-heal instead of
-    // stranding the image on its blurHash until the host screen's next
-    // pull-to-refresh.
-    LaunchedEffect(imageState.isError) {
-        if (!imageState.isError) return@LaunchedEffect
-        val backoff = autoRetryBackoffMs(imageState.retriesLeft) ?: return@LaunchedEffect
-        delay(backoff)
-        imageState.retriesLeft--
-        imageState.retryEpoch++
+    // Terminal-error auto-retry: gated on imageState.isError so healthy images
+    // (99%+ of cards) launch zero retry coroutines.
+    if (imageState.isError) {
+        LaunchedEffect(imageState) {
+            val backoff = autoRetryBackoffMs(imageState.retriesLeft) ?: return@LaunchedEffect
+            delay(backoff)
+            imageState.retriesLeft--
+            imageState.rearm()
+        }
     }
 
-    // Foreground-return refresh: a long offline ride (subway, wifi blip)
-    // burns the ladder while the screen sits error-parked, so returning to
-    // the app is the natural "try again" moment — every ON_RESUME restores
-    // the full budget and, when the chain is parked, remounts AsyncImage
-    // immediately. Bounded per resume (the ladder still exhausts before the
-    // next park), and a no-op when the budget is untouched so a plain mount
-    // or a foreground flip never re-requests a healthy image. The same
-    // observer idiom as the hero's clip gate (HomeHeroController); all state
-    // goes through the stable holder, so the long-lived closure can't go
-    // stale.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
-            if (imageState.retriesLeft == AUTO_RETRY_BACKOFF_MS.size) return@LifecycleEventObserver
-            imageState.retriesLeft = AUTO_RETRY_BACKOFF_MS.size
-            if (imageState.isError) imageState.retryEpoch++
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        try {
-            awaitCancellation()
-        } finally {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+    // Foreground-return refresh: gated on an error or spent retry budget so
+    // healthy images attach zero LifecycleEventObservers and park zero coroutines.
+    if (imageState.isError || imageState.retriesLeft < AUTO_RETRY_BACKOFF_MS.size) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner, imageState) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
+                if (imageState.retriesLeft == AUTO_RETRY_BACKOFF_MS.size) return@LifecycleEventObserver
+                imageState.retriesLeft = AUTO_RETRY_BACKOFF_MS.size
+                if (imageState.isError) imageState.rearm()
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
         }
     }
 
@@ -488,18 +593,24 @@ private fun FallbackAsyncImage(
         // retries remain, render nothing so the blurHash beneath (or the
         // surrounding surface when there is none — the same look as a load
         // in flight) keeps showing through the pending retry.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = placeholderIcon,
-                contentDescription = stringResource(Res.string.core_ui_image_placeholder),
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ImagePlaceholder(placeholderIcon)
+    }
+}
+
+/** What a chain shows with nothing to render: the icon over the plain surface. */
+@Composable
+private fun ImagePlaceholder(placeholderIcon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = placeholderIcon,
+            contentDescription = stringResource(Res.string.core_ui_image_placeholder),
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

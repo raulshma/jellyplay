@@ -53,6 +53,7 @@
     <string name="core_media_folder">Folder</string>
 
     <string name="core_media_collection">Collection</string>
+    <string name="core_media_playlist">Playlist</string>
     <string name="core_media_photo">Photo</string>
     <string name="core_media_photo_album">Photo Album</string>
     <string name="core_media_live_tv">Live TV</string>
@@ -72,6 +73,7 @@
     <string name="core_media_folder_plural">Folders</string>
 
     <string name="core_media_collection_plural">Collections</string>
+    <string name="core_media_playlist_plural">Playlists</string>
     <string name="core_media_photo_plural">Photos</string>
     <string name="core_media_photo_album_plural">Photo Albums</string>
     <string name="core_media_live_tv_plural">Live TV</string>
@@ -445,4 +447,8 @@
     <string name="core_input_dpad_play_pause">Play/Pause</string>
     <string name="core_input_dpad_fast_forward">Fast-forward</string>
     <string name="core_input_dpad_rewind">Rewind</string>
+
+    <!-- VersionOptionCard: non-normal MediaSourceType badges. -->
+    <string name="core_version_grouping_badge">Grouping</string>
+    <string name="core_version_placeholder_badge">Placeholder</string>
 </resources>

@@ -160,6 +160,34 @@
     <!-- %1$s = playlist name -->
     <string name="detail_msg_playlist_created">Created "%1$s" and added item</string>
     <string name="detail_msg_couldnt_add_to_playlist">Couldn't add to playlist</string>
+    <string name="detail_playlist_empty">This playlist is empty</string>
+    <string name="detail_playlist_empty_hint">Add movies, episodes, or tracks from their detail pages.</string>
+    <string name="detail_playlist_offline">Connect to server to view playlist items</string>
+    <string name="detail_playlist_load_failed">Failed to load playlist items</string>
+    <string name="detail_playlist_load_more">Load more (%1$d remaining)</string>
+    <string name="detail_playlist_move_up">Move up</string>
+    <string name="detail_playlist_move_down">Move down</string>
+    <string name="detail_playlist_remove">Remove from playlist</string>
+    <string name="detail_playlist_removed">Removed "%1$s" from playlist</string>
+    <string name="detail_playlist_undo">Undo</string>
+    <string name="detail_playlist_remove_failed">Failed to remove from playlist</string>
+    <string name="detail_playlist_restore_failed">Failed to restore to playlist</string>
+    <string name="detail_playlist_reorder_failed">Failed to reorder playlist</string>
+    <string name="detail_playlist_rename">Rename playlist</string>
+    <string name="detail_playlist_rename_failed">Failed to rename playlist</string>
+    <string name="detail_playlist_delete">Delete playlist</string>
+    <string name="detail_playlist_delete_confirm">Delete "%1$s"? This only deletes the playlist, not the media files.</string>
+    <string name="detail_playlist_delete_failed">Failed to delete playlist</string>
+    <string name="detail_playlist_save">Save</string>
+    <string name="detail_playlist_more_options">More options</string>
+    <!-- Playlist download (the batch verb's one snackbar; a zero segment is dropped). -->
+    <string name="detail_playlist_download_queued">Downloading %1$d</string>
+    <string name="detail_playlist_download_already">%1$d already downloaded</string>
+    <string name="detail_playlist_download_unavailable">%1$d unavailable</string>
+    <!-- Offline playlist copy: an entry whose item is not on the device. -->
+    <string name="detail_playlist_entry_not_downloaded">Not downloaded</string>
+    <!-- %1$s = playlist name -->
+    <string name="detail_playlist_delete_downloads_message">Remove the downloads of every item in "%1$s" from your device? The playlist itself stays on the server.</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>

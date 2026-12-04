@@ -162,6 +162,7 @@ class LibraryViewModelTest {
         artworkUrls = ArtworkUrls.EMPTY,
         photoFolderPrefetcher = photoFolderPrefetcher,
         libraryStore = libraryStore,
+        computeDispatcher = mainDispatcherRule.testDispatcher,
     )
 
     /** Browser-state snapshot, the single source of truth post-refactor. */
@@ -629,6 +630,94 @@ class LibraryViewModelTest {
         verify(exactly = 0) { libraryFeed.getMediaItemsPaged(any(), any(), any(), any()) }
         // …and the auto filter never mutated the user's filters.
         assertNull(vm.state().filters.isDownloaded)
+    }
+
+    /** Same construction LazyPagingItems performs in LibraryScreen: a fresh
+     *  presenter with no cached paging data, collected for the rest of the
+     *  test in backgroundScope. */
+    private fun TestScope.present(vm: LibraryViewModel): PagingDataPresenter<MediaItem> {
+        val presenter = object : PagingDataPresenter<MediaItem>(
+            mainContext = UnconfinedTestDispatcher(testScheduler),
+        ) {
+            override suspend fun presentPagingDataEvent(event: PagingDataEvent<MediaItem>) {}
+        }
+        backgroundScope.launch { vm.pagedItems.collect { presenter.collectFrom(it) } }
+        return presenter
+    }
+
+    private val downloadedMovie =
+        OfflineMediaItem(id = "dl-1", name = "Downloaded Movie", mediaType = MediaType.MOVIE)
+    private val downloadedPlaylist =
+        OfflineMediaItem(id = "pl-1", name = "Road Trip", mediaType = MediaType.PLAYLIST)
+
+    @Test
+    fun `offline playlists view lists the playlist copies by type`() = runTest {
+        // Offline BEFORE the tab opens: the VM's first (and only) paging
+        // generation is the static offline PagingData.from(...) path.
+        offlineModeFlow.value = OfflineMode.OFFLINE_MANUAL
+        every {
+            offlineRepository.getOfflineLibrary()
+        } returns flowOf(listOf(downloadedMovie, downloadedPlaylist))
+        val vm = createViewModel()
+        vm.onEvent(
+            LibraryUiEvent.SelectFolder(
+                LibraryFolder(id = "lib-playlists", name = "Playlists", collectionType = "playlists")
+            )
+        )
+
+        val presenter = present(vm)
+        advanceUntilIdle()
+
+        // A playlist copy's parent is never the virtual playlists view, so the
+        // folder-membership query comes back empty ("No downloads yet") while
+        // the copy lists under "All" — the view reads the whole offline
+        // library instead and narrows it to the copies.
+        verify(exactly = 0) { offlineRepository.getOfflineLibraryInFolder(any()) }
+        verify(exactly = 0) { libraryFeed.getMediaItemsPaged(any(), any(), any(), any()) }
+        assertEquals(listOf("pl-1"), presenter.snapshot().items.map { it.id })
+    }
+
+    @Test
+    fun `downloaded filter in the playlists view lists the playlist copies by type`() = runTest {
+        every {
+            offlineRepository.getOfflineLibrary()
+        } returns flowOf(listOf(downloadedMovie, downloadedPlaylist))
+        val vm = createViewModel()
+        vm.onEvent(
+            LibraryUiEvent.SelectFolder(
+                LibraryFolder(id = "lib-playlists", name = "Playlists", collectionType = "playlists")
+            )
+        )
+        // Online, through the chip the user can toggle themselves.
+        vm.onEvent(LibraryUiEvent.UpdateFilters(LibraryFilters(isDownloaded = true)))
+
+        val presenter = present(vm)
+        advanceUntilIdle()
+
+        verify(exactly = 0) { offlineRepository.getOfflineLibraryInFolder(any()) }
+        assertEquals(listOf("pl-1"), presenter.snapshot().items.map { it.id })
+    }
+
+    @Test
+    fun `offline library tabs keep reading the downloads saved under that folder`() = runTest {
+        offlineModeFlow.value = OfflineMode.OFFLINE_MANUAL
+        every {
+            offlineRepository.getOfflineLibraryInFolder("lib-movies")
+        } returns flowOf(listOf(downloadedMovie))
+        val vm = createViewModel()
+        vm.onEvent(
+            LibraryUiEvent.SelectFolder(
+                LibraryFolder(id = "lib-movies", name = "Movies", collectionType = "movies")
+            )
+        )
+
+        val presenter = present(vm)
+        advanceUntilIdle()
+
+        // Only the playlists view takes the whole-library detour; every other
+        // tab stays scoped to its folder's rows.
+        verify(exactly = 0) { offlineRepository.getOfflineLibrary() }
+        assertEquals(listOf("dl-1"), presenter.snapshot().items.map { it.id })
     }
 
     @Test

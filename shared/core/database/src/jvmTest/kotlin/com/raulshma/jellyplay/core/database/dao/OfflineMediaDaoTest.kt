@@ -4,7 +4,9 @@ import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
+import com.raulshma.jellyplay.core.database.entity.DownloadEntity
 import com.raulshma.jellyplay.core.database.entity.OfflineMediaEntity
+import com.raulshma.jellyplay.core.database.entity.OfflinePlaylistEntryEntity
 import com.raulshma.jellyplay.core.database.entity.PlaybackStateEntity
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -23,7 +25,9 @@ class OfflineMediaDaoTest {
 
     private lateinit var database: JellyPlayDatabase
     private lateinit var offlineMediaDao: OfflineMediaDao
+    private lateinit var offlinePlaylistEntryDao: OfflinePlaylistEntryDao
     private lateinit var playbackStateDao: PlaybackStateDao
+    private lateinit var downloadDao: DownloadDao
 
     @BeforeTest
     fun setup() {
@@ -31,7 +35,9 @@ class OfflineMediaDaoTest {
             .setDriver(BundledSQLiteDriver())
             .build()
         offlineMediaDao = database.offlineMediaDao()
+        offlinePlaylistEntryDao = database.offlinePlaylistEntryDao()
         playbackStateDao = database.playbackStateDao()
+        downloadDao = database.downloadDao()
     }
 
     @AfterTest
@@ -86,6 +92,68 @@ class OfflineMediaDaoTest {
         offlineMediaDao.deleteById("media-1")
 
         assertNull(offlineMediaDao.getById("media-1"))
+    }
+
+    @Test
+    fun `deleteByIds removes exactly the requested rows and tolerates unknown ids`() = runTest {
+        offlineMediaDao.upsertAll(listOf(createMedia(id = "m1"), createMedia(id = "m2"), createMedia(id = "m3")))
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m1"))
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m2"))
+
+        offlineMediaDao.deleteByIds(listOf("m1", "m2", "missing"))
+        playbackStateDao.deleteByIds(listOf("m1", "m2", "missing"))
+
+        assertNull(offlineMediaDao.getById("m1"))
+        assertNull(offlineMediaDao.getById("m2"))
+        assertNotNull(offlineMediaDao.getById("m3"))
+        assertNull(playbackStateDao.getById("m1"))
+        assertNull(playbackStateDao.getById("m2"))
+    }
+
+    @Test
+    fun `list projections keep every browsable column and skip the detail-only blobs`() = runTest {
+        // The list paths read an explicit column list; the row must carry the
+        // same values the full join would, while the four blob columns are
+        // simply not part of the projection.
+        offlineMediaDao.upsert(
+            OfflineMediaEntity(
+                id = "m1", name = "Matrix", mediaType = "MOVIE", year = 1999,
+                overview = "ov", communityRating = 8.5f, officialRating = "R", runTimeTicks = 42L,
+                posterPath = "/p", backdropPath = "/b", blurHashPrimary = "bh1", blurHashBackdrop = "bh2",
+                genres = "Action,SciFi", studios = "A24", tagline = "tg", originalTitle = "OT", criticRating = 7.0f,
+                childCount = 3,
+                peopleJson = """[{"id":"p1","name":"A"}]""",
+                providerIdsJson = """{"tmdb":"1"}""",
+                externalUrlsJson = """[]""",
+                chaptersJson = """[]""",
+            ),
+        )
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m1", playedPercentage = 55.0, playbackPositionTicks = 10L))
+
+        val row = offlineMediaDao.getTopLevelItems().first().single()
+
+        assertEquals("m1", row.id)
+        assertEquals("Matrix", row.name)
+        assertEquals("MOVIE", row.mediaType)
+        assertEquals("ov", row.overview)
+        assertEquals(1999, row.year)
+        assertEquals(8.5f, row.communityRating)
+        assertEquals("R", row.officialRating)
+        assertEquals(42L, row.runTimeTicks)
+        assertEquals("/p", row.posterPath)
+        assertEquals("/b", row.backdropPath)
+        assertEquals("bh1", row.blurHashPrimary)
+        assertEquals("bh2", row.blurHashBackdrop)
+        assertEquals("Action,SciFi", row.genres)
+        assertEquals("A24", row.studios)
+        assertEquals("tg", row.tagline)
+        assertEquals("OT", row.originalTitle)
+        assertEquals(7.0f, row.criticRating)
+        assertEquals(3, row.childCount)
+        assertEquals(55.0, row.playedPercentage)
+        assertEquals(10L, row.playbackPositionTicks)
+        // The detail read still carries the blobs.
+        assertEquals("""[{"id":"p1","name":"A"}]""", offlineMediaDao.getByIdWithPlayback("m1")!!.media.peopleJson)
     }
 
     @Test
@@ -358,7 +426,7 @@ class OfflineMediaDaoTest {
 
         val items = offlineMediaDao.getTopLevelItemsInLibrary("lib-1").first()
 
-        assertEquals(setOf("m1", "m2"), items.map { it.media.id }.toSet())
+        assertEquals(setOf("m1", "m2"), items.map { it.id }.toSet())
     }
 
     @Test
@@ -377,7 +445,7 @@ class OfflineMediaDaoTest {
 
         val seasons = offlineMediaDao.getSeasonsForSeries("series-1").first()
 
-        assertEquals(listOf("s1", "s2", "s3"), seasons.map { it.media.id })
+        assertEquals(listOf("s1", "s2", "s3"), seasons.map { it.id })
     }
 
     @Test
@@ -393,7 +461,7 @@ class OfflineMediaDaoTest {
 
         val episodes = offlineMediaDao.getEpisodesForSeason("season-1").first()
 
-        assertEquals(listOf("e2", "e3", "e4"), episodes.map { it.media.id })
+        assertEquals(listOf("e2", "e3", "e4"), episodes.map { it.id })
     }
 
     @Test
@@ -416,7 +484,7 @@ class OfflineMediaDaoTest {
 
         val episodes = offlineMediaDao.getEpisodesForSeries("series-1")
 
-        assertEquals(listOf("s1e1", "s1e2", "s2e1"), episodes.map { it.media.id })
+        assertEquals(listOf("s1e1", "s1e2", "s2e1"), episodes.map { it.id })
     }
 
     @Test
@@ -431,7 +499,7 @@ class OfflineMediaDaoTest {
 
         val episodes = offlineMediaDao.getDownloadedEpisodes().first()
 
-        assertEquals(setOf("e1", "e2"), episodes.map { it.media.id }.toSet())
+        assertEquals(setOf("e1", "e2"), episodes.map { it.id }.toSet())
     }
 
     @Test
@@ -446,7 +514,7 @@ class OfflineMediaDaoTest {
 
         val children = offlineMediaDao.getChildrenByParent("p-1").first()
 
-        assertEquals(listOf("c1", "c2", "c3"), children.map { it.media.id })
+        assertEquals(listOf("c1", "c2", "c3"), children.map { it.id })
     }
 
     // ── metadata lookups ─────────────────────────────────────────────
@@ -566,6 +634,75 @@ class OfflineMediaDaoTest {
         assertNotNull(offlineMediaDao.getById("ep-1"))
     }
 
+    // ── offline playlist copies ──────────────────────────────────────
+
+    private fun playlistEntry(playlistId: String, position: Int, itemId: String) =
+        OfflinePlaylistEntryEntity(playlistId = playlistId, position = position, itemId = itemId, entryJson = "{}")
+
+    private fun createDownload(id: String, mediaItemId: String, status: String = "COMPLETED") = DownloadEntity(
+        id = id,
+        mediaItemId = mediaItemId,
+        name = id,
+        mediaType = "MOVIE",
+        downloadPath = "/downloads/$id.mkv",
+        downloadUrl = "https://test.example.com/Videos/$mediaItemId/stream",
+        totalSizeBytes = 1000L,
+        downloadedBytes = 1000L,
+        status = status,
+    )
+
+    @Test
+    fun `cleanupOrphans drops a playlist copy once no saved entry has a download row, and its list with it`() = runTest {
+        // playlist-1: one entry is still downloaded → the copy and its WHOLE saved list stay.
+        offlineMediaDao.upsert(createMedia(id = "playlist-1", mediaType = "PLAYLIST"))
+        offlinePlaylistEntryDao.replaceAll(
+            "playlist-1",
+            listOf(playlistEntry("playlist-1", 0, "gone"), playlistEntry("playlist-1", 1, "kept")),
+        )
+        downloadDao.insertDownload(createDownload("dl-kept", "kept"))
+        // playlist-2: its last entry's download was deleted → copy and list go together.
+        offlineMediaDao.upsert(createMedia(id = "playlist-2", mediaType = "PLAYLIST"))
+        offlinePlaylistEntryDao.replaceAll("playlist-2", listOf(playlistEntry("playlist-2", 0, "gone")))
+        // playlist-3: a copy that never got a saved list (nothing was downloadable).
+        offlineMediaDao.upsert(createMedia(id = "playlist-3", mediaType = "PLAYLIST"))
+        // A plain item is not the prune's business — only containers ride orphan hygiene.
+        offlineMediaDao.upsert(createMedia(id = "movie-1", mediaType = "MOVIE"))
+
+        offlineMediaDao.cleanupOrphans()
+
+        assertNotNull(offlineMediaDao.getById("playlist-1"))
+        // An entry whose own download is gone is NOT pruned while a sibling
+        // keeps the copy alive: the saved list is the playlist's content, not
+        // a download index (only a fresh Download rewrites it).
+        assertEquals(listOf("gone", "kept"), offlinePlaylistEntryDao.getItemIds("playlist-1"))
+        assertNull(offlineMediaDao.getById("playlist-2"))
+        assertTrue(offlinePlaylistEntryDao.getItemIds("playlist-2").isEmpty())
+        assertNull(offlineMediaDao.getById("playlist-3"))
+        assertNotNull(offlineMediaDao.getById("movie-1"))
+    }
+
+    @Test
+    fun `cleanupOrphans keeps a playlist copy on a download row in any status`() = runTest {
+        // A FAILED row still counts: the user can retry it, so the copy must stay reachable.
+        offlineMediaDao.upsert(createMedia(id = "playlist-1", mediaType = "PLAYLIST"))
+        offlinePlaylistEntryDao.replaceAll("playlist-1", listOf(playlistEntry("playlist-1", 0, "failed")))
+        downloadDao.insertDownload(createDownload("dl-failed", "failed", status = "FAILED"))
+
+        offlineMediaDao.cleanupOrphans()
+
+        assertNotNull(offlineMediaDao.getById("playlist-1"))
+        assertEquals(listOf("failed"), offlinePlaylistEntryDao.getItemIds("playlist-1"))
+    }
+
+    @Test
+    fun `playlist copies list with the top-level shelf types`() = runTest {
+        offlineMediaDao.upsert(createMedia(id = "playlist-1", mediaType = "PLAYLIST"))
+
+        assertEquals(listOf("playlist-1"), offlineMediaDao.getTopLevelItems().first().map { it.id })
+        assertEquals(1, offlineMediaDao.getOfflineItemCount().first())
+        assertEquals(listOf("playlist-1"), offlineMediaDao.getDownloadedItemIds())
+    }
+
     // ── search ───────────────────────────────────────────────────────
 
     @Test
@@ -587,7 +724,7 @@ class OfflineMediaDaoTest {
         val results = offlineMediaDao.search("%inte%", "inte%", 10)
 
         // Prefix hit first, then the contains-hits alphabetically (NOCASE).
-        assertEquals(listOf("a", "b", "c"), results.map { it.media.id })
+        assertEquals(listOf("a", "b", "c"), results.map { it.id })
     }
 
     @Test
@@ -602,7 +739,7 @@ class OfflineMediaDaoTest {
         // The escaped pattern matches only a LITERAL '%' in the name.
         val results = offlineMediaDao.search("%\\%%", "\\%%", 10)
 
-        assertEquals(listOf("pct"), results.map { it.media.id })
+        assertEquals(listOf("pct"), results.map { it.id })
     }
 
     @Test
@@ -722,7 +859,7 @@ class OfflineMediaDaoTest {
 
         val related = offlineMediaDao.getRelatedByGenre("cur", "Action", 10)
 
-        assertEquals(listOf("yes"), related.map { it.media.id })
+        assertEquals(listOf("yes"), related.map { it.id })
     }
 
     @Test
@@ -739,7 +876,7 @@ class OfflineMediaDaoTest {
 
         val related = offlineMediaDao.getRelatedByStudio("cur", "A24", 10)
 
-        assertEquals(listOf("yes"), related.map { it.media.id })
+        assertEquals(listOf("yes"), related.map { it.id })
     }
 
     @Test
@@ -751,5 +888,24 @@ class OfflineMediaDaoTest {
         val related = offlineMediaDao.getRelatedByGenre("cur", "Action", 1)
 
         assertEquals(1, related.size)
+    }
+
+    @Test
+    fun `getWatchedProjectionRows returns id isPlayed and playedPercentage for matching rows`() = runTest {
+        offlineMediaDao.upsertAll(listOf(createMedia(id = "m1"), createMedia(id = "m2"), createMedia(id = "m3")))
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m1", isPlayed = true, playedPercentage = 100.0))
+        playbackStateDao.upsert(PlaybackStateEntity(id = "m2", isPlayed = false, playedPercentage = 42.5))
+
+        val rows = offlineMediaDao.getWatchedProjectionRows(listOf("m1", "m2", "m3", "missing"))
+            .associateBy { it.id }
+
+        assertEquals(3, rows.size)
+        assertEquals(true, rows["m1"]?.isPlayed)
+        assertEquals(100.0, rows["m1"]?.playedPercentage)
+        assertEquals(false, rows["m2"]?.isPlayed)
+        assertEquals(42.5, rows["m2"]?.playedPercentage)
+        assertNull(rows["m3"]?.isPlayed)
+        assertNull(rows["m3"]?.playedPercentage)
+        assertNull(rows["missing"])
     }
 }

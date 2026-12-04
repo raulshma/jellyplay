@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -55,12 +56,15 @@ internal fun BlurHashImage(
     decodeWidth: Int = 32,
     decodeHeight: Int = 32,
 ) {
-    val bitmapState = produceState<ImageBitmap?>(null, blurHash, decodeWidth, decodeHeight) {
-        // Include the decode dimensions in the cache key: the same blurHash is
-        // decoded at multiple sizes (MediaImage uses 32, BlurHashBackdrop 48),
-        // so a hash-only key would collide and hand a caller a bitmap decoded
-        // for a different size, stretching it under ContentScale.
-        val cacheKey = "$blurHash ${decodeWidth}x$decodeHeight"
+    // Include the decode dimensions in the cache key: the same blurHash is
+    // decoded at multiple sizes (MediaImage uses 32, BlurHashBackdrop 48),
+    // so a hash-only key would collide and hand a caller a bitmap decoded
+    // for a different size, stretching it under ContentScale.
+    val cacheKey = remember(blurHash, decodeWidth, decodeHeight) {
+        "$blurHash ${decodeWidth}x$decodeHeight"
+    }
+    val cached = remember(cacheKey) { BlurHashCache.get(cacheKey) }
+    val bitmap = cached ?: produceState<ImageBitmap?>(null, cacheKey) {
         BlurHashCache.get(cacheKey)?.let {
             value = it
             return@produceState
@@ -68,14 +72,13 @@ internal fun BlurHashImage(
         withContext(Dispatchers.Default) {
             val pixels = BlurHashDecoder.decode(blurHash, decodeWidth, decodeHeight)
             if (pixels != null) {
-                val bitmap = argbPixelsToImageBitmap(pixels, decodeWidth, decodeHeight)
-                BlurHashCache.put(cacheKey, bitmap, decodeWidth, decodeHeight)
-                value = bitmap
+                val decoded = argbPixelsToImageBitmap(pixels, decodeWidth, decodeHeight)
+                BlurHashCache.put(cacheKey, decoded, decodeWidth, decodeHeight)
+                value = decoded
             }
         }
-    }
+    }.value
 
-    val bitmap = bitmapState.value
     if (bitmap != null) {
         Image(
             bitmap = bitmap,

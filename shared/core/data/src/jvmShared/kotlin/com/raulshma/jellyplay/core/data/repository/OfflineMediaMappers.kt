@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.repository
 
 import com.raulshma.jellyplay.core.datastore.toEnumOrNull
 import com.raulshma.jellyplay.core.database.dao.DownloadProgressRow
+import com.raulshma.jellyplay.core.database.dao.OfflineMediaListWithPlayback
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaWithPlayback
 import com.raulshma.jellyplay.core.database.entity.AutoDownloadSuggestionEntity
 import com.raulshma.jellyplay.core.database.entity.DownloadEntity
@@ -187,6 +188,12 @@ internal fun MediaDetail.toOfflineMediaEntity(imageUrl: String?, backdropUrl: St
 private fun safeMediaTypeOf(name: String): MediaType =
     name.toEnumOrNull() ?: MediaType.UNKNOWN
 
+/** Splits a persisted CSV column (`genres` / `studios`) per the file-level contract. */
+private fun splitCsv(raw: String?): List<String> =
+    raw?.split(",")
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() } ?: emptyList()
+
 /**
  * Maps a metadata + playback join row to the UI model. Playback fields come
  * from the LEFT JOIN'd `playback_state` columns and fall back to the same
@@ -219,9 +226,7 @@ internal fun OfflineMediaWithPlayback.toOfflineMediaItem(): OfflineMediaItem {
         backdropPath = m.backdropPath,
         blurHashPrimary = m.blurHashPrimary,
         blurHashBackdrop = m.blurHashBackdrop,
-        genres = m.genres?.split(",")
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() } ?: emptyList(),
+        genres = splitCsv(m.genres),
         childCount = m.childCount ?: 0,
         playbackPositionTicks = playbackPositionTicks,
         playedPercentage = playedPercentage ?: 0.0,
@@ -230,9 +235,7 @@ internal fun OfflineMediaWithPlayback.toOfflineMediaItem(): OfflineMediaItem {
         lastPlayedDate = lastPlayedDate,
         originalTitle = m.originalTitle,
         criticRating = m.criticRating,
-        studios = m.studios?.split(",")
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() } ?: emptyList(),
+        studios = splitCsv(m.studios),
         tagline = m.tagline,
         cast = decodeCast(m.peopleJson),
         providerIds = decodeProviderIds(m.providerIdsJson),
@@ -241,6 +244,46 @@ internal fun OfflineMediaWithPlayback.toOfflineMediaItem(): OfflineMediaItem {
         createdAt = m.createdAt,
     )
 }
+
+/**
+ * Maps a lightweight list/browse projection row to [OfflineMediaItem] without
+ * reading or decoding the four detail-only JSON blobs (`cast`, `providerIds`,
+ * `externalUrls`, `chapters` stay empty). Mirrors [OfflineMediaWithPlayback.toOfflineMediaItem]
+ * on every shared column.
+ */
+internal fun OfflineMediaListWithPlayback.toOfflineMediaItem(): OfflineMediaItem =
+    OfflineMediaItem(
+        id = id,
+        name = name,
+        mediaType = safeMediaTypeOf(mediaType),
+        overview = overview,
+        year = year,
+        communityRating = communityRating,
+        officialRating = officialRating,
+        runTimeTicks = runTimeTicks,
+        seriesId = seriesId,
+        seasonId = seasonId,
+        seriesName = seriesName,
+        seasonName = seasonName,
+        episodeNumber = episodeNumber,
+        seasonNumber = seasonNumber,
+        posterPath = posterPath,
+        backdropPath = backdropPath,
+        blurHashPrimary = blurHashPrimary,
+        blurHashBackdrop = blurHashBackdrop,
+        genres = splitCsv(genres),
+        childCount = childCount ?: 0,
+        playbackPositionTicks = playbackPositionTicks,
+        playedPercentage = playedPercentage ?: 0.0,
+        isPlayed = isPlayed ?: false,
+        isFavorite = isFavorite ?: false,
+        lastPlayedDate = lastPlayedDate,
+        originalTitle = originalTitle,
+        criticRating = criticRating,
+        studios = splitCsv(studios),
+        tagline = tagline,
+        createdAt = createdAt,
+    )
 
 /**
  * `downloads` row → feature-facing [DownloadItem]. Enum columns degrade as

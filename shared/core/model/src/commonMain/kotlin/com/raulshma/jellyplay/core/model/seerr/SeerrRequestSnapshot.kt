@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.model.seerr
 
+import androidx.compose.runtime.Immutable
+
 /**
  * One emission bundling every piece of the Seerr request holder's state
  * (core:data's `SeerrRequestStateHolder`), so consumers fold a single flow
@@ -12,6 +14,7 @@ package com.raulshma.jellyplay.core.model.seerr
  * presentation state owned by core/ui's `SeerrRequestDialogHolder`, so
  * snapshot consumers without a dialog don't carry dialog vocabulary.
  */
+@Immutable
 data class SeerrRequestSnapshot(
     val requestResult: SeerrRequestResult? = null,
     val radarrServers: List<SeerrRadarrServiceDetail> = emptyList(),

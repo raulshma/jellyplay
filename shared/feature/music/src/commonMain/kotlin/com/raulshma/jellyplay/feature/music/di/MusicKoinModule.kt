@@ -11,7 +11,6 @@ import com.raulshma.jellyplay.feature.music.genres.GenresViewModel
 import com.raulshma.jellyplay.feature.music.moodplaylist.MoodPlaylistsViewModel
 import com.raulshma.jellyplay.feature.music.musichome.MusicHomeSectionsCache
 import com.raulshma.jellyplay.feature.music.musichome.MusicHomeViewModel
-import com.raulshma.jellyplay.feature.music.playlists.PlaylistDetailViewModel
 import com.raulshma.jellyplay.feature.music.playlists.PlaylistsViewModel
 import com.raulshma.jellyplay.feature.music.smartplaylist.SmartPlaylistsViewModel
 import com.raulshma.jellyplay.feature.music.tracks.TracksViewModel
@@ -132,14 +131,6 @@ val musicModule: Module = module {
     viewModel {
         PlaylistsViewModel(
             playlistRepository = get(),
-        )
-    }
-    viewModel {
-        PlaylistDetailViewModel(
-            detailFeed = get(),
-            userDataChanges = get(),
-            playlistRepository = get(),
-            audioQueueFacade = get(),
         )
     }
     viewModel {

@@ -40,6 +40,7 @@ import com.raulshma.jellyplay.feature.music.generated.resources.music_recently_p
 import com.raulshma.jellyplay.feature.music.generated.resources.music_recently_played_subtitle
 import com.raulshma.jellyplay.feature.music.generated.resources.music_unknown_artist
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import androidx.compose.animation.core.animateFloatAsState
@@ -183,6 +184,7 @@ private fun RecentTrackCard(
                         .fillMaxWidth()
                         .height(120.dp)
                         .clip(ShapeCache.smooth12),
+                    size = rememberDpDecodeSize(144.dp, 120.dp),
                 )
             }
 

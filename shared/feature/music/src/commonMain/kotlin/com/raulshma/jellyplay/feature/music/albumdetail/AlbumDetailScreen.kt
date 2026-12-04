@@ -228,6 +228,7 @@ private fun AlbumDetailContent(
             url = artworkUrls.backdrop(item),
             contentDescription = null,
             blurHash = item.blurHashes.backdrop,
+            size = coil3.size.Size(1280, 720),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(300.dp),
@@ -463,6 +464,7 @@ private fun TrackItem(
                 url = imageUrl,
                 contentDescription = track.name,
                 blurHash = track.blurHashes.primary,
+                size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(48.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )

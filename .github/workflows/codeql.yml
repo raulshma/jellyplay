@@ -60,7 +60,7 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
-      # gradle.properties is tuned for an 18-core dev machine
+      # gradle.properties is tuned for local multi-core builds
       # (org.gradle.workers.max=12, 6g daemon heap). GitHub runners have
       # 4 cores / 16 GB, so the default autobuild OOMs during Kotlin
       # compilation. Build with capped parallelism and runner-sized heaps.

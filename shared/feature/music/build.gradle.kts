@@ -32,6 +32,8 @@ kotlin {
             // Android parameters holder).
             implementation(libs.lifecycle.viewmodel.savedstate)
             implementation(libs.paging.compose)
+            // coil3.size.Size for MediaImage decode sizing in TrackRow (library precedent).
+            implementation(libs.coil.compose)
         }
         // (kotlin("test") comes from the convention plugin.)
         getByName("jvmTest").dependencies {

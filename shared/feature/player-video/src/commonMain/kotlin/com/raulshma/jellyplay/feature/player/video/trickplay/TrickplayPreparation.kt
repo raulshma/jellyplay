@@ -5,6 +5,8 @@ import com.raulshma.jellyplay.core.data.repository.OfflinePlaybackFacade
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.TrickplayInfo
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Owns the trickplay three-way selection for the session load spine:
@@ -68,12 +70,16 @@ internal class TrickplayPreparation(
 
         // Arm 2 — trickplay bundled with the download (the download pipeline
         // writes the item-scoped dir; see the class KDoc).
-        val localInfo = OfflineTrickplayHelper.loadLocalTrickplayInfo(downloadPath, itemId)
-        if (localInfo != null) {
-            val cacheDir = OfflineTrickplayHelper.getLocalTrickplayDir(downloadPath, itemId)
-                ?: return null
-            controller.initializeLocal(itemId, localInfo, cacheDir)
-            return localInfo
+        val localBundle = withContext(Dispatchers.IO) {
+            val info = OfflineTrickplayHelper.loadLocalTrickplayInfo(downloadPath, itemId)
+                ?: return@withContext null
+            val dir = OfflineTrickplayHelper.getLocalTrickplayDir(downloadPath, itemId)
+                ?: return@withContext null
+            info to dir
+        }
+        if (localBundle != null) {
+            controller.initializeLocal(itemId, localBundle.first, localBundle.second)
+            return localBundle.first
         }
 
         // Arm 3 — nothing bundled at download time (the detached trickplay
@@ -87,7 +93,7 @@ internal class TrickplayPreparation(
             ?.trickplayInfo
             ?: return null
         val cacheDir = downloadTrickplayDir(downloadPath)
-        cacheDir.mkdirs()
+        withContext(Dispatchers.IO) { cacheDir.mkdirs() }
         controller.initializeWithCache(itemId, serverInfo, cacheDir)
         return serverInfo
     }

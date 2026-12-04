@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -15,6 +16,7 @@ import com.raulshma.jellyplay.core.model.MediaType
  *   portrait poster being shown). Uniform layouts ignore this; the masonry view
  *   uses it to size each card from its image.
  */
+@Immutable
 data class PosterCardImage(
     val imageUrl: String,
     val fallbackUrls: List<String>,

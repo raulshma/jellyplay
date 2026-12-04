@@ -2,8 +2,10 @@ package com.raulshma.jellyplay.core.data.worker
 
 import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
 import com.raulshma.jellyplay.core.data.repository.MediaCacheInvalidator
 import com.raulshma.jellyplay.core.data.repository.UserDataAnnouncer
@@ -47,10 +49,12 @@ import kotlin.test.assertTrue
 class PlaybackOutboxDrainerResilienceTest {
 
     private val outbox: PlaybackOutboxRepository = mockk(relaxed = true)
+    private val outboxIntentReads: PlaybackOutboxIntentReads = mockk(relaxed = true)
     private val outboxReplay: PlaybackOutboxReplay = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
     private val playedStateSync: PlayedStateSync = mockk(relaxed = true)
     private val offlineRepository: OfflineRepository = mockk(relaxed = true)
+    private val offlineWatchedReads: OfflineWatchedReads = mockk(relaxed = true)
     private val userDataSyncTrigger: PlaybackOutboxDrainer.UserDataSyncTrigger = mockk(relaxed = true)
     private val userDataWrites: UserDataWriteOperations = mockk(relaxed = true)
     private val userDataAnnouncer: UserDataAnnouncer = mockk(relaxed = true)
@@ -62,10 +66,8 @@ class PlaybackOutboxDrainerResilienceTest {
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns true
         coEvery { outbox.drain() } returns emptyList()
         coEvery { offlineRepository.getDownloadedItemIds() } returns emptyList()
-        coEvery { outbox.hasUnsyncedPlayedIntent(any()) } returns false
-        coEvery { outbox.hasUnsyncedUnplayedIntent(any()) } returns false
-        coEvery { offlineRepository.getOfflineItem(any()) } returns null
-        coEvery { outbox.isPlayedStateIntentDelivered(any(), any()) } returns true
+        coEvery { outboxIntentReads.getUnsyncedIntentItemIds(any(), any()) } returns emptySet()
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns emptySet()
         coEvery { playedStateSync.reconcileOfflineRow(any()) } returns
             PlayedStateSync.ReconcileOutcome.NoChange
     }
@@ -73,10 +75,12 @@ class PlaybackOutboxDrainerResilienceTest {
     private fun drainer(notifier: PlaybackOutboxDrainer.Notifier = PlaybackOutboxDrainer.Notifier.NONE): PlaybackOutboxDrainer =
         PlaybackOutboxDrainerImpl(
             outbox = outbox,
+            outboxIntentReads = outboxIntentReads,
             outboxReplay = outboxReplay,
             offlineModeManager = offlineModeManager,
             playedStateSync = playedStateSync,
             offlineRepository = offlineRepository,
+            offlineWatchedReads = offlineWatchedReads,
             userDataWrites = userDataWrites,
             userDataAnnouncer = userDataAnnouncer,
             cacheInvalidator = cacheInvalidator,
@@ -95,7 +99,9 @@ class PlaybackOutboxDrainerResilienceTest {
             entry("e2", ITEM_ID, PlaybackOutboxEventType.PROGRESS, positionTicks = 30_000_000L),
             entry("e3", ITEM_ID, PlaybackOutboxEventType.PLAYED),
         )
-        coEvery { outbox.hasUnsyncedPlayedIntent(ITEM_ID) } returns true
+        coEvery {
+            outboxIntentReads.getUnsyncedIntentItemIds(any(), PlaybackOutboxEventType.PLAYED)
+        } returns setOf(ITEM_ID)
 
         val result = drainer().drainOnce(attempt = 0)
 
@@ -119,7 +125,7 @@ class PlaybackOutboxDrainerResilienceTest {
         coEvery { outbox.drain() } returns listOf(
             entry("e1", ITEM_ID, PlaybackOutboxEventType.STOP, positionTicks = 58_000_000L),
         )
-        coEvery { offlineRepository.getOfflineItem(ITEM_ID) } throws RuntimeException("room read failed")
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } throws RuntimeException("room read failed")
 
         val result = drainer().drainOnce(attempt = 0)
 
@@ -139,9 +145,11 @@ class PlaybackOutboxDrainerResilienceTest {
         )
         // Unknown ≠ staged: suppression needs a confirmed intent, so a DB
         // failure must fall back to replaying the position report.
-        coEvery { outbox.hasUnsyncedPlayedIntent(ITEM_ID) } throws RuntimeException("room read failed")
+        coEvery {
+            outboxIntentReads.getUnsyncedIntentItemIds(any(), PlaybackOutboxEventType.PLAYED)
+        } throws RuntimeException("room read failed")
         // Mirror row mid-watch: nothing to derive even if it were readable.
-        coEvery { offlineRepository.getOfflineItem(ITEM_ID) } returns mirrorRow(playedPercentage = 40.0)
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns emptySet()
 
         val result = drainer().drainOnce(attempt = 0)
 

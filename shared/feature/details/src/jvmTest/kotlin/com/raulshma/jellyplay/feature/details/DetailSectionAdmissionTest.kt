@@ -554,6 +554,7 @@ class DetailSectionAdmissionTest {
             DetailSectionKind.UPCOMING_EPISODES to 6,
             DetailSectionKind.SEASONS to 6,
             DetailSectionKind.COLLECTION_ITEMS to 7,
+            DetailSectionKind.PLAYLIST_ITEMS to 7,
             DetailSectionKind.CAST to 8,
             DetailSectionKind.RELATED_VIDEOS to 9,
             DetailSectionKind.MORE_IN_COLLECTION to 10,

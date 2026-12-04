@@ -23,6 +23,8 @@ import com.raulshma.jellyplay.core.data.repository.OfflineFirstItemResolverImpl
 import com.raulshma.jellyplay.core.data.repository.OfflinePlaybackFacade
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSyncImpl
+import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
+import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReaderImpl
 import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.PlaylistRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.RecentLocalUserDataWrites
@@ -252,6 +254,7 @@ internal val dataMediaRepositoryModule: Module = module {
         )
     }
     single<PlaylistRepository> { get<PlaylistRepositoryImpl>() }
+    single<PlaylistEntriesReader> { PlaylistEntriesReaderImpl(get()) }
     // Lyrics engine: its own impl (the LRC/LRCLIB fetch-parse-cache chain),
     // independent of the media single.
     single {

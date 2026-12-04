@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.jellyfin.sdk.Jellyfin
+import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.DeviceInfo
@@ -22,6 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 /**
  * Pins the engine's atomic session publish — the flow [HomeSession]
@@ -170,6 +172,16 @@ class JellyfinApiEngineSessionTest {
         val api = engine.requireApi()
         assertEquals(server.address, api.baseUrl, "the client must speak the published server's address")
         assertEquals(user.accessToken, api.accessToken, "the client must speak the published user's token")
+        assertEquals(
+            Duration.ZERO,
+            api.httpClientOptions.requestTimeout,
+            "SDK callTimeout must be disabled so per-request NetworkTimeoutPreset interceptor governs timeouts",
+        )
+        assertEquals(
+            0,
+            OkHttpFactory(OkHttpClient()).createClient(api.httpClientOptions).callTimeoutMillis,
+            "derived OkHttpClient must carry no 30s whole-call ceiling",
+        )
         assertEquals(ActiveSession(server, user), engine.session.first())
     }
 

@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.feature.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,8 +10,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
@@ -55,7 +57,7 @@ internal fun SeerrDiscoverRow(
     itemWidth: Dp,
     rowHorizontalPadding: Dp,
     spacing: Dp,
-    backgroundColor: androidx.compose.ui.graphics.Color,
+    backgroundColorState: androidx.compose.runtime.State<androidx.compose.ui.graphics.Color>,
     homeBackdropEnabled: Boolean,
     clippingEnabled: Boolean,
     seerrCardLoadingState: SeerrCardLoadingState,
@@ -100,8 +102,11 @@ internal fun SeerrDiscoverRow(
                 .tvFocusGroupRestorer()
                 .then(if (clippingEnabled) Modifier.clipToBounds() else Modifier)
                 // Stay transparent over the ambient backdrop (matches the media
-                // rows); otherwise paint the flat background colour.
-                .then(if (homeBackdropEnabled) Modifier else Modifier.background(backgroundColor))
+                // rows); otherwise paint the flat background colour in draw phase.
+                .then(
+                    if (homeBackdropEnabled) Modifier
+                    else Modifier.drawBehind { drawRect(backgroundColorState.value) },
+                )
                 .padding(horizontal = rowHorizontalPadding, vertical = spacing / 2)
                 .mouseScroll(rowState, Orientation.Horizontal),
             horizontalArrangement = Arrangement.spacedBy(spacing),

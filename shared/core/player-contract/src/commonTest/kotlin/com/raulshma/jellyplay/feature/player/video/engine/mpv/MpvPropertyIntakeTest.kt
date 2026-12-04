@@ -184,14 +184,13 @@ class MpvPropertyIntakeTest {
     }
 
     @Test
-    fun speed_desktopCaches_androidDropsTheObservation() {
-        assertEquals(
-            MpvPropertyIntakeResult.CachedSpeed(1.25f),
-            intake(MpvIntakeHost.DESKTOP, "speed", MpvIntakeValue.Decimal(1.25)),
-        )
-        // Android registers the observation and drops the event (its getter
-        // live-reads) — the declared shipped shape.
-        assertNull(intake(MpvIntakeHost.ANDROID, "speed", MpvIntakeValue.Decimal(1.25)))
+    fun speed_bothHostsCacheObservedSpeed() {
+        for (host in MpvIntakeHost.entries) {
+            assertEquals(
+                MpvPropertyIntakeResult.CachedSpeed(1.25f),
+                intake(host, "speed", MpvIntakeValue.Decimal(1.25)),
+            )
+        }
     }
 
     @Test
@@ -260,10 +259,10 @@ class MpvPropertyIntakeTest {
 
     /** Android's `postInitOptions` observe list with representative payloads. */
     @Test
-    fun everyAndroidObservedProperty_yieldsAnIntake_exceptTheDroppedSpeedRow() {
+    fun everyAndroidObservedProperty_yieldsAnIntake() {
         val observed: Map<String, MpvIntakeValue> = mapOf(
             "pause" to MpvIntakeValue.Flag(true),
-            "speed" to MpvIntakeValue.Decimal(1.25), // observed AND dropped — the declared row
+            "speed" to MpvIntakeValue.Decimal(1.25),
             "paused-for-cache" to MpvIntakeValue.Flag(false),
             "eof-reached" to MpvIntakeValue.Flag(false),
             "time-pos" to MpvIntakeValue.Decimal(60.0),
@@ -280,11 +279,7 @@ class MpvPropertyIntakeTest {
         )
         observed.forEach { (property, value) ->
             val result = intake(MpvIntakeHost.ANDROID, property, value, positionMs = 60_000L)
-            if (property == "speed") {
-                assertNull(result, "Android's speed row is declared drop-only; a decision here is a behavior change")
-            } else {
-                assertTrue(result != null, "Android observes '$property' but the table has no row for it")
-            }
+            assertTrue(result != null, "Android observes '$property' but the table has no row for it")
         }
     }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -173,7 +176,23 @@ fun UserStatisticsScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
             ) {
+                val listState = rememberLazyListState()
+                // Hoisted visible-item observation: loads per-user counts as rows
+                // enter the viewport without attaching a LaunchedEffect per card.
+                LaunchedEffect(listState, state.users) {
+                    val knownUserIds = state.users.mapTo(HashSet()) { it.userId }
+                    snapshotFlow {
+                        listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+                            (info.key as? String)?.takeIf { it in knownUserIds }
+                        }
+                    }
+                        .distinctUntilChanged()
+                        .collect { visibleUserIds ->
+                            visibleUserIds.forEach(viewModel::ensureCountsLoaded)
+                        }
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .tvFocusGroupRestorer()
@@ -207,13 +226,6 @@ fun UserStatisticsScreen(
                         key = { it.userId },
                         contentType = { "userStat" },
                     ) { user ->
-                        // The per-user counts are fetched lazily, the first
-                        // time a row composes (the repository read is aggregate
-                        // — see the ViewModel's counts cache); a failed fetch
-                        // retries on the row's next visibility.
-                        LaunchedEffect(user.userId) {
-                            viewModel.ensureCountsLoaded(user.userId)
-                        }
                         AnimatedSectionEntrance(visible = true) {
                             UserStatisticsCard(
                                 user = user,

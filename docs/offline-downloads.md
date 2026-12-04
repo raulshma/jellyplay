@@ -99,7 +99,9 @@ media-detail rows, and the Offline Library itself.
   filters (type, genre, year, rating, played status, sort), and hides the
   Tags dimension, which has no offline copy. Membership is matched against
   the library folder saved on each download, so downloads from multi-folder
-  libraries may not appear until they're re-synced.
+  libraries may not appear until they're re-synced. The **Playlists** tab is
+  the exception: playlists aren't parented to that view on the server, so the
+  tab lists downloaded playlists by type instead.
 - **Library while offline** — going offline (manually or on network loss)
   auto-applies the Downloaded filter: the grid switches to the on-device
   store, the chip renders pinned on, and your real filters are kept

@@ -168,6 +168,7 @@ fun AudioPlayerScreen(
     }
 
     val artworkScale = remember { Animatable(0.8f) }
+    val artworkScaleProvider: () -> Float = remember(artworkScale) { { artworkScale.value } }
     val contentAlpha = remember { Animatable(0f) }
     // Capture scheme specs in composable scope; the animateTo calls below run in coroutines.
     val artworkScaleSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
@@ -455,7 +456,7 @@ fun AudioPlayerScreen(
                                 albumArtUrl = trackMeta.albumArtUrl,
                                 albumArtBlurHash = trackMeta.albumArtBlurHash,
                                 title = trackMeta.title,
-                                scale = artworkScale.value,
+                                scaleProvider = artworkScaleProvider,
                                 isExpanded = true,
                                 lyricsVisible = sheets.showLyrics,
                                 lyrics = lyricsState.lyrics,
@@ -542,7 +543,7 @@ fun AudioPlayerScreen(
                         albumArtUrl = trackMeta.albumArtUrl,
                         albumArtBlurHash = trackMeta.albumArtBlurHash,
                         title = trackMeta.title,
-                        scale = artworkScale.value,
+                        scaleProvider = artworkScaleProvider,
                         isExpanded = false,
                         lyricsVisible = sheets.showLyrics,
                         lyrics = lyricsState.lyrics,

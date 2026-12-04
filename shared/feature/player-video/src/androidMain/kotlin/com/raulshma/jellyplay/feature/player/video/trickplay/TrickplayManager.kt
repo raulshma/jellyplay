@@ -98,7 +98,7 @@ class TrickplayManager(
         this.itemId = itemId
         this.info = trickplayInfo
         this.localCacheDir = null
-        this.persistDir = cacheDir.apply { mkdirs() }
+        this.persistDir = cacheDir
         prefetchInitial(trickplayInfo)
     }
 
@@ -282,23 +282,24 @@ class TrickplayManager(
         return mutex.withLock {
             spriteSheetCache.get(sheetIndex)?.let { return@withLock it }
             withContext(Dispatchers.IO) {
-                val localDir = localCacheDir
-                val localFile = if (localDir != null) File(localDir, "trickplay_${sheetIndex}.jpg") else null
                 val persistDirectory = persistDir
-                if (localFile != null && localFile.exists()) {
+                val existingFile = (localCacheDir ?: persistDirectory)?.let {
+                    File(it, "trickplay_${sheetIndex}.jpg")
+                }
+                if (existingFile != null && existingFile.exists()) {
                     // Decode directly from a stream so the compressed JPEG bytes
                     // never sit in heap alongside the decoded bitmap (which can
                     // reach MAX_SPRITE_SHEET_PIXELS × 2 bytes). A single
                     // FileInputStream is fed to BitmapFactory; the file pages in
                     // from disk instead of doubling the heap footprint.
-                    FileInputStream(localFile).use { fis ->
+                    FileInputStream(existingFile).use { fis ->
                         decodeSpriteSheetSafelyFromStream(fis, trickplayInfo)
                     }
                 } else {
                     val fetched = playbackRepository.getTrickplayTileImage(id, trickplayInfo.width, sheetIndex)
                         ?: return@withContext null
                     if (persistDirectory != null) {
-                        scope.launch {
+                        scope.launch(Dispatchers.IO) {
                             try {
                                 persistDirectory.mkdirs()
                                 File(persistDirectory, "trickplay_${sheetIndex}.jpg").writeBytes(fetched)
@@ -348,20 +349,31 @@ class TrickplayManager(
      * so the bounds-check pass can rewind before the real decode.
      */
     private fun decodeSpriteSheetSafelyFromStream(stream: InputStream, trickplayInfo: TrickplayInfo): Bitmap? {
-        // Buffer + mark so the two-pass (bounds then decode) read works on a
-        // single stream. 1 MB marks comfortably fit any sprite-sheet JPEG.
-        val marked = if (stream.markSupported()) stream else BufferedInputStream(stream, MARK_READLIMIT)
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            marked.mark(MARK_READLIMIT)
-            BitmapFactory.decodeStream(marked, null, bounds)
-            if (!isWithinBounds(bounds, trickplayInfo)) return null
-            marked.reset()
-            val options = BitmapFactory.Options().apply {
-                inPreferredConfig = Bitmap.Config.RGB_565
-                inMutable = false
+            if (stream is FileInputStream) {
+                // Rewind via FileChannel position(0) between the bounds pass and
+                // real decode — zero intermediate byte[] buffer allocation.
+                BitmapFactory.decodeStream(stream, null, bounds)
+                if (!isWithinBounds(bounds, trickplayInfo)) return null
+                stream.channel.position(0L)
+                val options = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                    inMutable = false
+                }
+                BitmapFactory.decodeStream(stream, null, options)
+            } else {
+                val marked = if (stream.markSupported()) stream else BufferedInputStream(stream, FALLBACK_MARK_READLIMIT)
+                marked.mark(FALLBACK_MARK_READLIMIT)
+                BitmapFactory.decodeStream(marked, null, bounds)
+                if (!isWithinBounds(bounds, trickplayInfo)) return null
+                marked.reset()
+                val options = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                    inMutable = false
+                }
+                BitmapFactory.decodeStream(marked, null, options)
             }
-            BitmapFactory.decodeStream(marked, null, options)
         } catch (t: Throwable) {
             null
         }
@@ -414,9 +426,8 @@ class TrickplayManager(
         // pathological payloads even when reported tile dimensions are huge.
         // ~40 MP fits well within the RGB_565 sprite-sheet cache budget.
         private const val MAX_SPRITE_SHEET_PIXELS = 40_000_000L
-        // Mark limit for the BufferedInputStream wrapping the local sprite-sheet
-        // file. 1 MB comfortably exceeds any single sprite-sheet JPEG size, so
-        // the two-pass (bounds-check → real decode) rewind always succeeds.
-        private const val MARK_READLIMIT = 1 * 1024 * 1024
+        // Fallback mark limit for non-FileInputStream callers (64 KB covers
+        // JPEG SOF headers for inJustDecodeBounds = true).
+        private const val FALLBACK_MARK_READLIMIT = 64 * 1024
     }
 }

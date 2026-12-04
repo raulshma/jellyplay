@@ -72,6 +72,9 @@ internal enum class DetailSectionKind(val delayIndex: Int) {
     /** Collection members row. Admitted only for COLLECTION items. */
     COLLECTION_ITEMS(7),
 
+    /** Playlist entries list. Admitted only for PLAYLIST items. */
+    PLAYLIST_ITEMS(7),
+
     /** Cast & crew row. Admitted for every non-BOOK item; the empty-people gate is render-side. */
     CAST(8),
 

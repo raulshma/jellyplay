@@ -145,4 +145,15 @@ formatEta(0, 7300, 1),
 "2h 1m left",
 )
     }
+
+    @Test
+    fun testFormatBitrate() {
+        assertEquals("500 bps", 500L.formatBitrate())
+        assertEquals("999 bps", 999L.formatBitrate())
+        assertEquals("1 Kbps", 1_000L.formatBitrate())
+        assertEquals("320 Kbps", 320_000L.formatBitrate())
+        assertEquals("1.0 Mbps", 1_000_000L.formatBitrate())
+        assertEquals("18.4 Mbps", 18_420_000L.formatBitrate())
+        assertEquals("18.5 Mbps", 18_450_000L.formatBitrate())
+    }
 }

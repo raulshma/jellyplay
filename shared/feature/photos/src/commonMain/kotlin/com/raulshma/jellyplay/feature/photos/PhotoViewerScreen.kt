@@ -216,9 +216,6 @@ fun PhotoViewerScreen(
     val isSaving = viewModel.isSaving
     val savePhase by viewModel.savePhase
     val showAdjustments by viewModel.showAdjustments
-    val brightness by viewModel.brightness
-    val contrast by viewModel.contrast
-    val saturation by viewModel.saturation
 
     LaunchedEffect(itemId, parentId) {
         viewModel.load(itemId, parentId)
@@ -417,16 +414,6 @@ fun PhotoViewerScreen(
                 }
             }
             photo != null -> {
-                val photoColorFilter = remember(brightness, contrast, saturation) {
-                    if (brightness == 1f && contrast == 1f && saturation == 1f) {
-                        null
-                    } else {
-                        // The android.graphics.ColorMatrix math lives in the
-                        // platform seam (androidMain verbatim; desktop builds
-                        // the same matrix with Compose's ColorMatrix).
-                        photoAdjustmentColorFilter(brightness, contrast, saturation)
-                    }
-                }
                 PhotoImage(
                     photo = photo!!,
                     viewModel = viewModel,
@@ -444,7 +431,6 @@ fun PhotoViewerScreen(
                             transform.zoomTo(PHOTO_DOUBLE_TAP_ZOOM)
                         }
                     },
-                    colorFilter = photoColorFilter,
                 )
 
                 AnimatedVisibility(
@@ -649,65 +635,10 @@ fun PhotoViewerScreen(
                     exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
                         slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 3 },
                 ) {
-                    androidx.compose.material3.Surface(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(16.dp),
-                        color = Color.Black.copy(alpha = 0.8f),
-                        shape = ShapeCache.smooth12,
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.photos_photo_adjustments),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    androidx.compose.material3.TextButton(
-                                        onClick = { viewModel.resetAdjustments() },
-                                    ) {
-                                        Text(stringResource(Res.string.photos_reset), color = MaterialTheme.colorScheme.primary)
-                                    }
-                                    OverlayIconButton(
-                                        onClick = { viewModel.hideAdjustments() }
-                                    ) {
-                                        Icon(Tabler.Outline.X, contentDescription = stringResource(Res.string.photos_cd_close), tint = Color.White, modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Text(stringResource(Res.string.photos_photo_brightness, (brightness * 100).toInt()), color = Color.White, style = MaterialTheme.typography.bodySmall)
-                            androidx.compose.material3.Slider(
-                                value = brightness,
-                                onValueChange = { viewModel.setBrightness(it) },
-                                valueRange = 0f..2f,
-                            )
-                            Text(stringResource(Res.string.photos_photo_contrast, (contrast * 100).toInt()), color = Color.White, style = MaterialTheme.typography.bodySmall)
-                            androidx.compose.material3.Slider(
-                                value = contrast,
-                                onValueChange = { viewModel.setContrast(it) },
-                                valueRange = 0f..2f,
-                            )
-                            Text(stringResource(Res.string.photos_photo_saturation, (saturation * 100).toInt()), color = Color.White, style = MaterialTheme.typography.bodySmall)
-                            androidx.compose.material3.Slider(
-                                value = saturation,
-                                onValueChange = { viewModel.setSaturation(it) },
-                                valueRange = 0f..2f,
-                            )
-                        }
-                    }
+                    PhotoAdjustmentsPanel(
+                        viewModel = viewModel,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
 
                 if (siblings.size > 1) {
@@ -734,6 +665,75 @@ fun PhotoViewerScreen(
 }
 
 @Composable
+private fun PhotoAdjustmentsPanel(
+    viewModel: PhotoViewerViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val brightness by viewModel.brightness
+    val contrast by viewModel.contrast
+    val saturation by viewModel.saturation
+
+    androidx.compose.material3.Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(16.dp),
+        color = Color.Black.copy(alpha = 0.8f),
+        shape = ShapeCache.smooth12,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.photos_photo_adjustments),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { viewModel.resetAdjustments() },
+                    ) {
+                        Text(stringResource(Res.string.photos_reset), color = MaterialTheme.colorScheme.primary)
+                    }
+                    OverlayIconButton(
+                        onClick = { viewModel.hideAdjustments() },
+                    ) {
+                        Icon(Tabler.Outline.X, contentDescription = stringResource(Res.string.photos_cd_close), tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(Res.string.photos_photo_brightness, (brightness * 100).toInt()), color = Color.White, style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.Slider(
+                value = brightness,
+                onValueChange = { viewModel.setBrightness(it) },
+                valueRange = 0f..2f,
+            )
+            Text(stringResource(Res.string.photos_photo_contrast, (contrast * 100).toInt()), color = Color.White, style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.Slider(
+                value = contrast,
+                onValueChange = { viewModel.setContrast(it) },
+                valueRange = 0f..2f,
+            )
+            Text(stringResource(Res.string.photos_photo_saturation, (saturation * 100).toInt()), color = Color.White, style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.Slider(
+                value = saturation,
+                onValueChange = { viewModel.setSaturation(it) },
+                valueRange = 0f..2f,
+            )
+        }
+    }
+}
+
+@Composable
 private fun PhotoImage(
     photo: com.raulshma.jellyplay.core.model.MediaItem,
     viewModel: PhotoViewerViewModel,
@@ -743,8 +743,20 @@ private fun PhotoImage(
     transform: PhotoTransformState,
     onTap: () -> Unit,
     onDoubleTap: (currentScale: Float) -> Unit,
-    colorFilter: androidx.compose.ui.graphics.ColorFilter? = null,
 ) {
+    val brightness by viewModel.brightness
+    val contrast by viewModel.contrast
+    val saturation by viewModel.saturation
+    val colorFilter = remember(brightness, contrast, saturation) {
+        if (brightness == 1f && contrast == 1f && saturation == 1f) {
+            null
+        } else {
+            // The android.graphics.ColorMatrix math lives in the
+            // platform seam (androidMain verbatim; desktop builds
+            // the same matrix with Compose's ColorMatrix).
+            photoAdjustmentColorFilter(brightness, contrast, saturation)
+        }
+    }
     // Fit-first network ladder. The un-zoomed display requests the
     // viewport-width rendition (server-side maxWidth — the download is
     // bounded to what a Fit display can sample, instead of the original);
@@ -1115,6 +1127,7 @@ private fun PhotoFilmstrip(
                         url = thumbnailUrl(item),
                         contentDescription = item.name,
                         blurHash = item.blurHashes.primary,
+                        size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(64.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                     )

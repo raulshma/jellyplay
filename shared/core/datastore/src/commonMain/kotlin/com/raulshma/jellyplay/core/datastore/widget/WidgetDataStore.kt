@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 
 /**
  * Widget cache sink for home-screen widgets (continue-watching, library
@@ -80,9 +81,7 @@ class WidgetDataStore constructor(
 
     val widgetConfig: Flow<WidgetConfig> =
         sharedPrefs.map { prefs ->
-            prefs[Keys.WIDGET_CONFIG]?.let {
-                try { json.decodeFromString<WidgetConfig>(it) } catch (_: Exception) { null }
-            } ?: WidgetConfig()
+            decodeLegacyWidgetConfig(prefs) ?: WidgetConfig()
         }
 
     val libraryWidgetItems: StateFlow<List<LibraryWidgetItem>> =
@@ -103,8 +102,30 @@ class WidgetDataStore constructor(
         dataStore.edit { it[Keys.WIDGET_CONFIG] = json.encodeToString(config) }
     }
 
+    @Volatile
     private var cachedPerWidgetConfigs: ParsedCache<Map<Int, WidgetConfig>> = ParsedCache(null, emptyMap())
+    @Volatile
     private var cachedLegacyWidgetConfig: ParsedCache<WidgetConfig?> = ParsedCache(null, null)
+
+    private fun decodePerWidgetConfigs(prefs: Preferences): Map<Int, WidgetConfig> =
+        PreferenceCodec.cachedJson(
+            raw = prefs[Keys.WIDGET_CONFIGS],
+            cache = cachedPerWidgetConfigs,
+            default = emptyMap(),
+            parse = { json.decodeFromString<Map<Int, WidgetConfig>>(it) },
+            cacheRef = { cachedPerWidgetConfigs = it },
+            nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+        )
+
+    private fun decodeLegacyWidgetConfig(prefs: Preferences): WidgetConfig? =
+        PreferenceCodec.cachedJson(
+            raw = prefs[Keys.WIDGET_CONFIG],
+            cache = cachedLegacyWidgetConfig,
+            default = null,
+            parse = { json.decodeFromString<WidgetConfig>(it) },
+            cacheRef = { cachedLegacyWidgetConfig = it },
+            nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+        )
 
     /**
      * Snapshot of (per-widget configs, legacy global config) eagerly cached so
@@ -117,23 +138,7 @@ class WidgetDataStore constructor(
      */
     private val widgetConfigSnapshot: StateFlow<Pair<Map<Int, WidgetConfig>, WidgetConfig?>> =
         sharedPrefs.map { prefs ->
-            val perWidget = PreferenceCodec.cachedJson(
-                raw = prefs[Keys.WIDGET_CONFIGS],
-                cache = cachedPerWidgetConfigs,
-                default = emptyMap(),
-                parse = { json.decodeFromString<Map<Int, WidgetConfig>>(it) },
-                cacheRef = { cachedPerWidgetConfigs = it },
-                nullPolicy = CachedJsonNullPolicy.MemoizeNull,
-            )
-            val legacy = PreferenceCodec.cachedJson(
-                raw = prefs[Keys.WIDGET_CONFIG],
-                cache = cachedLegacyWidgetConfig,
-                default = null,
-                parse = { json.decodeFromString<WidgetConfig>(it) },
-                cacheRef = { cachedLegacyWidgetConfig = it },
-                nullPolicy = CachedJsonNullPolicy.MemoizeNull,
-            )
-            perWidget to legacy
+            decodePerWidgetConfigs(prefs) to decodeLegacyWidgetConfig(prefs)
         }.stateIn(scope, SharingStarted.Eagerly, emptyMap<Int, WidgetConfig>() to null)
 
     fun getWidgetConfigForIdSync(appWidgetId: Int): WidgetConfig {
@@ -157,17 +162,9 @@ class WidgetDataStore constructor(
 
     fun getWidgetConfigForId(appWidgetId: Int): Flow<WidgetConfig> =
         sharedPrefs.map { prefs ->
-            val perWidgetConfig = prefs[Keys.WIDGET_CONFIGS]?.let { configsJson ->
-                try {
-                    val configs = json.decodeFromString<Map<Int, WidgetConfig>>(configsJson)
-                    configs[appWidgetId]
-                } catch (_: Exception) { null }
-            }
-            perWidgetConfig ?: run {
-                prefs[Keys.WIDGET_CONFIG]?.let {
-                    try { json.decodeFromString<WidgetConfig>(it) } catch (_: Exception) { null }
-                } ?: WidgetConfig()
-            }
+            decodePerWidgetConfigs(prefs)[appWidgetId]
+                ?: decodeLegacyWidgetConfig(prefs)
+                ?: WidgetConfig()
         }
 
     suspend fun setWidgetConfigForId(appWidgetId: Int, config: WidgetConfig) {

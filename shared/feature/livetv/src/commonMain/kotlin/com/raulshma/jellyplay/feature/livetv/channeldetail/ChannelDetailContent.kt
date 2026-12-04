@@ -310,16 +310,16 @@ private fun RecordSplitButton(
 private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
     val progress = rememberLiveProgress(program, now)
     val reducedMotion = LocalReducedMotion.current
-    val infinite = rememberInfiniteTransition(label = "liveDot")
-    val dotAlpha by if (reducedMotion) {
-        androidx.compose.runtime.mutableStateOf(1f)
+    val dotAlpha = if (reducedMotion) {
+        1f
     } else {
+        val infinite = rememberInfiniteTransition(label = "liveDot")
         infinite.animateFloat(
             initialValue = 0.3f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
             label = "dotAlpha",
-        )
+        ).value
     }
     Column(
         modifier = Modifier

@@ -24,6 +24,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_chapters
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_episodes
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_info
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_queue_open
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitles
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_syncplay
 import org.jetbrains.compose.resources.stringResource
@@ -38,7 +39,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The primary media controls that appear in the bottom control bar: quality,
- * speed, audio, subtitles, chapters, episodes, SyncPlay, aspect ratio and info.
+ * speed, audio, subtitles, chapters, episodes, the up-next queue, SyncPlay,
+ * aspect ratio and info.
  * Extracted so the portrait (single scrolling row) and landscape/TV (scrolling
  * left + fixed right) layouts can host the same set without duplicating it.
  */
@@ -58,6 +60,13 @@ internal fun PrimaryMediaControls(
     chapters: List<ChapterInfo>,
     hasEpisodes: Boolean,
     episodeBrowserEnabled: Boolean,
+    // The queue button is the ⋮ menu's "Up next queue" entry without the menu:
+    // the caller hands over the shared gate's verdict
+    // (SheetControls.queueAvailable — never re-derived here), the count for
+    // the label and the same sheet opener.
+    queueAvailable: Boolean,
+    queueItemCount: Int,
+    onQueueClick: () -> Unit,
     isInSyncPlaySession: Boolean,
     currentAspectRatio: AspectRatio,
 ) {
@@ -113,6 +122,14 @@ internal fun PrimaryMediaControls(
             icon = Tabler.Outline.ListNumbers,
             contentDescription = stringResource(Res.string.player_video_episodes),
             onClick = { openSheet(PlayerSheet.Episodes) },
+        )
+    }
+    if (queueAvailable) {
+        PlayerIconButton(
+            icon = Tabler.Outline.Playlist,
+            // The count rides the description (the ⋮ row's label), not a badge.
+            contentDescription = stringResource(Res.string.player_video_queue_open, queueItemCount),
+            onClick = onQueueClick,
         )
     }
     if (isInSyncPlaySession) {

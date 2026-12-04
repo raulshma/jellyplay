@@ -2,6 +2,8 @@ package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -42,29 +49,44 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.ArrowDown
+import com.composables.icons.tabler.outline.ArrowUp
+import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.DotsVertical
+import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Star
+import com.composables.icons.tabler.outline.Trash
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isAudioType
+import com.raulshma.jellyplay.core.model.isVideoType
+import com.raulshma.jellyplay.core.model.preferredMediaSource
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.components.EpisodeWatchedTag
 import com.raulshma.jellyplay.core.ui.components.ExpandableText
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.PosterCard
+import com.raulshma.jellyplay.core.ui.components.formatDurationMs
 import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
 import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
 import com.raulshma.jellyplay.core.ui.components.OfflinePersonItem
+import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
+import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_downloaded
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -78,12 +100,24 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_fo
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_page_progress
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_percent_progress
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_download_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_episodes_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_imdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tmdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_more_like_this_on_device
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_download
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_empty
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_empty_hint
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_entry_not_downloaded
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_more
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_more_options
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_move_down
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_move_up
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_offline
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_remove
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_cast_crew
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_chapters
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_items
@@ -98,6 +132,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_time_le
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_up_next
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_watched_badge
 import com.raulshma.jellyplay.feature.details.generated.resources.jellyplay_det_similar_badge
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -800,7 +835,7 @@ internal fun DetailMediaInfoSection(
         //    alone — the file couldn't be probed (missing/corrupt/legacy).
         // Each branch is gated independently so a plain remote item with no
         // source still renders nothing.
-        val source = detail.mediaSources.firstOrNull()
+        val source = detail.preferredMediaSource(state.selectedVersionId)
         when {
             state.core.capabilities.remoteStreamSelection && source != null -> {
                 MediaInfoSection(
@@ -1328,6 +1363,428 @@ internal fun DetailCollectionItemsSection(
             }
         }
     }
+}
+
+// ── Playlist items (delayIndex 7) ─────────────────────────────────────────
+
+@Composable
+internal fun DetailPlaylistItemsSection(
+    delayIndex: Int,
+    state: DetailContentState,
+    callbacks: DetailContentCallbacks,
+    bodyContentPad: Dp,
+) {
+    val playlistState = state.core.playlistState
+    val entries = playlistState.entries
+    val canEdit = state.core.capabilities.remoteDiscovery
+    // The saved entry list loads for the offline copy too (the entries role
+    // picks the read by origin), so the offline notice is only for a playlist
+    // whose entries cannot be read at all.
+    val isLocal = state.core.origin?.isLocal == true
+    // The downloaded-id FLOW local is collected here, at the section: only
+    // the rows read which entries are on the device (marker + row verbs).
+    val downloadedItemIdsFlow = LocalDownloadedItemIds.current
+    val downloadedItemIds by remember(downloadedItemIdsFlow) {
+        downloadedItemIdsFlow ?: MutableStateFlow(emptySet())
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
+    var activeMenuRowKey by remember { mutableStateOf<String?>(null) }
+
+    StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
+        Column(modifier = Modifier.padding(horizontal = bodyContentPad)) {
+            FadingItem {
+                Text(
+                    text = stringResource(Res.string.detail_section_items),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.semantics { heading() },
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            when {
+                !canEdit && !isLocal -> {
+                    Text(
+                        text = stringResource(Res.string.detail_playlist_offline),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                playlistState.phase is PlaylistEntriesPhase.Loading && entries.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        JellyPlayLoadingIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                playlistState.phase is PlaylistEntriesPhase.Failed && entries.isEmpty() -> {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = playlistState.phase.message ?: stringResource(Res.string.detail_playlist_load_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        OutlinedButton(onClick = callbacks.playlist.onRetry) {
+                            Text(stringResource(CoreUiRes.string.core_retry))
+                        }
+                    }
+                }
+                entries.isEmpty() -> {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.detail_playlist_empty),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(Res.string.detail_playlist_empty_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                else -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        entries.forEachIndexed { index, entry ->
+                            val imageUrl = remember(entry.item) { callbacks.artwork.urls.poster(entry.item, maxWidth = 300) }
+                            val onRowClick = remember(entry.item.id) { { callbacks.navigation.onItemClick(entry.item.id) } }
+                            val onPlayClick = remember(index) { { callbacks.playlist.onPlayEntry(index) } }
+                            val canReorderOrRemove = canEdit && entry.playlistItemId != null && !playlistState.isMutating
+                            // Keyed per ROW, never on the entry token alone: the token is the
+                            // item id, so two copies of one item share it and would open both
+                            // menus at once. Every menu item dismisses before acting, so the
+                            // index cannot go stale under an open menu.
+                            val rowKey = "${entry.item.id}:$index"
+                            // The offline copy lists every saved entry, downloaded
+                            // or not; one without a download is shown but inert.
+                            val isDownloaded = entry.item.id in downloadedItemIds
+                            val isUnavailableOffline = isLocal && !isDownloaded
+                            PlaylistEntryRow(
+                                entry = entry,
+                                index = index + 1,
+                                imageUrl = imageUrl,
+                                isDownloaded = isDownloaded,
+                                isUnavailableOffline = isUnavailableOffline,
+                                isPlayable = !isUnavailableOffline &&
+                                    (entry.item.mediaType.isVideoType || entry.item.mediaType.isAudioType),
+                                canMoveUp = canReorderOrRemove && index > 0,
+                                canMoveDown = canReorderOrRemove && index < entries.lastIndex,
+                                canRemove = canReorderOrRemove,
+                                onDownload = if (isDownloaded || isLocal) null else {
+                                    { callbacks.playlist.onDownloadEntry(entry) }
+                                },
+                                onDeleteDownload = if (isDownloaded) {
+                                    { callbacks.playlist.onDeleteEntryDownload(entry) }
+                                } else null,
+                                menuExpanded = activeMenuRowKey == rowKey,
+                                onOpenMenu = { activeMenuRowKey = rowKey },
+                                onDismissMenu = { if (activeMenuRowKey == rowKey) activeMenuRowKey = null },
+                                onClick = onRowClick,
+                                onPlayClick = onPlayClick,
+                                onMoveUp = { callbacks.playlist.onMoveUp(entry) },
+                                onMoveDown = { callbacks.playlist.onMoveDown(entry) },
+                                onRemove = { callbacks.playlist.onRemoveEntry(entry) },
+                            )
+                        }
+                        if (playlistState.hasMore) {
+                            Spacer(Modifier.height(6.dp))
+                            if (playlistState.phase is PlaylistEntriesPhase.LoadingMore) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    JellyPlayLoadingIndicator(color = MaterialTheme.colorScheme.primary)
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = callbacks.playlist.onLoadMore,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            Res.string.detail_playlist_load_more,
+                                            (playlistState.totalCount - entries.size).coerceAtLeast(0),
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistEntryRow(
+    entry: PlaylistEntry,
+    index: Int,
+    imageUrl: String,
+    /** The entry's item is on the device — the marker, and what offers the row's delete. */
+    isDownloaded: Boolean,
+    /**
+     * The offline copy lists an entry whose item is NOT on the device: it
+     * reads "Not downloaded" and takes no action — no detail, play or menu.
+     */
+    isUnavailableOffline: Boolean,
+    isPlayable: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    canRemove: Boolean,
+    // Non-null adds that verb to the row's ⋮ menu.
+    onDownload: (() -> Unit)?,
+    onDeleteDownload: (() -> Unit)?,
+    menuExpanded: Boolean,
+    onOpenMenu: () -> Unit,
+    onDismissMenu: () -> Unit,
+    onClick: () -> Unit,
+    onPlayClick: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val item = entry.item
+    val interactionSource = remember { MutableInteractionSource() }
+    val rowFocusState = rememberTvFocusState(focusedScale = 1.02f)
+    val playFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val menuFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val hasMenuActions = canMoveUp || canMoveDown || canRemove || onDownload != null || onDeleteDownload != null
+    val progress = item.progressFraction()
+    val subtitle = if (isUnavailableOffline) {
+        stringResource(Res.string.detail_playlist_entry_not_downloaded)
+    } else {
+        remember(item) { formatPlaylistEntrySubtitle(item) }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isUnavailableOffline) 0.6f else 1f)
+            .clip(ShapeCache.smooth12)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+            .then(rowFocusState.focusModifier)
+            .then(Modifier.tvFocusIndicator(rowFocusState, ShapeCache.smooth12))
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = !isUnavailableOffline,
+                onClick = onClick,
+                onLongClick = { if (hasMenuActions) onOpenMenu() },
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "$index",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(24.dp),
+        )
+
+        Box(
+            modifier = Modifier
+                .size(width = 48.dp, height = 64.dp)
+                .clip(ShapeCache.smooth8)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            if (imageUrl.isNotEmpty()) {
+                MediaImage(
+                    url = imageUrl,
+                    contentDescription = item.name,
+                    blurHash = item.blurHashes.primary,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    size = coil3.size.Size(144, 192),
+                )
+            }
+            if (progress != null && progress > 0f && !item.isPlayed) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(progress)
+                        .height(3.dp)
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (item.isPlayed) {
+                    Icon(
+                        Tabler.Outline.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                if (isDownloaded) {
+                    Icon(
+                        Tabler.Outline.Download,
+                        contentDescription = stringResource(CoreUiRes.string.core_ui_downloaded),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            item.runTimeTicks?.takeIf { it > 0L }?.let { ticks ->
+                Text(
+                    text = formatDurationMs(ticks / 10_000),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                )
+            }
+        }
+
+        if (isPlayable) {
+            IconButton(
+                onClick = onPlayClick,
+                modifier = Modifier
+                    .then(playFocusState.focusModifier)
+                    .tvFocusIndicator(playFocusState, CircleShape),
+            ) {
+                Icon(
+                    Tabler.Outline.PlayerPlay,
+                    contentDescription = stringResource(Res.string.detail_cd_episode_play),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (hasMenuActions) {
+            Box {
+                IconButton(
+                    onClick = onOpenMenu,
+                    modifier = Modifier
+                        .then(menuFocusState.focusModifier)
+                        .tvFocusIndicator(menuFocusState, CircleShape),
+                ) {
+                    Icon(
+                        Tabler.Outline.DotsVertical,
+                        contentDescription = stringResource(Res.string.detail_playlist_more_options),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = onDismissMenu,
+                ) {
+                    if (canMoveUp) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.detail_playlist_move_up)) },
+                            leadingIcon = { Icon(Tabler.Outline.ArrowUp, contentDescription = null) },
+                            onClick = {
+                                onDismissMenu()
+                                onMoveUp()
+                            },
+                        )
+                    }
+                    if (canMoveDown) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.detail_playlist_move_down)) },
+                            leadingIcon = { Icon(Tabler.Outline.ArrowDown, contentDescription = null) },
+                            onClick = {
+                                onDismissMenu()
+                                onMoveDown()
+                            },
+                        )
+                    }
+                    onDownload?.let { download ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.detail_option_download)) },
+                            leadingIcon = { Icon(Tabler.Outline.Download, contentDescription = null) },
+                            onClick = {
+                                onDismissMenu()
+                                download()
+                            },
+                        )
+                    }
+                    onDeleteDownload?.let { deleteDownload ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.detail_delete_download_title)) },
+                            leadingIcon = { Icon(Tabler.Outline.Trash, contentDescription = null) },
+                            onClick = {
+                                onDismissMenu()
+                                deleteDownload()
+                            },
+                        )
+                    }
+                    if (canRemove) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(Res.string.detail_playlist_remove),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Tabler.Outline.Trash,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = {
+                                onDismissMenu()
+                                onRemove()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatPlaylistEntrySubtitle(item: MediaItem): String = when (item.mediaType) {
+    MediaType.EPISODE -> {
+        val code = buildString {
+            item.seasonNumber?.let { append("S$it") }
+            item.episodeNumber?.let {
+                if (isNotEmpty()) append(" · ")
+                append("E$it")
+            }
+        }
+        listOfNotNull(code.takeIf { it.isNotBlank() }, item.seriesName).joinToString(" · ")
+    }
+    MediaType.AUDIO, MediaType.MUSIC -> {
+        val artist = item.albumArtist ?: item.artistItems.firstOrNull()?.name
+        listOfNotNull(artist, item.album).joinToString(" — ")
+    }
+    else -> item.year?.toString().orEmpty()
 }
 
 // ── Cast & crew (delayIndex 8) ────────────────────────────────────────────

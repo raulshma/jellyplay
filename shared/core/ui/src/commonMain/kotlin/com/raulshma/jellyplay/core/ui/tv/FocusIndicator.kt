@@ -153,11 +153,17 @@ private fun rememberTvFocusStateImpl(
         label = "tvFocusBorder$labelSuffix",
     )
 
-    val animatedGlowElevation = animateDpAsState(
-        targetValue = if (isFocused && isTv) TvFocusDefaults.GlowElevation else 0.dp,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "tvFocusGlow$labelSuffix",
-    )
+    val glowElevationProvider = if (isTv) {
+        val animatedGlowElevation = animateDpAsState(
+            targetValue = if (isFocused) TvFocusDefaults.GlowElevation else 0.dp,
+            animationSpec = motionScheme.fastSpatialSpec(),
+            label = "tvFocusGlow$labelSuffix",
+        )
+        remember(animatedGlowElevation) { { animatedGlowElevation.value } }
+    } else {
+        remember { { 0.dp } }
+    }
+    val borderWidthProvider = remember(animatedBorder) { { animatedBorder.value } }
 
     val focusModifier = Modifier.onFocusChanged { focusState ->
         isFocused = focusState.isFocused
@@ -167,8 +173,8 @@ private fun rememberTvFocusStateImpl(
         isFocused = isFocused,
         scale = 1f, // Always 1f to disable scaling on TV focused items
         alphaProvider = alphaProvider,
-        borderWidthProvider = { animatedBorder.value },
-        glowElevationProvider = { animatedGlowElevation.value },
+        borderWidthProvider = borderWidthProvider,
+        glowElevationProvider = glowElevationProvider,
         focusModifier = focusModifier,
     )
 }
@@ -189,8 +195,6 @@ fun Modifier.tvFocusIndicator(
     return this
         .graphicsLayer {
             alpha = focusState.alphaProvider()
-        }
-        .graphicsLayer {
             this.shape = focusShape
             shadowElevation = focusState.glowElevationProvider().toPx()
             ambientShadowColor = ambientColor

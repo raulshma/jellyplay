@@ -28,6 +28,8 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_media_photo
 import com.raulshma.jellyplay.core.ui.generated.resources.core_media_photo_album
 import com.raulshma.jellyplay.core.ui.generated.resources.core_media_photo_album_plural
 import com.raulshma.jellyplay.core.ui.generated.resources.core_media_photo_plural
+import com.raulshma.jellyplay.core.ui.generated.resources.core_media_playlist
+import com.raulshma.jellyplay.core.ui.generated.resources.core_media_playlist_plural
 import com.raulshma.jellyplay.core.ui.generated.resources.core_media_season
 import com.raulshma.jellyplay.core.ui.generated.resources.core_media_season_plural
 import com.raulshma.jellyplay.core.ui.generated.resources.core_media_series
@@ -68,6 +70,7 @@ fun MediaType.mediaTypeDisplayName(): String = stringResource(
         MediaType.CHANNEL -> Res.string.core_media_channel
         MediaType.BOOK -> Res.string.core_media_book
         MediaType.FOLDER -> Res.string.core_media_folder
+        MediaType.PLAYLIST -> Res.string.core_media_playlist
         MediaType.UNKNOWN -> Res.string.core_media_unknown
     },
 )
@@ -91,6 +94,7 @@ fun MediaType.mediaTypeDisplayNamePlural(): String = stringResource(
         MediaType.CHANNEL -> Res.string.core_media_channel_plural
         MediaType.BOOK -> Res.string.core_media_book_plural
         MediaType.FOLDER -> Res.string.core_media_folder_plural
+        MediaType.PLAYLIST -> Res.string.core_media_playlist_plural
         MediaType.UNKNOWN -> Res.string.core_media_unknown_plural
     },
 )

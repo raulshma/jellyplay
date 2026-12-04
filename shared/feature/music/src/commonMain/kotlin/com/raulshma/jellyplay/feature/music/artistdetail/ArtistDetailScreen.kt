@@ -70,6 +70,7 @@ import com.raulshma.jellyplay.core.ui.components.AnimatedEntrance
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.animation.lessSpringySpec
@@ -188,6 +189,7 @@ private fun ArtistDetailContent(
         MediaImage(
             url = getBackdropUrl(artistId),
             contentDescription = null,
+            size = coil3.size.Size(1280, 720),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (adaptiveInfo.isLandscape && isExpanded) 220.dp else 300.dp),
@@ -392,6 +394,7 @@ private fun AlbumCard(
                 url = imageUrl,
                 contentDescription = album.name,
                 blurHash = album.blurHashes.primary,
+                size = rememberDpDecodeSize(cardWidth),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )

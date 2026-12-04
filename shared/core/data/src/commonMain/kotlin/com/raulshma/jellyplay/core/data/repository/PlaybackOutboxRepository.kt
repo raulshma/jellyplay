@@ -183,3 +183,19 @@ interface PlaybackOutboxRepository {
     /** Reactive snapshot of pending entries ordered oldest-first, for the sync details sheet. */
     fun getAllFlow(): Flow<List<PlaybackOutboxEntry>>
 }
+
+/**
+ * Narrow batched intent-probe collaborator beside [PlaybackOutboxRepository]
+ * (whose surface ratchet keeps the main outbox seam closed), implemented by the
+ * same [PlaybackOutboxRepositoryImpl] single.
+ */
+interface PlaybackOutboxIntentReads {
+    /**
+     * Returns the subset of [itemIds] that currently have at least one
+     * undelivered intent row (pending or dead-lettered) of [eventType].
+     */
+    suspend fun getUnsyncedIntentItemIds(
+        itemIds: List<String>,
+        eventType: PlaybackOutboxEventType,
+    ): Set<String>
+}

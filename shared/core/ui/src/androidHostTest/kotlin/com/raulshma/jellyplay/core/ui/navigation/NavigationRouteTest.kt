@@ -99,7 +99,6 @@ class NavigationRouteTest {
         Route.MoodPlaylists,
         Route.MoodPlaylistDetail("mp-006"),
         Route.Playlists,
-        Route.PlaylistDetail(playlistId = "playlist-004", playlistName = "Test Playlist"),
         Route.GenreDetail("genre-1", "Action"),
         Route.ChannelDetail("channel-1", "Channel 1"),
         Route.AdminDashboard,

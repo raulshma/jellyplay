@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.download.DownloadOutcomeMessenger
 import com.raulshma.jellyplay.core.data.download.MediaDownloadActions
 import com.raulshma.jellyplay.core.data.offline.OfflineDeleteActions
@@ -11,8 +12,11 @@ import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
+import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
+import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.UserDataContainer
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder
@@ -24,6 +28,7 @@ import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.Playlist
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.data.playback.AudioQueueFacade
 import com.raulshma.jellyplay.core.data.playback.AudioQueueOutcome
 import com.raulshma.jellyplay.core.data.playback.InstantMixError
@@ -69,6 +74,13 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_ser
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_series_notifications_on
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_shown_in_continue_watching
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_shown_in_next_up
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_remove_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_removed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_rename_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_reorder_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_restore_failed
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_undo
 
 /**
  * ViewModel for the media-detail screen — the thin flows + `onEvent` facade
@@ -216,6 +228,16 @@ class DetailViewModel internal constructor(
      * suppresses the badge.
      */
     private val appearanceStore: com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore? = null,
+    /** Narrow playlist entries reader for `MediaType.PLAYLIST` detail pages. */
+    private val playlistEntriesReader: PlaylistEntriesReader? = null,
+    /**
+     * A downloaded playlist's saved entry list — the local-origin twin of
+     * [playlistEntriesReader] (the loader's entries role picks by origin), and
+     * the list "Delete downloads" removes entry by entry.
+     */
+    private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
+    /** Playlist mutations (move/remove/restore/rename/delete) on `MediaType.PLAYLIST` detail pages. */
+    private val playlistRepository: PlaylistRepository? = null,
 ) : JellyPlayViewModel() {
 
     /** Media-detail preference fields, projected centrally off the store slices. */
@@ -293,6 +315,8 @@ class DetailViewModel internal constructor(
         engineStore = stores.engineStore,
         artworkUrls = artworkUrls,
         publishedState = { uiState.value },
+        playlistEntriesReader = playlistEntriesReader,
+        offlinePlaylistEntries = offlinePlaylistEntries,
     )
 
     /**
@@ -415,6 +439,14 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.ShowFromContinueWatching -> showFromContinueWatching()
             is DetailUiEvent.SetLastViewedSeason -> setLastViewedSeason(event.seriesId, event.seasonId)
             is DetailUiEvent.SetShowDetailUpNext -> setShowDetailUpNext(event.enabled)
+            is DetailUiEvent.RetryPlaylistEntries -> loader.retryPlaylistEntries()
+            is DetailUiEvent.LoadMorePlaylistEntries -> loader.loadMorePlaylistEntries()
+            is DetailUiEvent.PlayPlaylistAudio -> playPlaylistAudio(event.startIndex)
+            is DetailUiEvent.MovePlaylistEntry -> movePlaylistEntry(event.entry, event.newIndex)
+            is DetailUiEvent.RemovePlaylistEntry -> removePlaylistEntry(event.entry)
+            is DetailUiEvent.RestorePlaylistEntry -> restorePlaylistEntry(event.itemId)
+            is DetailUiEvent.RenamePlaylist -> renamePlaylist(event.name, event.overview)
+            is DetailUiEvent.DeletePlaylist -> deletePlaylist()
             is DetailUiEvent.HideFranchiseRow -> hideFranchiseRow(event.collectionId)
             is DetailUiEvent.SetSeriesNotifications -> setSeriesNotifications(event.enabled)
         }
@@ -435,6 +467,7 @@ class DetailViewModel internal constructor(
         episodesProvider = { _session.value?.episodes ?: emptyMap() },
         seasonsProvider = { _session.value?.seasons ?: emptyList() },
         onContentMutated = loader::refreshAfterOfflineMutation,
+        playlistEntryItemIds = offlinePlaylistEntries?.let { entries -> { playlistId -> entries.entryItemIds(playlistId) } },
     )
     private val resyncActions = actionFactories.resync.create(
         scope = scope,
@@ -802,6 +835,15 @@ class DetailViewModel internal constructor(
                 },
                 relatedItems = state.relatedItems.patchedWhereContained(),
                 collectionItems = state.collectionItems.patchedWhereContained(),
+                playlistState = if (state.playlistState.entries.any { it.item.id == itemId }) {
+                    state.playlistState.copy(
+                        entries = state.playlistState.entries.map { entry ->
+                            if (entry.item.id == itemId) entry.copy(item = patch(entry.item)) else entry
+                        },
+                    )
+                } else {
+                    state.playlistState
+                },
                 episodes = if (state.episodes.any { (_, seasonEpisodes) ->
                         seasonEpisodes.any { it.id == itemId }
                     }
@@ -1028,6 +1070,146 @@ class DetailViewModel internal constructor(
         }
     }
 
+    private fun playPlaylistAudio(startIndex: Int) {
+        val state = loader.state.value
+        // The offline copy queues only the tracks on the device — the same
+        // entry filter the screen applied when it counted [startIndex].
+        val downloadedIds = if (state.origin?.isLocal == true) mediaDownloadActions.downloadedIds.value else null
+        val audioTracks = state.playlistState.entries
+            .map { it.item }
+            .filter { it.mediaType.isAudioType && (downloadedIds == null || it.id in downloadedIds) }
+        if (audioTracks.isEmpty()) return
+        val playlistName = state.detail?.item?.name
+        launch {
+            audioQueueFacade.playTracks(
+                tracks = audioTracks,
+                startIndex = startIndex.coerceIn(0, audioTracks.lastIndex),
+                albumFallback = playlistName,
+            )
+        }
+    }
+
+    private fun movePlaylistEntry(entry: PlaylistEntry, newIndex: Int) {
+        val repo = playlistRepository ?: return
+        val entryId = entry.playlistItemId ?: return
+        val playlistId = loader.state.value.detail?.item?.id ?: return
+        val current = loader.state.value.playlistState.entries
+        val fromIndex = current.indexOfFirst { it.playlistItemId == entryId }
+        if (fromIndex == -1 || fromIndex == newIndex) return
+        val boundedIndex = newIndex.coerceIn(0, current.lastIndex)
+        val reordered = current.toMutableList().apply {
+            val moved = removeAt(fromIndex)
+            add(boundedIndex, moved)
+        }
+        loader.update {
+            it.copy(playlistState = it.playlistState.copy(entries = reordered, isMutating = true))
+        }
+        launch {
+            repo.movePlaylistItem(playlistId, entryId, boundedIndex)
+                .onFailure { error ->
+                    val fallback = strings.get(Res.string.detail_playlist_reorder_failed)
+                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
+                    loader.reloadPlaylistEntries()
+                }
+            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
+        }
+    }
+
+    private fun removePlaylistEntry(entry: PlaylistEntry) {
+        val repo = playlistRepository ?: return
+        val entryId = entry.playlistItemId ?: return
+        val playlistId = loader.state.value.detail?.item?.id ?: return
+        val current = loader.state.value.playlistState
+        val updatedEntries = current.entries.filterNot { it.playlistItemId == entryId }
+        val updatedTotal = (current.totalCount - 1).coerceAtLeast(updatedEntries.size)
+        loader.update {
+            it.copy(
+                playlistState = it.playlistState.copy(
+                    entries = updatedEntries,
+                    totalCount = updatedTotal,
+                    isMutating = true,
+                ),
+            )
+        }
+        launch {
+            repo.removeItemsFromPlaylist(playlistId, listOf(entryId))
+                .onSuccess {
+                    _messages.tryEmit(
+                        DetailMessage.PlaylistItemRemoved(
+                            text = strings.get(Res.string.detail_playlist_removed, entry.item.name),
+                            undoLabel = strings.get(Res.string.detail_playlist_undo),
+                            itemId = entry.item.id,
+                        ),
+                    )
+                }
+                .onFailure { error ->
+                    val fallback = strings.get(Res.string.detail_playlist_remove_failed)
+                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
+                    loader.reloadPlaylistEntries()
+                }
+            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
+        }
+    }
+
+    private fun restorePlaylistEntry(itemId: String) {
+        val repo = playlistRepository ?: return
+        val playlistId = loader.state.value.detail?.item?.id ?: return
+        loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
+        launch {
+            repo.addItemsToPlaylist(playlistId, listOf(itemId))
+                .onSuccess { loader.reloadPlaylistEntries() }
+                .onFailure { error ->
+                    val fallback = strings.get(Res.string.detail_playlist_restore_failed)
+                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
+                }
+            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
+        }
+    }
+
+    private fun renamePlaylist(name: String, overview: String) {
+        val repo = playlistRepository ?: return
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) return
+        val trimmedOverview = overview.trim().ifBlank { null }
+        val detail = loader.state.value.detail ?: return
+        val playlistId = detail.item.id
+        loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
+        launch {
+            repo.updatePlaylist(playlistId, name = trimmedName, overview = trimmedOverview)
+                .onSuccess {
+                    loader.update { state ->
+                        val cur = state.detail ?: return@update state
+                        if (cur.item.id != playlistId) return@update state
+                        state.copy(
+                            detail = cur.copy(
+                                item = cur.item.copy(name = trimmedName, overview = trimmedOverview),
+                            ),
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    val fallback = strings.get(Res.string.detail_playlist_rename_failed)
+                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
+                }
+            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
+        }
+    }
+
+    private fun deletePlaylist() {
+        val repo = playlistRepository ?: return
+        val playlistId = loader.state.value.detail?.item?.id ?: return
+        loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = true)) }
+        launch {
+            repo.deletePlaylist(playlistId)
+                .onSuccess { _messages.tryEmit(DetailMessage.PlaylistDeleted) }
+                .onFailure { error ->
+                    val fallback = strings.get(Res.string.detail_playlist_delete_failed)
+                    _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
+                }
+            loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
+        }
+    }
+
     /**
      * Toggles the CURRENT series' new-episode notification opt-in (the
      * ⋮ menu entry and the upcoming rows' bell both land here). An episode resolves
@@ -1115,8 +1297,12 @@ class DetailViewModel internal constructor(
     fun getChapterImageUrl(itemId: String, imageIndex: Int, tag: String?): String =
         imageUrlProvider.getChapterImageUrl(itemId, imageIndex, tag)
 
-    fun getBackdropUrl(itemId: String): String =
-        imageUrlProvider.getBackdropUrl(itemId)
+    fun getBackdropUrl(itemId: String, maxWidth: Int? = null): String =
+        if (maxWidth != null) {
+            imageUrlProvider.getBackdropUrl(itemId, maxWidth = maxWidth)
+        } else {
+            imageUrlProvider.getBackdropUrl(itemId)
+        }
 
     /**
      * The item/tag-aware artwork resolver (the [ArtworkUrls] seam): one

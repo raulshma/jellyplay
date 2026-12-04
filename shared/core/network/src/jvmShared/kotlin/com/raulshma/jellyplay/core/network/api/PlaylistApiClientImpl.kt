@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.network.api
 
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.Playlist
+import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.PlaylistItem
 import com.raulshma.jellyplay.core.model.isAudioType
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -26,7 +27,7 @@ import org.jellyfin.sdk.api.client.extensions.*
  */
 class PlaylistApiClientImpl(
     private val engine: JellyfinApiEngine,
-) : PlaylistApiClient {
+) : PlaylistApiClient, PlaylistEntriesApiClient {
 
     override suspend fun getPlaylists(limit: Int): Result<List<Playlist>> = engine.withApi { api ->
         val response = api.itemsApi.getItems(
@@ -79,6 +80,26 @@ class PlaylistApiClientImpl(
                 runTimeTicks = item.runTimeTicks,
             )
         }
+    }
+
+    override suspend fun getPlaylistEntries(
+        playlistId: String,
+        startIndex: Int,
+        limit: Int,
+    ): Result<PlaylistEntriesPage> = engine.withApi { api ->
+        // The dedicated playlist route is load-bearing: it is the only read
+        // that carries PlaylistItemId (the token remove/move match as a
+        // string) — the generic /Items?parentId= read leaves it null on
+        // Jellyfin 12, which strips every row menu and strands the mutations.
+        // It also sits outside the 60 s browse cache, so a reload after an
+        // undo or a rollback is fresh.
+        val response = api.playlistsApi.getPlaylistItems(
+            playlistId = playlistId.toUUID(),
+            startIndex = startIndex,
+            limit = limit,
+            fields = LIST_ITEM_FIELDS,
+        ).content
+        response.toPlaylistEntriesPage(engine.currentMaxParentalRating)
     }
 
     override suspend fun createPlaylist(

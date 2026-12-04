@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,13 +66,14 @@ internal fun TrickplayPeekOverlay(
     // Retain the last tile so the fade-out has a frame to animate.
     var rendered by remember { mutableStateOf(peek) }
     if (peek != null) rendered = peek
-    val alpha by animateFloatAsState(
+    val alphaState = animateFloatAsState(
         targetValue = if (peek != null) 1f else 0f,
         animationSpec = tween(durationMillis = 200),
         label = "trickplayPeekFade",
     )
+    val isVisible by remember { derivedStateOf { alphaState.value > 0f } }
     val tile = rendered
-    if (tile == null || alpha <= 0f) return
+    if (tile == null || !isVisible) return
 
     val info = tile.info
     // Guards mirror the player's TrickplayManager: a malformed manifest
@@ -91,7 +93,7 @@ internal fun TrickplayPeekOverlay(
         modifier = modifier
             .size(width = peekWidth, height = tileHeight)
             // Alpha first so the hairline border fades with the frame.
-            .graphicsLayer { this.alpha = alpha }
+            .graphicsLayer { this.alpha = alphaState.value }
             .clip(ShapeCache.smooth8)
             .border(1.dp, Color.White.copy(alpha = 0.25f), ShapeCache.smooth8),
     ) {

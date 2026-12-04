@@ -34,6 +34,7 @@ import com.raulshma.jellyplay.feature.music.generated.resources.Res
 import com.raulshma.jellyplay.feature.music.generated.resources.music_play
 import com.raulshma.jellyplay.feature.music.generated.resources.music_unknown_artist
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import androidx.compose.animation.core.animateFloatAsState
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -91,6 +92,7 @@ fun CloverShapeAlbumCard(
                         url = imageUrl,
                         contentDescription = album.name,
                         blurHash = album.blurHashes.primary,
+                        size = rememberDpDecodeSize(140.dp),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(140.dp)

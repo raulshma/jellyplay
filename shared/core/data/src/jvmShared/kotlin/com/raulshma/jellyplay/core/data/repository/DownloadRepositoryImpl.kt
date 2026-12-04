@@ -1,16 +1,18 @@
 package com.raulshma.jellyplay.core.data.repository
 
-import com.raulshma.jellyplay.core.concurrency.mapConcurrentCatching
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.catalogue.EpisodeCatalogue
 import com.raulshma.jellyplay.core.data.catalogue.EpisodeCatalogueSnapshot
 import com.raulshma.jellyplay.core.data.download.ActiveDownloadCount
+import com.raulshma.jellyplay.core.data.download.BatchDownloadCore
+import com.raulshma.jellyplay.core.data.download.BatchItemStart
 import com.raulshma.jellyplay.core.data.download.DownloadQueue
 import com.raulshma.jellyplay.core.data.download.SeriesEpisodeDownloads
 import com.raulshma.jellyplay.core.data.download.TrackDownloadStatusWindow
 import com.raulshma.jellyplay.core.data.log.Log
 import com.raulshma.jellyplay.core.data.util.DownloadDelegate
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
+import com.raulshma.jellyplay.core.data.util.SQLITE_HOST_VARIABLE_CHUNK_SIZE
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.datastore.toEnumOrNull
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
@@ -24,10 +26,8 @@ import com.raulshma.jellyplay.core.database.entity.DownloadEntity
 import com.raulshma.jellyplay.core.database.entity.SeriesDownloadPolicyEntity
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.AutoDownloadSuggestion
-import com.raulshma.jellyplay.core.model.maxBitrate
 import com.raulshma.jellyplay.core.model.DownloadFileInventory
 import com.raulshma.jellyplay.core.model.DownloadItem
-import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -36,15 +36,15 @@ import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.OfflineSubtitleManifest
 import com.raulshma.jellyplay.core.model.TimeSource
 import com.raulshma.jellyplay.core.model.TrickplayInfo
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -113,6 +113,25 @@ class DownloadRepositoryImpl(
      * The per-item download recipe (prepare + execute + artifact bundle).
      */
     private val downloadDelegate: DownloadDelegate,
+    /**
+     * Dispatcher running downstream mapping / `distinctUntilChanged` transforms
+     * on reactive download flows off the UI collector thread.
+     */
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /**
+     * The shared multi-item enqueue fan-out ([BatchDownloadCore]): the
+     * once-per-batch cap check, the batch quality, and the 4-wide resolve →
+     * start map. Defaults to a core over this repository's own seams, so the
+     * hand-built test repositories need no argument; Koin passes the
+     * process-wide single so the series and playlist batches share one
+     * permit set.
+     */
+    private val downloadBatch: BatchDownloadCore = BatchDownloadCore(
+        resolveDetail = { itemId -> mediaRepository().getMediaDetail(itemId, force = false).getOrNull() },
+        delegate = downloadDelegate,
+        downloadsStore = downloadsStore,
+        storagePolicy = storagePolicy,
+    ),
 ) : DownloadRepository,
     // The promoted feature-facing read seams (DownloadQueue,
     // TrackDownloadStatusWindow, ActiveDownloadCount, SeriesEpisodeDownloads)
@@ -127,10 +146,6 @@ class DownloadRepositoryImpl(
     ActiveDownloadCount,
     SeriesEpisodeDownloads,
     SeriesDownloadPolicyStore {
-
-    // Caps the number of episodes processed concurrently when queueing a series
-    // download. Avoids launching 20+ parallel OkHttp calls + Coil decodes at once.
-    private val downloadPermits = Semaphore(permits = 4)
 
     // The shared deletion choreography (see the class KDoc for the six-step
     // ordering spec) — the same collaborator OfflineRepositoryImpl's three
@@ -172,6 +187,7 @@ class DownloadRepositoryImpl(
         downloadDao.getAllDownloads().map { entities ->
             entities.map { it.toDownloadItem() }
         }.distinctUntilChanged { old, new -> old.rendersSameAs(new) }
+            .flowOn(computeDispatcher)
 
     override fun getActiveDownloadProgress(): Flow<Map<String, DownloadProgress>> =
         downloadDao.getActiveDownloadProgress()
@@ -180,6 +196,7 @@ class DownloadRepositoryImpl(
             // move an active row's bytes/speed (e.g. a COMPLETED flip on some
             // other row) collapse to nothing downstream.
             .distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override suspend fun getAllDownloadsSnapshot(): List<DownloadItem> =
         downloadDao.getAllDownloadsSnapshot().map { it.toDownloadItem() }
@@ -194,6 +211,7 @@ class DownloadRepositoryImpl(
         downloadDao.getDownloadsByMediaItemIdsFlow(mediaItemIds).map { entities ->
             entities.map { it.toDownloadItem() }
         }.distinctUntilChanged { old, new -> old.rendersSameAs(new) }
+            .flowOn(computeDispatcher)
 
     override fun getActiveDownloadCount(): Flow<Int> =
         downloadDao.getActiveDownloadCount()
@@ -209,7 +227,10 @@ class DownloadRepositoryImpl(
     override val isSupported: Boolean = true
 
     override fun observeCompletedDownloadedIds(): Flow<Set<String>> =
-        downloadDao.getCompletedDownloadedItemIds().map(List<String>::toSet).distinctUntilChanged()
+        downloadDao.getCompletedDownloadedItemIds()
+            .map(List<String>::toSet)
+            .distinctUntilChanged()
+            .flowOn(computeDispatcher)
 
     override suspend fun getDownloadByMediaItemId(mediaItemId: String): DownloadItem? =
         downloadDao.getDownloadByMediaItemId(mediaItemId)?.toDownloadItem()
@@ -427,16 +448,11 @@ class DownloadRepositoryImpl(
         episodeIds: Map<String, List<String>>?,
     ): Result<List<String>> = runCatchingRethrowingCancellation {
         withContext(Dispatchers.IO) {
-            val prefs = downloadsStore.downloads.first()
-            // The storage cap only needs to be evaluated once for the whole
-            // enqueue batch: no bytes are actually downloaded here (the
-            // DownloadWorker runs later), so every per-episode SUM(downloadedBytes)
-            // would return an identical value. StoragePolicy.enforce reads the
-            // current bytes once (via its injected provider) and compares
-            // against both ceilings. The returned currentBytes is handed to
-            // each per-episode start as a precomputed hint so the cap check
-            // inside startDownload skips its own aggregate query.
-            val batchCurrentBytes = storagePolicy.enforce()
+            // The cap check is the batch's first act, ahead of the series
+            // metadata write below: a refused batch leaves no row behind.
+            // Everything per-episode (the batch quality, the budget hint,
+            // the 4-wide resolve → start map) is the shared fan-out's.
+            val batch = downloadBatch.openBatch()
 
             // Detail fetch and episode catalogue are independent round-trips —
             // start both before awaiting either so series download setup pays
@@ -471,11 +487,9 @@ class DownloadRepositoryImpl(
             // item intake uses (DownloadIntakeImpl.start). This is deliberate:
             // the series path must not re-implement the bundle recipe and risk
             // silently dropping an artifact (see DownloadIntake kdoc). Only the
-            // series/season metadata + budget guard + concurrency permit live
-            // here; everything else is DownloadDelegate.executeDownload.
-            val delegate = downloadDelegate
-            val qualityMaxBitrate = qualityToMaxBitrate(prefs.downloadQuality)
-            val budgetHint = if (batchCurrentBytes >= 0) batchCurrentBytes else null
+            // series/season metadata lives here; the budget guard, the
+            // concurrency permits, and the per-item starts are
+            // BatchDownloadCore's.
             val downloadIds = mutableListOf<String>()
 
             for (season in targetSeasons) {
@@ -489,40 +503,13 @@ class DownloadRepositoryImpl(
                     allEpisodes
                 }
 
-                // The catching map drops the FAILED episodes (the transform
-                // logs each one before yielding null); the trailing
-                // filterNotNull narrows the nullable-completion type the
-                // surviving list still carries.
-                val episodeResults = downloadPermits.mapConcurrentCatching(episodes) { episode ->
-                    try {
-                        val episodeDetail = mediaRepository().getMediaDetail(episode.id, force = false).getOrNull()
-                        // Single per-episode recipe shared with DownloadIntake.start
-                        // via DownloadDelegate.startOne — no inline prepare/execute to
-                        // drift out of sync. Series downloads bundle every external
-                        // subtitle (null selection); per-item picker selection lives
-                        // only on the single-item DownloadIntake.start path.
-                        val result = episodeDetail?.let {
-                            delegate.startOne(it, qualityMaxBitrate, null, budgetHint)
-                        }
-                        result?.downloadItem?.let { it.id to it.downloadPath }
-                    } catch (ce: CancellationException) {
-                        // Preserve structured concurrency: if the parent
-                        // scope (e.g. user navigated away) is cancelled,
-                        // the cancellation must propagate instead of
-                        // being silently turned into a dropped result.
-                        throw ce
-                    } catch (e: Exception) {
-                        // Surface the per-episode failure so the user
-                        // has a clue why an episode is missing from the
-                        // queue. Future: aggregate a failure count and
-                        // expose it through the Result/uiState.
-                        Log.w(TAG, "Failed to queue episode ${episode.id} (${episode.name})", e)
-                        null
-                    }
-                }
+                // Episodes that could not be queued (detail fetch failed, no
+                // startable source) are reported Unavailable by the fan-out
+                // and dropped here; the series contract is the queued ids.
+                val enqueued = downloadBatch.startAll(episodes, batch)
+                    .mapNotNull { it as? BatchItemStart.Started }
 
-                val enqueued = episodeResults.filterNotNull()
-                enqueued.map { it.first }.forEach { downloadIds.add(it) }
+                enqueued.forEach { downloadIds.add(it.download.id) }
 
                 // The series row was seeded above with REMOTE poster/backdrop
                 // URLs (so the per-episode saves don't each re-download the
@@ -533,7 +520,7 @@ class DownloadRepositoryImpl(
                 // whenever the preload raced or was evicted.
                 val firstEpisodeDir = enqueued
                     .asSequence()
-                    .mapNotNull { it.second?.takeIf { p -> p.isNotBlank() } }
+                    .mapNotNull { it.download.downloadPath?.takeIf { p -> p.isNotBlank() } }
                     .mapNotNull { File(it).parentFile }
                     .firstOrNull()
                 if (firstEpisodeDir != null) {
@@ -619,12 +606,12 @@ class DownloadRepositoryImpl(
     // so the write is the notify (no count re-issue — see the mutation-sites
     // note above resumeInterruptedDownloads).
     override suspend fun moveToFront(id: String): Result<Unit> = runCatchingRethrowingCancellation {
-        val front = downloadDao.getAllDownloadsSnapshot().maxOfOrNull { it.priority } ?: 0
+        val front = downloadDao.getMaxPriority()
         downloadDao.updatePriority(id, front + 1)
     }
 
     override suspend fun moveToBack(id: String): Result<Unit> = runCatchingRethrowingCancellation {
-        val back = downloadDao.getAllDownloadsSnapshot().minOfOrNull { it.priority } ?: 0
+        val back = downloadDao.getMinPriority()
         downloadDao.updatePriority(id, back - 1)
     }
 
@@ -677,11 +664,14 @@ class DownloadRepositoryImpl(
             deletionCore.delete(
                 downloads = deletable,
                 deleteMetadataRows = {
-                    deletable.forEach { entity ->
-                        offlineMediaDao.deleteById(entity.mediaItemId)
-                        playbackStateDao.deleteById(entity.mediaItemId)
-                        syncBaselineDao.deleteById(entity.mediaItemId)
-                    }
+                    deletable.map { it.mediaItemId }
+                        .distinct()
+                        .chunked(SQLITE_HOST_VARIABLE_CHUNK_SIZE)
+                        .forEach { ids ->
+                            offlineMediaDao.deleteByIds(ids)
+                            playbackStateDao.deleteByIds(ids)
+                            syncBaselineDao.deleteByIds(ids)
+                        }
                 },
             )
         } ?: return AutoDownloadSweepResult.EMPTY
@@ -870,15 +860,6 @@ class DownloadRepositoryImpl(
         )
         if (!keepSeriesArm) entity.seriesId?.let { clearSeriesArmIfNoDownloads(it) }
     }
-
-    /**
-     * Maps a [DownloadQuality] preference to the max bitrate (bits/s) passed
-     * to the stream-URL builder. `null` means "no cap" → original quality.
-     * Values are aligned with [AdaptiveBitrateManager] streaming presets so
-     * the downloaded file matches what the user would see streamed at the
-     * equivalent quality.
-     */
-    private fun qualityToMaxBitrate(quality: DownloadQuality): Int? = quality.maxBitrate
 
     companion object {
         private const val TAG = "DownloadRepository"

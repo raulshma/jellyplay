@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.desktop.player.mpv
 
+import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvCore
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -223,6 +224,20 @@ object MpvLib {
     private const val LIST_VALUES_OFFSET = 8L
     private const val LIST_KEYS_OFFSET = 16L
 
+    /**
+     * `mpv_event_property` C layout: `{ const char *name; int format; void *data; }`.
+     * On both 64-bit (8 + 4 + 4 pad = 16) and 32-bit (4 + 4 = 8), `data` sits at
+     * `2 * POINTER_SIZE` and `name` sits at offset 0.
+     */
+    val EVENT_PROPERTY_DATA_OFFSET: Long = (Native.POINTER_SIZE * 2).toLong()
+
+    /**
+     * Thread-local 16-byte native scratch buffer reused by single-value JNA
+     * property reads/writes (`mpv_get_property` / `mpv_set_property`) so hot
+     * property polling avoids per-call `Memory(...)` malloc + Cleaner churn.
+     */
+    private val scratchMem: ThreadLocal<Memory> = ThreadLocal.withInitial { Memory(NODE_BYTE_SIZE) }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     /**
@@ -261,7 +276,7 @@ object MpvLib {
         // memory. The Structure path therefore returns null for every
         // list/map property, leaving the engine's track listing empty.
         // Offsets are the x64 C layouts (constants below).
-        val mem = Memory(NODE_BYTE_SIZE)
+        val mem = scratchMem.get()
         val rc = mpv.mpv_get_property(ctx, name, FORMAT_NODE, mem)
         if (rc < 0) return null
         try {
@@ -269,6 +284,88 @@ object MpvLib {
         } finally {
             mpv.mpv_free_node_contents(mem)
         }
+    }
+
+    private fun readNumericNode(node: Pointer): Double? = when (node.getInt(NODE_FORMAT_OFFSET)) {
+        FORMAT_DOUBLE -> node.getDouble(0)
+        FORMAT_INT64 -> node.getLong(0).toDouble()
+        else -> null
+    }
+
+    /**
+     * Extracts only the three `demuxer-cache-state` fields consumed by
+     * [MpvCore.decodeBufferedRanges] directly from an `mpv_node` pointer
+     * (e.g. `mpv_event_property.data`), skipping unrelated subtrees and
+     * intermediate Kotlin maps.
+     */
+    fun readDemuxerCacheStateAt(node: Pointer): MpvCore.DemuxerCacheStateSnapshot? {
+        val format = node.getInt(NODE_FORMAT_OFFSET)
+        if (format != FORMAT_NODE && format != FORMAT_NODE_MAP) return null
+        val list = node.getPointer(0) ?: return MpvCore.DemuxerCacheStateSnapshot(null, null, null)
+        val num = list.getInt(0)
+        if (num <= 0) return MpvCore.DemuxerCacheStateSnapshot(null, null, null)
+        val values = list.getPointer(LIST_VALUES_OFFSET) ?: return MpvCore.DemuxerCacheStateSnapshot(null, null, null)
+        val keys = list.getPointer(LIST_KEYS_OFFSET) ?: return null
+        var seekableRanges: List<Pair<Double, Double>>? = null
+        var demuxerStartTime: Double? = null
+        var cacheEnd: Double? = null
+        for (i in 0 until num) {
+            val key = keys.getPointer((i * Native.POINTER_SIZE).toLong())?.getString(0) ?: continue
+            when (key) {
+                "demuxer-start-time" -> demuxerStartTime = readNumericNode(values.share(i * NODE_BYTE_SIZE))
+                "cache-end" -> cacheEnd = readNumericNode(values.share(i * NODE_BYTE_SIZE))
+                "seekable-ranges" -> {
+                    val rangeNode = values.share(i * NODE_BYTE_SIZE)
+                    val rangeFormat = rangeNode.getInt(NODE_FORMAT_OFFSET)
+                    if (rangeFormat == FORMAT_NODE || rangeFormat == FORMAT_NODE_ARRAY) {
+                        val rangeList = rangeNode.getPointer(0)
+                        val rangeNum = rangeList?.getInt(0) ?: 0
+                        val rangeValues = if (rangeNum > 0) rangeList?.getPointer(LIST_VALUES_OFFSET) else null
+                        if (rangeValues != null) {
+                            val parsed = ArrayList<Pair<Double, Double>>(rangeNum)
+                            for (r in 0 until rangeNum) {
+                                val entryNode = rangeValues.share(r * NODE_BYTE_SIZE)
+                                val entryFormat = entryNode.getInt(NODE_FORMAT_OFFSET)
+                                if (entryFormat != FORMAT_NODE && entryFormat != FORMAT_NODE_MAP) continue
+                                val entryList = entryNode.getPointer(0) ?: continue
+                                val entryNum = entryList.getInt(0)
+                                if (entryNum <= 0) continue
+                                val entryVals = entryList.getPointer(LIST_VALUES_OFFSET) ?: continue
+                                val entryKeys = entryList.getPointer(LIST_KEYS_OFFSET) ?: continue
+                                var start: Double? = null
+                                var end: Double? = null
+                                for (k in 0 until entryNum) {
+                                    val ek = entryKeys.getPointer((k * Native.POINTER_SIZE).toLong())?.getString(0) ?: continue
+                                    when (ek) {
+                                        "start" -> start = readNumericNode(entryVals.share(k * NODE_BYTE_SIZE))
+                                        "end" -> end = readNumericNode(entryVals.share(k * NODE_BYTE_SIZE))
+                                    }
+                                }
+                                if (start != null && end != null) parsed.add(start to end)
+                            }
+                            seekableRanges = parsed
+                        }
+                    }
+                }
+            }
+        }
+        return MpvCore.DemuxerCacheStateSnapshot(
+            seekableRangesSec = seekableRanges,
+            demuxerStartTimeSec = demuxerStartTime,
+            cacheEndSec = cacheEnd,
+        )
+    }
+
+    fun getPropertyDouble(ctx: Pointer, name: String): Double? {
+        val mem = scratchMem.get()
+        val rc = mpv.mpv_get_property(ctx, name, FORMAT_DOUBLE, mem)
+        return if (rc >= 0) mem.getDouble(0) else null
+    }
+
+    fun getPropertyFlag(ctx: Pointer, name: String): Boolean {
+        val mem = scratchMem.get()
+        val rc = mpv.mpv_get_property(ctx, name, FORMAT_FLAG, mem)
+        return rc >= 0 && mem.getInt(0) != 0
     }
 
     /**
@@ -320,20 +417,20 @@ object MpvLib {
     }
 
     fun setPropertyDouble(ctx: Pointer, name: String, value: Double): Boolean {
-        val mem = Memory(8)
+        val mem = scratchMem.get()
         mem.setDouble(0, value)
         return mpv.mpv_set_property(ctx, name, FORMAT_DOUBLE, mem) >= 0
     }
 
     /** Integer magnitudes (the subtitle-style `sub-pos`/`sub-margin-y`) via MPV_FORMAT_INT64. */
     fun setPropertyInt(ctx: Pointer, name: String, value: Int): Boolean {
-        val mem = Memory(8)
+        val mem = scratchMem.get()
         mem.setLong(0, value.toLong())
         return mpv.mpv_set_property(ctx, name, FORMAT_INT64, mem) >= 0
     }
 
     fun setPropertyFlag(ctx: Pointer, name: String, value: Boolean): Boolean {
-        val mem = Memory(4)
+        val mem = scratchMem.get()
         mem.setInt(0, if (value) 1 else 0)
         return mpv.mpv_set_property(ctx, name, FORMAT_FLAG, mem) >= 0
     }

@@ -13,8 +13,11 @@ package com.raulshma.jellyplay.feature.player.video.engine
  * (seek/pause/play/stop/load/track change) so the first observation after one
  * of them dispatches.
  */
+import kotlin.concurrent.Volatile
+
 internal class TimePosDedupe {
 
+    @Volatile
     private var lastAcceptedSec: Double? = null
 
     /** True = dispatch the observation; false = dedupe it (moved < [TIME_POS_DEDUPE_SEC]). */

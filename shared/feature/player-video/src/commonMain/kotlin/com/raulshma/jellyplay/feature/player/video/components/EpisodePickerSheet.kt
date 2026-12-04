@@ -48,6 +48,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.hasWatchProgress
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
@@ -287,6 +288,7 @@ private fun EpisodeRow(
                 url = imageUrl,
                 contentDescription = episode.name,
                 blurHash = episode.blurHashes.primary,
+                size = rememberDpDecodeSize(140.dp, 79.dp),
                 modifier = Modifier.fillMaxWidth(),
                 contentScale = ContentScale.Crop,
             )

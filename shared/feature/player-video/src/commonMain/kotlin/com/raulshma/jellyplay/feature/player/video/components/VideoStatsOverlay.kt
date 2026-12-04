@@ -186,8 +186,6 @@ fun VideoStatsOverlay(
     modifier: Modifier = Modifier,
 ) {
     val stats by statsFlow.collectAsStateWithLifecycle()
-    val currentPositionMs by currentPositionFlow.collectAsStateWithLifecycle()
-    val bufferedRanges by bufferedRangesFlow.collectAsStateWithLifecycle()
     val detection by detectionFlow.collectAsStateWithLifecycle()
 
     Column(
@@ -215,30 +213,15 @@ fun VideoStatsOverlay(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("video-stats-content"),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            StatsSection(stringResource(Res.string.player_video_stats_playback)) {
-                StatsRow(stringResource(Res.string.player_video_stats_state), if (isPlaying) stringResource(Res.string.player_video_stats_playing) else playbackState)
-                StatsRow(stringResource(Res.string.player_video_stats_position), formatDurationMsLocal(currentPositionMs))
-                StatsRow(stringResource(Res.string.player_video_duration), formatDurationMsLocal(durationMs))
-                if (durationMs > 0) {
-                    val progress = (currentPositionMs.toFloat() / durationMs.toFloat() * 100f)
-                    StatsRow(stringResource(Res.string.player_video_stats_progress), "${formatFixed(progress.toDouble(), 1)}%")
-                }
-                StatsRow(stringResource(Res.string.player_video_speed), "${playbackSpeed}x")
-                val bufferHealthMs = (stats.bufferedPositionMs - currentPositionMs).coerceAtLeast(0L)
-                StatsRow(stringResource(Res.string.player_video_stats_buffer_health), formatDurationMsLocal(bufferHealthMs))
-                StatsRow(stringResource(Res.string.player_video_stats_buffered), formatDurationMsLocal(stats.bufferedPositionMs))
-                // the multi-range readout — count of distinct cached
-                // windows plus their total span, so a dropped window after a
-                // forward seek is visible as "2 ranges" rather than one scalar.
-                if (bufferedRanges.isNotEmpty()) {
-                    val totalBufferedMs = bufferedRanges.sumOf { it.last - it.first }
-                    StatsRow(
-                        stringResource(Res.string.player_video_stats_buffered_ranges),
-                        "${bufferedRanges.size} · ${formatDurationMsLocal(totalBufferedMs)}",
-                    )
-                }
-                StatsRow(stringResource(Res.string.player_video_stats_clock), rememberCurrentTimeString())
-            }
+            PlaybackStatsSection(
+                isPlaying = isPlaying,
+                playbackState = playbackState,
+                durationMs = durationMs,
+                playbackSpeed = playbackSpeed,
+                bufferedPositionMs = stats.bufferedPositionMs,
+                currentPositionFlow = currentPositionFlow,
+                bufferedRangesFlow = bufferedRangesFlow,
+            )
 
             if (stats.videoCodec != null || stats.videoResolution != null) {
                 StatsSection(stringResource(Res.string.player_video_video)) {
@@ -450,6 +433,44 @@ fun VideoStatsOverlay(
                 StatsRow(stringResource(Res.string.player_video_decoder_mode), decoderMode)
             }
         }
+    }
+}
+
+@Composable
+private fun PlaybackStatsSection(
+    isPlaying: Boolean,
+    playbackState: String,
+    durationMs: Long,
+    playbackSpeed: Float,
+    bufferedPositionMs: Long,
+    currentPositionFlow: StateFlow<Long>,
+    bufferedRangesFlow: StateFlow<List<LongRange>>,
+) {
+    val currentPositionMs by currentPositionFlow.collectAsStateWithLifecycle()
+    val bufferedRanges by bufferedRangesFlow.collectAsStateWithLifecycle()
+    StatsSection(stringResource(Res.string.player_video_stats_playback)) {
+        StatsRow(stringResource(Res.string.player_video_stats_state), if (isPlaying) stringResource(Res.string.player_video_stats_playing) else playbackState)
+        StatsRow(stringResource(Res.string.player_video_stats_position), formatDurationMsLocal(currentPositionMs))
+        StatsRow(stringResource(Res.string.player_video_duration), formatDurationMsLocal(durationMs))
+        if (durationMs > 0) {
+            val progress = (currentPositionMs.toFloat() / durationMs.toFloat() * 100f)
+            StatsRow(stringResource(Res.string.player_video_stats_progress), "${formatFixed(progress.toDouble(), 1)}%")
+        }
+        StatsRow(stringResource(Res.string.player_video_speed), "${playbackSpeed}x")
+        val bufferHealthMs = (bufferedPositionMs - currentPositionMs).coerceAtLeast(0L)
+        StatsRow(stringResource(Res.string.player_video_stats_buffer_health), formatDurationMsLocal(bufferHealthMs))
+        StatsRow(stringResource(Res.string.player_video_stats_buffered), formatDurationMsLocal(bufferedPositionMs))
+        // the multi-range readout — count of distinct cached
+        // windows plus their total span, so a dropped window after a
+        // forward seek is visible as "2 ranges" rather than one scalar.
+        if (bufferedRanges.isNotEmpty()) {
+            val totalBufferedMs = bufferedRanges.sumOf { it.last - it.first }
+            StatsRow(
+                stringResource(Res.string.player_video_stats_buffered_ranges),
+                "${bufferedRanges.size} · ${formatDurationMsLocal(totalBufferedMs)}",
+            )
+        }
+        StatsRow(stringResource(Res.string.player_video_stats_clock), rememberCurrentTimeString())
     }
 }
 

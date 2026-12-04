@@ -52,7 +52,9 @@ import kotlinx.coroutines.test.runTest
  *     restore;
  *  2. the mini-player reclaim BODY ([PlaybackSession.loadReclaimedEngine]);
  *  3. the retry/reload paths ([PlaybackSession.retryWithEngine] /
- *     [PlaybackSession.retryPlayback] / [PlaybackSession.reloadForStreamChange]);
+ *     [PlaybackSession.retryPlayback] / [PlaybackSession.reloadForStreamChange] /
+ *     [PlaybackSession.switchMediaSource]) — including that every engine-swap
+ *     arm ends in the tracking rebind;
  *  4. the engine-decision fan-out executed session-side (engine errors →
  *     [SessionEvent.ShowError], the FORCE_DIRECT_PLAY fallback chain, ENDED,
  *     and the released-session guards);
@@ -541,6 +543,75 @@ class PlaybackSessionLifecycleTest {
         coVerify(exactly = 1) { playerSessionManager.reloadForStreamChange(selection, 45_000L) }
     }
 
+    @Test
+    fun reloadForStreamChange_rebindsTrackingOntoTheReplacementEngine() = runTest {
+        buildSession(currentItemId = "item-1", playSessionId = "server-1")
+        session.seekPersisted(45_000L)
+        coEvery {
+            playerSessionManager.reloadForStreamChange(any(), any())
+        } returns resolved(PlayMethod.TRANSCODE)
+
+        session.reloadForStreamChange(MediaStreamSelection(audioStreamIndex = null, subtitleStreamIndex = 3))
+
+        // The re-issue is a URL swap: the manager releases the outgoing engine
+        // and loads a replacement, so the tracking job and the media session —
+        // both bound to the released instance — must be rebound (the frozen
+        // seek bar / stats / auto-skip after a server-origin track pick).
+        coVerify(exactly = 1) {
+            playerSessionManager.reloadForStreamChange(MediaStreamSelection(null, 3), 45_000L)
+        }
+        verify(exactly = 1) { mediaSessionController.createForItem("item-1", "Test Movie", "2024") }
+        verify(exactly = 1) { progressReporter.startPositionTracking() }
+        verify(exactly = 1) { progressReporter.startProgressReporting() }
+    }
+
+    @Test
+    fun reloadForStreamChange_unplayableReResolve_keepsTheOutgoingEngineTracked() = runTest {
+        buildSession(currentItemId = "item-1", playSessionId = "server-1")
+        coEvery { playerSessionManager.reloadForStreamChange(any(), any()) } returns null
+
+        session.reloadForStreamChange(MediaStreamSelection(audioStreamIndex = null, subtitleStreamIndex = 3))
+
+        // null = the re-resolve never reached the swap: the live engine is
+        // still the tracked one, and a rebind would re-arm its error latches.
+        verify(exactly = 0) { mediaSessionController.createForItem(any(), any(), any()) }
+        verify(exactly = 0) { progressReporter.startPositionTracking() }
+        verify(exactly = 0) { progressReporter.startProgressReporting() }
+    }
+
+    @Test
+    fun switchMediaSource_rebindsTrackingOntoTheReplacementEngine() = runTest {
+        buildSession(currentItemId = "item-1", playSessionId = "server-1")
+        session.seekPersisted(45_000L)
+        coEvery { playerSessionManager.switchMediaSource("ms-2", any()) } returns resolved(PlayMethod.DIRECT_PLAY)
+
+        session.switchMediaSource("ms-2")
+
+        // A version switch is the same URL swap as the stream re-issue: the
+        // replacement engine takes over playback, so the tracking job and the
+        // media session must follow it (the frozen seek bar / stats after a
+        // Version-sheet pick — the position pipeline stayed on the released
+        // engine on both ExoPlayer and mpv).
+        coVerify(exactly = 1) { playerSessionManager.switchMediaSource("ms-2", 45_000L) }
+        verify(exactly = 1) { mediaSessionController.createForItem("item-1", "Test Movie", "2024") }
+        verify(exactly = 1) { progressReporter.startPositionTracking() }
+        verify(exactly = 1) { progressReporter.startProgressReporting() }
+    }
+
+    @Test
+    fun switchMediaSource_refusedOrUnplayable_keepsTheOutgoingEngineTracked() = runTest {
+        buildSession(currentItemId = "item-1", playSessionId = "server-1")
+        // null covers every no-op: no session / offline / unknown or
+        // already-current source, and an unplayable re-resolve.
+        coEvery { playerSessionManager.switchMediaSource("ms-2", any()) } returns null
+
+        session.switchMediaSource("ms-2")
+
+        verify(exactly = 0) { mediaSessionController.createForItem(any(), any(), any()) }
+        verify(exactly = 0) { progressReporter.startPositionTracking() }
+        verify(exactly = 0) { progressReporter.startProgressReporting() }
+    }
+
     // ── 4. Decision fan-out executed session-side ────────────────────────────
 
     @Test
@@ -749,7 +820,7 @@ class PlaybackSessionLifecycleTest {
         session.advanceCinemaIntro()
 
         assertNull(graph.uiState.value.cinemaIntroState, "no intro state was ever published")
-        coVerify(exactly = 0) { playerSessionManager.loadMedia(any(), any(), any()) }
+        coVerify(exactly = 0) { playerSessionManager.loadMedia(any<String>(), any(), any(), any()) }
     }
 
     @Test
@@ -764,7 +835,7 @@ class PlaybackSessionLifecycleTest {
             "intro-3" to CompletableDeferred<Unit>(),
         )
         val liveLoads = mutableSetOf<String>()
-        coEvery { playerSessionManager.loadMedia(any(), any(), any()) } coAnswers {
+        coEvery { playerSessionManager.loadMedia(any<String>(), any(), any(), any()) } coAnswers {
             val itemId = firstArg<String>()
             liveLoads += itemId
             try {
@@ -816,7 +887,7 @@ class PlaybackSessionLifecycleTest {
         buildSession(realHooks = true)
         var introBodyResumed = false
         val gate = CompletableDeferred<Unit>()
-        coEvery { playerSessionManager.loadMedia(any(), any(), any()) } coAnswers {
+        coEvery { playerSessionManager.loadMedia(any<String>(), any(), any(), any()) } coAnswers {
             gate.await()
             introBodyResumed = true
         }
@@ -870,7 +941,7 @@ class PlaybackSessionLifecycleTest {
         session.advanceCinemaIntro()
 
         assertNull(graph.uiState.value.cinemaIntroState)
-        coVerify(exactly = 1) { playerSessionManager.loadMedia(any(), any(), any()) }
+        coVerify(exactly = 1) { playerSessionManager.loadMedia(any<String>(), any(), any(), any()) }
         coVerify(exactly = 0) { pipeline.start(any(), any()) }
     }
 

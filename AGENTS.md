@@ -8,10 +8,14 @@ inline their content here.
   setting, a sync key, a cache, or a seam: most "obvious" refactors here are
   deliberately closed off by a pinned rule ("a second hand-fold is a
   defect").
-- **Architecture orientation & module map** → `CONTEXT.md`. KMP tree layout,
-  engine/session layering, and the player package↔module anomaly (grepping
-  by package cannot tell the module — the edge is in player-contract's
-  build.gradle.kts).
+- **Architecture orientation & domain index** → `CONTEXT.md` (index linking
+  domain-scoped docs under `docs/context/`). Includes KMP tree layout and the
+  `player-contract` package↔module anomaly (`shared/core/player-contract`
+  uses package `com.raulshma.jellyplay.feature.player.video.engine`, not
+  `core.data.video.engine`).
+- **Judgement-call coding standards (review stage)** → `CODING_STANDARDS.md`.
+  Non-mechanical conventions for state machines, Compose performance,
+  feature-flag retirement, and i18n workflow.
 - **Recorded decisions** (what was tried and rejected, so it is not
   re-litigated) → `docs/adr/`. `0006` governs where a test goes
   (commonTest / jvmTest / androidHostTest / test-fixtures); check it before
@@ -33,16 +37,23 @@ CI runs on PRs and `main`/`kmp-alpha` pushes only — **pushes to `dev/*`
 branches are unverified**, so run the touched modules' lanes yourself:
 
 - Shared module logic: `./gradlew <module>:jvmTest` (commonTest included).
-- Code under `androidMain`: `./gradlew <module>:testAndroidHostTest` and
-  `<module>:compileAndroidMain` for the compile check.
+- Code under `androidMain` / `androidHostTest`: `./gradlew <module>:testAndroidHostTest`
+  plus `<module>:compileAndroidMain` (or `<module>:compileAndroidHostTest` for compile-only checks).
 - App unit suites: `:app:testPhoneStoreDebugUnitTest :app:testTvStoreDebugUnitTest`
-  plus the `testAndroidHostTest` lanes CI names.
+  plus touched `:shared:*:testAndroidHostTest` lanes.
 - Desktop: `./gradlew :apps:desktop:test`.
+- String resources (`strings*.xml`): `./gradlew checkStrings` (or `propagateStrings` to scaffold missing locale keys).
+- Settings sync catalog changes: `./gradlew checkSettingsCatalog` (or `generateSettingsCatalog` to refresh the plugin artifact).
 
-Run lanes sequentially, or at most two heavy ones together — four heavy
-lanes at once OOM-kills the Gradle daemon on this 15 GB box (exit 137).
+Combine 2–3 touched module tasks in a single `./gradlew` call to amortize
+startup, but run at most two heavy lanes together — four heavy lanes at once
+can OOM-kill the Gradle daemon (exit 137). Narrow iterative
+debugging on one failing test with `--tests '*TestName*'` before running the
+full module lane. Before pushing a multi-commit `dev/*` PR, include every
+`:shared:*` module changed in `git diff --name-only main...HEAD`, not just the
+current turn's edits.
 
-The full CI lane list is derived from `settings.gradle.kts` in
-`.github/workflows/kmp-build.yml` ("Derive shared module lanes") and
-ratcheted by `SharedModuleCiLaneGuardTest` — a new shared module joins the
-lane by construction; do not hand-maintain task lists.
+Both the shared module lanes (`jvmJar`/`compileAndroidMain`/`jvmTest`) and the
+`androidHostTest` lanes (every included `:shared:…` module declaring
+`withHostTest {`) are derived in `.github/workflows/kmp-build.yml` and ratcheted
+by `SharedModuleCiLaneGuardTest` — do not hand-maintain task lists.

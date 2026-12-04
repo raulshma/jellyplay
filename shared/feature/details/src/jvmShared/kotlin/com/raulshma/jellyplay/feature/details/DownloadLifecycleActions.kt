@@ -53,6 +53,9 @@ internal data class DownloadLifecycleState(
     val isDownloading: Boolean = false,
     val cellularDownloadWarningMb: Int? = null,
     val isDownloadingSeries: Boolean = false,
+    // True while the playlist batch verb is starting ([downloadPlaylist]) — the
+    // ⋮ entry reads "Downloading…" and ignores taps under it.
+    val isDownloadingPlaylist: Boolean = false,
     val downloadSheetEpisodes: Map<String, List<MediaItem>> = emptyMap(),
     val downloadSheetLoadingSeasons: Set<String> = emptySet(),
     val downloadedEpisodeIds: Set<String> = emptySet(),
@@ -90,6 +93,7 @@ internal data class DownloadLifecycleState(
 internal data class DownloadRootState(
     val isDownloading: Boolean = false,
     val isDownloadingSeries: Boolean = false,
+    val isDownloadingPlaylist: Boolean = false,
     val downloadedEpisodeIds: Set<String> = emptySet(),
     val downloadPicker: DownloadPickerState = DownloadPickerState(),
     val cellularDownloadWarningMb: Int? = null,
@@ -187,6 +191,7 @@ internal class DownloadLifecycleActions(
             DownloadRootState(
                 isDownloading = it.isDownloading,
                 isDownloadingSeries = it.isDownloadingSeries,
+                isDownloadingPlaylist = it.isDownloadingPlaylist,
                 downloadedEpisodeIds = it.downloadedEpisodeIds,
                 downloadPicker = it.downloadPicker,
                 cellularDownloadWarningMb = it.cellularDownloadWarningMb,
@@ -389,6 +394,58 @@ internal class DownloadLifecycleActions(
     }
 
     /**
+     * The playlist batch verb ([DownloadIntake.startPlaylist]): every entry of
+     * the session playlist at the default quality, behind ONE storage-policy
+     * check — no sheet and no cellular warning, the batch core owns admission.
+     * The result's three counts travel on [DetailMessage.PlaylistDownload] for
+     * the screen to format; a batch that cannot start reports its error there
+     * with nothing written.
+     */
+    fun downloadPlaylist() {
+        val detail = session.value?.detail ?: run {
+            scope.launch {
+                messages.tryEmit(
+                    DetailMessage.PlaylistDownload(
+                        queuedCount = 0,
+                        alreadyDownloaded = 0,
+                        unavailable = 0,
+                        error = strings.get(Res.string.detail_error_details_not_loaded),
+                    ),
+                )
+            }
+            return
+        }
+        val item = detail.item
+        if (item.mediaType != MediaType.PLAYLIST) return
+
+        scope.launch {
+            _state.update { it.copy(isDownloadingPlaylist = true) }
+            downloadIntake.startPlaylist(item.id)
+                .onSuccess { result ->
+                    messages.tryEmit(
+                        DetailMessage.PlaylistDownload(
+                            queuedCount = result.queued,
+                            alreadyDownloaded = result.alreadyDownloaded,
+                            unavailable = result.unavailable,
+                            error = null,
+                        ),
+                    )
+                }
+                .onFailure { error ->
+                    messages.tryEmit(
+                        DetailMessage.PlaylistDownload(
+                            queuedCount = 0,
+                            alreadyDownloaded = 0,
+                            unavailable = 0,
+                            error = UserErrorMessages.resolve(error, strings.get(Res.string.detail_error_download_failed)),
+                        ),
+                    )
+                }
+            _state.update { it.copy(isDownloadingPlaylist = false) }
+        }
+    }
+
+    /**
      * The series download sheet's "Auto-download" arm action (gh-225
      * follow-up): arms the session series WITHOUT enqueueing anything — the
      * policy store's [SeriesDownloadPolicyStore.manualArmSeries] with the
@@ -573,6 +630,7 @@ internal class DownloadLifecycleActions(
             it.copy(
                 isDownloading = false,
                 isDownloadingSeries = false,
+                isDownloadingPlaylist = false,
                 cellularDownloadWarningMb = null,
                 downloadPicker = DownloadPickerState(),
                 downloadSheetEpisodes = emptyMap(),

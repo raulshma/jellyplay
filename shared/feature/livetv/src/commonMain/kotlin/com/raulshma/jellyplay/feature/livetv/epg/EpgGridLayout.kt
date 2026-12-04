@@ -220,8 +220,11 @@ fun LiveTvProgram.startInstant(): Instant? = startDate?.toInstantOrNull()
 fun LiveTvProgram.endInstant(): Instant? =
     endDate?.toInstantOrNull() ?: startDate?.toInstantOrNull()
 
-/** Format an [Instant] for the time-header (e.g. "14:30"). */
-fun Instant.formatTimeHeader(): String {
-    val local = toLocalDateTime(TimeZone.currentSystemDefault())
+/** Format an [Instant] for the time-header (e.g. "14:30") in [timeZone]. */
+fun Instant.formatTimeHeader(timeZone: TimeZone): String {
+    val local = toLocalDateTime(timeZone)
     return "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
 }
+
+/** Format an [Instant] for the time-header (e.g. "14:30"). */
+fun Instant.formatTimeHeader(): String = formatTimeHeader(TimeZone.currentSystemDefault())

@@ -2,8 +2,10 @@ package com.raulshma.jellyplay.feature.book
 
 import android.content.Context
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineNode
+import java.util.IdentityHashMap
 import okio.Path
 
 /**
@@ -35,20 +37,32 @@ actual class PdfOutlineParser(private val applicationContext: Context) {
         PDDocument.load(path.toFile()).use { document ->
             val outline = document.documentCatalog.documentOutline
                 ?: return emptyList()
-            outline.walk(document)
+            val pageIndices = buildPageIndexMap(document)
+            outline.walk(document, pageIndices)
         }
     }.getOrDefault(emptyList())
 
-    private fun PDOutlineNode.walk(document: PDDocument): List<PdfOutlineNode> =
+    private fun buildPageIndexMap(document: PDDocument): Map<COSDictionary, Int> {
+        val pages = document.pages
+        val indices = IdentityHashMap<COSDictionary, Int>(pages.count)
+        pages.forEachIndexed { idx, page ->
+            indices[page.cosObject] = idx
+        }
+        return indices
+    }
+
+    private fun PDOutlineNode.walk(
+        document: PDDocument,
+        pageIndices: Map<COSDictionary, Int>,
+    ): List<PdfOutlineNode> =
         children().asSequence().mapNotNull { item ->
             // Per-item tolerance: a broken subtree must not sink its siblings.
             runCatching {
                 PdfOutlineNode(
                     title = item.title?.trim().orEmpty(),
-                    pageIndex = runCatching { document.pages.indexOf(item.findDestinationPage(document)) }
-                        .getOrNull()
-                        ?.takeIf { it >= 0 },
-                    children = if (item.hasChildren()) item.walk(document) else emptyList(),
+                    pageIndex = runCatching { item.findDestinationPage(document)?.cosObject?.let(pageIndices::get) }
+                        .getOrNull(),
+                    children = if (item.hasChildren()) item.walk(document, pageIndices) else emptyList(),
                 )
             }.getOrNull()
         }.toList()

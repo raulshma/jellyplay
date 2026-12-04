@@ -105,18 +105,27 @@ internal class MediaEngineSessionPlayer(
     private var requestedPlayWhenReady: Boolean =
         boundEngine.isPlaying.value || boundEngine.playbackState.value == EnginePlaybackState.BUFFERING
 
+    private var lastBufferedInvalidationAtMs: Long = 0L
+
     init {
-        // Re-resolve state on every engine signal. StateFlow collections fire
-        // only on real changes; the position stream drives the advancing
-        // session progress bar (gated to ~1 Hz below — the UI's poll cadence,
-        // 4 Hz with controls visible, is far beyond what any session consumer
-        // renders).
-        listOf(
-            boundEngine.playbackState,
-            boundEngine.bufferedPositionMs,
-        ).forEach { flow ->
-            scope.launch {
-                flow.collect { if (!released) invalidateState() }
+        // Re-resolve state on every engine signal. playbackState transitions
+        // invalidate immediately; bufferedPositionMs-only advances are
+        // throttled to >= 1 Hz while playing (immediate while BUFFERING) so
+        // 4 Hz controls-visible ticks do not bypass PositionInvalidationGate.
+        scope.launch {
+            boundEngine.playbackState.collect { if (!released) invalidateState() }
+        }
+        scope.launch {
+            boundEngine.bufferedPositionMs.collect {
+                if (released) return@collect
+                val now = SystemClock.elapsedRealtime()
+                if (
+                    boundEngine.playbackState.value == EnginePlaybackState.BUFFERING ||
+                    now - lastBufferedInvalidationAtMs >= POSITION_INVALIDATION_MIN_INTERVAL_MS
+                ) {
+                    lastBufferedInvalidationAtMs = now
+                    invalidateState()
+                }
             }
         }
         // The position stream: ONE collector on the engine's SHARED internal

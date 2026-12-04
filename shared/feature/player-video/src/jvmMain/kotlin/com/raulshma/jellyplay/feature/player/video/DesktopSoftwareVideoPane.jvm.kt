@@ -155,7 +155,7 @@ internal fun DesktopSoftwareVideoPane(
                 )
             ) {
                 is SwPaneTicker.Poll -> {
-                    publishFrame(surface, sink) { frameBitmap = it }
+                    publishFrame(surface, sink, isPlaying = playingFlow.value) { frameBitmap = it }
                     delay(plan.intervalMs)
                 }
 
@@ -211,27 +211,24 @@ internal fun DesktopSoftwareVideoPane(
 private suspend fun publishFrame(
     surface: SoftwareFrameVideoSurface,
     sink: FrameSink,
+    isPlaying: Boolean,
     into: (ImageBitmap?) -> Unit,
 ) {
-    val pulled = withContext(Dispatchers.Default) {
-        try {
+    withContext(Dispatchers.Default) {
+        val pulled = try {
             surface.pullFrame(sink.nativeMemory, sink.widthPx, sink.heightPx, sink.strideBytes)
         } catch (_: Throwable) {
             false   // released engine mid-flight: next tick finds another world
         }
-    }
-    if (!pulled) return
-    withContext(Dispatchers.Default) {
+        if (!pulled) return@withContext
         sink.nativeMemory.read(0, sink.stageBytes, 0, sink.stageBytes.size)
-        // Dedup guard for the paused watchdog cadence: rebuild the Skia raster
-        // only when the composited payload actually changed (seek step while
-        // paused), not on every unchanged tick. Conservative by construction —
-        // if it ever over-fires (the bgr0 4th channel is documented
-        // uninitialized garbage), the cost is a redundant raster, NEVER a
-        // missed update.
-        if (!sink.stageBytes.contentEquals(sink.lastPublished)) {
-            System.arraycopy(sink.stageBytes, 0, sink.lastPublished, 0, sink.stageBytes.size)
+        // While paused (watchdog cadence), skip rasterizing unchanged frames.
+        // While playing, mpv paces frame delivery so skip the full-frame
+        // contentEquals scan and swap stageBytes <-> lastPublished in O(1)
+        // after installPixels copies synchronously out of stageBytes.
+        if (isPlaying || !sink.stageBytes.contentEquals(sink.lastPublished)) {
             into(sink.acquireImageBitmap())
+            sink.swapBuffers()
         }
     }
 }
@@ -279,11 +276,19 @@ private class FrameSink(widthPx: Int, heightPx: Int) {
     val strideBytes: Long = ((widthPx * 4L + STRIDE_ALIGN - 1) / STRIDE_ALIGN) * STRIDE_ALIGN
     val nativeMemory: Memory = Memory(strideBytes * heightPx)
 
-    /** Staging array consumed by Skia makeRaster (BGRA_8888, opaque). */
-    val stageBytes: ByteArray = ByteArray((strideBytes * heightPx).toInt())
+    /** Staging array consumed by Skia installPixels (BGRA_8888, opaque). */
+    var stageBytes: ByteArray = ByteArray((strideBytes * heightPx).toInt())
+        private set
 
-    /** Snapshot of the last RASTERIZED payload — the dedup baseline. */
-    val lastPublished: ByteArray = ByteArray((strideBytes * heightPx).toInt())
+    /** Snapshot of the last RASTERIZED payload — swapped in O(1) after publish. */
+    var lastPublished: ByteArray = ByteArray((strideBytes * heightPx).toInt())
+        private set
+
+    fun swapBuffers() {
+        val tmp = lastPublished
+        lastPublished = stageBytes
+        stageBytes = tmp
+    }
 
     /**
      * Pixel layout the pooled [Bitmap]s present to Skia — identical to what
@@ -322,20 +327,24 @@ private class FrameSink(widthPx: Int, heightPx: Int) {
     private val rasterPool = Array(POOL_SIZE) {
         Bitmap().apply { allocPixels(imageInfo) }
     }
+    private val imageBitmapPool = Array(POOL_SIZE) { index ->
+        rasterPool[index].asComposeImageBitmap()
+    }
     private var poolCursor = 0
 
     /**
      * Installs the current [stageBytes] payload into the next pooled bitmap
-     * and returns it as an [ImageBitmap]. The bytes are copied into the
-     * bitmap's native pixels; the bitmap then stays unmutated for the next two
-     * publishes (see [rasterPool]).
+     * and returns its pre-wrapped [ImageBitmap]. Distinct references across
+     * the 3-slot ring preserve Compose State inequality without per-frame
+     * wrapper allocation.
      */
     fun acquireImageBitmap(): ImageBitmap {
-        val bitmap = rasterPool[poolCursor]
+        val slot = poolCursor
         poolCursor = (poolCursor + 1) % POOL_SIZE
+        val bitmap = rasterPool[slot]
         bitmap.installPixels(imageInfo, stageBytes, strideBytes.toInt())
         bitmap.notifyPixelsChanged()
-        return bitmap.asComposeImageBitmap()
+        return imageBitmapPool[slot]
     }
 
     companion object {

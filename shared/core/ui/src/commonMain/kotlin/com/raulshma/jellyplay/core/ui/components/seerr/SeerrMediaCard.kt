@@ -46,6 +46,8 @@ import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
+private val SeerrPosterDecodeSize = rowCardDecodeSize(width = 360, aspectRatio = 2f / 3f)
+
 @Composable
 fun SeerrMediaCard(
     item: SeerrSearchItem,
@@ -106,7 +108,7 @@ fun SeerrMediaCard(
                     // rowCardDecodeSize policy; 360 ≈ 2× density for typical
                     // grid card widths, resolving to the same 360×540 as the
                     // former fixed size (without the 512×512 over-decode).
-                    size = rowCardDecodeSize(width = 360, aspectRatio = 2f / 3f),
+                    size = SeerrPosterDecodeSize,
                 )
             } else {
                 Box(

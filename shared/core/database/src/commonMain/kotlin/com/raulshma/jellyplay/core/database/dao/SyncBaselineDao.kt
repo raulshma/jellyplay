@@ -113,6 +113,9 @@ interface SyncBaselineDao {
     @Query("DELETE FROM sync_baseline WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    @Query("DELETE FROM sync_baseline WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
     /** Cascade helper for series deletes (the `seriesId` link lives on offline_media). */
     @Query(
         """

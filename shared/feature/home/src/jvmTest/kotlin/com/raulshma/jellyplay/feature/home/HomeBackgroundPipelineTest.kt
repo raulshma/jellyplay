@@ -13,7 +13,7 @@ class HomeBackgroundPipelineTest {
     @Test
     fun homeBackgroundState_holdsColorAndThemeFlag() {
         val state = HomeBackgroundState(
-            backgroundColor = Color.Black,
+            backgroundColorState = StaticState(Color.Black),
             isLightTheme = false,
         )
         assertEquals(Color.Black, state.backgroundColor)

@@ -1,7 +1,10 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.data.repository.DetailLoadState
+import com.raulshma.jellyplay.core.model.DetailOrigin
 import com.raulshma.jellyplay.core.model.HomeFreshness
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.RemoteConnectivity
 import com.raulshma.jellyplay.core.model.UserDataChange
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
@@ -34,8 +37,8 @@ import org.junit.Rule
  * the shared test scheduler — runCurrent / advanceTimeBy, never
  * advanceUntilIdle-then-emit.
  *
- * The three pins document current truth (behavior unchanged — these tests
- * are the first surface that bites when the choreography regresses):
+ * The pins document current truth (behavior unchanged — these tests are the
+ * first surface that bites when the choreography regresses):
  *
  * 1. **Burst collapse**: user-data changes arriving within one debounce
  *    window collapse into exactly ONE silent refresh load — the
@@ -48,6 +51,10 @@ import org.junit.Rule
  * 3. **Clobber latch**: an attachment-only tick (same contentGeneration)
  *    adopts the attachment fields but leaves the consumer's optimistic
  *    content untouched; a genuinely new generation is adopted wholesale.
+ * 4. **Origin rides the generation**: the same-generation branch never
+ *    writes `origin`; a mode flip arrives as a new generation (the provider
+ *    mints one per published resolution) and the wholesale adoption carries
+ *    the origin across it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailLoadOrchestratorChoreographyTest {
@@ -226,5 +233,47 @@ class DetailLoadOrchestratorChoreographyTest {
                 g.orchestrator.state.value.detail!!.item.isFavorite,
                 "a new resolution adopts server truth over the optimistic patch",
             )
+        }
+
+    // ── Pin 4: the origin rides the generation ─────────────────────────────
+    //
+    // The same-generation branch above never writes `origin`, which is sound
+    // only because the origin is content: the provider mints a generation for
+    // every published resolution (a mode flip included — pinned on the
+    // provider's own suite), so a flip always arrives here as a NEW generation
+    // and the wholesale adoption is what carries the origin across it. The
+    // playlist entries read and the ⋮ download gates key on that flag.
+
+    @Test
+    fun modeFlip_newGeneration_adoptsTheOrigin() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val g = buildGraph()
+            val flow = g.stubProvider("m1", g.remoteSnapshot(g.movieDetail("m1")))
+            g.orchestrator.load("m1", refresh = false)
+            advanceUntilIdle()
+            assertEquals(DetailOrigin.REMOTE, g.orchestrator.state.value.origin)
+
+            // The flip's snapshot: the local projection, offline connectivity,
+            // the all-false capability set, under a fresh generation.
+            val remote = g.remoteSnapshot(g.movieDetail("m1")).snapshot
+            flow.value = DetailLoadState.Loaded(
+                remote.copy(
+                    context = remote.context.copy(
+                        origin = DetailOrigin.LOCAL_OFFLINE_MODE,
+                        connectivity = RemoteConnectivity.BLOCKED,
+                    ),
+                    capabilities = DetailUiState.DefaultCapabilities,
+                    contentGeneration = remote.contentGeneration + 1,
+                ),
+            )
+            advanceUntilIdle()
+
+            val afterFlip = g.orchestrator.state.value
+            assertEquals(
+                DetailOrigin.LOCAL_OFFLINE_MODE,
+                afterFlip.origin,
+                "a re-resolution adopts its origin, not only the capability slice",
+            )
+            assertFalse(afterFlip.capabilities.remoteDiscovery)
         }
 }

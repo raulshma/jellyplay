@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.data.repository
 
 import com.raulshma.jellyplay.core.data.log.Log
+import com.raulshma.jellyplay.core.data.util.SQLITE_HOST_VARIABLE_CHUNK_SIZE
 import com.raulshma.jellyplay.core.database.dao.DownloadDao
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import java.io.File
@@ -137,12 +138,16 @@ internal class DownloadRecoveryCore(
             }
             // Both DOWNLOADING and QUEUED rows belong to workers that were
             // interrupted mid-flight (transferring or waiting on a concurrency
-            // slot). Reset them to PENDING and re-enqueue so they resume from
-            // their persisted byte offset.
+            // slot). Batch-reset them to PENDING (leaving their persisted byte
+            // offsets intact) and re-enqueue so they resume from disk.
             val stale = downloadDao.getRecoveryRows(DownloadStatus.DOWNLOADING.name) +
                 downloadDao.getRecoveryRows(DownloadStatus.QUEUED.name)
+            stale.map { it.id }
+                .chunked(SQLITE_HOST_VARIABLE_CHUNK_SIZE)
+                .forEach { ids ->
+                    downloadDao.updateStatusForIds(ids, DownloadStatus.PENDING.name)
+                }
             for (download in stale) {
-                downloadDao.updateProgress(download.id, download.downloadedBytes, DownloadStatus.PENDING.name)
                 downloadEnqueuer.enqueueForRecovery(download.id)
             }
         } catch (e: Exception) {

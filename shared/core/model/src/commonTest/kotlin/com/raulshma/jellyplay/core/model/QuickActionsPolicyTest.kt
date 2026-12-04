@@ -137,4 +137,23 @@ class QuickActionsPolicyTest {
             actions,
         )
     }
+
+    @Test
+    fun `playlist quick actions offer PLAY FAVORITE and DETAILS without watched or download`() {
+        val actions = item(MediaType.PLAYLIST).quickActions(
+            MediaQuickActionScope.LIBRARY,
+            includeDownload = true,
+            includeAddToPlaylist = true,
+            includeFavorite = true,
+        )
+
+        assertEquals(
+            listOf(
+                QuickAction.PLAY,
+                QuickAction.FAVORITE,
+                QuickAction.DETAILS,
+            ),
+            actions,
+        )
+    }
 }

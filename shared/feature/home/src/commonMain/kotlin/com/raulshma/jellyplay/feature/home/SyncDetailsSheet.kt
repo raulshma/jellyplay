@@ -45,6 +45,7 @@ import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.formatDurationMs
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -197,6 +198,7 @@ private fun PendingEntryRow(
         MediaImage(
             url = resolved?.posterUrl.orEmpty(),
             contentDescription = item?.name,
+            size = rememberDpDecodeSize(40.dp, 60.dp),
             modifier = Modifier
                 .size(width = 40.dp, height = 60.dp)
                 .aspectRatio(2f / 3f)

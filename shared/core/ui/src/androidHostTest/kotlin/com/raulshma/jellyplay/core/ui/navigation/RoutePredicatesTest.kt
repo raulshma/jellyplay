@@ -147,7 +147,6 @@ class RoutePredicatesTest {
         Route.MoodPlaylists,
         Route.MoodPlaylistDetail("playlist-1"),
         Route.Playlists,
-        Route.PlaylistDetail("playlist-1"),
         Route.GenreDetail("genre-1"),
         // live tv
         Route.LiveTv,

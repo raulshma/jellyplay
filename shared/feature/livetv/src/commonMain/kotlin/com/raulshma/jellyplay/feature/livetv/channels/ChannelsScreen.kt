@@ -47,6 +47,7 @@ import com.raulshma.jellyplay.core.ui.components.rememberStableCallback
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.composables.icons.tabler.Tabler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -209,6 +210,7 @@ private fun ChannelCard(
                     url = imageUrl,
                     contentDescription = channel.name,
                     blurHash = channel.primaryBlurHash,
+                    size = rememberDpDecodeSize(width = 64.dp, height = 48.dp),
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

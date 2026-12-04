@@ -26,6 +26,8 @@ kotlin {
             implementation(project(":shared:core:designsystem"))
             implementation(project(":shared:core:data"))
             implementation(project(":shared:core:ui"))
+            // coil3.size.Size for MediaImage decode sizing in DownloadItemRow (library precedent).
+            implementation(libs.coil.compose)
             // Downloads does not need lifecycle-viewmodel-navigation3: no
             // file imports it — navigation entries use entry<Route> from the
             // nav3 runtime/ui artifacts only.

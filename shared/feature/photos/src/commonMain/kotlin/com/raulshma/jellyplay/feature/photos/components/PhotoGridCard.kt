@@ -20,8 +20,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.gridCellSize
 import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -36,6 +39,11 @@ fun PhotoGridCard(
     isSelected: Boolean = false,
 ) {
     val isTv = LocalTvMode.current
+    val adaptiveInfo = LocalAdaptiveInfo.current
+    val decodeSize = rememberDpDecodeSize(
+        width = adaptiveInfo.gridCellSize(isTv),
+        maxPx = 384,
+    )
     val tvFocusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -81,6 +89,7 @@ fun PhotoGridCard(
                 contentDescription = contentDescription,
                 blurHash = blurHash,
                 contentScale = ContentScale.Crop,
+                size = decodeSize,
                 modifier = Modifier.fillMaxSize(),
             )
         }

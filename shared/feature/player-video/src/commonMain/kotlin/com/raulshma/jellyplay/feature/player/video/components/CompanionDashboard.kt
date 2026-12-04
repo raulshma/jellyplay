@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.request.ImageRequest
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.feature.player.video.rememberIsPortraitOrientation
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -347,6 +348,7 @@ fun CompanionDashboard(
                     MediaImage(
                         url = artworkUrl.orEmpty(),
                         contentDescription = stringResource(Res.string.player_video_poster),
+                        size = rememberDpDecodeSize(90.dp, 135.dp),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(width = 90.dp, height = 135.dp)
@@ -501,6 +503,7 @@ fun OverviewTabContent(
                                 MediaImage(
                                     url = avatarUrl,
                                     contentDescription = person.name,
+                                    size = rememberDpDecodeSize(60.dp),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .size(60.dp)
@@ -748,6 +751,7 @@ fun EpisodesTabContent(
                     MediaImage(
                         url = thumbUrl,
                         contentDescription = episode.name,
+                        size = rememberDpDecodeSize(80.dp, 50.dp),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(width = 80.dp, height = 50.dp)

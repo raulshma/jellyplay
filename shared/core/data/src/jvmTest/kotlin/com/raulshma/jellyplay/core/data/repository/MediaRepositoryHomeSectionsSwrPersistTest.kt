@@ -76,6 +76,9 @@ class MediaRepositoryHomeSectionsSwrPersistTest {
         coEvery { homeSectionCacheDao.get(any(), any(), any()) } answers {
             storedRows[Triple(firstArg(), secondArg(), thirdArg())]
         }
+        coEvery { homeSectionCacheDao.getFetchedAt(any(), any(), any()) } answers {
+            storedRows[Triple(firstArg(), secondArg(), thirdArg())]?.fetchedAt
+        }
         coEvery { homeSectionCacheDao.upsert(any()) } answers {
             val entity = firstArg<HomeSectionCacheEntity>()
             storedRows[Triple(entity.serverId, entity.userId, entity.cacheKey)] = entity

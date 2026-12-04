@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.core.model.DetailOrigin
 import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
@@ -84,6 +85,8 @@ data class DetailUiState(
     val albumTracks: List<MediaItem> = emptyList(),
     // Collection content
     val collectionItems: List<MediaItem> = emptyList(),
+    // Playlist content (ordered MediaItems paired with playlistItemId for mutations)
+    val playlistState: PlaylistEntriesState = PlaylistEntriesState(),
     /** Similar/related items — fetched separately from the core detail so the
      *  screen can render incrementally (title/poster/cast first, similar after). */
     val relatedItems: List<MediaItem> = emptyList(),
@@ -357,6 +360,26 @@ sealed interface DetailUiLoadState {
     ) : DetailUiLoadState
     /** Load complete (incl. LOCAL_REMOTE_FAILURE origin — rendered silently, by decision). */
     data object Loaded : DetailUiLoadState
+}
+
+/** Mutually-exclusive fetch phase for a playlist's entries on [DetailUiState]. */
+sealed interface PlaylistEntriesPhase {
+    data object Idle : PlaylistEntriesPhase
+    data object Loading : PlaylistEntriesPhase
+    data object LoadingMore : PlaylistEntriesPhase
+    data object Loaded : PlaylistEntriesPhase
+    data class Failed(val message: String?) : PlaylistEntriesPhase
+}
+
+/** Ordered entries and lifecycle state for a `MediaType.PLAYLIST` detail screen. */
+@Immutable
+data class PlaylistEntriesState(
+    val entries: List<PlaylistEntry> = emptyList(),
+    val totalCount: Int = 0,
+    val phase: PlaylistEntriesPhase = PlaylistEntriesPhase.Idle,
+    val isMutating: Boolean = false,
+) {
+    val hasMore: Boolean get() = entries.size < totalCount
 }
 
 /**

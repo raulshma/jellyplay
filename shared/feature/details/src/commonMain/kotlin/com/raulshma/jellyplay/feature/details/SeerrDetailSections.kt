@@ -58,6 +58,7 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrReleaseDateType
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProvider
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.FocusRestoringItemRow
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -579,7 +580,8 @@ private fun StreamingProvidersRow(
                                 url = logoUrl,
                                 contentDescription = provider.name,
                                 modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
+                                contentScale = ContentScale.Crop,
+                                size = rememberDpDecodeSize(32.dp),
                             )
                         }
                     }

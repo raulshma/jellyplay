@@ -128,29 +128,23 @@ class HomeSectionsSnapshotStore(
             // Rows older than the window still rewrite, preserving the 24h
             // fetchedAt SWR staleness ceiling for every other path.
             val now = timeSource.nowEpochMillis()
-            val existing = homeSectionCacheDao.get(identity.serverId, identity.userId, cacheKey)
+            val existingFetchedAt = homeSectionCacheDao.getFetchedAt(identity.serverId, identity.userId, cacheKey)
             // Computed once here: the cheap-path check and both
             // rememberHomeSnapshotDedup exits below all need the same value.
             val fingerprint = HomeSnapshotFingerprint.of(result)
+            val withinDedupWindow =
+                existingFetchedAt != null && now - existingFetchedAt < HOME_PERSIST_DEDUP_WINDOW_MS
             // Cheap-path dedup: inside the window, a fingerprint
             // match against the last payload this process persisted/verified
-            // for this exact (server, user, cacheKey, row) skips the full
-            // encode — that encode used to run on every ~1/min refresh and
-            // allocate a several-hundred-KB string even when byte-identical.
-            // INVARIANT: fingerprint equal ⇒ the encode would have been
-            // byte-identical is NOT guaranteed (only section identity, item
-            // ids and their user-data fields are fingerprinted — see
-            // [HomeSnapshotFingerprint]), so a metadata-only change inside
-            // the window persists one refresh cycle later.
-            // Fingerprint unequal, window expired, or no prior state ⇒ the
-            // exact pre-existing encode+compare+write path below runs.
-            if (existing != null && now - existing.fetchedAt < HOME_PERSIST_DEDUP_WINDOW_MS) {
+            // for this exact (server, user, cacheKey, row) skips both the full
+            // payloadJson SQLite read and the JSON encode.
+            if (withinDedupWindow) {
                 val last = lastHomeSnapshotDedup
                 if (last != null &&
                     last.serverId == identity.serverId &&
                     last.userId == identity.userId &&
                     last.cacheKey == cacheKey &&
-                    last.rowFetchedAt == existing.fetchedAt &&
+                    last.rowFetchedAt == existingFetchedAt &&
                     last.fingerprint == fingerprint
                 ) {
                     return
@@ -161,15 +155,18 @@ class HomeSectionsSnapshotStore(
             val payloadJson = withContext(Dispatchers.Default) {
                 com.raulshma.jellyplay.core.database.Converters.encodeHomeSectionsResult(result)
             }
-            if (existing != null &&
-                now - existing.fetchedAt < HOME_PERSIST_DEDUP_WINDOW_MS &&
-                existing.payloadJson == payloadJson
-            ) {
-                // Byte-identical inside the window: remember the fingerprint
-                // (against this row's fetchedAt) so the next in-window
-                // refresh can take the cheap path above.
-                rememberHomeSnapshotDedup(identity, cacheKey, existing.fetchedAt, fingerprint)
-                return
+            if (withinDedupWindow) {
+                val existing = homeSectionCacheDao.get(identity.serverId, identity.userId, cacheKey)
+                if (existing != null &&
+                    now - existing.fetchedAt < HOME_PERSIST_DEDUP_WINDOW_MS &&
+                    existing.payloadJson == payloadJson
+                ) {
+                    // Byte-identical inside the window: remember the fingerprint
+                    // (against this row's fetchedAt) so the next in-window
+                    // refresh can take the cheap path above.
+                    rememberHomeSnapshotDedup(identity, cacheKey, existing.fetchedAt, fingerprint)
+                    return
+                }
             }
             homeSectionCacheDao.upsert(
                 HomeSectionCacheEntity(

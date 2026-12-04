@@ -146,7 +146,7 @@ class TrackSelectionHelperTest {
     }
 
     @Test
-    fun updateTracksFromEngine_audioTracks_prependsDefaultAndMarksEngineAutoSelected() {
+    fun updateTracksFromEngine_audioTracks_omitsSyntheticDefaultAndMarksEngineAutoSelected() {
         availableTracks.value = listOf(
             mediaTrack(0, "English", "eng", TrackType.AUDIO, isSelected = true),
             mediaTrack(1, "Spanish", "spa", TrackType.AUDIO, isSelected = false),
@@ -154,11 +154,34 @@ class TrackSelectionHelperTest {
         helper.updateTracksFromEngine()
 
         val audio = helper.state.value.audioTracks
-        assertEquals(3, audio.size) // Default + 2
-        assertEquals(audio[0].label, "Default")
-        assertFalse(audio[0].isSelected) // engine had a selection
-        assertTrue(audio[1].isSelected) // English auto-selected by engine
-        assertFalse(audio[2].isSelected)
+        assertEquals(2, audio.size) // No duplicate synthetic "Default" row when real tracks exist (#239)
+        assertTrue(audio.none { it.index < 0 })
+        assertTrue(audio[0].isSelected) // English auto-selected
+        assertFalse(audio[1].isSelected)
+    }
+
+    @Test
+    fun updateTracksFromEngine_audioWithDefaultBadge_showsDefaultOnlyOnRealTrack() {
+        mediaStreams = listOf(
+            MediaStream(index = 1, type = StreamType.AUDIO, language = "hin", displayTitle = "Hindi - aac", isDefault = true),
+            MediaStream(index = 2, type = StreamType.AUDIO, language = "eng", displayTitle = "English - aac", isDefault = false),
+        )
+        availableTracks.value = listOf(
+            mediaTrack(0, "Hindi", "hin", TrackType.AUDIO, isSelected = false),
+            mediaTrack(1, "English", "eng", TrackType.AUDIO, isSelected = true),
+        )
+        helper.updateTracksFromEngine()
+
+        val audio = helper.state.value.audioTracks
+        assertEquals(2, audio.size)
+        assertEquals("Hindi - aac", audio[0].label)
+        assertEquals(
+            listOf(com.raulshma.jellyplay.feature.player.video.engine.TrackBadge.DEFAULT),
+            audio[0].badges,
+        )
+        assertFalse(audio[0].isSelected)
+        assertEquals("English - aac", audio[1].label)
+        assertTrue(audio[1].isSelected)
     }
 
     @Test
@@ -244,8 +267,8 @@ class TrackSelectionHelperTest {
 
     @Test
     fun selectAudioTrack_positiveIndex_callsEngineSelectAndUpdatesState() {
-        // Populate via the engine (Default unselected, English auto-selected by
-        // the "eng" preference, Spanish unselected), then user-select Spanish.
+        // Populate via the engine (English auto-selected by the "eng"
+        // preference, Spanish unselected), then user-select Spanish.
         availableTracks.value = listOf(
             mediaTrack(0, "English", "eng", TrackType.AUDIO, isSelected = false),
             mediaTrack(1, "Spanish", "spa", TrackType.AUDIO, isSelected = false),
@@ -254,22 +277,26 @@ class TrackSelectionHelperTest {
         helper.selectAudioTrack(TrackOption(1, "Spanish", "spa", false))
 
         verify { engine.selectTrack(TrackType.AUDIO, 1) }
-        assertFalse(helper.state.value.audioTracks[0].isSelected) // Default
-        assertFalse(helper.state.value.audioTracks[1].isSelected) // English
-        assertTrue(helper.state.value.audioTracks[2].isSelected)   // Spanish
+        assertFalse(helper.state.value.audioTracks[0].isSelected) // English
+        assertTrue(helper.state.value.audioTracks[1].isSelected)   // Spanish
     }
 
     @Test
-    fun selectAudioTrack_negativeIndex_selectsDefaultAndClearsStoredId() {
+    fun selectAudioTrack_negativeIndex_clearsEngineOverrideAndHighlightsRealDefaultTrack() {
+        mediaStreams = listOf(
+            MediaStream(index = 1, type = StreamType.AUDIO, language = "hin", displayTitle = "Hindi - aac", isDefault = true),
+            MediaStream(index = 2, type = StreamType.AUDIO, language = "eng", displayTitle = "English - aac", isDefault = false),
+        )
         availableTracks.value = listOf(
-            mediaTrack(0, "English", "eng", TrackType.AUDIO, isSelected = false),
+            mediaTrack(0, "Hindi", "hin", TrackType.AUDIO, isSelected = false),
+            mediaTrack(1, "English", "eng", TrackType.AUDIO, isSelected = false),
         )
         helper.updateTracksFromEngine()
         helper.selectAudioTrack(TrackOption(-1, "Default", null, true))
 
         verify { engine.selectTrack(TrackType.AUDIO, -1) }
-        assertTrue(helper.state.value.audioTracks[0].isSelected)
-        assertFalse(helper.state.value.audioTracks[1].isSelected)
+        assertTrue(helper.state.value.audioTracks[0].isSelected)  // Hindi [DEFAULT]
+        assertFalse(helper.state.value.audioTracks[1].isSelected) // English
     }
 
     @Test
@@ -651,7 +678,7 @@ class TrackSelectionHelperTest {
     @Test
     fun reset_clearsSelectedTrackId_soLanguageMatchDrivesNextSelection() {
         // preferredAudioLanguage defaults to "eng" when null; use a non-English-only track set so
-        // no language match occurs and Default is selected after reset.
+        // no language match occurs, engine override clears (-1), and the lone real track stays highlighted.
         availableTracks.value = listOf(
             mediaTrack(0, "Espanol", "spa", TrackType.AUDIO, isSelected = true),
         )
@@ -660,9 +687,11 @@ class TrackSelectionHelperTest {
 
         helper.updateTracksFromEngine()
 
-        // No stored override (mock store is inert) and no "eng" match → Default selected.
-        assertTrue(helper.state.value.audioTracks[0].isSelected) // Default
-        assertFalse(helper.state.value.audioTracks[1].isSelected) // Espanol
+        // No stored override (mock store is inert) and no "eng" match → engine default (-1),
+        // real playing track (Espanol) remains highlighted without a duplicate Default row.
+        verify { engine.selectTrack(TrackType.AUDIO, -1) }
+        assertEquals(1, helper.state.value.audioTracks.size)
+        assertTrue(helper.state.value.audioTracks[0].isSelected)
     }
 
     @Test
@@ -673,8 +702,8 @@ class TrackSelectionHelperTest {
             mediaTrack(0, "English", "eng", TrackType.AUDIO, isSelected = false),
         )
         helper.updateTracksFromEngine()
-        // Pending audio index 3 has no match → no selection beyond default
-        assertEquals(2, helper.state.value.audioTracks.size)
+        // Pending audio index 3 has no match → real track list populated cleanly without synthetic row
+        assertEquals(1, helper.state.value.audioTracks.size)
     }
 
     @Test

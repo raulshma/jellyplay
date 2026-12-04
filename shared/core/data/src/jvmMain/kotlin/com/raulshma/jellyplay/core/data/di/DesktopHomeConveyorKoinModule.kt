@@ -62,10 +62,12 @@ internal val desktopHomeConveyorModule: Module = module {
     single<PlaybackOutboxDrainer> {
         PlaybackOutboxDrainerImpl(
             outbox = get(),
+            outboxIntentReads = get(),
             outboxReplay = get(),
             offlineModeManager = get(),
             playedStateSync = get(),
             offlineRepository = get(),
+            offlineWatchedReads = get(),
             userDataWrites = get(),
             userDataAnnouncer = get(),
             cacheInvalidator = get(),

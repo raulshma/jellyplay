@@ -49,6 +49,7 @@ class VolumeBucketTest {
             MediaType.PHOTO,
             MediaType.PHOTO_FOLDER,
             MediaType.FOLDER,
+            MediaType.PLAYLIST,
             MediaType.UNKNOWN,
         ).forEach { type ->
             assertEquals(VolumeBucket.OTHER, volumeBucketFor(type), "expected OTHER for $type")
@@ -64,7 +65,7 @@ class VolumeBucketTest {
         assertEquals(5, perBucket[VolumeBucket.VIDEO]!!.size)
         assertEquals(4, perBucket[VolumeBucket.MUSIC]!!.size)
         assertEquals(1, perBucket[VolumeBucket.AUDIOBOOK]!!.size)
-        assertEquals(7, perBucket[VolumeBucket.OTHER]!!.size)
+        assertEquals(8, perBucket[VolumeBucket.OTHER]!!.size)
         assertEquals(MediaType.entries.size, perBucket.values.sumOf { it.size })
     }
 }

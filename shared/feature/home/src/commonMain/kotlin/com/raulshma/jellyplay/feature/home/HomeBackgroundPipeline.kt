@@ -5,7 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -44,7 +44,7 @@ internal fun rememberHomeBackgroundState(
         isLightTheme = isLightTheme,
         themeBackground = MaterialTheme.colorScheme.background,
     )
-    val backgroundColor by animateColorAsState(
+    val backgroundColorState = animateColorAsState(
         targetValue = targetBackgroundColor,
         animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "backgroundColor",
@@ -63,14 +63,22 @@ internal fun rememberHomeBackgroundState(
         if (navBarColor.value != targetBackgroundColor) navBarColor.value = targetBackgroundColor
     }
 
-    return HomeBackgroundState(backgroundColor = backgroundColor, isLightTheme = isLightTheme)
+    return remember(backgroundColorState, isLightTheme) {
+        HomeBackgroundState(backgroundColorState = backgroundColorState, isLightTheme = isLightTheme)
+    }
 }
 
 @Stable
 internal class HomeBackgroundState(
-    val backgroundColor: Color,
+    val backgroundColorState: State<Color>,
     val isLightTheme: Boolean,
-)
+) {
+    val backgroundColor: Color get() = backgroundColorState.value
+}
+
+/** Allocation-light constant [State] wrapper for draw-phase color/float providers. */
+@Stable
+internal class StaticState<T>(override val value: T) : State<T>
 
 /**
  * The backdrop luminance rule: Rec. 601 weighted perceived brightness decides

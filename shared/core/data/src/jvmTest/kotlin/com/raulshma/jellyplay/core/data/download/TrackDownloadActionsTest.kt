@@ -74,6 +74,8 @@ class TrackDownloadActionsTest {
             episodeIds: Map<String, List<String>>?,
             policyChoice: DownloadIntake.SeriesPolicyChoice,
         ): Result<List<String>> = Result.success(emptyList())
+        override suspend fun startPlaylist(playlistId: String): Result<PlaylistDownloadResult> =
+            Result.success(PlaylistDownloadResult(queued = 0, alreadyDownloaded = 0, unavailable = 0))
         override suspend fun seriesPolicy(seriesId: String): AutoDownloadMode? = null
         override suspend fun startFromItem(item: MediaItem): DownloadRequestResult =
             DownloadRequestResult.Started

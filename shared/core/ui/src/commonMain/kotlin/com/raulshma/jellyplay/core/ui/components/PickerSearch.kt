@@ -8,9 +8,11 @@ package com.raulshma.jellyplay.core.ui.components
  * Turkish/ Hungarian diacritics so "turk" finds "Türkçe" and "ingilizce"
  * finds "İngilizce" — the vocabulary a language/target picker must match.
  */
+private val PICKER_WHITESPACE_REGEX = Regex("\\s+")
+
 fun matchesPickerQuery(query: String, vararg labels: String): Boolean {
     val searchable = labels.joinToString(" ").normalizedPickerText()
-    return query.normalizedPickerText().split(Regex("\\s+"))
+    return query.normalizedPickerText().split(PICKER_WHITESPACE_REGEX)
         .all { it.isBlank() || searchable.contains(it) }
 }
 

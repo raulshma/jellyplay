@@ -9,8 +9,10 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
 import com.raulshma.jellyplay.core.data.repository.MediaCacheInvalidator
 import com.raulshma.jellyplay.core.data.repository.UserDataAnnouncer
@@ -57,10 +59,12 @@ class PlaybackSyncWorkerResilienceTest {
 
     private lateinit var context: Context
     private val outbox: PlaybackOutboxRepository = mockk(relaxed = true)
+    private val outboxIntentReads: PlaybackOutboxIntentReads = mockk(relaxed = true)
     private val outboxReplay: PlaybackOutboxReplay = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
     private val playedStateSync: PlayedStateSync = mockk(relaxed = true)
     private val offlineRepository: OfflineRepository = mockk(relaxed = true)
+    private val offlineWatchedReads: OfflineWatchedReads = mockk(relaxed = true)
     private val userDataSyncScheduler: UserDataSyncScheduler = mockk(relaxed = true)
     private val userDataWrites: UserDataWriteOperations = mockk(relaxed = true)
     private val userDataAnnouncer: UserDataAnnouncer = mockk(relaxed = true)
@@ -76,7 +80,9 @@ class PlaybackSyncWorkerResilienceTest {
         every { offlineModeManager.isOffline } returns false
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns true
         coEvery { outbox.drain() } returns emptyList()
+        coEvery { outboxIntentReads.getUnsyncedIntentItemIds(any(), any()) } returns emptySet()
         coEvery { offlineRepository.getDownloadedItemIds() } returns emptyList()
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns emptySet()
         coEvery { outbox.hasUnsyncedPlayedIntent(any()) } returns false
         coEvery { outbox.hasUnsyncedUnplayedIntent(any()) } returns false
         coEvery { offlineRepository.getOfflineItem(any()) } returns null
@@ -103,10 +109,12 @@ class PlaybackSyncWorkerResilienceTest {
                     createDrainer = { notifier ->
                         PlaybackOutboxDrainerImpl(
                             outbox = outbox,
+                            outboxIntentReads = outboxIntentReads,
                             outboxReplay = outboxReplay,
                             offlineModeManager = offlineModeManager,
                             playedStateSync = playedStateSync,
                             offlineRepository = offlineRepository,
+                            offlineWatchedReads = offlineWatchedReads,
                             userDataWrites = userDataWrites,
                             userDataAnnouncer = userDataAnnouncer,
                             cacheInvalidator = cacheInvalidator,

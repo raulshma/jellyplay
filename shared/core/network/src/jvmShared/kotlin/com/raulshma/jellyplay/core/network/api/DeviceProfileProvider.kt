@@ -481,21 +481,22 @@ internal fun deepMergeDeviceProfile(
     base: org.jellyfin.sdk.model.api.DeviceProfile,
     overlay: JsonObject,
 ): org.jellyfin.sdk.model.api.DeviceProfile {
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = false
-    }
     return try {
-        val baseJson = json.encodeToJsonElement(
+        val baseJson = MERGE_JSON.encodeToJsonElement(
             org.jellyfin.sdk.model.api.DeviceProfile.serializer(),
             base,
         ).let { it as? JsonObject ?: JsonObject(emptyMap()) }
         val merged = deepMergeJson(baseJson, overlay)
-        json.decodeFromJsonElement(org.jellyfin.sdk.model.api.DeviceProfile.serializer(), merged)
+        MERGE_JSON.decodeFromJsonElement(org.jellyfin.sdk.model.api.DeviceProfile.serializer(), merged)
     } catch (e: Exception) {
         NetworkLog.w(MERGE_LOG_TAG, "Ignoring custom device profile: merge/decode failed (${e.message})")
         base
     }
+}
+
+private val MERGE_JSON = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = false
 }
 
 /** File-level tag for the top-level merge helpers (the class's TAG is companion-private). */

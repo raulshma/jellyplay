@@ -96,7 +96,12 @@ class DownloadTransferRunnerTest {
 
         assertEquals(TransferOutcome.Success, result)
         coVerify { dao.markCompleted("dl-1", 1024L, any()) }
-        coVerify { dao.resetRetryCount("dl-1") }
+        // markCompleted is the ONE completion write: it folds the retry-budget
+        // reset and the error-message clear, so neither runs separately.
+        coVerify(exactly = 0) { dao.resetRetryCount(any()) }
+        coVerify(exactly = 0) { dao.updateErrorMessage(any(), any()) }
+        // And the redundant final DOWNLOADING progress write before it is gone.
+        coVerify(exactly = 0) { dao.updateProgressWithSpeed("dl-1", any(), DownloadStatus.DOWNLOADING.name, any()) }
         assertTrue(tempFile.exists() && tempFile.length() == 1024L)
     }
 

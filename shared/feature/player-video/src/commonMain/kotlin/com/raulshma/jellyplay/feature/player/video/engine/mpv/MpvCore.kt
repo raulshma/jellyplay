@@ -367,7 +367,7 @@ public class MpvCore(
     @Volatile
     public var cachedSubStartSec: Double = -1.0
 
-    /** The observed speed cache (desktop only — its getter reads this). */
+    /** The observer-cached playback speed read by both hosts' `playbackSpeed` getters. */
     @Volatile
     public var cachedSpeed: Float = 1f
 
@@ -593,7 +593,19 @@ public class MpvCore(
     }
 
     /**
-     * Folds a `demuxer-cache-state` node (the plain Kotlin tree) into the
+     * Typed `demuxer-cache-state` slice so Android and Desktop hosts can pass
+     * only the three fields [decodeBufferedRanges] needs without building
+     * intermediate nested maps on hot property-change events.
+     */
+    public data class DemuxerCacheStateSnapshot(
+        val seekableRangesSec: List<Pair<Double, Double>>?,
+        val demuxerStartTimeSec: Double?,
+        val cacheEndSec: Double?,
+    )
+
+    /**
+     * Folds a `demuxer-cache-state` payload (either a typed
+     * [DemuxerCacheStateSnapshot] or a plain Kotlin tree map) into the
      * buffered-ranges sink via the shared pure derivation. Per-range detail
      * (`seekable-ranges`, libmpv >= 0.35) is taken directly; older libmpv
      * derives the contiguous `[demuxer-start-time, cache-end]` window clamped
@@ -602,6 +614,15 @@ public class MpvCore(
      */
     public fun decodeBufferedRanges(state: Any?) {
         if (released) return
+        if (state is DemuxerCacheStateSnapshot) {
+            bufferedRangesSink.value = BufferedRanges.fromDemuxerCacheState(
+                demuxerStartTimeSec = state.demuxerStartTimeSec,
+                cacheEndSec = state.cacheEndSec,
+                seekableRangesSec = state.seekableRangesSec,
+                durationMs = effectiveDurationMs,
+            )
+            return
+        }
         val map = state as? Map<*, *> ?: return
         val seekableRanges = (map["seekable-ranges"] as? List<*>)?.mapNotNull { entry ->
             val range = entry as? Map<*, *> ?: return@mapNotNull null

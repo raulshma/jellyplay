@@ -45,6 +45,7 @@ import com.raulshma.jellyplay.feature.player.video.UpNextController
 import com.raulshma.jellyplay.feature.player.video.VideoEffectsController
 import com.raulshma.jellyplay.feature.player.video.engine.EngineBufferHealth
 import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
+import com.raulshma.jellyplay.feature.player.video.engine.InternalPositionSource
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
 import com.raulshma.jellyplay.feature.player.video.engine.NetworkThroughputSnapshot
 import com.raulshma.jellyplay.feature.player.video.engine.StallCause
@@ -913,18 +914,24 @@ private class DiagnosticsTelemetry(
 
     private suspend fun watch(engine: MediaEngine) = coroutineScope {
         // Buffer health: buffered-ahead duration over the current threshold.
+        // Share the engine's internal position ticker when available so
+        // diagnostics do not spawn a duplicate EnginePositionTicker.
+        val sharedPositionFlow = (engine as? InternalPositionSource)?.internalPositionFlow ?: engine.positionFlow
         launch {
             combine(
                 engine.bufferedPositionMs,
-                engine.positionFlow,
+                sharedPositionFlow,
                 rebufferThresholdMs,
-            ) { bufferedMs, _, thresholdMs ->
-                val bufferedAheadMs = (bufferedMs - engine.currentPositionMs).coerceAtLeast(0L)
-                bufferHealth.value = EngineBufferHealth(
-                    bufferedDurationMs = bufferedAheadMs,
-                    rebufferThresholdMs = thresholdMs,
-                    targetBufferDurationMs = TARGET_BUFFER_DURATION_MS,
-                )
+            ) { bufferedMs, posMs, thresholdMs ->
+                val bufferedAheadMs = (bufferedMs - posMs).coerceAtLeast(0L)
+                val current = bufferHealth.value
+                if (current.bufferedDurationMs != bufferedAheadMs || current.rebufferThresholdMs != thresholdMs) {
+                    bufferHealth.value = EngineBufferHealth(
+                        bufferedDurationMs = bufferedAheadMs,
+                        rebufferThresholdMs = thresholdMs,
+                        targetBufferDurationMs = TARGET_BUFFER_DURATION_MS,
+                    )
+                }
             }.collect()
         }
         // Throughput + active stream bitrate from the engine's video stats

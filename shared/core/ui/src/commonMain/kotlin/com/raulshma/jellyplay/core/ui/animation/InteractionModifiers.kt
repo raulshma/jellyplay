@@ -72,15 +72,19 @@ fun Modifier.pressScale(
         animationSpec = spec,
         label = "pressScale",
     )
-    val animatedAlpha by animateFloatAsState(
-        targetValue = if (isPressed && pressedAlpha != null) pressedAlpha else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "pressScaleAlpha",
-    )
+    val animatedAlphaState = if (pressedAlpha != null) {
+        animateFloatAsState(
+            targetValue = if (isPressed) pressedAlpha else 1f,
+            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+            label = "pressScaleAlpha",
+        )
+    } else {
+        null
+    }
     return this.graphicsLayer {
         scaleX = animatedScale
         scaleY = animatedScale
-        if (pressedAlpha != null) this.alpha = animatedAlpha
+        if (animatedAlphaState != null) this.alpha = animatedAlphaState.value
     }
 }
 

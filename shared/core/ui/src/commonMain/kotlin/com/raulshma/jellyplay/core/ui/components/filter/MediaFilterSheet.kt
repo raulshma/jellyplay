@@ -53,6 +53,8 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlayedStatus
 import com.raulshma.jellyplay.core.model.SortOption
 import com.raulshma.jellyplay.core.model.filterableMediaTypes
+import com.raulshma.jellyplay.core.model.selectsFilterSlot
+import com.raulshma.jellyplay.core.model.withFilterSlotToggled
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayNamePlural
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -149,7 +151,7 @@ data class MediaFilterDraft(
     )
 
     fun withMediaTypeToggled(mediaType: MediaType): MediaFilterDraft =
-        copy(mediaTypes = if (mediaType in mediaTypes) mediaTypes - mediaType else mediaTypes + mediaType)
+        copy(mediaTypes = mediaTypes.withFilterSlotToggled(mediaType))
 
     fun withGenreToggled(genre: String): MediaFilterDraft =
         copy(genres = if (genre in genres) genres - genre else genres + genre)
@@ -440,7 +442,7 @@ fun MediaFilterSheet(
                                 filterableMediaTypes.forEach { mediaType ->
                                     GlassFilterChip(
                                         label = mediaType.mediaTypeDisplayNamePlural(),
-                                        selected = mediaType in draft.mediaTypes,
+                                        selected = draft.mediaTypes.selectsFilterSlot(mediaType),
                                         onClick = { draft = draft.withMediaTypeToggled(mediaType) },
                                     )
                                 }

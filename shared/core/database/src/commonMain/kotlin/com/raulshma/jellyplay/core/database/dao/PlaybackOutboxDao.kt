@@ -52,6 +52,19 @@ interface PlaybackOutboxDao {
     suspend fun hasUnsyncedIntent(itemId: String, eventType: String): Boolean
 
     /**
+     * Batched counterpart of [hasUnsyncedIntent]: returns the distinct
+     * `itemId`s from [itemIds] that currently have at least one undelivered
+     * intent row (pending or dead-lettered) of [eventType].
+     */
+    @Query(
+        """
+        SELECT DISTINCT itemId FROM playback_outbox
+        WHERE eventType = :eventType AND itemId IN (:itemIds)
+        """
+    )
+    suspend fun getUnsyncedIntentItemIds(itemIds: List<String>, eventType: String): List<String>
+
+    /**
      * Deletes the item's rows for the given event types (pending and
      * dead-lettered) once a push has delivered the latest local intent to the
      * server. Without this, a dead-lettered flip that is later re-pushed by

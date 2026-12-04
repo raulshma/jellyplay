@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.LibraryFilters
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlayedStatus
 import com.raulshma.jellyplay.core.model.SortOption
+import com.raulshma.jellyplay.core.model.selectsFilterSlot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -191,5 +192,16 @@ class MediaFilterSheetSectionsTest {
             listOf(MediaType.SERIES),
             draft.withMediaTypeToggled(MediaType.MOVIE).mediaTypes,
         )
+    }
+
+    @Test
+    fun `media type toggle clears a selection persisted under the legacy alias`() {
+        // Mirrors LibraryFilters.withMediaTypeToggled: a draft seeded from a
+        // selection saved under AUDIO's legacy name (MUSIC) toggles as Audio.
+        val legacy = MediaFilterDraft(mediaTypes = listOf(MediaType.SERIES, MediaType.MUSIC))
+
+        assertEquals(listOf(MediaType.SERIES), legacy.withMediaTypeToggled(MediaType.AUDIO).mediaTypes)
+        // The chip highlight reads the same slot: "Music" shows as selected.
+        assertTrue(legacy.mediaTypes.selectsFilterSlot(MediaType.AUDIO))
     }
 }

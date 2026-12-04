@@ -61,16 +61,15 @@ internal class HomeDiscoverSources(
      * gate covers the fixed grid.
      */
     private val discoverCache = TtlCacheGate(HomeFreshness.DISCOVER_TTL_MS)
+    private val recentlyGrabbedCache = TtlCacheGate(HomeFreshness.DISCOVER_TTL_MS)
 
     /**
-     * Resets the discover-sections TTL so the next [fetchDiscoverSections]
-     * actually hits the network. Called by the refresher on user-initiated
-     * refresh — the custom Seerr rows ride the forced home-sections fetch
-     * instead (the network layer's force acts as their invalidation), and the
-     * fixed grid is what this gate covers.
+     * Resets the discover-sections and *arr calendar TTLs so the next fetch
+     * hits the network. Called by the refresher on user-initiated refresh.
      */
     fun invalidate() {
         discoverCache.invalidate()
+        recentlyGrabbedCache.invalidate()
     }
 
     /**
@@ -82,12 +81,15 @@ internal class HomeDiscoverSources(
      * errors.
      */
     suspend fun fetchRecentlyGrabbed() {
+        val nowMs = clock.nowEpochMillis()
+        if (!recentlyGrabbedCache.shouldFetch(nowMs)) return
         val now = clock.today()
         val end = now.plus(30, DateTimeUnit.DAY)
         // ArrRepository takes kotlinx.datetime.LocalDate — the refresher's
         // HomeClock seam now speaks kotlinx LocalDate natively.
         arrRepository.refreshCalendar(now, end)
         val items = arrRepository.calendar(now, end).first()
+        recentlyGrabbedCache.markFetched(clock.nowEpochMillis())
         state.update { it.copy(recentlyGrabbed = items.map { it.toSeerrSearchItem() }) }
     }
 

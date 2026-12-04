@@ -75,13 +75,13 @@ The versioning scheme: committed `version.properties`
    - the MR carries ONLY the latest version: replace the Builds pair with
      the new one (arm64 first, x86_64 second) and bump
      `CurrentVersion`/`CurrentVersionCode`;
-   - replace both `commit: TO-FILL-v0.11.13-tag-commit` placeholders with the
+   - replace both `commit: TO-FILL-vX.Y.Z-tag-commit` placeholders with the
      tag hash from step 4;
    - sanity-check metadata:
      ```bash
      fdroid readmeta
      fdroid checkupdates com.raulshma.jellyplay   # expect the two vercodes
-     fdroid build com.raulshma.jellyplay -t v0.11.13 --on-server -v   # if you can
+     fdroid build com.raulshma.jellyplay -t vX.Y.Z --on-server -v   # if you can
      ```
      and confirm the flavor fragment still matches: fdroidserver turns
      `gradle: [phoneFdroid]` into the task `assemblePhoneFdroidRelease`

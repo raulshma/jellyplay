@@ -1,0 +1,46 @@
+# Coding standards (judgement-call rules)
+
+Review-stage conventions for JellyPlay (read during `/code-review`; not required upfront during implementation).
+
+Mechanical invariants are enforced deterministically by test suites rather than prose — see `BareRunCatchingRatchetTest`, `ImplicitStateRatchetTest`, `UnrememberedComposeStateRatchetTest`, `I18nParityRatchetTest`, `SharedModuleCiLaneGuardTest`, and `JellyPlayPluginApiIoDispatcherGuardTest`. Domain terms and pinned one-seam rules live in `GLOSSARY.md`.
+
+## State machines & ViewModels
+
+- **Prefer sealed phases over parallel booleans.** Model genuinely sequential lifecycles (loading, saving, connecting, dialogs/sheets) as one sealed phase or nullable-enum slot so illegal combinations are unrepresentable (see `StateManagementConventions.kt` and `docs/context/state-machines.md`). Keep orthogonal concerns as separate fields.
+- **Delete dead flags.** A state flag with a reader and no writer must be deleted, not migrated or extended.
+- **Dialogs clear before commands dispatch.** A confirmation/discard dialog clears its visibility slot *before* firing its mutating command so the dialog can never outlive the action.
+- **Sync `.value` consumers need read-through projections.** When callers read `StateFlow.value` synchronously, project via a read-through flow rather than `stateIn(SharingStarted.Eagerly)` (which introduces an async stale window).
+- **Every wake condition of a suspended loop must be an observable signal.** When converting a polling loop to `combine(...).first { ... }` or `snapshotFlow`, ensure every predicate input is a reactive `StateFlow`/`State` (never a plain `var` mutated elsewhere while suspended) and pin the wake predicate with a unit test.
+- **Never silently "fix" pinned quirks.** If a doc/KDoc pins a suspected bug or deliberate quirk, preserve it verbatim unless the task explicitly scopes fixing it with pins.
+
+## Composition shape vs behavior (ADR-0009)
+
+- **Do not bundle composition/layout refactors with behavior changes.** Structural UI reshapes (extracting scaffolds, unifying chrome, changing composable signatures) land in their own reviewable commits separate from behavior/logic fixes.
+
+## Compose & runtime performance
+
+- **No per-card effects in scrolling containers.** Never attach `LaunchedEffect`, `DisposableEffect`, or lifecycle observers per item inside `LazyRow`/`LazyColumn`/`LazyVerticalGrid` cards; hoist shared observation to the list/screen host.
+- **Keep I/O off the main/composition thread.** Blocking disk, Room, DataStore, or OkHttp calls (including `JellyfinRawRequester` consumers) must dispatch onto `Dispatchers.IO` (injectable for tests), never execute synchronously on the caller's dispatcher or during composition.
+- **Tag heterogeneous lazy lists with `contentType`.** Any `Lazy*` container mixing distinct item layouts should provide `contentType` lambdas so Compose can reuse slots.
+- **Avoid per-recomposition allocations.** Hoist static modifiers/lambdas/derivations or wrap derived computations in `remember(keys)` / `derivedStateOf` when inputs change more frequently than outputs.
+
+## Feature-flag retirement & backup compatibility (ADR-0019)
+
+When removing or graduating an experimental feature flag:
+1. Check `ExperimentalStore` / preference specs and keep settings backup/import parsing tolerant of legacy exported keys (unknown or retired keys must not fail restore).
+2. Remove stale entries from `ExperimentalSettingsSearchItems` and settings catalog/summaries.
+3. Clean up all feature-module gate branches (`FeatureDisabledState`, nav guards, Koin bindings) so no dead gated screens or unused module dependencies remain.
+
+## i18n & Compose string resources
+
+- **Default + 8 locales (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`) stay in parity.** Either translate new strings across all 9 locale files in the change, or scaffold via `./gradlew propagateStrings` when deferring translation. `PENDING` entries still count as missing under `I18nParityRatchetTest`, and its baseline is empty, so a deferred key fails CI until it is translated or added to `baselineMissingKeys` with a KDoc reference to a tracking issue.
+- **Mark non-translatable strings explicitly.** Brand names, URLs, acronyms, and proper nouns take `translatable="false"`; intentionally default-locale-only diff keys use the `diff_` prefix.
+- Always verify with `./gradlew checkStrings` after editing `strings*.xml`.
+
+## Test placement (ADR-0006)
+
+- Pure KMP logic → `commonTest`.
+- JVM-only seams (threading, `java.time`, file IO, OkHttp `MockWebServer`, repo-wide source ratchets) → `jvmTest`.
+- Android actuals / Robolectric Compose & worker suites → `androidHostTest` (ensure the module declares `withHostTest {` so CI picks it up automatically).
+- Shared fakes/doubles → `:shared:core:test-fixtures` (test-scoped only).
+- Whenever touching `androidMain`: run `<module>:testAndroidHostTest` locally if the module declares `withHostTest {`, or `<module>:compileAndroidMain` for `androidMain`-only modules without a host test lane — do not stop at `jvmTest`.

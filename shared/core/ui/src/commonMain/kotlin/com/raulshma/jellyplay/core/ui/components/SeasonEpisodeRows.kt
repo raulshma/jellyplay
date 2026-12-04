@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +82,8 @@ fun RowScope.SeasonEpisodeMetaLabels(episode: MediaItem, nameColor: Color) {
  * or tertiary (already downloaded) containers. Bundled so the triple travels
  * as one value through [seasonEpisodeItems] instead of three loose params.
  */
-class SeasonEpisodeRowTints(
+@Immutable
+data class SeasonEpisodeRowTints(
     val selectedContainerColor: Color,
     val nameColor: Color,
     val checkboxColors: CheckboxColors,
