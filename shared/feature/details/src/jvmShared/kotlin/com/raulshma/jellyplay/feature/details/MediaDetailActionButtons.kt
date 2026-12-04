@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.filled.Heart
 import com.composables.icons.tabler.outline.Book
@@ -58,7 +59,6 @@ import com.raulshma.jellyplay.core.model.BookProgressPolicy
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.isAudioType
-import com.raulshma.jellyplay.core.model.isVideoType
 import com.raulshma.jellyplay.core.model.preferredMediaSource
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
@@ -86,6 +86,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_skip_av
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_skip_available_credits
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_skip_available_intro
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_version_select
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 
 import kotlin.math.roundToInt
@@ -127,9 +128,18 @@ internal fun DetailActionButtons(
     val isBook = item.mediaType == MediaType.BOOK
     val isFolder = item.mediaType == MediaType.FOLDER
     val isPlaylist = item.mediaType == MediaType.PLAYLIST
-    val hasPlayablePlaylistItems = isPlaylist && state.core.playlistState.entries.any {
-        it.item.mediaType.isVideoType || it.item.mediaType.isAudioType
-    }
+    // The offline copy plays only what is on the device (the entry filter
+    // onPlayPlaylist applies too), so a copy without one downloaded playable
+    // entry dims the primary button instead of dispatching a dead start.
+    val downloadedItemIdsFlow = LocalDownloadedItemIds.current
+    val downloadedItemIds by remember(downloadedItemIdsFlow) {
+        downloadedItemIdsFlow ?: MutableStateFlow(emptySet())
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
+    val hasPlayablePlaylistItems = isPlaylist && playlistPlaybackEntries(
+        entries = state.core.playlistState.entries,
+        isLocal = state.core.origin?.isLocal == true,
+        downloadedIds = downloadedItemIds,
+    ).isNotEmpty()
     val bookFormat = if (isBook) BookFormat.fromPath(detail.path) else null
     val isReadableBook = bookFormat != null
     val isFormatUnknownBook = isBook && !isReadableBook && detail.path.isNullOrBlank()

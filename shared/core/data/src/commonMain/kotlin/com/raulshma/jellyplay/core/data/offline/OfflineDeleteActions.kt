@@ -30,6 +30,12 @@ import kotlinx.coroutines.launch
  * - Any selected id not seen under a known season is deleted directly so the
  *   selection is honored even if the content snapshot changed between the
  *   sheet and this call (unknown-id defense).
+ *
+ * [playlistEntryItemIds] (optional) names a downloaded playlist's saved entry
+ * list, so a playlist card's delete removes every entry's download — see
+ * [deleteOfflinePlaylist]. Without it a playlist card falls back to the
+ * single-item delete, so a consumer that never shows playlist copies is
+ * unchanged.
  */
 class OfflineDeleteActions(
     private val scope: CoroutineScope,
@@ -37,22 +43,37 @@ class OfflineDeleteActions(
     private val episodesProvider: () -> Map<String, List<MediaItem>> = { emptyMap() },
     private val seasonsProvider: () -> List<MediaItem> = { emptyList() },
     private val onContentMutated: () -> Unit = {},
+    private val playlistEntryItemIds: (suspend (playlistId: String) -> List<String>)? = null,
 ) {
     /**
-     * Quick-action routing: a series card deletes the whole series download;
-     * anything else deletes the single item. This is the one entry point for
-     * quick-action delete sheets (offline home, downloads library).
+     * Quick-action routing: a series card deletes the whole series download, a
+     * playlist card every entry's download, anything else the single item.
+     * This is the one entry point for quick-action delete sheets (offline
+     * home, downloads library).
      */
     fun deleteDownload(item: MediaItem) {
-        if (item.mediaType == MediaType.SERIES) {
-            deleteOfflineSeries(item.id)
-        } else {
-            deleteOfflineItem(item.id)
+        when {
+            item.mediaType == MediaType.SERIES -> deleteOfflineSeries(item.id)
+            item.mediaType == MediaType.PLAYLIST && playlistEntryItemIds != null -> deleteOfflinePlaylist(item.id)
+            else -> deleteOfflineItem(item.id)
         }
     }
 
     /** Deletes a single downloaded item by id. */
     fun deleteOfflineItem(id: String) = deleteAndNotify { offlineRepository.deleteOfflineItem(id) }
+
+    /**
+     * Deletes every downloaded entry of a downloaded playlist — including
+     * entries downloaded before the playlist was. A playlist's own copy has no
+     * download row, so the single-item delete would only drop that copy and
+     * leave the files behind; deleting the entries instead lets the
+     * repository's orphan hygiene remove the copy (and its saved entry list)
+     * with the last entry's download. An entry that is not downloaded is a
+     * no-op delete.
+     */
+    fun deleteOfflinePlaylist(playlistId: String) = deleteAndNotify {
+        playlistEntryItemIds?.invoke(playlistId)?.distinct()?.forEach { offlineRepository.deleteOfflineItem(it) }
+    }
 
     /** Deletes a single downloaded episode by id. */
     fun deleteOfflineEpisode(episodeId: String) =

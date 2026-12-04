@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -48,11 +49,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowDown
 import com.composables.icons.tabler.outline.ArrowUp
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.DotsVertical
+import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Star
@@ -83,6 +86,7 @@ import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
 import com.raulshma.jellyplay.core.ui.components.OfflinePersonItem
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_downloaded
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -96,14 +100,17 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_fo
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_page_progress
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_percent_progress
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_download_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_episodes_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_imdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tmdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_more_like_this_on_device
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_download
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_empty
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_empty_hint
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_entry_not_downloaded
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_more
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_more_options
@@ -125,6 +132,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_time_le
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_up_next
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_watched_badge
 import com.raulshma.jellyplay.feature.details.generated.resources.jellyplay_det_similar_badge
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -1369,6 +1377,16 @@ internal fun DetailPlaylistItemsSection(
     val playlistState = state.core.playlistState
     val entries = playlistState.entries
     val canEdit = state.core.capabilities.remoteDiscovery
+    // The saved entry list loads for the offline copy too (the entries role
+    // picks the read by origin), so the offline notice is only for a playlist
+    // whose entries cannot be read at all.
+    val isLocal = state.core.origin?.isLocal == true
+    // The downloaded-id FLOW local is collected here, at the section: only
+    // the rows read which entries are on the device (marker + row verbs).
+    val downloadedItemIdsFlow = LocalDownloadedItemIds.current
+    val downloadedItemIds by remember(downloadedItemIdsFlow) {
+        downloadedItemIdsFlow ?: MutableStateFlow(emptySet())
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
     var activeMenuRowKey by remember { mutableStateOf<String?>(null) }
 
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
@@ -1383,7 +1401,7 @@ internal fun DetailPlaylistItemsSection(
             }
             Spacer(Modifier.height(12.dp))
             when {
-                !state.core.capabilities.remoteDiscovery -> {
+                !canEdit && !isLocal -> {
                     Text(
                         text = stringResource(Res.string.detail_playlist_offline),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1442,14 +1460,27 @@ internal fun DetailPlaylistItemsSection(
                             // menus at once. Every menu item dismisses before acting, so the
                             // index cannot go stale under an open menu.
                             val rowKey = "${entry.item.id}:$index"
+                            // The offline copy lists every saved entry, downloaded
+                            // or not; one without a download is shown but inert.
+                            val isDownloaded = entry.item.id in downloadedItemIds
+                            val isUnavailableOffline = isLocal && !isDownloaded
                             PlaylistEntryRow(
                                 entry = entry,
                                 index = index + 1,
                                 imageUrl = imageUrl,
-                                isPlayable = entry.item.mediaType.isVideoType || entry.item.mediaType.isAudioType,
+                                isDownloaded = isDownloaded,
+                                isUnavailableOffline = isUnavailableOffline,
+                                isPlayable = !isUnavailableOffline &&
+                                    (entry.item.mediaType.isVideoType || entry.item.mediaType.isAudioType),
                                 canMoveUp = canReorderOrRemove && index > 0,
                                 canMoveDown = canReorderOrRemove && index < entries.lastIndex,
                                 canRemove = canReorderOrRemove,
+                                onDownload = if (isDownloaded || isLocal) null else {
+                                    { callbacks.playlist.onDownloadEntry(entry) }
+                                },
+                                onDeleteDownload = if (isDownloaded) {
+                                    { callbacks.playlist.onDeleteEntryDownload(entry) }
+                                } else null,
                                 menuExpanded = activeMenuRowKey == rowKey,
                                 onOpenMenu = { activeMenuRowKey = rowKey },
                                 onDismissMenu = { if (activeMenuRowKey == rowKey) activeMenuRowKey = null },
@@ -1497,10 +1528,20 @@ private fun PlaylistEntryRow(
     entry: PlaylistEntry,
     index: Int,
     imageUrl: String,
+    /** The entry's item is on the device — the marker, and what offers the row's delete. */
+    isDownloaded: Boolean,
+    /**
+     * The offline copy lists an entry whose item is NOT on the device: it
+     * reads "Not downloaded" and takes no action — no detail, play or menu.
+     */
+    isUnavailableOffline: Boolean,
     isPlayable: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     canRemove: Boolean,
+    // Non-null adds that verb to the row's ⋮ menu.
+    onDownload: (() -> Unit)?,
+    onDeleteDownload: (() -> Unit)?,
     menuExpanded: Boolean,
     onOpenMenu: () -> Unit,
     onDismissMenu: () -> Unit,
@@ -1515,13 +1556,18 @@ private fun PlaylistEntryRow(
     val rowFocusState = rememberTvFocusState(focusedScale = 1.02f)
     val playFocusState = rememberTvFocusState(focusedScale = 1.08f)
     val menuFocusState = rememberTvFocusState(focusedScale = 1.08f)
-    val hasMenuActions = canMoveUp || canMoveDown || canRemove
+    val hasMenuActions = canMoveUp || canMoveDown || canRemove || onDownload != null || onDeleteDownload != null
     val progress = item.progressFraction()
-    val subtitle = remember(item) { formatPlaylistEntrySubtitle(item) }
+    val subtitle = if (isUnavailableOffline) {
+        stringResource(Res.string.detail_playlist_entry_not_downloaded)
+    } else {
+        remember(item) { formatPlaylistEntrySubtitle(item) }
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (isUnavailableOffline) 0.6f else 1f)
             .clip(ShapeCache.smooth12)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
             .then(rowFocusState.focusModifier)
@@ -1529,6 +1575,7 @@ private fun PlaylistEntryRow(
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = !isUnavailableOffline,
                 onClick = onClick,
                 onLongClick = { if (hasMenuActions) onOpenMenu() },
             )
@@ -1591,6 +1638,14 @@ private fun PlaylistEntryRow(
                     Icon(
                         Tabler.Outline.Check,
                         contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                if (isDownloaded) {
+                    Icon(
+                        Tabler.Outline.Download,
+                        contentDescription = stringResource(CoreUiRes.string.core_ui_downloaded),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp),
                     )
@@ -1664,6 +1719,26 @@ private fun PlaylistEntryRow(
                             onClick = {
                                 onDismissMenu()
                                 onMoveDown()
+                            },
+                        )
+                    }
+                    onDownload?.let { download ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.detail_option_download)) },
+                            leadingIcon = { Icon(Tabler.Outline.Download, contentDescription = null) },
+                            onClick = {
+                                onDismissMenu()
+                                download()
+                            },
+                        )
+                    }
+                    onDeleteDownload?.let { deleteDownload ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.detail_delete_download_title)) },
+                            leadingIcon = { Icon(Tabler.Outline.Trash, contentDescription = null) },
+                            onClick = {
+                                onDismissMenu()
+                                deleteDownload()
                             },
                         )
                     }

@@ -9,6 +9,8 @@ import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.isAudioType
+import com.raulshma.jellyplay.core.model.isVideoType
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.navigation.Route
@@ -52,6 +54,37 @@ internal val LocalActiveDownloadFlow = staticCompositionLocalOf<kotlinx.coroutin
  */
 internal val LocalDetailLateEnrichments =
     staticCompositionLocalOf<kotlinx.coroutines.flow.Flow<DetailLateEnrichments>> { DetailLateEnrichments.emptyFlow }
+
+/**
+ * The ids with a completed download on this device (the VM's
+ * `quickActionDownloadedIds` flow — completed items ∪ covered series ids),
+ * provided by [MediaDetailScreen] as the FLOW — not the value — under the same
+ * placement rule as [LocalActiveDownloadFlow]: only the leaves that render a
+ * downloaded marker or gate a download verb collect it (the playlist items
+ * section's rows, the ⋮ options-menu builder, the action row's play gate), so
+ * a download landing anywhere never re-executes the screen root. Null (the
+ * default) when no provider is wired — reads as "nothing downloaded".
+ */
+internal val LocalDownloadedItemIds =
+    staticCompositionLocalOf<kotlinx.coroutines.flow.StateFlow<Set<String>>?> { null }
+
+/**
+ * The entries a playlist's Play dispatches with: the playable ones, and on
+ * the offline copy only those that are on the device — so an undownloaded
+ * row is never the start and Play falls through to the first downloaded
+ * entry. [PlaybackCallbacks.onPlayPlaylist] and the primary Play button
+ * receive a position in the FULL saved list; the caller resolves the start by
+ * identity against this list.
+ */
+internal fun playlistPlaybackEntries(
+    entries: List<PlaylistEntry>,
+    isLocal: Boolean,
+    downloadedIds: Set<String>,
+): List<PlaylistEntry> = entries.filter { entry ->
+    val type = entry.item.mediaType
+    val playable = type.isVideoType || type.isAudioType
+    playable && (!isLocal || entry.item.id in downloadedIds)
+}
 
 /**
  * Pure-data bundle for the media-detail content tree.
@@ -147,6 +180,8 @@ internal data class DetailContentState(
     data class DownloadsExtras(
         val isDownloading: Boolean = false,
         val isDownloadingSeries: Boolean = false,
+        /** True while the playlist batch verb is starting (the ⋮ entry reads "Downloading…"). */
+        val isDownloadingPlaylist: Boolean = false,
         /**
          * Downloaded episode ids for the current series (loaded at screen-open —
          * — and re-read when the download sheet opens). Drives the per-episode
@@ -278,6 +313,17 @@ internal data class DownloadCallbacks(
     /** Replace the pending external-subtitle selection. */
     val onPendingSubtitleSelectionChange: (SubtitleSelection) -> Unit = {},
     val onDownloadSeriesClick: () -> Unit = {},
+    /**
+     * Download every entry of the current playlist (the playlist batch verb —
+     * default quality, all external subtitles, one storage-policy check).
+     */
+    val onDownloadPlaylist: () -> Unit = {},
+    /**
+     * Open the confirm dialog for deleting the offline playlist copy's
+     * downloads — every entry's file, including ones downloaded before the
+     * playlist was.
+     */
+    val onDeletePlaylistDownloads: () -> Unit = {},
     /** Delete the current item's attached download (single item or episode). */
     val onDeleteDownload: () -> Unit = {},
     /** Delete a single downloaded episode by id (from the seasons section). */
@@ -397,8 +443,14 @@ internal data class MetadataCallbacks(
 
 /**
  * Playlist-specific interactions on [MediaDetailScreen] (`MediaType.PLAYLIST`):
- * pagination retry/load-more, item play, item move/remove, and playlist-level
- * rename/delete dialogs.
+ * pagination retry/load-more, item play, item move/remove, per-entry download
+ * verbs, and playlist-level rename/delete dialogs.
+ *
+ * Grouping rule: the two entry download verbs join this bundle because only
+ * the items section renders them — [onDownloadEntry] rides the row-card
+ * quick-action routing (a plain item download, offered on the server's
+ * playlist only), [onDeleteEntryDownload] opens the confirm for one
+ * downloaded entry (the server's playlist and the offline copy alike).
  */
 @Immutable
 internal data class PlaylistCallbacks(
@@ -408,6 +460,10 @@ internal data class PlaylistCallbacks(
     val onMoveUp: (PlaylistEntry) -> Unit = {},
     val onMoveDown: (PlaylistEntry) -> Unit = {},
     val onRemoveEntry: (PlaylistEntry) -> Unit = {},
+    /** Download one entry on its own (online playlists). */
+    val onDownloadEntry: (PlaylistEntry) -> Unit = {},
+    /** Delete one entry's download (a downloaded row, online or on the offline copy). */
+    val onDeleteEntryDownload: (PlaylistEntry) -> Unit = {},
     val onOpenRenameDialog: () -> Unit = {},
     val onOpenDeleteDialog: () -> Unit = {},
 )

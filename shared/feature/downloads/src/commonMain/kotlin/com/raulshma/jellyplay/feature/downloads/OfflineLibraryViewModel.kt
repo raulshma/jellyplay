@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.downloads
 
 import com.raulshma.jellyplay.core.data.offline.OfflineDeleteActions
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -66,6 +67,8 @@ data class StorageSummary(val totalBytes: Long, val itemCount: Int)
 class OfflineLibraryViewModel(
     private val offlineRepository: OfflineRepository,
     private val userDataMutator: UserDataMutator,
+    /** A playlist copy's saved entry list — what its delete removes entry by entry. */
+    private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
 ) : JellyPlayViewModel() {
 
     private val _isLoading = composeState(true)
@@ -198,12 +201,14 @@ class OfflineLibraryViewModel(
     private val deleteActions = OfflineDeleteActions(
         scope = scope,
         offlineRepository = offlineRepository,
+        playlistEntryItemIds = offlinePlaylistEntries?.let { entries -> { playlistId -> entries.entryItemIds(playlistId) } },
     )
 
     /**
      * Deletes a downloaded item from the long-press quick-action sheet:
      * [OfflineDeleteActions.deleteDownload] routes a series to the whole-series
-     * delete and anything else to the single-item delete.
+     * delete, a playlist to its entries' downloads, and anything else to the
+     * single-item delete.
      */
     fun delete(item: MediaItem) {
         deleteActions.deleteDownload(item)

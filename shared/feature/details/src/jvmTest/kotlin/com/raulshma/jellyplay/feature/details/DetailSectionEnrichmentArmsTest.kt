@@ -62,8 +62,38 @@ class DetailSectionEnrichmentArmsTest {
                     studioNavigation = remoteDiscoveryAllowed,
                     smartPlay = remoteDiscoveryAllowed,
                     remoteWorkAllowed = remoteDiscoveryAllowed,
-                    localDownloadManagement = false,
-                    tagNavigation = remoteDiscoveryAllowed,
+                localDownloadManagement = false,
+                tagNavigation = remoteDiscoveryAllowed,
+                chapters = false,
+            ),
+            assets = DetailAssets(),
+        ),
+        )
+
+    /** The offline-mode twin of [inputs]: a local origin with discovery off. */
+    private fun localInputs(item: MediaItem) =
+        DetailEnrichmentInputs(
+            itemId = item.id,
+            snapshot = MediaDetailSnapshot(
+                detail = detailOf(item),
+                context = DetailContext(
+                    origin = DetailOrigin.LOCAL_OFFLINE_MODE,
+                    connectivity = RemoteConnectivity.BLOCKED,
+                    download = null,
+                    syncState = null,
+                    seriesAggregate = null,
+                ),
+                capabilities = DetailCapabilities(
+                    remoteDiscovery = false,
+                    remoteStreamSelection = false,
+                    localSubtitleSelection = true,
+                    localStreamInfo = true,
+                    personNavigation = false,
+                    studioNavigation = false,
+                    smartPlay = false,
+                    remoteWorkAllowed = false,
+                    localDownloadManagement = true,
+                    tagNavigation = false,
                     chapters = false,
                 ),
                 assets = DetailAssets(),
@@ -560,6 +590,8 @@ class DetailSectionEnrichmentArmsTest {
         val arm = PlaylistItemsSectionModule.enrichments(host, host).single()
 
         assertFalse(arm.gate(inputs(movie)))
+        // Still a REMOTE origin with discovery off — refused; the local-origin
+        // row (the offline copy's saved list) is the next test.
         assertFalse(arm.gate(inputs(playlist, remoteDiscoveryAllowed = false)))
         assertTrue(arm.gate(inputs(playlist, remoteDiscoveryAllowed = true)))
 
@@ -568,6 +600,33 @@ class DetailSectionEnrichmentArmsTest {
         assertEquals(listOf("pl1"), host.playlistCalls)
         assertEquals(entries, host.written?.playlistState?.entries)
         assertEquals(1, host.written?.playlistState?.totalCount)
+        assertEquals(PlaylistEntriesPhase.Loaded, host.written?.playlistState?.phase)
+    }
+
+    @Test
+    fun playlistItems_arm_startsOnTheOfflineCopy_andFetchesTheSavedList() = runTest {
+        val playlist = item("pl1", MediaType.PLAYLIST)
+        val entries = listOf(PlaylistEntry(item = item("m1", MediaType.MOVIE)))
+        val host = FakeHost(
+            playlistResults = mapOf(
+                "pl1" to Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 1)),
+            ),
+        )
+        val arm = PlaylistItemsSectionModule.enrichments(host, host).single()
+        val local = localInputs(playlist)
+        assertFalse(local.remoteDiscoveryAllowed)
+        assertTrue(local.isLocal)
+
+        // The gate admits the local origin with discovery off — a downloaded
+        // playlist opens offline as that playlist. WHICH read runs (the
+        // server's pages or the saved list) is the entries role's decision by
+        // origin, pinned in PlaylistDetailActionsTest.
+        assertTrue(arm.gate(local))
+
+        arm.run(local)
+
+        assertEquals(listOf("pl1"), host.playlistCalls)
+        assertEquals(entries, host.written?.playlistState?.entries)
         assertEquals(PlaylistEntriesPhase.Loaded, host.written?.playlistState?.phase)
     }
 }

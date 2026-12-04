@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
 import com.raulshma.jellyplay.core.data.repository.CollectionOperations
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
@@ -41,6 +42,7 @@ import com.raulshma.jellyplay.core.model.seerr.TmdbDetails
 import com.raulshma.jellyplay.core.model.seriesIdForDetail
 import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
 import com.raulshma.jellyplay.core.concurrency.mapConcurrentCatching
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_access_denied
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_load_failed
@@ -154,6 +156,8 @@ internal class DetailLoadOrchestrator(
     private val publishedState: () -> DetailUiState,
     /** Narrow playlist entries reader (null in unwired direct-construction tests). */
     private val playlistEntriesReader: PlaylistEntriesReader? = null,
+    /** A downloaded playlist's saved entry list (null in unwired direct-construction tests). */
+    private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
 ) {
 
     /**
@@ -706,9 +710,20 @@ internal class DetailLoadOrchestrator(
             playlistId: String,
             startIndex: Int,
             limit: Int,
-        ): Result<PlaylistEntriesPage> =
-            playlistEntriesReader?.getPlaylistEntries(playlistId, startIndex = startIndex, limit = limit)
+        ): Result<PlaylistEntriesPage> {
+            // The origin picks the read: a downloaded playlist reads its saved
+            // entry list (a local projection opens in airplane mode, so no
+            // server round trip); a remote one reads the server.
+            if (_state.value.origin?.isLocal == true) {
+                val entries = offlinePlaylistEntries
+                    ?: return Result.success(PlaylistEntriesPage(emptyList()))
+                return runCatchingRethrowingCancellation {
+                    entries.getPlaylistEntries(playlistId, startIndex = startIndex, limit = limit)
+                }
+            }
+            return playlistEntriesReader?.getPlaylistEntries(playlistId, startIndex = startIndex, limit = limit)
                 ?: Result.success(PlaylistEntriesPage(emptyList()))
+        }
     }
 
     private val ambientRoles = object : DetailAmbientRoles {
@@ -1060,11 +1075,22 @@ internal class DetailLoadOrchestrator(
         loadSeerrData(detail, generation)
     }
 
+    /**
+     * Whether the playlist entry reads may run for the current state. A remote
+     * origin needs the discovery capability; a local one (a downloaded
+     * playlist) reads its saved list instead. Only the READS widen to a local
+     * origin — every mutation (move, remove) stays remote-gated, because the
+     * saved list is read-only here.
+     */
+    private fun canReadPlaylistEntries(state: DetailUiState, detail: MediaDetail): Boolean =
+        detail.item.mediaType == MediaType.PLAYLIST &&
+            (state.capabilities.remoteDiscovery || state.origin?.isLocal == true)
+
     /** Retries fetching the initial page of playlist entries after a load failure. */
     fun retryPlaylistEntries() {
         val state = _state.value
         val detail = state.detail ?: return
-        if (detail.item.mediaType != MediaType.PLAYLIST || !state.capabilities.remoteDiscovery) return
+        if (!canReadPlaylistEntries(state, detail)) return
         val itemId = detail.item.id
         playlistLoadJob?.cancel()
         playlistLoadJob = scope.launch {
@@ -1095,7 +1121,7 @@ internal class DetailLoadOrchestrator(
     fun loadMorePlaylistEntries() {
         val state = _state.value
         val detail = state.detail ?: return
-        if (detail.item.mediaType != MediaType.PLAYLIST || !state.capabilities.remoteDiscovery) return
+        if (!canReadPlaylistEntries(state, detail)) return
         val pl = state.playlistState
         if (pl.phase !is PlaylistEntriesPhase.Loaded || !pl.hasMore || pl.isMutating) return
         val itemId = detail.item.id

@@ -218,6 +218,7 @@ internal val dataDownloadsConveyorModule: Module = module {
             downloadIntake = get<DownloadIntake>(),
             offlineRepository = get(),
             messenger = get(),
+            offlinePlaylistEntries = get(),
         )
     }
 

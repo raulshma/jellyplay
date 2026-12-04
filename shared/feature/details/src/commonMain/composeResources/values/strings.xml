@@ -180,6 +180,14 @@
     <string name="detail_playlist_delete_failed">Failed to delete playlist</string>
     <string name="detail_playlist_save">Save</string>
     <string name="detail_playlist_more_options">More options</string>
+    <!-- Playlist download (the batch verb's one snackbar; a zero segment is dropped). -->
+    <string name="detail_playlist_download_queued">Downloading %1$d</string>
+    <string name="detail_playlist_download_already">%1$d already downloaded</string>
+    <string name="detail_playlist_download_unavailable">%1$d unavailable</string>
+    <!-- Offline playlist copy: an entry whose item is not on the device. -->
+    <string name="detail_playlist_entry_not_downloaded">Not downloaded</string>
+    <!-- %1$s = playlist name -->
+    <string name="detail_playlist_delete_downloads_message">Remove the downloads of every item in "%1$s" from your device? The playlist itself stays on the server.</string>
     <plurals name="detail_playlist_item_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>

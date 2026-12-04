@@ -232,6 +232,10 @@ internal fun DetailContent(
             state.core.capabilities.remoteDiscovery &&
             state.core.detail?.canDelete != false,
         onDeletePlaylist = callbacks.playlist.onOpenDeleteDialog,
+        playlistEntries = state.core.playlistState.entries,
+        isDownloadingPlaylist = state.downloads.isDownloadingPlaylist,
+        onDownloadPlaylist = callbacks.download.onDownloadPlaylist,
+        onDeletePlaylistDownloads = callbacks.download.onDeletePlaylistDownloads,
     )
 
     // ── promoted rail resolution ─────────────────────────────────────

@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.data.download
 import com.raulshma.jellyplay.core.data.offline.OfflineDeleteActions
 import com.raulshma.jellyplay.core.data.repository.DownloadCoverage
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.model.MediaItem
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +22,8 @@ import kotlinx.coroutines.flow.stateIn
  * REMOVE_DOWNLOAD ([downloadedIds] — completed ids ∪ series ids, the union
  * contract on [DownloadRepository.downloadCoverage]), and
  * the delete routing ([removeDownload] — series cards delete the whole series
- * download, anything else the single item; never touches the server).
+ * download, playlist cards every entry's download, anything else the single
+ * item; never touches the server).
  *
  * [download] is suspend and outcome-returning on purpose: hosts with richer
  * routing (`DetailViewModel` owns a local message queue) branch on it
@@ -48,6 +50,10 @@ class MediaDownloadActions(
     private val downloadIntake: DownloadIntake,
     offlineRepository: OfflineRepository,
     private val messenger: DownloadOutcomeMessenger,
+    // The saved entry list a playlist copy's "Remove download" deletes
+    // through; nullable so an unwired construction keeps the single-item
+    // delete for playlists.
+    offlinePlaylistEntries: OfflinePlaylistEntries? = null,
 ) : QuickDownloadActions {
 
     /** The JVM download pipeline is always present — see the class KDoc. */
@@ -67,6 +73,7 @@ class MediaDownloadActions(
     private val deleteActions = OfflineDeleteActions(
         scope = scope,
         offlineRepository = offlineRepository,
+        playlistEntryItemIds = offlinePlaylistEntries?.let { entries -> { playlistId -> entries.entryItemIds(playlistId) } },
     )
 
     /** Long-press Download — see [DownloadIntake.startFromItem]. */
@@ -99,7 +106,8 @@ class MediaDownloadActions(
 
     /**
      * Long-press Remove download — deletes the local download (artifacts +
-     * offline rows) via the shared series-vs-item routing. Fire-and-forget.
+     * offline rows) via the shared series / playlist / item routing.
+     * Fire-and-forget.
      */
     override fun removeDownload(item: MediaItem) {
         deleteActions.deleteDownload(item)

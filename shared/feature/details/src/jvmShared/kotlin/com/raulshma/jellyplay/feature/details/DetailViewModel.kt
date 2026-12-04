@@ -12,6 +12,7 @@ import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
@@ -229,6 +230,12 @@ class DetailViewModel internal constructor(
     private val appearanceStore: com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore? = null,
     /** Narrow playlist entries reader for `MediaType.PLAYLIST` detail pages. */
     private val playlistEntriesReader: PlaylistEntriesReader? = null,
+    /**
+     * A downloaded playlist's saved entry list — the local-origin twin of
+     * [playlistEntriesReader] (the loader's entries role picks by origin), and
+     * the list "Delete downloads" removes entry by entry.
+     */
+    private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
     /** Playlist mutations (move/remove/restore/rename/delete) on `MediaType.PLAYLIST` detail pages. */
     private val playlistRepository: PlaylistRepository? = null,
 ) : JellyPlayViewModel() {
@@ -309,6 +316,7 @@ class DetailViewModel internal constructor(
         artworkUrls = artworkUrls,
         publishedState = { uiState.value },
         playlistEntriesReader = playlistEntriesReader,
+        offlinePlaylistEntries = offlinePlaylistEntries,
     )
 
     /**
@@ -459,6 +467,7 @@ class DetailViewModel internal constructor(
         episodesProvider = { _session.value?.episodes ?: emptyMap() },
         seasonsProvider = { _session.value?.seasons ?: emptyList() },
         onContentMutated = loader::refreshAfterOfflineMutation,
+        playlistEntryItemIds = offlinePlaylistEntries?.let { entries -> { playlistId -> entries.entryItemIds(playlistId) } },
     )
     private val resyncActions = actionFactories.resync.create(
         scope = scope,
@@ -1063,9 +1072,12 @@ class DetailViewModel internal constructor(
 
     private fun playPlaylistAudio(startIndex: Int) {
         val state = loader.state.value
+        // The offline copy queues only the tracks on the device — the same
+        // entry filter the screen applied when it counted [startIndex].
+        val downloadedIds = if (state.origin?.isLocal == true) mediaDownloadActions.downloadedIds.value else null
         val audioTracks = state.playlistState.entries
             .map { it.item }
-            .filter { it.mediaType.isAudioType }
+            .filter { it.mediaType.isAudioType && (downloadedIds == null || it.id in downloadedIds) }
         if (audioTracks.isEmpty()) return
         val playlistName = state.detail?.item?.name
         launch {

@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.data.download.DownloadIntake
+import com.raulshma.jellyplay.core.data.download.PlaylistDownloadResult
 import com.raulshma.jellyplay.core.data.playback.AdaptiveBitrateManager
 import com.raulshma.jellyplay.core.data.repository.DownloadProgress
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
@@ -37,6 +38,7 @@ import kotlin.test.Test
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_armed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_details_not_loaded
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_download_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_no_source
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_not_a_series
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_queue_failed
@@ -284,6 +286,104 @@ class DownloadLifecycleActionsTest {
             msg.error,
         )
         coVerify(exactly = 0) { downloadIntake.startSeries(any(), any()) }
+    }
+    // endregion
+
+    // region downloadPlaylist (the playlist batch verb)
+    @Test
+    fun `downloadPlaylist success emits PlaylistDownload with the three counts`() = runTest {
+        val detail = MediaDetail(
+            item = MediaItem(id = "pl-1", name = "Playlist", mediaType = MediaType.PLAYLIST),
+        )
+        coEvery { downloadIntake.startPlaylist("pl-1") } returns
+            Result.success(PlaylistDownloadResult(queued = 3, alreadyDownloaded = 1, unavailable = 2))
+
+        val h = makeActions(scope = helperScope(), detail = detail)
+
+        h.downloadPlaylist()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                DetailMessage.PlaylistDownload(queuedCount = 3, alreadyDownloaded = 1, unavailable = 2, error = null),
+            ),
+            messages.recorded,
+        )
+        assertFalse(h.state.value.isDownloadingPlaylist)
+        // The playlist never rides the series verb.
+        coVerify(exactly = 0) { downloadIntake.startSeries(any(), any()) }
+    }
+
+    @Test
+    fun `downloadPlaylist flips isDownloadingPlaylist while the batch starts`() = runTest {
+        val detail = MediaDetail(
+            item = MediaItem(id = "pl-1", name = "Playlist", mediaType = MediaType.PLAYLIST),
+        )
+        // Same gate trick as the single download above: read .value at the
+        // suspended intake call.
+        val gate = CompletableDeferred<Result<PlaylistDownloadResult>>()
+        coEvery { downloadIntake.startPlaylist("pl-1") } coAnswers { gate.await() }
+
+        val h = makeActions(scope = helperScope(), detail = detail)
+
+        h.downloadPlaylist()
+        advanceUntilIdle() // runs the launch up to the suspended startPlaylist call
+
+        assertTrue(h.state.value.isDownloadingPlaylist)
+        assertTrue(messages.recorded.isEmpty())
+
+        gate.complete(Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0)))
+        advanceUntilIdle()
+
+        assertFalse(h.state.value.isDownloadingPlaylist)
+    }
+
+    @Test
+    fun `downloadPlaylist with no loaded session emits details-not-loaded error`() = runTest {
+        val h = makeActions(scope = helperScope(), detail = null)
+
+        h.downloadPlaylist()
+        advanceUntilIdle()
+
+        val msg = messages.recorded.filterIsInstance<DetailMessage.PlaylistDownload>().single()
+        assertEquals(0, msg.queuedCount)
+        assertEquals(
+            strings.get(Res.string.detail_error_details_not_loaded),
+            msg.error,
+        )
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any()) }
+    }
+
+    @Test
+    fun `downloadPlaylist on a non-playlist does nothing`() = runTest {
+        val movieDetail = MediaDetail(item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE))
+        val h = makeActions(scope = helperScope(), detail = movieDetail)
+
+        h.downloadPlaylist()
+        advanceUntilIdle()
+
+        assertTrue(messages.recorded.isEmpty())
+        assertFalse(h.state.value.isDownloadingPlaylist)
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any()) }
+    }
+
+    @Test
+    fun `downloadPlaylist intake failure emits the download-failed error`() = runTest {
+        val detail = MediaDetail(
+            item = MediaItem(id = "pl-1", name = "Playlist", mediaType = MediaType.PLAYLIST),
+        )
+        // A throwable with no message exercises the strings-fallback path.
+        coEvery { downloadIntake.startPlaylist("pl-1") } returns Result.failure(RuntimeException())
+        val h = makeActions(scope = helperScope(), detail = detail)
+
+        h.downloadPlaylist()
+        advanceUntilIdle()
+
+        val msg = messages.recorded.filterIsInstance<DetailMessage.PlaylistDownload>().single()
+        assertEquals(0, msg.queuedCount)
+        assertEquals(0, msg.unavailable)
+        assertEquals(strings.get(Res.string.detail_error_download_failed), msg.error)
+        assertFalse(h.state.value.isDownloadingPlaylist)
     }
     // endregion
 

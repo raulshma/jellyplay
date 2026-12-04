@@ -13,6 +13,7 @@ import com.raulshma.jellyplay.core.data.repository.DetailLoadState
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepository
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
@@ -82,16 +83,20 @@ class PlaylistDetailActionsTest {
 
     private lateinit var mediaDetailProvider: MediaDetailProvider
     private lateinit var playlistEntriesReader: PlaylistEntriesReader
+    private lateinit var offlinePlaylistEntries: OfflinePlaylistEntries
     private lateinit var playlistRepository: PlaylistRepository
     private lateinit var audioQueueFacade: AudioQueueFacade
+    private lateinit var mediaDownloadActions: MediaDownloadActions
     private lateinit var viewModel: DetailViewModel
 
     @BeforeTest
     fun setUp() {
         mediaDetailProvider = mockk(relaxed = true)
         playlistEntriesReader = mockk()
+        offlinePlaylistEntries = mockk()
         playlistRepository = mockk()
         audioQueueFacade = mockk(relaxed = true)
+        mediaDownloadActions = mockk(relaxed = true)
 
         val projections = mockk<PreferenceProjections>(relaxed = true).also {
             every { it.detailPreferences } returns MutableStateFlow(DetailPreferences())
@@ -192,9 +197,10 @@ class PlaylistDetailActionsTest {
                     authRepository = mockk<AuthRepository>(relaxed = true),
                 ),
             ),
-            mediaDownloadActions = mockk<MediaDownloadActions>(relaxed = true),
+            mediaDownloadActions = mediaDownloadActions,
             smartPlayDispatcher = mainDispatcherRule.testDispatcher,
             playlistEntriesReader = playlistEntriesReader,
+            offlinePlaylistEntries = offlinePlaylistEntries,
             playlistRepository = playlistRepository,
         )
     }
@@ -224,6 +230,29 @@ class PlaylistDetailActionsTest {
         )
         every { mediaDetailProvider.observe(id) } returns MutableStateFlow(DetailLoadState.Loaded(snapshot))
         return entries
+    }
+
+    /** A downloaded playlist opened offline: local origin, discovery off, saved list readable. */
+    private fun stubPlaylistOffline(id: String = "pl-1", name: String = "Watchlist") {
+        val snapshot = MediaDetailSnapshot(
+            detail = MediaDetail(item = MediaItem(id = id, name = name, mediaType = MediaType.PLAYLIST), canDelete = false),
+            context = DetailContext(DetailOrigin.LOCAL_OFFLINE_MODE, RemoteConnectivity.BLOCKED, null, null, null),
+            capabilities = DetailCapabilities(
+                remoteDiscovery = false,
+                remoteStreamSelection = false,
+                localSubtitleSelection = true,
+                localStreamInfo = true,
+                personNavigation = false,
+                studioNavigation = false,
+                smartPlay = false,
+                remoteWorkAllowed = false,
+                localDownloadManagement = true,
+                tagNavigation = false,
+                chapters = false,
+            ),
+            assets = DetailAssets(),
+        )
+        every { mediaDetailProvider.observe(id) } returns MutableStateFlow(DetailLoadState.Loaded(snapshot))
     }
 
     @Test
@@ -354,5 +383,119 @@ class PlaylistDetailActionsTest {
                 imageMaxWidth = any(),
             )
         }
+    }
+
+    // ── the offline copy: the saved entry list ─────────────────────────
+
+    @Test
+    fun offlinePlaylist_readsTheSavedEntryList_andNeverTheServer() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        val saved = listOf(
+            PlaylistEntry(MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE), playlistItemId = "e1"),
+            PlaylistEntry(MediaItem(id = "ep1", name = "Ep 1", mediaType = MediaType.EPISODE), playlistItemId = "e2"),
+        )
+        stubPlaylistOffline()
+        coEvery { offlinePlaylistEntries.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            PlaylistEntriesPage(entries = saved, totalRecordCount = 2)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1", "ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
+        assertFalse(viewModel.uiState.value.playlistState.hasMore)
+        coVerify(exactly = 0) { playlistEntriesReader.getPlaylistEntries(any(), any(), any()) }
+    }
+
+    @Test
+    fun serverPlaylist_neverReadsTheSavedEntryList() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        val entries = stubPlaylistLoaded()
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = entries, totalRecordCount = 2))
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1", "ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+        coVerify(exactly = 0) { offlinePlaylistEntries.getPlaylistEntries(any(), any(), any()) }
+    }
+
+    @Test
+    fun offlinePlaylist_retryRereadsTheSavedListWithDiscoveryOff() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        val saved = listOf(
+            PlaylistEntry(MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE), playlistItemId = "e1"),
+        )
+        stubPlaylistOffline()
+        coEvery { offlinePlaylistEntries.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } throws
+            IllegalStateException("database closed")
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.playlistState.phase is PlaylistEntriesPhase.Failed)
+
+        coEvery { offlinePlaylistEntries.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            PlaylistEntriesPage(entries = saved, totalRecordCount = 1)
+
+        viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries)
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
+        coVerify(exactly = 0) { playlistEntriesReader.getPlaylistEntries(any(), any(), any()) }
+    }
+
+    @Test
+    fun playPlaylistAudioOfflineQueuesOnlyTheDownloadedTracks() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistOffline()
+        val saved = listOf(
+            PlaylistEntry(MediaItem(id = "t1", name = "Track 1", mediaType = MediaType.AUDIO), playlistItemId = "e1"),
+            PlaylistEntry(MediaItem(id = "t2", name = "Track 2", mediaType = MediaType.AUDIO), playlistItemId = "e2"),
+        )
+        coEvery { offlinePlaylistEntries.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            PlaylistEntriesPage(entries = saved, totalRecordCount = 2)
+        every { mediaDownloadActions.downloadedIds } returns MutableStateFlow(setOf("t2"))
+        coEvery { audioQueueFacade.playTracks(any<List<MediaItem>>(), any(), any(), any(), any()) } returns
+            AudioQueueOutcome.Started(emptyList(), startIndex = 0)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        // The screen's row index counts audio entries within the playable
+        // list — offline that is the downloaded one — so row 2 is index 0.
+        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(startIndex = 0))
+        advanceUntilIdle()
+
+        coVerify {
+            audioQueueFacade.playTracks(
+                tracks = match { it.map(MediaItem::id) == listOf("t2") },
+                startIndex = 0,
+                shuffled = false,
+                albumFallback = "Watchlist",
+                imageMaxWidth = any(),
+            )
+        }
+    }
+
+    @Test
+    fun playPlaylistAudioOfflineQueuesNothingWhenNoTrackIsDownloaded() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistOffline()
+        val saved = listOf(
+            PlaylistEntry(MediaItem(id = "t1", name = "Track 1", mediaType = MediaType.AUDIO), playlistItemId = "e1"),
+        )
+        coEvery { offlinePlaylistEntries.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            PlaylistEntriesPage(entries = saved, totalRecordCount = 1)
+        every { mediaDownloadActions.downloadedIds } returns MutableStateFlow(emptySet())
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(startIndex = 0))
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { audioQueueFacade.playTracks(any(), any(), any(), any(), any()) }
     }
 }

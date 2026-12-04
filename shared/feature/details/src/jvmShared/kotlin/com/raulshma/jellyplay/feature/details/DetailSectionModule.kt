@@ -665,7 +665,9 @@ internal object PlaylistItemsSectionModule : DetailSectionModule {
     ): List<DetailEnrichment> = listOf(
         DetailEnrichment(
             name = "playlistEntries",
-            gate = { it.remoteDiscoveryAllowed && it.mediaType == MediaType.PLAYLIST },
+            // Both origins: a remote playlist reads the server, a downloaded
+            // one its saved entry list — the role picks the read by origin.
+            gate = { it.mediaType == MediaType.PLAYLIST && (it.remoteDiscoveryAllowed || it.isLocal) },
         ) { inputs ->
             host.updateState {
                 it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Loading))

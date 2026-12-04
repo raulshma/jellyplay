@@ -23,6 +23,9 @@ internal class DetailEnrichmentInputs(
 
     val isRemote: Boolean get() = snapshot.context.origin == DetailOrigin.REMOTE
 
+    /** True for either local origin (offline mode or the remote-failure fallback). */
+    val isLocal: Boolean get() = snapshot.context.origin?.isLocal == true
+
     val capabilities: DetailCapabilities get() = snapshot.capabilities
 
     /**

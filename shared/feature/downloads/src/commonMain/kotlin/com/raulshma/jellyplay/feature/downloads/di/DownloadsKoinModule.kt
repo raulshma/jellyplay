@@ -45,6 +45,9 @@ val downloadsModule: Module = module {
         OfflineLibraryViewModel(
             offlineRepository = get(),
             userDataMutator = get(),
+            // A playlist copy's "Remove download" deletes every entry's
+            // download through the saved entry list.
+            offlinePlaylistEntries = get(),
         )
     }
 }
