@@ -26,6 +26,7 @@ import com.raulshma.jellyplay.core.ui.tv.TvFocusableGrid
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.defaultGridCacheWindow
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import com.raulshma.jellyplay.core.ui.util.safeItem
 import com.raulshma.jellyplay.core.ui.util.safeItemKey
 
 /**
@@ -130,7 +131,7 @@ fun <T : Any> PagedCollectionGrid(
             onFocusedIndexChange = onFocusedIndexChange,
             extraContent = extraContent,
         ) { index, itemModifier ->
-            val item = items[index]
+            val item = items.safeItem(index)
             if (item != null) {
                 itemContent(item, itemModifier)
             }
@@ -199,7 +200,7 @@ fun <T : Any> PagedCollectionList(
                 key = items.safeItemKey(itemKey),
                 contentType = { "mediaItem" },
             ) { index ->
-                val item = items[index] ?: return@items
+                val item = items.safeItem(index) ?: return@items
                 itemContent(item)
             }
         }
