@@ -28,6 +28,7 @@ import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.model.LibrarySectionContext
 import com.raulshma.jellyplay.core.model.LibraryViewMode
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.OfflineMode
 import com.raulshma.jellyplay.core.model.SortOption
 import com.raulshma.jellyplay.core.model.toFilteredLibraryItems
@@ -339,7 +340,15 @@ internal class LibraryViewModel(
                     // offline library is shown. Filter dimensions and sort are
                     // re-applied client-side over the stored fields (see
                     // toFilteredLibraryItems).
-                    val items = if (folder != null) {
+                    //
+                    // A playlist copy is the exception: the server's playlists
+                    // view is virtual and is not the copy's parent, so a
+                    // parentId query never returns it. That view reads the
+                    // whole offline library instead and narrows it to the
+                    // copies by type — every one on the shelf has at least one
+                    // downloaded entry (the orphan hygiene's own rule).
+                    val playlistsView = folder?.collectionType == "playlists"
+                    val items = if (folder != null && !playlistsView) {
                         offlineRepository.getOfflineLibraryInFolder(folder.id)
                     } else {
                         offlineRepository.getOfflineLibrary()
@@ -355,7 +364,11 @@ internal class LibraryViewModel(
                     )
                     items.map { list ->
                         withContext(computeDispatcher) {
-                            PagingData.from(list.toFilteredLibraryItems(filters), idleStates)
+                            // The playlists view's membership rides the type dimension
+                            // of the shared fold: its only top-level entries are playlists.
+                            val scopedFilters =
+                                if (playlistsView) filters.copy(mediaTypes = listOf(MediaType.PLAYLIST)) else filters
+                            PagingData.from(list.toFilteredLibraryItems(scopedFilters), idleStates)
                         }
                     }
                 } else {
