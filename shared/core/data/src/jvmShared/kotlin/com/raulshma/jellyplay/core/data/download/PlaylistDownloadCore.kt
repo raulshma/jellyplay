@@ -29,9 +29,10 @@ private const val PLAYLIST_SCAN_PAGE_SIZE = 200
  *  - the playlist's offline copy — its `offline_media` row plus the saved
  *    entry list (`offline_playlist_entries`) — is written here, and only
  *    here, after the fan-out. Nothing is written when the batch cannot start
- *    (a fetch or the storage policy refuses) or when no entry queued, so the
- *    shelf never carries an empty shell. Writing the copy last also means a
- *    prune that runs mid-batch cannot delete a copy that does not exist yet.
+ *    (a fetch or the storage policy refuses) or when no entry ended up
+ *    queued or on the device, so the shelf never carries an empty shell.
+ *    Writing the copy last also means a prune that runs mid-batch cannot
+ *    delete a copy that does not exist yet.
  *
  * Episode entries arm their series like any episode download (the writer's
  * implicit-arm funnel); already-downloaded entries come back COMPLETED from
