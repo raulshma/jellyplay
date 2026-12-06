@@ -9,9 +9,11 @@ import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.database.dao.OfflinePlaylistEntryDao
 import com.raulshma.jellyplay.core.database.entity.OfflinePlaylistEntryEntity
 import com.raulshma.jellyplay.core.model.DownloadItem
+import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.PlaylistEntry
@@ -23,6 +25,7 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.Runs
 import io.mockk.slot
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -205,6 +208,67 @@ class PlaylistDownloadCoreTest {
         assertEquals(PlaylistDownloadResult(queued = 2, alreadyDownloaded = 0, unavailable = 0), result)
         coVerify(exactly = 1) { downloadBatch.startAll(listOf(twice.item, other.item), any()) }
         assertEquals(listOf("twice", "other", "twice"), savedList().map { it.itemId })
+    }
+
+    @Test
+    fun `the sheet's selection narrows what is queued, never what is saved`() = runTest {
+        val a = entry("a")
+        val b = entry("b")
+        val c = entry("c")
+        detailResolves()
+        pages(0 to PlaylistEntriesPage(listOf(a, b, c), totalRecordCount = 3))
+        batchReturning(
+            mapOf(
+                "a" to BatchItemStart.Started(a.item, downloadOf("a", DownloadStatus.PENDING)),
+                "b" to BatchItemStart.Started(b.item, downloadOf("b", DownloadStatus.PENDING)),
+                "c" to BatchItemStart.Unavailable(c.item),
+            ),
+        )
+
+        val result = core().startPlaylist("pl-1", entryItemIds = setOf("b")).getOrThrow()
+
+        coVerify(exactly = 1) { downloadBatch.startAll(listOf(b.item), any()) }
+        assertEquals(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0), result)
+        assertEquals(listOf("a", "b", "c"), savedList().map { it.itemId })
+    }
+
+    @Test
+    fun `the sheet's quality pick is the batch's start quality`() = runTest {
+        detailResolves()
+        pages(0 to PlaylistEntriesPage(listOf(entry("a")), totalRecordCount = 1))
+        coEvery { downloadBatch.openBatch(DownloadQuality.LOW_480P) } returns
+            BatchDownloadCore.Batch(qualityMaxBitrate = 1_500_000, budgetHint = null)
+        coEvery { downloadBatch.startAll(any(), any()) } returns emptyList()
+
+        core().startPlaylist("pl-1", quality = DownloadQuality.LOW_480P).getOrThrow()
+
+        coVerify(exactly = 1) { downloadBatch.openBatch(DownloadQuality.LOW_480P) }
+        coVerify(exactly = 0) { downloadBatch.openBatch(null) }
+    }
+
+    @Test
+    fun `the estimate resolves each distinct entry once and emits its footprint`() = runTest {
+        val twice = entry("twice")
+        val other = entry("other")
+        val unknown = entry("unknown")
+        coEvery { detailFeed.getMediaDetail("twice", force = false) } returns
+            Result.success(MediaDetail(item = twice.item, mediaSources = listOf(MediaSource(id = "s", name = "s", size = 7_000L, runTimeTicks = 50L))))
+        coEvery { detailFeed.getMediaDetail("other", force = false) } returns
+            Result.success(MediaDetail(item = other.item.copy(runTimeTicks = 90L)))
+        coEvery { detailFeed.getMediaDetail("unknown", force = false) } returns
+            Result.failure(IllegalStateException("offline"))
+
+        val footprints = core().estimate(listOf(twice.item, other.item, twice.item, unknown.item)).toList()
+
+        assertEquals(
+            listOf(
+                PlaylistItemFootprint("twice", sizeBytes = 7_000L, runTimeTicks = null),
+                PlaylistItemFootprint("other", sizeBytes = null, runTimeTicks = 90L),
+                PlaylistItemFootprint("unknown", sizeBytes = null, runTimeTicks = null),
+            ).sortedBy { it.itemId },
+            footprints.sortedBy { it.itemId },
+        )
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("twice", force = false) }
     }
 
     @Test

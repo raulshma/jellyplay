@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.data.download
 import com.raulshma.jellyplay.core.data.util.DownloadResult
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.DownloadItem
+import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.atomic.AtomicInteger
@@ -74,8 +76,13 @@ class TrackDownloadActionsTest {
             episodeIds: Map<String, List<String>>?,
             policyChoice: DownloadIntake.SeriesPolicyChoice,
         ): Result<List<String>> = Result.success(emptyList())
-        override suspend fun startPlaylist(playlistId: String): Result<PlaylistDownloadResult> =
+        override suspend fun startPlaylist(
+            playlistId: String,
+            entryItemIds: Set<String>?,
+            quality: DownloadQuality?,
+        ): Result<PlaylistDownloadResult> =
             Result.success(PlaylistDownloadResult(queued = 0, alreadyDownloaded = 0, unavailable = 0))
+        override fun estimatePlaylist(items: List<MediaItem>): Flow<PlaylistItemFootprint> = emptyFlow()
         override suspend fun seriesPolicy(seriesId: String): AutoDownloadMode? = null
         override suspend fun startFromItem(item: MediaItem): DownloadRequestResult =
             DownloadRequestResult.Started

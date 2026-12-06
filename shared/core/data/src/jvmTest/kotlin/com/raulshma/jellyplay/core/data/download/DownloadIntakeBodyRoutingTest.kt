@@ -19,6 +19,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -236,6 +238,28 @@ class DownloadIntakeBodyRoutingTest {
         val result = body().startPlaylist("pl-1")
 
         assertSame(outcome, result.getOrThrow())
-        coVerify(exactly = 1) { playlistDownloads.startPlaylist("pl-1") }
+        coVerify(exactly = 1) { playlistDownloads.startPlaylist("pl-1", null, null) }
+    }
+
+    @Test
+    fun `startPlaylist forwards the sheet's selection and quality`() = runTest {
+        coEvery { playlistDownloads.startPlaylist("pl-1", setOf("a"), DownloadQuality.LOW_480P) } returns
+            Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0))
+
+        body().startPlaylist("pl-1", entryItemIds = setOf("a"), quality = DownloadQuality.LOW_480P).getOrThrow()
+
+        coVerify(exactly = 1) { playlistDownloads.startPlaylist("pl-1", setOf("a"), DownloadQuality.LOW_480P) }
+    }
+
+    @Test
+    fun `estimatePlaylist is the playlist core's estimate`() = runTest {
+        val items = listOf(MediaItem(id = "a", name = "a", mediaType = MediaType.MOVIE))
+        val footprint = PlaylistItemFootprint("a", sizeBytes = 1L, runTimeTicks = null)
+        coEvery { playlistDownloads.estimate(items) } returns flowOf(footprint)
+
+        val footprints = body().estimatePlaylist(items).toList()
+
+        assertEquals(listOf(footprint), footprints)
+        coVerify(exactly = 1) { playlistDownloads.estimate(items) }
     }
 }

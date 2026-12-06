@@ -100,6 +100,15 @@ class BatchDownloadCoreTest {
     }
 
     @Test
+    fun `openBatch takes the sheet's quality over the stored default`() = runTest {
+        coEvery { storagePolicy.enforce() } returns -1L
+
+        val batch = core { null }.openBatch(DownloadQuality.LOW_480P)
+
+        assertEquals(DownloadQuality.LOW_480P.maxBitrate, batch.qualityMaxBitrate)
+    }
+
+    @Test
     fun `openBatch lets a reached ceiling throw before any item is touched`() = runTest {
         coEvery { storagePolicy.enforce() } throws IllegalStateException("Download limit reached")
         val core = core { detailOf(item(it)) }
