@@ -94,6 +94,9 @@ class LibraryViewModelTest {
             extraBufferCapacity = 16,
         )
 
+    /** The catalog-structure half of the same deferred-refresh pairing (ADR-0022). */
+    private val catalogChanges = FakeCatalogChanges()
+
     @BeforeTest
     fun setUp() {
         libraryFeed = mockk(relaxed = true)
@@ -152,6 +155,7 @@ class LibraryViewModelTest {
     ): LibraryViewModel = LibraryViewModel(
         libraryFeed = libraryFeed,
         userDataChanges = userDataChanges,
+        catalogChanges = catalogChanges,
         mediaCatalogueEnrichments = catalogueEnrichments,
         offlineRepository = offlineRepository,
         quickDownloadActions = quickDownloadActions,
@@ -189,6 +193,35 @@ class LibraryViewModelTest {
         vm.deferredRefresher.onScreenActiveChanged(true)
         advanceUntilIdle()
         coVerify(exactly = 1) { libraryFeed.getLibraryFolders(any()) }
+    }
+
+    @Test
+    fun `a catalog write while inactive regenerates the item pager on the next entry`() = runTest {
+        val idleStates = LoadStates(
+            refresh = LoadState.NotLoading(endOfPaginationReached = false),
+            prepend = LoadState.NotLoading(endOfPaginationReached = false),
+            append = LoadState.NotLoading(endOfPaginationReached = false),
+        )
+        every {
+            libraryFeed.getMediaItemsPaged(any(), any(), any(), any())
+        } answers { flowOf(PagingData.from(emptyList<MediaItem>(), idleStates)) }
+
+        val vm = createViewModel()
+        backgroundScope.launch { vm.pagedItems.collect {} }
+        advanceUntilIdle()
+        verify(exactly = 1) { libraryFeed.getMediaItemsPaged(any(), any(), any(), any()) }
+
+        // A playlist deleted from its detail screen while the library grid
+        // is underneath only marks the pager stale …
+        vm.deferredRefresher.onScreenActiveChanged(false)
+        catalogChanges.write("/Items/pl-1")
+        advanceUntilIdle()
+        verify(exactly = 1) { libraryFeed.getMediaItemsPaged(any(), any(), any(), any()) }
+
+        // … and popping back regenerates it, so the deleted row is gone.
+        vm.deferredRefresher.onScreenActiveChanged(true)
+        advanceUntilIdle()
+        verify(exactly = 2) { libraryFeed.getMediaItemsPaged(any(), any(), any(), any()) }
     }
 
     @Test

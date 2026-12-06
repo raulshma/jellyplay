@@ -68,6 +68,7 @@ class StudioDetailViewModelTest {
             savedStateHandle = savedStateHandle,
             libraryFeed = libraryFeed,
             userDataChanges = userDataChanges,
+            catalogChanges = FakeCatalogChanges(),
             userDataMutator = userDataMutator,
             imageUrlProvider = imageUrlProvider,
             artworkUrls = ArtworkUrls.EMPTY,

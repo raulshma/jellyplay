@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.paging.PagingData
 import com.raulshma.jellyplay.core.data.download.QuickDownloadActions
 import com.raulshma.jellyplay.core.data.download.pagedGridQuickActions
+import com.raulshma.jellyplay.core.data.repository.CatalogChanges
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
@@ -25,6 +26,8 @@ internal class StudioDetailViewModel(
     private val libraryFeed: LibraryFeed,
     /** The server user-data change feed (the grid's deferred-refresh arming). */
     private val userDataChanges: UserDataChanges,
+    /** The catalog structure feed (ADR-0022) — a deleted or renamed title leaves the studio grid on return. */
+    private val catalogChanges: CatalogChanges,
     private val userDataMutator: UserDataMutator,
     private val imageUrlProvider: ImageUrlProvider,
     /** The item-based artwork accessor set the studio grid renders through. */
@@ -57,6 +60,7 @@ internal class StudioDetailViewModel(
     private val pagedGrid = PagedMediaGridHost(
         scope = scope,
         userDataChanges = quickActions.userDataChanges,
+        structureChanges = catalogChanges.catalogChanges,
         downloadedIds = quickActions.downloadedIds,
         downloadSupported = quickActions.downloadSupported,
         setPlayedSilently = quickActions.setPlayedSilently,

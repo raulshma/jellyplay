@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.core.ui.viewmodel
 
-import com.raulshma.jellyplay.core.model.UserDataChange
 import com.raulshma.jellyplay.core.ui.components.DeferredRefreshHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -8,14 +7,16 @@ import kotlinx.coroutines.launch
 
 /**
  * Deferred grid freshness (the read-side twin of the silent flip contract):
- * a user-data change (played/favorite/progress) landing while the grid is
- * NOT on screen only MARKS the pager stale — the single regeneration happens
- * when the screen is next entered, via [onScreenActiveChanged](true). A
- * change landing while the grid IS on screen also arms the flag but never
- * regenerates immediately, so an in-place badge fix can never collapse into
- * a pager generation swap mid-scroll (the scroll-jump the silent grid
- * contract exists to prevent) — the change heals on the next re-entry
- * instead of waiting out the cache TTL.
+ * a change — a user-data change (played/favorite/progress), or for the
+ * paged grids a catalog structure change [PagedMediaGridHost] merges into
+ * the same flag — landing while the grid is NOT on screen only MARKS the
+ * pager stale — the single regeneration happens when the screen is next
+ * entered, via [onScreenActiveChanged](true). A change landing while the
+ * grid IS on screen also arms the flag but never regenerates immediately, so
+ * an in-place badge fix can never collapse into a pager generation swap
+ * mid-scroll (the scroll-jump the silent grid contract exists to prevent) —
+ * the change heals on the next re-entry instead of waiting out the cache
+ * TTL.
  *
  * The regeneration is one [onRefresh] call per stale-period — the pending
  * flag is boolean, so a WS burst collapses into a single refresh on re-entry.
@@ -39,15 +40,15 @@ import kotlinx.coroutines.launch
  * [onScreenActiveChanged](true), so an event that lands any time after the
  * init collector subscribes still refreshes on the next entry even without
  * an explicit deactivate/reactivate. An event emitted before the collector
- * subscribes is lost, not deferred — [userDataChanges] is replay-0 and the
- * VM did not exist to observe it. Hosts that run fetches beside a
+ * subscribes is lost, not deferred — [changes] is replay-0 and the VM did
+ * not exist to observe it. Hosts that run fetches beside a
  * refresher ([DeferredFetchCoordinator]'s single-flight slot, or a
  * hand-rolled `Job?` var) rely on the same confinement: unsynchronized
  * check-and-cancel on those fields is only safe on that main-immediate
  * scope.
  */
 class DeferredUserDataRefresher(
-    userDataChanges: Flow<UserDataChange>,
+    changes: Flow<*>,
     scope: CoroutineScope,
     private val onRefresh: () -> Unit,
 ) : DeferredRefreshHost {
@@ -58,16 +59,16 @@ class DeferredUserDataRefresher(
      * without touching any other data.
      */
     constructor(
-        userDataChanges: Flow<UserDataChange>,
+        changes: Flow<*>,
         scope: CoroutineScope,
         trigger: StateFlowHandle<Int>,
-    ) : this(userDataChanges, scope, { trigger.update { it + 1 } })
+    ) : this(changes, scope, { trigger.update { it + 1 } })
 
     private var pendingRefresh = false
 
     init {
         scope.launch {
-            userDataChanges.collect {
+            changes.collect {
                 // Unconditional: an active-screen event must not regenerate
                 // mid-scroll, but it still arms the flag so the change is
                 // not lost — the next re-entry regenerates.

@@ -33,6 +33,8 @@ import com.raulshma.jellyplay.core.data.repository.SyncPlayRepository
 import com.raulshma.jellyplay.core.data.repository.SyncPlayRepositoryImpl
 import com.raulshma.jellyplay.core.model.TimeSource
 import com.raulshma.jellyplay.core.data.repository.UnifiedMediaDetailProviderImpl
+import com.raulshma.jellyplay.core.data.repository.CatalogChanges
+import com.raulshma.jellyplay.core.data.repository.CatalogChangesImpl
 import com.raulshma.jellyplay.core.data.repository.UserDataAnnouncer
 import com.raulshma.jellyplay.core.data.repository.UserDataAnnouncerImpl
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
@@ -94,6 +96,12 @@ internal val dataMediaRepositoryModule: Module = module {
         )
     }
     single<UserDataAnnouncer> { get<UserDataAnnouncerImpl>() }
+
+    // The catalog-change feed (ADR-0022): a retyping of the network layer's
+    // structure-write feed — the paged grids' deferred refresher subscribes
+    // to it beside userDataChanges, so a grid off-screen during a playlist
+    // create/delete (or any other write) regenerates on return.
+    single<CatalogChanges> { CatalogChangesImpl(get()) }
 
     single {
         PlayedStateSyncImpl(
