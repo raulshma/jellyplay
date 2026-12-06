@@ -6,6 +6,16 @@ name: Release
 #    the same commit — the KMP lane mirrors the
 #    release-alpha/** channel in kmp-release.yml, which stays available for
 #    mid-cycle alpha cuts without an Android release.
+#
+# Android betas are a third lane (beta-release.yml, release-beta/v<x.y.z>
+# branches → v<x.y.z>-beta.N pre-releases). They never enter this file's
+# math: the stable patch count below ignores dashed tags, so a stable cut
+# may follow its betas freely.
+#
+# The APKs carry version.properties' identity — name AND versionCode. The
+# code follows the name (app/build.gradle.kts: one code space for GitHub
+# stables, GitHub betas and F-Droid); no run-number override any more, so a
+# beta can sit between two stables and every channel only moves forward.
 
 on:
   push:
@@ -101,6 +111,21 @@ jobs:
           echo "Next tag computing to: $NEW_TAG"
           echo "Next APK version: $NEW_APK_VERSION"
           echo "KMP alpha tag: $ALPHA_TAG"
+
+          # The APKs' name AND versionCode come from the computed release, and
+          # F-Droid builds the tag from version.properties — so the bump
+          # commit identifies both lanes and must agree with the computed
+          # patch. The patch digit in the branch name is advisory (the count
+          # above decides), which is exactly how the two can drift: a re-push
+          # of release/v0.11.9 after v0.11.9 shipped computes v0.11.10. Fail
+          # here, before the hour-long build, not in fdroid-release.yml after
+          # the release is published.
+          file_version=$(grep -E '^jellyplay\.versionName=' version.properties | cut -d= -f2-)
+          if [ "$file_version" != "$NEW_APK_VERSION" ]; then
+            echo "::error::version.properties names $file_version but this cut computes $NEW_APK_VERSION. Bump version.properties (name + versionCode) on the release branch."
+            exit 1
+          fi
+          echo "version.properties matches: $file_version"
           echo "tag=$NEW_TAG" >> $GITHUB_OUTPUT
           echo "apk_version=$NEW_APK_VERSION" >> $GITHUB_OUTPUT
           echo "alpha_tag=$ALPHA_TAG" >> $GITHUB_OUTPUT
@@ -181,7 +206,12 @@ jobs:
         # splits gating; this lane is its only consumer (the rename step's
         # known_abis list includes it), so pass the property and the published
         # artifact set stays byte-identical.
-        run: ./gradlew assemble${{ matrix.flavor == 'phone' && 'PhoneStore' || 'TvStore' }}Release -PversionName="${{ needs.determine-version.outputs.apk_version }}" -PversionCode="${{ github.run_number }}" $BUILD_UNIVERSAL
+        #
+        # No -PversionCode: the versionCode follows -PversionName (the scheme
+        # in app/build.gradle.kts). determine-version already asserted that
+        # the name equals version.properties, so the APK carries exactly the
+        # code F-Droid's arm64 build sits one above.
+        run: ./gradlew assemble${{ matrix.flavor == 'phone' && 'PhoneStore' || 'TvStore' }}Release -PversionName="${{ needs.determine-version.outputs.apk_version }}" $BUILD_UNIVERSAL
 
       - name: Rename APK Outputs
         run: |

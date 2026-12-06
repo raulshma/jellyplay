@@ -110,4 +110,6 @@ publish a universal-named APK (it always ends in the versionCode).
 - Versioning contract tightens: `version.properties` must be bumped in the
   release commit such that `v<versionName>` tag equals it (the lane asserts
   this), and the run_number CI code space must never leak into fdroid builds
-  (they never pass `-PversionCode`).
+  (they never pass `-PversionCode`). *Amended by ADR-0021:* no lane passes
+  `-PversionCode` any more — GitHub stables derive their code from the name
+  over the same base F-Droid uses.

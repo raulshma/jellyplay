@@ -498,7 +498,7 @@ Client-side architecture, sync semantics and the wire contract are documented in
 - **Newsletter digest** — weekly server library-activity digest (Recently Added, Continue Watching, Next Up, Fresh Picks, Activity Digest, Library Stats) with Home banner, pull-to-refresh, and configurable schedule
 - **Settings search** — find any setting instantly by name
 - **New media notifications** — real-time per-library notifications when new content is added, with quiet hours, seen-media tracking, grouped notifications, and notification actions (configurable check interval, per-library channels, 30-day seen pruning, Open-detail / Mark-as-seen actions)
-- **In-app self-update** — check, download, and install new releases directly from GitHub Releases (auto-check toggle + manual check in Settings → About; dismissed versions are suppressed for 24h; APK downloads survive restarts with cancel/re-download support and an opt-in auto-download of new releases). Every update URL is **fail-closed against a compiled-in GitHub owner/repo allow-list** before a download or browse starts
+- **In-app self-update** — check, download, and install new releases directly from GitHub Releases (auto-check toggle + manual check in Settings → About; dismissed versions are suppressed for 24h; APK downloads survive restarts with cancel/re-download support and an opt-in auto-download of new releases). Every update URL is **fail-closed against a compiled-in GitHub owner/repo allow-list** before a download or browse starts. Testers can opt in to **beta updates** _(Android)_ (Settings → About → Beta updates): release-candidate builds that install over the stable app with data kept and hand over to the stable once it publishes
 - **Desktop idle screen** _(desktop)_ — a configurable "Ready to play" ambient overlay after inactivity, respecting the screensaver-consent setting
 - **Navigation customization** — global overflow menu on the navigation bar with active-download count badges, plus a tablet navigation-rail toggle
 - **Settings deep-linking** — search from the home bar jumps straight into the matching settings screen with entry highlighting
@@ -612,7 +612,8 @@ Client-side architecture, sync semantics and the wire contract are documented in
 ./gradlew assemblePhoneStoreDebug
 ./gradlew assembleTvStoreDebug
 
-# Release builds (store line; ships arm64-v8a + universal APKs)
+# Release builds (store line; ships arm64-v8a + universal APKs).
+# -PversionName=X.Y.Z or X.Y.Z-beta.N names the release and sets its versionCode
 ./gradlew assemblePhoneStoreRelease
 ./gradlew assembleTvStoreRelease
 

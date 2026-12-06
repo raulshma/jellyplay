@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.datastore.spec.PreferenceSearchSpec
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSpec
 import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 
 /**
@@ -109,7 +110,7 @@ object ExperimentalPreferenceSpecs {
 
     // ------------------------------------------------------------------
     // Misc-app knobs (reset under MISC_APP; this store's reset list carries
-    // the self-update/share/history five — see ExperimentalStore.resetKeysFor)
+    // the self-update/share/history six — see ExperimentalStore.resetKeysFor)
     // ------------------------------------------------------------------
 
     val SELF_UPDATE_CHECK_ENABLED: PreferenceSpec<Boolean> = PreferenceSpec.boolean(
@@ -123,6 +124,30 @@ object ExperimentalPreferenceSpecs {
         default = false,
         resetCategory = PreferenceResetCategory.MISC_APP,
     )
+
+    /**
+     * Which release line the in-app updater follows on this device: the
+     * stable line, or — for testers who opted in — the betas of the next
+     * stable too. Device-local: it never syncs (see [perDeviceRowNames]) — a
+     * beta cannot install over a stable that never asked for it — but it
+     * rides a backup restore with the rest of the slice.
+     */
+    val SELF_UPDATE_CHANNEL: PreferenceSpec<UpdateChannel> = PreferenceSpec.custom(
+        keyName = "self_update_channel",
+        default = UpdateChannel.DEFAULT,
+        resetCategory = PreferenceResetCategory.MISC_APP,
+    )
+
+    /**
+     * This domain's device-local rows, never synced: a real spec row (reset
+     * coverage + the derivation-integrity reflection) that describes a
+     * choice about THIS device, meaningless — for the update channel, wrong
+     * — on any other. [PreferenceSyncPolicy] consumes this face so the rows
+     * stay out of the sync wire AND out of the admin settings catalog,
+     * mirroring [com.raulshma.jellyplay.core.datastore.playback.PlaybackPreferenceSpecs.perDeviceRowNames].
+     * Name-derived from the spec so a rename cannot orphan the exclusion.
+     */
+    val perDeviceRowNames: Set<String> = setOf(SELF_UPDATE_CHANNEL.keyName)
 
     /**
      * Nullable app-language override (absent = follow system). Declares
@@ -216,6 +241,7 @@ object ExperimentalPreferenceSpecs {
         MEDIA_CARD_PEEK,
         SELF_UPDATE_CHECK_ENABLED,
         SELF_UPDATE_DOWNLOAD_ENABLED,
+        SELF_UPDATE_CHANNEL,
         APP_LANGUAGE,
         SHOW_SHARE_MEDIA_OPTION,
         HIDE_SEARCH_HISTORY,

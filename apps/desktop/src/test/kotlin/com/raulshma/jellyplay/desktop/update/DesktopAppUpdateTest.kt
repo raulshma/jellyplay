@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.desktop.update
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepository
 import com.raulshma.jellyplay.core.data.update.PendingAppUpdate
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.compareVersions
 import java.io.File
 import kotlin.test.Test
@@ -97,8 +98,9 @@ class DesktopAppUpdateTest {
         var downloadCalls = 0
         var pendingCalls = 0
         var cleanupCalls = 0
+        var discardCalls = 0
 
-        override suspend fun checkForUpdate(): Result<AppUpdateInfo> = result
+        override suspend fun checkForUpdate(channel: UpdateChannel): Result<AppUpdateInfo> = result
 
         override suspend fun downloadUpdate(
             info: AppUpdateInfo,
@@ -115,6 +117,10 @@ class DesktopAppUpdateTest {
 
         override fun cleanupDownloadedUpdate() {
             cleanupCalls++
+        }
+
+        override fun discardPendingUpdate() {
+            discardCalls++
         }
     }
 

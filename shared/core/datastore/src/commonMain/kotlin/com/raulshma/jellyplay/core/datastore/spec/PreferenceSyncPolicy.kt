@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.datastore.security.PinRateLimiter
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
 import com.raulshma.jellyplay.core.datastore.widget.WidgetDataStore
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryPreferenceSpecs
+import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalPreferenceSpecs
 
 /**
  * The user_prefs namespace's sync-exclusion policy, in one home so its two
@@ -51,9 +52,11 @@ object PreferenceSyncPolicy {
     /**
      * Install-global / per-device bookkeeping keys — spec rows that persist
      * under their RAW canonical names and describe state that must never roam:
-     * the home store's one-time migration/baseline markers, and the playback
+     * the home store's one-time migration/baseline markers, the playback
      * store's per-device UX latches (see
-     * [PlaybackPreferenceSpecs.perDeviceRowNames]).
+     * [PlaybackPreferenceSpecs.perDeviceRowNames]), and the experimental
+     * store's device-local update channel (see
+     * [ExperimentalPreferenceSpecs.perDeviceRowNames]).
      *
      * Every OTHER spec row's storage is user state the prefs adapter mirrors
      * (per-user rows it carries ride the `u_<userId>::` namespacing grammar,
@@ -64,6 +67,13 @@ object PreferenceSyncPolicy {
      * its namespace migration past claiming that device's legacy keys;
      * `home_v3_upgrade_baseline_done=true` would skip its v3 baseline), while
      * a synced UX latch would silence another device's prompt.
+     *
+     * The update channel is the other flavor of "this device, not the user":
+     * not a latch but a CHOICE, and still wrong to roam. A synced `BETA`
+     * would offer pre-releases to every other install of the user, and a
+     * pre-release must reach only a device whose own user asked for it.
+     * (It does ride a backup restore — the slice travels whole; only live
+     * sync is excluded.)
      *
      * A separate face from [EXCLUDED_KEYS] on purpose: those are keys that
      * must never EXIST as spec rows (the generator hard-errors if one
@@ -76,7 +86,8 @@ object PreferenceSyncPolicy {
      */
     val EXCLUDED_BOOKKEEPING_KEYS: Set<String> =
         HomeDiscoveryPreferenceSpecs.globalMarkerKeys +
-            PlaybackPreferenceSpecs.perDeviceRowNames
+            PlaybackPreferenceSpecs.perDeviceRowNames +
+            ExperimentalPreferenceSpecs.perDeviceRowNames
 
     /**
      * The key-level set the sync adapter's registration consumes:

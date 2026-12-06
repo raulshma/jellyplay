@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.desktop.update
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepository
 import com.raulshma.jellyplay.core.data.update.PendingAppUpdate
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
@@ -34,7 +35,7 @@ class DesktopUpdateCheckControllerTest {
      * ever appears this fake turns the regression into a failing test.
      */
     private class ADRTrapRepository(private val result: Result<AppUpdateInfo>) : AppUpdateRepository {
-        override suspend fun checkForUpdate(): Result<AppUpdateInfo> = result
+        override suspend fun checkForUpdate(channel: UpdateChannel): Result<AppUpdateInfo> = result
 
         override suspend fun downloadUpdate(
             info: AppUpdateInfo,
@@ -45,6 +46,9 @@ class DesktopUpdateCheckControllerTest {
             error("ADR desktop-auto-update: desktop must never stage a pending update")
 
         override fun cleanupDownloadedUpdate(): Unit =
+            error("ADR desktop-auto-update: desktop must never touch the updates dir")
+
+        override fun discardPendingUpdate(): Unit =
             error("ADR desktop-auto-update: desktop must never touch the updates dir")
     }
 

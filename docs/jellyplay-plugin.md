@@ -86,7 +86,11 @@ Gating rule: feature code checks `statusStore.hasFeature(JellyPlayPluginFeatures
   `Int` stays `Int`) — the adapter coerces remote primitives; new keys take
   the incoming kind.
 - Never synced: secure stores, identity, byte arrays, `dream`/`screensaver`
-  namespaces (per-device by definition), the `jpsync.*` reserved prefix.
+  namespaces (per-device by definition), the `jpsync.*` reserved prefix, and
+  the device-local choice rows (`PlaybackPreferenceSpecs.perDeviceRowNames`,
+  `ExperimentalPreferenceSpecs.perDeviceRowNames` — among them the
+  self-update release channel `self_update_channel`: which build line THIS
+  device is on, not a preference to enrol every device on, ADR 0021).
   The exclusions live at the adapter's registration (core/data DI): the
   owning stores export `SyncExcludedKeys` sets (`SecurityStore`,
   `PinRateLimiter`, `ServerIdentityStore`) so renames stay in lockstep, and

@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.shell
 
 import android.content.Intent
+import com.raulshma.jellyplay.core.concurrency.RestartableJob
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.update.ApkInstallBuilder
@@ -9,6 +10,7 @@ import com.raulshma.jellyplay.core.data.update.PendingAppUpdate
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.update.AppUpdateDecision
 import com.raulshma.jellyplay.update.UpdateState
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -69,36 +72,102 @@ class UpdateCoordinator (
             .stateIn(commandScope, SharingStarted.Eagerly, false)
     }
 
+    /** The release-channel reactor's one slot (see [start]). */
+    private val channelWatch = RestartableJob()
+
+    /**
+     * The release line this coordinator's standing decisions were made on —
+     * the sheet it shows, the check it has in flight, the routine it last
+     * ran. Written by both readers of the channel (the launch-time routine
+     * and the manual check); `null` until one has run.
+     *
+     * The reactor reacts only to a store channel that differs from it. That
+     * tells a real change apart from the emissions that are not one: the
+     * slice flow's defaults-shaped seed and the persisted value behind it at
+     * launch (nothing has been decided yet, and the routine reads the channel
+     * itself), and a re-started collector's opening value on ViewModel rebuild
+     * (the line the device is already on).
+     */
+    private var decidedChannel: UpdateChannel? = null
+
     /**
      * Shell-start hook (MainViewModel's init starts every coordinator
-     * uniformly). Materializes the projection above — the direct replacement
-     * for the launch-time mirror collector this hook used to launch — so the
-     * store's persisted value is live before the update sheet first renders.
-     * [scope] is retained for that uniform wiring; with the mirror gone there
-     * is no caller-scope collector left to (re)start, so the old
-     * cancel-then-replace restart-safety is moot: the projection is created
-     * once for this coordinator's lifetime and can never be duplicated.
+     * uniformly). Starts two things, both on this coordinator's own
+     * [ShellCoordinator.commandScope] rather than the caller's start-scope,
+     * because the coordinator is a Koin single that outlives the
+     * activity-scoped ViewModel — a caller-scope collector would freeze on
+     * ViewModel rebuild:
+     *
+     *  - the projection above, so the store's persisted download preference
+     *    is live before the update sheet first renders;
+     *  - the release-channel reactor: when the user turns "Beta updates" on
+     *    or off (Settings → About; a backup restore writes the same key),
+     *    [onChannelChanged] acts on the new release line.
+     *
+     * The reactor's slot is restartable, so re-calling start (ViewModel
+     * rebuild) replaces the collector instead of duplicating it. [scope] is
+     * retained only for that uniform wiring.
      */
     override fun start(scope: CoroutineScope) {
         // Reading `.value` materializes the lazy projection above and starts
         // its eager sharing, warming it with the store's current value.
         selfUpdateDownloadEnabled.value
+        channelWatch.launchIn(commandScope) {
+            experimentalStore.experimental
+                .map { it.selfUpdateChannel }
+                .distinctUntilChanged()
+                .collect { channel ->
+                    val decided = decidedChannel
+                    if (decided != null && channel != decided) onChannelChanged()
+                }
+        }
+    }
+
+    /**
+     * The device moved to another release line. Whatever the sheet holds was
+     * decided on the old one: a download may be streaming a release the
+     * device no longer follows, and a beta must not stay one tap from
+     * Install after the user left the beta channel. So stop the download,
+     * drop a pre-release's sheet, and decide again on the new line: the
+     * launch-time routine (it offers only a pending APK that line offers,
+     * discarding one that does not, else checks GitHub, and still honors the
+     * auto-check toggle) — or, when a manual check was in flight, that check
+     * again, so its spinner resolves with an answer for the line the device
+     * is on now. Answers still coming from the old line are dropped where
+     * they land ([stillOnChannel]).
+     */
+    private fun onChannelChanged() {
+        cancelDownload()
+        _updateState.value = AppUpdateDecision.stateAfterChannelChange(_updateState.value)
+        if (_updateState.value is UpdateState.Checking) manualCheckForUpdate() else runLaunchUpdateRoutine()
     }
 
     /**
      * Launch-time hook, called once session restore completes. Best-effort
      * app-update check: first restore any update APK already downloaded but
-     * not yet installed (kept on disk across restarts); only if there's
+     * not yet installed (kept on disk across restarts), as long as it belongs
+     * to the device's release line (`self_update_channel`); only if there's
      * nothing pending do we hit the network. Gated by the "check for updates
      * automatically" toggle so that off-switch stays the single way to
      * silence update UI on launch — the file itself is still retained for a
      * manual check.
      */
     override fun onSessionRestored() {
+        runLaunchUpdateRoutine()
+    }
+
+    /**
+     * The launch-time routine proper: pending APK if the channel offers one,
+     * else a network check; nothing at all when auto-checks are off. Run at
+     * session restore and again whenever the release channel changes. Either
+     * way it settles the device on the channel it read ([decidedChannel]).
+     */
+    private fun runLaunchUpdateRoutine() {
         commandScope.launch {
             val experimental = experimentalStore.experimental.first()
+            decidedChannel = experimental.selfUpdateChannel
             if (experimental.selfUpdateCheckEnabled) {
-                val pending = runCatchingRethrowingCancellation { appUpdateRepository.getPendingUpdate() }.getOrNull()
+                val pending = pendingUpdateOnChannel(experimental.selfUpdateChannel)
                 if (pending != null && !isUpdateRecentlyDismissed(pending.info.latestVersion, experimental)) {
                     _updateState.value = UpdateState.Downloaded(pending.info, pending.apkFile)
                 } else {
@@ -109,17 +178,19 @@ class UpdateCoordinator (
     }
 
     /**
-     * Network half of the launch-time auto-check: queries GitHub Releases and
-     * stays silent unless an update is actually available — it never surfaces
-     * a sheet for an up-to-date result. Callers gate on
-     * `selfUpdateCheckEnabled` and pass the already-read [ExperimentalSlice];
-     * when the user's opted into auto-download, an available update begins
-     * streaming immediately instead of prompting. Use [manualCheckForUpdate]
-     * when the user wants feedback regardless of outcome.
+     * Network half of the launch-time auto-check: queries GitHub Releases on
+     * the device's release channel and stays silent unless an update is
+     * actually available — it never surfaces a sheet for an up-to-date
+     * result. Callers gate on `selfUpdateCheckEnabled` and pass the
+     * already-read [ExperimentalSlice]; when the user's opted into
+     * auto-download, an available update begins streaming immediately
+     * instead of prompting. Use [manualCheckForUpdate] when the user wants
+     * feedback regardless of outcome.
      */
     private fun checkForAppUpdate(experimental: ExperimentalSlice) {
         commandScope.launch {
-            val result = appUpdateRepository.checkForUpdate()
+            val result = appUpdateRepository.checkForUpdate(experimental.selfUpdateChannel)
+            if (!stillOnChannel(experimental.selfUpdateChannel)) return@launch
             result.onSuccess { info ->
                 if (!info.isUpdateAvailable) return@onSuccess // stay Idle.
                 // Honor a prior dismissal: if the user dismissed this exact
@@ -142,8 +213,12 @@ class UpdateCoordinator (
         commandScope.launch {
             _updateState.value = UpdateState.Checking
             val experimental = experimentalStore.experimental.first()
-            val pending = runCatchingRethrowingCancellation { appUpdateRepository.getPendingUpdate() }.getOrNull()
-            val result = appUpdateRepository.checkForUpdate()
+            decidedChannel = experimental.selfUpdateChannel
+            val pending = pendingUpdateOnChannel(experimental.selfUpdateChannel)
+            val result = appUpdateRepository.checkForUpdate(experimental.selfUpdateChannel)
+            // A dropped answer leaves Checking standing for the check the
+            // reactor re-asks on the new line ([onChannelChanged]).
+            if (!stillOnChannel(experimental.selfUpdateChannel)) return@launch
             // Manual checks ignore the dismissal suppression entirely — the
             // user explicitly asked. Always hit the network so a release
             // published *after* the on-disk APK was downloaded can still
@@ -264,6 +339,35 @@ class UpdateCoordinator (
         }
         _updateState.value = UpdateState.Idle
     }
+
+    /**
+     * The downloaded-but-uninstalled APK, offered only when it belongs to
+     * [channel]'s release line ([AppUpdateDecision.shouldRestorePending]). A
+     * pending beta found on the stable channel is discarded on the spot: the
+     * startup sweep ([AppUpdateRepository.cleanupDownloadedUpdate]) keeps
+     * any APK newer than the installed build, so left alone the beta would
+     * resurface on every check after the device left the beta channel. Both
+     * readers of the pending file go through here, so the launch-time
+     * restore and the manual check cannot drift.
+     */
+    private suspend fun pendingUpdateOnChannel(channel: UpdateChannel): PendingAppUpdate? {
+        val pending = runCatchingRethrowingCancellation { appUpdateRepository.getPendingUpdate() }.getOrNull()
+            ?: return null
+        if (AppUpdateDecision.shouldRestorePending(pending.info.latestVersion, channel)) return pending
+        runCatchingRethrowingCancellation { appUpdateRepository.discardPendingUpdate() }
+        return null
+    }
+
+    /**
+     * Whether a check asked on [channel] may land its answer: only while the
+     * device is still on that line. An answer describes the line it was asked
+     * about — a slow BETA answer arriving after the user turned "Beta
+     * updates" off must not offer a beta, or start downloading one, on the
+     * stable line. The reverse is dropped by the same rule; by then the
+     * re-check on the new line owns the sheet.
+     */
+    private fun stillOnChannel(channel: UpdateChannel): Boolean =
+        experimentalStore.experimental.value.selfUpdateChannel == channel
 
     /**
      * Routes an available update to its surfaced state: install-ready when

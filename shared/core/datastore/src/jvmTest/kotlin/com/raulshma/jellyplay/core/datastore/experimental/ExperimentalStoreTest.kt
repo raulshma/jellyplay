@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.raulshma.jellyplay.core.datastore.TestDataStoreProvider
 import com.raulshma.jellyplay.core.model.ExperimentalFeature
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.decodeFromString
@@ -65,6 +66,7 @@ class ExperimentalStoreTest {
         assertTrue(slice.enabledExperimentalFeatures.isEmpty())
         assertTrue(slice.selfUpdateCheckEnabled)
         assertFalse(slice.selfUpdateDownloadEnabled)
+        assertEquals(UpdateChannel.STABLE, slice.selfUpdateChannel)
         assertNull(slice.appLanguage)
         assertTrue(slice.showShareMediaOption)
         assertFalse(slice.hideSearchHistory)
@@ -102,6 +104,33 @@ class ExperimentalStoreTest {
         assertEquals(setOf(ExperimentalFeature.HOME_CARD_CLIPPING), slice.enabledExperimentalFeatures)
         assertFalse(slice.selfUpdateCheckEnabled)
         assertEquals("de", slice.appLanguage)
+        // A backup written before the channel existed carries none: the
+        // device lands on the stable line, never on a default it did not pick.
+        assertEquals(UpdateChannel.STABLE, slice.selfUpdateChannel)
+    }
+
+    @Test
+    fun `setSelfUpdateChannel round-trips`() = runTest {
+        store.setSelfUpdateChannel(UpdateChannel.BETA)
+        assertEquals(UpdateChannel.BETA, awaitSlice { it.selfUpdateChannel == UpdateChannel.BETA }.selfUpdateChannel)
+        store.setSelfUpdateChannel(UpdateChannel.STABLE)
+        assertEquals(UpdateChannel.STABLE, awaitSlice { it.selfUpdateChannel == UpdateChannel.STABLE }.selfUpdateChannel)
+    }
+
+    @Test
+    fun `unknown persisted channel name falls back to STABLE`() = runTest {
+        store.setSelfUpdateChannel(UpdateChannel.BETA)
+        awaitSlice { it.selfUpdateChannel == UpdateChannel.BETA }
+        dataStore.edit {
+            it[androidx.datastore.preferences.core.stringPreferencesKey("self_update_channel")] = "ALPHA"
+        }
+        assertEquals(UpdateChannel.STABLE, awaitSlice { it.selfUpdateChannel == UpdateChannel.STABLE }.selfUpdateChannel)
+    }
+
+    @Test
+    fun `restore writes the backup's update channel back`() = runTest {
+        store.restore(ExperimentalSlice(selfUpdateChannel = UpdateChannel.BETA))
+        assertEquals(UpdateChannel.BETA, awaitSlice { it.selfUpdateChannel == UpdateChannel.BETA }.selfUpdateChannel)
     }
 
     @Test

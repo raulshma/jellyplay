@@ -1,11 +1,13 @@
 package com.raulshma.jellyplay.update
 
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import com.raulshma.jellyplay.shell.ShellSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -209,6 +211,65 @@ class AppUpdateDecisionTest {
         assertNull(AppUpdateDecision.dismissedVersion(UpdateState.Checking))
         assertNull(AppUpdateDecision.dismissedVersion(UpdateState.Error("boom")))
         assertNull(AppUpdateDecision.dismissedVersion(UpdateState.NoUpdate(info("1.2.3"))))
+    }
+
+    // ── shouldRestorePending ──────────────────────────────────────────
+
+    @Test
+    fun `shouldRestorePending offers a stable on either channel`() {
+        assertTrue(AppUpdateDecision.shouldRestorePending("1.2.3", UpdateChannel.STABLE))
+        assertTrue(AppUpdateDecision.shouldRestorePending("1.2.3", UpdateChannel.BETA))
+    }
+
+    @Test
+    fun `shouldRestorePending offers a beta on the beta channel only`() {
+        assertTrue(AppUpdateDecision.shouldRestorePending("1.2.3-beta.1", UpdateChannel.BETA))
+        assertFalse(AppUpdateDecision.shouldRestorePending("1.2.3-beta.1", UpdateChannel.STABLE))
+    }
+
+    // ── stateAfterChannelChange ───────────────────────────────────────
+
+    @Test
+    fun `stateAfterChannelChange drops a pre-release sheet - offered, downloading, or install-ready`() {
+        val beta = info("1.2.3-beta.1")
+
+        assertEquals(
+            UpdateState.Idle,
+            AppUpdateDecision.stateAfterChannelChange(UpdateState.UpdateAvailable(beta)),
+        )
+        assertEquals(
+            UpdateState.Idle,
+            AppUpdateDecision.stateAfterChannelChange(UpdateState.Downloading(beta, 0.5f, 500L, 1000L)),
+        )
+        assertEquals(
+            UpdateState.Idle,
+            AppUpdateDecision.stateAfterChannelChange(UpdateState.Downloaded(beta, File("x.apk"))),
+        )
+    }
+
+    @Test
+    fun `stateAfterChannelChange keeps a stable sheet as is - it is on both release lines`() {
+        val offered = UpdateState.UpdateAvailable(info("1.2.3"))
+        val downloading = UpdateState.Downloading(info("1.2.3"), 0.5f, 500L, 1000L)
+        val ready = UpdateState.Downloaded(info("1.2.3"), File("x.apk"))
+
+        assertSame(offered, AppUpdateDecision.stateAfterChannelChange(offered))
+        assertSame(downloading, AppUpdateDecision.stateAfterChannelChange(downloading))
+        assertSame(ready, AppUpdateDecision.stateAfterChannelChange(ready))
+    }
+
+    @Test
+    fun `stateAfterChannelChange keeps the states that offer no release`() {
+        // "Up to date" (even about a beta), an error, a check in flight, or
+        // nothing at all: none of them is a release the device could stop
+        // following.
+        val noUpdate = UpdateState.NoUpdate(info("1.2.3-beta.1"))
+        val error = UpdateState.Error("boom")
+
+        assertSame(UpdateState.Idle, AppUpdateDecision.stateAfterChannelChange(UpdateState.Idle))
+        assertSame(UpdateState.Checking, AppUpdateDecision.stateAfterChannelChange(UpdateState.Checking))
+        assertSame(noUpdate, AppUpdateDecision.stateAfterChannelChange(noUpdate))
+        assertSame(error, AppUpdateDecision.stateAfterChannelChange(error))
     }
 
     // ── shouldShowOverlay ─────────────────────────────────────────────

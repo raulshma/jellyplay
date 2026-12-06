@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.network.github.GitHubReleaseNotes
 import com.raulshma.jellyplay.core.network.github.GitHubReleasesApi
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,7 @@ class WhatsNewRepositoryImplTest {
             currentVersionName: String,
             flavor: String,
             supportedAbis: Array<String>,
+            channel: UpdateChannel,
         ): Result<AppUpdateInfo> = error?.let { Result.failure(it) }
             ?: Result.failure(IllegalStateException("not used by the repository"))
 

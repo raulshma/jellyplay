@@ -174,6 +174,8 @@ the fdroid lane cannot silently regress once those seams land.
 `version.properties` at the repo root is the canonical source:
 `versionCode = major*100_000 + minor*1_000 + patch*10` (0.11.9 -> 11090),
 plus an ABI index (arm64-v8a -> 1, x86_64 -> 2) when built with
-`-PabiFilter=<abi>`. CI's `github.run_number` codes are unaffected: an
-explicit `-PversionCode=` always wins. See the version-resolution block in
-`app/build.gradle.kts`.
+`-PabiFilter=<abi>`. GitHub releases pass the name explicitly
+(`-PversionName=X.Y.Z` -> the same base; `X.Y.Z-beta.N` -> base - 8 + N,
+ADR-0021) and the code follows it — no CI lane passes `-PversionCode` any
+more. An explicit `-PversionCode=` still wins, but with a name it must agree
+with the scheme. See the version-resolution block in `app/build.gradle.kts`.

@@ -25,6 +25,11 @@ on:
       - '*.md'
       - 'fastlane/metadata/**'
   workflow_dispatch:
+  # Callable: beta-release.yml runs this whole workflow as the CI gate of a
+  # beta cut. A called run sees event_name "workflow_call" — every PR-only
+  # github.event.* read below is already behind an event_name check, and the
+  # push-only fdroid-smoke job runs for it like for any non-PR event.
+  workflow_call:
 
 # Least-privilege GITHUB_TOKEN for every job in this workflow — checkout,
 # build, test, and artifact upload need no write scopes (CodeQL

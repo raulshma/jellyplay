@@ -4,16 +4,17 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 
 ## Sections (`Read(offset, limit)` only your domain)
 
-- State sync (client side): lines 18–29
-- Plugin client: lines 30–37
-- Data layer: lines 38–51
-- Home: lines 52–73
-- Details: lines 74–93
-- Downloads: lines 94–109
-- Playback: lines 110–187
-- Admin (logs, plugins): lines 188–195
-- Settings: lines 196–213
-- Cross-feature: lines 214–276
+- State sync (client side): lines 19–30
+- Plugin client: lines 31–38
+- Data layer: lines 39–52
+- Home: lines 53–74
+- Details: lines 75–94
+- Downloads: lines 95–110
+- Playback: lines 111–188
+- Admin (logs, plugins): lines 189–196
+- Settings: lines 197–214
+- Cross-feature: lines 215–277
+- Releases & self-update: lines 279–283
 
 ## State sync (client side)
 
@@ -274,3 +275,9 @@ Settings information-architecture vocabulary (ADR-0017; implemented).
 **Projection lane** — one `StateFlow` on `PreferenceProjections` carrying just the fields one reading surface needs, combined from only the **Preference stores aggregate** slices that own them. A lane's combine ends in ONE assembly expression — the thing its pin row repeats: usually one named call over the lane's slices (a field list shared by more than one lane declared once in `DeclaredProjectionFields`, a single-lane list a named function beside the lanes; where the shared part is a values holder, the lane chains it into its own extension; no reflection, R8-safe). A leaf screen reads the narrowest lane carrying its fields: the playback hub's eight leaves each own a lane + read model, while the hub and the readers that are not playback leaves (input-bindings editor, language view-model, `PlayerActivity`, settings root's browse pane) keep the domain aggregate — **a leaf collecting a wider lane than the fields it reads is the defect**. Where leaves have lanes, the leaf read model is the family holder: its builder is the leaf lane's assembly AND one of the aggregate's spreads, so a slice→field mapping is written once — **a second hand-copy of a family is the defect**. Read-model field names match their slice fields on purpose — **a rename between a slice field and its lane is the defect** (it breaks the screen-body swap the lanes exist for); `DeclaredProjectionFieldsTest` pins the shared field lists against explicit construction, the **lane membership pin** each lane's coverage. → CONTEXT.md "Preference stores".
 
 **Lane membership pin** — `ProjectionLaneMembershipTest` (core:datastore jvmTest) runs each **projection lane**'s own assembly on two input sets whose every slice field differs, so a read-model field differs iff the lane fills it: a field left at its seed default must be declared `notCarried` with its reason (a stale exemption is as red as a miss), and lane↔row totality runs both ways by reflection over `PreferenceProjections` (test-only). Every read model defaults all fields, so **an assembly that forgets one is a red test, not a silent screen**. Not caught: a slice field no read model declares, a lane re-pointed without its row following, a same-typed misroute (ADR-0020). → CONTEXT.md "Preference stores".
+
+## Releases & self-update
+
+**Release channel** — the release line a device follows for self-updates: the **stable** line (every device by default) or the **beta** line (opt-in testers). Both carry stable releases; only the beta line carries **beta tags**, so a beta device takes each next beta and the stable the moment it ships. A device-local choice — kept on that device, never synced, carried by backup restore — and forward-only: leaving the beta line never takes a device back to an older stable (ADR-0021). **A beta reaching a device on the stable line — as an offer (a restored download included, and a check's answer that lands after the device left the line it was asked on), or by being "latest" — is the defect.** The shell decides again only when the store's channel differs from the line its standing decisions were made on: **a store emission that is not the user changing line — the launch-time seed and the persisted value behind it, a re-subscribed watcher's opening value — cancelling a download or dropping a sheet is the defect.**
+
+**Beta tag** — the name of a beta release, `vX.Y.Z-beta.N`: a release candidate of the next stable `X.Y.Z`, N counting from 1 and never past 7. It sorts below its own stable and above every build of the previous version. **A pre-release named any other way (`-rc.1`, `-alpha.3`) is not a beta release and the updater never offers it; an eighth beta is a defect — its code would be the stable's.**

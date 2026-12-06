@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.datastore.TestDataStoreProvider
 import com.raulshma.jellyplay.core.model.ExperimentalFeature
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +98,16 @@ class ExperimentalStoreKnobTest {
         assertEquals(UpdateDismissPeriod.NEVER, knob.value.first())
         assertEquals(UpdateDismissPeriod.NEVER, store.experimental.first().updateDismissPeriod)
         assertEquals("NEVER", dataStore.data.first()[stringPreferencesKey("update_dismiss_period")])
+    }
+
+    @Test
+    fun `update channel knob round-trips through the store setter`() = runTest {
+        val knob = store.selfUpdateChannel
+        assertEquals(UpdateChannel.STABLE, knob.value.first())
+        knob.set(UpdateChannel.BETA)
+        assertEquals(UpdateChannel.BETA, knob.value.first())
+        assertEquals(UpdateChannel.BETA, store.experimental.first().selfUpdateChannel)
+        assertEquals("BETA", dataStore.data.first()[stringPreferencesKey("self_update_channel")])
     }
 
     @Test

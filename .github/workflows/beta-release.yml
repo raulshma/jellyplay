@@ -1,0 +1,324 @@
+name: Beta Release
+
+# Android BETA lane (release-beta/v<x.y.z> branches): publishes the phone and
+# tv store APKs as a GitHub PRE-RELEASE tagged v<x.y.z>-beta.N.
+#
+# A beta is a release candidate of the next stable, offered only to devices
+# that turned on "Beta updates" (Settings → About). It installs over the
+# stable app: same applicationId, same release key, and a versionCode the
+# scheme places between the previous release and the coming stable
+# (app/build.gradle.kts — base - 8 + N). Nothing here reaches a device that
+# did not opt in:
+#  * prerelease:true + make_latest:false keep the release off
+#    /releases/latest, so the stable updater (release.yml's line) never
+#    offers it; the updater's beta channel reads the releases LIST instead.
+#  * release.yml's stable patch count ignores dashed tags, so betas never
+#    shift the stable's number and a stable cut may follow its betas freely.
+#
+# The ordinal bumps per push — a re-cut ships beta.N+1, like the desktop alpha
+# lane. Tags are immutable, and one version carries at most 7 betas (its
+# stable's versionCode sits directly above beta.7): determine-version fails
+# before anything builds once either limit is hit.
+#
+# Push a branch NAMED AFTER THE TARGET VERSION — release-beta/v0.11.18. No
+# version.properties bump: that file identifies stable cuts only (the beta's
+# name is passed explicitly, and the versionCode follows it).
+#
+# workflow_dispatch is BUILD-ONLY — the dry run. It takes the target version
+# as an input, runs the full gate and the build, uploads the APK artifacts
+# (7-day retention) and skips the release job. Like any dispatch it needs
+# this file on the default branch first.
+
+on:
+  push:
+    branches:
+      - 'release-beta/**'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Target version to dry-run (e.g. 0.11.18) — builds, never publishes'
+        required: true
+
+# Serialized per branch and never cancelled: a queued run starts only after
+# the previous one finished, so its determine-version sees the tag that run
+# published and computes the next ordinal instead of the same one.
+concurrency:
+  group: beta-release-${{ github.ref }}
+  cancel-in-progress: false
+
+# bash on every run step (the rename step is bash: shopt + arrays).
+defaults:
+  run:
+    shell: bash
+
+# Least-privilege GITHUB_TOKEN default — only the release job escalates
+# (CodeQL actions/missing-workflow-permissions).
+permissions:
+  contents: read
+
+jobs:
+  determine-version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      apk_version: ${{ steps.version.outputs.apk_version }}
+      previous_stable: ${{ steps.version.outputs.previous_stable }}
+      build_only: ${{ steps.version.outputs.build_only }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Calculate Beta Version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            BASE="v${INPUT_VERSION}"
+            echo "build_only=true" >> "$GITHUB_OUTPUT"
+          else
+            BASE="v${BRANCH_NAME#release-beta/}"
+            echo "build_only=false" >> "$GITHUB_OUTPUT"
+          fi
+          if ! [[ "$BASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$BASE' is not a plain vX.Y.Z. Name the branch release-beta/vX.Y.Z — the channel lives in the tag, not the branch."
+            exit 1
+          fi
+
+          # git tag -l prints nothing (exit 0) when no tag matches.
+          latest_beta=$(git tag -l "${BASE}-beta.*" | sort -V | tail -n 1)
+          if [ -n "$latest_beta" ]; then
+            ordinal=$(( ${latest_beta##*.} + 1 ))
+          else
+            ordinal=1
+          fi
+          if [ "$ordinal" -gt 7 ]; then
+            echo "::error::$BASE already has 7 betas (the most one version carries — its stable's versionCode sits directly above beta.7). Cut the stable or bump the version."
+            exit 1
+          fi
+
+          # A beta of a version that already shipped could never install over
+          # that stable (its versionCode is the lower one).
+          if [ -n "$(git tag -l "$BASE")" ]; then
+            echo "::error::Stable tag $BASE already exists — a beta of a shipped version cannot install over it. Bump the version."
+            exit 1
+          fi
+
+          previous_stable=$(git tag -l 'v[0-9]*' | grep -v -e '-' | sort -V | tail -n 1 || true)
+
+          BETA_TAG="${BASE}-beta.${ordinal}"
+          echo "Next beta tag: $BETA_TAG"
+          echo "Previous stable: ${previous_stable:-none}"
+          echo "Build only: $(cat "$GITHUB_OUTPUT" | grep -oE 'build_only=(true|false)')"
+          echo "tag=$BETA_TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_version=${BETA_TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "previous_stable=$previous_stable" >> "$GITHUB_OUTPUT"
+
+      - name: Report the versionCode the build must produce
+        env:
+          APK_VERSION: ${{ steps.version.outputs.apk_version }}
+        run: |
+          IFS='.' read -r major minor patch <<< "${APK_VERSION%-beta.*}"
+          ordinal="${APK_VERSION##*.}"
+          expected_code=$(( major * 100000 + minor * 1000 + patch * 10 - 8 + ordinal ))
+          {
+            echo "### $APK_VERSION"
+            echo ""
+            echo "Expected \`versionCode\` in every APK: **$expected_code**"
+            echo ""
+            echo "(base $(( major * 100000 + minor * 1000 + patch * 10 )) − 8 + $ordinal — the scheme in \`app/build.gradle.kts\`.)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The whole shared-tree / app / fdroid-smoke / desktop gate, unchanged: the
+  # same workflow every PR runs. Nothing publishes unless it is green.
+  verify:
+    needs: determine-version
+    uses: ./.github/workflows/kmp-build.yml
+    secrets: inherit
+
+  # Mirrors release.yml's build job step for step (JDK 17, release signing via
+  # the shared composite action, the committed-baseline-profile hard gate, the
+  # universal APK, the asset rename), so the two lanes diff cleanly.
+  build:
+    needs: determine-version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [phone, tv]
+    env:
+      BUILD_UNIVERSAL: -PbuildUniversal=true
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Keystore + gradlew — the shared release-signing prereqs
+      # (.github/actions/setup-gmd-runner). The betas are signed with the
+      # stable release key on purpose: that is what lets one install over the
+      # other.
+      - name: Setup GMD Runner
+        uses: ./.github/actions/setup-gmd-runner
+        with:
+          keystore-base64: ${{ secrets.KEYSTORE_BASE64 }}
+
+      # Same HARD GATE as the stable lane: a profile-less APK is not shipped,
+      # pre-release or not (see release.yml for the reasoning).
+      - name: Verify Baseline Profile Artifacts
+        if: matrix.flavor == 'phone'
+        run: |
+          profile_dir="app/src/phoneStoreRelease/generated/baselineProfiles"
+          missing=()
+          for f in "$profile_dir/baseline-prof.txt" "$profile_dir/startup-prof.txt"; do
+            [ -s "$f" ] || missing+=("$f")
+          done
+          if [ ${#missing[@]} -ne 0 ]; then
+            echo "::error::Baseline profile artifacts missing: ${missing[*]} — refusing to ship a profile-less APK. Re-run the generate-baseline-profiles lane and commit app/src/phoneStoreRelease/generated/baselineProfiles/."
+            exit 1
+          fi
+          echo "Baseline profile artifacts present:"
+          ls -la "$profile_dir"
+
+      - name: Build Android App (Release - ${{ matrix.flavor }})
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        # No -PversionCode: the code follows the name (X.Y.Z-beta.N → base
+        # − 8 + N). Passing a disagreeing code fails the build by design.
+        run: ./gradlew assemble${{ matrix.flavor == 'phone' && 'PhoneStore' || 'TvStore' }}Release -PversionName="${{ needs.determine-version.outputs.apk_version }}" $BUILD_UNIVERSAL
+
+      - name: Verify APK versionCode
+        env:
+          APK_VERSION: ${{ needs.determine-version.outputs.apk_version }}
+        run: |
+          # The published tag is immutable and the code decides who can
+          # install over what — refuse to upload an APK whose manifest
+          # disagrees with the scheme. apkanalyzer ships with the runner
+          # image's Android command-line tools.
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          analyzer=$(ls -d "$sdk"/cmdline-tools/*/bin/apkanalyzer 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$analyzer" ]; then
+            echo "::error::apkanalyzer not found under $sdk/cmdline-tools"
+            exit 1
+          fi
+          IFS='.' read -r major minor patch <<< "${APK_VERSION%-beta.*}"
+          ordinal="${APK_VERSION##*.}"
+          expected_code=$(( major * 100000 + minor * 1000 + patch * 10 - 8 + ordinal ))
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/*/*/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "ERROR: No APK files found"
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            name=$("$analyzer" manifest application-id "$apk")
+            code=$("$analyzer" manifest version-code "$apk")
+            version=$("$analyzer" manifest version-name "$apk")
+            if [ "$code" != "$expected_code" ] || [ "$version" != "$APK_VERSION" ]; then
+              echo "::error::$(basename "$apk") reports versionName=$version versionCode=$code — expected $APK_VERSION / $expected_code."
+              exit 1
+            fi
+            echo "$(basename "$apk"): $name $version ($code) OK"
+          done
+
+      - name: Rename APK Outputs
+        env:
+          APK_VERSION: ${{ needs.determine-version.outputs.apk_version }}
+        run: |
+          VERSION="$APK_VERSION"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/*/*/*.apk)
+          for apk in "${apks[@]}"; do
+            filename=$(basename "$apk")
+            rest="${filename#app-}"
+            tmp="${rest%-release.apk}"
+            known_abis="arm64-v8a armeabi-v7a x86_64 universal"
+            matched=false
+            for known in $known_abis; do
+              if [[ "$tmp" == *"-$known" ]]; then
+                flavor="${tmp%-$known}"
+                abi="$known"
+                if [ -n "$flavor" ]; then
+                  new_filename="jellyplay-v${VERSION}-${flavor}-${abi}.apk"
+                else
+                  new_filename="jellyplay-v${VERSION}-${abi}.apk"
+                fi
+                matched=true
+                break
+              fi
+            done
+            if [ "$matched" = false ]; then
+              echo "Unknown APK naming format: $filename"
+              continue
+            fi
+            mv "$apk" "$new_filename"
+          done
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-${{ matrix.flavor }}
+          path: jellyplay-*.apk
+          retention-days: 7
+
+  # Skipped by the build-only dispatch (the dry run).
+  release:
+    needs: [determine-version, verify, build]
+    if: needs.determine-version.outputs.build_only != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: apks
+          merge-multiple: true
+          pattern: 'apk-*'
+
+      - name: Write release notes preamble
+        env:
+          APK_VERSION: ${{ needs.determine-version.outputs.apk_version }}
+          PREVIOUS_STABLE: ${{ needs.determine-version.outputs.previous_stable }}
+          TAG: ${{ needs.determine-version.outputs.tag }}
+        run: |
+          # GitHub prepends `body` to the notes it generates, so the tester
+          # contract leads and the auto-generated change list follows.
+          base_version="${APK_VERSION%-beta.*}"
+          {
+            echo "**Beta build, for testers only.** This is a pre-release of $base_version. It installs over the stable app and keeps your data, but it may be less stable than a release."
+            echo
+            echo "It reaches only devices that turned on **Beta updates** (Settings → About). Once installed you cannot go back to the previous stable — you move forward to $base_version when it ships."
+            if [ -n "$PREVIOUS_STABLE" ]; then
+              echo
+              echo "Full change list since $PREVIOUS_STABLE: https://github.com/raulshma/jellyplay/compare/$PREVIOUS_STABLE...$TAG"
+            fi
+          } > "$RUNNER_TEMP/body.md"
+
+      # The beta contract: marked pre-release and never "latest" — the stable
+      # updater's /releases/latest probe stays on the stable line.
+      - name: Publish Beta to GitHub Releases (pre-release)
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: "${{ needs.determine-version.outputs.tag }}"
+          name: "JellyPlay Beta ${{ needs.determine-version.outputs.tag }}"
+          files: apks/jellyplay-*.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          body_path: ${{ runner.temp }}/body.md
+          prerelease: true
+          make_latest: false
+          target_commitish: ${{ github.sha }}

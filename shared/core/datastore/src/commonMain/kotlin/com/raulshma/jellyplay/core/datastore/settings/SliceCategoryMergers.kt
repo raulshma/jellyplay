@@ -200,6 +200,7 @@ internal fun ExperimentalSlice.mergeWith(
         enabledExperimentalFeatures = if (importExp) incoming.enabledExperimentalFeatures else enabledExperimentalFeatures,
         selfUpdateCheckEnabled = if (importMisc) incoming.selfUpdateCheckEnabled else selfUpdateCheckEnabled,
         selfUpdateDownloadEnabled = if (importMisc) incoming.selfUpdateDownloadEnabled else selfUpdateDownloadEnabled,
+        selfUpdateChannel = if (importMisc) incoming.selfUpdateChannel else selfUpdateChannel,
         appLanguage = if (importMisc) incoming.appLanguage else appLanguage,
         showShareMediaOption = if (importMisc) incoming.showShareMediaOption else showShareMediaOption,
         hideSearchHistory = if (importMisc) incoming.hideSearchHistory else hideSearchHistory,

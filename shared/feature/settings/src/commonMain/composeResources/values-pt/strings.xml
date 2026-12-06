@@ -551,6 +551,12 @@
     <string name="settings_whats_new">Novidades</string>
     <string name="settings_download_updates_automatically">Transferir atualizações automaticamente</string>
     <string name="settings_download_updates_subtitle">As novas atualizações são transferidas de imediato em vez de aguardar que toque em Transferir.</string>
+    <string name="settings_beta_updates">Atualizações beta</string>
+    <string name="settings_beta_updates_subtitle">Receba compilações de teste da próxima versão antes de ser lançada</string>
+    <string name="settings_beta_on_build_note">Está numa compilação beta. Passará para a versão estável assim que for lançada.</string>
+    <string name="settings_beta_join_title">Ativar as atualizações beta?</string>
+    <string name="settings_beta_join_message">As compilações beta são versões de teste iniciais e podem ser menos estáveis do que uma versão estável. Instalam-se por cima da aplicação e mantêm os seus dados. Não pode voltar à versão estável anterior — avança sempre para a seguinte. Pode desativar as atualizações beta em qualquer altura.</string>
+    <string name="settings_beta_join_confirm">Ativar betas</string>
     <string name="factory_reset_cat_app_state">Estado da app</string>
     <string name="settings_import_preview_error">Não foi possível ler o ficheiro da cópia de segurança</string>
     <string name="settings_import_preview_summary_card">%1$d de %2$d definições serão alteradas</string>
@@ -672,6 +678,7 @@
     <string name="diff_show_advanced_settings">Mostrar definições avançadas</string>
     <string name="diff_self_update_check">Verificação automática de atualizações</string>
     <string name="diff_self_update_download">Transferência automática de atualizações</string>
+    <string name="diff_self_update_channel">Canal de atualização</string>
     <string name="diff_update_dismiss_period">Período de descarte de atualizações</string>
     <string name="diff_vlc_skip_frame">Salto de quadros do LibVLC</string>
     <string name="settings_whatsnew_title">Novidades</string>

@@ -32,6 +32,7 @@ import com.raulshma.jellyplay.core.model.NetworkStatus
 import com.raulshma.jellyplay.core.model.QuickConnectInfo
 import com.raulshma.jellyplay.core.model.QuickConnectState
 import com.raulshma.jellyplay.core.model.ServerInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UserInfo
 import com.raulshma.jellyplay.core.model.remote.RemoteFocusDirection
 import com.raulshma.jellyplay.core.network.websocket.JellyfinWebSocketClient
@@ -183,7 +184,7 @@ class DesktopShellServicesTest {
 
     /** The check-only fake shape: only the check member is reachable. */
     private class FakeAppUpdateRepository : AppUpdateRepository {
-        override suspend fun checkForUpdate(): Result<AppUpdateInfo> =
+        override suspend fun checkForUpdate(channel: UpdateChannel): Result<AppUpdateInfo> =
             Result.failure(IOException("offline"))
 
         override suspend fun downloadUpdate(
@@ -195,6 +196,9 @@ class DesktopShellServicesTest {
             error("desktop must never stage a pending update")
 
         override fun cleanupDownloadedUpdate(): Unit =
+            error("desktop must never touch the updates dir")
+
+        override fun discardPendingUpdate(): Unit =
             error("desktop must never touch the updates dir")
     }
 

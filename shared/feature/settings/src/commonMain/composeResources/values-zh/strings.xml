@@ -551,6 +551,12 @@
     <string name="settings_whats_new">新增内容</string>
     <string name="settings_download_updates_automatically">自动下载更新</string>
     <string name="settings_download_updates_subtitle">新更新立即下载，无需等待你点按“下载”。</string>
+    <string name="settings_beta_updates">Beta 更新</string>
+    <string name="settings_beta_updates_subtitle">在下一版本正式发布前，抢先获取早期测试版</string>
+    <string name="settings_beta_on_build_note">你正在使用测试版。正式版发布后，你会升级到正式版。</string>
+    <string name="settings_beta_join_title">开启 Beta 更新？</string>
+    <string name="settings_beta_join_message">测试版是早期的测试版本，可能不如正式版稳定。它们会直接覆盖安装到现有应用上，并保留你的数据。你无法回退到上一个正式版，只能继续升级到下一个版本。你可以随时关闭 Beta 更新。</string>
+    <string name="settings_beta_join_confirm">开启 Beta 更新</string>
     <string name="factory_reset_cat_app_state">应用状态</string>
     <string name="settings_import_preview_error">无法读取备份文件</string>
     <string name="settings_import_preview_summary_card">%2$d 项设置中的 %1$d 项将更改</string>
@@ -672,6 +678,7 @@
     <string name="diff_show_advanced_settings">显示高级设置</string>
     <string name="diff_self_update_check">自动更新检查</string>
     <string name="diff_self_update_download">自动下载更新</string>
+    <string name="diff_self_update_channel">更新渠道</string>
     <string name="diff_update_dismiss_period">更新提醒忽略时长</string>
     <string name="diff_vlc_skip_frame">LibVLC 跳帧</string>
     <string name="settings_whatsnew_title">新功能</string>

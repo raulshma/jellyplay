@@ -63,15 +63,23 @@ class PreferenceSyncPolicyTest {
     @Test
     fun bookkeepingKeys_areExactlyTheHomeGlobalMarkersPlusThePerDeviceRows() {
         // Byte pin for the install-global bookkeeping face: the specs'
-        // global-marker rows (the ones legacyRows excludes) plus the playback
+        // global-marker rows (the ones legacyRows excludes), the playback
         // store's per-device rows (PlaybackPreferenceSpecs.perDeviceRowNames),
-        // derived into the policy so a new row joins automatically — this pin
-        // catches a derivation regression in EITHER direction (a row forgotten
-        // outside its store's face would sync raw; a synced marker claims, or
-        // skips, another device's one-time fold, and a synced UX latch would
-        // silence another device's prompt).
+        // and the experimental store's device-local update channel
+        // (ExperimentalPreferenceSpecs.perDeviceRowNames), derived into the
+        // policy so a new row joins automatically — this pin catches a
+        // derivation regression in EITHER direction (a row forgotten outside
+        // its store's face would sync raw; a synced marker claims, or skips,
+        // another device's one-time fold, a synced UX latch would silence
+        // another device's prompt, and a synced BETA channel would offer
+        // pre-releases to a device that never opted in).
         assertEquals(
-            setOf("home_ns_migrated", "home_v3_upgrade_baseline_done", "session_restore_dismissed"),
+            setOf(
+                "home_ns_migrated",
+                "home_v3_upgrade_baseline_done",
+                "session_restore_dismissed",
+                "self_update_channel",
+            ),
             PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS,
         )
         // Disjoint from the denylist by construction: the bookkeeping keys

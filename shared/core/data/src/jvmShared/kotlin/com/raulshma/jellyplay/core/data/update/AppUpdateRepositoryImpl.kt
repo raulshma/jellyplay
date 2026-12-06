@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
 import com.raulshma.jellyplay.core.model.SystemTimeSource
 import com.raulshma.jellyplay.core.model.TimeSource
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.compareVersions
 import com.raulshma.jellyplay.core.network.github.GitHubReleasesApi
 import com.raulshma.jellyplay.core.network.github.GitHubRepoAllowList
@@ -57,12 +58,13 @@ class AppUpdateRepositoryImpl(
         encodeDefaults = true
     }
 
-    override suspend fun checkForUpdate(): Result<AppUpdateInfo> {
+    override suspend fun checkForUpdate(channel: UpdateChannel): Result<AppUpdateInfo> {
         val current = currentVersionName()
         return gitHubReleasesApi.fetchLatestUpdate(
             currentVersionName = current,
             flavor = flavor,
             supportedAbis = supportedAbis,
+            channel = channel,
         )
     }
 
@@ -230,15 +232,24 @@ class AppUpdateRepositoryImpl(
             val keep = apkFile.exists() && meta != null &&
                 isNewerThanInstalled(meta.version)
             if (!keep) {
-                updatesDir.listFiles()?.forEach { it.delete() }
-                if (updatesDir.exists() && updatesDir.listFiles()?.isEmpty() == true) {
-                    updatesDir.delete()
-                }
+                deleteUpdatesDirContents()
             } else {
                 // Even when keeping a pending APK, drop any abandoned .part left
                 // by a failed/cancelled re-download so it can't linger forever.
                 runCatching { File(updatesDir, OUTPUT_PART_NAME).delete() }
             }
+        }
+    }
+
+    override fun discardPendingUpdate() {
+        runCatching { deleteUpdatesDirContents() }
+    }
+
+    /** Deletes everything under [updatesDir], then the directory itself once empty. */
+    private fun deleteUpdatesDirContents() {
+        updatesDir.listFiles()?.forEach { it.delete() }
+        if (updatesDir.exists() && updatesDir.listFiles()?.isEmpty() == true) {
+            updatesDir.delete()
         }
     }
 

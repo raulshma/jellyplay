@@ -20,4 +20,5 @@ internal actual val settingsCapabilities: SettingsCapabilities = SettingsCapabil
     supportsDiscordPresence = false,
     supportsShellHooks = false,
     supportsPip = true,
+    supportsBetaUpdates = true,
 )

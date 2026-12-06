@@ -225,6 +225,39 @@ class AppUpdateRepositoryImplTest {
         assertFalse(File(updatesDir, "jellyplay-update.apk").exists())
     }
 
+    // The beta lane's exit: a downloaded beta APK is still "newer than
+    // installed" after the device leaves the beta channel, so the startup
+    // sweep would keep it forever — the shell discards it instead, and must
+    // be able to.
+
+    @Test
+    fun `discard deletes a genuinely pending apk that cleanup keeps`() = runBlocking {
+        repo.downloadUpdate(updateInfo("2.0"))
+
+        repo.discardPendingUpdate()
+
+        assertFalse(File(updatesDir, "jellyplay-update.apk").exists())
+        assertFalse(File(updatesDir, "jellyplay-update.meta.json").exists())
+        assertNull(repo.getPendingUpdate())
+    }
+
+    @Test
+    fun `discard also removes an abandoned partial`() = runBlocking {
+        updatesDir.mkdirs()
+        File(updatesDir, "jellyplay-update.apk.part").writeText("half")
+
+        repo.discardPendingUpdate()
+
+        assertFalse(File(updatesDir, "jellyplay-update.apk.part").exists())
+    }
+
+    @Test
+    fun `discard is a no-op with nothing on disk`() = runBlocking {
+        repo.discardPendingUpdate()
+
+        assertNull(repo.getPendingUpdate())
+    }
+
     @Test
     fun `redownload overwrites prior apk and sidecar`() = runBlocking {
         // First download: version 2.0.

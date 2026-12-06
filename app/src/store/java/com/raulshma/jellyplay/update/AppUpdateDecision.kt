@@ -1,8 +1,10 @@
 package com.raulshma.jellyplay.update
 
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import com.raulshma.jellyplay.core.model.compareVersions
+import com.raulshma.jellyplay.core.model.isPreReleaseVersion
 import com.raulshma.jellyplay.shell.ShellSurface
 
 /**
@@ -69,7 +71,40 @@ object AppUpdateDecision {
      * Error). Used so dismissal suppression only applies to versions the user
      * actually saw and dismissed.
      */
-    fun dismissedVersion(state: UpdateState): String? = when (state) {
+    fun dismissedVersion(state: UpdateState): String? = releaseOnSheet(state)
+
+    /**
+     * Whether the update APK already on disk (downloaded, not yet installed)
+     * may be offered on [channel]. A pending file belongs to the release line
+     * it was downloaded on: a pre-release (a beta) is offered on
+     * [UpdateChannel.BETA] only — found on [UpdateChannel.STABLE] it is
+     * discarded, never surfaced. A stable is offered on either channel, so a
+     * beta device rolls forward to the stable as soon as its APK is on disk.
+     * Both readers of the pending file (the launch-time restore and the
+     * manual check) go through this, so the two cannot drift.
+     */
+    fun shouldRestorePending(version: String, channel: UpdateChannel): Boolean =
+        !isPreReleaseVersion(version) || channel == UpdateChannel.BETA
+
+    /**
+     * The sheet state to keep when the device moves to another release line
+     * (Settings → About → "Beta updates"). Whatever the sheet shows was
+     * decided on the old line, so a pre-release's sheet — offered,
+     * downloading, or install-ready — is dropped: the device no longer
+     * follows that line, and a beta must not stay one tap from Install.
+     * Everything else is kept as is: a stable is on both lines, and "up to
+     * date", an error, or nothing at all says nothing about any release.
+     */
+    fun stateAfterChannelChange(state: UpdateState): UpdateState {
+        val version = releaseOnSheet(state) ?: return state
+        return if (isPreReleaseVersion(version)) UpdateState.Idle else state
+    }
+
+    /**
+     * The release the sheet is showing, for the three states that show one;
+     * `null` for every other state.
+     */
+    private fun releaseOnSheet(state: UpdateState): String? = when (state) {
         is UpdateState.UpdateAvailable -> state.info.latestVersion
         is UpdateState.Downloading -> state.info.latestVersion
         is UpdateState.Downloaded -> state.info.latestVersion

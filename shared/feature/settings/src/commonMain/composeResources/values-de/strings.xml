@@ -549,6 +549,12 @@
     <string name="settings_whats_new">Neuigkeiten</string>
     <string name="settings_download_updates_automatically">Updates automatisch herunterladen</string>
     <string name="settings_download_updates_subtitle">Neue Updates werden sofort heruntergeladen, statt auf das Tippen auf „Herunterladen“ zu warten.</string>
+    <string name="settings_beta_updates">Beta-Updates</string>
+    <string name="settings_beta_updates_subtitle">Frühe Testbuilds der nächsten Version bekommen, bevor sie erscheint</string>
+    <string name="settings_beta_on_build_note">Du nutzt gerade einen Beta-Build. Sobald die stabile Version erscheint, geht es mit ihr weiter.</string>
+    <string name="settings_beta_join_title">Beta-Updates aktivieren?</string>
+    <string name="settings_beta_join_message">Beta-Builds sind frühe Testversionen und können weniger stabil sein als eine stabile Version. Sie installieren sich über die App und behalten deine Daten. Zur vorherigen stabilen Version kannst du nicht zurück – es geht immer weiter zur nächsten. Beta-Updates lassen sich jederzeit wieder ausschalten.</string>
+    <string name="settings_beta_join_confirm">Beta-Updates aktivieren</string>
     <string name="factory_reset_cat_app_state">App-Status</string>
     <string name="settings_import_preview_error">Sicherungsdatei konnte nicht gelesen werden</string>
     <string name="settings_import_preview_summary_card">%1$d von %2$d Einstellungen ändern sich</string>
@@ -670,6 +676,7 @@
     <string name="diff_show_advanced_settings">Erweiterte Einstellungen anzeigen</string>
     <string name="diff_self_update_check">Automatische Update-Prüfung</string>
     <string name="diff_self_update_download">Updates automatisch herunterladen</string>
+    <string name="diff_self_update_channel">Update-Kanal</string>
     <string name="diff_update_dismiss_period">Ausblenddauer für Update-Hinweise</string>
     <string name="diff_vlc_skip_frame">LibVLC Frame-Skip</string>
     <string name="settings_whatsnew_title">Was ist neu</string>

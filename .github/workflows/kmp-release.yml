@@ -14,6 +14,10 @@ name: KMP Alpha Release
 # (v0.11.0-alpha.1, -alpha.2, …). No channel suffix needed on the version:
 # the version script reads the channel from the namespace (the -alpha in
 # release-alpha), so the branch name alone pins the tag to v<x.y.z>-alpha.N.
+# Android betas are a separate lane (beta-release.yml, release-beta/* →
+# v<x.y.z>-beta.N pre-releases): the Android updater's beta channel reads the
+# releases list and only ever considers plain X.Y.Z and X.Y.Z-beta.N tags, so
+# these alpha tags are invisible to it as well.
 # Top-level dashed branches (v0.11.0-alpha) no longer trigger this lane —
 # release-alpha/* is the only push path to a MID-CYCLE desktop release;
 # stable cuts in release.yml publish v<x.y.z>-alpha.N of their own base via

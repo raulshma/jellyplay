@@ -116,6 +116,7 @@
     <string name="update_close">Close</string>
     <string name="update_auto_download_label">Download updates automatically</string>
     <string name="update_auto_download_subtitle">New updates download right away for this device</string>
+    <string name="update_prerelease_notice">This is a beta build. It may be less stable than a release.</string>
 
     <!-- Shared media transport (content descriptions & labels) -->
     <string name="media_play">Play</string>

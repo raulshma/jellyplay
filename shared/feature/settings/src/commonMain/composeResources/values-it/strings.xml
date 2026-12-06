@@ -553,6 +553,12 @@
     <string name="settings_whats_new">Novità</string>
     <string name="settings_download_updates_automatically">Scarica automaticamente gli aggiornamenti</string>
     <string name="settings_download_updates_subtitle">I nuovi aggiornamenti vengono scaricati subito invece di attendere che tocchi Scarica.</string>
+    <string name="settings_beta_updates">Aggiornamenti beta</string>
+    <string name="settings_beta_updates_subtitle">Ricevi le build di prova della prossima versione prima che venga pubblicata</string>
+    <string name="settings_beta_on_build_note">Sei su una build beta. Passerai alla versione stabile non appena verrà pubblicata.</string>
+    <string name="settings_beta_join_title">Attivare gli aggiornamenti beta?</string>
+    <string name="settings_beta_join_message">Le build beta sono versioni di prova e potrebbero essere meno stabili di una versione stabile. Si installano sopra l'app e mantengono i tuoi dati. Non puoi tornare alla versione stabile precedente: si va sempre avanti alla successiva. Puoi disattivare gli aggiornamenti beta in qualsiasi momento.</string>
+    <string name="settings_beta_join_confirm">Attiva le beta</string>
     <string name="factory_reset_cat_app_state">Stato dell'app</string>
     <string name="settings_import_preview_error">Impossibile leggere il file di backup</string>
     <string name="settings_import_preview_summary_card">Cambieranno %1$d impostazioni su %2$d</string>
@@ -674,6 +680,7 @@
     <string name="diff_show_advanced_settings">Mostra impostazioni avanzate</string>
     <string name="diff_self_update_check">Controllo automatico aggiornamenti</string>
     <string name="diff_self_update_download">Scaricamento automatico degli aggiornamenti</string>
+    <string name="diff_self_update_channel">Canale di aggiornamento</string>
     <string name="diff_update_dismiss_period">Periodo di rinvio degli aggiornamenti</string>
     <string name="diff_vlc_skip_frame">Salto frame LibVLC</string>
     <string name="settings_whatsnew_title">Novità</string>

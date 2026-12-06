@@ -16,6 +16,7 @@ import com.raulshma.jellyplay.core.datastore.sliceStateFlow
 import com.raulshma.jellyplay.core.datastore.spec.Knob
 import com.raulshma.jellyplay.core.model.ExperimentalFeature
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -35,8 +36,8 @@ import kotlinx.serialization.encodeToString
 /**
  * Deep module owning the **experimental features + misc app / update** preference
  * domain: the opt-in experimental feature set (JSON), the self-update check
- * + auto-download toggles, the dismissed-update suppression window, the app
- * language override, the share-media /
+ * + auto-download toggles and the device's update channel, the dismissed-update
+ * suppression window, the app language override, the share-media /
  * search-history / audio-description toggles, and the dismissed-update
  * one-time state.
  *
@@ -83,6 +84,7 @@ class ExperimentalStore constructor(
         val ENABLED_EXPERIMENTAL_FEATURES = stringPreferencesKey("enabled_experimental_features")
         val SELF_UPDATE_CHECK_ENABLED = booleanPreferencesKey("self_update_check_enabled")
         val SELF_UPDATE_DOWNLOAD_ENABLED = booleanPreferencesKey("self_update_download_enabled")
+        val SELF_UPDATE_CHANNEL = stringPreferencesKey("self_update_channel")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val SHOW_SHARE_MEDIA_OPTION = booleanPreferencesKey("show_share_media_option")
         val HIDE_SEARCH_HISTORY = booleanPreferencesKey("hide_search_history")
@@ -120,6 +122,7 @@ class ExperimentalStore constructor(
         enabledExperimentalFeatures = readEnabledExperimentalFeatures(prefs),
         selfUpdateCheckEnabled = prefs[Keys.SELF_UPDATE_CHECK_ENABLED] ?: true,
         selfUpdateDownloadEnabled = prefs[Keys.SELF_UPDATE_DOWNLOAD_ENABLED] ?: false,
+        selfUpdateChannel = UpdateChannel.fromName(prefs[Keys.SELF_UPDATE_CHANNEL]),
         appLanguage = prefs[Keys.APP_LANGUAGE],
         showShareMediaOption = prefs[Keys.SHOW_SHARE_MEDIA_OPTION] ?: true,
         hideSearchHistory = prefs[Keys.HIDE_SEARCH_HISTORY] ?: false,
@@ -186,6 +189,17 @@ class ExperimentalStore constructor(
      */
     suspend fun setSelfUpdateDownloadEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.SELF_UPDATE_DOWNLOAD_ENABLED] = enabled }
+    }
+
+    /**
+     * Which release line the in-app updater follows on this device, persisted
+     * as the enum name. Device-local: the key never syncs
+     * (`PreferenceSyncPolicy.EXCLUDED_BOOKKEEPING_KEYS`), so an opt-in never
+     * roams onto a device that did not ask for it. The shell reacts to the
+     * change by re-running its launch-time check.
+     */
+    suspend fun setSelfUpdateChannel(channel: UpdateChannel) {
+        dataStore.edit { it[Keys.SELF_UPDATE_CHANNEL] = channel.name }
     }
 
     suspend fun setAppLanguage(language: String?) {
@@ -300,6 +314,13 @@ class ExperimentalStore constructor(
     val selfUpdateDownloadEnabled: Knob<Boolean> =
         Knob.of(ExperimentalPreferenceSpecs.SELF_UPDATE_DOWNLOAD_ENABLED, sharedPrefs, ::setSelfUpdateDownloadEnabled)
 
+    val selfUpdateChannel: Knob<UpdateChannel> = Knob.of(
+        spec = ExperimentalPreferenceSpecs.SELF_UPDATE_CHANNEL,
+        prefs = sharedPrefs,
+        read = { prefs -> UpdateChannel.fromName(prefs[Keys.SELF_UPDATE_CHANNEL]) },
+        write = ::setSelfUpdateChannel,
+    )
+
     val appLanguage: Knob<String?> =
         Knob.of(ExperimentalPreferenceSpecs.APP_LANGUAGE, sharedPrefs, ::setAppLanguage)
 
@@ -351,6 +372,7 @@ class ExperimentalStore constructor(
         PreferenceResetCategory.MISC_APP -> listOf(
             Keys.SELF_UPDATE_CHECK_ENABLED,
             Keys.SELF_UPDATE_DOWNLOAD_ENABLED,
+            Keys.SELF_UPDATE_CHANNEL,
             Keys.UPDATE_DISMISS_PERIOD,
             Keys.SHOW_SHARE_MEDIA_OPTION,
             Keys.HIDE_SEARCH_HISTORY,
@@ -372,6 +394,7 @@ class ExperimentalStore constructor(
             it[Keys.ENABLED_EXPERIMENTAL_FEATURES] = encodeExperimentalFeatures(slice.enabledExperimentalFeatures)
             it[Keys.SELF_UPDATE_CHECK_ENABLED] = slice.selfUpdateCheckEnabled
             it[Keys.SELF_UPDATE_DOWNLOAD_ENABLED] = slice.selfUpdateDownloadEnabled
+            it[Keys.SELF_UPDATE_CHANNEL] = slice.selfUpdateChannel.name
             it[Keys.UPDATE_DISMISS_PERIOD] = slice.updateDismissPeriod.name
             slice.appLanguage?.let { language -> it[Keys.APP_LANGUAGE] = language }
             it[Keys.SHOW_SHARE_MEDIA_OPTION] = slice.showShareMediaOption
@@ -402,6 +425,7 @@ data class ExperimentalSlice(
     val enabledExperimentalFeatures: Set<ExperimentalFeature> = emptySet(),
     val selfUpdateCheckEnabled: Boolean = true,
     val selfUpdateDownloadEnabled: Boolean = false,
+    val selfUpdateChannel: UpdateChannel = UpdateChannel.DEFAULT,
     val appLanguage: String? = null,
     val showShareMediaOption: Boolean = true,
     val hideSearchHistory: Boolean = false,
