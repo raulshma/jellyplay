@@ -57,6 +57,7 @@ fun androidNetworkModule(context: Context): Module = module {
             okHttpConfigProvider = get(),
             bandwidthInterceptor = get(),
             serverAddressRouter = get(),
+            structureWriteFeed = get(),
             clientCertificateProvider = get(),
         )
     }

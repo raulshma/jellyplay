@@ -32,6 +32,7 @@ import com.raulshma.jellyplay.core.network.api.LibraryApiClientImpl
 import com.raulshma.jellyplay.core.network.api.UserDataApiClient
 import com.raulshma.jellyplay.core.network.api.UserDataApiClientImpl
 import com.raulshma.jellyplay.core.network.api.currentCacheIdentity
+import com.raulshma.jellyplay.core.network.cache.StructureWriteFeed
 import com.raulshma.jellyplay.core.network.api.LiveTvApiClient
 import com.raulshma.jellyplay.core.network.api.LiveTvApiClientImpl
 import com.raulshma.jellyplay.core.network.api.MediaInfoApiClient
@@ -79,8 +80,11 @@ import com.raulshma.jellyplay.core.network.github.GitHubReleasesApiImpl
 import com.raulshma.jellyplay.core.network.library.JellyPlayHomeSectionSources
 import com.raulshma.jellyplay.core.network.library.SeerrHomeSectionSources
 import com.raulshma.jellyplay.core.network.library.HomeSectionsCachePort
+import com.raulshma.jellyplay.core.network.cache.HttpCachePolicy
 import com.raulshma.jellyplay.core.network.interceptor.BandwidthInterceptor
+import com.raulshma.jellyplay.core.network.interceptor.BrowseCacheFreshnessInterceptor
 import com.raulshma.jellyplay.core.network.interceptor.RandomSortCacheBusterInterceptor
+import com.raulshma.jellyplay.core.network.interceptor.StructureWriteInterceptor
 import com.raulshma.jellyplay.core.network.realtime.ActivityLogRealtimeChannel
 import com.raulshma.jellyplay.core.network.realtime.ScheduledTasksRealtimeChannel
 import com.raulshma.jellyplay.core.network.realtime.UserDataRealtimeChannel
@@ -125,6 +129,11 @@ val networkJvmModule: Module = module {
     // servers probe as reachable.
     single { ServerAddressRouter(get(), get()) }
     single { BandwidthInterceptor() }
+    // The write→read seam over the base client's response cache (see the
+    // class): the base client's two interceptors feed off it and core:data
+    // re-exports its feed as the catalog-change trigger for paged grids. The
+    // TimeSource resolves cross-module like the engine's collaborators do.
+    single { StructureWriteFeed(get()) }
     single { DeviceProfileProvider(get()) }
     single {
         JellyfinApiEngine(
@@ -417,12 +426,19 @@ private const val IMAGE_MAX_REQUESTS_PER_HOST = 16
  * re-application + token-redacting logging, bandwidth, per-path Cache-Control
  * rewrite), connection pool, and protocols. Only the cache directory source
  * differs per platform (caller-supplied).
+ *
+ * The structure-write seam rides the same stack: [StructureWriteInterceptor]
+ * flags every confirmed write for [structureWriteFeed] (inside failover, so
+ * it sees the final URL), [BrowseCacheFreshnessInterceptor] sends cached
+ * browse reads around the response cache while a write's poison window is
+ * open, and the per-path max-age table lives in [HttpCachePolicy].
  */
 internal fun baseOkHttpClient(
     cacheDir: File,
     okHttpConfigProvider: OkHttpConfigProvider,
     bandwidthInterceptor: BandwidthInterceptor,
     serverAddressRouter: ServerAddressRouter,
+    structureWriteFeed: StructureWriteFeed,
     clientCertificateProvider: ClientCertificateProvider = ClientCertificateProvider.NONE,
 ): OkHttpClient {
     // Read config synchronously via StateFlow.value — no runBlocking.
@@ -489,6 +505,7 @@ internal fun baseOkHttpClient(
         // byte-identical every time and the shuffle happens server-side, so a
         // cache hit replays the previous shuffle — see the interceptor's KDoc.
         .addInterceptor(RandomSortCacheBusterInterceptor())
+        .addInterceptor(BrowseCacheFreshnessInterceptor(structureWriteFeed))
         .connectionPool(ConnectionPool(16, 15, TimeUnit.MINUTES))
         .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
         .retryOnConnectionFailure(true)
@@ -512,6 +529,7 @@ internal fun baseOkHttpClient(
         // rerouted to the active alternate. Must sit outside the
         // timeout interceptor so logging sees the final URL.
         .addInterceptor(ServerFailoverInterceptor(serverAddressRouter))
+        .addInterceptor(StructureWriteInterceptor(structureWriteFeed))
         .addInterceptor { chain ->
             val currentConfig = okHttpConfigProvider.config.value
             val timeoutPreset = currentConfig.networkTimeoutPreset
@@ -532,43 +550,9 @@ internal fun baseOkHttpClient(
         .addNetworkInterceptor { chain ->
             val request = chain.request()
             val response = chain.proceed(request)
-            val url = request.url
-            val path = url.encodedPath
-            // Query access stays allocation-free: queryParameterNames built a
-            // LinkedHashSet on every response (most are image requests no
-            // branch below inspects queries for). queryParameter(name) is
-            // CASE-SENSITIVE — the same exact-name matching the Set.contains
-            // it replaces — and the "Ids" branch keeps its case-insensitive
-            // scan through the indexed querySize/queryParameterName APIs.
-            val cacheMaxAge = when {
-                path.startsWith("/Items/") && path.contains("/Images/") -> 604800
-                path.startsWith("/Genres/") -> 300
-                path == "/System/Info/Public" -> 600
-                path.startsWith("/Library/MediaFolders") -> 300
-                // The library-folder read migrated to GET /Users/{userId}/Views
-                // (the MediaFolders branch above now only serves the admin folder
-                // editor). Cache keys embed the userId, so no cross-user
-                // contamination; folder lists carry no per-item UserData.
-                path.startsWith("/Users/") && path.endsWith("/Views") -> 300
-                path == "/System/Info" -> 120
-                path.startsWith("/Sessions") -> 10
-                path.startsWith("/ScheduledTasks") -> 30
-                path == "/Shows/NextUp" || url.queryParameter("resume") != null && path == "/Items" -> 120
-                path.contains("/Similar") -> 300
-                // /Items?Ids=… (detail-by-id) carries per-item UserData; the
-                // similar /Shows/.../Episodes and /Shows/.../Seasons reads (now
-                // uncached — they fall through to `else`) carry it too. Don't
-                // blind-cache them: mark-watched / favorite writes hit different
-                // URIs (PlayedItems / FavoriteItems), so OkHttp won't invalidate
-                // these entries (RFC 7234 §4.4), and the repo's detailCache /
-                // EpisodeCatalogue are the cache layers that DO get invalidated on
-                // every write. Library browse (/Items?ParentId=…) keeps the cache.
-                path == "/Items" &&
-                    url.queryParameter("Resume") == null &&
-                    (0 until url.querySize)
-                        .none { url.queryParameterName(it).equals("Ids", ignoreCase = true) } -> 60
-                else -> null
-            }
+            // The per-path max-age table lives in HttpCachePolicy (the same
+            // table the structure-write seam's browse predicate derives from).
+            val cacheMaxAge = HttpCachePolicy.responseMaxAgeSeconds(request.url)
             if (response.isSuccessful && cacheMaxAge != null) {
                 response.newBuilder()
                     .header("Cache-Control", "max-age=$cacheMaxAge")
