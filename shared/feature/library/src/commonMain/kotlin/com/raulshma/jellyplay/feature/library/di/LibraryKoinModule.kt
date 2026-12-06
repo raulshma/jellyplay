@@ -36,6 +36,7 @@ val libraryModule: Module = module {
         LibraryViewModel(
             libraryFeed = get(),
             userDataChanges = get(),
+            catalogChanges = get(),
             mediaCatalogueEnrichments = get(),
             offlineRepository = get(),
             quickDownloadActions = get(),
@@ -52,6 +53,7 @@ val libraryModule: Module = module {
         FavoritesViewModel(
             libraryFeed = get(),
             userDataChanges = get<com.raulshma.jellyplay.core.data.repository.UserDataChanges>().userDataChanges,
+            catalogChanges = get(),
             userDataMutator = get(),
             imageUrlProvider = get(),
             artworkUrls = get(),
@@ -64,6 +66,7 @@ val libraryModule: Module = module {
             savedStateHandle = params.get<SavedStateHandle>(),
             libraryFeed = get(),
             userDataChanges = get(),
+            catalogChanges = get(),
             userDataMutator = get(),
             imageUrlProvider = get(),
             artworkUrls = get(),
