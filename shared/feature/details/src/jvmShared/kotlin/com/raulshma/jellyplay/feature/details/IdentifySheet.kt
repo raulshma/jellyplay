@@ -39,6 +39,7 @@ import com.raulshma.jellyplay.core.model.IdentifyResult
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cancel
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_identify_apply
@@ -226,6 +227,7 @@ private fun IdentifyResultRow(
                 url = imageUrl,
                 contentDescription = null,
                 modifier = Modifier.size(width = 64.dp, height = 96.dp).clip(ShapeCache.smooth8),
+                size = rememberDpDecodeSize(64.dp, 96.dp),
             )
         }
         Column(modifier = Modifier.weight(1f)) {

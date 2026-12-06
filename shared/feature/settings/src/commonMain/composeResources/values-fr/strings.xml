@@ -551,6 +551,12 @@
     <string name="settings_whats_new">Nouveautés</string>
     <string name="settings_download_updates_automatically">Télécharger automatiquement les mises à jour</string>
     <string name="settings_download_updates_subtitle">Les nouvelles mises à jour se téléchargent immédiatement au lieu d'attendre que vous appuyiez sur Télécharger.</string>
+    <string name="settings_beta_updates">Mises à jour bêta</string>
+    <string name="settings_beta_updates_subtitle">Recevez les versions de test de la prochaine version avant sa sortie</string>
+    <string name="settings_beta_on_build_note">Vous utilisez une version bêta. Vous passerez à la version stable dès sa sortie.</string>
+    <string name="settings_beta_join_title">Activer les mises à jour bêta ?</string>
+    <string name="settings_beta_join_message">Les versions bêta sont des versions de test et peuvent être moins stables qu'une version stable. Elles s'installent par-dessus l'application et conservent vos données. Impossible de revenir à la version stable précédente : vous avancez vers la suivante. Vous pouvez désactiver les mises à jour bêta à tout moment.</string>
+    <string name="settings_beta_join_confirm">Activer les bêtas</string>
     <string name="factory_reset_cat_app_state">État de l'app</string>
     <string name="settings_import_preview_error">Impossible de lire le fichier de sauvegarde</string>
     <string name="settings_import_preview_summary_card">%1$d réglages sur %2$d seront modifiés</string>
@@ -672,6 +678,7 @@
     <string name="diff_show_advanced_settings">Afficher les réglages avancés</string>
     <string name="diff_self_update_check">Vérification automatique des mises à jour</string>
     <string name="diff_self_update_download">Téléchargement automatique des mises à jour</string>
+    <string name="diff_self_update_channel">Canal de mise à jour</string>
     <string name="diff_update_dismiss_period">Durée de masquage des mises à jour</string>
     <string name="diff_vlc_skip_frame">Saut d'images LibVLC</string>
     <string name="settings_whatsnew_title">Nouveautés</string>

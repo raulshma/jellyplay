@@ -195,6 +195,56 @@ class DownloadDaoTest {
     }
 
     @Test
+    fun `markCompleted also clears a stale error message and the retry budget`() = runTest {
+        // The completion write folds the former updateErrorMessage(null) +
+        // resetRetryCount pair: a row that failed once and then succeeded
+        // must not surface as COMPLETED-with-an-error or keep a burned budget.
+        downloadDao.insertDownload(createDownload(id = "dl-1", status = "FAILED"))
+        downloadDao.updateErrorMessage("dl-1", "Network error")
+        downloadDao.incrementRetryCount("dl-1")
+        downloadDao.incrementRetryCount("dl-1")
+
+        downloadDao.markCompleted(id = "dl-1", bytes = 1000L, completedAt = 5L)
+
+        val row = downloadDao.getDownloadById("dl-1")!!
+        assertEquals("COMPLETED", row.status)
+        assertNull(row.errorMessage)
+        assertEquals(0, row.retryCount)
+    }
+
+    @Test
+    fun `priority aggregates answer zero on an empty table and min-max otherwise`() = runTest {
+        assertEquals(0, downloadDao.getMaxPriority())
+        assertEquals(0, downloadDao.getMinPriority())
+
+        downloadDao.insertDownload(createDownload(id = "dl-1").copy(priority = 3))
+        downloadDao.insertDownload(createDownload(id = "dl-2").copy(priority = 7))
+        downloadDao.insertDownload(createDownload(id = "dl-3").copy(priority = -4))
+
+        assertEquals(7, downloadDao.getMaxPriority())
+        assertEquals(-4, downloadDao.getMinPriority())
+    }
+
+    @Test
+    fun `download join projection reads only the join columns for the requested items`() = runTest {
+        downloadDao.insertDownload(
+            createDownload(id = "dl-1", mediaItemId = "item-1", status = "DOWNLOADING", downloadedBytes = 250L, totalSizeBytes = 1000L),
+        )
+        downloadDao.insertDownload(createDownload(id = "dl-2", mediaItemId = "item-2", status = "COMPLETED", downloadedBytes = 500L, totalSizeBytes = 500L))
+
+        val rows = downloadDao.getDownloadJoinRowsByMediaItemIds(listOf("item-1")).associateBy { it.mediaItemId }
+
+        assertEquals(setOf("item-1"), rows.keys)
+        val row = rows.getValue("item-1")
+        assertEquals("DOWNLOADING", row.status)
+        assertEquals(250L, row.downloadedBytes)
+        assertEquals(1000L, row.totalSizeBytes)
+        assertEquals("/downloads/test.mkv", row.downloadPath)
+        // Reactive twin answers the same projection.
+        assertEquals("COMPLETED", downloadDao.getDownloadJoinRowsByMediaItemIdsFlow(listOf("item-2")).first().single().status)
+    }
+
+    @Test
     fun `getDownloadsForSeries returns series downloads`() = runTest {
         downloadDao.insertDownload(createDownload(id = "dl-1", seriesId = "series-1"))
         downloadDao.insertDownload(createDownload(id = "dl-2", seriesId = "series-2"))

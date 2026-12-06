@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import com.raulshma.jellyplay.core.designsystem.theme.Dimensions
 import com.raulshma.jellyplay.core.ui.components.ScrollDirectionVisibility
@@ -57,14 +58,15 @@ internal fun rememberBottomNavScrollState(): BottomNavScrollState {
     }
     var isBottomNavVisible by bottomNavScrollVisibility.visibleState
 
-    val animatedBottomNavOffset by animateFloatAsState(
+    val animatedBottomNavOffsetState = animateFloatAsState(
         targetValue = if (isBottomNavVisible) 0f else -bottomNavHeightPx * 2,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "bottomNavOffset"
+        label = "bottomNavOffset",
     )
 
-    LaunchedEffect(animatedBottomNavOffset) {
-        bottomNavOffsetHeightPx.floatValue = animatedBottomNavOffset
+    LaunchedEffect(animatedBottomNavOffsetState, bottomNavOffsetHeightPx) {
+        snapshotFlow { animatedBottomNavOffsetState.value }
+            .collect { bottomNavOffsetHeightPx.floatValue = it }
     }
 
     // Stable getter for the floating-nav offset. Reading
@@ -77,9 +79,11 @@ internal fun rememberBottomNavScrollState(): BottomNavScrollState {
         { bottomNavOffsetHeightPx.floatValue }
     }
 
-    return BottomNavScrollState(
-        scrollVisibility = bottomNavScrollVisibility,
-        offsetHeightPx = bottomNavOffsetHeightPx,
-        floatingNavOffset = floatingNavOffset,
-    )
+    return remember(bottomNavScrollVisibility, bottomNavOffsetHeightPx, floatingNavOffset) {
+        BottomNavScrollState(
+            scrollVisibility = bottomNavScrollVisibility,
+            offsetHeightPx = bottomNavOffsetHeightPx,
+            floatingNavOffset = floatingNavOffset,
+        )
+    }
 }

@@ -9,6 +9,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -156,8 +157,36 @@ class DownloadRecoveryCoreTest {
 
         recovery().recover()
 
-        coVerify { downloadDao.updateProgress("dl-6", 4_096L, DownloadStatus.PENDING.name) }
+        // Batch status-only reset: `updateStatusForIds` never touches
+        // downloadedBytes, so the row's persisted resume offset survives by
+        // construction instead of being written back per row.
+        coVerify(exactly = 1) { downloadDao.updateStatusForIds(listOf("dl-6"), DownloadStatus.PENDING.name) }
+        coVerify(exactly = 0) { downloadDao.updateProgress(any(), any(), any()) }
         coVerify { downloadEnqueuer.enqueueForRecovery("dl-6") }
         coVerify(exactly = 0) { downloadEnqueuer.enqueue("dl-6") }
+    }
+
+    @Test
+    fun `stale rows reset in host-variable-sized batches and every row is re-enqueued`() = runTest {
+        // DOWNLOADING + QUEUED rows are concatenated into one batch list and
+        // chunked below the SQLite host-variable cap; the recovery kick still
+        // runs per row.
+        coEvery { downloadDao.getCompletedForReconciliation() } returns emptyList()
+        coEvery { downloadDao.getFailedDownloads() } returns emptyList()
+        coEvery { downloadDao.getRecoveryRows(DownloadStatus.PENDING.name) } returns emptyList()
+        coEvery { downloadDao.getRecoveryRows(DownloadStatus.DOWNLOADING.name) } returns
+            (0 until 500).map { RecoveryRow(id = "dl-d$it", downloadedBytes = 10L * it) }
+        coEvery { downloadDao.getRecoveryRows(DownloadStatus.QUEUED.name) } returns
+            (0 until 401).map { RecoveryRow(id = "dl-q$it", downloadedBytes = 0L) }
+
+        val batches = mutableListOf<List<String>>()
+        coEvery { downloadDao.updateStatusForIds(any(), any()) } answers { batches.add(firstArg()) }
+
+        recovery().recover()
+
+        assertEquals(listOf(900, 1), batches.map { it.size })
+        coVerify(exactly = 0) { downloadDao.updateProgress(any(), any(), any()) }
+        coVerify(exactly = 1) { downloadEnqueuer.enqueueForRecovery("dl-d0") }
+        coVerify(exactly = 1) { downloadEnqueuer.enqueueForRecovery("dl-q400") }
     }
 }

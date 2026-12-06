@@ -492,12 +492,16 @@ fun VideoPlayerScreen(
     // The "Still watching?" confirm overlay (feature 1.3) — collected at the
     // root like the other controller-owned slices and passed into the tier.
     val stillWatchingPrompt by viewModel.sessionSlices.overlay.stillWatchingPrompt.collectAsStateWithLifecycle()
-    // Manual up-next queue: the overflow entry shows the count (the Queue
-    // sheet re-collects the full list inside its router branch). The Up Next
-    // CARD does not read this list — it renders the Up Next controller's
-    // projection (upNextCard), which resolves queue-head-over-sibling with the
-    // advance's precedence.
-    val videoQueue by viewModel.sessionSlices.sheets.queueItems.collectAsStateWithLifecycle()
+    // Manual up-next queue: the overflow entry and the control bar's queue
+    // button show the count (the Queue sheet re-collects the full list inside
+    // its router branch). The Up Next CARD does not read this list — it renders
+    // the Up Next controller's projection (upNextCard), which resolves
+    // queue-head-over-sibling with the advance's precedence. Only the size
+    // projection is collected here so a queue reorder/metadata edit that
+    // preserves the count never recomposes the screen root.
+    val queueItemCount by remember(viewModel) {
+        viewModel.sessionSlices.sheets.queueItems.map { it.size }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.sessionSlices.sheets.queueItems.value.size)
 
     LaunchedEffect(aspectRatio, detectedAspectRatio, engine) {
         // The engine maps the enum to its native mode (media3 resize mode / mpv
@@ -540,12 +544,13 @@ fun VideoPlayerScreen(
     // resetting the clock — when the user touches the screen mid-countdown.
     // The whole-segment sentinel bypasses the countdown: the button stays up
     // as long as the segment (or cinema intro) is active — the pre-timed
-    // behavior — with no progress bar and no interaction gate. The timed
-    // pipeline below still runs (its result is simply unused in that mode).
+    // behavior — with no progress bar and no interaction gate. Passing a null
+    // key in that mode also keeps the timed pipeline's Animatable from ever
+    // starting (its result is unused there).
     val isWholeSegmentSkipPrompt = uiState.uiPrefs.skipPromptDurationMs == SKIP_PROMPT_WHOLE_SEGMENT_MS
     val canShowSkipPrompt = !isInPipMode && !isScreenLocked && currentSheet == PlayerSheet.None
     val skipPrompt = rememberTimedSkipPrompt(
-        promptKey = cinemaIntroState ?: activeSegment?.takeIf { isSkipSegmentAvailable },
+        promptKey = if (isWholeSegmentSkipPrompt) null else (cinemaIntroState ?: activeSegment?.takeIf { isSkipSegmentAvailable }),
         canShow = canShowSkipPrompt,
         userInteractionCount = userInteractionCount,
         durationMs = uiState.uiPrefs.skipPromptDurationMs.toInt(),
@@ -1292,12 +1297,16 @@ fun VideoPlayerScreen(
                             LaunchedEffect(zoomed) {
                                 currentEngine.setNativeSubtitlesVisible(!zoomed)
                             }
-                            val liveCue by viewModel.sessionSlices.controls
-                                .liveSubtitleCue(currentEngine)
-                                .collectAsStateWithLifecycle()
+                            // The cue flow is collected INSIDE the zoomed-only
+                            // leaf, so during normal (unzoomed) playback every
+                            // subtitle line change skips the screen root
+                            // entirely; while zoomed only this host recomposes.
+                            val liveCueFlow = remember(currentEngine, viewModel) {
+                                viewModel.sessionSlices.controls.liveSubtitleCue(currentEngine)
+                            }
                             if (zoomed) {
                                 ZoomedSubtitleOverlayHost(
-                                    cue = liveCue,
+                                    liveCueFlow = liveCueFlow,
                                     style = uiState.subtitleStyle,
                                     viewModel = viewModel,
                                 )
@@ -1522,24 +1531,24 @@ fun VideoPlayerScreen(
             // is a PlayerSheet arm — not another remembered lambda here AND
             // another no-arg param there (the skippability rationale above
             // is why the opener must stay remembered, not inline).
-            val openSheet by remember { mutableStateOf({ sheet: PlayerSheet -> currentSheet = sheet }) }
-            val onPlayPause by remember(doTogglePlayPause) { mutableStateOf({ doTogglePlayPause() }) }
-            val onPreviousEpisode by remember { mutableStateOf({ viewModel.onEvent(VideoPlayerUiEvent.PlayPreviousEpisode) }) }
-            val onNextEpisode by remember { mutableStateOf({ viewModel.onEvent(VideoPlayerUiEvent.PlayNextEpisode) }) }
-            val onSeekEnd by remember(duration) {
-                mutableStateOf({
+            val openSheet = remember { { sheet: PlayerSheet -> currentSheet = sheet } }
+            val onPlayPause = remember(doTogglePlayPause) { { doTogglePlayPause() } }
+            val onPreviousEpisode = remember { { viewModel.onEvent(VideoPlayerUiEvent.PlayPreviousEpisode) } }
+            val onNextEpisode = remember { { viewModel.onEvent(VideoPlayerUiEvent.PlayNextEpisode) } }
+            val onSeekEnd = remember(duration) {
+                {
                     isSeeking = false
                     if (duration > 0) doSeekTo(seekPositionMs)
-                })
+                }
             }
-            val onSeekStart by remember { mutableStateOf({ isSeeking = true }) }
+            val onSeekStart = remember { { isSeeking = true } }
             // Seek-bar drag + TV D-pad seek bracket a scrub session through the
             // same isSeeking flag the trickplay gating reads; the swipe-seek
             // tier and double-tap-hold hold bracket it at their call sites.
             LaunchedEffect(isSeeking) {
                 viewModel.setScrubbing(isSeeking)
             }
-            val onSeekPositionChange by remember { mutableStateOf({ positionMs: Long -> seekPositionMs = positionMs }) }
+            val onSeekPositionChange = remember { { positionMs: Long -> seekPositionMs = positionMs } }
             // Primary subtitle button opens the hub on the Tracks tab. No
             // reset (deliberate — reopening on the same item keeps prior
             // search state) and no loads here: the router's LaunchedEffect
@@ -1547,32 +1556,38 @@ fun VideoPlayerScreen(
             // longer double-fetches the server-default list (fetch starts at
             // composition rather than at click; the hub's loading spinner
             // already covers the in-flight window).
-            val onSubtitleClick by remember { mutableStateOf({
-                subtitleHubResetFirst = false
-                subtitleHubInitialTab = SubtitleHubTab.TRACKS
-                currentSheet = PlayerSheet.SubtitleHub
-            }) }
+            val onSubtitleClick = remember {
+                {
+                    subtitleHubResetFirst = false
+                    subtitleHubInitialTab = SubtitleHubTab.TRACKS
+                    currentSheet = PlayerSheet.SubtitleHub
+                }
+            }
             // Overflow "Subtitles" entry: opens the hub with a cleared search /
             // cultures slice (the former "Get Subtitles" entry point), landing
             // on the same Tracks tab as the primary button — only the reset
             // intent differs.
-            val onSubtitleHubClick by remember { mutableStateOf({
-                // Reset search/cultures state from any previous item before
-                // loading fresh data, so stale results don't leak across
-                // items. The reset rides to the router's single load trigger
-                // as the flag below — no loads at click (see onSubtitleClick).
-                subtitleHubResetFirst = true
-                subtitleHubInitialTab = SubtitleHubTab.TRACKS
-                currentSheet = PlayerSheet.SubtitleHub
-            }) }
+            val onSubtitleHubClick = remember {
+                {
+                    // Reset search/cultures state from any previous item before
+                    // loading fresh data, so stale results don't leak across
+                    // items. The reset rides to the router's single load trigger
+                    // as the flag below — no loads at click (see onSubtitleClick).
+                    subtitleHubResetFirst = true
+                    subtitleHubInitialTab = SubtitleHubTab.TRACKS
+                    currentSheet = PlayerSheet.SubtitleHub
+                }
+            }
             // Metadata row's mpv-config chip: the ownership snapshot is live
             // (user-owned sub-* keys), and the hub's Style tab carries the
             // full case-by-case notice — land there directly.
-            val onMpvConfigNoticeClick by remember { mutableStateOf({
-                subtitleHubResetFirst = false
-                subtitleHubInitialTab = SubtitleHubTab.STYLE
-                currentSheet = PlayerSheet.SubtitleHub
-            }) }
+            val onMpvConfigNoticeClick = remember {
+                {
+                    subtitleHubResetFirst = false
+                    subtitleHubInitialTab = SubtitleHubTab.STYLE
+                    currentSheet = PlayerSheet.SubtitleHub
+                }
+            }
             // ONE effects bundle replaces the nine remembered effect lambdas
             // and PlayerControls' eighteen flat effects params. Keys are
             // exactly the bundle's value fields — the callbacks capture only
@@ -1617,18 +1632,20 @@ fun VideoPlayerScreen(
                     onSpatialAudioClick = { controls.setSpatialAudioEnabled(!effectsState.spatialAudioEnabled) },
                 )
             }
-            val onPipClick by remember(onEnterPip) { mutableStateOf({ onEnterPip() }) }
-            val onMuteClick by remember { mutableStateOf({ viewModel.onEvent(VideoPlayerUiEvent.ToggleMute) }) }
-            val onVideoStatsClick by remember { mutableStateOf({ viewModel.onEvent(VideoPlayerUiEvent.ToggleVideoStats) }) }
+            val onPipClick = remember(onEnterPip) { { onEnterPip() } }
+            val onMuteClick = remember { { viewModel.onEvent(VideoPlayerUiEvent.ToggleMute) } }
+            val onVideoStatsClick = remember { { viewModel.onEvent(VideoPlayerUiEvent.ToggleVideoStats) } }
             // The capture lambda itself lives above [actionExecutor] —
             // the SCREENSHOT arm rides the same funnel (see the hoisted
             // onScreenshotClick).
-            val onLockClick by remember { mutableStateOf({
-                viewModel.onEvent(VideoPlayerUiEvent.SetScreenLocked(true))
-                chrome.hide()
-            }) }
-            val onControlsFocusChange by remember { mutableStateOf({ hasFocus: Boolean -> controlsHasFocus = hasFocus }) }
-            val onOverflowMenuChange by remember { mutableStateOf({ open: Boolean -> isOverflowMenuOpen = open }) }
+            val onLockClick = remember {
+                {
+                    viewModel.onEvent(VideoPlayerUiEvent.SetScreenLocked(true))
+                    chrome.hide()
+                }
+            }
+            val onControlsFocusChange = remember { { hasFocus: Boolean -> controlsHasFocus = hasFocus } }
+            val onOverflowMenuChange = remember { { open: Boolean -> isOverflowMenuOpen = open } }
 
             val arms = rememberPlayerScreenControlArms(viewModel, controls, openSheet,
                 setShowDelayOverlay = { showDelayOverlay = true },
@@ -1728,7 +1745,7 @@ fun VideoPlayerScreen(
                     },
                     onDeinterlaceCycle = arms.onDeinterlaceCycle,
                     onVersionClick = arms.onVersionClick,
-                    queueItemCount = videoQueue.size,
+                    queueItemCount = queueItemCount,
                     isInSyncPlaySession = uiState.isInSyncPlaySession,
                     onQueueClick = arms.onQueueClick,
                     inputQuickToggles = inputQuickToggles,
@@ -1814,6 +1831,7 @@ fun VideoPlayerScreen(
             val loadSeekTile: suspend (Long) -> PlatformBitmap? = remember {
                 { position: Long -> viewModel.loadTrickplayThumbnail(position) as? PlatformBitmap }
             }
+            val seekPositionProvider = remember { { seekPositionMs } }
             PlayerSeekScrubTrickplayOverlay(
                 isTv = isTv,
                 trickplayEnabled = uiState.uiPrefs.trickplayEnabled,
@@ -1822,7 +1840,7 @@ fun VideoPlayerScreen(
                 trickplayMode = uiState.uiPrefs.trickplayMode,
                 trickplayInfo = uiState.uiPrefs.trickplayInfo,
                 bitmap = trickplayFeeds.seekBitmap,
-                positionMs = seekPositionMs,
+                positionMsProvider = seekPositionProvider,
                 durationMs = duration,
                 loadTile = loadSeekTile,
                 seekPreviewTime = uiState.uiPrefs.seekPreviewTime,

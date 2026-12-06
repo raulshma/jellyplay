@@ -14,19 +14,36 @@ plugins {
 }
 
 // ---------------------------------------------------------------------------
-// Version resolution (F-Droid preparation). The canonical source is
-// version.properties at the repo root:
-//   jellyplay.versionName=0.11.9
-//   jellyplay.versionCode=11090
+// Version resolution. The canonical source is version.properties at the repo
+// root:
+//   jellyplay.versionName=0.11.18
+//   jellyplay.versionCode=11180
 // The versionCode scheme is major*100_000 + minor*1_000 + patch*10 —
-// 0.11.9 → 11090 — leaving room for a per-ABI suffix: F-Droid expects one
+// 0.11.18 → 11180 — leaving room for a per-ABI suffix: F-Droid expects one
 // APK per ABI whose versionCode is the base plus a small abiIndex (map
-// below), which is exactly what `-PabiFilter=<abi>` produces. CI's
-// `-PversionCode=${{ github.run_number }}` (low hundreds) still wins over
-// the file, so the CI code space stays unchanged; the file only backs local
-// and F-Droid-style builds. The plain file read at configuration time is
-// configuration-cache-safe: Gradle tracks files the build logic reads
-// during configuration as build configuration inputs.
+// below), which is exactly what `-PabiFilter=<abi>` produces.
+//
+// ONE code space for every distribution channel (GitHub stable, GitHub beta
+// pre-releases, F-Droid), so a build can only ever move a device forward:
+//   stable X.Y.Z            base
+//   beta  X.Y.Z-beta.N      base - 8 + N   (N = 1..7)
+//   F-Droid arm64 / x86_64  base + 1 / + 2  (-PabiFilter)
+// The betas take the units digits F-Droid leaves unused: a beta of the next
+// version always installs over the previous release of any channel, and its
+// own stable always installs over the beta.
+//
+// The version NAME is the single input and the code follows it:
+//   no -PversionName            → name + code from the file (+ abiIndex under
+//                                 -PabiFilter) — F-Droid and local builds;
+//   -PversionName=X.Y.Z         → code = base (+ abiIndex under -PabiFilter);
+//   -PversionName=X.Y.Z-beta.N  → code = base - 8 + N (never with -PabiFilter:
+//                                 those codes would collide with F-Droid's).
+// -PversionCode is still an override, but with an explicit name the two must
+// agree — an off-scheme code out in the wild is exactly what this scheme
+// exists to prevent. Any other name shape (-rc.1, -alpha.3) fails
+// configuration. The plain file read at configuration time is
+// configuration-cache-safe: Gradle tracks files the build logic reads during
+// configuration as build configuration inputs.
 // ---------------------------------------------------------------------------
 val versionProperties = Properties().apply {
     val f = rootProject.file("version.properties")
@@ -57,14 +74,77 @@ if (abiFilter != null && abiFilter !in abiVersionIndexes) {
     )
 }
 
+// The two Android release name shapes: `X.Y.Z` (stable) and `X.Y.Z-beta.N`.
+val releaseNamePattern = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?\$")
+
+/** Highest beta ordinal one version can carry: the betas own units digits 3..9 of their base. */
+val BETA_MAX_ORDINAL = 7
+
+/**
+ * The scheme's versionCode for an Android release name: `base` for a stable,
+ * `base - 8 + N` for `X.Y.Z-beta.N`, plus the abiIndex when `-PabiFilter`
+ * narrows the build. Null for any other name shape.
+ */
+val schemeVersionCode: (String) -> Int? = { versionName ->
+    releaseNamePattern.matchEntire(versionName)?.destructured?.let { (major, minor, patch, betaOrdinal) ->
+        val base = major.toInt() * 100_000 + minor.toInt() * 1_000 + patch.toInt() * 10
+        if (betaOrdinal.isEmpty()) {
+            base + (abiFilter?.let { abiVersionIndexes.getValue(it) } ?: 0)
+        } else {
+            base - (BETA_MAX_ORDINAL + 1) + betaOrdinal.toInt()
+        }
+    }
+}
+
 // versionName: -PversionName → version.properties → "0.0.1".
-val resolvedVersionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
+val explicitVersionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
+val resolvedVersionName = explicitVersionName
     ?: versionProperties.getProperty("jellyplay.versionName")
     ?: "0.0.1"
 
-// versionCode: -PversionCode → version.properties (+ abiIndex under
-// -PabiFilter, only when no explicit code is passed) → 1.
-val resolvedVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
+if (explicitVersionName != null && !releaseNamePattern.matches(explicitVersionName)) {
+    throw GradleException(
+        "Unsupported -PversionName='$explicitVersionName'. " +
+            "Expected X.Y.Z or X.Y.Z-beta.N (N = 1..$BETA_MAX_ORDINAL)."
+    )
+}
+val betaOrdinal = explicitVersionName
+    ?.let { releaseNamePattern.matchEntire(it) }
+    ?.groupValues
+    ?.get(4)
+    ?.takeIf { it.isNotEmpty() }
+    ?.toInt()
+if (betaOrdinal != null) {
+    if (betaOrdinal !in 1..BETA_MAX_ORDINAL) {
+        throw GradleException(
+            "Unsupported -PversionName='$explicitVersionName': a version carries at most " +
+                "$BETA_MAX_ORDINAL betas (N = 1..$BETA_MAX_ORDINAL) — its stable's versionCode " +
+                "sits directly above the last one. Ship the stable or bump the version."
+        )
+    }
+    if (abiFilter != null) {
+        throw GradleException(
+            "A beta (-PversionName='$explicitVersionName') cannot be built with -PabiFilter: " +
+                "its versionCode would collide with F-Droid's per-ABI codes."
+        )
+    }
+}
+
+// versionCode: -PversionCode → the scheme's code for an explicit
+// -PversionName → version.properties (+ abiIndex under -PabiFilter, only when
+// no explicit code is passed) → 1.
+val explicitVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
+if (explicitVersionCode != null && explicitVersionName != null &&
+    explicitVersionCode != schemeVersionCode(explicitVersionName)
+) {
+    throw GradleException(
+        "-PversionCode=$explicitVersionCode disagrees with the scheme for " +
+            "-PversionName='$explicitVersionName' (expected ${schemeVersionCode(explicitVersionName)}). " +
+            "Drop -PversionCode — the code follows the name."
+    )
+}
+val resolvedVersionCode = explicitVersionCode
+    ?: explicitVersionName?.let { schemeVersionCode(it) }
     ?: versionProperties.getProperty("jellyplay.versionCode")?.toIntOrNull()?.let { base ->
         base + (abiFilter?.let { abiVersionIndexes.getValue(it) } ?: 0)
     }
@@ -121,6 +201,23 @@ android {
     // AGP 9 replacement for the legacy defaultConfig.resourceConfigurations.
     androidResources {
         localeFilters += listOf("en", "de", "es", "fr", "it", "pt", "ja", "ko", "zh")
+        // Keep AGP's default AAPT ignore patterns while dropping pdfbox-android's
+        // bundled fontbox assets (assets/com/tom_roush/fontbox/**, ~3.47 MB):
+        // Android uses pdfbox-android only for PDF outline parsing (never font
+        // rendering), while keeping assets/com/tom_roush/pdfbox/** intact.
+        ignoreAssetsPatterns += listOf(
+            "!.svn",
+            "!.git",
+            "!.ds_store",
+            "!*.scc",
+            ".*",
+            "<dir>_*",
+            "!CVS",
+            "!thumbs.db",
+            "!picasa.ini",
+            "!*~",
+            "!<dir>fontbox",
+        )
     }
 
     // Two orthogonal flavor dimensions:
@@ -307,6 +404,11 @@ android {
                 "lib/x86/libc++_shared.so",
                 "lib/x86_64/libc++_shared.so"
             )
+        }
+        resources {
+            // Drop unused BouncyCastle post-quantum (SIKE / Picnic) parameter
+            // tables (~8.16 MB) pulled in transitively by pdfbox-android -> bcprov.
+            excludes += "org/bouncycastle/pqc/**"
         }
     }
 }

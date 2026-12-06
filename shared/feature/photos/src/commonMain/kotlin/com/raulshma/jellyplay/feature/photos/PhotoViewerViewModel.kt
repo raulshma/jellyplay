@@ -10,6 +10,8 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -121,39 +123,45 @@ class PhotoViewerViewModel(
         launch {
             _state.value = _state.value.copy(isLoading = true, error = null)
 
-            val detailResult = detailFeed.getMediaDetail(itemId, force = false)
-            val detail = detailResult.getOrNull()
-            val item = detail?.item
-            if (item == null) {
-                _state.value = _state.value.copy(
-                    error = UserErrorMessages.resolve(detailResult, "Failed to load photo"),
-                    isLoading = false,
-                )
-                return@launch
-            }
+            coroutineScope {
+                val detailDeferred = async { detailFeed.getMediaDetail(itemId, force = false) }
+                val siblingsDeferred = parentId?.let { p -> async { loadSiblingsWindow(itemId, p) } }
 
-            if (parentId != null) {
-                siblingsParentId = parentId
-                val (items, total) = loadSiblingsWindow(itemId, parentId)
-                _state.value = _state.value.copy(
-                    photo = item,
-                    photoDetail = detail,
-                    siblings = items,
-                    totalSiblings = total,
-                    currentIndex = items.indexOfFirst { it.id == itemId }.coerceAtLeast(0),
-                    isLoading = false,
-                )
-                ensureSiblingsWindow()
-            } else {
-                siblingsParentId = null
-                _state.value = _state.value.copy(
-                    photo = item,
-                    photoDetail = detail,
-                    siblings = listOf(item),
-                    totalSiblings = 1,
-                    currentIndex = 0,
-                    isLoading = false,
-                )
+                val detailResult = detailDeferred.await()
+                val detail = detailResult.getOrNull()
+                val item = detail?.item
+                if (item == null) {
+                    siblingsDeferred?.cancel()
+                    _state.value = _state.value.copy(
+                        error = UserErrorMessages.resolve(detailResult, "Failed to load photo"),
+                        isLoading = false,
+                    )
+                    return@coroutineScope
+                }
+
+                if (parentId != null && siblingsDeferred != null) {
+                    siblingsParentId = parentId
+                    val (items, total) = siblingsDeferred.await()
+                    _state.value = _state.value.copy(
+                        photo = item,
+                        photoDetail = detail,
+                        siblings = items,
+                        totalSiblings = total,
+                        currentIndex = items.indexOfFirst { it.id == itemId }.coerceAtLeast(0),
+                        isLoading = false,
+                    )
+                    ensureSiblingsWindow()
+                } else {
+                    siblingsParentId = null
+                    _state.value = _state.value.copy(
+                        photo = item,
+                        photoDetail = detail,
+                        siblings = listOf(item),
+                        totalSiblings = 1,
+                        currentIndex = 0,
+                        isLoading = false,
+                    )
+                }
             }
         }
     }
@@ -178,7 +186,7 @@ class PhotoViewerViewModel(
         val seenIds = mutableSetOf<String>()
         var total: Int? = null
         var startIndex = 0
-        while (loaded.none { it.id == itemId }) {
+        while (itemId !in seenIds) {
             val page = fetchSiblingsPage(parentId, startIndex) ?: break
             total = page.totalRecordCount.takeIf { it > 0 } ?: total
             val fresh = page.items.filterNot { it.id in seenIds }

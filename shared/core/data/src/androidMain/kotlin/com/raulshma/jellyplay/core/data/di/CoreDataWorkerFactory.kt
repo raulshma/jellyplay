@@ -82,10 +82,12 @@ class CoreDataWorkerFactory : WorkerFactory() {
                 createDrainer = { notifier ->
                     PlaybackOutboxDrainerImpl(
                         outbox = koin().get(),
+                        outboxIntentReads = koin().get(),
                         outboxReplay = koin().get<com.raulshma.jellyplay.core.data.worker.PlaybackOutboxReplay>(),
                         offlineModeManager = koin().get(),
                         playedStateSync = koin().get(),
                         offlineRepository = koin().get(),
+                        offlineWatchedReads = koin().get(),
                         userDataWrites = koin().get(),
                         userDataAnnouncer = koin().get(),
                         cacheInvalidator = koin().get(),

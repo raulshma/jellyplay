@@ -21,11 +21,13 @@ class DownloadIntakeImpl(
     policyStore: SeriesDownloadPolicyStore,
     detailFeed: DetailFeed,
     downloadsStore: DownloadsStore,
+    playlistDownloads: PlaylistDownloadCore,
 ) : DownloadIntakeBody(
     delegate = delegate,
     downloadRepository = downloadRepository,
     policyStore = policyStore,
     detailFeed = detailFeed,
     downloadsStore = downloadsStore,
+    playlistDownloads = playlistDownloads,
     noSourceError = { context.getString(R.string.data_no_media_source_download) },
 )

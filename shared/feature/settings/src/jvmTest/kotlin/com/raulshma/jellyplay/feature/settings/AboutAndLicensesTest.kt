@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalSlice
 import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
 import com.raulshma.jellyplay.core.model.ServerInfo
 import com.raulshma.jellyplay.core.model.SystemInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
@@ -63,6 +64,7 @@ class AboutViewModelTest {
         ExperimentalSlice(
             selfUpdateCheckEnabled = false,
             selfUpdateDownloadEnabled = true,
+            selfUpdateChannel = UpdateChannel.BETA,
             updateDismissPeriod = UpdateDismissPeriod.NEVER,
         )
     )
@@ -138,6 +140,7 @@ class AboutViewModelTest {
 
         assertFalse(viewModel.selfUpdateCheckEnabled)
         assertTrue(viewModel.selfUpdateDownloadEnabled)
+        assertEquals(UpdateChannel.BETA, viewModel.selfUpdateChannel)
         assertEquals(UpdateDismissPeriod.NEVER, viewModel.updateDismissPeriod)
     }
 
@@ -147,11 +150,13 @@ class AboutViewModelTest {
 
         viewModel.updateSelfUpdateCheckPref(true)
         viewModel.updateSelfUpdateDownloadPref(false)
+        viewModel.updateSelfUpdateChannel(UpdateChannel.BETA)
         viewModel.updateDismissPeriodPref(UpdateDismissPeriod.WEEK_1)
         advanceUntilIdle()
 
         coVerify(exactly = 1) { experimentalStore.setSelfUpdateCheckEnabled(true) }
         coVerify(exactly = 1) { experimentalStore.setSelfUpdateDownloadEnabled(false) }
+        coVerify(exactly = 1) { experimentalStore.setSelfUpdateChannel(UpdateChannel.BETA) }
         coVerify(exactly = 1) { experimentalStore.setUpdateDismissPeriod(UpdateDismissPeriod.WEEK_1) }
     }
 

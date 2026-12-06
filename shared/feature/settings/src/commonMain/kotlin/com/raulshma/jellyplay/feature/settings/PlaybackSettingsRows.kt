@@ -2916,8 +2916,9 @@ internal val PlaybackEntrance = SettingsEntranceSectionRow(
 // ── Entrance summaries (ADR-0017 decision 3) ────────────────────────────
 // The domain's live entrance subtitles: the settings root's Playback row and
 // the playback hub's eight entrance rows each render the current values of
-// the slice their screen reads ([PlaybackPreferences] — the
-// `playbackPreferences` projection). Pure folds emitting renderable
+// the aggregate ([PlaybackPreferences] — the `playbackPreferences`
+// projection; the leaves render from their own narrower lanes, ADR-0020).
+// Pure folds emitting renderable
 // [SettingsSummaryPart]s — they read slices, never write; the @Composable
 // call sites resolve each part at composition (the SettingsBrowsePane
 // machinery). Pinned by SettingsSummariesTest (exact verdicts).

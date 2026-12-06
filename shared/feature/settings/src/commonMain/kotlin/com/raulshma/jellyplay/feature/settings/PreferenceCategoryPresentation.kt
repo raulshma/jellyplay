@@ -963,6 +963,9 @@ private val miscAppDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_haptics_enabled_title", { it.appearance.hapticsEnabled }, Boolean::onOff)
     hand(DiffField(Res.string.diff_self_update_check, { it.experimental.selfUpdateCheckEnabled }, Boolean::onOff))
     hand(DiffField(Res.string.diff_self_update_download, { it.experimental.selfUpdateDownloadEnabled }, Boolean::onOff))
+    // Device-local for live sync, but a slice field like its neighbours: a
+    // backup restore carries the channel, so the review shows it.
+    hand(DiffField(Res.string.diff_self_update_channel, { it.experimental.selfUpdateChannel }, { v -> v.enumDisplay() }))
     hand(DiffField(Res.string.diff_update_dismiss_period, { it.experimental.updateDismissPeriod }, { v -> v.enumDisplay() }))
     spec("ss_app_language_title", { it.experimental.appLanguage }, ::systemFallback)
     hand(DiffField(Res.string.ss_user_data_sync_title, { it.playback.userDataSyncEnabled }, Boolean::onOff))

@@ -196,4 +196,17 @@ class PlaybackOutboxDaoTest {
         // …and other items are untouched.
         assertNotNull(playbackOutboxDao.getById("other-item-start"))
     }
+
+    @Test
+    fun `getUnsyncedIntentItemIds returns distinct matching itemIds including dead letters`() = runTest {
+        playbackOutboxDao.upsert(createEntry("p1", itemId = "item-1", eventType = "PLAYED"))
+        playbackOutboxDao.upsert(createEntry("p2", itemId = "item-2", eventType = "PLAYED", deadLetter = true))
+        playbackOutboxDao.upsert(createEntry("u1", itemId = "item-3", eventType = "UNPLAYED"))
+
+        val played = playbackOutboxDao.getUnsyncedIntentItemIds(
+            listOf("item-1", "item-2", "item-3", "missing"),
+            "PLAYED",
+        )
+        assertEquals(setOf("item-1", "item-2"), played.toSet())
+    }
 }

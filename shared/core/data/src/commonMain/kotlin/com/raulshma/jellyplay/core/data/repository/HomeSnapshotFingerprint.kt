@@ -28,63 +28,59 @@ import com.raulshma.jellyplay.core.model.HomeSectionsResult
  */
 internal object HomeSnapshotFingerprint {
 
+    private fun mix(hash: Int, value: Int): Int = hash * 31 + value
+    private fun mixStr(hash: Int, value: String?): Int = hash * 31 + (value?.hashCode() ?: 0)
+    private fun mixNullableLong(hash: Int, value: Long?): Int =
+        hash * 31 + if (value == null) 0 else (value.hashCode() * 31 + 1)
+    private fun mixBool(hash: Int, value: Boolean): Int = hash * 31 + if (value) 1231 else 1237
+
     fun of(result: HomeSectionsResult): Int {
-        val sb = StringBuilder()
+        var hash = 17
+        hash = mix(hash, result.failedSectionTypes.size)
         for (failedType in result.failedSectionTypes) {
-            sb.append(failedType.name)
-            sb.append('|')
+            hash = mix(hash, failedType.ordinal + 1)
         }
-        sb.append('#')
+        hash = mix(hash, 0x23)
         val sections = result.sections
+        hash = mix(hash, sections.size)
         for (s in sections.indices) {
             val section = sections[s]
-            sb.append(section.id)
-            sb.append('|')
-            sb.append(section.title)
-            sb.append('|')
-            sb.append(section.type.name)
-            sb.append('|')
-            sb.append(section.libraryId)
-            sb.append('|')
-            sb.append(section.collectionType)
-            sb.append('|')
-            sb.append(section.seedItem?.id)
-            sb.append('|')
+            hash = mixStr(hash, section.id)
+            hash = mixStr(hash, section.title)
+            hash = mix(hash, section.type.ordinal + 1)
+            hash = mixStr(hash, section.libraryId)
+            hash = mixStr(hash, section.collectionType)
+            hash = mixStr(hash, section.seedItem?.id)
             val sectionItems = section.items
+            hash = mix(hash, sectionItems.size)
             for (i in sectionItems.indices) {
                 val item = sectionItems[i]
-                sb.append(item.id)
-                sb.append('|')
-                sb.append(item.playbackPositionTicks)
-                sb.append('|')
-                sb.append(item.isPlayed)
-                sb.append('|')
-                sb.append(item.isFavorite)
-                sb.append(';')
+                hash = mixStr(hash, item.id)
+                hash = mixNullableLong(hash, item.playbackPositionTicks)
+                hash = mixBool(hash, item.isPlayed)
+                hash = mixBool(hash, item.isFavorite)
             }
             // Plugin rows: the curated entry list IS the row's content —
             // order, fallback-tile text and the resolved cards' user-data
             // fields all render, so all fingerprint.
             val rowEntries = section.jellyPlayRowEntries
+            hash = mix(hash, rowEntries.size)
             for (i in rowEntries.indices) {
                 val entry = rowEntries[i]
-                sb.append(entry.title)
-                sb.append('|')
-                sb.append(entry.year)
-                sb.append('|')
+                hash = mixStr(hash, entry.title)
+                hash = mixStr(hash, entry.year)
                 val local = entry.localItem
-                sb.append(local?.id)
-                sb.append('|')
-                sb.append(local?.playbackPositionTicks)
-                sb.append('|')
-                sb.append(local?.isPlayed)
-                sb.append('|')
-                sb.append(local?.isFavorite)
-                sb.append(';')
+                if (local == null) {
+                    hash = mix(hash, 0)
+                } else {
+                    hash = mix(hash, 1)
+                    hash = mixStr(hash, local.id)
+                    hash = mixNullableLong(hash, local.playbackPositionTicks)
+                    hash = mixBool(hash, local.isPlayed)
+                    hash = mixBool(hash, local.isFavorite)
+                }
             }
-            sb.append('#')
         }
-        // toString() first: StringBuilder's own hashCode is identity-based.
-        return sb.toString().hashCode()
+        return hash
     }
 }

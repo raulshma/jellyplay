@@ -44,6 +44,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
+import com.raulshma.jellyplay.core.ui.util.safeItem
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.feature.library.generated.resources.Res
@@ -145,7 +146,7 @@ internal fun StudioDetailScreen(
                 emptyIcon = Tabler.Outline.Movie,
                 emptyTitle = stringResource(Res.string.library_no_items_found),
                 errorFallbackMessage = stringResource(Res.string.library_failed_to_load_items),
-                onFocusedIndexChange = { index -> items[index]?.let { quickActionIntake.tvFocusedItem = it } },
+                onFocusedIndexChange = { index -> items.safeItem(index)?.let { quickActionIntake.tvFocusedItem = it } },
                 // This screen's append failure stays a bare message (no
                 // retry affordance today); only the copy resolution is
                 // unified. The Loading arm re-renders the standard

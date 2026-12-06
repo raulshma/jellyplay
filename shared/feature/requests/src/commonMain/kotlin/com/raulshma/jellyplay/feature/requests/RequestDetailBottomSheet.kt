@@ -51,6 +51,7 @@ import com.raulshma.jellyplay.core.ui.components.rememberInlineConfirm
 import com.raulshma.jellyplay.core.ui.components.downloads.QueueDeleteConfirmActions
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.feature.requests.generated.resources.Res
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_approve
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_blocklist_search
@@ -158,6 +159,7 @@ fun RequestDetailBottomSheet(
                             modifier = Modifier.size(width = 72.dp, height = 108.dp),
                             contentScale = ContentScale.Crop,
                             crossfade = true,
+                            size = rememberDpDecodeSize(72.dp, 108.dp),
                         )
                     } else {
                         Text(

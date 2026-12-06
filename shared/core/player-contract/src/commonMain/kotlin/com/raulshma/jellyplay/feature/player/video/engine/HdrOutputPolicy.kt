@@ -149,6 +149,11 @@ data class DisplayHdrSupport(val supportedTypes: Set<HdrContentInfo>) {
     /** `true` when the display accepts at least one HDR family. */
     val isHdrDisplay: Boolean get() = supportedTypes.isNotEmpty()
 
+    /** Memoized summary string ("HDR10, Dolby Vision" or "SDR") for stats overlays. */
+    val summary: String by lazy {
+        supportedTypes.joinToString { it.displayName }.ifEmpty { "SDR" }
+    }
+
     /**
      * Whether [content] renders as HDR on this display. The compat folds:
      * HDR10+ content plays on a plain HDR10 display at its HDR10 baseline (and

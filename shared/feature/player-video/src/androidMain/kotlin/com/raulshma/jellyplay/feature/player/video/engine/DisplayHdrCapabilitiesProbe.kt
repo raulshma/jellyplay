@@ -114,5 +114,4 @@ internal class DisplayHdrCapabilitiesProbe(
  * a declared-SDR display, and `null` left for the caller when the probe has
  * no answer (UNKNOWN stays UNKNOWN — never the "SDR" label).
  */
-internal fun DisplayHdrSupport.displayHdrTypesSummary(): String =
-    supportedTypes.joinToString { it.displayName }.ifEmpty { "SDR" }
+internal fun DisplayHdrSupport.displayHdrTypesSummary(): String = summary

@@ -549,6 +549,12 @@
     <string name="settings_whats_new">新機能</string>
     <string name="settings_download_updates_automatically">アップデートを自動ダウンロード</string>
     <string name="settings_download_updates_subtitle">「ダウンロード」をタップするのを待たず、新しいアップデートをすぐにダウンロードします。</string>
+    <string name="settings_beta_updates">ベータアップデート</string>
+    <string name="settings_beta_updates_subtitle">次のバージョンのテストビルドを、正式公開前に受け取れます</string>
+    <string name="settings_beta_on_build_note">現在ベータビルドを利用中です。正式版が公開されると、次は正式版に更新されます。</string>
+    <string name="settings_beta_join_title">ベータアップデートをオンにしますか？</string>
+    <string name="settings_beta_join_message">ベータビルドは早期のテスト版のため、正式版より安定性が低い場合があります。アプリを上書きインストールし、データは保持されます。以前の正式版には戻せず、次のバージョンへ進むことになります。ベータアップデートはいつでもオフにできます。</string>
+    <string name="settings_beta_join_confirm">ベータ版をオンにする</string>
     <string name="factory_reset_cat_app_state">アプリ状態</string>
     <string name="settings_import_preview_error">バックアップファイルを読み込めませんでした</string>
     <string name="settings_import_preview_summary_card">%2$d件中%1$d件の設定が変更されます</string>
@@ -670,6 +676,7 @@
     <string name="diff_show_advanced_settings">詳細設定を表示</string>
     <string name="diff_self_update_check">自動アップデート確認</string>
     <string name="diff_self_update_download">アップデートの自動ダウンロード</string>
+    <string name="diff_self_update_channel">アップデートチャネル</string>
     <string name="diff_update_dismiss_period">アップデート通知の非表示期間</string>
     <string name="diff_vlc_skip_frame">LibVLC フレームスキップ</string>
     <string name="settings_whatsnew_title">新機能</string>

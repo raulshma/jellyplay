@@ -30,7 +30,8 @@ fun AutoDownloadMode?.toSeriesPolicyChoice(): DownloadIntake.SeriesPolicyChoice 
  * intro/outro segments, rich offline metadata) so no call site can
  * re-implement the recipe and silently drop one of the artifacts. Series
  * batches delegate to [DownloadRepository.downloadSeries], which performs the
- * same bundle per episode.
+ * same bundle per episode; playlist batches ([startPlaylist]) ride the same
+ * fan-out and add the playlist's own offline copy.
  *
  * The low-level [DownloadRepository] API (startDownload, enqueueDownload,
  * saveOfflineMediaItem, downloadOfflineImage, ...) stays available for
@@ -126,6 +127,23 @@ interface DownloadIntake {
     ): Result<List<String>>
 
     /**
+     * Downloads a whole playlist for offline: every entry of every page at
+     * the default quality with all external subtitles (episodes included,
+     * each arming its series), plus the playlist's own offline copy — its
+     * shelf row and its saved entry list — so it opens offline as that
+     * playlist, in order. Entries already on the device are skipped; a failed
+     * or cancelled earlier attempt restarts.
+     *
+     * Returns the outcome counts for the caller to format ("Downloading N ·
+     * M already downloaded · K unavailable"), or a failure when the batch
+     * could not start (the playlist or its pages did not fetch, or the
+     * storage policy refused) — in which case nothing was written. The
+     * saved list is refreshed on every run, which is the only way a
+     * server-side edit of the playlist reaches the device.
+     */
+    suspend fun startPlaylist(playlistId: String): Result<PlaylistDownloadResult>
+
+    /**
      * Starts a download straight from a browse [item] (card long-press), with
      * no detail screen in between. Single-stream types (movie, episode, music
      * track) resolve their detail via the detail-read family seam
@@ -173,6 +191,22 @@ sealed interface TrackFlipResult {
      */
     data object Skipped : TrackFlipResult
 }
+
+/**
+ * Outcome counts of [DownloadIntake.startPlaylist]. The caller owns the
+ * wording, so the intake carries no copy; every entry of the playlist lands
+ * in exactly one of the three.
+ */
+data class PlaylistDownloadResult(
+    /** Entries whose transfer was queued — a fresh download, or a failed / cancelled one restarted. */
+    val queued: Int,
+
+    /** Entries already on the device; the writer's dedupe handed them back untouched. */
+    val alreadyDownloaded: Int,
+
+    /** Entries that could not be queued: their detail did not resolve, or nothing was startable. */
+    val unavailable: Int,
+)
 
 /**
  * Outcome of [DownloadIntake.startFromItem] — either the transfer started or

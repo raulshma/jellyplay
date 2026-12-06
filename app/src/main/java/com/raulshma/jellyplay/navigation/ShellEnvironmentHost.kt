@@ -5,7 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -46,10 +46,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.TvTypography
  * recompositions whose inputs are unchanged (remembered on all of them — see
  * [rememberShellEnvironmentHost]): the internals (the color state, the
  * environment, the scroll state) keep their identity, and
- * [animatedNavBarColor] re-reads the animation's current value through a
- * remember key, so an active nav-bar color animation still rebuilds the
- * holder per frame exactly as the former inline block did, while unrelated
- * recomposition churn reuses the instance.
+ * [animatedNavBarColorState] exposes the animation's stable [State] holder so
+ * leaf nav-bar consumers read `.value` without rebuilding [ShellEnvironmentHost]
+ * or recomposing `MainContent` on every color-animation frame.
  */
 internal class ShellEnvironmentHost(
     private val preferences: ShellEnvironmentPrefs,
@@ -69,8 +68,8 @@ internal class ShellEnvironmentHost(
      * MainContent's inner provider.
      */
     val navBarColorState: MutableState<Color?>,
-    /** The nav-bar color animation's current value (fresh per recomposition). */
-    val animatedNavBarColor: Color,
+    /** The nav-bar color animation's stable [State] holder (read `.value` at leaf nav surfaces). */
+    val animatedNavBarColorState: State<Color>,
     /** The floating nav-bar hide-on-scroll state (BottomNavScrollState holder). */
     val bottomNav: BottomNavScrollState,
 ) {
@@ -143,7 +142,7 @@ internal class ShellEnvironmentHost(
 @Composable
 internal fun rememberShellEnvironmentHost(preferences: ShellEnvironmentPrefs): ShellEnvironmentHost {
     val navBarColorState = remember { mutableStateOf<Color?>(null) }
-    val animatedNavBarColor by animateColorAsState(
+    val animatedNavBarColorState = animateColorAsState(
         targetValue = navBarColorState.value ?: MaterialTheme.colorScheme.surfaceContainer,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "navBarColor",
@@ -181,10 +180,10 @@ internal fun rememberShellEnvironmentHost(preferences: ShellEnvironmentPrefs): S
     // structurally, so their fresh per-recomposition allocations still hit
     // the remember while their values are unchanged and only rebuild on a
     // real change; navBarColorState and bottomNav are remembered holders with
-    // stable identity; and animatedNavBarColor is the animation's current
-    // VALUE — while the nav-bar color animates it changes per frame and
-    // rebuilds the holder, preserving the fresh-per-animation-frame read the
-    // former inline block had.
+    // stable identity; and animatedNavBarColorState is the State<Color>
+    // returned by animateColorAsState — its identity stays constant across
+    // animation frames so reading `.value` in leaf nav-bar consumers keeps
+    // ShellEnvironmentHost and MainContent out of per-frame recomposition.
     return remember(
         preferences,
         isTv,
@@ -192,7 +191,7 @@ internal fun rememberShellEnvironmentHost(preferences: ShellEnvironmentPrefs): S
         uiEnvironment,
         tvTypography,
         navBarColorState,
-        animatedNavBarColor,
+        animatedNavBarColorState,
         bottomNav,
     ) {
         ShellEnvironmentHost(
@@ -202,7 +201,7 @@ internal fun rememberShellEnvironmentHost(preferences: ShellEnvironmentPrefs): S
             uiEnvironment = uiEnvironment,
             tvTypography = tvTypography,
             navBarColorState = navBarColorState,
-            animatedNavBarColor = animatedNavBarColor,
+            animatedNavBarColorState = animatedNavBarColorState,
             bottomNav = bottomNav,
         )
     }

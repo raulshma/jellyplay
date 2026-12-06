@@ -56,10 +56,10 @@ fun PlayerEngineSettingsScreen(
     highlightSettingId: String? = null,
     viewModel: PlaybackSettingsViewModel = koinViewModel(),
 ) {
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val preferences by viewModel.playbackEnginePreferences.collectAsStateWithLifecycle()
     val showAdvanced by viewModel.showAdvancedSettings.collectAsStateWithLifecycle()
     val isTv = LocalTvMode.current
-    val rowFlags = playbackRowAdmissionFlags(isTv = isTv, showAdvanced = showAdvanced, preferences = preferences)
+    val rowFlags = RowAdmissionFlags(showAdvanced = showAdvanced, isTv = isTv)
     val scope = rememberCoroutineScope()
 
     val engineGroups = PlayerEngineSettingsScreenSlots(preferredPlayer = preferences.preferredPlayer).withContent(

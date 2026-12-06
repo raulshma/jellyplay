@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 
 @Composable
@@ -133,6 +134,7 @@ fun AlbumCard(
                         url = imageUrl,
                         contentDescription = name,
                         blurHash = blurHash,
+                        size = rememberDpDecodeSize(114.dp),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()

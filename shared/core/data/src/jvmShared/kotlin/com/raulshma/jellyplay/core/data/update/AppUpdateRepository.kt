@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.data.update
 
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import java.io.File
 
 /**
@@ -25,11 +26,14 @@ import java.io.File
 interface AppUpdateRepository {
 
     /**
-     * Fetches the latest release and resolves the matching APK asset for this
-     * device's flavor + ABI (both ctor-supplied by the platform DI). Returns
-     * failure on network/parse errors.
+     * Fetches the newest release on [channel] and resolves the matching APK
+     * asset for this device's flavor + ABI (both ctor-supplied by the
+     * platform DI). Returns failure on network/parse errors.
+     *
+     * @param channel Which release line to follow: the stable line, unless
+     *   the device opted into betas. Desktop callers never pass one.
      */
-    suspend fun checkForUpdate(): Result<AppUpdateInfo>
+    suspend fun checkForUpdate(channel: UpdateChannel = UpdateChannel.STABLE): Result<AppUpdateInfo>
 
     /**
      * Streams the APK for [info] into the app's files directory, reporting
@@ -78,4 +82,14 @@ interface AppUpdateRepository {
      * call before any download has started.
      */
     fun cleanupDownloadedUpdate()
+
+    /**
+     * Deletes the pending update outright — APK, sidecar and any abandoned
+     * partial — where [cleanupDownloadedUpdate] would KEEP a genuinely
+     * pending APK. For a pending install the device may no longer offer: a
+     * beta APK found on a device that left the beta channel must not sit one
+     * tap from Install, nor resurface on a later manual check. A no-op when
+     * nothing is on disk.
+     */
+    fun discardPendingUpdate()
 }

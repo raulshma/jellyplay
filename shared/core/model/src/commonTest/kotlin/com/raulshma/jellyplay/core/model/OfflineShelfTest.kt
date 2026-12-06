@@ -40,6 +40,8 @@ class OfflineShelfTest {
         assertEquals(OfflineMediaTypeGroup.BOOK, item(mediaType = MediaType.BOOK).typeGroup)
         assertNull(item(mediaType = MediaType.PHOTO_FOLDER).typeGroup)
         assertNull(item(mediaType = MediaType.EPISODE).typeGroup)
+        // A downloaded playlist is on the shelf but in no group: All only.
+        assertNull(item(mediaType = MediaType.PLAYLIST).typeGroup)
     }
 
     @Test

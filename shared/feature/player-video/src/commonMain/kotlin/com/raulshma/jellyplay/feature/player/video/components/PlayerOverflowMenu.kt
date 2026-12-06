@@ -296,10 +296,12 @@ internal fun BoxScope.PlayerOverflowMenu(
     // exists; this menu item mirrors it as a discoverable, labelled path (the
     // row buttons are icon-only and disabled state carries no explanation).
     hasPreviousEpisode: Boolean = false,
-    // The manual up-next queue entry: visible when the queue holds items and
-    // no SyncPlay group session owns the order (its queue sheet replaces it).
+    // The manual up-next queue entry. [queueVisible] is the caller's shared
+    // gate (the control bar's queue button reads the same verdict) — the queue
+    // holds items and no SyncPlay group session owns the order (its queue
+    // sheet replaces it); the count only labels the row.
     queueItemCount: Int = 0,
-    isInSyncPlaySession: Boolean = false,
+    queueVisible: Boolean = false,
     // Incognito leaves no watch state — the unwatched variant hides.
     incognitoModeEnabled: Boolean = false,
     // The input-binding quick toggles: grouped behind one "Gestures" entry
@@ -793,7 +795,7 @@ internal fun BoxScope.PlayerOverflowMenu(
                 onClick = menu.onPreviousEpisode,
                 enabled = hasPreviousEpisode,
             )
-            if (queueItemCount > 0 && !isInSyncPlaySession) {
+            if (queueVisible) {
                 OverflowMenuItem(
                     icon = Tabler.Outline.ListDetails,
                     label = stringResource(Res.string.player_video_queue_open, queueItemCount),

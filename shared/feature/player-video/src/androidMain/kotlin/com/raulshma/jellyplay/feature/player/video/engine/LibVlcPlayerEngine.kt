@@ -201,6 +201,8 @@ class LibVlcPlayerEngine(
     private var pendingPlay = false
     private var hasRenderer = false
     private var pendingRendererItem: RendererItem? = null
+    @Volatile
+    private var cachedPlaybackSpeed: Float = 1f
 
     /**
      * The deferred-play verify machine for [pendingPlay] — the mpv
@@ -300,6 +302,7 @@ class LibVlcPlayerEngine(
         }
     }
     private var cachedDurationMs: Long = 0L
+    private var lengthProbeExhausted: Boolean = false
 
     /**
      * Event-cached playhead (ms), maintained by the `TimeChanged` listener —
@@ -439,6 +442,7 @@ class LibVlcPlayerEngine(
                 val len = event.lengthChanged
                 if (len > 0L) {
                     cachedDurationMs = len
+                    lengthProbeExhausted = false
                 }
             }
             MediaPlayer.Event.ESAdded,
@@ -464,6 +468,7 @@ class LibVlcPlayerEngine(
         // Per-request epoch first (see bumpLoadEpoch): the session watcher's
         // stale-baseline drop reads it, so it must move before any state write.
         bumpLoadEpoch()
+        ensureLiveEngineScope()
         // Per-media teardown only: the previous item's MediaPlayer dies here;
         // the libVLC handle survives when the option list computed below is
         // unchanged (the common binge advance) — see the cache block comment.
@@ -513,6 +518,7 @@ class LibVlcPlayerEngine(
         media.release()
 
         // Apply pre-set speed
+        cachedPlaybackSpeed = 1f
         mp.rate = 1f
         // Note: subtitle delay (setSpuDelay) is NOT applied here — LibVLC
         // resets SPU state when it initialises tracks during mp.play().
@@ -525,22 +531,35 @@ class LibVlcPlayerEngine(
         // DEFERRED_PLAY_CONFIRM_MS, the timeout surfaces the stranded load.
         deferredPlayVerifier.arm()
 
-        // Re-attach view if it exists
-        videoLayout?.let {
-            try {
-                mp.attachPreviewViews(it)
-                mp.play()
-                pendingPlay = false
-                deferredPlayVerifier.consume()
-            } catch (e: Exception) {
-                Log.e(TAG, "attachViews/play failed", e)
+        // Consume the latch inline when the seam's layout already sits in a
+        // window: that view is attached for good (one per engine instance —
+        // see [resetForNextMedia]), so the attach listener will NOT fire again
+        // for it. Two ways to get here: the seam's factory ran in a
+        // suspension window between this engine's publication and its load
+        // (the listener then found no player yet), or the engine object was
+        // reused for the next media. A layout that is not in a window yet
+        // stays deferred for its attach listener.
+        videoLayout
+            ?.takeIf { it.isAttachedToWindow }
+            ?.let { layout ->
+                try {
+                    mp.attachPreviewViews(layout)
+                    mp.play()
+                    pendingPlay = false
+                    deferredPlayVerifier.consume()
+                } catch (e: Exception) {
+                    Log.e(TAG, "attachViews/play failed", e)
+                }
             }
-        }
     }
 
     override fun release() {
         engineScope.cancel()
         resetForNextMedia()
+        // The seam-owned layout dies with the engine: nothing re-attaches to
+        // it after a terminal release, and the seam drops its view when the
+        // engine instance leaves composition.
+        videoLayout = null
         // Terminal teardown stays DESTRUCTIVE for the handle: the cache is
         // dropped here too, so a defensive re-use of a released engine can
         // never adopt the retiring instance (it observes an empty cache and
@@ -568,6 +587,7 @@ class LibVlcPlayerEngine(
     /** The libVLC residue cleared alongside the base published-state reset: the cached duration. */
     override fun onResetItemScopedState() {
         cachedDurationMs = 0L
+        lengthProbeExhausted = false
         // The stats model dies with the item too — the new item's first stats
         // tick must read + publish fresh, never suppressed by the previous
         // item's sample (the Exo/mpv resetStatsGuard arm).
@@ -613,6 +633,7 @@ class LibVlcPlayerEngine(
         // media's first events land).
         cachedPositionMs = 0L
         cachedDurationMs = 0L
+        lengthProbeExhausted = false
         // The buffering quantization's last-applied stamp ditto: the new
         // media's first (0%) event must publish even though it quantizes to
         // the same whole percent the previous media ended on.
@@ -631,11 +652,15 @@ class LibVlcPlayerEngine(
             try { mp.release() } catch (_: Exception) {}
         }
         mediaPlayer = null
-        // The layout is recomposed per item/attach cycle by the screen seam;
-        // clearing it here forces the same attach choreography a full VLC
-        // rebuild used to take, so the cached-handle path is view-for-view
-        // identical to the old behavior.
-        videoLayout = null
+        // The seam-owned layout deliberately SURVIVES the per-media reset (it
+        // dies with the ENGINE, in [release]): the screen seam creates ONE
+        // VLCVideoLayout per engine instance (key(currentEngine) — the factory
+        // never re-runs for a later load on the same object), so dropping the
+        // reference here strands the next media's deferred play on an attach
+        // event that never fires: dead air until the deferred-play timeout on
+        // every same-engine load (a binge advance, or a load that ran after
+        // the factory's suspension window). It equally left [onResumingNative]
+        // with no layout to re-attach.
     }
 
     /**
@@ -718,6 +743,7 @@ class LibVlcPlayerEngine(
     }
 
     override fun setPlaybackSpeed(speed: Float) {
+        cachedPlaybackSpeed = speed
         try { mediaPlayer?.rate = speed } catch (_: Exception) {}
     }
 
@@ -824,10 +850,11 @@ class LibVlcPlayerEngine(
      */
     private fun slavePollTick(generation: Int) {
         if (mediaPlayer == null) return
+        val spuTrackIds = readSpuTrackIds()
         when (val verdict = slaveRegistration.tick(
             generation = generation,
             currentGeneration = mediaGeneration,
-            spuTrackIds = readSpuTrackIds(),
+            spuTrackIds = spuTrackIds,
             claimedTrackIds = sideLoadedSubtitleIds.keys,
         )) {
             is SlaveTickVerdict.Register -> {
@@ -836,11 +863,11 @@ class LibVlcPlayerEngine(
                 // Republish: the ESAdded event may have fired before this
                 // registration landed, leaving the picker without the id.
                 _availableTracks.value = buildTracks()
-                slaveRegistration.advance(readSpuTrackIds(), mediaGeneration)
+                slaveRegistration.advance(spuTrackIds, mediaGeneration)
             }
             is SlaveTickVerdict.Exhausted -> {
                 Log.w(TAG, "Side-loaded subtitle did not surface as a track: id=${verdict.sourceId}")
-                slaveRegistration.advance(readSpuTrackIds(), mediaGeneration)
+                slaveRegistration.advance(spuTrackIds, mediaGeneration)
             }
             SlaveTickVerdict.PollRescheduled, SlaveTickVerdict.Abandoned -> {}
         }
@@ -1177,17 +1204,26 @@ class LibVlcPlayerEngine(
     override val durationMs: Long
         get() {
             // Event-cached (LengthChanged) first; until the event lands, the
-            // legacy JNI length read fills the cache — the unknown window
-            // only, never the steady state.
+            // legacy JNI length read fills the cache — once active playback
+            // reports no length, stop polling JNI on every tick for live streams.
             cachedDurationMs.takeIf { it > 0L }?.let { return it }
+            if (lengthProbeExhausted) return 0L
             return try {
                 val len = (mediaPlayer?.length ?: 0L).coerceAtLeast(0L)
-                if (len > 0) { cachedDurationMs = len; len } else 0L
+                if (len > 0) {
+                    cachedDurationMs = len
+                    len
+                } else {
+                    if (cachedPositionMs > 0L) {
+                        lengthProbeExhausted = true
+                    }
+                    0L
+                }
             } catch (_: Exception) { 0L }
         }
 
     override val playbackSpeed: Float
-        get() = try { mediaPlayer?.rate ?: 1f } catch (_: Exception) { 1f }
+        get() = cachedPlaybackSpeed
 
     override val audioSessionId: Int
         // LibVLC 3.7.x MediaPlayer exposes no audio-session-id API (only

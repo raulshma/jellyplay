@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.desktop.update
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepository
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepositoryImpl
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.network.di.NetworkQualifiers
 import com.raulshma.jellyplay.core.network.github.GitHubRepoAllowList
 import java.io.File
@@ -188,8 +189,8 @@ class DesktopAppUpdateRepository(
     private val installed: () -> DesktopInstalledVersion,
 ) : AppUpdateRepository {
 
-    override suspend fun checkForUpdate(): Result<AppUpdateInfo> =
-        delegate.checkForUpdate().map { info ->
+    override suspend fun checkForUpdate(channel: UpdateChannel): Result<AppUpdateInfo> =
+        delegate.checkForUpdate(channel).map { info ->
             if (installed() is DesktopInstalledVersion.DevBuild) {
                 info.copy(isUpdateAvailable = false)
             } else {
@@ -205,6 +206,8 @@ class DesktopAppUpdateRepository(
     override suspend fun getPendingUpdate() = delegate.getPendingUpdate()
 
     override fun cleanupDownloadedUpdate() = delegate.cleanupDownloadedUpdate()
+
+    override fun discardPendingUpdate() = delegate.discardPendingUpdate()
 }
 
 /** Same directory name as the Android filesDir layout ("updates"). */

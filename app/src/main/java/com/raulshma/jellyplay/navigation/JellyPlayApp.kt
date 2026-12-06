@@ -20,6 +20,7 @@ import com.raulshma.jellyplay.feature.shell.onboardingGateRoute
 import com.raulshma.jellyplay.feature.shell.navigation.SignedOutAuthHost
 import com.raulshma.jellyplay.shell.ShellInfra
 import com.raulshma.jellyplay.shell.shellSurface
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -158,42 +159,45 @@ internal fun JellyPlayApp(
                         consume = { viewModel.consumeSurpriseOnLaunch() },
                     )
                 }
-                CompositionLocalProvider(
+                NetworkMeteredProvider(
                     // Resolved in the AUTHENTICATED branch only, so
                     // NetworkMonitor (and its connectivity-callback
                     // registration) is never built for auth/onboarding
-                    // sessions.
-                    com.raulshma.jellyplay.core.ui.components.LocalNetworkStatus provides infra.networkStatusLazy.value,
-                    com.raulshma.jellyplay.core.ui.components.LocalNetworkMetered provides infra.networkMeteredLazy.value,
-                    com.raulshma.jellyplay.core.ui.components.LocalServerHealth provides session.serverHealth,
-                    com.raulshma.jellyplay.core.ui.components.LocalSurpriseOnLaunch provides surpriseController,
+                    // sessions. Collected once here instead of per MediaImage.
+                    meteredFlow = infra.networkMeteredLazy.value,
                 ) {
-                    // The revoke/plain fork dispatches through
-                    // the shared ShellSessionController, whose sign-out
-                    // action lands in SessionCoordinator (remote-control
-                    // stop + sign-out) — the same fork desktop runs
-                    // against AuthRepository. Remembered on the ViewModel so
-                    // MainContent receives a STABLE lambda: it is a key of
-                    // the shellHost hooks remember (and a ShellNavParams
-                    // field), and a fresh lambda per recomposition here would
-                    // make the section-graph memoization behind them always
-                    // miss. The topic preference slices collected above keep
-                    // this root quiet for unrelated preference writes, so
-                    // recompositions that could regress the lambda's identity
-                    // no longer fire at all.
-                    val onLogout: (Boolean) -> Unit = remember(viewModel) { viewModel::logout }
-                    MainContent(
-                        onLogout = onLogout,
-                        model = viewModel,
-                        navPrefs = navPrefs,
-                        envPrefs = envPrefs,
-                        infra = infra,
-                        // Resolved here — the authenticated branch only — so the
-                        // playback engine stays unbuilt for auth/onboarding
-                        // sessions; collecting it anywhere earlier would defeat
-                        // the lazy provider.
-                        audioPlaybackManager = infra.audioPlaybackManagerLazy.value,
-                    )
+                    CompositionLocalProvider(
+                        com.raulshma.jellyplay.core.ui.components.LocalNetworkStatus provides infra.networkStatusLazy.value,
+                        com.raulshma.jellyplay.core.ui.components.LocalServerHealth provides session.serverHealth,
+                        com.raulshma.jellyplay.core.ui.components.LocalSurpriseOnLaunch provides surpriseController,
+                    ) {
+                        // The revoke/plain fork dispatches through
+                        // the shared ShellSessionController, whose sign-out
+                        // action lands in SessionCoordinator (remote-control
+                        // stop + sign-out) — the same fork desktop runs
+                        // against AuthRepository. Remembered on the ViewModel so
+                        // MainContent receives a STABLE lambda: it is a key of
+                        // the shellHost hooks remember (and a ShellNavParams
+                        // field), and a fresh lambda per recomposition here would
+                        // make the section-graph memoization behind them always
+                        // miss. The topic preference slices collected above keep
+                        // this root quiet for unrelated preference writes, so
+                        // recompositions that could regress the lambda's identity
+                        // no longer fire at all.
+                        val onLogout: (Boolean) -> Unit = remember(viewModel) { viewModel::logout }
+                        MainContent(
+                            onLogout = onLogout,
+                            model = viewModel,
+                            navPrefs = navPrefs,
+                            envPrefs = envPrefs,
+                            infra = infra,
+                            // Resolved here — the authenticated branch only — so the
+                            // playback engine stays unbuilt for auth/onboarding
+                            // sessions; collecting it anywhere earlier would defeat
+                            // the lazy provider.
+                            audioPlaybackManager = infra.audioPlaybackManagerLazy.value,
+                        )
+                    }
                 }
             }
             else -> {
@@ -256,4 +260,21 @@ internal fun JellyPlayApp(
  * catastrophic, the cost of the window on a real abandon is invisible, so
  * the margin leans long on purpose.
  */
+/**
+ * Collects [meteredFlow] in its own narrow recomposition scope so connectivity
+ * metered transitions update [com.raulshma.jellyplay.core.ui.components.LocalNetworkMetered]
+ * without recomposing [JellyPlayApp] or its sibling root overlays.
+ */
+@Composable
+private fun NetworkMeteredProvider(
+    meteredFlow: StateFlow<Boolean>,
+    content: @Composable () -> Unit,
+) {
+    val metered by meteredFlow.collectAsStateWithLifecycle()
+    CompositionLocalProvider(
+        com.raulshma.jellyplay.core.ui.components.LocalNetworkMetered provides metered,
+        content = content,
+    )
+}
+
 private const val ONBOARDING_ABANDON_GRACE_MS = 500L

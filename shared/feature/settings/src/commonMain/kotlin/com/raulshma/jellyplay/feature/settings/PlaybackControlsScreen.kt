@@ -7,10 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.model.PlaybackPreferences
 import com.raulshma.jellyplay.core.model.OrientationMode
 import com.raulshma.jellyplay.core.model.GestureMode
 import com.raulshma.jellyplay.core.model.GestureIndicatorSide
+import com.raulshma.jellyplay.core.model.PlaybackControlsPreferences
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
@@ -46,7 +46,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackControlsGroup(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackControlsPreferences,
     showAdvanced: Boolean,
     rowFlags: RowAdmissionFlags,
     highlightSettingId: String?,
@@ -212,7 +212,7 @@ internal fun PlaybackControlsGroup(
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PlaybackControlsAdvancedRows(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackControlsPreferences,
     rowFlags: RowAdmissionFlags,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
@@ -296,10 +296,10 @@ fun PlaybackControlsScreen(
     navActions: SettingsNavActions,
     viewModel: PlaybackSettingsViewModel = koinViewModel(),
 ) {
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val preferences by viewModel.playbackControlsPreferences.collectAsStateWithLifecycle()
     val showAdvanced by viewModel.showAdvancedSettings.collectAsStateWithLifecycle()
     val isTv = LocalTvMode.current
-    val rowFlags = playbackRowAdmissionFlags(isTv = isTv, showAdvanced = showAdvanced, preferences = preferences)
+    val rowFlags = RowAdmissionFlags(showAdvanced = showAdvanced, isTv = isTv)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val controlsGroups = listOf(

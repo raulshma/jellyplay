@@ -22,10 +22,13 @@ import kotlin.test.assertEquals
  *     a series;
  *  4. backdrop/logo/person slots forward their own tags at the historical
  *     widths (1920 backdrop, 400 poster/logo default);
- *  5. [ArtworkUrls.EMPTY] renders every slot empty — the preview stand-in.
+ *  5. [ArtworkUrls.EMPTY] renders every slot empty — the preview stand-in;
+ *  6. a person without a portrait tag resolves to "" — nothing to fetch.
  *
  * A null tag forwarding as null matters as much as a non-null one: untagged
- * URLs stay byte-identical to the pre-tag-threading emission.
+ * URLs stay byte-identical to the pre-tag-threading emission. The person slot
+ * is the one exception (pin 6): a credit's tag is what says it has a portrait
+ * ([PersonInfo.hasPortrait]), so no tag means no request — not an untagged URL.
  */
 class ArtworkUrlsTest {
 
@@ -134,6 +137,22 @@ class ArtworkUrlsTest {
         assertEquals("https://s/ada", artwork.personPortrait(portrait))
 
         verify(exactly = 1) { provider.getImageUrl("p-1", maxWidth = 400, tag = "face-tag") }
+    }
+
+    @Test
+    fun `personPortrait is empty for a person without a portrait tag`() {
+        // A credit's portrait tag is the signal that the portrait exists —
+        // [PersonInfo.hasPortrait], the rule the Cast & Crew screen already
+        // applies before asking for a URL. Resolving a URL for a tagless
+        // credit hands the image chain a 404 it would spend its whole retry
+        // budget on. A blank tag reads as absent, same as hasPortrait.
+        for (tag in listOf(null, "", "  ")) {
+            val tagless = PersonInfo(id = "p-2", name = "Bo", role = null, type = "Actor", primaryImageTag = tag)
+
+            assertEquals("", artwork.personPortrait(tagless), "primaryImageTag=${tag?.let { "'$it'" }}")
+        }
+
+        verify(exactly = 0) { provider.getImageUrl(any(), any(), any()) }
     }
 
     @Test

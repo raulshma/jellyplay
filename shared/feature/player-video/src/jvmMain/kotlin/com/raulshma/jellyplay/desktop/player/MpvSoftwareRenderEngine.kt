@@ -77,6 +77,8 @@ class MpvSoftwareRenderEngine(
     // ── Render context ──────────────────────────────────────────────────────
 
     private val pullLock = java.util.concurrent.locks.ReentrantLock()
+    private val voFlagMem = Memory(4)
+    private val renderParamHolder = MpvLibRender.SwRenderParamHolder()
 
     /** Non-null between construction and [release]; created before any playback. Nulled in [onBeforeContextDestroy] so post-release pulls can never touch freed memory. */
     @Volatile private var swContext: Pointer? = createContextSafely()
@@ -139,7 +141,7 @@ class MpvSoftwareRenderEngine(
             if (!voConfigured(core)) return false
             val rc = MpvLibRender.render.mpv_render_context_render(
                 renderCtx,
-                MpvLibRender.swRenderParams(widthPx, heightPx, strideBytes, target),
+                renderParamHolder.update(widthPx, heightPx, strideBytes, target),
             )
             return if (rc >= 0) {
                 lastFrameAtMs = System.currentTimeMillis()
@@ -155,9 +157,8 @@ class MpvSoftwareRenderEngine(
     }
 
     private fun voConfigured(ctx: Pointer): Boolean {
-        val mem = Memory(4)
-        val rc = MpvLib.mpv.mpv_get_property(ctx, "vo-configured", MpvLib.FORMAT_FLAG, mem)
-        return rc >= 0 && mem.getInt(0) != 0
+        val rc = MpvLib.mpv.mpv_get_property(ctx, "vo-configured", MpvLib.FORMAT_FLAG, voFlagMem)
+        return rc >= 0 && voFlagMem.getInt(0) != 0
     }
 
     // ── Variant deltas over the HWND engine ─────────────────────────────────

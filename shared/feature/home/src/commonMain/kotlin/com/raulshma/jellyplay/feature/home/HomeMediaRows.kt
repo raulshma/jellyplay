@@ -95,6 +95,9 @@ import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.ui.components.rememberEpisodeCardImage
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
+import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_MIN_WIDTH
+import com.raulshma.jellyplay.core.ui.image.WIDE_CARD_WIDTH_SCALE
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.composables.icons.tabler.Tabler
@@ -271,7 +274,7 @@ internal fun homeRowMetrics(widthScale: Float? = null): HomeRowMetrics {
     val baseWidth = adaptiveInfo.rowCardWidth(isTv) * LocalHomeRowChrome.current.cardScale
     return HomeRowMetrics(
         cardWidth = widthScale
-            ?.let { scale -> (baseWidth * scale).coerceAtLeast(260.dp) }
+            ?.let { scale -> (baseWidth * scale).coerceAtLeast(WIDE_CARD_MIN_WIDTH) }
             ?: baseWidth,
         contentPad = adaptiveInfo.contentPadding(isTv),
         spacing = adaptiveInfo.itemSpacing(isTv),
@@ -361,12 +364,8 @@ private fun HorizontalMediaScroller(
     key: ((index: Int) -> Any)? = null,
     itemContent: @Composable (index: Int) -> Unit,
 ) {
-    // Hoist the carousel state out of the clipping branch so toggling
-    // clippingEnabled (the experimental card-clipping flag) doesn't recreate
-    // the CarouselState and reset scroll position. It's only consumed in the
-    // carousel branch below.
-    val carouselState = rememberCarouselState { itemCount }
     if (clippingEnabled) {
+        val carouselState = rememberCarouselState { itemCount }
         // The carousel implements contentPadding by SHRINKING every item's mask
         // (Strategy.createShiftedKeylineListForContentPadding divides the padding
         // across all non-anchor keylines) instead of adding real space. At scroll
@@ -453,7 +452,7 @@ internal fun <T> ContinueWatchingRow(
 ) {
     // Continue-watching cards are wide (landscape thumbnails + progress/metadata), so they
     // scale ~1.6× the portrait poster-card width rather than using [rowCardWidth] directly.
-    val metrics = homeRowMetrics(widthScale = 1.6f)
+    val metrics = homeRowMetrics(widthScale = WIDE_CARD_WIDTH_SCALE)
     val cardWidth = metrics.cardWidth
     // The bottom scrim gradient is identical across every card in the same theme
     // state, so compute it once per row instead of allocating a Brush per card
@@ -809,6 +808,8 @@ private val LibraryTileScrimBrush = Brush.verticalGradient(
  * form factors their gesture: tap routes into the library, long-press opens
  * the tile's curation sheet.
  */
+private val HomeLibraryTileDecodeSize = rowCardDecodeSize(width = 360, aspectRatio = 16f / 9f)
+
 @Composable
 private fun HomeLibraryTile(
     item: MediaItem,
@@ -829,6 +830,7 @@ private fun HomeLibraryTile(
             contentDescription = item.name,
             modifier = Modifier.fillMaxSize(),
             placeholderIcon = Tabler.Outline.Folders,
+            size = HomeLibraryTileDecodeSize,
         )
         Box(
             modifier = Modifier

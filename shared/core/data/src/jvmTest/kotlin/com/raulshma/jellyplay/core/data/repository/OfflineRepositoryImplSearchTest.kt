@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.data.repository
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
 import com.raulshma.jellyplay.core.database.dao.DownloadDao
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
-import com.raulshma.jellyplay.core.database.dao.OfflineMediaWithPlayback
+import com.raulshma.jellyplay.core.database.dao.OfflineMediaListWithPlayback
 import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.SyncBaselineDao
 import com.raulshma.jellyplay.core.database.entity.OfflineMediaEntity
@@ -95,8 +95,8 @@ class OfflineRepositoryImplSearchTest {
         coEvery {
             offlineMediaDao.search(pattern = "%Matrix%", prefixPattern = "Matrix%", limit = 20)
         } returns listOf(
-            OfflineMediaWithPlayback(media = matrixEntity, playbackPositionTicks = null, playedPercentage = null, isPlayed = null, isFavorite = null, lastPlayedDate = null),
-            OfflineMediaWithPlayback(media = matrixReloadedEntity, playbackPositionTicks = null, playedPercentage = null, isPlayed = null, isFavorite = null, lastPlayedDate = null),
+            matrixEntity.toListRow(),
+            matrixReloadedEntity.toListRow(),
         )
 
         val result = repository.searchOffline("Matrix")
@@ -112,7 +112,7 @@ class OfflineRepositoryImplSearchTest {
     fun `query is trimmed before pattern building`() = runTest {
         coEvery {
             offlineMediaDao.search(pattern = "%Matrix%", prefixPattern = "Matrix%", limit = 10)
-        } returns listOf(OfflineMediaWithPlayback(media = matrixEntity, playbackPositionTicks = null, playedPercentage = null, isPlayed = null, isFavorite = null, lastPlayedDate = null))
+        } returns listOf(matrixEntity.toListRow())
 
         repository.searchOffline("  Matrix  ", limit = 10)
 
@@ -153,7 +153,7 @@ class OfflineRepositoryImplSearchTest {
             name = "Mystery",
             mediaType = "NOT_A_REAL_TYPE",
         )
-        coEvery { offlineMediaDao.search(any(), any(), any()) } returns listOf(OfflineMediaWithPlayback(media = weirdEntity, playbackPositionTicks = null, playedPercentage = null, isPlayed = null, isFavorite = null, lastPlayedDate = null))
+        coEvery { offlineMediaDao.search(any(), any(), any()) } returns listOf(weirdEntity.toListRow())
 
         val result = repository.searchOffline("Mystery")
 
@@ -169,10 +169,18 @@ class OfflineRepositoryImplSearchTest {
             mediaType = "ALBUM",
             genres = "Rock , Progressive, ",
         )
-        coEvery { offlineMediaDao.search(any(), any(), any()) } returns listOf(OfflineMediaWithPlayback(media = entity, playbackPositionTicks = null, playedPercentage = null, isPlayed = null, isFavorite = null, lastPlayedDate = null))
+        coEvery { offlineMediaDao.search(any(), any(), any()) } returns listOf(entity.toListRow())
 
         val result = repository.searchOffline("Dark")
 
         assertEquals(listOf("Rock", "Progressive"), result[0].genres)
     }
+
+    /** Projects a fixture entity the way the list-path DAO query would. */
+    private fun OfflineMediaEntity.toListRow() = OfflineMediaListWithPlayback(
+        id = id,
+        name = name,
+        mediaType = mediaType,
+        genres = genres,
+    )
 }

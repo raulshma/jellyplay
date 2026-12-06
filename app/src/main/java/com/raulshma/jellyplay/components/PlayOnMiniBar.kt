@@ -34,8 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -235,7 +235,7 @@ private fun PlayOnIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by androidx.compose.animation.core.animateFloatAsState(
+    val scaleState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isPressed) 0.85f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "playOnButtonScale",
@@ -244,7 +244,11 @@ private fun PlayOnIconButton(
     Box(
         modifier = Modifier
             .size(36.dp)
-            .scale(scale)
+            .graphicsLayer {
+                val scale = scaleState.value
+                scaleX = scale
+                scaleY = scale
+            }
             .focusIndicator(CircleShape)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),

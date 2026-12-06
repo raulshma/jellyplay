@@ -5,6 +5,7 @@ import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -178,8 +179,12 @@ internal fun TvItemFocusFallback(
     animatedModifier: Modifier,
     content: @Composable (Modifier) -> Unit,
 ) {
-    val currentFocusedIndex = cursor.focusedIndexState.intValue.coerceIn(0, itemCount - 1)
-    val itemModifier = (if (currentFocusedIndex == index) {
+    val isFallbackTarget by remember(cursor, index, itemCount) {
+        derivedStateOf {
+            itemCount > 0 && cursor.focusedIndexState.intValue.coerceIn(0, itemCount - 1) == index
+        }
+    }
+    val itemModifier = (if (isFallbackTarget) {
         Modifier.focusRequester(cursor.fallback)
     } else {
         Modifier

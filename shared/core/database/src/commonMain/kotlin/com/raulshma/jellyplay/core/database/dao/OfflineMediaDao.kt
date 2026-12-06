@@ -25,13 +25,13 @@ interface OfflineMediaDao {
 
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE mediaType IN ($TOP_LEVEL_MEDIA_TYPES)
         ORDER BY createdAt DESC
         LIMIT 500
         """
     )
-    fun getTopLevelItems(): Flow<List<OfflineMediaWithPlayback>>
+    fun getTopLevelItems(): Flow<List<OfflineMediaListWithPlayback>>
 
     /**
      * Downloaded top-level items of one server library folder — the data source
@@ -44,31 +44,31 @@ interface OfflineMediaDao {
      */
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE parentId = :libraryId
           AND mediaType IN ($TOP_LEVEL_MEDIA_TYPES)
         ORDER BY createdAt DESC
         """
     )
-    fun getTopLevelItemsInLibrary(libraryId: String): Flow<List<OfflineMediaWithPlayback>>
+    fun getTopLevelItemsInLibrary(libraryId: String): Flow<List<OfflineMediaListWithPlayback>>
 
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE seriesId = :seriesId AND mediaType = 'SEASON'
         ORDER BY seasonNumber ASC
         """
     )
-    fun getSeasonsForSeries(seriesId: String): Flow<List<OfflineMediaWithPlayback>>
+    fun getSeasonsForSeries(seriesId: String): Flow<List<OfflineMediaListWithPlayback>>
 
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE seasonId = :seasonId AND mediaType = 'EPISODE'
         ORDER BY episodeNumber ASC
         """
     )
-    fun getEpisodesForSeason(seasonId: String): Flow<List<OfflineMediaWithPlayback>>
+    fun getEpisodesForSeason(seasonId: String): Flow<List<OfflineMediaListWithPlayback>>
 
     /**
      * Every episode under a series in one query (season/index ordered — the same
@@ -78,12 +78,12 @@ interface OfflineMediaDao {
      */
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE seriesId = :seriesId AND mediaType = 'EPISODE'
         ORDER BY seasonNumber ASC, episodeNumber ASC
         """
     )
-    suspend fun getEpisodesForSeries(seriesId: String): List<OfflineMediaWithPlayback>
+    suspend fun getEpisodesForSeries(seriesId: String): List<OfflineMediaListWithPlayback>
 
     /**
      * Every downloaded episode in one reactive query, with playback state
@@ -95,13 +95,13 @@ interface OfflineMediaDao {
      */
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE mediaType = 'EPISODE'
         ORDER BY seriesId ASC, seasonNumber ASC, episodeNumber ASC
         LIMIT 2000
         """
     )
-    fun getDownloadedEpisodes(): Flow<List<OfflineMediaWithPlayback>>
+    fun getDownloadedEpisodes(): Flow<List<OfflineMediaListWithPlayback>>
 
     /**
      * Per-series count of downloaded episodes that are not yet finished —
@@ -155,12 +155,12 @@ interface OfflineMediaDao {
 
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE parentId = :parentId
         ORDER BY indexNumber ASC
         """
     )
-    fun getChildrenByParent(parentId: String): Flow<List<OfflineMediaWithPlayback>>
+    fun getChildrenByParent(parentId: String): Flow<List<OfflineMediaListWithPlayback>>
 
     /** Metadata-only single-row lookup (cast-reference, series-link reads). */
     @Query("SELECT * FROM offline_media WHERE id = :id")
@@ -196,6 +196,9 @@ interface OfflineMediaDao {
     @Query("DELETE FROM offline_media WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    @Query("DELETE FROM offline_media WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
     @Query("DELETE FROM offline_media WHERE seriesId = :seriesId")
     suspend fun deleteBySeriesId(seriesId: String)
 
@@ -208,10 +211,49 @@ interface OfflineMediaDao {
     @Query("DELETE FROM offline_media WHERE mediaType = 'SERIES' AND NOT EXISTS (SELECT 1 FROM offline_media sub WHERE sub.mediaType IN ('SEASON', 'EPISODE') AND sub.seriesId = offline_media.id AND sub.seriesId IS NOT NULL)")
     suspend fun deleteOrphanedSeries()
 
+    /**
+     * An offline playlist copy outlives its entries' downloads only while at
+     * least one saved entry still has a `downloads` row. The copy is the
+     * playlist's own row (no downloads row of its own — the album precedent),
+     * so "somebody is still downloaded" is the only thing keeping it on the
+     * shelf; once the last entry's download goes (single delete, the copy's
+     * delete-downloads sweep, the retention sweep), the copy goes with it.
+     */
+    @Query(
+        """
+        DELETE FROM offline_media
+        WHERE mediaType = 'PLAYLIST'
+          AND NOT EXISTS (
+              SELECT 1 FROM offline_playlist_entries e
+              JOIN downloads d ON d.mediaItemId = e.itemId
+              WHERE e.playlistId = offline_media.id
+          )
+        """
+    )
+    suspend fun deleteOrphanedPlaylists()
+
+    /**
+     * The tail of [deleteOrphanedPlaylists]: a saved list outlives its copy
+     * for no one — no reader reaches it without the playlist row. Must run
+     * AFTER the playlist prune (it keys on the playlist row being gone), and
+     * never the other way round: entries whose own download was deleted are
+     * NOT pruned here, because the saved list is the playlist's content, not
+     * a download index (only a fresh Download rewrites it).
+     */
+    @Query(
+        """
+        DELETE FROM offline_playlist_entries
+        WHERE NOT EXISTS (SELECT 1 FROM offline_media m WHERE m.id = offline_playlist_entries.playlistId)
+        """
+    )
+    suspend fun deleteOrphanedPlaylistEntries()
+
     @Transaction
     suspend fun cleanupOrphans() {
         deleteOrphanedSeasons()
         deleteOrphanedSeries()
+        deleteOrphanedPlaylists()
+        deleteOrphanedPlaylistEntries()
     }
 
     @Query("SELECT COUNT(*) FROM offline_media WHERE mediaType IN ($TOP_LEVEL_MEDIA_TYPES)")
@@ -219,7 +261,7 @@ interface OfflineMediaDao {
 
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE (name LIKE :pattern ESCAPE '\' OR seriesName LIKE :pattern ESCAPE '\' OR seasonName LIKE :pattern ESCAPE '\')
         ORDER BY
             CASE WHEN name LIKE :prefixPattern ESCAPE '\' THEN 0 ELSE 1 END,
@@ -227,7 +269,7 @@ interface OfflineMediaDao {
         LIMIT :limit
         """
     )
-    suspend fun search(pattern: String, prefixPattern: String, limit: Int): List<OfflineMediaWithPlayback>
+    suspend fun search(pattern: String, prefixPattern: String, limit: Int): List<OfflineMediaListWithPlayback>
 
     /**
      * Ids of every offline item that gets a batch freshness check — the
@@ -256,6 +298,14 @@ interface OfflineMediaDao {
      */
     @Query("SELECT id, posterPath, blurHashPrimary FROM offline_media WHERE id IN (:ids)")
     suspend fun getSeriesArtRows(ids: List<String>): List<SeriesArtRow>
+
+    /**
+     * Narrow `(id, isPlayed, playedPercentage)` projection of the rows for
+     * [ids] in one read — used by `PlaybackOutboxDrainerImpl` so watched-status
+     * derivation skips loading full metadata blobs and resolving local artwork.
+     */
+    @Query("SELECT id, isPlayed, playedPercentage FROM offline_media_with_playback WHERE id IN (:ids)")
+    suspend fun getWatchedProjectionRows(ids: List<String>): List<OfflineWatchedProjectionRow>
 
     /**
      * Whether any offline row's `peopleJson` references the person whose
@@ -293,7 +343,7 @@ interface OfflineMediaDao {
      */
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE id != :currentId
           AND mediaType IN ('MOVIE', 'SERIES')
           AND (',' || genres || ',') LIKE '%,' || :genre || ',%'
@@ -301,12 +351,12 @@ interface OfflineMediaDao {
         LIMIT :limit
         """
     )
-    suspend fun getRelatedByGenre(currentId: String, genre: String, limit: Int): List<OfflineMediaWithPlayback>
+    suspend fun getRelatedByGenre(currentId: String, genre: String, limit: Int): List<OfflineMediaListWithPlayback>
 
     /** Studio fallback for offline "More like this" when genre matches are sparse. */
     @Query(
         """
-        SELECT * FROM offline_media_with_playback
+        SELECT $LIST_COLUMNS FROM offline_media_with_playback
         WHERE id != :currentId
           AND mediaType IN ('MOVIE', 'SERIES')
           AND (',' || studios || ',') LIKE '%,' || :studio || ',%'
@@ -314,16 +364,31 @@ interface OfflineMediaDao {
         LIMIT :limit
         """
     )
-    suspend fun getRelatedByStudio(currentId: String, studio: String, limit: Int): List<OfflineMediaWithPlayback>
+    suspend fun getRelatedByStudio(currentId: String, studio: String, limit: Int): List<OfflineMediaListWithPlayback>
 
     companion object {
         /**
          * The top-level shelf media types — one literal interpolated into the
          * queries above so the lists can't drift apart when a type is added
-         * (BOOK was the latest). Compile-time constant, so Room resolves it
-         * inside @Query.
+         * (PLAYLIST was the latest). Compile-time constant, so Room resolves
+         * it inside @Query.
          */
-        const val TOP_LEVEL_MEDIA_TYPES = "'SERIES', 'MOVIE', 'AUDIO', 'MUSIC', 'BOOK'"
+        const val TOP_LEVEL_MEDIA_TYPES = "'SERIES', 'MOVIE', 'AUDIO', 'MUSIC', 'BOOK', 'PLAYLIST'"
+
+        /**
+         * Explicit column list matching [OfflineMediaListWithPlayback]: every
+         * non-blob read column of `offline_media_with_playback`, omitting the
+         * four detail-only JSON blobs (`peopleJson`, `providerIdsJson`,
+         * `externalUrlsJson`, `chaptersJson`) and write-only columns
+         * (`parentId`, `indexNumber`, `premiereDate`).
+         */
+        const val LIST_COLUMNS =
+            "id, name, mediaType, overview, year, communityRating, officialRating, " +
+                "runTimeTicks, seriesId, seasonId, seriesName, seasonName, " +
+                "episodeNumber, seasonNumber, childCount, posterPath, backdropPath, " +
+                "blurHashPrimary, blurHashBackdrop, genres, createdAt, originalTitle, " +
+                "criticRating, studios, tagline, playbackPositionTicks, playedPercentage, " +
+                "isPlayed, isFavorite, lastPlayedDate"
     }
 }
 
@@ -342,6 +407,17 @@ data class SeriesArtRow(
     val id: String,
     val posterPath: String?,
     val blurHashPrimary: String?,
+)
+
+/**
+ * `(id, isPlayed, playedPercentage)` projection used by
+ * [OfflineMediaDao.getWatchedProjectionRows] for watched-predicate checks
+ * without decoding metadata blobs or resolving artwork.
+ */
+data class OfflineWatchedProjectionRow(
+    val id: String,
+    val isPlayed: Boolean?,
+    val playedPercentage: Double?,
 )
 
 /**

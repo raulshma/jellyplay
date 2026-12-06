@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
 import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.designsystem.theme.FancyTransitionEasing
 
 @Composable
@@ -197,6 +198,7 @@ fun ArtistCard(
                     url = imageUrl,
                     contentDescription = name,
                     blurHash = blurHash,
+                    size = rowCardDecodeSize(width = 360, aspectRatio = 1f),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()

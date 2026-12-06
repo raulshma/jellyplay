@@ -9,7 +9,9 @@ name: F-Droid release binaries
 #  * release published — the stable draft from release.yml becomes
 #    published; this lane then attaches the two fdroid APKs to that same
 #    release. NOTE: release-triggered workflows run from the DEFAULT branch,
-#    so automation arms only once this file lands on main.
+#    so automation arms only once this file lands on main. Stable releases
+#    only: the job-level guard below keeps a published pre-release (an
+#    Android beta, v<x.y.z>-beta.N) from starting the build at all.
 #  * workflow_dispatch with a tag input — backfill path (e.g. building
 #    v0.11.9 binaries for the inclusion MR) and manual re-runs.
 #
@@ -75,6 +77,12 @@ defaults:
 jobs:
   build-binaries:
     runs-on: ubuntu-latest
+    # Stable releases only. Beta pre-releases carry the beta tag and the
+    # `prerelease` flag; either one keeps them out (a release published with
+    # the workflow token fires no workflow at all — this covers a beta draft
+    # published by hand). The tag-shape check in the checkout step below
+    # stays as the dispatch-time backstop.
+    if: github.event_name == 'workflow_dispatch' || (github.event.release.prerelease != true && startsWith(github.event.release.tag_name, 'v') && !contains(github.event.release.tag_name, '-'))
     container:
       # The fdroidserver buildserver basebox is debian/trixie64. trixie has
       # no git, so the tag is cloned manually (public repos — no auth)

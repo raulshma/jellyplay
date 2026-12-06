@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
  * callers animate a border glow without recomposing; the layer-property read
  * invalidates drawing only.
  */
+@Stable
 class AnimatedCardBorder(
     val stroke: BorderStroke,
     val alpha: (() -> Float)? = null,
@@ -217,7 +219,7 @@ fun MediaCardScaffold(
                 // Desktop hover affordance — the mouse-first counterpart to
                 // pressScale (touch never produces hover, so phones are
                 // unaffected; reduced motion flattens it to 1f).
-                .hoverScale(interactionSource = chrome.interactionSource)
+                .then(if (!isTv) Modifier.hoverScale(interactionSource = chrome.interactionSource) else Modifier)
                 .graphicsLayer {
                     scaleX = focusScale
                     scaleY = focusScale

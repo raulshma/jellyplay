@@ -1,7 +1,10 @@
 package com.raulshma.jellyplay.core.network.github
 
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.compareVersions
+import com.raulshma.jellyplay.core.model.isAndroidReleaseVersion
+import com.raulshma.jellyplay.core.model.isPreReleaseVersion
 import com.raulshma.jellyplay.core.network.NetworkLog
 import com.raulshma.jellyplay.core.network.api.ApiException
 import com.raulshma.jellyplay.core.network.api.HttpExecutor
@@ -19,12 +22,28 @@ import okhttp3.Request
 /**
  * A single downloadable asset attached to a GitHub release. Public so the
  * asset-selection logic in [GitHubReleasesApiImpl.selectAsset] can be unit
- * tested without exposing the kotlinx.serialization wire DTO.
+ * tested; it is also the wire shape of `assets[]` on both release endpoints.
  */
+@Serializable
 data class GitHubReleaseAsset(
-    val name: String?,
-    val browserDownloadUrl: String?,
-    val size: Long,
+    val name: String? = null,
+    @SerialName("browser_download_url") val browserDownloadUrl: String? = null,
+    val size: Long = 0,
+)
+
+/**
+ * One entry of the GitHub releases wire shape: `/releases/latest`, and every
+ * item of the `/releases` list the beta channel reads. Public so the beta
+ * channel's release picker
+ * ([GitHubReleasesApiImpl.selectBetaChannelRelease]) is unit-testable, the
+ * [GitHubReleaseAsset] precedent.
+ */
+@Serializable
+data class GitHubRelease(
+    @SerialName("tag_name") val tagName: String? = null,
+    @SerialName("html_url") val htmlUrl: String? = null,
+    val body: String? = null,
+    val assets: List<GitHubReleaseAsset> = emptyList(),
 )
 
 class GitHubReleasesApiImpl(
@@ -59,26 +78,6 @@ class GitHubReleasesApiImpl(
     // needs an explicit @SerialName — otherwise it silently deserializes to
     // null under ignoreUnknownKeys=true, which made tagName come back empty and
     // the update check report "already latest" for every build.
-    @Serializable
-    private data class GitHubRelease(
-        @SerialName("tag_name") val tagName: String? = null,
-        @SerialName("html_url") val htmlUrl: String? = null,
-        val body: String? = null,
-        val assets: List<GitHubAsset> = emptyList(),
-    )
-
-    @Serializable
-    private data class GitHubAsset(
-        val name: String? = null,
-        @SerialName("browser_download_url") val browserDownloadUrl: String? = null,
-        val size: Long = 0,
-    ) {
-        fun toPublic(): GitHubReleaseAsset = GitHubReleaseAsset(
-            name = name,
-            browserDownloadUrl = browserDownloadUrl,
-            size = size,
-        )
-    }
 
     // The /releases list item: notes metadata only — no assets to vet, the
     // body is rendered (markdown/cards), never used to drive a download.
@@ -94,137 +93,151 @@ class GitHubReleasesApiImpl(
         currentVersionName: String,
         flavor: String,
         supportedAbis: Array<String>,
-    ): Result<AppUpdateInfo> {
+        channel: UpdateChannel,
+    ): Result<AppUpdateInfo> = try {
+        withContext(Dispatchers.IO) {
+            val release = when (channel) {
+                UpdateChannel.STABLE -> fetchPinnedJson<GitHubRelease>(latestReleaseUrl)
+                UpdateChannel.BETA -> fetchBetaChannelRelease()
+            }
+            toUpdateInfo(release, currentVersionName, flavor, supportedAbis)
+        }.let { Result.success(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: UpdateSecurityException) {
+        // Fail closed WITHOUT the ApiException ladder: fromNetwork would
+        // classify an IOException as retryable, and a repo-move/redirect
+        // takeover must surface to the user, never be retried.
+        Result.failure(e)
+    } catch (e: ApiException) {
+        // Already classified by the chassis (HTTP status with Retry-After,
+        // or the empty-body arm) — pass through, never re-classify.
+        Result.failure(e)
+    } catch (e: Exception) {
+        Result.failure(ApiException.fromNetwork(e, e.message ?: "GitHub request failed"))
+    }
+
+    /**
+     * The beta channel's source: the recent-releases LIST, the one endpoint
+     * that carries pre-releases (`/releases/latest` hides them — that is
+     * what keeps a beta away from a device on the stable channel). It is
+     * already the What's New feed's source, so the beta channel trusts no
+     * host or path the app did not trust before. Thirty entries hold many
+     * release cycles of both lanes.
+     */
+    private fun fetchBetaChannelRelease(): GitHubRelease {
+        val releases = fetchPinnedJson<List<GitHubRelease>>(releasesListUrl)
+        return selectBetaChannelRelease(releases)
+            ?: throw ApiException(
+                isRetryable = true,
+                message = "No Android release found on the beta channel",
+            )
+    }
+
+    override suspend fun fetchReleaseNotes(): Result<List<GitHubReleaseNotes>> = try {
+        withContext(Dispatchers.IO) {
+            val items = fetchPinnedJson<List<GitHubReleaseListItem>>(releasesListUrl)
+            items.mapNotNull { item ->
+                val tag = versionOf(item.tagName)
+                // Stable releases only: What's New is the history of SHIPPED
+                // releases, and a pre-release (a desktop `-alpha.N`, an
+                // Android `-beta.N`) is not shipped — testers read a beta's
+                // notes in the update sheet and on its release page.
+                if (tag.isBlank() || isPreReleaseVersion(tag)) null
+                else GitHubReleaseNotes(
+                    version = tag,
+                    // ISO-8601 `2026-09-26T10:00:00Z` → display date.
+                    date = item.publishedAt?.takeIf { it.length >= 10 }?.take(10),
+                    title = item.name?.takeIf { it.isNotBlank() },
+                    body = item.body.orEmpty(),
+                )
+            }
+        }.let { Result.success(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: UpdateSecurityException) {
+        Result.failure(e)
+    } catch (e: ApiException) {
+        Result.failure(e)
+    } catch (e: Exception) {
+        Result.failure(ApiException.fromNetwork(e, e.message ?: "GitHub request failed"))
+    }
+
+    /**
+     * Gate #1, shared by every release-endpoint read: GET [url], then verify
+     * the FINAL post-redirect URL before a byte of the body is trusted.
+     * OkHttp follows every redirect transparently (including cross-host), and
+     * a moved repo lands as a 301 onto a different /repos/<owner>/ path on the
+     * SAME host, which the host half alone cannot see. (Redirects are
+     * deliberately NOT disabled — verifying the final URL is sufficient and
+     * keeps the client shared.) Stream-decoded: release notes and asset
+     * lists can be large and previously paid double (buffered String +
+     * decoded objects).
+     */
+    private inline fun <reified T> fetchPinnedJson(url: String): T {
         val request = Request.Builder()
-            .url(latestReleaseUrl)
+            .url(url)
             .header("Accept", "application/vnd.github.v3+json")
             .get()
             .build()
-
-        return try {
-            withContext(Dispatchers.IO) {
-                http.execute(request) { response ->
-                    // Gate #1: response.request.url is the FINAL
-                    // post-redirect URL — OkHttp follows every redirect
-                    // transparently (including cross-host), and a moved repo
-                    // lands as a 301 onto a different /repos/<owner>/ path on
-                    // the SAME host, which the host half alone cannot see.
-                    // Fail closed before a byte of the body is trusted.
-                    // (Redirects are deliberately NOT disabled — verifying the
-                    // final URL is sufficient and keeps the client shared.)
-                    val finalUrl = response.request.url
-                    if (!GitHubRepoAllowList.isReleaseEndpoint(finalUrl)) {
-                        throw securityViolation(
-                            "GitHub releases endpoint left the pinned repo (final URL: $finalUrl)",
-                        )
-                    }
-                    val stream = response.body?.byteStream()
-                        ?: throw http.emptyBodyNetworkError()
-                    // Stream-decode: release notes can be large and previously
-                    // paid double (buffered String + decoded objects).
-                    val release = json.decodeFromStream<GitHubRelease>(stream)
-                    // Gate #2: html_url and every asset's
-                    // browser_download_url are server-controlled strings that
-                    // later flow into AppUpdateRepositoryImpl.downloadUpdate /
-                    // the desktop browser handoff — verify each against the
-                    // asset allow-list before any of them can be published.
-                    release.htmlUrl?.takeIf { it.isNotBlank() }?.let { htmlUrl ->
-                        if (!GitHubRepoAllowList.isAssetEndpoint(htmlUrl)) {
-                            throw securityViolation(
-                                "GitHub release html_url left the pinned repo: $htmlUrl",
-                            )
-                        }
-                    }
-                    release.assets.forEach { asset ->
-                        val downloadUrl = asset.browserDownloadUrl
-                        if (!downloadUrl.isNullOrBlank() &&
-                            !GitHubRepoAllowList.isAssetEndpoint(downloadUrl)
-                        ) {
-                            throw securityViolation(
-                                "GitHub release asset left the pinned repo (${asset.name}): $downloadUrl",
-                            )
-                        }
-                    }
-                    val tag = release.tagName.orEmpty().removePrefix("v")
-                    val isUpdateAvailable = compareVersions(tag, currentVersionName) > 0
-                    val chosen = selectAsset(
-                        release.assets.map { it.toPublic() },
-                        tag,
-                        flavor,
-                        supportedAbis,
-                    )
-
-                    AppUpdateInfo(
-                        latestVersion = tag,
-                        htmlUrl = release.htmlUrl.orEmpty(),
-                        releaseNotes = release.body.orEmpty(),
-                        isUpdateAvailable = isUpdateAvailable,
-                        downloadAssetUrl = chosen?.browserDownloadUrl,
-                        downloadAssetName = chosen?.name,
-                        releaseSize = chosen?.size ?: 0L,
-                    )
-                }
-            }.let { Result.success(it) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: UpdateSecurityException) {
-            // Fail closed WITHOUT the ApiException ladder: fromNetwork would
-            // classify an IOException as retryable, and a repo-move/redirect
-            // takeover must surface to the user, never be retried.
-            Result.failure(e)
-        } catch (e: ApiException) {
-            // Already classified by the chassis (HTTP status with Retry-After,
-            // or the empty-body arm) — pass through, never re-classify.
-            Result.failure(e)
-        } catch (e: Exception) {
-            Result.failure(ApiException.fromNetwork(e, e.message ?: "GitHub request failed"))
+        return http.execute(request) { response ->
+            val finalUrl = response.request.url
+            if (!GitHubRepoAllowList.isReleaseEndpoint(finalUrl)) {
+                throw securityViolation(
+                    "GitHub releases endpoint left the pinned repo (final URL: $finalUrl)",
+                )
+            }
+            val stream = response.body?.byteStream()
+                ?: throw http.emptyBodyNetworkError()
+            json.decodeFromStream<T>(stream)
         }
     }
 
-    override suspend fun fetchReleaseNotes(): Result<List<GitHubReleaseNotes>> {
-        val request = Request.Builder()
-            .url(releasesListUrl)
-            .header("Accept", "application/vnd.github.v3+json")
-            .get()
-            .build()
-
-        return try {
-            withContext(Dispatchers.IO) {
-                http.execute(request) { response ->
-                    // Same fail-closed gate as the latest-release fetch: the
-                    // FINAL post-redirect URL must stay on the pinned repo's
-                    // releases path before a byte of the list is trusted.
-                    val finalUrl = response.request.url
-                    if (!GitHubRepoAllowList.isReleaseEndpoint(finalUrl)) {
-                        throw securityViolation(
-                            "GitHub releases endpoint left the pinned repo (final URL: $finalUrl)",
-                        )
-                    }
-                    val stream = response.body?.byteStream()
-                        ?: throw http.emptyBodyNetworkError()
-                    val items = json.decodeFromStream<List<GitHubReleaseListItem>>(stream)
-                    items.mapNotNull { item ->
-                        val tag = item.tagName?.trim()?.removePrefix("v").orEmpty()
-                        if (tag.isBlank()) null
-                        else GitHubReleaseNotes(
-                            version = tag,
-                            // ISO-8601 `2026-09-26T10:00:00Z` → display date.
-                            date = item.publishedAt?.takeIf { it.length >= 10 }?.take(10),
-                            title = item.name?.takeIf { it.isNotBlank() },
-                            body = item.body.orEmpty(),
-                        )
-                    }
-                }
-            }.let { Result.success(it) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: UpdateSecurityException) {
-            Result.failure(e)
-        } catch (e: ApiException) {
-            Result.failure(e)
-        } catch (e: Exception) {
-            Result.failure(ApiException.fromNetwork(e, e.message ?: "GitHub request failed"))
+    /**
+     * Gate #2 plus the [AppUpdateInfo] fold, shared by both channels so a
+     * beta chosen off the releases list gets exactly the vetting
+     * `/releases/latest` gets: `html_url` and every asset's
+     * `browser_download_url` are server-controlled strings that later flow
+     * into AppUpdateRepositoryImpl.downloadUpdate / the desktop browser
+     * handoff — verify each against the asset allow-list before any of them
+     * can be published. One bad URL fails the WHOLE release, chosen asset or
+     * not.
+     */
+    private fun toUpdateInfo(
+        release: GitHubRelease,
+        currentVersionName: String,
+        flavor: String,
+        supportedAbis: Array<String>,
+    ): AppUpdateInfo {
+        release.htmlUrl?.takeIf { it.isNotBlank() }?.let { htmlUrl ->
+            if (!GitHubRepoAllowList.isAssetEndpoint(htmlUrl)) {
+                throw securityViolation(
+                    "GitHub release html_url left the pinned repo: $htmlUrl",
+                )
+            }
         }
+        release.assets.forEach { asset ->
+            val downloadUrl = asset.browserDownloadUrl
+            if (!downloadUrl.isNullOrBlank() &&
+                !GitHubRepoAllowList.isAssetEndpoint(downloadUrl)
+            ) {
+                throw securityViolation(
+                    "GitHub release asset left the pinned repo (${asset.name}): $downloadUrl",
+                )
+            }
+        }
+        val tag = versionOf(release.tagName)
+        val chosen = selectAsset(release.assets, tag, flavor, supportedAbis)
+
+        return AppUpdateInfo(
+            latestVersion = tag,
+            htmlUrl = release.htmlUrl.orEmpty(),
+            releaseNotes = release.body.orEmpty(),
+            isUpdateAvailable = compareVersions(tag, currentVersionName) > 0,
+            downloadAssetUrl = chosen?.browserDownloadUrl,
+            downloadAssetName = chosen?.name,
+            releaseSize = chosen?.size ?: 0L,
+        )
     }
 
     /**
@@ -242,9 +255,19 @@ class GitHubReleasesApiImpl(
         const val LATEST_RELEASE_URL =
             "https://api.github.com/repos/raulshma/jellyplay/releases/latest"
 
-        /** The What's New feed's remote source: the recent-releases list. */
+        /**
+         * The recent-releases list: the What's New feed's remote source, and
+         * the beta channel's (pre-releases are listed here, never on
+         * `/releases/latest`).
+         */
         const val RELEASES_LIST_URL =
             "https://api.github.com/repos/raulshma/jellyplay/releases?per_page=30"
+
+        /**
+         * A release tag as the version the comparator and the tag predicates
+         * read: trimmed, no leading `v`.
+         */
+        private fun versionOf(tag: String?): String = tag.orEmpty().trim().removePrefix("v")
 
         /**
          * Picks the APK asset whose name matches the running [flavor] and the
@@ -293,5 +316,26 @@ class GitHubReleasesApiImpl(
                 it.name?.lowercase()?.endsWith("-universal.apk") == true
             }
         }
+
+        /**
+         * The beta channel's pick from a `/releases` page: the NEWEST Android
+         * release on it by [compareVersions], stable or beta. Stables
+         * compete on purpose — `1.2.3` sorts above `1.2.3-beta.7` — so a
+         * tester rolls forward to the stable the moment it publishes. Only
+         * the two Android release name shapes qualify
+         * ([isAndroidReleaseVersion]): the desktop lane's `-alpha.N` tags
+         * are passed over, as is anything without a usable tag. Null when
+         * the page holds no Android release; the caller fails the check
+         * rather than guessing.
+         *
+         * Assets play no part in the pick. Every Android release carries
+         * both flavors, and the flavor / ABI / universal tiers of
+         * [selectAsset] apply to the chosen release afterwards, exactly as
+         * for a stable.
+         */
+        fun selectBetaChannelRelease(releases: List<GitHubRelease>): GitHubRelease? =
+            releases.asSequence()
+                .filter { isAndroidReleaseVersion(versionOf(it.tagName)) }
+                .maxWithOrNull { a, b -> compareVersions(versionOf(a.tagName), versionOf(b.tagName)) }
     }
 }

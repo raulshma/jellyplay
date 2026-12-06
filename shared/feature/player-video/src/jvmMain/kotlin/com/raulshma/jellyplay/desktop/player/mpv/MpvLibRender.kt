@@ -186,6 +186,37 @@ object MpvLibRender {
      * (observed: EXCEPTION_ACCESS_VIOLATION inside jvm.dll during JUnit class
      * filtering / class defining, minutes-of-distance from the actual call).
      */
+    /** Static C-string for "bgr0" — reused across frames to avoid per-frame native mallocs. */
+    private val SW_FORMAT_BGRA_CSTR: Memory by lazy { cString(SW_FORMAT_BGRA) }
+
+    /**
+     * Reusable pre-allocated param block for single-flight SW frame pulls.
+     * Mutates only size, stride, and target pointer in place (0 native mallocs/frame).
+     * Callers must externally serialize access (e.g. `MpvSoftwareRenderEngine.pullLock`).
+     */
+    class SwRenderParamHolder {
+        private val sizeMem = Memory(8)
+        private val strideMem = Memory(8)
+        private val params: Array<MpvRenderParam> = newParamArray(5).apply {
+            this[0].type = PARAM_SW_SIZE
+            this[0].data = sizeMem
+            this[1].type = PARAM_SW_FORMAT
+            this[1].data = SW_FORMAT_BGRA_CSTR
+            this[2].type = PARAM_SW_STRIDE
+            this[2].data = strideMem
+            this[3].type = PARAM_SW_POINTER
+            // this[4] remains {type=PARAM_INVALID(0), data=null} terminator.
+        }
+
+        fun update(widthPx: Int, heightPx: Int, strideBytes: Long, target: Pointer): Array<MpvRenderParam> {
+            sizeMem.setInt(0, widthPx)
+            sizeMem.setInt(4, heightPx)
+            strideMem.setLong(0, strideBytes)
+            params[3].data = target
+            return params
+        }
+    }
+
     fun swRenderParams(widthPx: Int, heightPx: Int, strideBytes: Long, target: Pointer): Array<MpvRenderParam> {
         val sizeMem = Memory(8).apply {
             setInt(0, widthPx)
@@ -196,7 +227,7 @@ object MpvLibRender {
         params[0].type = PARAM_SW_SIZE
         params[0].data = sizeMem
         params[1].type = PARAM_SW_FORMAT
-        params[1].data = cString(SW_FORMAT_BGRA)
+        params[1].data = SW_FORMAT_BGRA_CSTR
         params[2].type = PARAM_SW_STRIDE
         params[2].data = strideMem
         // Single indirection: mpv reads param.data AS the pixel pointer.

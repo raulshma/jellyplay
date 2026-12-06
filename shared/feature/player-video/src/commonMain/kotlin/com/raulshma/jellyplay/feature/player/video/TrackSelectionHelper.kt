@@ -16,6 +16,7 @@ import com.raulshma.jellyplay.core.model.SubtitleTrackMode
 import com.raulshma.jellyplay.core.model.TrackType
 import com.raulshma.jellyplay.core.model.isLanguageMatch
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
+import com.raulshma.jellyplay.feature.player.video.engine.TrackBadge
 import com.raulshma.jellyplay.feature.player.video.engine.TrackLabelFormatter
 import com.raulshma.jellyplay.feature.player.video.engine.TrackLabelInfo
 import com.raulshma.jellyplay.feature.player.video.state.ReadySubtitleHint
@@ -190,12 +191,28 @@ internal class TrackSelectionHelper(
         // can still resolve the language/preference selection.
         audioSelectionHeld = isUserOverride || option.index >= 0
         _state.update { state ->
-            val isDefault = option.index < 0
-            state.copy(audioTracks = state.audioTracks.map { track ->
-                val matches = track.index == option.index
-                val isDefaultTrack = track.index < 0
-                track.copy(isSelected = if (isDefault) isDefaultTrack else matches)
-            })
+            if (option.index < 0) {
+                // If a synthetic placeholder row exists (empty-track state), mark it;
+                // otherwise highlight the real default/active track so the picker
+                // continues to show the track actually playing (#239).
+                val hasSynthetic = state.audioTracks.any { it.index < 0 }
+                val fallbackIndex = if (hasSynthetic) {
+                    null
+                } else {
+                    state.audioTracks.firstOrNull { TrackBadge.DEFAULT in it.badges }?.index
+                        ?: state.audioTracks.firstOrNull { it.isSelected }?.index
+                        ?: state.audioTracks.firstOrNull()?.index
+                }
+                state.copy(audioTracks = state.audioTracks.map { track ->
+                    track.copy(
+                        isSelected = if (hasSynthetic) track.index < 0 else track.index == fallbackIndex,
+                    )
+                })
+            } else {
+                state.copy(audioTracks = state.audioTracks.map { track ->
+                    track.copy(isSelected = track.index == option.index)
+                })
+            }
         }
         // Remember a real (>= 0) audio selection so the next episode can score
         // against it. "Off"/Default selections don't carry forward intent.
@@ -483,6 +500,13 @@ internal class TrackSelectionHelper(
         val storedDescriptorIn: (MediaStreamSelection?) -> Pair<String?, String?>,
         /** Applies an auto (non-user) selection: engine select + held latch + persist. */
         val select: (TrackOption) -> Unit,
+        /**
+         * Fallback when pending/stored index is `-1` or no preference matched:
+         * subtitles select the synthetic `"Off"` row; audio resets the engine
+         * override (`-1`) directly because populated audio lists omit the
+         * redundant `"Default"` placeholder row (#239).
+         */
+        val onFallback: (tracks: List<TrackOption>) -> Unit,
         val resolvePendingMatch: (tracks: List<TrackOption>, streamIndex: Int, streams: List<MediaStream>) -> TrackOption?,
         val resolveStoredOfflineFallback: (tracks: List<TrackOption>, streamIndex: Int) -> TrackOption?,
         val resolvePreferenceMatch: (tracks: List<TrackOption>, streams: List<MediaStream>, sub: SubtitleSlice) -> TrackOption?,
@@ -521,6 +545,7 @@ internal class TrackSelectionHelper(
         storedIndexIn = { it?.audioStreamIndex },
         storedDescriptorIn = { it?.audioLabel to it?.audioLanguage },
         select = { selectAudioTrack(it, isUserOverride = false) },
+        onFallback = { selectAudioTrack(TrackOption(-1, "Default", null, true), isUserOverride = false) },
         resolvePendingMatch = { tracks, streamIndex, streams ->
             val targetStream = streams.firstOrNull {
                 it.type == StreamType.AUDIO && it.index == streamIndex
@@ -574,6 +599,9 @@ internal class TrackSelectionHelper(
         storedIndexIn = { it?.subtitleStreamIndex },
         storedDescriptorIn = { it?.subtitleLabel to it?.subtitleLanguage },
         select = { selectSubtitleTrack(it, isUserOverride = false) },
+        onFallback = { tracks ->
+            tracks.firstOrNull { it.index < 0 }?.let { selectSubtitleTrack(it, isUserOverride = false) }
+        },
         resolvePendingMatch = { tracks, streamIndex, streams ->
             val targetStream = streams.firstOrNull {
                 it.type == StreamType.SUBTITLE && it.index == streamIndex
@@ -683,7 +711,7 @@ internal class TrackSelectionHelper(
         if (pending != null) {
             ladder.clearPendingIndex()
             if (pending == -1) {
-                tracks.firstOrNull { it.index < 0 }?.let(ladder.select)
+                ladder.onFallback(tracks)
             } else {
                 ladder.resolvePendingMatch(tracks, pending, streams)?.let(ladder.select)
             }
@@ -703,7 +731,7 @@ internal class TrackSelectionHelper(
             val storedIndex = ladder.storedIndexIn(stored)
             if (storedIndex != null) {
                 if (storedIndex == -1) {
-                    tracks.firstOrNull { it.index < 0 }?.let(ladder.select)
+                    ladder.onFallback(tracks)
                 } else {
                     val targetStream = streams.firstOrNull {
                         it.type == ladder.streamType && it.index == storedIndex
@@ -730,12 +758,12 @@ internal class TrackSelectionHelper(
                         match?.let(ladder.select)
                     } else {
                         ladder.resolvePreferenceMatch(tracks, streams, sub)?.let(ladder.select)
-                            ?: tracks.firstOrNull { it.index < 0 }?.let(ladder.select)
+                            ?: ladder.onFallback(tracks)
                     }
                 }
             } else {
                 ladder.resolvePreferenceMatch(tracks, streams, sub)?.let(ladder.select)
-                    ?: tracks.firstOrNull { it.index < 0 }?.let(ladder.select)
+                    ?: ladder.onFallback(tracks)
             }
         }
     }
@@ -807,8 +835,18 @@ internal class TrackSelectionHelper(
                     selectedAudioTrackIndex
                 } else null
             }
-            listOf(TrackOption(-1, "Default", null, resolvedSel == null)) + mergedAudioOptions.map { t ->
-                val isSel = if (resolvedSel != null) resolvedSel == t.index else t.isSelected
+            // Omit the synthetic "Default" (-1) row once real audio tracks are
+            // present (#239): real container-default tracks already carry
+            // TrackBadge.DEFAULT, audio has no "Off" semantics, and the sheet
+            // header's "Reset to auto" clears overrides.
+            val fallbackActiveIndex = if (resolvedSel == null) {
+                mergedAudioOptions.firstOrNull { TrackBadge.DEFAULT in it.badges }?.index
+                    ?: mergedAudioOptions.first().index
+            } else {
+                null
+            }
+            mergedAudioOptions.map { t ->
+                val isSel = if (resolvedSel != null) resolvedSel == t.index else t.index == fallbackActiveIndex
                 t.copy(isSelected = isSel)
             }
         }

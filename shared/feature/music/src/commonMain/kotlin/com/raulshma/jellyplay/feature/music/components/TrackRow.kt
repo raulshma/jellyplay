@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
 import com.raulshma.jellyplay.feature.music.generated.resources.music_add_to_queue
 import com.raulshma.jellyplay.feature.music.generated.resources.music_favorite
@@ -132,6 +133,7 @@ fun TrackRow(
                     contentDescription = name,
                     blurHash = blurHash,
                     contentScale = ContentScale.Crop,
+                    size = rememberDpDecodeSize(48.dp),
                     modifier = Modifier
                         .size(48.dp)
                         .clip(ShapeCache.smooth8),

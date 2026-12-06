@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.network.api
 import com.raulshma.jellyplay.core.model.CollectionSummary
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.Playlist
+import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.PlaylistItem
 import com.raulshma.jellyplay.core.model.SearchResult
 
@@ -25,6 +26,26 @@ interface PlaylistApiClient {
     suspend fun addItemsToPlaylist(playlistId: String, itemIds: List<String>): Result<Unit>
     suspend fun removeItemsFromPlaylist(playlistId: String, entryIds: List<String>): Result<Unit>
     suspend fun movePlaylistItem(playlistId: String, entryId: String, newIndex: Int): Result<Unit>
+}
+
+/**
+ * Narrow read seam for rich playlist entries ([PlaylistEntriesPage]): returns
+ * full [com.raulshma.jellyplay.core.model.MediaItem] rows paired with their
+ * server `playlistItemId` for detail display, playback queueing, and in-place
+ * remove/reorder mutations. Kept distinct from [PlaylistApiClient.getPlaylistItems]
+ * so lightweight callers like `AudioLibraryBrowser` stay unchanged.
+ *
+ * Backed by the dedicated `GET /Playlists/{id}/Items` route — the only read
+ * that carries the entry token (the generic `/Items?parentId=` browse read
+ * leaves it null on Jellyfin 12). The token is opaque: it goes back to
+ * remove/move exactly as received.
+ */
+interface PlaylistEntriesApiClient {
+    suspend fun getPlaylistEntries(
+        playlistId: String,
+        startIndex: Int = 0,
+        limit: Int = 200,
+    ): Result<PlaylistEntriesPage>
 }
 
 /**

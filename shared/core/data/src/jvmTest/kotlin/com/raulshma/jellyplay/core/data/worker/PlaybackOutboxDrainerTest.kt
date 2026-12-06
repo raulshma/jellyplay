@@ -2,8 +2,10 @@ package com.raulshma.jellyplay.core.data.worker
 
 import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
 import com.raulshma.jellyplay.core.data.repository.MediaCacheInvalidator
 import com.raulshma.jellyplay.core.data.repository.UserDataAnnouncer
@@ -38,10 +40,12 @@ import kotlin.test.BeforeTest
 class PlaybackOutboxDrainerTest {
 
     private val outbox: PlaybackOutboxRepository = mockk(relaxed = true)
+    private val outboxIntentReads: PlaybackOutboxIntentReads = mockk(relaxed = true)
     private val outboxReplay: PlaybackOutboxReplay = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
     private val playedStateSync: PlayedStateSync = mockk(relaxed = true)
     private val offlineRepository: OfflineRepository = mockk(relaxed = true)
+    private val offlineWatchedReads: OfflineWatchedReads = mockk(relaxed = true)
     private val userDataSyncTrigger: PlaybackOutboxDrainer.UserDataSyncTrigger = mockk(relaxed = true)
     private val userDataWrites: UserDataWriteOperations = mockk(relaxed = true)
     private val userDataAnnouncer: UserDataAnnouncer = mockk(relaxed = true)
@@ -54,7 +58,9 @@ class PlaybackOutboxDrainerTest {
         every { offlineModeManager.isOffline } returns false
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns true
         coEvery { outbox.drain() } returns emptyList()
+        coEvery { outboxIntentReads.getUnsyncedIntentItemIds(any(), any()) } returns emptySet()
         coEvery { offlineRepository.getDownloadedItemIds() } returns emptyList()
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns emptySet()
         // Relaxed mocks cannot pick a sealed-interface answer; default to the
         // benign outcome (tests override where the branch matters).
         coEvery { playedStateSync.reconcileOfflineRow(any()) } returns PlayedStateSync.ReconcileOutcome.NoChange
@@ -65,10 +71,12 @@ class PlaybackOutboxDrainerTest {
     private fun drainer(): PlaybackOutboxDrainer =
         PlaybackOutboxDrainerImpl(
             outbox = outbox,
+            outboxIntentReads = outboxIntentReads,
             outboxReplay = outboxReplay,
             offlineModeManager = offlineModeManager,
             playedStateSync = playedStateSync,
             offlineRepository = offlineRepository,
+            offlineWatchedReads = offlineWatchedReads,
             userDataWrites = userDataWrites,
             userDataAnnouncer = userDataAnnouncer,
             cacheInvalidator = cacheInvalidator,
@@ -358,7 +366,9 @@ class PlaybackOutboxDrainerTest {
         )
         // The drop gate reads the outbox (pending + dead-lettered), not just
         // the drain snapshot — model the staged PLAYED row.
-        coEvery { outbox.hasUnsyncedPlayedIntent("item-1") } returns true
+        coEvery {
+            outboxIntentReads.getUnsyncedIntentItemIds(any(), PlaybackOutboxEventType.PLAYED)
+        } returns setOf("item-1")
 
         val result = drain()
 
@@ -378,7 +388,9 @@ class PlaybackOutboxDrainerTest {
         )
         // The PLAYED row exhausted its budget in an earlier drain — it is not
         // in the snapshot, but it still authorizes dropping the telemetry.
-        coEvery { outbox.hasUnsyncedPlayedIntent("item-1") } returns true
+        coEvery {
+            outboxIntentReads.getUnsyncedIntentItemIds(any(), PlaybackOutboxEventType.PLAYED)
+        } returns setOf("item-1")
 
         val result = drain()
 
@@ -393,6 +405,9 @@ class PlaybackOutboxDrainerTest {
             entry("e1", "item-1", PlaybackOutboxEventType.STOP),
             entry("e2", "item-2", PlaybackOutboxEventType.PLAYED),
         )
+        coEvery {
+            outboxIntentReads.getUnsyncedIntentItemIds(any(), PlaybackOutboxEventType.PLAYED)
+        } returns setOf("item-2")
 
         drain()
 
@@ -404,7 +419,7 @@ class PlaybackOutboxDrainerTest {
         coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.STOP))
         // A PLAYED outbox row was lost (process death at the threshold); the
         // local mirror is the only remaining evidence of the watched fact.
-        coEvery { offlineRepository.getOfflineItem("item-1") } returns offlineItem(playedPercentage = 97.0)
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns setOf("item-1")
 
         drain()
 
@@ -414,7 +429,7 @@ class PlaybackOutboxDrainerTest {
     @Test
     fun `mirror row marked played derives a played flip even below the threshold`() = runTest {
         coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PROGRESS))
-        coEvery { offlineRepository.getOfflineItem("item-1") } returns offlineItem(isPlayed = true, playedPercentage = 30.0)
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns setOf("item-1")
 
         drain()
 
@@ -424,7 +439,7 @@ class PlaybackOutboxDrainerTest {
     @Test
     fun `mirror row below the threshold derives nothing`() = runTest {
         coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.STOP))
-        coEvery { offlineRepository.getOfflineItem("item-1") } returns offlineItem(playedPercentage = 50.0)
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns emptySet()
 
         drain()
 
@@ -440,8 +455,10 @@ class PlaybackOutboxDrainerTest {
         // (The STOP telemetry itself replayed fine, so the item is still
         // legitimately named in the post-drain user-data notify.)
         coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.STOP))
-        coEvery { offlineRepository.getOfflineItem("item-1") } returns offlineItem(isPlayed = true)
-        coEvery { outbox.isPlayedStateIntentDelivered("item-1", played = true) } returns false
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns setOf("item-1")
+        coEvery {
+            outboxIntentReads.getUnsyncedIntentItemIds(listOf("item-1"), PlaybackOutboxEventType.PLAYED)
+        } returnsMany listOf(emptySet(), setOf("item-1"))
 
         val result = drain()
 
@@ -482,7 +499,7 @@ class PlaybackOutboxDrainerTest {
     @Test
     fun `items with an explicit intent never get a derived flip`() = runTest {
         coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.UNPLAYED))
-        coEvery { offlineRepository.getOfflineItem("item-1") } returns offlineItem(isPlayed = true, playedPercentage = 97.0)
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns setOf("item-1")
 
         drain()
 

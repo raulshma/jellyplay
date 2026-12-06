@@ -31,6 +31,26 @@ data class PlaylistItem(
     val runTimeTicks: Long? = null,
 )
 
+/**
+ * Rich playlist entry pairing the resolved [MediaItem] (artwork tags,
+ * episode/series context, watch progress, stream badges) with the server's
+ * playlist entry id ([playlistItemId]) used by remove/move mutations.
+ */
+@Immutable
+@Serializable
+data class PlaylistEntry(
+    val item: MediaItem,
+    val playlistItemId: String? = null,
+)
+
+/** Paged slice of [PlaylistEntry] rows plus the server's total item count. */
+@Immutable
+@Serializable
+data class PlaylistEntriesPage(
+    val entries: List<PlaylistEntry>,
+    val totalRecordCount: Int = entries.size,
+)
+
 @Immutable
 @Serializable
 data class MoodPlaylistPreference(

@@ -14,9 +14,13 @@ import com.raulshma.jellyplay.core.network.api.JellyPlaySyncDeviceStat
 import com.raulshma.jellyplay.core.network.api.JellyPlaySyncHistoryEntry
 import com.raulshma.jellyplay.core.network.api.JellyPlaySyncHistoryKey
 import com.raulshma.jellyplay.core.network.api.JellyPlaySyncHistoryKeys
+import com.raulshma.jellyplay.core.network.api.JellyPlaySyncAdminOverview
 import com.raulshma.jellyplay.core.network.api.JellyPlaySyncNamespaceUsage
 import com.raulshma.jellyplay.core.network.api.JellyPlaySyncStatus
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -230,6 +234,7 @@ class JellyPlaySyncViewModel(
      * direct-construction tests.
      */
     private val syncScheduler: SettingsSyncScheduler? = null,
+    private val ioDispatcher: CoroutineDispatcher = settingsIoDispatcher,
 ) : JellyPlayViewModel() {
 
     private val _uiState = MutableStateFlow(JellyPlaySyncUiState())
@@ -270,12 +275,27 @@ class JellyPlaySyncViewModel(
             }
             val thisDeviceId = runCatchingRethrowingCancellation { syncRepository.currentDeviceId() }.getOrNull()
                 ?: _uiState.value.thisDeviceId
-            val statusResult = pluginApiClient.getSyncStatus()
+            // Five independent server reads: fan out on ioDispatcher so
+            // slow plugin endpoints overlap rather than stacking end-to-end.
+            val (statusResult, history, registryDevices, adminResult, snapshotsResult) = coroutineScope {
+                val statusDeferred = async(ioDispatcher) { pluginApiClient.getSyncStatus() }
+                val historyDeferred = async(ioDispatcher) {
+                    pluginApiClient.getSyncHistory(limit = HISTORY_LIMIT).getOrNull()
+                }
+                val devicesDeferred = async(ioDispatcher) {
+                    deviceRegistry.getDevices().getOrNull().orEmpty()
+                }
+                val adminDeferred = async(ioDispatcher) { pluginApiClient.adminSyncOverview() }
+                val snapshotsDeferred = async(ioDispatcher) { pluginApiClient.getSnapshots() }
+                RefreshReads(
+                    statusResult = statusDeferred.await(),
+                    history = historyDeferred.await(),
+                    registryDevices = devicesDeferred.await(),
+                    adminResult = adminDeferred.await(),
+                    snapshotsResult = snapshotsDeferred.await(),
+                )
+            }
             val status = statusResult.getOrNull()
-            val history = pluginApiClient.getSyncHistory(limit = HISTORY_LIMIT).getOrNull()
-            val registryDevices = deviceRegistry.getDevices().getOrNull().orEmpty()
-            val adminResult = pluginApiClient.adminSyncOverview()
-            val snapshotsResult = pluginApiClient.getSnapshots()
             val namespaceEnabled = buildMap {
                 for (ns in activeNamespaces) {
                     put(ns, runCatchingRethrowingCancellation { syncRepository.namespaceEnabled(ns) }.getOrDefault(true))
@@ -497,6 +517,14 @@ class JellyPlaySyncViewModel(
 
     /** The sync surface's gate: [settingsSyncGateOpen] — the meta-keyed, probe-only rule. */
     private fun syncGateOpen(): Boolean = statusStore.settingsSyncGateOpen()
+
+    private data class RefreshReads(
+        val statusResult: Result<JellyPlaySyncStatus?>,
+        val history: com.raulshma.jellyplay.core.network.api.JellyPlaySyncHistory?,
+        val registryDevices: List<com.raulshma.jellyplay.core.network.api.JellyPlayDevice>,
+        val adminResult: Result<JellyPlaySyncAdminOverview?>,
+        val snapshotsResult: Result<List<JellyPlaySnapshot>?>,
+    )
 
     private companion object {
         /** The one namespace the shipped adapter syncs (the data layer's wiring). */

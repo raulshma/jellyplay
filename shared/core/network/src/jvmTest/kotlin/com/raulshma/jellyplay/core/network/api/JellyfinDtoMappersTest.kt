@@ -37,13 +37,14 @@ class JellyfinDtoMappersTest {
         assertEquals(MediaType.AUDIO, BaseItemKind.AUDIO.toMediaType())
         assertEquals(MediaType.ARTIST, BaseItemKind.MUSIC_ARTIST.toMediaType())
         assertEquals(MediaType.COLLECTION, BaseItemKind.BOX_SET.toMediaType())
+        assertEquals(MediaType.PLAYLIST, BaseItemKind.PLAYLIST.toMediaType())
         assertEquals(MediaType.CHANNEL, BaseItemKind.LIVE_TV_CHANNEL.toMediaType())
         assertEquals(MediaType.LIVE_TV, BaseItemKind.LIVE_TV_PROGRAM.toMediaType())
+        assertEquals(BaseItemKind.PLAYLIST, MediaType.PLAYLIST.toBaseItemKind())
     }
 
     @Test
     fun `unknown BaseItemKind maps to UNKNOWN`() {
-        assertEquals(MediaType.UNKNOWN, BaseItemKind.PLAYLIST.toMediaType())
         assertEquals(MediaType.UNKNOWN, BaseItemKind.VIDEO.toMediaType())
     }
 

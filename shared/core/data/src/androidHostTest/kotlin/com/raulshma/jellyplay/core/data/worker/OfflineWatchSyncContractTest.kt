@@ -14,7 +14,9 @@ import com.raulshma.jellyplay.core.data.repository.DownloadRepository
 import com.raulshma.jellyplay.core.data.repository.MediaCacheInvalidator
 import com.raulshma.jellyplay.core.data.repository.UserDataWriteOperations
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
 import com.raulshma.jellyplay.core.data.repository.UserDataAnnouncer
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepositoryImpl
@@ -88,8 +90,10 @@ class OfflineWatchSyncContractTest {
     private val authApi: AuthApiClient = mockk(relaxed = true)
     private val metadataApi: MetadataApiClient = mockk(relaxed = true)
     private val outbox: PlaybackOutboxRepository = mockk(relaxed = true)
+    private val outboxIntentReads: PlaybackOutboxIntentReads = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
     private val offlineRepository: OfflineRepository = mockk(relaxUnitFun = true)
+    private val offlineWatchedReads: OfflineWatchedReads = mockk(relaxed = true)
     private val userDataSyncScheduler: UserDataSyncScheduler = mockk(relaxed = true)
     private val userDataWrites: UserDataWriteOperations = mockk(relaxed = true)
     private val userDataAnnouncer: UserDataAnnouncer = mockk(relaxed = true)
@@ -116,7 +120,9 @@ class OfflineWatchSyncContractTest {
         // event, and these tests never assert download deletion anyway.
         every { downloadsStore.downloads } returns MutableStateFlow(DownloadsSlice())
         coEvery { outbox.drain() } returns emptyList()
+        coEvery { outboxIntentReads.getUnsyncedIntentItemIds(any(), any()) } returns emptySet()
         coEvery { offlineRepository.getDownloadedItemIds() } returns emptyList()
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns emptySet()
                 // Reconcile reads the fresh server view straight off the client now
         // (the announcer seam removed the sync's MediaRepository edge).
         coEvery { libraryApi.getMediaDetail(any()) } returns
@@ -162,10 +168,12 @@ class OfflineWatchSyncContractTest {
                     createDrainer = { notifier ->
                         PlaybackOutboxDrainerImpl(
                             outbox = outbox,
+                            outboxIntentReads = outboxIntentReads,
                             outboxReplay = playbackRepository,
                             offlineModeManager = offlineModeManager,
                             playedStateSync = playedStateSync,
                             offlineRepository = offlineRepository,
+                            offlineWatchedReads = offlineWatchedReads,
                             userDataWrites = userDataWrites,
                             userDataAnnouncer = userDataAnnouncer,
                             cacheInvalidator = cacheInvalidator,
@@ -219,6 +227,9 @@ class OfflineWatchSyncContractTest {
             entry("e3", ITEM_ID, PlaybackOutboxEventType.STOP, positionTicks = 58_000_000L),
             entry("e4", ITEM_ID, PlaybackOutboxEventType.PLAYED),
         )
+        coEvery {
+            outboxIntentReads.getUnsyncedIntentItemIds(any(), PlaybackOutboxEventType.PLAYED)
+        } returns setOf(ITEM_ID)
         coEvery { outbox.hasUnsyncedPlayedIntent(ITEM_ID) } returns true
         coEvery { userDataApi.writeUserData(UserDataWrite.MarkPlayed(ITEM_ID)) } returns Result.success(UserDataWriteOutcome.Done)
 
@@ -304,7 +315,11 @@ class OfflineWatchSyncContractTest {
         // The sticky mirror still reads played (only applyPlayedStateToHierarchy
         // can clear it) — the UNPLAYED intent is the authority regardless.
         coEvery { offlineRepository.getOfflineItem(ITEM_ID) } returns offlineRow(isPlayed = true, playedPercentage = 97.0)
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns setOf(ITEM_ID)
         coEvery { outbox.hasUnsyncedUnplayedIntent(ITEM_ID) } returns true
+        coEvery {
+            outboxIntentReads.getUnsyncedIntentItemIds(any(), PlaybackOutboxEventType.UNPLAYED)
+        } returns setOf(ITEM_ID)
 
         val result = buildWorker().doWork()
 
@@ -326,6 +341,7 @@ class OfflineWatchSyncContractTest {
         // Process death at the threshold: no PLAYED intent was staged, but the
         // mirror row already reads watched (≥ the 95% threshold).
         coEvery { offlineRepository.getOfflineItem(ITEM_ID) } returns offlineRow(isPlayed = false, playedPercentage = 97.0)
+        coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns setOf(ITEM_ID)
         coEvery { outbox.isPlayedStateIntentDelivered(ITEM_ID, played = true) } returns true
 
         val result = buildWorker().doWork()

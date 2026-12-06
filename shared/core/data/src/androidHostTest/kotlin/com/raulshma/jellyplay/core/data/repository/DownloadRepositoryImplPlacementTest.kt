@@ -73,11 +73,7 @@ class DownloadRepositoryImplPlacementTest {
 
     @Test
     fun `moveToFront persists max priority plus one from the DAO snapshot`() = runTest {
-        coEvery { downloadDao.getAllDownloadsSnapshot() } returns listOf(
-            entity("a", priority = 3),
-            entity("b", priority = 7),
-            entity("c", priority = 5),
-        )
+        coEvery { downloadDao.getMaxPriority() } returns 7
 
         // Typed as the seam: the placement verbs are DownloadQueue members.
         val queue: DownloadQueue = repository()
@@ -85,11 +81,14 @@ class DownloadRepositoryImplPlacementTest {
 
         coVerify(exactly = 1) { downloadDao.updatePriority("a", 8) }
         assertTrue(result.isSuccess)
+        // The aggregate is one narrow query — no full-row snapshot is loaded.
+        coVerify(exactly = 0) { downloadDao.getAllDownloadsSnapshot() }
     }
 
     @Test
     fun `moveToFront on an empty queue uses the zero baseline plus one`() = runTest {
-        coEvery { downloadDao.getAllDownloadsSnapshot() } returns emptyList()
+        // COALESCE(MAX(priority), 0) answers 0 for an empty table.
+        coEvery { downloadDao.getMaxPriority() } returns 0
 
         repository().moveToFront("solo")
 
@@ -98,11 +97,7 @@ class DownloadRepositoryImplPlacementTest {
 
     @Test
     fun `moveToBack persists min priority minus one from the DAO snapshot`() = runTest {
-        coEvery { downloadDao.getAllDownloadsSnapshot() } returns listOf(
-            entity("a", priority = 3),
-            entity("b", priority = 7),
-            entity("c", priority = 5),
-        )
+        coEvery { downloadDao.getMinPriority() } returns 3
 
         repository().moveToBack("c")
 
@@ -111,7 +106,7 @@ class DownloadRepositoryImplPlacementTest {
 
     @Test
     fun `moveToBack on an empty queue uses the zero baseline minus one`() = runTest {
-        coEvery { downloadDao.getAllDownloadsSnapshot() } returns emptyList()
+        coEvery { downloadDao.getMinPriority() } returns 0
 
         repository().moveToBack("solo")
 
@@ -120,15 +115,15 @@ class DownloadRepositoryImplPlacementTest {
 
     @Test
     fun `placement recomputes against the queue state at call time`() = runTest {
-        // The read happens per call: a row that joined the queue between two
-        // placements (the stale-snapshot case the ViewModel arithmetic lost
+        // The aggregate is read per call: a row that joined the queue between
+        // two placements (the stale-snapshot case the ViewModel arithmetic lost
         // to) is seen by the second call.
-        val snapshot = mutableListOf(entity("old", priority = 3))
-        coEvery { downloadDao.getAllDownloadsSnapshot() } answers { snapshot.toList() }
+        var currentMax = 3
+        coEvery { downloadDao.getMaxPriority() } answers { currentMax }
 
         val queue: DownloadQueue = repository()
         queue.moveToFront("old")
-        snapshot += entity("newcomer", priority = 9)
+        currentMax = 9
         queue.moveToFront("old")
 
         // The second placement used the post-arrival max (9 + 1), not the

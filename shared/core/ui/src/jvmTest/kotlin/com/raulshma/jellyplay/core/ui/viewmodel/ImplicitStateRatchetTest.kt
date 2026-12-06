@@ -106,8 +106,8 @@ class ImplicitStateRatchetTest {
     /** Spinner/progress flags on state carriers (see class KDoc §1). */
     private val maxSpinnerFlagsOnStateCarriers = 62
 
-    /** Parallel sheet/dialog/menu composition booleans (see class KDoc §2). */
-    private val maxParallelSheetDialogMenuBooleans = 35
+    /** Parallel sheet/dialog/menu composition booleans (see class KDoc §2). Lowered to 34 when PlaylistDetailScreen retired. */
+    private val maxParallelSheetDialogMenuBooleans = 34
 
     /**
      * Parked one-shot message fields in state-carrier files (see class KDoc §3).
@@ -126,11 +126,13 @@ class ImplicitStateRatchetTest {
      * exact-pinned by the rot floor below), and 8 immutable UiState
      * data-class fields (`val grabError: String? = null` constructor params
      * — rendered state, not parked-and-cleared slots) whose counting would
-     * be dishonest; those files sit in [declaredDivergences] instead. The
-     * rot-controls fixture (parkedMessageRegex_positiveAndNegativeControls)
-     * guards the regex's shape coverage itself.
+     * be dishonest; those files sit in [declaredDivergences] instead. Lowered
+     * to 15 (2026-12-04) when retiring `PlaylistDetailViewModel` removed two
+     * parked message fields. The rot-controls fixture
+     * (parkedMessageRegex_positiveAndNegativeControls) guards the regex's
+     * shape coverage itself.
      */
-    private val maxParkedOneShotMessageFields = 17
+    private val maxParkedOneShotMessageFields = 15
 
     // ── Regex-rot floors: if a scan or a regex stops matching the known residue
     // the ceilings above would pass vacuously (SharedModuleCiLaneGuardTest's
@@ -146,8 +148,10 @@ class ImplicitStateRatchetTest {
      * followed the 2026-11-16 migration passed vacuously forever (the R4
      * finding). Equals the ceiling: the residue is exact-pinned, and any
      * slice migration must lower BOTH (the lower-when-migrated convention).
+     * Lowered to 15 (2026-12-04) alongside [maxParkedOneShotMessageFields]
+     * when `PlaylistDetailViewModel` retired.
      */
-    private val parkedMessageRegexRotFloor = 17
+    private val parkedMessageRegexRotFloor = 15
 
     /** The scan itself must not pass vacuously: shared/ holds at least this many kt files. */
     private val minScannedKotlinFiles = 3_500

@@ -116,8 +116,9 @@ class DownloadDelegate(
      * The single per-item download recipe — prepare + execute in one call.
      *
      * **Why this exists.** Single-item intake (`DownloadIntake.start`) and the
-     * per-episode loop inside `DownloadRepositoryImpl.downloadSeries` both need
-     * the same "build a request, run it" sequence. Previously each inlined
+     * batch fan-out (`BatchDownloadCore`, riding every multi-item download —
+     * the series batch's per-episode loop) both need the same "build a
+     * request, run it" sequence. Previously each inlined
      * `prepareDownloadRequest` + `executeDownload`, kept in sync only by
      * comments — a future change to one (a new pre-step, a retry) would silently
      * miss the other. Folding the recipe here means both paths call the same
@@ -125,7 +126,8 @@ class DownloadDelegate(
      *
      * Returns null when [prepareDownloadRequest] yields no request (no media
      * source / blank URL) so callers can decide whether that's an error
-     * (single-item intake reports it) or a skip (series loop filters it out).
+     * (single-item intake reports it) or a skip (the batch fan-out reports
+     * the item as unavailable).
      */
     suspend fun startOne(
         detail: MediaDetail,

@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.model.OfflinePersonInfo
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
@@ -76,6 +77,7 @@ fun OfflinePersonItem(
             url = imageUrl,
             contentDescription = person.name,
             blurHash = person.blurHash,
+            size = rememberDpDecodeSize(64.dp),
             modifier = Modifier
                 .size(64.dp)
                 .clip(CircleShape),

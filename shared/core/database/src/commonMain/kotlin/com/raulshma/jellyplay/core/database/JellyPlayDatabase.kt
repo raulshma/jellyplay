@@ -18,6 +18,7 @@ import com.raulshma.jellyplay.core.database.dao.ItemPlaybackPreferenceDao
 import com.raulshma.jellyplay.core.database.dao.LyricsCacheDao
 import com.raulshma.jellyplay.core.database.dao.MoodPlaylistDao
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
+import com.raulshma.jellyplay.core.database.dao.OfflinePlaylistEntryDao
 import com.raulshma.jellyplay.core.database.dao.PlaybackOutboxDao
 import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.ScanStateDao
@@ -41,6 +42,7 @@ import com.raulshma.jellyplay.core.database.entity.MediaAuditLogEntity
 import com.raulshma.jellyplay.core.database.entity.MoodPlaylistEntity
 import com.raulshma.jellyplay.core.database.entity.MoodPlaylistPreferenceEntity
 import com.raulshma.jellyplay.core.database.entity.OfflineMediaEntity
+import com.raulshma.jellyplay.core.database.entity.OfflinePlaylistEntryEntity
 import com.raulshma.jellyplay.core.database.entity.PlaybackOutboxEntity
 import com.raulshma.jellyplay.core.database.entity.PlaybackStateEntity
 import com.raulshma.jellyplay.core.database.entity.SyncBaselineEntity
@@ -58,7 +60,7 @@ import com.raulshma.jellyplay.core.database.entity.UserEntity
  * the previous version in [com.raulshma.jellyplay.core.database.migration.allMigrations];
  * `allMigrations_coversContiguousRange` enforces that chain.
  */
-const val JELLY_PLAY_DATABASE_VERSION: Int = 64
+const val JELLY_PLAY_DATABASE_VERSION: Int = 65
 
 @Database(
     entities = [
@@ -69,6 +71,7 @@ const val JELLY_PLAY_DATABASE_VERSION: Int = 64
         AutoDownloadSuggestionEntity::class,
         LyricsCacheEntity::class,
         OfflineMediaEntity::class,
+        OfflinePlaylistEntryEntity::class,
         PlaybackStateEntity::class,
         SyncBaselineEntity::class,
         MediaAuditLogEntity::class,
@@ -100,6 +103,7 @@ abstract class JellyPlayDatabase : RoomDatabase() {
     abstract fun downloadPolicyDao(): DownloadPolicyDao
     abstract fun lyricsCacheDao(): LyricsCacheDao
     abstract fun offlineMediaDao(): OfflineMediaDao
+    abstract fun offlinePlaylistEntryDao(): OfflinePlaylistEntryDao
     abstract fun playbackStateDao(): PlaybackStateDao
     abstract fun syncBaselineDao(): SyncBaselineDao
     abstract fun auditLogDao(): AuditLogDao

@@ -35,6 +35,7 @@ import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.isAudioType
 import com.raulshma.jellyplay.core.model.isVideoType
@@ -71,6 +72,9 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_technical_info
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_version
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_watch_party
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_rename
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -172,6 +176,29 @@ internal fun offersSeriesNewEpisodeNotifications(
 ): Boolean = platformSupported && !isOffline && mediaType == MediaType.SERIES
 
 /**
+ * The playlist "Download" entry's gate — a PLAYLIST with at least one loaded
+ * entry, on a remote origin (the batch verb reads every page off the server;
+ * an empty or not-yet-loaded list has nothing to download). Pure — pinned by
+ * the menu tests.
+ */
+internal fun offersPlaylistDownload(
+    mediaType: MediaType?,
+    isOffline: Boolean,
+    entryCount: Int,
+): Boolean = !isOffline && mediaType == MediaType.PLAYLIST && entryCount > 0
+
+/**
+ * The offline playlist copy's "Delete downloads" entry's gate — a PLAYLIST
+ * on a local origin whose saved list holds at least one entry that is on the
+ * device. Pure — pinned by the menu tests.
+ */
+internal fun offersPlaylistDownloadDeletion(
+    mediaType: MediaType?,
+    isOffline: Boolean,
+    downloadedEntryCount: Int,
+): Boolean = isOffline && mediaType == MediaType.PLAYLIST && downloadedEntryCount > 0
+
+/**
  * Builds the single ordered list of options-menu entries for the media
  * detail screen. Both the DropdownMenu (touch) and TvSafeSheet (TV)
  * renderers iterate this list, eliminating the previous duplication where
@@ -252,6 +279,20 @@ internal fun rememberMediaOptions(
     seriesNotificationsEnabled: Boolean = false,
     platformSupportsNotifications: Boolean = false,
     onToggleSeriesNotifications: (enabled: Boolean) -> Unit = {},
+    canRenamePlaylist: Boolean = false,
+    onRenamePlaylist: () -> Unit = {},
+    canDeletePlaylist: Boolean = false,
+    onDeletePlaylist: () -> Unit = {},
+    /**
+     * The current playlist's loaded entries — gates the playlist "Download"
+     * entry (the batch verb) and the offline copy's "Delete downloads" entry.
+     */
+    playlistEntries: List<PlaylistEntry> = emptyList(),
+    /** True while the playlist batch verb is starting — the entry reads "Downloading…". */
+    isDownloadingPlaylist: Boolean = false,
+    onDownloadPlaylist: () -> Unit = {},
+    /** Open the confirm for deleting the offline playlist copy's downloads. */
+    onDeletePlaylistDownloads: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
     // [LocalActiveDownloadFlow] and is collected HERE (this builder is the
@@ -262,6 +303,13 @@ internal fun rememberMediaOptions(
     val activeDownload by remember(activeDownloadFlow) {
         activeDownloadFlow ?: kotlinx.coroutines.flow.emptyFlow<DownloadItem?>()
     }.collectAsStateWithLifecycle(initialValue = null)
+
+    // Downloaded item ids, same leaf-collection placement: the offline
+    // playlist copy's "Delete downloads" gate is the set's only reader here.
+    val downloadedItemIdsFlow = LocalDownloadedItemIds.current
+    val downloadedItemIds by remember(downloadedItemIdsFlow) {
+        downloadedItemIdsFlow ?: MutableStateFlow(emptySet())
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
 
     // Download status / progress, resolved once for both the label and the
     // enabled flag so the two menus stay in lock-step.
@@ -275,8 +323,19 @@ internal fun rememberMediaOptions(
         activeDownloadRow.downloadedBytes.toFloat() / activeDownloadRow.totalSizeBytes
     } else 0f
 
+    val isPlaylist = item?.mediaType == MediaType.PLAYLIST
     val canDownload = item != null && detail != null && detail.mediaSources.isNotEmpty() &&
-        (item.mediaType.isAudioType || (!isAudio && !isSeries))
+        !isPlaylist && (item.mediaType.isAudioType || (!isAudio && !isSeries))
+    val playlistDownloadOffered = offersPlaylistDownload(
+        mediaType = item?.mediaType,
+        isOffline = isOffline,
+        entryCount = playlistEntries.size,
+    )
+    val canDeletePlaylistDownloads = offersPlaylistDownloadDeletion(
+        mediaType = item?.mediaType,
+        isOffline = isOffline,
+        downloadedEntryCount = playlistEntries.count { it.item.id in downloadedItemIds },
+    )
 
     // Resolve localized labels in the @Composable body — the remember {} calculation lambda
     // below is not a composable scope, so stringResource cannot be called inside it.
@@ -312,20 +371,34 @@ internal fun rememberMediaOptions(
     val labelPlayWithPrerolls = stringResource(Res.string.detail_option_play_with_prerolls)
     val labelNotifyNewEpisodes = stringResource(Res.string.detail_option_notify_new_episodes)
     val labelStopNotifyingNewEpisodes = stringResource(Res.string.detail_option_stop_notify_new_episodes)
+    val labelRenamePlaylist = stringResource(Res.string.detail_playlist_rename)
+    val labelDeletePlaylist = stringResource(Res.string.detail_playlist_delete)
 
-    return remember(item, detail, itemId, isAudio, isSeries, seasons, preferences.showShareMediaOption,
+    return remember(item, detail, itemId, isAudio, isSeries, isPlaylist, seasons, preferences.showShareMediaOption,
         preferences.nextUpExcludedSeriesIds, preferences.hiddenCwItemIds, preferences.showDetailUpNext,
         activeDownload, isDownloading, isDownloadingSeries, isDownloadActive, isDownloadCompleted,
         downloadStatus, downloadProgress, canManageSeries, canDeleteDownloadedSeries, canEditMetadata,
         canRefreshMetadata, canIdentify, canAddToPlaylist, canAddToCollection, canInstantMix, canStartRadio, canStartWatchParty, isOffline,
+        playlistDownloadOffered, canDeletePlaylistDownloads, isDownloadingPlaylist,
         canPickVersion, canMergeVersions, canSplitVersions, labelManageSeries,
         labelRefreshMetadata, labelIdentify, labelStartRadio, labelVersion, labelMergeVersions, labelSplitVersions,
         labelAddToPlaylist, labelDeleteDownloads, labelInstantMix, labelAddToCollection,
         labelHideDetailUpNext, labelShowDetailUpNext, labelWatchParty,
         labelPlayNextInQueue, labelPlayLastInQueue, labelPlayWithPrerolls,
         seriesNotificationsEnabled, platformSupportsNotifications,
-        labelNotifyNewEpisodes, labelStopNotifyingNewEpisodes) {
+        labelNotifyNewEpisodes, labelStopNotifyingNewEpisodes,
+        canRenamePlaylist, canDeletePlaylist, labelRenamePlaylist, labelDeletePlaylist) {
         buildList {
+            if (canRenamePlaylist) {
+                add(MediaOption("rename_playlist", labelRenamePlaylist, Tabler.Outline.Pencil) {
+                    onClose(); onRenamePlaylist()
+                })
+            }
+            if (canDeletePlaylist) {
+                add(MediaOption("delete_playlist", labelDeletePlaylist, Tabler.Outline.Trash) {
+                    onClose(); onDeletePlaylist()
+                })
+            }
             // Metadata editor is a remote-only action (feature matrix: local = No);
             // gated on remoteDiscovery so a local origin never offers a server
             // edit it cannot fulfill.
@@ -419,6 +492,21 @@ internal fun rememberMediaOptions(
                         onClose(); onDownloadSeries()
                     }
                 )
+            // Playlist download (the batch verb): every entry at the default
+            // quality behind one storage-policy check — remote-only like the
+            // series entry. Its id is deliberately not "download", so the
+            // landscape rail never lifts it out of the ⋮ menu.
+            } else if (playlistDownloadOffered) {
+                add(
+                    MediaOption(
+                        id = "download_playlist",
+                        label = if (isDownloadingPlaylist) labelDownloading else labelDownload,
+                        icon = Tabler.Outline.Download,
+                        enabled = !isDownloadingPlaylist,
+                    ) {
+                        onClose(); onDownloadPlaylist()
+                    }
+                )
             }
             // Series batch-delete: a local-origin series that actually has
             // downloaded episodes. Opens the multi-select sheet that drives
@@ -426,6 +514,14 @@ internal fun rememberMediaOptions(
             if (canDeleteDownloadedSeries) {
                 add(MediaOption("delete_downloads", labelDeleteDownloads, Tabler.Outline.Trash) {
                     onClose(); onDeleteDownloadedSeries()
+                })
+            }
+            // Playlist batch-delete: the offline playlist copy's ⋮ menu, once
+            // one entry is on the device — deletes every entry's download
+            // behind its own confirm (the copy goes with the last one).
+            if (canDeletePlaylistDownloads) {
+                add(MediaOption("delete_downloads", labelDeleteDownloads, Tabler.Outline.Trash) {
+                    onClose(); onDeletePlaylistDownloads()
                 })
             }
             // Add to Playlist: only for playable video items and series (a
@@ -559,25 +655,29 @@ internal fun rememberMediaOptions(
                     }
                 )
             }
-            val isHiddenFromCw = item?.id in preferences.hiddenCwItemIds
-            add(
-                MediaOption(
-                    id = "continue_watching_visibility",
-                    label = if (isHiddenFromCw) labelShowInContinueWatching else labelHideFromContinueWatching,
-                    icon = if (isHiddenFromCw) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
-                ) {
-                    onClose()
-                    if (isHiddenFromCw) onShowFromContinueWatching() else onHideFromContinueWatching()
-                }
-            )
+            if (!isPlaylist) {
+                val isHiddenFromCw = item?.id in preferences.hiddenCwItemIds
+                add(
+                    MediaOption(
+                        id = "continue_watching_visibility",
+                        label = if (isHiddenFromCw) labelShowInContinueWatching else labelHideFromContinueWatching,
+                        icon = if (isHiddenFromCw) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
+                    ) {
+                        onClose()
+                        if (isHiddenFromCw) onShowFromContinueWatching() else onHideFromContinueWatching()
+                    }
+                )
+            }
             if (canManageSeries) {
                 add(MediaOption("manage_series", labelManageSeries, Tabler.Outline.ListDetails) {
                     onClose(); onManageSeries()
                 })
             }
-            add(MediaOption("technical_info", labelTechnicalInfo, Tabler.Outline.InfoCircle) {
-                onClose(); onTechnicalInfo()
-            })
+            if (!isPlaylist) {
+                add(MediaOption("technical_info", labelTechnicalInfo, Tabler.Outline.InfoCircle) {
+                    onClose(); onTechnicalInfo()
+                })
+            }
         }
     }
 }

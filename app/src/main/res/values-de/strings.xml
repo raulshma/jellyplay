@@ -100,6 +100,7 @@
     <string name="update_ready_body">Das Update wurde heruntergeladen. Tippe auf Installieren, um fortzufahren.</string>
     <string name="update_install">Installieren</string>
     <string name="update_download_again">Erneut herunterladen</string>
+    <string name="update_prerelease_notice">Dies ist ein Beta-Build. Er ist möglicherweise weniger stabil als eine stabile Version.</string>
     <string name="update_failed_title">Update fehlgeschlagen</string>
     <string name="update_close">Schließen</string>
 

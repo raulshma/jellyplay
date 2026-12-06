@@ -33,6 +33,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.model.LibraryFilters
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.filterableMediaTypes
+import com.raulshma.jellyplay.core.model.filterSlot
 import com.raulshma.jellyplay.feature.library.generated.resources.Res
 import com.raulshma.jellyplay.feature.library.generated.resources.library_all_filters
 import com.raulshma.jellyplay.feature.library.generated.resources.library_filter_downloaded
@@ -262,7 +263,9 @@ fun MediaTypeFilterSheet(
     MultiSelectFilterSheet(
         title = stringResource(Res.string.library_media_type),
         options = filterableMediaTypes,
-        selected = current,
+        // By slot: a selection saved under AUDIO's legacy name (MUSIC, back
+        // when the alias was a chip of its own) still highlights "Music".
+        selected = current.map(MediaType::filterSlot),
         label = { it.mediaTypeDisplayNamePlural() },
         onToggle = onToggle,
         onDismiss = onDismiss,

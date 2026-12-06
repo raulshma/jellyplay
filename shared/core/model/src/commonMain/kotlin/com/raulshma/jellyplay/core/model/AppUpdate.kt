@@ -6,8 +6,9 @@ import kotlinx.serialization.Serializable
 /**
  * Result of an app self-update check against the GitHub Releases API.
  *
- * @property latestVersion The latest published version, derived from the
- *   release tag with any leading `v` stripped (e.g. `1.2.3`).
+ * @property latestVersion The newest version on the checked release line,
+ *   derived from the release tag with any leading `v` stripped — `1.2.3`, or
+ *   `1.2.3-beta.2` when the beta channel is on and no newer stable is out.
  * @property htmlUrl Web URL of the release page.
  * @property releaseNotes The release body (GitHub-flavoured markdown) shown
  *   to the user as "what's new".
@@ -51,6 +52,34 @@ enum class UpdateDismissPeriod(
         val DEFAULT = HOURS_24
 
         fun fromName(name: String?): UpdateDismissPeriod =
+            name?.let { candidate -> entries.find { it.name == candidate } } ?: DEFAULT
+    }
+}
+
+/**
+ * Which release line the in-app updater follows.
+ *
+ * [STABLE] is every device's default: the stable line only. GitHub's
+ * `/releases/latest` hides pre-releases, which is what keeps a beta away from
+ * a device that never asked for one. [BETA] is the opt-in tester channel: it
+ * follows the newest Android release overall, stables included, so a tester
+ * rolls forward to the stable the moment it publishes.
+ *
+ * The choice is device-local (never synced, `self_update_channel`): it is a
+ * tester's decision about one device, and a beta cannot install over a stable
+ * that never opted in.
+ */
+@Immutable
+@Serializable
+enum class UpdateChannel {
+    STABLE,
+    BETA,
+    ;
+
+    companion object {
+        val DEFAULT = STABLE
+
+        fun fromName(name: String?): UpdateChannel =
             name?.let { candidate -> entries.find { it.name == candidate } } ?: DEFAULT
     }
 }

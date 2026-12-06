@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.isAudioType
@@ -196,7 +197,7 @@ internal fun DetailContent(
         canAddToCollection = state.core.capabilities.remoteDiscovery,
         canInstantMix = isAudio && state.core.capabilities.remoteDiscovery,
         canStartRadio = isAudio && state.core.capabilities.remoteDiscovery,
-        canStartWatchParty = state.core.capabilities.remoteWorkAllowed,
+        canStartWatchParty = state.core.capabilities.remoteWorkAllowed && item?.mediaType != MediaType.PLAYLIST,
         isOffline = state.core.origin?.isLocal == true,
         onClose = { /* menus close themselves */ },
         onEditClick = callbacks.navigation.onEditClick,
@@ -225,6 +226,16 @@ internal fun DetailContent(
         onStartInstantMix = callbacks.playback.onStartInstantMix,
         onStartRadio = callbacks.playback.onStartRadio,
         onStartWatchParty = callbacks.playback.onStartWatchParty,
+        canRenamePlaylist = item?.mediaType == MediaType.PLAYLIST && state.core.capabilities.remoteDiscovery,
+        onRenamePlaylist = callbacks.playlist.onOpenRenameDialog,
+        canDeletePlaylist = item?.mediaType == MediaType.PLAYLIST &&
+            state.core.capabilities.remoteDiscovery &&
+            state.core.detail?.canDelete != false,
+        onDeletePlaylist = callbacks.playlist.onOpenDeleteDialog,
+        playlistEntries = state.core.playlistState.entries,
+        isDownloadingPlaylist = state.downloads.isDownloadingPlaylist,
+        onDownloadPlaylist = callbacks.download.onDownloadPlaylist,
+        onDeletePlaylistDownloads = callbacks.download.onDeletePlaylistDownloads,
     )
 
     // ── promoted rail resolution ─────────────────────────────────────
@@ -328,10 +339,28 @@ internal fun DetailContent(
                 }
             }
         }
+        // Matches Home's wide-row backdrop URL (`maxWidth = WIDE_CARD_BACKDROP_WIDTH`)
+        // so DetailBackdrop's `placeholderMemoryCacheKey` hits Coil's memory cache
+        // while the full-resolution backdrop decodes (books reuse their poster URL).
+        val getPlaceholderBackdropUrl = remember(item, isBook, callbacks.artwork) {
+            { backdropId: String ->
+                when {
+                    item != null && backdropId == item.id && isBook ->
+                        callbacks.artwork.urls.poster(item)
+                    item != null && backdropId == item.id ->
+                        callbacks.artwork.urls.backdrop(
+                            item,
+                            maxWidth = ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH,
+                        )
+                    else -> callbacks.artwork.getWideCardBackdropUrl(backdropId)
+                }
+            }
+        }
         DetailBackdropHost(
             targetBackdropId = targetBackdropId,
             backdropBlurHash = if (isBook) item?.blurHashes?.primary else item?.blurHashes?.backdrop,
             getBackdropUrl = getBackdropUrl,
+            getPlaceholderBackdropUrl = getPlaceholderBackdropUrl,
             preferences = state.preferences,
             scrollState = scrollState,
             localBackdropPath = if (isBook) state.core.assets.posterPath else state.core.assets.backdropPath,
@@ -605,6 +634,7 @@ private fun DetailBackdropHost(
     targetBackdropId: String,
     backdropBlurHash: String?,
     getBackdropUrl: (String) -> String,
+    getPlaceholderBackdropUrl: (String) -> String,
     preferences: com.raulshma.jellyplay.core.model.DetailPreferences,
     scrollState: DetailScrollState,
     localBackdropPath: String?,
@@ -616,6 +646,7 @@ private fun DetailBackdropHost(
         targetBackdropId = targetBackdropId,
         backdropBlurHash = backdropBlurHash,
         getBackdropUrl = getBackdropUrl,
+        getPlaceholderBackdropUrl = getPlaceholderBackdropUrl,
         trailers = late.trailers,
         preferences = preferences,
         scrollState = scrollState,

@@ -26,17 +26,12 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlis
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_desc_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_name_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_new_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_rename
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_save
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Create-and-add playlist dialog for the detail-screen Add-to-Playlist flow.
- * Mirrors the music feature's `PlaylistNameDialog` (name + optional
- * description) but lives here so it can resolve the detail feature's strings
- * and reuse the TV focus helper.
- *
- * On confirm the VM creates a playlist seeded with the current item and emits
- * an "Added to {name}" snackbar; the dialog is dismissed by the VM toggling
- * `showCreatePlaylistDialog` once the create call resolves.
  */
 @Composable
 internal fun CreatePlaylistDialog(
@@ -44,14 +39,58 @@ internal fun CreatePlaylistDialog(
     onConfirm: (name: String, overview: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var overview by remember { mutableStateOf("") }
+    PlaylistFormDialog(
+        title = stringResource(Res.string.detail_playlist_new_title),
+        confirmLabel = stringResource(Res.string.detail_playlist_create),
+        initialName = "",
+        initialOverview = "",
+        focusTag = "create_playlist_name",
+        isLoading = isLoading,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+/** Rename playlist dialog hosted from `MediaDetailScreen`'s overflow menu. */
+@Composable
+internal fun RenamePlaylistDialog(
+    initialName: String,
+    initialOverview: String,
+    isLoading: Boolean,
+    onConfirm: (name: String, overview: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlaylistFormDialog(
+        title = stringResource(Res.string.detail_playlist_rename),
+        confirmLabel = stringResource(Res.string.detail_playlist_save),
+        initialName = initialName,
+        initialOverview = initialOverview,
+        focusTag = "rename_playlist_name",
+        isLoading = isLoading,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun PlaylistFormDialog(
+    title: String,
+    confirmLabel: String,
+    initialName: String,
+    initialOverview: String,
+    focusTag: String,
+    isLoading: Boolean,
+    onConfirm: (name: String, overview: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var overview by remember(initialOverview) { mutableStateOf(initialOverview) }
     val nameFocusRequester = remember { FocusRequester() }
-    RequestOrRestoreFocus(nameFocusRequester, "create_playlist_name")
+    RequestOrRestoreFocus(nameFocusRequester, focusTag)
 
     ImeAlertDialog(
         onDismissRequest = { if (!isLoading) onDismiss() },
-        title = { Text(stringResource(Res.string.detail_playlist_new_title)) },
+        title = { Text(title) },
         text = {
             Column {
                 OutlinedTextField(
@@ -87,7 +126,7 @@ internal fun CreatePlaylistDialog(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 } else {
-                    Text(stringResource(Res.string.detail_playlist_create))
+                    Text(confirmLabel)
                 }
             }
         },

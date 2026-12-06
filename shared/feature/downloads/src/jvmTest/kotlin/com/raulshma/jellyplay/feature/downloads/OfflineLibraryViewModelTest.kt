@@ -1,11 +1,13 @@
 package com.raulshma.jellyplay.feature.downloads
 
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.OfflineMediaItem
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -285,6 +287,29 @@ class OfflineLibraryViewModelTest {
         advanceUntilIdle()
         coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m1") }
         coVerify(exactly = 1) { offlineRepository.deleteOfflineSeries(any()) }
+    }
+
+    @Test
+    fun delete_removesEveryEntryDownloadForAPlaylistCard() = runTest(mainDispatcherRule.testDispatcher) {
+        val offlinePlaylistEntries = mockk<OfflinePlaylistEntries>()
+        coEvery { offlinePlaylistEntries.entryItemIds("pl1") } returns listOf("m1", "m2")
+        viewModel = OfflineLibraryViewModel(offlineRepository, userDataMutator, offlinePlaylistEntries = offlinePlaylistEntries)
+
+        viewModel.delete(mediaItem("pl1", mediaType = MediaType.PLAYLIST))
+        advanceUntilIdle()
+
+        // The playlist's own row is not a download: only its entries' files go.
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m1") }
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m2") }
+        coVerify(exactly = 0) { offlineRepository.deleteOfflineItem("pl1") }
+    }
+
+    @Test
+    fun delete_keepsTheSingleItemRemovalForAPlaylistCardWithoutASavedList() = runTest(mainDispatcherRule.testDispatcher) {
+        viewModel.delete(mediaItem("pl1", mediaType = MediaType.PLAYLIST))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("pl1") }
     }
 
     private fun offline(

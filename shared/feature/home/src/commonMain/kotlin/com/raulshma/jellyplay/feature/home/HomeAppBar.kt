@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -176,8 +177,8 @@ internal data class HomeDockCallbacks(
 
 @Composable
 internal fun HomeTopDock(
-    appBarIconColor: Color,
-    appBarIconColorFaded: Color,
+    appBarIconColorState: State<Color>,
+    appBarIconColorFadedState: State<Color>,
     searchQuery: String,
     pendingSyncCount: StateFlow<Int>,
     currentServerUsers: StateFlow<List<UserInfo>>,
@@ -266,8 +267,8 @@ internal fun HomeTopDock(
                     ) {
                         SearchExpandedContent(
                             searchQuery = searchQuery,
-                            appBarIconColor = appBarIconColor,
-                            appBarIconColorFaded = appBarIconColorFaded,
+                            appBarIconColor = appBarIconColorState.value,
+                            appBarIconColorFaded = appBarIconColorFadedState.value,
                             // Both forward to the caller's HomeSearchSession
                             // close (collapse + clear + defocus as ONE
                             // ordered sequence).
@@ -304,7 +305,7 @@ internal fun HomeTopDock(
                     currentServerUsers = currentServerUsers,
                     state = state,
                     callbacks = callbacks,
-                    appBarIconColorFaded = appBarIconColorFaded,
+                    appBarIconColorFadedState = appBarIconColorFadedState,
                 )
             }
         }
@@ -434,7 +435,7 @@ private fun OfflineToggleIcon(
 private fun SyncStatusIcon(
     pendingCountFlow: StateFlow<Int>,
     isDraining: Boolean,
-    tint: Color,
+    tintState: State<Color>,
     onClick: () -> Unit,
 ) {
     // The raw count is collected in this leaf, not at the dock scope: badge
@@ -482,7 +483,7 @@ private fun SyncStatusIcon(
                 Icon(
                     imageVector = Tabler.Outline.Refresh,
                     contentDescription = contentDescription,
-                    tint = if (isDraining) MaterialTheme.colorScheme.primary else tint,
+                    tint = if (isDraining) MaterialTheme.colorScheme.primary else tintState.value,
                     modifier = Modifier
                         .size(22.dp)
                         .then(
@@ -504,7 +505,7 @@ private fun SyncStatusIcon(
 @Composable
 private fun HeaderShortcutIcon(
     shortcut: ResolvedShortcut,
-    tint: Color,
+    tintState: State<Color>,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -525,13 +526,56 @@ private fun HeaderShortcutIcon(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        DockTintedIcon(
             imageVector = shortcut.icon,
             contentDescription = contentDescription,
-            tint = tint,
+            tintState = tintState,
             modifier = Modifier.size(22.dp),
         )
     }
+}
+
+@Composable
+private fun DockTintedIcon(
+    imageVector: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String?,
+    tintState: State<Color>,
+    modifier: Modifier = Modifier,
+) {
+    Icon(
+        imageVector = imageVector,
+        contentDescription = contentDescription,
+        tint = tintState.value,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun DockTintedHeaderStatus(
+    status: HeaderStatus,
+    tintState: State<Color>,
+) {
+    HeaderStatusIndicator(
+        status = status,
+        tint = tintState.value,
+    )
+}
+
+@Composable
+private fun DockTintedText(
+    text: String,
+    tintState: State<Color>,
+    style: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    Text(
+        text = text,
+        color = tintState.value,
+        style = style,
+        modifier = modifier,
+        maxLines = maxLines,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -543,7 +587,7 @@ private fun CollapsedDockContent(
     currentServerUsers: StateFlow<List<UserInfo>>,
     state: HomeDockState,
     callbacks: HomeDockCallbacks,
-    appBarIconColorFaded: Color,
+    appBarIconColorFadedState: State<Color>,
 ) {
     // The user list changes rarely (login/logout on this server); the badge
     // count flows straight into [SyncStatusIcon] instead — see below.
@@ -569,15 +613,15 @@ private fun CollapsedDockContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (state.headerStatus !is HeaderStatus.None) {
-                    HeaderStatusIndicator(
+                    DockTintedHeaderStatus(
                         status = state.headerStatus,
-                        tint = appBarIconColorFaded,
+                        tintState = appBarIconColorFadedState,
                     )
                 }
                 if (state.homeGreetingEnabled && state.currentUser != null) {
-                    Text(
+                    DockTintedText(
                         text = homeGreetingText(state.currentUser.name),
-                        color = appBarIconColorFaded,
+                        tintState = appBarIconColorFadedState,
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.SemiBold,
                         ),
@@ -591,24 +635,24 @@ private fun CollapsedDockContent(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.padding(horizontal = 4.dp),
                     ) {
-                        Icon(
+                        DockTintedIcon(
                             imageVector = Tabler.Outline.Clock,
                             contentDescription = null,
-                            tint = appBarIconColorFaded,
+                            tintState = appBarIconColorFadedState,
                             modifier = Modifier.size(18.dp),
                         )
                         Column {
-                            Text(
+                            DockTintedText(
                                 text = rememberWallClockTimeString(),
-                                color = appBarIconColorFaded,
+                                tintState = appBarIconColorFadedState,
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                             )
                             if (state.homeClockShowDate) {
-                                Text(
+                                DockTintedText(
                                     text = rememberWallClockDateString(),
-                                    color = appBarIconColorFaded,
+                                    tintState = appBarIconColorFadedState,
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }
@@ -619,7 +663,7 @@ private fun CollapsedDockContent(
                     SyncStatusIcon(
                         pendingCountFlow = pendingSyncCount,
                         isDraining = state.offlineMode == OfflineMode.ONLINE,
-                        tint = appBarIconColorFaded,
+                        tintState = appBarIconColorFadedState,
                         onClick = callbacks.onShowSyncDetails,
                     )
                 }
@@ -675,11 +719,13 @@ private fun CollapsedDockContent(
                 )
             }
             state.headerShortcuts.forEach { shortcut ->
+                val onShortcutClick = remember(callbacks, shortcut) { { callbacks.onShortcutClick(shortcut) } }
+                val onShortcutLongClick = remember(callbacks, shortcut) { { callbacks.onShortcutLongClick(shortcut) } }
                 HeaderShortcutIcon(
                     shortcut = shortcut,
-                    tint = appBarIconColorFaded,
-                    onClick = { callbacks.onShortcutClick(shortcut) },
-                    onLongClick = { callbacks.onShortcutLongClick(shortcut) },
+                    tintState = appBarIconColorFadedState,
+                    onClick = onShortcutClick,
+                    onLongClick = onShortcutLongClick,
                 )
             }
             val searchFocusState = rememberTvFocusState()
@@ -689,13 +735,13 @@ private fun CollapsedDockContent(
                     .tvFocusIndicator(searchFocusState, CircleShape)
             ) {
                 IconButton(
-                    onClick = { callbacks.onSearchExpanded(true) },
+                    onClick = remember(callbacks) { { callbacks.onSearchExpanded(true) } },
                     modifier = Modifier.size(38.dp),
                 ) {
-                    Icon(
-                        Tabler.Outline.Search,
+                    DockTintedIcon(
+                        imageVector = Tabler.Outline.Search,
                         contentDescription = stringResource(Res.string.home_search),
-                        tint = appBarIconColorFaded,
+                        tintState = appBarIconColorFadedState,
                         modifier = Modifier.size(22.dp),
                     )
                 }

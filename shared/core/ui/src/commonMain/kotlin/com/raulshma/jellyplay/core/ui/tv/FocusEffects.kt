@@ -28,14 +28,11 @@ fun Modifier.enableMarqueeOnFocus(
     focused: Boolean,
     delayMillis: Long = 500L,
 ): Modifier {
+    if (!focused) return this
     var marqueeEnabled by remember { mutableStateOf(false) }
-    LaunchedEffect(focused) {
-        if (focused) {
-            kotlinx.coroutines.delay(delayMillis)
-            marqueeEnabled = true
-        } else {
-            marqueeEnabled = false
-        }
+    LaunchedEffect(delayMillis) {
+        kotlinx.coroutines.delay(delayMillis)
+        marqueeEnabled = true
     }
     return if (marqueeEnabled) {
         this.basicMarquee()

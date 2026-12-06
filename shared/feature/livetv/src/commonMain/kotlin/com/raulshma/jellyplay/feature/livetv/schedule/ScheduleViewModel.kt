@@ -13,6 +13,8 @@ import com.raulshma.jellyplay.feature.livetv.formatLiveTvDateLabel
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_cancel_recording
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_load_schedule
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /** Timers grouped by their start date, matching jellyfin-web `getTimersHtml`. */
 @Immutable
@@ -67,8 +69,11 @@ class ScheduleViewModel(
     fun load() {
         launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            val active = mediaRepository.getRecordings(isInProgress = true)
-            val upcoming = mediaRepository.getTimers(isActive = false, isScheduled = true)
+            val (active, upcoming) = coroutineScope {
+                val activeDeferred = async { mediaRepository.getRecordings(isInProgress = true) }
+                val upcomingDeferred = async { mediaRepository.getTimers(isActive = false, isScheduled = true) }
+                activeDeferred.await() to upcomingDeferred.await()
+            }
             active.onFailure {
                 _uiState.update { s -> s.copy(error = UiMessage.of(it, Res.string.livetv_error_load_schedule)) }
             }

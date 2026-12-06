@@ -7,12 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.model.PlaybackPreferences
 import com.raulshma.jellyplay.core.model.BitmapSubtitleScaleMode
 import com.raulshma.jellyplay.core.model.BufferingVeil
 import com.raulshma.jellyplay.core.model.ControlLayout
 import com.raulshma.jellyplay.core.model.MaxZoom
 import com.raulshma.jellyplay.core.model.PauseFadeStyle
+import com.raulshma.jellyplay.core.model.PlaybackPlayerChromePreferences
 import com.raulshma.jellyplay.core.model.PlayerCenterDoubleTapAction
 import com.raulshma.jellyplay.core.model.PlayerDoubleTapZoneBias
 import com.raulshma.jellyplay.core.model.PlayerHoldSpeedPillStyle
@@ -51,7 +51,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackPlayerChromeGroup(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackPlayerChromePreferences,
     rowFlags: RowAdmissionFlags,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
@@ -527,10 +527,10 @@ fun PlayerChromeSettingsScreen(
     highlightSettingId: String? = null,
     viewModel: PlaybackSettingsViewModel = koinViewModel(),
 ) {
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val preferences by viewModel.playbackPlayerChromePreferences.collectAsStateWithLifecycle()
     val showAdvanced by viewModel.showAdvancedSettings.collectAsStateWithLifecycle()
     val isTv = LocalTvMode.current
-    val rowFlags = playbackRowAdmissionFlags(isTv = isTv, showAdvanced = showAdvanced, preferences = preferences)
+    val rowFlags = RowAdmissionFlags(showAdvanced = showAdvanced, isTv = isTv)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val chromeGroups = listOf(

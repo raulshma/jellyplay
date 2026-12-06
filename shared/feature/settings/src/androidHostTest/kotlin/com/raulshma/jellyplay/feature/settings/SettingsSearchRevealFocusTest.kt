@@ -25,7 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.raulshma.jellyplay.core.model.AudioPreferences
-import com.raulshma.jellyplay.core.model.PlaybackPreferences
+import com.raulshma.jellyplay.core.model.PlaybackSegmentPreferences
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.AlertTriangle
@@ -163,7 +163,7 @@ class SettingsSearchRevealFocusTest {
                             advancedOnly = true,
                             content = { picker ->
                                 PlaybackMediaSegmentsGroup(
-                                    preferences = PlaybackPreferences(),
+                                    preferences = PlaybackSegmentPreferences(),
                                     highlightSettingId = PlaybackRows.SkipPromptDuration.id,
                                     viewModel = vm,
                                     scope = scope,

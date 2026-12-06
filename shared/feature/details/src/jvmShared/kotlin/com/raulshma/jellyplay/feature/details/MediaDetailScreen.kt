@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import com.raulshma.jellyplay.core.data.download.toSeriesPolicyChoice
+import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +37,9 @@ import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.MediaQuickActionScope
 import com.raulshma.jellyplay.core.model.PendingConfirmation
+import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.isAudioType
+import com.raulshma.jellyplay.core.model.isVideoType
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmState
@@ -63,6 +69,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_download_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_episode_message
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_episode_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_downloads_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_anyway
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_unwatched_confirm_message
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_unwatched_confirm_title
@@ -75,6 +82,12 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_se
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_no_episodes_queued
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_watch_party_started
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_confirm
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_downloads_message
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_already
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_queued
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_unavailable
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_split_confirm_message
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_split_confirm_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_episodes_queued
@@ -121,6 +134,7 @@ fun MediaDetailScreen(
     // Declared before the load-item effect below so the trailer-dismiss reset
     // can be merged into it (was previously a separate LaunchedEffect(itemId)).
     var activeTrailerKey by remember { mutableStateOf<String?>(null) }
+    var activePlaylistDialog by remember { mutableStateOf<PlaylistDialogKind?>(null) }
 
     // The POST_NOTIFICATIONS runtime-flow seam (Android actual fires the
     // Android 13+ system dialog when not granted; desktop is a no-op). The
@@ -133,6 +147,7 @@ fun MediaDetailScreen(
         // Dismiss any open trailer dialog when navigating to a different item
         // (previously a separate LaunchedEffect(itemId) block).
         activeTrailerKey = null
+        activePlaylistDialog = null
     }
 
     // The root's BASE projection: the uiState with the late-landing
@@ -268,6 +283,10 @@ fun MediaDetailScreen(
     var pendingDelete by remember { mutableStateOf(PendingConfirmation<PendingDelete>()) }
     /** Pending delete of a downloaded episode from the seasons section. */
     var pendingDeleteEpisode by remember { mutableStateOf(PendingConfirmation<PendingEpisodeDelete>()) }
+    /** Pending delete of one downloaded playlist entry (a row's ⋮ "Delete download"). */
+    var pendingDeletePlaylistEntry by remember { mutableStateOf(PendingConfirmation<PendingPlaylistEntryDelete>()) }
+    /** Pending "Delete downloads" of a downloaded playlist — every entry's download. */
+    var pendingDeletePlaylistDownloads by remember { mutableStateOf(PendingConfirmation<PendingPlaylistDownloadsDelete>()) }
 
     // Series/season mark-played cascades recurse into every episode and clear
     // all resume positions, so they're gated behind a confirm. ONE machine:
@@ -415,6 +434,36 @@ fun MediaDetailScreen(
                     // start; the SyncPlayBridge auto-detects the active session.
                     onPlayClick(message.itemId, null, 0L, null, null)
                 }
+                is DetailMessage.PlaylistItemRemoved -> {
+                    screenScope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = message.text,
+                            actionLabel = message.undoLabel,
+                            duration = SnackbarDuration.Short,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.onEvent(DetailUiEvent.RestorePlaylistEntry(message.itemId))
+                        }
+                    }
+                }
+                is DetailMessage.PlaylistDeleted -> onBack()
+                is DetailMessage.PlaylistDownload -> {
+                    // The playlist batch's one snackbar. Plain strings resolve
+                    // via the suspend compose-resources resolver (the pattern
+                    // above); no plural is involved, so no queue either. The
+                    // counts are up to three segments joined by " · " — a zero
+                    // count is dropped, so a batch that queued nothing reads
+                    // as the already-downloaded count alone.
+                    val queued = getString(Res.string.detail_playlist_download_queued, message.queuedCount)
+                    val summary = message.error ?: listOfNotNull(
+                        queued.takeIf { message.queuedCount > 0 },
+                        getString(Res.string.detail_playlist_download_already, message.alreadyDownloaded)
+                            .takeIf { message.alreadyDownloaded > 0 },
+                        getString(Res.string.detail_playlist_download_unavailable, message.unavailable)
+                            .takeIf { message.unavailable > 0 },
+                    ).joinToString(" · ").ifEmpty { queued }
+                    snackbarHostState.showSnackbar(summary)
+                }
             }
         }
     }
@@ -503,6 +552,7 @@ fun MediaDetailScreen(
                     downloads = DetailContentState.DownloadsExtras(
                         isDownloading = downloads.isDownloading,
                         isDownloadingSeries = downloads.isDownloadingSeries,
+                        isDownloadingPlaylist = downloads.isDownloadingPlaylist,
                         downloadedEpisodeIds = downloads.downloadedEpisodeIds,
                         downloadPicker = downloads.downloadPicker,
                     ),
@@ -542,7 +592,10 @@ fun MediaDetailScreen(
                         // leg of the content tree's backdrop fold (an id with
                         // no MediaItem in scope). The same read the screen's
                         // own backdropUrl fold makes below.
-                        getBackdropUrl = viewModel::getBackdropUrl,
+                        getBackdropUrl = { id -> viewModel.getBackdropUrl(id) },
+                        getWideCardBackdropUrl = { id ->
+                            viewModel.getBackdropUrl(id, maxWidth = ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH)
+                        },
                     )
                 }
 
@@ -687,6 +740,50 @@ fun MediaDetailScreen(
                                 onPlayClick(order.start.id, null, 0L, null, null)
                             }
                         },
+                        onPlayPlaylist = { requestedIndex ->
+                            // The offline copy queues only what is on the device, so
+                            // an undownloaded row never starts playback. The
+                            // requested position is one in the FULL saved list: an
+                            // entry that did not make the queue (undownloaded, or
+                            // of an unplayable type) falls back to the first that did.
+                            val state = viewModel.uiState.value
+                            val allEntries = state.playlistState.entries
+                            val entries = playlistPlaybackEntries(
+                                entries = allEntries,
+                                isLocal = state.origin?.isLocal == true,
+                                downloadedIds = viewModel.quickActionDownloadedIds.value,
+                            )
+                            val startIndex = entries.indexOfFirst { it === allEntries.getOrNull(requestedIndex) }
+                                .coerceAtLeast(0)
+                            if (startIndex <= entries.lastIndex) {
+                                val target = entries[startIndex].item
+                                if (target.mediaType.isAudioType) {
+                                    val audioEntries = entries.filter { it.item.mediaType.isAudioType }
+                                    val audioIndex = entries.take(startIndex).count { it.item.mediaType.isAudioType }
+                                    if (audioEntries.isNotEmpty()) {
+                                        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(audioIndex))
+                                        onAudioClick(target.id)
+                                    }
+                                } else if (target.mediaType.isVideoType) {
+                                    seams.videoQueue.clear()
+                                    entries.drop(startIndex + 1)
+                                        .map { it.item }
+                                        .filter { it.mediaType.isVideoType }
+                                        .forEach { queued ->
+                                            seams.videoQueue.enqueueLast(
+                                                com.raulshma.jellyplay.core.data.playback.VideoQueueItem(
+                                                    itemId = queued.id,
+                                                    title = queued.name,
+                                                    subtitle = queued.seriesName ?: queued.year?.toString(),
+                                                    imageUrl = viewModel.artwork.poster(queued),
+                                                    runTimeTicks = queued.runTimeTicks,
+                                                ),
+                                            )
+                                        }
+                                    onPlayClick(target.id, null, target.playbackPositionTicks ?: 0L, null, null)
+                                }
+                            }
+                        },
                     )
                 }
 
@@ -711,6 +808,16 @@ fun MediaDetailScreen(
                             )
                         },
                         onDeleteDownloadedEpisodes = { dialogSession.openDeleteEpisodesSheet() },
+                        onDownloadPlaylist = { viewModel.downloads.downloadPlaylist() },
+                        onDeletePlaylistDownloads = {
+                            val target = detail?.item
+                            pendingDeletePlaylistDownloads = pendingDeletePlaylistDownloads.hold(
+                                PendingPlaylistDownloadsDelete(
+                                    playlistId = target?.id ?: itemId,
+                                    name = target?.name ?: "",
+                                ),
+                            )
+                        },
                         onDeleteEpisode = { episodeId ->
                             val ep = uiState.episodes.values.flatten().firstOrNull { it.id == episodeId }
                             pendingDeleteEpisode = pendingDeleteEpisode.hold(
@@ -834,6 +941,41 @@ fun MediaDetailScreen(
                     )
                 }
 
+                val playlistCallbacks = remember(viewModel, playbackCallbacks) {
+                    PlaylistCallbacks(
+                        onRetry = { viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries) },
+                        onLoadMore = { viewModel.onEvent(DetailUiEvent.LoadMorePlaylistEntries) },
+                        onPlayEntry = { index -> playbackCallbacks.onPlayPlaylist(index) },
+                        onMoveUp = { entry ->
+                            val idx = viewModel.uiState.value.playlistState.entries
+                                .indexOfFirst { it.playlistItemId == entry.playlistItemId }
+                            if (idx > 0) viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, idx - 1))
+                        },
+                        onMoveDown = { entry ->
+                            val entries = viewModel.uiState.value.playlistState.entries
+                            val idx = entries.indexOfFirst { it.playlistItemId == entry.playlistItemId }
+                            if (idx != -1 && idx < entries.lastIndex) {
+                                viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, idx + 1))
+                            }
+                        },
+                        onRemoveEntry = { entry -> viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(entry)) },
+                        // One entry on its own: a plain item download (never the
+                        // offline copy), and the confirm for one entry's delete.
+                        onDownloadEntry = { entry ->
+                            viewModel.onEvent(
+                                DetailUiEvent.DownloadRowItem(item = entry.item, onOpenDetail = onItemClick),
+                            )
+                        },
+                        onDeleteEntryDownload = { entry ->
+                            pendingDeletePlaylistEntry = pendingDeletePlaylistEntry.hold(
+                                PendingPlaylistEntryDelete(itemId = entry.item.id, name = entry.item.name),
+                            )
+                        },
+                        onOpenRenameDialog = { activePlaylistDialog = PlaylistDialogKind.RENAME },
+                        onOpenDeleteDialog = { activePlaylistDialog = PlaylistDialogKind.DELETE_CONFIRM },
+                    )
+                }
+
                 val callbacks = remember(
                     artworkCallbacks,
                     playbackCallbacks,
@@ -845,6 +987,7 @@ fun MediaDetailScreen(
                     navigationCallbacks,
                     screenCallbacks,
                     metadataCallbacks,
+                    playlistCallbacks,
                 ) {
                     DetailContentCallbacks(
                         artwork = artworkCallbacks,
@@ -857,6 +1000,7 @@ fun MediaDetailScreen(
                         navigation = navigationCallbacks,
                         screen = screenCallbacks,
                         metadata = metadataCallbacks,
+                        playlist = playlistCallbacks,
                     )
                 }
 
@@ -881,6 +1025,11 @@ fun MediaDetailScreen(
                         // the DetailContentState construction above.
                         LocalActiveDownloadFlow provides
                             remember(itemId) { viewModel.downloads.downloadFlow(itemId) },
+                        // The device's downloaded-item ids (the flow, not the
+                        // value — same placement rule as above): the playlist
+                        // rows' marker and verbs, the ⋮ menu's delete entry and
+                        // the action row's offline play gate collect it.
+                        LocalDownloadedItemIds provides viewModel.quickActionDownloadedIds,
                         // The late-landing enrichment sub-flow (see the local's
                         // KDoc): the scroll body collects it for the merged
                         // admission/render view and the backdrop host
@@ -1113,6 +1262,41 @@ fun MediaDetailScreen(
             )
         }
 
+        if (detailItem != null) {
+            when (activePlaylistDialog) {
+                PlaylistDialogKind.RENAME -> {
+                    RenamePlaylistDialog(
+                        initialName = detailItem.name,
+                        initialOverview = detailItem.overview.orEmpty(),
+                        isLoading = uiState.playlistState.isMutating,
+                        onConfirm = { name, overview ->
+                            activePlaylistDialog = null
+                            viewModel.onEvent(DetailUiEvent.RenamePlaylist(name, overview))
+                        },
+                        onDismiss = { activePlaylistDialog = null },
+                    )
+                }
+
+                PlaylistDialogKind.DELETE_CONFIRM -> {
+                    ConfirmDialog(
+                        title = stringResource(Res.string.detail_playlist_delete),
+                        message = stringResource(Res.string.detail_playlist_delete_confirm, detailItem.name),
+                        confirmText = stringResource(Res.string.detail_delete),
+                        dismissText = stringResource(CoreUiRes.string.core_cancel),
+                        tone = ConfirmTone.DESTRUCTIVE,
+                        confirmEnabled = !uiState.playlistState.isMutating,
+                        onConfirm = {
+                            activePlaylistDialog = null
+                            viewModel.onEvent(DetailUiEvent.DeletePlaylist)
+                        },
+                        onDismiss = { activePlaylistDialog = null },
+                    )
+                }
+
+                null -> Unit
+            }
+        }
+
         // ── "Refresh metadata" mode sheet (⋮ menu). The sheet body is shared
         // with the metadata editor (core/ui); the write itself runs through
         // the VM's MetadataAdminActions helper (admin-gated entry above). ──
@@ -1270,6 +1454,52 @@ fun MediaDetailScreen(
                 onDismiss = { pendingDeleteEpisode = pendingDeleteEpisode.dismiss(inFlight = false) },
             )
         }
+        // One playlist entry's download — a row's ⋮ "Delete download", from the
+        // server's playlist or the offline copy alike.
+        pendingDeletePlaylistEntry.item?.let { entry ->
+            ConfirmDialog(
+                title = stringResource(Res.string.detail_delete_download_title),
+                message = stringResource(Res.string.detail_delete_episode_message, entry.name),
+                confirmText = stringResource(Res.string.detail_delete),
+                dismissText = stringResource(Res.string.detail_cancel),
+                icon = Tabler.Outline.Trash,
+                tone = ConfirmTone.DESTRUCTIVE,
+                onConfirm = {
+                    val item = pendingDeletePlaylistEntry.confirm(inFlight = false) ?: return@ConfirmDialog
+                    // Read BEFORE the delete lands: on the offline copy the
+                    // playlist leaves with its last downloaded entry's download
+                    // (the orphan hygiene), so pop back instead of stranding the
+                    // user on a detail that no longer exists.
+                    val wasLastDownloadedEntry = uiState.origin?.isLocal == true &&
+                        uiState.playlistState.entries.count { it.item.id in viewModel.quickActionDownloadedIds.value } == 1
+                    viewModel.offline.deleteOfflineItem(item.itemId)
+                    pendingDeletePlaylistEntry = pendingDeletePlaylistEntry.clear()
+                    if (wasLastDownloadedEntry) onBack()
+                },
+                onDismiss = { pendingDeletePlaylistEntry = pendingDeletePlaylistEntry.dismiss(inFlight = false) },
+            )
+        }
+        // Every entry's download of a downloaded playlist (its ⋮ "Delete
+        // downloads") — the copy goes with the last one.
+        pendingDeletePlaylistDownloads.item?.let { playlist ->
+            ConfirmDialog(
+                title = stringResource(Res.string.detail_delete_downloads_title),
+                message = stringResource(Res.string.detail_playlist_delete_downloads_message, playlist.name),
+                confirmText = stringResource(Res.string.detail_delete),
+                dismissText = stringResource(Res.string.detail_cancel),
+                icon = Tabler.Outline.Trash,
+                tone = ConfirmTone.DESTRUCTIVE,
+                onConfirm = {
+                    val item = pendingDeletePlaylistDownloads.confirm(inFlight = false) ?: return@ConfirmDialog
+                    viewModel.offline.deleteOfflinePlaylist(item.playlistId)
+                    pendingDeletePlaylistDownloads = pendingDeletePlaylistDownloads.clear()
+                    // Same reason as above: an offline copy has nothing left
+                    // once its entries' downloads are gone.
+                    if (uiState.origin?.isLocal == true) onBack()
+                },
+                onDismiss = { pendingDeletePlaylistDownloads = pendingDeletePlaylistDownloads.dismiss(inFlight = false) },
+            )
+        }
 
         // ── Resync bottom sheet. Lists what changed and offers a
         // resync / re-download action with live status. ──
@@ -1337,6 +1567,20 @@ private data class PendingDelete(
 @androidx.compose.runtime.Immutable
 private data class PendingEpisodeDelete(
     val episodeId: String,
+    val name: String,
+)
+
+/** Pending delete of one playlist entry's download. */
+@androidx.compose.runtime.Immutable
+private data class PendingPlaylistEntryDelete(
+    val itemId: String,
+    val name: String,
+)
+
+/** Pending delete of every entry's download of a downloaded playlist. */
+@androidx.compose.runtime.Immutable
+private data class PendingPlaylistDownloadsDelete(
+    val playlistId: String,
     val name: String,
 )
 
@@ -1418,3 +1662,8 @@ fun rememberMediaDetailPlaybackSeams(): MediaDetailPlaybackSeams = MediaDetailPl
     syncPlayManager = org.koin.compose.koinInject(),
     videoPlayerStore = org.koin.compose.koinInject(),
 )
+
+private enum class PlaylistDialogKind {
+    RENAME,
+    DELETE_CONFIRM,
+}

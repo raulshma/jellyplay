@@ -4,6 +4,7 @@ package com.raulshma.jellyplay.feature.home
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,19 +37,26 @@ class HomeScrollState internal constructor(
     val listState: LazyListState,
     private val savePosition: (Int, Int) -> Unit,
 ) {
+    /**
+     * 0..1 fraction of the hero parallax/transition range consumed by scrolling,
+     * exposed as a [State] so callers can defer snapshot reads into leaf/draw
+     * scopes instead of recomposing their root on every scroll pixel.
+     */
+    @Composable
+    fun rememberScrollFractionState(): State<Float> {
+        val density = LocalDensity.current
+        val transitionRangePx = remember(density) { with(density) { 140.dp.toPx() } }
+        return remember(listState, transitionRangePx) {
+            derivedStateOf {
+                if (listState.firstVisibleItemIndex > 0) 1f
+                else (listState.firstVisibleItemScrollOffset.toFloat() / transitionRangePx).coerceIn(0f, 1f)
+            }
+        }
+    }
+
     /** 0..1 fraction of the hero parallax/transition range consumed by scrolling. */
     val scrollFraction: Float
-        @Composable get() {
-            val density = LocalDensity.current
-            val transitionRangePx = remember(density) { with(density) { 140.dp.toPx() } }
-            val fraction by remember {
-                derivedStateOf {
-                    if (listState.firstVisibleItemIndex > 0) 1f
-                    else (listState.firstVisibleItemScrollOffset.toFloat() / transitionRangePx).coerceIn(0f, 1f)
-                }
-            }
-            return fraction
-        }
+        @Composable get() = rememberScrollFractionState().value
 }
 
 /**

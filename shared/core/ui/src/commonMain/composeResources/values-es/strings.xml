@@ -51,6 +51,7 @@
     <string name="core_media_book">Libro</string>
 
     <string name="core_media_collection">Colección</string>
+    <string name="core_media_playlist">Lista de reproducción</string>
     <string name="core_media_photo">Foto</string>
     <string name="core_media_photo_album">Álbum de fotos</string>
     <string name="core_media_live_tv">TV en directo</string>
@@ -69,6 +70,7 @@
     <string name="core_media_book_plural">Libros</string>
 
     <string name="core_media_collection_plural">Colecciones</string>
+    <string name="core_media_playlist_plural">Listas de reproducción</string>
     <string name="core_media_photo_plural">Fotos</string>
     <string name="core_media_photo_album_plural">Álbumes de fotos</string>
     <string name="core_media_live_tv_plural">TV en directo</string>
@@ -417,4 +419,7 @@
     <string name="download_sheet_policy_instant">Inmediato</string>
     <string name="download_sheet_policy_ask">Preguntar</string>
     <string name="download_sheet_policy_never">Nunca</string>
+
+    <string name="core_version_grouping_badge">Agrupación</string>
+    <string name="core_version_placeholder_badge">Marcador</string>
 </resources>

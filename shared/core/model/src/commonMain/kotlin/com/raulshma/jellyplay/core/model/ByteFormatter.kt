@@ -40,6 +40,16 @@ fun Long.formatBytes(): String = toStorageBytesValue().render()
 
 fun Long.formatSpeed(): String = if (this <= 0) "" else toStorageBytesValue().render("/s")
 
+/**
+ * Formats a bitrate in bits/sec into Mbps / Kbps / bps using HALF_UP tenths
+ * rounding (invariant '.' decimal separator via [formatFixed]).
+ */
+fun Long.formatBitrate(): String = when {
+    this >= 1_000_000 -> "${formatFixed(this / 1_000_000.0, 1)} Mbps"
+    this >= 1_000 -> "${((this / 1_000.0) + 0.5).toLong()} Kbps"
+    else -> "$this bps"
+}
+
 fun formatEta(downloadedBytes: Long, totalBytes: Long, speedBytesPerSec: Long): String {
     if (totalBytes <= 0 || speedBytesPerSec <= 0) return ""
     val remainingBytes = totalBytes - downloadedBytes

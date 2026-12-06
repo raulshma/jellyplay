@@ -10,9 +10,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -21,8 +19,6 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import com.raulshma.jellyplay.core.model.BackdropDimLevel
 import com.raulshma.jellyplay.core.model.ListDensity
@@ -54,13 +50,15 @@ val LocalImagesDataSaver: ProvidableCompositionLocal<Boolean> =
     compositionLocalOf { false }
 
 /**
- * Whether the ACTIVE connection is metered, as a state flow. Shell-provided
- * (the platform network monitor lives in core:data, above this module);
- * defaults to a constant false so desktop — and any shell that doesn't wire
- * the monitor — never throttles.
+ * Whether the ACTIVE connection is metered. Collected once at the shell root
+ * (the platform network monitor lives in core:data, above this module) and
+ * provided as a plain [Boolean] so individual [com.raulshma.jellyplay.core.ui.image.MediaImage]
+ * leaves read a value without each attaching their own flow collector; defaults
+ * to false so desktop — and any shell that doesn't wire the monitor — never
+ * throttles.
  */
-val LocalNetworkMetered: ProvidableCompositionLocal<StateFlow<Boolean>> =
-    compositionLocalOf { MutableStateFlow(false) }
+val LocalNetworkMetered: ProvidableCompositionLocal<Boolean> =
+    compositionLocalOf { false }
 
 /** The settings/list row density scale. */
 val LocalListDensity: ProvidableCompositionLocal<ListDensity> =
@@ -82,11 +80,8 @@ val LocalPressEffectStyle: ProvidableCompositionLocal<PressEffectStyle> =
  * call site read this instead of assembling the pair themselves.
  */
 @Composable
-fun rememberImagesDataSaverActive(): Boolean {
-    val saver = LocalImagesDataSaver.current
-    val metered by LocalNetworkMetered.current.collectAsState()
-    return remember(saver, metered) { saver && metered }
-}
+fun rememberImagesDataSaverActive(): Boolean =
+    LocalImagesDataSaver.current && LocalNetworkMetered.current
 
 /**
  * The [Indication] for the press-effect setting: DEFAULT returns null (keep

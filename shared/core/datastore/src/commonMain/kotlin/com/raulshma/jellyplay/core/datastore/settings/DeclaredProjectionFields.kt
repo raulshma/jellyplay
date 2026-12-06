@@ -9,9 +9,13 @@ import com.raulshma.jellyplay.core.datastore.home.HomeDiscoverySlice
 import com.raulshma.jellyplay.core.datastore.library.LibrarySlice
 import com.raulshma.jellyplay.core.datastore.navigation.NavigationSlice
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineSlice
+import com.raulshma.jellyplay.core.datastore.engine.PlayerEngineSlice
 import com.raulshma.jellyplay.core.datastore.notification.NotificationSlice
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackSlice
 import com.raulshma.jellyplay.core.datastore.security.SecuritySlice
+import com.raulshma.jellyplay.core.datastore.syncplaycast.SyncPlayCastSlice
+import com.raulshma.jellyplay.core.datastore.videoplayer.VideoPlayerSlice
+import com.raulshma.jellyplay.core.datastore.volume.VolumeProfileSlice
 import com.raulshma.jellyplay.core.model.AppearancePreferences
 import com.raulshma.jellyplay.core.model.AppearanceScreenPreferences
 import com.raulshma.jellyplay.core.model.AppearanceTheme
@@ -26,6 +30,14 @@ import com.raulshma.jellyplay.core.model.EqualizerPreset
 import com.raulshma.jellyplay.core.model.EqualizerSettings
 import com.raulshma.jellyplay.core.model.LibraryViewMode
 import com.raulshma.jellyplay.core.model.MainPreferences
+import com.raulshma.jellyplay.core.model.PlaybackBasicsPreferences
+import com.raulshma.jellyplay.core.model.PlaybackControlsPreferences
+import com.raulshma.jellyplay.core.model.PlaybackEnginePreferences
+import com.raulshma.jellyplay.core.model.PlaybackLiveTvDvrPreferences
+import com.raulshma.jellyplay.core.model.PlaybackPlayerChromePreferences
+import com.raulshma.jellyplay.core.model.PlaybackSegmentPreferences
+import com.raulshma.jellyplay.core.model.PlaybackSyncPlayCastingPreferences
+import com.raulshma.jellyplay.core.model.PlaybackVideoQualityPreferences
 import com.raulshma.jellyplay.core.model.PreloadBufferSize
 import com.raulshma.jellyplay.core.model.ReverbPreset
 import com.raulshma.jellyplay.core.model.ThemeMode
@@ -542,4 +554,196 @@ internal fun mainScreenPreferences(
         preferredExternalPlayer = playback.preferredExternalPlayer,
         enabledExperimentalFeatures = experimental.enabledExperimentalFeatures,
         appLanguage = experimental.appLanguage,
+    )
+
+// -------------------------------------------------------------------------
+// Playback leaf families (ADR-0020). Each builder slices ONE leaf's fields
+// off the stores that own them: that leaf's lane makes exactly this call,
+// and the aggregate (`PlaybackCoreBundle.toPlaybackPreferences`) spreads the
+// same families, so every slice→field mapping is written once. The families
+// do not nest — the one field two leaves display (`preferredPlayer`, on
+// Basics and Player engines) is mapped by both.
+// -------------------------------------------------------------------------
+
+/** The `PlaybackBasicsScreen` family: its lane's one call, spread into the aggregate. */
+internal fun toPlaybackBasicsPreferences(
+    playback: PlaybackSlice,
+    video: VideoPlayerSlice,
+    volume: VolumeProfileSlice,
+): PlaybackBasicsPreferences =
+    PlaybackBasicsPreferences(
+        preferredPlayer = playback.preferredPlayer,
+        videoSeekDurationMs = video.videoSeekDurationMs,
+        videoControlsTimeoutMs = video.videoControlsTimeoutMs,
+        videoHideOsdOnPause = video.videoHideOsdOnPause,
+        videoDefaultSpeed = video.videoDefaultSpeed,
+        videoDefaultAspectRatio = video.videoDefaultAspectRatio,
+        videoAutoplayNext = video.videoAutoplayNext,
+        autoplayEpisodeLimit = video.autoplayEpisodeLimit,
+        showNextEpisodeDetailsAfterFinish = video.showNextEpisodeDetailsAfterFinish,
+        trailerAutoplay = video.trailerAutoplay,
+        cinemaModeEnabled = video.cinemaModeEnabled,
+        playTrailerBeforeMovie = video.playTrailerBeforeMovie,
+        stillWatchingMode = video.stillWatchingMode,
+        stillWatchingEpisodeThreshold = video.stillWatchingEpisodeThreshold,
+        videoRememberBrightness = video.videoRememberBrightness,
+        videoBrightnessLevel = video.videoBrightnessLevel,
+        videoSkipBackOnResumeMs = video.videoSkipBackOnResumeMs,
+        videoPassOutProtectionHours = video.videoPassOutProtectionHours,
+        trickplayEnabled = video.trickplayEnabled,
+        trickplayMode = video.trickplayMode,
+        videoAutoplayWifiOnly = video.videoAutoplayWifiOnly,
+        videoConfirmExit = video.videoConfirmExit,
+        videoEpisodeBrowserEnabled = video.videoEpisodeBrowserEnabled,
+        videoShowPlaybackMetadata = video.videoShowPlaybackMetadata,
+        videoPreloadBufferSize = video.videoPreloadBufferSize,
+        videoCacheSizeMb = video.videoCacheSizeMb,
+        keepScreenOnDuringVideo = playback.keepScreenOnDuringVideo,
+        showTimeRemaining = video.showTimeRemaining,
+        pauseOnAudioFocusLoss = playback.pauseOnAudioFocusLoss,
+        duckOnTransientFocusLoss = playback.duckOnTransientFocusLoss,
+        videoResumeOnHeadsetPlug = video.videoResumeOnHeadsetPlug,
+        backgroundVideoAudioEnabled = playback.backgroundVideoAudioEnabled,
+        autoEnterPip = playback.autoEnterPip,
+        autoPlayCountdownSec = playback.autoPlayCountdownSec,
+        sessionRestoreMode = playback.sessionRestoreMode,
+        offerDeleteAfterPlaybackMovies = playback.offerDeleteAfterPlaybackMovies,
+        offerDeleteAfterPlaybackEpisodes = playback.offerDeleteAfterPlaybackEpisodes,
+        incognitoModeEnabled = video.incognitoModeEnabled,
+        showClockInPlayer = video.showClockInPlayer,
+        ambientBlurEnabled = video.ambientBlurEnabled,
+        pauseScreensaverMode = video.pauseScreensaverMode,
+        pauseScreensaverAfterMinutes = video.pauseScreensaverAfterMinutes,
+        pauseDetailsEnabled = video.pauseDetailsEnabled,
+        androidTvWatchNextEnabled = playback.androidTvWatchNextEnabled,
+        rememberVolumePerContentType = volume.rememberVolumePerContentType,
+    )
+
+/** The `PlaybackControlsScreen` family: its lane's one call, spread into the aggregate. */
+internal fun toPlaybackControlsPreferences(video: VideoPlayerSlice): PlaybackControlsPreferences =
+    PlaybackControlsPreferences(
+        videoDefaultOrientation = video.videoDefaultOrientation,
+        videoGestureMode = video.videoGestureMode,
+        videoDoubleTapHoldSeekEnabled = video.videoDoubleTapHoldSeekEnabled,
+        videoHoldSpeedEnabled = video.videoHoldSpeedEnabled,
+        videoHoldSpeedMultiplier = video.videoHoldSpeedMultiplier,
+        videoSwipeSeekMaxMs = video.videoSwipeSeekMaxMs,
+        videoGestureIndicatorSide = video.videoGestureIndicatorSide,
+        trickplayOnSeekGesture = video.trickplayOnSeekGesture,
+        videoKeyboardSeekPreset = video.videoKeyboardSeekPreset,
+        videoHoldSeekCadence = video.videoHoldSeekCadence,
+    )
+
+/** The `PlayerChromeSettingsScreen` family: its lane's one call, spread into the aggregate. */
+internal fun toPlaybackPlayerChromePreferences(video: VideoPlayerSlice): PlaybackPlayerChromePreferences =
+    PlaybackPlayerChromePreferences(
+        videoOverlayAnimations = video.videoOverlayAnimations,
+        videoResumeChipMs = video.videoResumeChipMs,
+        videoShowPrevNextButtons = video.videoShowPrevNextButtons,
+        videoPlaybackDiagnostics = video.videoPlaybackDiagnostics,
+        videoSwipeSensitivity = video.videoSwipeSensitivity,
+        videoGestureOverlayLingerMs = video.videoGestureOverlayLingerMs,
+        videoCenterDoubleTapAction = video.videoCenterDoubleTapAction,
+        videoDoubleTapZoneBias = video.videoDoubleTapZoneBias,
+        videoHoldSpeedPillStyle = video.videoHoldSpeedPillStyle,
+        videoSeekBarStyle = video.videoSeekBarStyle,
+        videoShowBufferedRange = video.videoShowBufferedRange,
+        videoShowChapterMarkers = video.videoShowChapterMarkers,
+        videoHideSeekTimestamps = video.videoHideSeekTimestamps,
+        videoShowBufferPercent = video.videoShowBufferPercent,
+        videoSeekPreviewTime = video.videoSeekPreviewTime,
+        videoShowEngineBadge = video.videoShowEngineBadge,
+        videoEpisodeBrowserHideWatched = video.videoEpisodeBrowserHideWatched,
+        videoTvTimeoutScale = video.videoTvTimeoutScale,
+        videoSpeedPillClearance = video.videoSpeedPillClearance,
+        videoPauseFadeStyle = video.videoPauseFadeStyle,
+        videoControlLayout = video.videoControlLayout,
+        videoMaxZoom = video.videoMaxZoom,
+        videoPollCadence = video.videoPollCadence,
+        videoSleepConfirmMinutes = video.videoSleepConfirmMinutes,
+        videoAmbientUnderFill = video.videoAmbientUnderFill,
+        videoBufferingVeil = video.videoBufferingVeil,
+        videoSpeedPresetSet = video.videoSpeedPresetSet,
+        tvZoomModePercent = video.tvZoomModePercent,
+        bitmapSubtitleScaleMode = video.bitmapSubtitleScaleMode,
+    )
+
+/** The `PlaybackVideoQualityScreen` family: its lane's one call, spread into the aggregate. */
+internal fun toPlaybackVideoQualityPreferences(
+    playback: PlaybackSlice,
+    effects: AudioEffectsSlice,
+    audio: AudioSlice,
+    network: NetworkOfflineSlice,
+): PlaybackVideoQualityPreferences =
+    PlaybackVideoQualityPreferences(
+        decoderMode = playback.decoderMode,
+        audioPassthrough = playback.audioPassthrough,
+        audioPassthroughCodecs = playback.audioPassthroughCodecs,
+        maxAudioChannels = playback.maxAudioChannels,
+        downmixBoostDb = playback.downmixBoostDb,
+        spatialAudioEnabled = playback.spatialAudioEnabled,
+        spatialAudioOnlyHeadphones = playback.spatialAudioOnlyHeadphones,
+        refreshRateMode = playback.refreshRateMode,
+        dialogueBoostEnabled = effects.dialogueBoostEnabled,
+        dialogueBoostStrength = effects.dialogueBoostStrength,
+        audioDelayMs = audio.audioDelayMs,
+        customDeviceProfileJson = playback.customDeviceProfileJson,
+        streamingQuality = playback.streamingQuality,
+        videoPerformanceProfile = playback.videoPerformanceProfile,
+        playbackMode = playback.playbackMode,
+        hdrFormatPreference = playback.hdrFormatPreference,
+        forceTranscodeAboveHeight = playback.forceTranscodeAboveHeight,
+        preferredTranscodeVideoCodec = playback.preferredTranscodeVideoCodec,
+        preferredTranscodeAudioCodec = playback.preferredTranscodeAudioCodec,
+        homeStreamingQuality = network.homeStreamingQuality,
+        liveStreamOption = playback.liveStreamOption,
+        offlinePlaybackPreference = playback.offlinePlaybackPreference,
+    )
+
+/** The `PlayerEngineSettingsScreen` family: its lane's one call, spread into the aggregate. */
+internal fun toPlaybackEnginePreferences(
+    playback: PlaybackSlice,
+    video: VideoPlayerSlice,
+    engine: PlayerEngineSlice,
+): PlaybackEnginePreferences =
+    PlaybackEnginePreferences(
+        preferredPlayer = playback.preferredPlayer,
+        preferredExternalPlayer = playback.preferredExternalPlayer,
+        mpvToneMappingCurve = video.mpvToneMappingCurve,
+        mpvDebandMode = video.mpvDebandMode,
+        mpvMotionInterpolation = video.mpvMotionInterpolation,
+        mpvInputConf = video.mpvInputConf,
+        mpvCustomButtons = video.mpvCustomButtons,
+        mpvConfig = engine.mpvConfig,
+        libVlcConfig = engine.libVlcConfig,
+        exoPlayerConfig = engine.exoPlayerConfig,
+    )
+
+/** The `MediaSegmentSettingsScreen` family: its lane's one call, spread into the aggregate. */
+internal fun toPlaybackSegmentPreferences(video: VideoPlayerSlice): PlaybackSegmentPreferences =
+    PlaybackSegmentPreferences(
+        segmentBehaviors = video.segmentBehaviors,
+        segmentSkipDelaysMs = video.segmentSkipDelaysMs,
+        skipSegmentsOnSeek = video.skipSegmentsOnSeek,
+        nextUpButtonPrerollSec = video.nextUpButtonPrerollSec,
+        skipPromptDurationMs = video.skipPromptDurationMs,
+    )
+
+/** The `SyncPlayCastingSettingsScreen` family: its lane's one call, spread into the aggregate. */
+internal fun toPlaybackSyncPlayCastingPreferences(sp: SyncPlayCastSlice): PlaybackSyncPlayCastingPreferences =
+    PlaybackSyncPlayCastingPreferences(
+        syncPlayJoinBehavior = sp.syncPlayJoinBehavior,
+        syncPlayToleranceMs = sp.syncPlayToleranceMs,
+        syncPlayAutoAcceptInvites = sp.syncPlayAutoAcceptInvites,
+        defaultCastingStrategy = sp.defaultCastingStrategy,
+        backgroundCastingEnabled = sp.backgroundCastingEnabled,
+        preferredRenderer = sp.preferredRenderer,
+    )
+
+/** The `LiveTvDvrSettingsScreen` family: its lane's one call, spread into the aggregate. */
+internal fun toPlaybackLiveTvDvrPreferences(sp: SyncPlayCastSlice): PlaybackLiveTvDvrPreferences =
+    PlaybackLiveTvDvrPreferences(
+        dvrPrePaddingMinutes = sp.dvrPrePaddingMinutes,
+        dvrPostPaddingMinutes = sp.dvrPostPaddingMinutes,
+        dvrRecordingQuality = sp.dvrRecordingQuality,
     )

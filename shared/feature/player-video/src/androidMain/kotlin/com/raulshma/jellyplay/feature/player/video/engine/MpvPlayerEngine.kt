@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +53,7 @@ import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvIntakeHost
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvIntakeValue
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvLoadOptionsPlan
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvProperties
+import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStaticStatsCache
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStatsProjection
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStatsReads
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvStallRecoveryAction
@@ -88,9 +91,6 @@ class MpvPlayerEngine(
         // past this, a deferred or dropped loadfile needs the direct bridge.
         private const val LOAD_CONFIRM_MS = 3_000L
         private const val LOAD_RETRIES_MAX = 2
-        // Upper bound on how long the cheap-scalar guard in
-        // updateVideoStatsOnly may skip the full property re-read.
-        private const val FULL_STATS_REREAD_MS = 2_000L
         // Prefix/text filter for which verbose (below WARN) mpv messages are
         // surfaced in debug builds. Covers the subtitle/font/render pipeline
         // (sub/ass/libass/vtt/srt) plus the demux/vo/decode paths that feed it,
@@ -239,6 +239,7 @@ class MpvPlayerEngine(
         }
 
         override fun onTracksPublished(tracks: List<MediaTrack>, reason: String) {
+            invalidateStaticStatsCache()
             // The landing is the core's (change-guarded against the same flow
             // value the former guard compared); this log is the shipped extra.
             if (debugBuild) {
@@ -415,9 +416,10 @@ class MpvPlayerEngine(
             scopeProvider = { engineScope },
             hosts = coreHosts,
             // The Android seek path has always waited for the `time-pos`
-            // observer (no write-through); its speed getter live-reads.
+            // observer (no write-through); speed is observed and write-through
+            // cached so playbackSpeed never pays a synchronous JNI read.
             eagerSeekPositionCache = false,
-            cacheSpeedPropertyWrites = false,
+            cacheSpeedPropertyWrites = true,
             // The START_FILE flush covers the load-time batch; runtime adds
             // plan immediately (the shipped shape).
             queueSubtitlesBeforeFileLoaded = false,
@@ -662,6 +664,7 @@ class MpvPlayerEngine(
                     // A track change is one of the dedupe-resetting state
                     // changes — the next time-pos must land unthrottled.
                     timePosDedupe.reset()
+                    invalidateStaticStatsCache()
                 }
                 core.onPropertyChange(property, MpvIntakeValue.Text(value))
             }
@@ -703,6 +706,7 @@ class MpvPlayerEngine(
                     }
                     MPV.mpvEvent.MPV_EVENT_FILE_LOADED -> {
                         Log.d(TAG, "MPV file loaded")
+                        invalidateStaticStatsCache()
                         core.onFileLoaded()
                     }
                     MPV.mpvEvent.MPV_EVENT_END_FILE -> {
@@ -1062,7 +1066,12 @@ class MpvPlayerEngine(
      * v0.11.8 black-screen repro in exactly that state), so the engine
      * verifies its own play commands instead of trusting the return code.
      */
-    private var loadVerify: Pair<PlaybackRequest, Long>? = null
+    private val loadVerifyFlow = MutableStateFlow<Pair<PlaybackRequest, Long>?>(null)
+    private var loadVerify: Pair<PlaybackRequest, Long>?
+        get() = loadVerifyFlow.value
+        set(value) {
+            loadVerifyFlow.value = value
+        }
     private var loadRetryCount = 0
 
     /**
@@ -1215,13 +1224,11 @@ class MpvPlayerEngine(
         // The scope stays cancelled here; a re-used engine gets a fresh live
         // generation from BasePlayerEngine's self-healing engineScope on its
         // next read, so the former post-release revive is not needed.
-        // Stop the dedicated release thread once the engine is fully
-        // torn down. The last scheduled runnable has already captured `view`
-        // and will run to completion, but no new work can be enqueued because
-        // mpvView is null. The self-healing accessor resurrects the thread if
-        // the engine is ever re-used.
-        if (releaseThread.isAlive) {
-            runCatching { releaseThread.quitSafely() }
+        // Stop the dedicated release thread only if one was actually spawned.
+        // Calling the self-healing `releaseThread` getter here when no view
+        // was ever created would spawn a fresh thread just to quit it.
+        releaseThreadGeneration?.takeIf { it.isAlive }?.let { thread ->
+            runCatching { thread.quitSafely() }
         }
     }
 
@@ -1234,6 +1241,7 @@ class MpvPlayerEngine(
         _liveSubtitleCue.value = null
         core.resetPlaybackCaches()
         resetStatsGuard()
+        invalidateStaticStatsCache()
         // The change-guard's sample dies with the item too — the new item's
         // first stats tick must never be suppressed by the previous one
         // (the [StatsPublishGuard] contract's reset-on-item-switch arm, the
@@ -1265,6 +1273,7 @@ class MpvPlayerEngine(
 
     override fun setPlaybackSpeed(speed: Float) {
         requestedPlaybackSpeed = speed
+        core.cachedSpeed = speed
         core.setPlaybackSpeed(speed)
     }
 
@@ -1289,20 +1298,39 @@ class MpvPlayerEngine(
     /** mpv's config-dir (`<filesDir>/mpv`); the user's `mpv.conf` lives here. */
     private val mpvConfigDir: java.io.File get() = java.io.File(context.filesDir, "mpv")
 
+    private var cachedMpvConfExists: Boolean? = null
+    private var cachedMpvConfLastModified: Long = 0L
+    private var cachedMpvConfLength: Long = 0L
+    private var cachedMpvConfText: String? = null
+
     /**
      * Reads the user's mpv.conf (the Android ownership source — the desktop
      * runs config=no) and hands it plus the in-app extra config to the shared
      * [MpvCore.refreshUserOwnedSubtitleKeys], which owns the snapshot + the
-     * unsalvageable-key report. Refreshed at surface-create (before
-     * initOptions runs, since init writes must already respect conf
-     * ownership) and on every config change; every subtitle-style write site
-     * consults it so the user's value wins for the whole session.
+     * unsalvageable-key report. Cached by (exists, lastModified, length) so
+     * repeated refreshes do not re-read unchanged disk contents.
      */
     private fun refreshUserOwnedSubtitleKeys() {
         val confFile = java.io.File(mpvConfigDir, "mpv.conf")
-        val confText = if (confFile.isFile) {
-            try { confFile.readText() } catch (_: Exception) { null }
-        } else null
+        val exists = confFile.isFile
+        val lastMod = if (exists) confFile.lastModified() else 0L
+        val length = if (exists) confFile.length() else 0L
+        val confText = if (
+            cachedMpvConfExists == exists &&
+            cachedMpvConfLastModified == lastMod &&
+            cachedMpvConfLength == length
+        ) {
+            cachedMpvConfText
+        } else {
+            val text = if (exists) {
+                try { confFile.readText() } catch (_: Exception) { null }
+            } else null
+            cachedMpvConfExists = exists
+            cachedMpvConfLastModified = lastMod
+            cachedMpvConfLength = length
+            cachedMpvConfText = text
+            text
+        }
         val mpvCfg = (currentConfig.engineSpecific as? MpvEngineConfig) ?: MpvEngineConfig()
         core.refreshUserOwnedSubtitleKeys(confText, mpvCfg.mpvExtraConfig)
     }
@@ -1677,9 +1705,7 @@ class MpvPlayerEngine(
         get() = core.effectiveDurationMs
 
     override val playbackSpeed: Float
-        get() = try {
-            mpvView?.mpv?.getPropertyDouble(MpvProperties.SPEED)?.toFloat() ?: requestedPlaybackSpeed
-        } catch (_: Exception) { requestedPlaybackSpeed }
+        get() = core.cachedSpeed
 
     override val audioSessionId: Int
         get() = generatedAudioSessionId
@@ -1738,6 +1764,27 @@ class MpvPlayerEngine(
         watchdogTickerJob?.cancel()
         watchdogTickerJob = engineScope.launch {
             while (isActive) {
+                if (!shouldWatchdogRun(
+                        hasPendingLoadVerify = loadVerify != null,
+                        isPlaying = _isPlaying.value,
+                        playbackState = _playbackState.value,
+                    )
+                ) {
+                    // Let the watchdog clear its stall windows once, then
+                    // suspend until playback resumes or a deferred surface load
+                    // arms loadVerify (so pendingRequest -> createView() ->
+                    // playDirect() wakes the load-verification check even when
+                    // mpv drops loadfile before playback becomes READY).
+                    core.onStallWatchdogTick(nowMs = android.os.SystemClock.elapsedRealtime())
+                    combine(_isPlaying, _playbackState, loadVerifyFlow) { playing, state, verify ->
+                        shouldWatchdogRun(
+                            hasPendingLoadVerify = verify != null,
+                            isPlaying = playing,
+                            playbackState = state,
+                        )
+                    }.first { it }
+                    continue
+                }
                 delay(WATCHDOG_TICK_MS)
                 // The load-verification arm runs before the stall watchdog:
                 // a loadfile whose start-file never arrived gets re-issued
@@ -1838,7 +1885,11 @@ class MpvPlayerEngine(
     // fields the guard never sees move (hwdec switches, avsync, vo-delayed,
     // track changes) — is forced at least every FULL_STATS_REREAD_MS anyway.
     private val statsGuard = StatsPublishGuard(
-        fullRereadCadenceMs = FULL_STATS_REREAD_MS,
+        fullRereadCadenceMs = MpvStatsProjection.FULL_STATS_REREAD_MS,
+        nowMs = android.os.SystemClock::elapsedRealtime,
+    )
+    private val staticStatsCache = MpvStaticStatsCache(
+        rereadCadenceMs = MpvStatsProjection.FULL_STATS_REREAD_MS,
         nowMs = android.os.SystemClock::elapsedRealtime,
     )
 
@@ -1849,7 +1900,7 @@ class MpvPlayerEngine(
             // [MpvStatsProjection] (player-contract, desktop parity); this
             // adapter owns only the reads seam — the change-guard and its
             // cadence are the shared guard's now.
-            val reads = MpvStatsReadSource(m)
+            val reads = staticStatsCache.wrap(MpvStatsReadSource(m))
             val scalars = MpvStatsProjection.readGuardScalars(reads)
             val bufferedPositionMs = _bufferedPositionMs.value
 
@@ -1914,21 +1965,37 @@ class MpvPlayerEngine(
         }
     }
 
+    // Static/per-track stats properties cached across ticks via [MpvStaticStatsCache]
+    // and invalidated on FILE_LOADED, track switches, item resets, or
+    // FULL_STATS_REREAD_MS so adaptive HLS rendition / hwdec switches still
+    // refresh within 2 seconds.
+    private fun invalidateStaticStatsCache() {
+        staticStatsCache.invalidate()
+    }
+
     /**
      * The Android [MpvStatsReads] over the mpv wrapper: each read absorbs the
-     * wrapper's throw-on-unavailable contract (the former inline
-     * try/getProperty/catch-null shape and the propDoubleOrNull helpers,
-     * folded into the seam).
+     * wrapper's throw-on-unavailable contract and short-circuits
+     * `displayed-frame-count` once known unavailable on this libmpv build.
      */
-    private class MpvStatsReadSource(private val mpv: MPV) : MpvStatsReads {
+    private inner class MpvStatsReadSource(private val mpv: MPV) : MpvStatsReads {
         override fun readString(name: String): String? =
             try { mpv.getPropertyString(name) } catch (_: Exception) { null }
 
         override fun readDouble(name: String): Double? =
             try { mpv.getPropertyDouble(name) } catch (_: Exception) { null }
 
-        override fun readLong(name: String): Long? =
-            try { mpv.getPropertyInt(name)?.toLong() } catch (_: Exception) { null }
+        override fun readLong(name: String): Long? {
+            if (name == "displayed-frame-count") {
+                if (displayedFrameCountUnavailable) return null
+                val count = try { mpv.getPropertyInt(name)?.toLong() } catch (_: Exception) { null }
+                if (count == null) {
+                    displayedFrameCountUnavailable = true
+                }
+                return count
+            }
+            return try { mpv.getPropertyInt(name)?.toLong() } catch (_: Exception) { null }
+        }
     }
 
     // The track machinery (buildTracks / readTrackEntries / the MPVNode
@@ -2064,24 +2131,22 @@ class MpvPlayerEngine(
     /**
      * The `demuxer-cache-state` slice [MpvCore.decodeBufferedRanges] reads —
      * `seekable-ranges` (each entry's `start`/`end`) plus the two scalars —
-     * extracted directly from the node tree in the shape the decode expects
-     * (plain maps/`Number`s). A non-map node keeps the full flatten so the
-     * decode's map-cast reject behaves exactly as before.
+     * extracted directly into a typed [MpvCore.DemuxerCacheStateSnapshot]
+     * without allocating intermediate maps on hot observer events.
      */
     private fun MPVNode.asBufferedRangesPayload(): Any? {
         val map = asMap() ?: return asPlainValue()
-        val payload = HashMap<String, Any?>(4)
-        map["seekable-ranges"]?.asArray()?.let { ranges ->
-            payload["seekable-ranges"] = ranges.mapNotNull { range ->
-                val entry = range.asMap() ?: return@mapNotNull null
-                val start = entry["start"]?.asNumber() ?: return@mapNotNull null
-                val end = entry["end"]?.asNumber() ?: return@mapNotNull null
-                mapOf("start" to start, "end" to end)
-            }
+        val seekableRanges = map["seekable-ranges"]?.asArray()?.mapNotNull { range ->
+            val entry = range.asMap() ?: return@mapNotNull null
+            val start = entry["start"]?.asNumber()?.toDouble() ?: return@mapNotNull null
+            val end = entry["end"]?.asNumber()?.toDouble() ?: return@mapNotNull null
+            start to end
         }
-        map["demuxer-start-time"]?.let { payload["demuxer-start-time"] = it.asNumber() }
-        map["cache-end"]?.let { payload["cache-end"] = it.asNumber() }
-        return payload
+        return MpvCore.DemuxerCacheStateSnapshot(
+            seekableRangesSec = seekableRanges,
+            demuxerStartTimeSec = map["demuxer-start-time"]?.asNumber()?.toDouble(),
+            cacheEndSec = map["cache-end"]?.asNumber()?.toDouble(),
+        )
     }
 
     /** The numeric payload the shared decode coerces through `Number` (Int/Double nodes). */
@@ -2236,10 +2301,15 @@ class MpvPlayerEngine(
         // the detector, not the logger). The flag itself is the core's.
         core.onMpvLogLine(prefix, text)
         if (!debugBuild && level > MPV.mpvLogLevel.MPV_LOG_LEVEL_WARN) return
-        val cleanText = redactSensitive(text.trim()).takeIf { it.isNotBlank() } ?: return
-        if (level > MPV.mpvLogLevel.MPV_LOG_LEVEL_WARN && !MPV_SUBTITLE_LOG_PATTERN.containsMatchIn("$prefix $cleanText")) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        if (level > MPV.mpvLogLevel.MPV_LOG_LEVEL_WARN &&
+            !MPV_SUBTITLE_LOG_PATTERN.containsMatchIn(prefix) &&
+            !MPV_SUBTITLE_LOG_PATTERN.containsMatchIn(trimmed)
+        ) {
             return
         }
+        val cleanText = redactSensitive(trimmed)
 
         val message = "MPV ${mpvLogLevelName(level)} [$prefix] $cleanText"
         when {
@@ -2294,3 +2364,16 @@ class MpvPlayerEngine(
 // channelMixModeToAudioChannels, audioNormalizationModeToAfFilter) moved to
 // commonMain (MpvAudioMappings.kt) so the tables stay unit-testable from
 // jvmTest; same package, call-sites unchanged.
+
+/**
+ * Pure wake/run predicate for [MpvPlayerEngine]'s watchdog ticker: stays
+ * awake while a `loadfile` confirmation (`loadVerify`) is armed (including
+ * before playback reaches `READY` after a deferred surface attach) or while
+ * active playback is `READY`, and suspends with zero 1 Hz ticks when idle,
+ * paused, or ended with no pending load verification.
+ */
+internal fun shouldWatchdogRun(
+    hasPendingLoadVerify: Boolean,
+    isPlaying: Boolean,
+    playbackState: EnginePlaybackState,
+): Boolean = hasPendingLoadVerify || (isPlaying && playbackState == EnginePlaybackState.READY)

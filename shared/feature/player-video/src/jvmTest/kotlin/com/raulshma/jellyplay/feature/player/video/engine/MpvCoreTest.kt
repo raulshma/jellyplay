@@ -283,14 +283,14 @@ class MpvCoreTest {
     }
 
     @Test
-    fun speedIntakeCachesOnlyForTheDesktopHost() {
+    fun speedIntakeCachesForBothHosts() {
         val desktop = Fixture()
         desktop.core.onPropertyChange(MpvProperties.SPEED, MpvIntakeValue.Decimal(1.25))
         assertEquals(1.25f, desktop.core.cachedSpeed)
 
         val android = Fixture(host = MpvIntakeHost.ANDROID)
         android.core.onPropertyChange(MpvProperties.SPEED, MpvIntakeValue.Decimal(1.25))
-        assertEquals(1f, android.core.cachedSpeed, "Android registers the observation and drops it")
+        assertEquals(1.25f, android.core.cachedSpeed)
     }
 
     @Test

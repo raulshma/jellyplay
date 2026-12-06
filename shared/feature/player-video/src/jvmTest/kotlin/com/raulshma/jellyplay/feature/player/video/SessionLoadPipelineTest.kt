@@ -177,12 +177,12 @@ class SessionLoadPipelineTest {
             }
         }
         if (loadMediaBlock != null) {
-            coEvery { sessionManager.loadMedia(any(), any(), any()) } coAnswers {
+            coEvery { sessionManager.loadMedia(any<String>(), any(), any(), any()) } coAnswers {
                 stages += "loadMedia"
                 loadMediaBlock.await()
             }
         } else {
-            coEvery { sessionManager.loadMedia(any(), any(), any()) } coAnswers {
+            coEvery { sessionManager.loadMedia(any<String>(), any(), any(), any()) } coAnswers {
                 stages += "loadMedia"
             }
         }
@@ -295,9 +295,9 @@ class SessionLoadPipelineTest {
                 // returns above, so dead air never gains a media notification.
                 "createMediaSession",
                 "onInitializing(false)",
-                "initializeTrickplay",
                 "startPositionTracking",
                 "startProgressReporting",
+                "initializeTrickplay",
                 "reportPlaybackStart",
                 "onSegmentsFetched(0)",
                 "fetchAdjacentEpisodes",
@@ -580,7 +580,7 @@ class SessionLoadPipelineTest {
     fun loadFailure_stillLiftsLoadingScreen() = runTest {
         val sessionManager = mockk<PlayerSessionManager>(relaxed = true)
         every { sessionManager.sessionState } returns MutableStateFlow(PlayerSessionState())
-        coEvery { sessionManager.loadMedia(any(), any(), any()) } throws
+        coEvery { sessionManager.loadMedia(any<String>(), any(), any(), any()) } throws
             RuntimeException("playback info failed")
 
         val libraryApiClient = mockk<LibraryApiClient>(relaxed = true)

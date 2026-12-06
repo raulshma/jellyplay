@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.network.github
 
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
+import com.raulshma.jellyplay.core.model.UpdateChannel
 
 /**
  * One published release's notes metadata — the remote source of the What's
@@ -24,26 +25,34 @@ data class GitHubReleaseNotes(
 interface GitHubReleasesApi {
 
     /**
-     * Fetches the latest release, compares it to [currentVersionName], and
-     * resolves the best-matching APK asset (flavor + ABI, falling back to
-     * the universal build).
+     * Fetches the newest release on [channel], compares it to
+     * [currentVersionName], and resolves the best-matching APK asset (flavor
+     * + ABI, falling back to the universal build).
      *
      * @param currentVersionName The installed version name (e.g. `1.2.3`).
      * @param flavor The running product flavor: `phone` or `tv`
      *   (from `Build.FLAVOR`).
      * @param supportedAbis The device's preferred ABIs (from
      *   `Build.SUPPORTED_ABIS`), ordered most-preferred first.
+     * @param channel Which release line to follow. [UpdateChannel.STABLE]
+     *   reads `/releases/latest`, which never answers a pre-release.
+     *   [UpdateChannel.BETA] reads the recent-releases list and takes the
+     *   newest Android release on it — stable or `X.Y.Z-beta.N` — behind the
+     *   same allow-list gates.
      * @return Resolved update info, or failure on network/parse error.
      */
     suspend fun fetchLatestUpdate(
         currentVersionName: String,
         flavor: String,
         supportedAbis: Array<String>,
+        channel: UpdateChannel = UpdateChannel.STABLE,
     ): Result<AppUpdateInfo>
 
     /**
-     * Fetches the recent published releases (newest first, as GitHub orders
-     * them) with their notes bodies — the What's New feed's remote refresh.
+     * Fetches the recent published STABLE releases (newest first, as GitHub
+     * orders them) with their notes bodies — the What's New feed's remote
+     * refresh. Pre-release entries (a desktop `-alpha.N`, an Android
+     * `-beta.N`) are dropped: What's New is the history of shipped releases.
      * Same allow-list gates as [fetchLatestUpdate].
      *
      * @return The releases' notes metadata, or failure on network/parse

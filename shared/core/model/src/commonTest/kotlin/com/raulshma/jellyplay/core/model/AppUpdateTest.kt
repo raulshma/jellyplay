@@ -72,3 +72,39 @@ class AppUpdateTest {
         assertNull(update.downloadAssetUrl)
     }
 }
+
+/**
+ * Pins the invariants of [UpdateChannel] — which release line the in-app
+ * updater follows. The stable default is the safety property of the whole
+ * beta lane: a corrupted or absent persisted value must land a device on
+ * [UpdateChannel.STABLE], never on [UpdateChannel.BETA].
+ */
+class UpdateChannelTest {
+
+    @Test
+    fun `DEFAULT is STABLE`() {
+        assertEquals(UpdateChannel.STABLE, UpdateChannel.DEFAULT)
+    }
+
+    @Test
+    fun `fromName resolves exact persisted names`() {
+        assertEquals(UpdateChannel.STABLE, UpdateChannel.fromName("STABLE"))
+        assertEquals(UpdateChannel.BETA, UpdateChannel.fromName("BETA"))
+    }
+
+    @Test
+    fun `fromName falls back to STABLE for null`() {
+        assertEquals(UpdateChannel.STABLE, UpdateChannel.fromName(null))
+    }
+
+    @Test
+    fun `fromName falls back to STABLE for unknown names`() {
+        assertEquals(UpdateChannel.STABLE, UpdateChannel.fromName("ALPHA"))
+        assertEquals(UpdateChannel.STABLE, UpdateChannel.fromName(""))
+    }
+
+    @Test
+    fun `fromName is case-sensitive on the persisted name`() {
+        assertEquals(UpdateChannel.STABLE, UpdateChannel.fromName("beta"))
+    }
+}

@@ -148,6 +148,11 @@ class DesktopPlatformActualsTest {
         assertFalse(caps.supportsSystemNotificationSettings)
         assertFalse(caps.supportsLogSharing)
         assertFalse(caps.supportsPip, "desktop binds NoOpPipController — the auto-PiP row stays hidden")
+        assertFalse(
+            caps.supportsBetaUpdates,
+            "the beta lane is Android APKs over the in-app updater — desktop's pre-releases are the alpha lane, " +
+                "installed outside the app, so the Beta updates toggle stays hidden",
+        )
     }
 
     @Test

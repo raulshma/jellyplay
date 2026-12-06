@@ -35,12 +35,14 @@ class DesktopDownloadIntake(
     policyStore: SeriesDownloadPolicyStore,
     detailFeed: DetailFeed,
     downloadsStore: DownloadsStore,
+    playlistDownloads: PlaylistDownloadCore,
 ) : DownloadIntakeBody(
     delegate = delegate,
     downloadRepository = downloadRepository,
     policyStore = policyStore,
     detailFeed = detailFeed,
     downloadsStore = downloadsStore,
+    playlistDownloads = playlistDownloads,
     // Same copy as the Android R.string.data_no_media_source_download.
     noSourceError = { "No media source available for download" },
 )

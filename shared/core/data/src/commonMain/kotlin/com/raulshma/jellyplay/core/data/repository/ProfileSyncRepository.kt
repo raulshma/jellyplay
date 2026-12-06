@@ -630,6 +630,12 @@ class ProfileSyncRepository(
                 limit = DELTA_PAGE_LIMIT,
                 cursor = cursor,
             ).getOrThrow()
+            val settingsByNs = page.settings
+                .groupBy({ it.ns }, { it.key to it.value })
+                .mapValues { (_, pairs) -> pairs.associate { it } }
+            val deletedByNs = page.deleted
+                .groupBy({ it.ns }, { it.key })
+                .mapValues { (_, keys) -> keys.toSet() }
             for (adapter in adapters) {
                 if (adapter.namespace !in enabledNamespaces) continue
                 val state = cycleState.getValue(adapter.namespace)
@@ -647,9 +653,8 @@ class ProfileSyncRepository(
                 // value row under a still-standing tombstone race would
                 // resurrect what the user just removed — the tombstone push
                 // has to land first.
-                val adopt = page.settings
-                    .filter { it.ns == adapter.namespace }
-                    .associate { it.key to it.value }
+                val adopt = settingsByNs[adapter.namespace]
+                    .orEmpty()
                     .filter { (key, value) ->
                         key !in dirty &&
                             key !in state.deletes &&
@@ -670,10 +675,7 @@ class ProfileSyncRepository(
                 // local value AND its mirror entry are gone, so the key —
                 // pending dirty, pending delete, or synced — can no longer
                 // read as pending.
-                val deletes = page.deleted
-                    .filter { it.ns == adapter.namespace }
-                    .map { it.key }
-                    .toSet()
+                val deletes = deletedByNs[adapter.namespace].orEmpty()
                 if (deletes.isNotEmpty()) {
                     adapter.deleteRemote(deletes)
                     resolvedKeys.getOrPut(adapter.namespace) { mutableSetOf() } += deletes

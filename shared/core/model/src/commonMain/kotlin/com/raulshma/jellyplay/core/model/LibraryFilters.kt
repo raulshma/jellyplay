@@ -62,13 +62,11 @@ data class LibraryFilters(
 ) {
 
     /**
-     * Copy with [mediaType]'s membership in the media-type set toggled — the
-     * policy behind the Type sheet's multi-select chips.
+     * Copy with [mediaType]'s [filter slot][MediaType.filterSlot] toggled —
+     * the policy behind the Type sheet's multi-select chips.
      */
     fun withMediaTypeToggled(mediaType: MediaType): LibraryFilters =
-        copy(
-            mediaTypes = if (mediaType in mediaTypes) mediaTypes - mediaType else mediaTypes + mediaType,
-        )
+        copy(mediaTypes = mediaTypes.withFilterSlotToggled(mediaType))
 
     /** Copy with [genre]'s membership in the genre set toggled. */
     fun withGenreToggled(genre: String): LibraryFilters =
@@ -223,6 +221,23 @@ data class LibraryFilters(
         }
     }
 }
+
+/** True when [mediaType]'s [filter slot][MediaType.filterSlot] is selected — under either name. */
+fun List<MediaType>.selectsFilterSlot(mediaType: MediaType): Boolean =
+    any { it.filterSlot == mediaType.filterSlot }
+
+/**
+ * [mediaType]'s [filter slot][MediaType.filterSlot] toggled: selecting keeps
+ * the tapped name; deselecting drops EVERY name the slot was selected under,
+ * so a selection persisted under AUDIO's legacy name clears when its Music
+ * chip is tapped off — never a chip showing off while the list stays filtered.
+ */
+fun List<MediaType>.withFilterSlotToggled(mediaType: MediaType): List<MediaType> =
+    if (selectsFilterSlot(mediaType)) {
+        filter { it.filterSlot != mediaType.filterSlot }
+    } else {
+        this + mediaType
+    }
 
 /**
  * The filter dimensions [LibraryFilters.activeTags] can enumerate. The order

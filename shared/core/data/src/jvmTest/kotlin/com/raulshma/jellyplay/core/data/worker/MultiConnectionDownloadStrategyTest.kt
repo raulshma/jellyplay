@@ -148,9 +148,11 @@ class MultiConnectionDownloadStrategyTest {
         assertTrue(client.requests.all { it.url == "https://example/item/stream" })
         assertTrue(client.requests.all { it.accessToken == "tok-123" })
         assertFalse(client.requests.any { it.head })
-        coVerify { dao.updateErrorMessage("dl-1", null) }
+        // markCompleted is the ONE completion write: it folds the error-message
+        // clear and the retry-budget reset, so neither runs separately.
+        coVerify(exactly = 0) { dao.updateErrorMessage(any(), any()) }
         coVerify { dao.markCompleted("dl-1", 1000L, any()) }
-        coVerify { dao.resetRetryCount("dl-1") }
+        coVerify(exactly = 0) { dao.resetRetryCount(any()) }
     }
 
     // ---- per-chunk status policy --------------------------------------------

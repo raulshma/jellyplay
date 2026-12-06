@@ -50,6 +50,7 @@ import com.raulshma.jellyplay.core.data.repository.DownloadProgress
 import com.raulshma.jellyplay.core.model.DownloadItem
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import kotlinx.coroutines.flow.StateFlow
@@ -192,6 +193,7 @@ internal fun DownloadItemRow(
                     url = imageUrl,
                     contentDescription = item.name,
                     blurHash = item.imageBlurHash,
+                    size = rememberDpDecodeSize(56.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )

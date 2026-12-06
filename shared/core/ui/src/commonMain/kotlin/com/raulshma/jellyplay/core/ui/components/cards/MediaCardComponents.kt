@@ -4,7 +4,6 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_play
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_read
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,9 +35,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -72,12 +74,14 @@ import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.PhotoFolderPoster
+import com.raulshma.jellyplay.core.ui.image.mediaImageUrl
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.ui.preview.rememberMediaPeek
 import com.raulshma.jellyplay.core.ui.preview.rememberReleaseDismiss
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 private val dominantColorCache = DominantColorLruCache(500)
@@ -95,38 +99,49 @@ fun rememberDominantColor(
     // aggressive posture opts out of. At all-AUTO this is byte-identical to
     // the old performanceMode read.
     val suppressAnimations = LocalPerformanceConfig.current.suppressAnimations
+    val qualityCap = LocalImageQualityCap.current
     val isScrollIdle = LocalScrollIdle.current
-    val cacheKey = itemId ?: imageUrl
-    var color by remember(cacheKey) { mutableStateOf(cacheKey?.let { dominantColorCache.get(it) } ?: fallback) }
+    // Apply the same quality cap MediaImage attaches to display URLs so the
+    // palette request reuses Coil's URL-keyed disk cache entry instead of
+    // triggering a second full-quality download under reduced presets.
+    // PlatformDominantColor keeps its separate `#palette-dominant` memory key
+    // on top of this URL so the 64 px decode never evicts a display bitmap.
+    val effectiveUrl = remember(imageUrl, qualityCap) {
+        imageUrl?.takeIf { it.isNotBlank() }?.let { mediaImageUrl(it, qualityCap) }
+    }
+    val cacheKey = itemId ?: effectiveUrl
+    val cachedColor = remember(cacheKey) { cacheKey?.let { dominantColorCache.get(it) } }
+    var color by remember(cacheKey) { mutableStateOf(cachedColor ?: fallback) }
 
-    // Skip swatch extraction entirely under the aggressive posture: every
-    // unseen poster otherwise launches a Coil request + classify pass on
+    // Skip swatch extraction entirely under the aggressive posture or on cache hit:
+    // every unseen poster otherwise launches a Coil request + classify pass on
     // Dispatchers.Default, competing with the visible image decodes for CPU
     // during scroll. Cached values (from a prior session) are still returned.
     //
-    // Also defer until scroll settles (isScrollIdle): during fast scroll dozens
-    // of newly-composed cards would each fire a 64px fetch + classify, starving
-    // the visible-card decodes. Reading LocalScrollIdle as a LaunchedEffect key
-    // re-triggers the effect when scroll stops, so colors populate ~150ms after
-    // the user stops flinging.
-    LaunchedEffect(imageUrl, suppressAnimations, isScrollIdle()) {
-        if (suppressAnimations || imageUrl.isNullOrBlank()) return@LaunchedEffect
-        if (!isScrollIdle()) return@LaunchedEffect
-        if (cacheKey != null) {
-            dominantColorCache.get(cacheKey)?.let {
-                color = it
-                return@LaunchedEffect
-            }
-        }
-        withContext(Dispatchers.Default) {
-            try {
-                extractDominantColor(context, imageUrl)?.let { c ->
-                    if (cacheKey != null) {
-                        dominantColorCache.put(cacheKey, c)
-                    }
-                    color = c
+    // Defer until scroll settles (isScrollIdle) inside the coroutine via
+    // snapshotFlow instead of reading isScrollIdle() in composition, so fling
+    // start/stop transitions do not recompose every visible card on screen.
+    if (cachedColor == null && !suppressAnimations && effectiveUrl != null) {
+        LaunchedEffect(effectiveUrl, cacheKey) {
+            if (cacheKey != null) {
+                dominantColorCache.get(cacheKey)?.let {
+                    color = it
+                    return@LaunchedEffect
                 }
-            } catch (_: Exception) {
+            }
+            if (!isScrollIdle()) {
+                snapshotFlow { isScrollIdle() }.first { it }
+            }
+            withContext(Dispatchers.Default) {
+                try {
+                    extractDominantColor(context, effectiveUrl)?.let { c ->
+                        if (cacheKey != null) {
+                            dominantColorCache.put(cacheKey, c)
+                        }
+                        color = c
+                    }
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -181,76 +196,87 @@ fun PlayButtonWithProgress(
                 )
         )
 
-        val outlinePath = remember { androidx.compose.ui.graphics.Path() }
-        val progressPath = remember { androidx.compose.ui.graphics.Path() }
-        val pathMeasure = remember { androidx.compose.ui.graphics.PathMeasure() }
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val strokeWidth = 2.5.dp.toPx()
+                    val halfStroke = strokeWidth / 2f
+                    val cornerRadius = 10.dp.toPx()
+                    val rectTopLeft = Offset(halfStroke, halfStroke)
+                    val rectSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                    val rectCornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius)
+                    val trackStroke = Stroke(width = strokeWidth)
 
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 2.5.dp.toPx()
-            val halfStroke = strokeWidth / 2f
-            val cornerRadius = 10.dp.toPx()
+                    val clampedProgress = progressPercent.coerceIn(0f, 1f)
+                    val progressStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    val progressPath = if (clampedProgress > 0f) {
+                        val w = size.width - strokeWidth
+                        val h = size.height - strokeWidth
+                        val r = cornerRadius.coerceAtMost(minOf(w, h) / 2f)
+                        val ox = halfStroke
+                        val oy = halfStroke
 
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset(halfStroke, halfStroke),
-                size = Size(size.width - strokeWidth, size.height - strokeWidth),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius),
-                style = Stroke(width = strokeWidth),
-            )
+                        val outlinePath = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(ox + w / 2f, oy)
+                            lineTo(ox + w - r, oy)
+                            arcTo(
+                                rect = androidx.compose.ui.geometry.Rect(ox + w - 2 * r, oy, ox + w, oy + 2 * r),
+                                startAngleDegrees = -90f,
+                                sweepAngleDegrees = 90f,
+                                forceMoveTo = false,
+                            )
+                            lineTo(ox + w, oy + h - r)
+                            arcTo(
+                                rect = androidx.compose.ui.geometry.Rect(ox + w - 2 * r, oy + h - 2 * r, ox + w, oy + h),
+                                startAngleDegrees = 0f,
+                                sweepAngleDegrees = 90f,
+                                forceMoveTo = false,
+                            )
+                            lineTo(ox + r, oy + h)
+                            arcTo(
+                                rect = androidx.compose.ui.geometry.Rect(ox, oy + h - 2 * r, ox + 2 * r, oy + h),
+                                startAngleDegrees = 90f,
+                                sweepAngleDegrees = 90f,
+                                forceMoveTo = false,
+                            )
+                            lineTo(ox, oy + r)
+                            arcTo(
+                                rect = androidx.compose.ui.geometry.Rect(ox, oy, ox + 2 * r, oy + 2 * r),
+                                startAngleDegrees = 180f,
+                                sweepAngleDegrees = 90f,
+                                forceMoveTo = false,
+                            )
+                            lineTo(ox + w / 2f, oy)
+                        }
+                        val pathMeasure = androidx.compose.ui.graphics.PathMeasure()
+                        pathMeasure.setPath(outlinePath, false)
+                        val progressLength = pathMeasure.length * clampedProgress
+                        androidx.compose.ui.graphics.Path().also { seg ->
+                            pathMeasure.getSegment(0f, progressLength, seg, true)
+                        }
+                    } else {
+                        null
+                    }
 
-            if (progressPercent > 0f) {
-                val w = size.width - strokeWidth
-                val h = size.height - strokeWidth
-                val r = cornerRadius.coerceAtMost(minOf(w, h) / 2f)
-                val ox = halfStroke
-                val oy = halfStroke
-
-                outlinePath.rewind()
-                outlinePath.moveTo(ox + w / 2f, oy)
-                outlinePath.lineTo(ox + w - r, oy)
-                outlinePath.arcTo(
-                    rect = androidx.compose.ui.geometry.Rect(ox + w - 2 * r, oy, ox + w, oy + 2 * r),
-                    startAngleDegrees = -90f,
-                    sweepAngleDegrees = 90f,
-                    forceMoveTo = false,
-                )
-                outlinePath.lineTo(ox + w, oy + h - r)
-                outlinePath.arcTo(
-                    rect = androidx.compose.ui.geometry.Rect(ox + w - 2 * r, oy + h - 2 * r, ox + w, oy + h),
-                    startAngleDegrees = 0f,
-                    sweepAngleDegrees = 90f,
-                    forceMoveTo = false,
-                )
-                outlinePath.lineTo(ox + r, oy + h)
-                outlinePath.arcTo(
-                    rect = androidx.compose.ui.geometry.Rect(ox, oy + h - 2 * r, ox + 2 * r, oy + h),
-                    startAngleDegrees = 90f,
-                    sweepAngleDegrees = 90f,
-                    forceMoveTo = false,
-                )
-                outlinePath.lineTo(ox, oy + r)
-                outlinePath.arcTo(
-                    rect = androidx.compose.ui.geometry.Rect(ox, oy, ox + 2 * r, oy + 2 * r),
-                    startAngleDegrees = 180f,
-                    sweepAngleDegrees = 90f,
-                    forceMoveTo = false,
-                )
-                outlinePath.lineTo(ox + w / 2f, oy)
-
-                pathMeasure.setPath(outlinePath, false)
-                val totalLength = pathMeasure.length
-                val progressLength = totalLength * progressPercent.coerceIn(0f, 1f)
-
-                progressPath.rewind()
-                pathMeasure.getSegment(0f, progressLength, progressPath, true)
-
-                drawPath(
-                    path = progressPath,
-                    color = progressColor,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                )
-            }
-        }
+                    onDrawBehind {
+                        drawRoundRect(
+                            color = trackColor,
+                            topLeft = rectTopLeft,
+                            size = rectSize,
+                            cornerRadius = rectCornerRadius,
+                            style = trackStroke,
+                        )
+                        if (progressPath != null) {
+                            drawPath(
+                                path = progressPath,
+                                color = progressColor,
+                                style = progressStroke,
+                            )
+                        }
+                    }
+                }
+        )
 
         Icon(
             icon,
@@ -303,14 +329,19 @@ fun PosterCard(
 ) {
     val isTv = LocalJellyPlayUi.current.isTv
     val cardPrefs = LocalCardDisplayPreferences.current
-    val dominantColor = rememberDominantColor(imageUrl, itemId = item.id)
+    // Anti-spoiler: the one decision fold the overlays and the footer
+    // both consume (see [spoilerSafeCardState]).
+    val spoilerSafe = remember(cardPrefs) { spoilerSafeCardState(cardPrefs) }
+    val needsDominantColor = onPlayClick != null ||
+        (spoilerSafe.showWatchedBadges && item.isPlayed && cardPrefs.showWatchedCheckmark)
+    val dominantColor = rememberDominantColor(
+        imageUrl = if (needsDominantColor) imageUrl else null,
+        itemId = if (needsDominantColor) item.id else null,
+    )
     val playButtonSize = if (isTv) 44.dp else 36.dp
     // Books get a reading affordance instead of the play triangle — the tap
     // still opens the reader, the glyph just shouldn't claim "play".
     val isBook = item.mediaType == MediaType.BOOK
-    // Anti-spoiler: the one decision fold the overlays and the footer
-    // both consume (see [spoilerSafeCardState]).
-    val spoilerSafe = remember(cardPrefs) { spoilerSafeCardState(cardPrefs) }
     // Quality chips: gated on the card prefs AND the resolved posture's
     // qualityBadges row (shown when true; PERFORMANCE suppresses via AUTO).
     // Null badges (an unprojected fetch) render nothing inside the row itself.

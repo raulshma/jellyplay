@@ -118,6 +118,12 @@ private const val HERO_BREATH_DURATION_MS = 12_000
 private const val HERO_PLAY_PULSE_DURATION_MS = 1_800
 private const val HERO_RATING_PULSE_DURATION_MS = 2_000
 
+// Static constant animation states reused when the hero is hidden, not prominent,
+// or under reduced motion — avoids allocating State holders per recomposition.
+private val StaticHeroOne: androidx.compose.runtime.State<Float> = StaticState(1.0f)
+private val StaticHeroPlayPulseAlpha: androidx.compose.runtime.State<Float> = StaticState(0.45f)
+private val StaticHeroRatingPulse: androidx.compose.runtime.State<Float> = StaticState(0.9f)
+
 // Reference height the hero dissolve's fractional stops were tuned on: the
 // 520dp portrait phone hero, where the 55–85% mask spans ~156dp. Shorter
 // heroes (320dp tablet landscape) compress that melt band to ~96dp, which
@@ -161,7 +167,7 @@ internal fun rememberHeroRenderSignals(listState: LazyListState): HeroRenderSign
     val parallaxOffset = remember(parallaxOffsetState) {
         { parallaxOffsetState.value }
     }
-    val heroIsVisible = remember {
+    val heroIsVisible = remember(listState) {
         derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.index == 0 } || listState.layoutInfo.totalItemsCount == 0 }
     }
     // Whether the hero is "prominent" (near the top, not scrolled under
@@ -170,7 +176,7 @@ internal fun rememberHeroRenderSignals(listState: LazyListState): HeroRenderSign
     // user scrolls content over the hero, the high-frequency (1.8s) layer
     // redraws stop, cutting continuous draw-phase work while keeping the
     // benign slow breath.
-    val heroIsProminent = remember {
+    val heroIsProminent = remember(listState) {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < listState.layoutInfo.viewportSize.height / 2 }
     }
     // The clip's scroll-defer leg — while the list is scrolling the
@@ -208,7 +214,7 @@ fun AnimatedHeroHeader(
     /** Backdrop URL for a featured item — resolved from the item so its image tag rides along. */
     getBackdropUrl: (MediaItem) -> String,
     height: Dp,
-    backgroundColor: Color,
+    backgroundColorState: androidx.compose.runtime.State<Color>,
     contentPadding: Dp = 16.dp,
     homeBackdropEnabled: Boolean = false,
     listState: LazyListState,
@@ -227,17 +233,10 @@ fun AnimatedHeroHeader(
     fullBleed: Boolean = true,
 ) {
     val isTv = LocalTvMode.current
-    val bringIntoViewResponder = remember(listState) {
-        object : BringIntoViewResponder {
-            override fun calculateRectForParent(localRect: Rect): Rect = Rect.Zero
-            override suspend fun bringChildIntoView(localRect: () -> Rect?) {
-                listState.scrollToItem(0, 0)
-            }
-        }
-    }
 
     // The scroll-coupled gates + parallax (see [rememberHeroRenderSignals]).
     val signals = rememberHeroRenderSignals(listState)
+    val isScrollingProvider = remember(signals) { { signals.isScrolling.value } }
 
     // Inline control: the pause-video chip's session memory. Hoisted here
     // (outside AnimatedContent) so it survives hero rotations AND navigation
@@ -323,7 +322,7 @@ fun AnimatedHeroHeader(
             item = currentFeatured,
             backdropUrl = getBackdropUrl(currentFeatured),
             height = height,
-            backgroundColor = backgroundColor,
+            backgroundColorState = backgroundColorState,
             contentPadding = contentPadding,
             homeBackdropEnabled = homeBackdropEnabled,
             parallaxOffset = signals.parallaxOffset,
@@ -334,7 +333,7 @@ fun AnimatedHeroHeader(
             focusRequester = focusRequester,
             isVisible = signals.isVisible.value,
             isProminent = signals.isProminent.value,
-            isScrolling = signals.isScrolling.value,
+            isScrollingProvider = isScrollingProvider,
             videoPausedForSession = heroVideoPausedForSession,
             onPauseVideoForSession = { heroVideoPausedForSession = true },
             headline = headline,
@@ -351,7 +350,7 @@ fun HeroHeader(
     item: MediaItem,
     backdropUrl: String,
     height: Dp,
-    backgroundColor: Color,
+    backgroundColorState: androidx.compose.runtime.State<Color>,
     contentPadding: Dp = 16.dp,
     homeBackdropEnabled: Boolean = false,
     /** Scroll-coupled parallax; deferred () -> Float so reads stay in draw/layer phase. */
@@ -361,8 +360,8 @@ fun HeroHeader(
     onFocusChange: (Boolean) -> Unit = {},
     isVisible: Boolean = true,
     isProminent: Boolean = true,
-    /** The list is mid-scroll — the clip's scroll-defer leg (rotation-cadence posture). */
-    isScrolling: Boolean = false,
+    /** Deferred scrolling-state provider — only read when ambient hero video is enabled. */
+    isScrollingProvider: () -> Boolean = { false },
     /** The pause-video chip's session latch (hoisted to [AnimatedHeroHeader]). */
     videoPausedForSession: Boolean = false,
     /** Chip tap — falls back to the static image for the session. */
@@ -498,7 +497,7 @@ fun HeroHeader(
         isProminent = isProminent,
         heroFocusHeld = heroFocusHeld,
         lifecycleResumed = lifecycleResumed.value,
-        isScrolling = isScrolling,
+        isScrolling = if (videoGates.prefEnabled && heroVideoPlatformCapable) isScrollingProvider() else false,
         platformCapable = heroVideoPlatformCapable,
     )
     val heroVideoCrossfadeSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
@@ -561,10 +560,10 @@ fun HeroHeader(
             label = "ratingPulse"
         )
     } else {
-        breathScaleState = androidx.compose.runtime.mutableStateOf(1.0f)
-        playPulseScaleState = androidx.compose.runtime.mutableStateOf(1.0f)
-        playPulseAlphaState = androidx.compose.runtime.mutableStateOf(0.45f)
-        ratingPulseState = androidx.compose.runtime.mutableStateOf(0.9f)
+        breathScaleState = StaticHeroOne
+        playPulseScaleState = StaticHeroOne
+        playPulseAlphaState = StaticHeroPlayPulseAlpha
+        ratingPulseState = StaticHeroRatingPulse
     }
 
     val heroShape = remember(isTv, adaptiveInfo.windowSizeClass) {
@@ -678,6 +677,7 @@ fun HeroHeader(
                         // without the offscreen buffer. Only the bottom needs it
                         // here (the legibility scrim Box below covers the top).
                         Modifier.drawWithCache {
+                            val bg = backgroundColorState.value
                             val fade = Brush.verticalGradient(
                                 colorStops = arrayOf(
                                     0.0f to Color.Transparent,
@@ -686,8 +686,8 @@ fun HeroHeader(
                                         proportionalStop = 0.6f,
                                         referenceHeightPx = HeroDissolveReferenceHeight.toPx(),
                                     ) to Color.Transparent,
-                                    0.85f to backgroundColor.copy(alpha = 0.6f),
-                                    1.0f to backgroundColor,
+                                    0.85f to bg.copy(alpha = 0.6f),
+                                    1.0f to bg,
                                 ),
                             )
                             onDrawWithContent {
@@ -770,15 +770,16 @@ fun HeroHeader(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    remember(backgroundColor, homeBackdropEnabled, isLightTheme) {
-                        heroScrimBrush(
-                            backgroundColor = backgroundColor,
-                            homeBackdropEnabled = homeBackdropEnabled,
-                            isLightTheme = isLightTheme,
-                        )
+                .drawWithCache {
+                    val scrimBrush = heroScrimBrush(
+                        backgroundColor = backgroundColorState.value,
+                        homeBackdropEnabled = homeBackdropEnabled,
+                        isLightTheme = isLightTheme,
+                    )
+                    onDrawBehind {
+                        drawRect(brush = scrimBrush)
                     }
-                )
+                }
         )
 
         // Inline control: the pause-video chip — while the clip plays the
@@ -1117,7 +1118,7 @@ internal fun HeroSliderHeader(
     /** Backdrop URL for a candidate item — resolved from the item so its image tag rides along. */
     getBackdropUrl: (MediaItem) -> String,
     height: Dp,
-    backgroundColor: Color,
+    backgroundColorState: androidx.compose.runtime.State<Color>,
     contentPadding: Dp = 16.dp,
     homeBackdropEnabled: Boolean = false,
     listState: LazyListState,
@@ -1154,6 +1155,9 @@ internal fun HeroSliderHeader(
         initialPageOffsetFraction = 0f,
         pageCount = { candidates.size },
     )
+    val isScrollingProvider = remember(signals, pagerState) {
+        { signals.isScrolling.value || pagerState.isScrollInProgress }
+    }
     // Settled page → controller: the ambient backdrop and Surprise Me follow
     // the slider (the snap is a no-op write when the index already matches).
     LaunchedEffect(controller, pagerState) {
@@ -1211,7 +1215,7 @@ internal fun HeroSliderHeader(
                 item = item,
                 backdropUrl = getBackdropUrl(item),
                 height = height,
-                backgroundColor = backgroundColor,
+                backgroundColorState = backgroundColorState,
                 contentPadding = contentPadding,
                 homeBackdropEnabled = homeBackdropEnabled,
                 parallaxOffset = signals.parallaxOffset,
@@ -1222,9 +1226,9 @@ internal fun HeroSliderHeader(
                 focusRequester = focusRequester,
                 isVisible = signals.isVisible.value,
                 isProminent = signals.isProminent.value,
-                // A pager slide is the scrolling leg too — the ambient clip
-                // unmounts mid-slide (the same posture the list scroll takes).
-                isScrolling = signals.isScrolling.value || pagerState.isScrollInProgress,
+                // A pager slide is the scrolling leg too — deferred so the
+                // header never recomposes on scroll when hero video is off.
+                isScrollingProvider = isScrollingProvider,
                 videoPausedForSession = heroVideoPausedForSession,
                 onPauseVideoForSession = { heroVideoPausedForSession = true },
                 headline = curated?.headline,

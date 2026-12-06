@@ -44,6 +44,7 @@ import com.raulshma.jellyplay.R
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.AppUpdateInfo
 import com.raulshma.jellyplay.core.model.formatBytes
+import com.raulshma.jellyplay.core.model.isPreReleaseVersion
 import com.raulshma.jellyplay.core.model.parseWhatsNewEntries
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.MarkdownText
@@ -217,6 +218,10 @@ private fun ColumnScope.UpdateAvailableContent(
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
     )
+    if (isPreReleaseVersion(info.latestVersion)) {
+        Spacer(Modifier.height(4.dp))
+        PrereleaseNotice()
+    }
     if (info.downloadAssetName != null || info.releaseSize > 0L) {
         val sizePart = if (info.releaseSize > 0L) " · ${info.releaseSize.formatBytes()}" else ""
         Text(
@@ -290,6 +295,22 @@ private fun ColumnScope.UpdateAvailableContent(
             Text(stringResource(if (noApk) R.string.update_no_matching_apk else R.string.update_download))
         }
     }
+}
+
+/**
+ * The "this is a beta build" caption under a pre-release's version, in both
+ * sheets that name a version: the offer and the install-ready prompt. The
+ * user opted into betas to be seeing it at all — the caption keeps the
+ * release's status visible at the two moments that matter (download,
+ * install).
+ */
+@Composable
+private fun PrereleaseNotice() {
+    Text(
+        text = stringResource(R.string.update_prerelease_notice),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -403,6 +424,10 @@ private fun DownloadedContent(
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
     )
+    if (isPreReleaseVersion(info.latestVersion)) {
+        Spacer(Modifier.height(4.dp))
+        PrereleaseNotice()
+    }
     Spacer(Modifier.height(8.dp))
     Text(
         text = stringResource(R.string.update_ready_body),

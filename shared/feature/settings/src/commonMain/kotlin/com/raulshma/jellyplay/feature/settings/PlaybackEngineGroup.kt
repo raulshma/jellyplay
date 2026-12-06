@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.model.PlaybackPreferences
+import com.raulshma.jellyplay.core.model.PlaybackEnginePreferences
 import com.raulshma.jellyplay.core.model.PlayerType
 import com.raulshma.jellyplay.core.model.ExternalPlayerApp
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
@@ -22,7 +22,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_engi
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackEngineGroup(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackEnginePreferences,
     rowFlags: RowAdmissionFlags,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
@@ -83,7 +83,7 @@ internal fun PlaybackEngineGroup(
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PlaybackExternalEngineRows(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackEnginePreferences,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
     scope: CoroutineScope,

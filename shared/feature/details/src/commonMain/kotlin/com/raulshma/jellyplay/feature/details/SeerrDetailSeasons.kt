@@ -55,6 +55,7 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrEpisode
 import com.raulshma.jellyplay.core.model.seerr.SeerrSeason
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.FocusRestoringItemRow
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
@@ -139,6 +140,7 @@ internal fun SeasonsSection(
                             MediaImage(
                                 url = seasonCardUrl ?: "",
                                 contentDescription = season.name,
+                                size = rememberDpDecodeSize(120.dp, 180.dp),
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )

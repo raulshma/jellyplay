@@ -32,7 +32,10 @@ import kotlin.test.fail
  * the wiring may be total in source while a constructor parameter's binding is
  * absent on one platform (an optional seam like the audio-device enumerator is
  * Android-absent by design), which only explodes at first resolution on that
- * platform. A source scan sees neither graph. The desktop
+ * platform. A source scan sees neither graph. The one signature it CAN see —
+ * a non-null defaulted ctor param behind a `viewModelOf` one-liner, which the
+ * per-param hard get() turns into a guaranteed NoDefinitionFound — is pinned by
+ * [everyViewModelOfRegistration_hasNoNonNullDefaultedCtorParam]. The desktop
  * KoinModuleRegistrationGuardTest (apps/desktop) is untouched and independent:
  * it guards the shell-side module-list registration, not this file's defs.
  */
@@ -159,6 +162,53 @@ class SettingsKoinModuleViewModelTotalityGuardTest {
         }
     }
 
+    /**
+     * `viewModelOf(::X)` resolves EVERY ctor param with a hard `get()`: it
+     * cannot express `getOrNull`, and it never applies a Kotlin default. A
+     * nullable param therefore only works because its type is bound (the
+     * status-store / feature-gate seams); a NON-NULL defaulted param can never
+     * take its default at all — an unbound type is a guaranteed
+     * NoDefinitionFound on first navigation (the sync screen's
+     * `ioDispatcher: CoroutineDispatcher = settingsIoDispatcher`), and a bound
+     * one is dead, misleading wiring. Either way the ViewModel belongs in a
+     * hand-written `viewModel { … }` block.
+     */
+    @Test
+    fun everyViewModelOfRegistration_hasNoNonNullDefaultedCtorParam() {
+        val root = repoRoot()
+        val packageDir = root.resolve(featurePackageDir)
+        assertTrue(packageDir.isDirectory, "missing $featurePackageDir — repo layout changed?")
+        val moduleText = stripComments(root.resolve(moduleFile).readText())
+        val sources = packageDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .map { stripComments(it.readText()) }
+            .toList()
+
+        val problems = mutableListOf<String>()
+        viewModelOfRegistration.findAll(moduleText).forEach { match ->
+            val name = match.groupValues[1]
+            val params = sources.firstNotNullOfOrNull { primaryCtorParams(it, name) }
+            if (params == null) {
+                problems += "  - '$name' is registered with viewModelOf but its primary " +
+                    "constructor was not found under $featurePackageDir"
+                return@forEach
+            }
+            params.filter(::isNonNullDefaulted).forEach { param ->
+                problems += "  - '$name' is registered with viewModelOf but has the non-null " +
+                    "defaulted ctor param `$param` — viewModelOf's per-param hard get() " +
+                    "ignores Kotlin defaults (unbound type: NoDefinitionFound on first " +
+                    "navigation). Move the registration to a hand-written viewModel { } block."
+            }
+        }
+
+        if (problems.isNotEmpty()) {
+            fail(
+                "viewModelOf registrations carrying a Kotlin default:\n" +
+                    problems.joinToString("\n")
+            )
+        }
+    }
+
     // ------------------------------------------------------------ plumbing
 
     private fun repoRoot(): File {
@@ -174,4 +224,66 @@ class SettingsKoinModuleViewModelTotalityGuardTest {
     private fun stripComments(text: String): String = text
         .replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "")
         .replace(Regex("""//[^\n]*"""), "")
+
+    /**
+     * The top-level parameters of `class [name]`'s primary constructor (the
+     * balanced list after the name), or null when no such declaration exists.
+     */
+    private fun primaryCtorParams(source: String, name: String): List<String>? {
+        val open = Regex("""\bclass\s+${Regex.escape(name)}\s*\(""").find(source)?.range?.last ?: return null
+        var depth = 1
+        var i = open + 1
+        while (i < source.length && depth > 0) {
+            when (source[i]) {
+                '(', '[', '{' -> depth++
+                ')', ']', '}' -> depth--
+            }
+            i++
+        }
+        if (depth != 0) return null
+        return splitTopLevel(source.substring(open + 1, i - 1))
+    }
+
+    /** Splits a (comment-stripped) parameter list on its bracket-depth-zero commas. */
+    private fun splitTopLevel(list: String): List<String> {
+        val params = mutableListOf<String>()
+        var depth = 0
+        var start = 0
+        list.forEachIndexed { i, c ->
+            when (c) {
+                '(', '[', '{' -> depth++
+                ')', ']', '}' -> depth--
+                ',' -> if (depth == 0) {
+                    params += list.substring(start, i)
+                    start = i + 1
+                }
+            }
+        }
+        params += list.substring(start)
+        return params.map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotEmpty() }
+    }
+
+    /**
+     * `name: Type = default` with a NON-nullable declared type — the Kotlin
+     * default viewModelOf can never apply. The delimiter is the first
+     * bracket-depth-zero `=` (a `==` can only occur inside the default it
+     * introduces, never in the type).
+     */
+    private fun isNonNullDefaulted(param: String): Boolean {
+        var depth = 0
+        var eq = -1
+        for (i in param.indices) {
+            when (param[i]) {
+                '(', '[', '{' -> depth++
+                ')', ']', '}' -> depth--
+                '=' -> if (depth == 0 && param.getOrNull(i + 1) != '=') {
+                    eq = i
+                    break
+                }
+            }
+        }
+        if (eq < 0) return false
+        val type = param.substring(0, eq).substringAfterLast(':').trim()
+        return type.isNotEmpty() && !type.endsWith("?")
+    }
 }

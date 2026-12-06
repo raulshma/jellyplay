@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.engine.mpv
 
 import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
+import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The mpv property READ seam the shared [MpvStatsProjection] folds over —
  * one member per wire format both mpv hosts expose (the Android
@@ -164,5 +165,96 @@ object MpvStatsProjection {
         reads.readDouble(NAMES.DEMUXER_TOTAL_BYTES)?.toLong()?.takeIf { it > 0L }?.let { return it }
         val bufferHealthMs = (bufferedPositionMs - positionMs).coerceAtLeast(0L)
         return if (combinedBitrateBps > 0) combinedBitrateBps * bufferHealthMs / 8000 else 0L
+    }
+
+    /** Canonical default cadence for [MpvStaticStatsCache] and `StatsPublishGuard` on mpv engines. */
+    const val FULL_STATS_REREAD_MS: Long = 2_000L
+}
+
+/**
+ * Per-item / per-track cache over [MpvStatsReads] for static properties that
+ * otherwise trigger ~10 JNI/JNA round trips per 1 Hz stats tick. Invalidated
+ * on `FILE_LOADED`, `sid`/`aid` track changes, item resets, or every
+ * [rereadCadenceMs] (so adaptive HLS renditions / hwdec fallbacks still refresh
+ * promptly).
+ *
+ * Thread-safe across concurrent [invalidate] calls (event pump / UI stop) and
+ * the single poller thread calling [wrap]: [invalidate] flips an [AtomicBoolean]
+ * while the backing maps are mutated exclusively by [wrap] and the returned
+ * wrapper on the polling thread.
+ */
+class MpvStaticStatsCache(
+    private val rereadCadenceMs: Long = MpvStatsProjection.FULL_STATS_REREAD_MS,
+    private val nowMs: () -> Long,
+) {
+    private val stringCache = HashMap<String, String?>()
+    private val doubleCache = HashMap<String, Double?>()
+    private var cacheAtMs: Long = 0L
+    private val invalidated = AtomicBoolean(false)
+
+    fun invalidate() {
+        invalidated.set(true)
+    }
+
+    fun wrap(delegate: MpvStatsReads): MpvStatsReads {
+        val now = nowMs()
+        if (invalidated.getAndSet(false) || cacheAtMs == 0L || now - cacheAtMs >= rereadCadenceMs) {
+            stringCache.clear()
+            doubleCache.clear()
+            cacheAtMs = now
+        }
+        return CachedReads(delegate)
+    }
+
+    private inner class CachedReads(private val delegate: MpvStatsReads) : MpvStatsReads {
+        override fun readString(name: String): String? {
+            if (name in STATIC_STATS_STRING_KEYS) {
+                if (stringCache.containsKey(name)) {
+                    val cached = stringCache[name]
+                    // Retry codec/hwdec until the decoder first resolves them.
+                    if (cached != null || name != "video-format") return cached
+                }
+                val value = delegate.readString(name)
+                if (value != null || name != "video-format") {
+                    stringCache[name] = value
+                }
+                return value
+            }
+            return delegate.readString(name)
+        }
+
+        override fun readDouble(name: String): Double? {
+            if (name in STATIC_STATS_DOUBLE_KEYS) {
+                if (doubleCache.containsKey(name)) {
+                    val cached = doubleCache[name]
+                    if (cached != null && cached > 0.0) return cached
+                }
+                val value = delegate.readDouble(name)
+                if (value != null && value > 0.0) {
+                    doubleCache[name] = value
+                }
+                return value
+            }
+            return delegate.readDouble(name)
+        }
+
+        override fun readLong(name: String): Long? = delegate.readLong(name)
+    }
+
+    companion object {
+        val STATIC_STATS_STRING_KEYS: Set<String> = setOf(
+            "video-format",
+            "hwdec-current",
+            "current-tracks/audio/codec",
+            "audio-codec-name",
+            "audio-codec",
+        )
+        val STATIC_STATS_DOUBLE_KEYS: Set<String> = setOf(
+            "video-params/w",
+            "video-params/h",
+            "container-fps",
+            "audio-params/samplerate",
+            "audio-params/channel-count",
+        )
     }
 }

@@ -37,12 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -515,7 +515,10 @@ private fun TvDrawerRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .scale(rowScale)
+            .graphicsLayer {
+                scaleX = rowScale
+                scaleY = rowScale
+            }
             .focusIndicator(ShapeCache.smooth28)
             .clip(ShapeCache.smooth28)
             .background(backgroundColor)
@@ -534,7 +537,10 @@ private fun TvDrawerRow(
             tint = contentColor,
             modifier = Modifier
                 .size(DrawerIconSize)
-                .scale(iconScale),
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
         )
         if (showLabel) {
             if (subtext != null) {

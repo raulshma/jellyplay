@@ -32,7 +32,14 @@ The versioning scheme: committed `version.properties`
 (`jellyplay.versionName=0.11.13`, `jellyplay.versionCode=11130`), scheme
 `major*100000 + minor*1000 + patch*10`. F-Droid gets one APK per ABI with
 `versionCode = base + abiIndex`: `arm64-v8a = +1`, `x86_64 = +2`
-(v0.11.13 → 11131 and 11132).
+(v0.11.13 → 11131 and 11132). GitHub releases sit on the same base
+([ADR 0021](../adr/0021-android-beta-release-channel.md)): the stable `X.Y.Z`
+is `base`, and its betas (`X.Y.Z-beta.N`, the opt-in Android beta channel)
+are `base − 8 + N` — so an F-Droid install of one version sits above that
+version's betas and below every build of the next, and never meets a beta
+(the fdroid flavor has no self-updater, `NoopAppUpdateCoordinator`, and the
+metadata's `UpdateCheckMode` tag pattern, `^v[0-9]+\.[0-9]+\.[0-9]+$`, does
+not match beta tags).
 
 1. **Bump `version.properties` in the release commit** on the
    `release/vX.Y.Z` branch (name and code; the branch name still drives
@@ -75,13 +82,13 @@ The versioning scheme: committed `version.properties`
    - the MR carries ONLY the latest version: replace the Builds pair with
      the new one (arm64 first, x86_64 second) and bump
      `CurrentVersion`/`CurrentVersionCode`;
-   - replace both `commit: TO-FILL-v0.11.13-tag-commit` placeholders with the
+   - replace both `commit: TO-FILL-vX.Y.Z-tag-commit` placeholders with the
      tag hash from step 4;
    - sanity-check metadata:
      ```bash
      fdroid readmeta
      fdroid checkupdates com.raulshma.jellyplay   # expect the two vercodes
-     fdroid build com.raulshma.jellyplay -t v0.11.13 --on-server -v   # if you can
+     fdroid build com.raulshma.jellyplay -t vX.Y.Z --on-server -v   # if you can
      ```
      and confirm the flavor fragment still matches: fdroidserver turns
      `gradle: [phoneFdroid]` into the task `assemblePhoneFdroidRelease`
@@ -101,7 +108,7 @@ The versioning scheme: committed `version.properties`
   with the same registered consumer key the official Jellyfin OpenSubtitles
   plugin ships (see the in-source comment, lines 526–534). Users authenticate
   with their own opensubtitles.com username/password.
-- **What's New feed** — `GitHubReleasesApiImpl.kt:243,247` GETs
+- **What's New feed** — `GitHubReleasesApiImpl.fetchReleaseNotes` GETs
   `https://api.github.com/repos/raulshma/jellyplay/releases`, read-only, in ALL
   builds. The self-update download/install path is STORE-ONLY: the fdroid build
   removes `REQUEST_INSTALL_PACKAGES` and the updater (`verify-apk.sh` output
@@ -230,7 +237,8 @@ Rules that keep the two channels disjoint:
   ANY universal suffix regardless of flavor.
 - fdroid builds never pass `-PversionCode`; the code comes from
   `version.properties` + abiIndex (11091/11092), matching the metadata's
-  `VercodeOperation`.
+  `VercodeOperation`. No other lane passes it either (ADR-0021): GitHub
+  releases pass `-PversionName` and the code follows.
 - `version.properties` and the tag must agree (`v<versionName> == tag`); the
   lane asserts it.
 - A weekly watchdog (`fdroid-determinism.yml`) builds the same commit at two

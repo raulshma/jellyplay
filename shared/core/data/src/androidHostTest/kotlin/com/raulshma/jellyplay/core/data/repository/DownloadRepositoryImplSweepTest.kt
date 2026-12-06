@@ -151,4 +151,49 @@ class DownloadRepositoryImplSweepTest {
         coVerify(exactly = 0) { downloadPolicyDao.deleteSuggestionsBySeriesId(any()) }
         unmockkStatic("com.raulshma.jellyplay.core.data.repository.RoomTransactionsKt")
     }
+
+    @Test
+    fun `sweep batches metadata deletes across offline_media playback_state and sync_baseline`() = runTest {
+        every { preferencesStore.downloads } returns MutableStateFlow(DownloadsSlice(autoDownloadKeepDays = 7))
+        val cutoff = fixedNowMillis - 7L * 24 * 60 * 60 * 1000
+        val swept = listOf("ep-1", "ep-2").mapIndexed { idx, mediaId ->
+            DownloadEntity(
+                id = "dl-${idx + 1}",
+                mediaItemId = mediaId,
+                name = "Episode ${idx + 1}",
+                mediaType = "EPISODE",
+                downloadPath = "",
+                downloadUrl = "https://stream/$mediaId",
+                totalSizeBytes = 0L,
+                downloadedBytes = 0L,
+                status = DownloadStatus.COMPLETED.name,
+                seriesId = "s1",
+                completedAt = cutoff - 1_000L,
+            )
+        }
+        coEvery { downloadDao.getCompletedOlderThan(cutoff) } returns swept
+        coEvery { playbackStateDao.getPlayedFlagsFor(listOf("ep-1", "ep-2")) } returns listOf(
+            PlayedFlagRow("ep-1", isPlayed = true),
+            PlayedFlagRow("ep-2", isPlayed = true),
+        )
+        coEvery { downloadDao.getTotalBytesFor(listOf("dl-1", "dl-2")) } returns 2_000L
+        mockkStatic("com.raulshma.jellyplay.core.data.repository.RoomTransactionsKt")
+        coEvery { database.withTransaction(any<suspend () -> Any?>()) } coAnswers {
+            secondArg<suspend () -> Any?>().invoke()
+        }
+
+        try {
+            val result = repository().sweepExpiredAutoDownloads()
+
+            assertEquals(2, result.deletedCount)
+            coVerify(exactly = 1) { offlineMediaDao.deleteByIds(listOf("ep-1", "ep-2")) }
+            coVerify(exactly = 1) { playbackStateDao.deleteByIds(listOf("ep-1", "ep-2")) }
+            coVerify(exactly = 1) { syncBaselineDao.deleteByIds(listOf("ep-1", "ep-2")) }
+            coVerify(exactly = 0) { offlineMediaDao.deleteById(any()) }
+            coVerify(exactly = 0) { playbackStateDao.deleteById(any()) }
+            coVerify(exactly = 0) { syncBaselineDao.deleteById(any()) }
+        } finally {
+            unmockkStatic("com.raulshma.jellyplay.core.data.repository.RoomTransactionsKt")
+        }
+    }
 }

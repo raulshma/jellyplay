@@ -25,6 +25,9 @@ import com.raulshma.jellyplay.core.data.worker.PlaybackSyncReconnectListener
 import com.raulshma.jellyplay.core.data.worker.PlaybackSyncScheduler
 import com.raulshma.jellyplay.core.data.worker.SettingsSyncBackgroundTrigger
 import com.raulshma.jellyplay.core.data.worker.UserDataSyncScheduler
+import com.raulshma.jellyplay.core.datastore.ArrSecureCredentialsStore
+import com.raulshma.jellyplay.core.datastore.SeerrSecureCredentialsStore
+import com.raulshma.jellyplay.core.datastore.SubtitleProviderSecureCredentialsStore
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
@@ -198,6 +201,9 @@ fun androidAppModule(context: Context): Module = module {
             updateCoordinator = lazy { get<AppUpdateCoordinator>() },
             whatsNewCoordinator = lazy { get<WhatsNewCoordinator>() },
             syncPlayOpenCoordinator = lazy { get<SyncPlayOpenCoordinator>() },
+            seerrSecureCredentialsStore = lazy { get<SeerrSecureCredentialsStore>() },
+            arrSecureCredentialsStore = lazy { get<ArrSecureCredentialsStore>() },
+            subtitleProviderSecureCredentialsStore = lazy { get<SubtitleProviderSecureCredentialsStore>() },
         )
     }
 

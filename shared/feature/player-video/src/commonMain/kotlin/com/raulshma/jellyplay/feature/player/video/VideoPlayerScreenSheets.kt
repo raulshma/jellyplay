@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.WaveSine
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.feature.player.video.components.AVSyncSheet
 import com.raulshma.jellyplay.feature.player.video.components.AspectRatioSheet
@@ -21,6 +23,7 @@ import com.raulshma.jellyplay.feature.player.video.components.VideoQueueSheet
 import com.raulshma.jellyplay.feature.player.video.components.DecoderPickerSheet
 import com.raulshma.jellyplay.feature.player.video.components.EpisodePickerSheet
 import com.raulshma.jellyplay.feature.player.video.components.PlaybackInfoOverlay
+import com.raulshma.jellyplay.feature.player.video.components.PlayerVersionPickerSheet
 import com.raulshma.jellyplay.feature.player.video.components.QualityPickerSheet
 import com.raulshma.jellyplay.feature.player.video.components.RememberPreferenceToggle
 import com.raulshma.jellyplay.feature.player.video.components.SleepTimerSheet
@@ -133,6 +136,7 @@ internal fun PlayerSheetRouter(
                 onSelect = { viewModel.onEvent(VideoPlayerUiEvent.SelectAudioTrack(it)) },
                 onReset = if (trackState.hasAudioOverride) { { viewModel.onEvent(VideoPlayerUiEvent.ResetAudioTrack) } } else null,
                 onDismiss = inputs.dismissSheet,
+                icon = Tabler.Outline.WaveSine,
                 footer = if (uiState.media.seriesId != null) {
                     {
                         // Per-series audio-language preference toggle. Saving
@@ -318,17 +322,23 @@ internal fun PlayerSheetRouter(
              )
          }
         is PlayerSheet.Version -> {
-            // Version rows mirror the session state (collected via the media
-            // slice): one row per media source, the current one marked.
+            // Version cards mirror the session state (collected via the media
+            // slice): one rich card per media source, the current one marked.
             val trackState by sheets.trackState.collectAsStateWithLifecycle()
-            TrackPickerSheet(
-                title = stringResource(Res.string.player_video_version),
-                tracks = buildVersionTrackOptions(
+            val versionOptions = remember(
+                uiState.media.mediaSources,
+                uiState.media.currentMediaSource?.id,
+            ) {
+                buildPlayerVersionOptions(
                     mediaSources = uiState.media.mediaSources,
                     currentSourceId = uiState.media.currentMediaSource?.id,
-                ),
-                onSelect = { option ->
-                    option.id?.let { viewModel.onEvent(VideoPlayerUiEvent.SelectMediaSource(it)) }
+                )
+            }
+            PlayerVersionPickerSheet(
+                title = stringResource(Res.string.player_video_version),
+                options = versionOptions,
+                onSelect = { sourceId ->
+                    viewModel.onEvent(VideoPlayerUiEvent.SelectMediaSource(sourceId))
                 },
                 onDismiss = inputs.dismissSheet,
                 footer = {

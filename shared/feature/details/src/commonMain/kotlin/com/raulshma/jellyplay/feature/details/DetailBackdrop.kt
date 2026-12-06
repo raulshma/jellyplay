@@ -27,8 +27,11 @@ import androidx.compose.ui.unit.dp
 import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
+import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
+import com.raulshma.jellyplay.core.ui.image.wideCardDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 
 /**
@@ -63,6 +66,11 @@ internal fun DetailBackdrop(
     preferences: DetailPreferences,
     scrollState: DetailScrollState,
     modifier: Modifier = Modifier,
+    /**
+     * List-card backdrop URL matching the Home wide-row request (`maxWidth = 960`)
+     * for [rememberMediaImageMemoryCacheKey]. Defaults to [getBackdropUrl].
+     */
+    getPlaceholderBackdropUrl: (String) -> String = getBackdropUrl,
     /**
      * On-disk backdrop path for the current item (DetailAssets.backdropPath).
      * Preferred over the server [getBackdropUrl] so a LOCAL origin renders
@@ -113,6 +121,14 @@ internal fun DetailBackdrop(
     // focus-preview semantic is not gating). The port being absent counts
     // as NOT focus-gated: an unwired call site keeps today's mount.
     val isTv = LocalTvMode.current
+    val adaptiveInfo = LocalAdaptiveInfo.current
+    val placeholderDecodeSize = remember(adaptiveInfo, isTv, coverHero) {
+        if (coverHero != BookCoverHero.NONE) {
+            rowCardDecodeSize(width = 360, aspectRatio = 2f / 3f)
+        } else {
+            wideCardDecodeSize(adaptiveInfo, isTv)
+        }
+    }
     val windowVisible = rememberWindowVisible()
     val mountPreview = trailerPreviewShouldMount(
         trailerAutoplayEnabled = preferences.trailerAutoplay,
@@ -179,18 +195,17 @@ internal fun DetailBackdrop(
             // book cover's poster path) for a LOCAL origin; fall back to the
             // server URL for REMOTE or when no local path was resolved.
             // The placeholder handoff reuses the wide-row tile's cached decode
-            // (the resume/next-up cards show the SAME server backdrop URL at
-            // MediaImage's 384² default) while this full-bleed decode runs, so
-            // the artwork stays on screen across the navigation instead of
-            // dropping to the blurHash. Key built from the DISPLAY url: a local
-            // origin hands off from the offline row's identical local path.
+            // (matching Home's `maxWidth = 960` URL and `wideCardDecodeSize`, or
+            // PosterCard's 360×540 cover for books) while this full-bleed decode
+            // runs, so the artwork stays on screen across navigation instead of
+            // dropping to the blurHash.
             MediaImage(
                 url = localBackdropPath ?: getBackdropUrl(backdropId),
                 contentDescription = null,
                 blurHash = backdropBlurHash,
                 placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
-                    url = localBackdropPath ?: getBackdropUrl(backdropId),
-                    size = CoilSize(384, 384),
+                    url = localBackdropPath ?: getPlaceholderBackdropUrl(backdropId),
+                    size = placeholderDecodeSize,
                 ),
                 modifier = backdropModifier
                     .then(

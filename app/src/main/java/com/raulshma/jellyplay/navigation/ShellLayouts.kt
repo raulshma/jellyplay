@@ -21,6 +21,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,9 +29,9 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -244,7 +245,7 @@ internal fun PhoneContent(
     audioPlaybackManager: ShellAudioSurface,
     audioItemId: String?,
     onDismissMiniPlayer: () -> Unit,
-    animatedNavBarColor: Color,
+    animatedNavBarColorState: State<Color>,
     showNavBarLabels: Boolean,
     offlineMode: com.raulshma.jellyplay.core.model.OfflineMode = com.raulshma.jellyplay.core.model.OfflineMode.ONLINE,
     isGoingOnline: Boolean = false,
@@ -432,7 +433,7 @@ internal fun PhoneContent(
             },
             navigationSuiteColors = NavigationSuiteDefaults.colors(
                 navigationBarContainerColor = if (isAudioPlayerScreen) Color.Transparent else MaterialTheme.colorScheme.surface,
-                navigationRailContainerColor = animatedNavBarColor,
+                navigationRailContainerColor = animatedNavBarColorState.value,
             ),
         ) {
             // Gradient variants (Synthwave, Aurora) paint a full-bleed vertical
@@ -597,7 +598,7 @@ internal fun PhoneContent(
                         currentTopLevel = currentTopLevel,
                         onNavigate = { navigator.navigate(it) },
                         showLabels = showNavBarLabels,
-                        containerColor = animatedNavBarColor,
+                        containerColor = animatedNavBarColorState.value,
                         isOverflowExpanded = isOverflowExpanded,
                         onOverflowToggle = onOverflowToggle,
                         downloadCount = downloadCount,
@@ -654,7 +655,7 @@ internal fun NavIcon(
     tint: Color = androidx.compose.material3.LocalContentColor.current,
     iconSize: Dp = 24.dp,
 ) {
-    val scale by androidx.compose.animation.core.animateFloatAsState(
+    val scaleState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (selected) 1.15f else 1.0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "iconScale",
@@ -665,6 +666,10 @@ internal fun NavIcon(
         tint = tint,
         modifier = androidx.compose.ui.Modifier
             .size(iconSize)
-            .scale(scale),
+            .graphicsLayer {
+                val scale = scaleState.value
+                scaleX = scale
+                scaleY = scale
+            },
     )
 }

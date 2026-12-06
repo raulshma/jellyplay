@@ -522,6 +522,7 @@ private fun SeerrDetailContent(
                                     MediaImage(
                                         url = posterUrl ?: "",
                                         contentDescription = title,
+                                        size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(240.dp, 360.dp),
                                         modifier = Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop
                                     )
@@ -595,6 +596,7 @@ private fun SeerrDetailContent(
                                     MediaImage(
                                         url = posterUrl ?: "",
                                         contentDescription = title,
+                                        size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(120.dp, 180.dp),
                                         modifier = Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop
                                     )
@@ -1123,6 +1125,7 @@ private fun CastSection(
                         MediaImage(
                             url = profileUrl ?: "",
                             contentDescription = name,
+                            size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(80.dp),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )

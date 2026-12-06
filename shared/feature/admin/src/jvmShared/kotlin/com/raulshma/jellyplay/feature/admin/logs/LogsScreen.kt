@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -109,6 +110,9 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_tab_log_fi
 
 /** Typing pause before the message filter runs off Main. */
 private const val LOG_SEARCH_DEBOUNCE_MS = 300L
+
+/** Duration for which newly appended log lines stay highlighted. */
+private const val LOG_HIGHLIGHT_DURATION_MS = 4_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -219,20 +223,27 @@ fun LogsScreen(
                     // triple could tear mid-load), so keying the filter on the
                     // instance covers every publish.
                     val loadedFile = (state.panelPhase as? LogPanelPhase.Loaded)?.file
-                    // The O(n) message filter over the retained line window
-                    // runs off Main after a typing pause — per-keystroke
-                    // main-thread filtering of thousands of lines is the
-                    // jank source. Each edit restarts this effect (cancel
-                    // and replace), which IS the debounce; the file-name
-                    // filter is a tiny list and stays inline.
-                    var filteredLines by remember(loadedFile) { mutableStateOf(loadedFile?.lines.orEmpty()) }
+                    // Keyed on file identity (name) rather than SelectedLogFile
+                    // instance so 5 s polls updating the same file never flash
+                    // the full unfiltered tail before re-applying the query.
+                    var filteredLines by remember(loadedFile?.name) {
+                        mutableStateOf(
+                            if (query.isEmpty()) loadedFile?.lines.orEmpty() else emptyList()
+                        )
+                    }
+                    var lastDebouncedQuery by remember(loadedFile?.name) { mutableStateOf(query) }
                     LaunchedEffect(loadedFile, query) {
+                        val lines = loadedFile?.lines.orEmpty()
                         if (query.isEmpty()) {
-                            filteredLines = loadedFile?.lines.orEmpty()
+                            lastDebouncedQuery = query
+                            filteredLines = lines
                         } else {
-                            delay(LOG_SEARCH_DEBOUNCE_MS)
+                            if (query != lastDebouncedQuery) {
+                                delay(LOG_SEARCH_DEBOUNCE_MS)
+                                lastDebouncedQuery = query
+                            }
                             filteredLines = withContext(Dispatchers.Default) {
-                                (loadedFile?.lines.orEmpty()).filter { query in it.text }
+                                lines.filter { query in it.text }
                             }
                         }
                     }
@@ -399,6 +410,24 @@ private fun LogFilesTab(
                     }
                 }
 
+                var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(lines) {
+                    val expiries = lines
+                        .asSequence()
+                        .filter { it.isNew }
+                        .map { it.addedTime + LOG_HIGHLIGHT_DURATION_MS }
+                        .distinct()
+                        .sorted()
+                        .toList()
+                    if (expiries.isEmpty()) return@LaunchedEffect
+                    nowMs = System.currentTimeMillis()
+                    for (expiry in expiries) {
+                        val waitMs = expiry - System.currentTimeMillis()
+                        if (waitMs > 0L) delay(waitMs)
+                        nowMs = System.currentTimeMillis()
+                    }
+                }
+
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -413,16 +442,7 @@ private fun LogFilesTab(
                         contentType = { "logLine" },
                     ) { line ->
                         val annotatedLine = remember(line.text) { annotatedLogLine(parseLogLineSpans(line.text)) }
-
-                        var isHighlighted by remember(line.index, line.addedTime) {
-                            mutableStateOf(line.isNew)
-                        }
-                        LaunchedEffect(line.index, line.addedTime) {
-                            if (line.isNew) {
-                                delay(4000)
-                                isHighlighted = false
-                            }
-                        }
+                        val isHighlighted = line.isNew && nowMs < line.addedTime + LOG_HIGHLIGHT_DURATION_MS
                         val highlightAlpha by animateFloatAsState(
                             targetValue = if (isHighlighted) 0.15f else 0.0f,
                             animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),

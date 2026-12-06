@@ -1,32 +1,36 @@
 package com.raulshma.jellyplay.feature.player.video
 
+import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.model.MediaSource
+import com.raulshma.jellyplay.core.model.MediaSourceVersionInfo
+import com.raulshma.jellyplay.core.model.toVersionDisplayInfo
 
 /**
- * Builds the [TrackOption] rows for the player's Version sheet from the
- * session detail's media sources. Each row carries its media-source id in
- * [TrackOption.id] (the select handler routes it to
- * [PlayerSessionManager.switchMediaSource]); the positional [TrackOption.index]
- * only serves as the LazyColumn key. The label is the server version name —
- * suffixed with the derived quality badge (" · 4K HDR10") when one resolves,
- * and falling back to the quality/container/id ladder for unnamed sources
- * ([MediaSource.versionLabel]). Pure → directly unit-testable.
+ * One resolved card of the in-player Version sheet — the pure output of
+ * [buildPlayerVersionOptions], backed by [MediaSource.toVersionDisplayInfo] so
+ * the in-player picker and the details screen's `VersionPickerSheet` share one
+ * single version-formatting path.
  */
-internal fun buildVersionTrackOptions(
+@Immutable
+internal data class PlayerVersionOption(
+    /** The media-source id routed to [PlayerSessionManager.switchMediaSource]. */
+    val sourceId: String,
+    /** Structured presentation (headline, multi-line plugin details, quality, specs, type). */
+    val info: MediaSourceVersionInfo,
+    val isSelected: Boolean,
+)
+
+/**
+ * Builds [PlayerVersionOption] cards for the player's Version sheet from the
+ * session detail's media sources. Pure → directly unit-testable.
+ */
+internal fun buildPlayerVersionOptions(
     mediaSources: List<MediaSource>,
     currentSourceId: String?,
-): List<TrackOption> = mediaSources.mapIndexed { index, source ->
-    val quality = source.qualityLabel()
-    val label = when {
-        source.name.isBlank() -> source.versionLabel()
-        quality == null -> source.name
-        else -> "${source.name} · $quality"
-    }
-    TrackOption(
-        index = index,
-        label = label,
-        language = null,
+): List<PlayerVersionOption> = mediaSources.map { source ->
+    PlayerVersionOption(
+        sourceId = source.id,
+        info = source.toVersionDisplayInfo(),
         isSelected = source.id == currentSourceId,
-        id = source.id,
     )
 }

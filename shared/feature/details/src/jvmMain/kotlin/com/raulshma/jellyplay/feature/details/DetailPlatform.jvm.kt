@@ -117,6 +117,9 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
             // The awards-badge toggle read (the AppearanceStore single, the
             // datastore common graph) — the externalRatings OMDb leg's pref half.
             appearanceStore = get(),
+            playlistEntriesReader = get(),
+            offlinePlaylistEntries = get(),
+            playlistRepository = get(),
         )
     }
     // #147 merge: Collection/Person VMs left commonMain when their closure

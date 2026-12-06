@@ -324,10 +324,8 @@ class UnifiedMediaDetailProviderImplTest {
         val states = mutableListOf<DetailLoadState>()
         val job = launch { provider.observe("m1").collect { states += it } }
         advanceUntilIdle()
-        assertEquals(
-            DetailOrigin.LOCAL_REMOTE_FAILURE,
-            states.filterIsInstance<DetailLoadState.Loaded>().last().snapshot.context.origin,
-        )
+        val fallback = states.filterIsInstance<DetailLoadState.Loaded>().last().snapshot
+        assertEquals(DetailOrigin.LOCAL_REMOTE_FAILURE, fallback.context.origin)
 
         // Flip offline -> online to trigger a reconnect retry.
         mode.value = OfflineMode.OFFLINE_MANUAL
@@ -335,11 +333,61 @@ class UnifiedMediaDetailProviderImplTest {
         mode.value = OfflineMode.ONLINE
         advanceUntilIdle()
 
-        assertEquals(
-            DetailOrigin.REMOTE,
-            states.filterIsInstance<DetailLoadState.Loaded>().last().snapshot.context.origin,
-        )
+        val remote = states.filterIsInstance<DetailLoadState.Loaded>().last().snapshot
+        assertEquals(DetailOrigin.REMOTE, remote.context.origin)
+        // The retry is a different detail under a different origin: re-using
+        // the fallback's generation would read as an attachment tick, and the
+        // consumer would keep the fallback's origin.
+        assertTrue(remote.contentGeneration > fallback.contentGeneration)
         coVerify(atLeast = 2) { detailFeed.getMediaDetail("m1", any()) }
+        job.cancel()
+    }
+
+    @Test
+    fun `a mode flip publishes its re-resolution under a new content generation`() = runTest {
+        val mode = MutableStateFlow(OfflineMode.ONLINE)
+        val download = MutableStateFlow<DownloadItem?>(null)
+        every { offlineModeManager.offlineMode } returns mode
+        every { offlineRepository.getOfflineDetail("m1") } returns MutableStateFlow(localMovie())
+        every { downloadRepository.getDownloadByMediaItemIdFlow("m1") } returns download
+        every { offlineRepository.getOfflineSyncState("m1") } returns flowOf(null)
+        coEvery { episodeCatalogue.loadSeriesEpisodes(any(), any()) } returns Result.success(
+            EpisodeCatalogueSnapshot.empty("unused"),
+        )
+        coEvery { playbackSourceResolver.resolveUsableDownload("m1") } returns null
+        coEvery { downloadRepository.loadLocalSubtitleManifest(any(), any()) } returns null
+        coEvery { localStreamProbe.probe(any()) } returns emptyList()
+        coEvery { detailFeed.getMediaDetail("m1", any()) } returns Result.success(movieDetail())
+
+        val provider = buildProvider()
+        val loaded = mutableListOf<DetailLoadState.Loaded>()
+        val job = launch { provider.observe("m1").collect { (it as? DetailLoadState.Loaded)?.let(loaded::add) } }
+        advanceUntilIdle()
+        val remote = loaded.last().snapshot
+        assertEquals(DetailOrigin.REMOTE, remote.context.origin)
+
+        // A flip away from online carries no refresh tick: the re-resolution
+        // is driven by the mode alone, yet it is a different detail under a
+        // different origin. The consumer tells a re-resolution from an
+        // attachment tick by the generation alone, so a re-used generation
+        // read as "same content" and only the capability slice followed the
+        // flip — the origin stayed REMOTE.
+        mode.value = OfflineMode.OFFLINE_MANUAL
+        advanceUntilIdle()
+        val local = loaded.last().snapshot
+        assertEquals(DetailOrigin.LOCAL_OFFLINE_MODE, local.context.origin)
+        assertTrue(
+            local.contentGeneration > remote.contentGeneration,
+            "a published re-resolution must mint its own content generation",
+        )
+
+        // An attachment tick is still the same content: it keeps the
+        // generation its resolution was published under.
+        download.value = completedDownload()
+        advanceUntilIdle()
+        val tick = loaded.last().snapshot
+        assertEquals(local.contentGeneration, tick.contentGeneration)
+        assertNotNull(tick.context.download)
         job.cancel()
     }
 

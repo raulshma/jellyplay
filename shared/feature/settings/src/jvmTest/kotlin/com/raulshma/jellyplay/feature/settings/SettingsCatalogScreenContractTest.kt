@@ -4,18 +4,22 @@ import com.raulshma.jellyplay.core.model.AudioNormalizationMode
 import com.raulshma.jellyplay.core.model.AudioPreferences
 import com.raulshma.jellyplay.core.model.MediaSegmentType
 import com.raulshma.jellyplay.core.model.PauseScreensaverMode
-import com.raulshma.jellyplay.core.model.PlaybackPreferences
+import com.raulshma.jellyplay.core.model.PlaybackBasicsPreferences
+import com.raulshma.jellyplay.core.model.PlaybackVideoQualityPreferences
 import com.raulshma.jellyplay.core.model.PlayerType
 import com.raulshma.jellyplay.core.model.ThemeMode
 import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.ui.navigation.Route
+import java.io.File
 import kotlin.reflect.KClass
+import kotlin.reflect.KProperty0
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * The catalog ↔ screen contract (the drift guard) for the single-sourced row
@@ -479,40 +483,120 @@ class SettingsCatalogScreenContractTest {
         assertTrue(SettingsScreenGroups.audio.rowAdmitted(AudioRows.EqualizerPreset.id, advanced))
     }
 
-    @Test
-    fun `every playback WhenOn parent rides the screen's admission flags`() {
-        // All parent toggles on: playbackRowAdmissionFlags' parentsOn set must
-        // then cover EVERY WhenOn parentId the playback groups declare. The
-        // AUDIO_PASSTHROUGH pair dropping out of the wiring makes the five
-        // per-codec passthrough rows invisible — this guard turns that drift
-        // into a loud test failure instead of a blank stretch of settings
-        // screen.
-        val everyParentOn = playbackRowAdmissionFlags(
+    // ── Per-leaf admission wiring (source scan) ─────────────────────────
+
+    private val featurePackageDir = "shared/feature/settings/src/commonMain/kotlin/com/raulshma/jellyplay/feature/settings"
+
+    /** The playback hub and every group its leaves declare, in the hub's entrance order. */
+    private val playbackGroups: List<KProperty0<SettingsSearchItemGroup>> = listOf(
+        SettingsScreenGroups::playbackHub,
+        SettingsScreenGroups::playbackBasics,
+        SettingsScreenGroups::playbackControls,
+        SettingsScreenGroups::playbackPlayerChrome,
+        SettingsScreenGroups::playbackAdvancedVideo,
+        SettingsScreenGroups::playbackEngine,
+        SettingsScreenGroups::playbackMediaSegments,
+        SettingsScreenGroups::playbackSyncPlay,
+        SettingsScreenGroups::playbackCasting,
+        SettingsScreenGroups::playbackDvr,
+    )
+
+    /** Feature-package sources with comments dropped, keyed by package-relative path; read once. */
+    private val featurePackageSources: Map<String, String> by lazy {
+        val packageDir = repoRoot().resolve(featurePackageDir)
+        packageDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .associate { it.relativeTo(packageDir).path to stripComments(it.readText()) }
+    }
+
+    /** `val <name>[: Type] = <Builder>RowAdmissionFlags(` — the assignment a screen builds its row flags through. */
+    private val flagsBuilderAssignment =
+        Regex("""\bval\s+\w+\s*(?::\s*[\w.]+\s*)?=\s*([A-Za-z_]*RowAdmissionFlags)\(""")
+
+    /**
+     * The screen declaring [group]: the one feature-package file whose source
+     * builds `SettingsScreenGroups.<group name>`. Located by that use, never
+     * listed — so no row of the admission table can name the wrong screen.
+     */
+    private fun screenDeclaring(group: KProperty0<SettingsSearchItemGroup>): Map.Entry<String, String> {
+        val use = "SettingsScreenGroups.${group.name}.asScreenGroup"
+        val declaring = featurePackageSources.filterValues { use in it }.entries.toList()
+        assertEquals(1, declaring.size, "expected exactly one screen building ${group.name}, found ${declaring.map { it.key }}")
+        return declaring.single()
+    }
+
+    /**
+     * How [screen] builds the flags it hands its rows, read from its own
+     * source: `RowAdmissionFlags` for the plain toggle pair, a
+     * `…RowAdmissionFlags` fold for a leaf with WhenOn parents, null when it
+     * builds none. Several builders in one screen is not guessed at.
+     */
+    private fun flagsBuilderOf(screen: Map.Entry<String, String>): String? {
+        val builders = flagsBuilderAssignment.findAll(screen.value).map { it.groupValues[1] }.distinct().toList()
+        assertTrue(builders.size <= 1, "${screen.key} builds its row flags through several builders: $builders")
+        return builders.singleOrNull()
+    }
+
+    /**
+     * The flags [builder] yields with every parent toggle on and advanced
+     * settings shown — for a fold, the real fold over its leaf's read model.
+     * A fold this test has no inputs for is not substituted: it fails.
+     */
+    private fun flagsWithEveryParentOn(builder: String?): RowAdmissionFlags = when (builder) {
+        null -> RowAdmissionFlags()
+        "RowAdmissionFlags" -> RowAdmissionFlags(isTv = false, showAdvanced = true)
+        "playbackBasicsRowAdmissionFlags" -> playbackBasicsRowAdmissionFlags(
             isTv = false,
             showAdvanced = true,
-            preferences = PlaybackPreferences(
-                dialogueBoostEnabled = true,
+            preferences = PlaybackBasicsPreferences(
                 videoAutoplayNext = true,
-                audioPassthrough = true,
-                spatialAudioEnabled = true,
                 pauseScreensaverMode = PauseScreensaverMode.CLOCK,
             ),
         )
-        val declaredParents = listOf(
-            SettingsScreenGroups.playbackHub,
-            SettingsScreenGroups.playbackBasics,
-            SettingsScreenGroups.playbackControls,
-            SettingsScreenGroups.playbackPlayerChrome,
-            SettingsScreenGroups.playbackAdvancedVideo,
-            SettingsScreenGroups.playbackEngine,
-            SettingsScreenGroups.playbackMediaSegments,
-            SettingsScreenGroups.playbackSyncPlay,
-            SettingsScreenGroups.playbackCasting,
-            SettingsScreenGroups.playbackDvr,
-        ).flatMap { group -> group.admissions.values.flatMap(::whenOnParents) }
+        "playbackVideoQualityRowAdmissionFlags" -> playbackVideoQualityRowAdmissionFlags(
+            isTv = false,
+            showAdvanced = true,
+            preferences = PlaybackVideoQualityPreferences(
+                dialogueBoostEnabled = true,
+                audioPassthrough = true,
+                spatialAudioEnabled = true,
+            ),
+        )
+        else -> fail("$builder builds a leaf's admission flags but this test does not run it — add its every-parent-on inputs here")
+    }
+
+    @Test
+    fun `every playback WhenOn parent rides its leaf's admission flags`() {
+        // Per leaf (ADR-0020): each screen builds the admission flags it hands
+        // its rows, so every WhenOn parentId its groups declare must be
+        // covered by THOSE flags with all parent toggles on. The
+        // AUDIO_PASSTHROUGH pair dropping out of the Video quality wiring
+        // makes the five per-codec passthrough rows invisible — this guard
+        // turns that drift into a loud test failure instead of a blank
+        // stretch of settings screen. A parent that sneaks onto a screen
+        // building the plain flags fails here too. Which builder a screen
+        // uses is read from the screen's own source (a cross-pin pins the
+        // object, not a replica), and the folds run for real.
+        val screenFlags = playbackGroups.map { group ->
+            val screen = screenDeclaring(group)
+            val builder = flagsBuilderOf(screen)
+            if (builder != null && builder != "RowAdmissionFlags") {
+                assertTrue(
+                    "fun $builder(" in screen.value,
+                    "${group.name}: its fold $builder is declared outside ${screen.key} (ADR-0020: a leaf's fold lives in its leaf's screen file)",
+                )
+            }
+            Triple(group.name, group.get(), flagsWithEveryParentOn(builder))
+        }
+        val declaredParents = screenFlags.flatMap { (_, group, _) -> group.admissions.values.flatMap(::whenOnParents) }
         assertTrue(declaredParents.isNotEmpty(), "the ratchet needs WhenOn declarations to guard")
-        val missing = declaredParents.filter { it !in everyParentOn.parentsOn }
-        assertEquals(emptyList(), missing, "WhenOn parents missing from playbackRowAdmissionFlags wiring")
+        val missing = screenFlags.flatMap { (leaf, group, flags) ->
+            group.admissions.values
+                .flatMap(::whenOnParents)
+                .filter { it !in flags.parentsOn }
+                .map { parent -> "$leaf: WhenOn parent $parent" }
+        }
+        assertEquals(emptyList(), missing, "WhenOn parents missing from their screen's admission flags")
     }
 
     /** Every WhenOn parent a gate tree carries, nested [RowAdmission.All]s included. */
@@ -521,6 +605,21 @@ class SettingsCatalogScreenContractTest {
         is RowAdmission.All -> admission.gates.flatMap { whenOnParents(it) }
         else -> emptyList()
     }
+
+    /** Walks up from the test working dir (shared/feature/settings) to settings.gradle.kts. */
+    private fun repoRoot(): File {
+        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+        while (dir != null) {
+            if (File(dir, "settings.gradle.kts").isFile) return dir
+            dir = dir.parentFile
+        }
+        error("could not locate repo root (no settings.gradle.kts walking up from ${System.getProperty("user.dir")})")
+    }
+
+    /** Drops line and block comments so doc mentions don't count as calls. */
+    private fun stripComments(text: String): String = text
+        .replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "")
+        .replace(Regex("""//[^\n]*"""), "")
 
     @Test
     fun `notification rows carry the declared gates the strict count reads`() {

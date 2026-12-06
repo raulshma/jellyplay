@@ -67,6 +67,42 @@ class PdfOutlineParserTest {
     }
 
     @Test
+    fun `large multi-page outline resolves every entry in order`() {
+        val pageCount = 250
+        val path = writePdf { document ->
+            val pages = List(pageCount) { PDPage().also(document::addPage) }
+            val outline = PDDocumentOutline()
+            for (idx in 0 until pageCount step 5) {
+                val chapter = PDOutlineItem().apply {
+                    setTitle("Chapter $idx")
+                    setDestination(pages[idx])
+                }
+                if (idx + 2 < pageCount) {
+                    chapter.addLast(
+                        PDOutlineItem().apply {
+                            setTitle("Section ${idx + 2}")
+                            setDestination(pages[idx + 2])
+                        },
+                    )
+                }
+                outline.addLast(chapter)
+            }
+            document.documentCatalog.documentOutline = outline
+        }
+
+        val nodes = parser.parse(path)
+
+        assertEquals(pageCount / 5, nodes.size)
+        nodes.forEachIndexed { i, node ->
+            val expectedPage = i * 5
+            assertEquals("Chapter $expectedPage", node.title)
+            assertEquals(expectedPage, node.pageIndex)
+            assertEquals(1, node.children.size)
+            assertEquals(expectedPage + 2, node.children.single().pageIndex)
+        }
+    }
+
+    @Test
     fun `document without an outline parses to empty`() {
         val path = writePdf { } // pages only, no outline
         assertTrue(parser.parse(path).isEmpty())

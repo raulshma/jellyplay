@@ -136,6 +136,12 @@
     <string name="settings_check_updates_subtitle">Periodically check GitHub for new releases</string>
     <string name="settings_download_updates_automatically">Download Updates Automatically</string>
     <string name="settings_download_updates_subtitle">New updates download right away instead of waiting for you to tap Download</string>
+    <string name="settings_beta_updates">Beta updates</string>
+    <string name="settings_beta_updates_subtitle">Get early test builds of the next version before it ships</string>
+    <string name="settings_beta_on_build_note">You're on a beta build. You'll move on to the stable version once it ships.</string>
+    <string name="settings_beta_join_title">Turn on beta updates?</string>
+    <string name="settings_beta_join_message">Beta builds are early test versions and may be less stable than a release. They install over the app and keep your data. You can't go back to the previous stable version — you move forward to the next one. You can turn beta updates off at any time.</string>
+    <string name="settings_beta_join_confirm">Turn on betas</string>
     <string name="settings_check_for_updates">Check for Updates</string>
     <string name="settings_update_dismiss_title">Hide Dismissed Updates For</string>
     <string name="settings_update_dismiss_subtitle">How long an update you dismissed with "Later" stays hidden</string>
@@ -793,6 +799,7 @@
     <string name="diff_show_advanced_settings">Show Advanced Settings</string>
     <string name="diff_self_update_check">Self-Update Check</string>
     <string name="diff_self_update_download">Self-Update Auto Download</string>
+    <string name="diff_self_update_channel">Update Channel</string>
     <string name="diff_update_dismiss_period">Update Dismiss Period</string>
     <string name="diff_vlc_skip_frame">LibVLC Skip Frame</string>
     <string name="settings_whatsnew_title">What's New</string>

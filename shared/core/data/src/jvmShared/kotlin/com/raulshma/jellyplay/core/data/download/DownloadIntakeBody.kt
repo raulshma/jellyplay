@@ -37,6 +37,8 @@ open class DownloadIntakeBody(
     /** The detail-read family seam. */
     private val detailFeed: DetailFeed,
     private val downloadsStore: DownloadsStore,
+    /** The playlist batch verb's core — the one path that writes a playlist's offline copy. */
+    private val playlistDownloads: PlaylistDownloadCore,
     /** Resolved no-source error copy — the twins' single real platform delta. */
     private val noSourceError: () -> String,
 ) : DownloadIntake {
@@ -78,6 +80,9 @@ open class DownloadIntakeBody(
         }
         return downloadRepository.downloadSeries(seriesId, episodeIds)
     }
+
+    override suspend fun startPlaylist(playlistId: String): Result<PlaylistDownloadResult> =
+        playlistDownloads.startPlaylist(playlistId)
 
     override suspend fun startFromItem(item: MediaItem): DownloadRequestResult {
         val inline = item.mediaType.isVideoType || item.mediaType.isMusicTrack

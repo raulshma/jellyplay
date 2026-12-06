@@ -76,6 +76,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.defaultGridCacheWindow
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
+import com.raulshma.jellyplay.core.ui.util.safeItem
 import com.raulshma.jellyplay.feature.library.generated.resources.Res
 import com.raulshma.jellyplay.feature.library.generated.resources.library_all
 import com.raulshma.jellyplay.feature.library.generated.resources.library_failed_to_load_favorites
@@ -185,7 +186,7 @@ internal fun FavoritesScreen(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(adaptiveInfo.itemSpacing(isTv)),
                 verticalArrangement = Arrangement.spacedBy(adaptiveInfo.itemSpacing(isTv)),
-                onFocusedIndexChange = { index -> pagingItems[index]?.let { quickActionIntake.tvFocusedItem = it } },
+                onFocusedIndexChange = { index -> pagingItems.safeItem(index)?.let { quickActionIntake.tvFocusedItem = it } },
                 pullToRefresh = false,
                 initialLoadingContent = { DelayedLoadingScreen() },
                 emptyIcon = Tabler.Outline.Heart,

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,6 +64,7 @@ import com.composables.icons.tabler.outline.AlertCircle
 import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
+import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.model.ContinueWatchingClickBehavior
@@ -86,6 +90,8 @@ import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * WHAT the content list renders, decided once at the construction site from
@@ -189,7 +195,7 @@ internal data class HomeContentState(
      * output) — the TV_SLIDER pager's pages; unused by every other style.
      */
     val heroCandidates: List<MediaItem> = emptyList(),
-    val backgroundColor: Color,
+    val backgroundColorState: State<Color>,
     val contentPad: Dp,
     val headerHeight: Dp,
     /**
@@ -390,7 +396,14 @@ internal fun HomeContentList(
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current
     val sections = state.feed.sections
-    val presenceChipList by presenceChips.collectAsStateWithLifecycle()
+    // Structural/live split: HomeContentList only needs to know whether the
+    // presence-chip slot is non-empty (to decide firstSectionFollowsHero and
+    // emit the item). The live chip list itself is collected inside the
+    // HomePresenceChipLeaf item so per-tick presence refreshes never recompose
+    // the full LazyColumn body.
+    val hasPresenceChips by remember(presenceChips) {
+        presenceChips.map { it.isNotEmpty() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = presenceChips.value.isNotEmpty())
 
     // Discover-row dimensions computed once at the composable scope (not inside
     // the LazyColumn's LazyListScope, where the window-info read isn't typed).
@@ -407,7 +420,7 @@ internal fun HomeContentList(
     val discoverSlotArgs = DiscoverRowSlotArgs(
         rowHorizontalPadding = state.contentPad,
         spacing = discoverSpacing,
-        backgroundColor = state.backgroundColor,
+        backgroundColorState = state.backgroundColorState,
         homeBackdropEnabled = state.core.homeBackdropEnabled,
         clippingEnabled = state.core.experimentalCardClippingEnabled,
         seerrCardLoadingState = renderInputs.seerrCardLoadingState,
@@ -492,43 +505,59 @@ internal fun HomeContentList(
         // keeps its identity across download-progress emissions.
         val currentOfflineById by rememberUpdatedState(offlineContent?.itemsById ?: emptyMap())
 
-        // Hoisted out of the items() lambda so the gradient brush is built once
-        // per (backgroundColor, density) change rather than re-instantiated for
-        // every section item in the list, even though only the first section
-        // actually applies it.
-        val heroTransitionBrush = remember(state.backgroundColor, density) {
-            Brush.verticalGradient(
-                colors = listOf(Color.Transparent, state.backgroundColor),
-                startY = 0f,
-                endY = with(density) { 10.dp.toPx() },
-            )
+        // Draw-phase modifiers so dynamic-theme background color animations
+        // repaint without recomposing HomeContentList or any row.
+        val backgroundColorState = state.backgroundColorState
+        val heroTransitionModifier = remember(backgroundColorState, density) {
+            val endYPx = with(density) { 10.dp.toPx() }
+            Modifier.drawWithCache {
+                val brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, backgroundColorState.value),
+                    startY = 0f,
+                    endY = endYPx,
+                )
+                onDrawBehind { drawRect(brush = brush) }
+            }
+        }
+        val flatBackgroundModifier = remember(backgroundColorState) {
+            Modifier.drawBehind { drawRect(backgroundColorState.value) }
         }
 
         // Standalone headers (discover / *arr) keep their flat fill when the
         // ambient backdrop is off — the behavior of the former private
         // SectionHeader.
-        val headerModifier = if (state.core.homeBackdropEnabled) Modifier else Modifier.background(state.backgroundColor)
+        val headerModifier = if (state.core.homeBackdropEnabled) Modifier else flatBackgroundModifier
 
         // One shared-scalar reveal for the whole feed on first data arrival
         // (this branch only composes once sections exist). Cells composed
         // later during scroll just read the settled 1f and render instantly.
         val feedEntrance = rememberDetailEntrance()
 
-        // ONE derivedStateOf over the layout info builds the whole visible-key
-        // set in a single pass per layout change; each section below then reads
-        // its own visibility as an O(1) membership check. The former shape gave
-        // every section its own derivedStateOf scanning visibleItemsInfo —
-        // O(sections × viewport) work on every scroll frame. Structural
-        // equality on the set keeps the readers quiet while the same sections
-        // stay visible (item offsets churn per frame, membership doesn't), and
-        // the predicate is byte-identical to the per-section scan: a section is
-        // visible iff its id is some visible item's key.
-        // Held as a State (no `by` delegation) so the item bodies gate the read
-        // through their own derivedStateOf — a raw read here would invalidate
-        // every visible row on each viewport crossing.
+        // ONE derivedStateOf over the layout info checks whether the visible
+        // item keys actually changed before allocating a new Set — avoiding a
+        // fresh HashSet allocation on every scroll frame while keeping O(1)
+        // per-section membership checks for entrance animations.
         val visibleSectionKeysState = remember(listState) {
+            var lastKeys: Set<Any> = emptySet()
             derivedStateOf {
-                listState.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { it.key }
+                val visible = listState.layoutInfo.visibleItemsInfo
+                var same = visible.size == lastKeys.size
+                if (same) {
+                    for (i in visible.indices) {
+                        if (visible[i].key !in lastKeys) {
+                            same = false
+                            break
+                        }
+                    }
+                }
+                if (same) {
+                    lastKeys
+                } else {
+                    val next = HashSet<Any>(visible.size * 2)
+                    for (i in visible.indices) next.add(visible[i].key)
+                    lastKeys = next
+                    next
+                }
             }
         }
 
@@ -572,7 +601,7 @@ internal fun HomeContentList(
                             controller = heroController,
                             getBackdropUrl = renderInputs.heroBackdropUrlBuilder,
                             height = heroHeight,
-                            backgroundColor = state.backgroundColor,
+                            backgroundColorState = state.backgroundColorState,
                             contentPadding = state.contentPad,
                             homeBackdropEnabled = state.core.homeBackdropEnabled,
                             listState = listState,
@@ -590,7 +619,7 @@ internal fun HomeContentList(
                             subhead = curated?.subhead,
                             getBackdropUrl = renderInputs.heroBackdropUrlBuilder,
                             height = heroHeight,
-                            backgroundColor = state.backgroundColor,
+                            backgroundColorState = state.backgroundColorState,
                             contentPadding = state.contentPad,
                             homeBackdropEnabled = state.core.homeBackdropEnabled,
                             listState = listState,
@@ -609,7 +638,7 @@ internal fun HomeContentList(
             }
 
             // ── presence chips ("Alex is watching Dune — join") ──────
-            val showPresenceChips = state.online != null && presenceChipList.isNotEmpty()
+            val showPresenceChips = state.online != null && hasPresenceChips
             // The user-orderable pre-section items' admission booleans —
             // computed up front (the hero-merge derivation below reads them).
             val showStatsCard = state.online != null && state.core.statsCardEnabled && state.core.statsCard != null
@@ -617,8 +646,8 @@ internal fun HomeContentList(
             val showNewsletterBanner = state.online?.newsletterBannerVisible == true
             if (showPresenceChips) {
                 item(key = "presence_chips") {
-                    HomePresenceChipRow(
-                        chips = presenceChipList,
+                    HomePresenceChipLeaf(
+                        presenceChips = presenceChips,
                         onChipClick = callbacks.onPresenceChipClick,
                         onJoinClick = callbacks.onPresenceJoinClick,
                         onDismiss = callbacks.onPresenceDismiss,
@@ -699,39 +728,39 @@ internal fun HomeContentList(
             items(count = sections.size, key = { sections[it].id }, contentType = { "homeSection_${sections[it].type}" }) { index ->
                 val section = sections[index]
                 val isFirstAfterHero = index == 0 && firstSectionFollowsHero
+                val rowsAnimations = LocalHomeRowChrome.current.rowsAnimations
 
-                var hasBeenVisible by rememberSaveable { mutableStateOf(false) }
-                // The shared layout-info pass above (visibleSectionKeysState) —
-                // this item's one-shot latch reads its membership out of it
-                // instead of rescanning visibleItemsInfo per section. The read
-                // only exists while the latch is still open: the derivedStateOf
-                // invalidates this item only when THIS id's membership flips,
-                // and once hasBeenVisible latches, the block leaves composition
-                // and the row stops tracking the visible-key set entirely — a
-                // settled row never recomposes on scroll steps again.
-                if (!hasBeenVisible) {
-                    val isCurrentlyVisible by remember(section.id) {
-                        derivedStateOf { section.id in visibleSectionKeysState.value }
+                val entranceModifier = if (rowsAnimations) {
+                    var hasBeenVisible by rememberSaveable { mutableStateOf(false) }
+                    // The shared layout-info pass above (visibleSectionKeysState) —
+                    // this item's one-shot latch reads its membership out of it
+                    // instead of rescanning visibleItemsInfo per section. Once
+                    // hasBeenVisible latches, the block leaves composition and the
+                    // row stops tracking the visible-key set entirely.
+                    if (!hasBeenVisible) {
+                        val isCurrentlyVisible by remember(section.id) {
+                            derivedStateOf { section.id in visibleSectionKeysState.value }
+                        }
+                        LaunchedEffect(isCurrentlyVisible) {
+                            if (isCurrentlyVisible) hasBeenVisible = true
+                        }
                     }
-                    // Fold the one-shot visibility latch into a LaunchedEffect so the
-                    // state write happens as a side effect, not during composition —
-                    // writing to MutableState during composition triggers a redundant
-                    // recomposition of this item on the next frame.
-                    LaunchedEffect(isCurrentlyVisible) {
-                        if (isCurrentlyVisible) hasBeenVisible = true
+
+                    val sectionAnimationState = androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (hasBeenVisible) 1f else 0f,
+                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                        label = "sectionAnimation",
+                    )
+                    Modifier.graphicsLayer {
+                        val anim = sectionAnimationState.value
+                        alpha = anim
+                        translationY = (1f - anim) * 16.dp.toPx()
                     }
+                } else {
+                    Modifier
                 }
 
-                val sectionAnimation by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (hasBeenVisible) 1f else 0f,
-                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                    label = "sectionAnimation",
-                )
-
                 val placementSpec = lazyItemPlacementSpec()
-                // The rows-animations pref: off = rows render at full opacity
-                // with no entrance fade/translate (the graphicsLayer is the
-                // animation's only carrier).
                 val sectionModifier = Modifier
                     .animateItem(placementSpec = placementSpec)
                     .fillMaxWidth()
@@ -741,21 +770,12 @@ internal fun HomeContentList(
                             // backdrop shows through between cards; the hero itself fades to
                             // transparent so no merge gradient is needed here.
                             state.core.homeBackdropEnabled -> Modifier
-                            isFirstAfterHero -> Modifier.background(heroTransitionBrush)
-                            else -> Modifier.background(state.backgroundColor)
+                            isFirstAfterHero -> heroTransitionModifier
+                            else -> flatBackgroundModifier
                         }
                     )
                     .padding(top = if (isFirstAfterHero) 0.dp else 16.dp)
-                    .then(
-                        if (LocalHomeRowChrome.current.rowsAnimations) {
-                            Modifier.graphicsLayer {
-                                alpha = sectionAnimation
-                                translationY = (1f - sectionAnimation) * 16.dp.toPx()
-                            }
-                        } else {
-                            Modifier
-                        }
-                    )
+                    .then(entranceModifier)
 
                 val seedItem = section.seedItem
                 val sectionTitle = if (HomeRowModules[section.type].titleCarriesSeed && seedItem != null) {
@@ -914,7 +934,7 @@ internal fun HomeContentList(
                         offlineLibrary = dedupedOfflineLibrary,
                         onOfflineLibraryClick = callbacks.onOfflineLibraryClick,
                         contentPad = state.contentPad,
-                        backgroundColor = state.backgroundColor,
+                        backgroundColorState = state.backgroundColorState,
                     )
                 }
             }
@@ -943,6 +963,31 @@ internal fun HomeContentList(
                 askContinueItem = null
                 renderInputs.mediaOnItemClick(askItem)
             },
+        )
+    }
+}
+
+/** Leaf collector for presence chips so per-tick updates never recompose [HomeContentList]. */
+@Composable
+private fun HomePresenceChipLeaf(
+    presenceChips: StateFlow<List<HomePresenceChip>>,
+    onChipClick: (HomePresenceChip) -> Unit,
+    onJoinClick: (HomePresenceChip) -> Unit,
+    onDismiss: (HomePresenceChip) -> Unit,
+    contentPad: Dp,
+    isPhone: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val chips by presenceChips.collectAsStateWithLifecycle()
+    if (chips.isNotEmpty()) {
+        HomePresenceChipRow(
+            chips = chips,
+            onChipClick = onChipClick,
+            onJoinClick = onJoinClick,
+            onDismiss = onDismiss,
+            contentPad = contentPad,
+            isPhone = isPhone,
+            modifier = modifier,
         )
     }
 }
@@ -997,7 +1042,7 @@ private fun HomeSectionSeerrRow(
             itemWidth = 120.dp,
             rowHorizontalPadding = state.contentPad,
             spacing = ctx.discoverSpacing,
-            backgroundColor = state.backgroundColor,
+            backgroundColorState = state.backgroundColorState,
             homeBackdropEnabled = state.core.homeBackdropEnabled,
             clippingEnabled = state.core.experimentalCardClippingEnabled,
             seerrCardLoadingState = ctx.seerrCardLoadingState,
@@ -1486,17 +1531,17 @@ private fun rememberHomePosterUrl(artwork: ArtworkUrls): (MediaItem) -> String =
     remember(artwork) { { item: MediaItem -> artwork.poster(item) } }
 
 /**
- * Server-side backdrop width for the wide-card rows the backdrop URL arms:
- * the largest realistic card is ~440 dp (TV 240 dp base × 1.6 wide scale ×
- * the LARGE card-scale pref) and decodes at ~2× density, so 960 px covers
- * every tier — half the resolver's 1920 px default, which the 16:9 card
- * never renders past.
+ * Server-side backdrop width for the wide-card rows: shared via
+ * [ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH] (960 px) with `DetailBackdrop`'s
+ * placeholder-key handoff so the URL matches Coil's memory cache on tap.
  */
-private const val WideCardBackdropMaxWidth = 960
-
 @Composable
 private fun rememberHomeBackdropUrl(artwork: ArtworkUrls): (MediaItem) -> String =
-    remember(artwork) { { item: MediaItem -> artwork.backdrop(item, maxWidth = WideCardBackdropMaxWidth) } }
+    remember(artwork) {
+        { item: MediaItem ->
+            artwork.backdrop(item, maxWidth = ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH)
+        }
+    }
 
 @Composable
 private fun rememberHomeSeriesPosterUrl(artwork: ArtworkUrls): (MediaItem) -> String =

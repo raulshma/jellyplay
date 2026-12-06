@@ -107,7 +107,7 @@ internal fun partitionDiscoverRows(
 internal data class DiscoverRowSlotArgs(
     val rowHorizontalPadding: Dp,
     val spacing: Dp,
-    val backgroundColor: Color,
+    val backgroundColorState: androidx.compose.runtime.State<Color>,
     val homeBackdropEnabled: Boolean,
     val clippingEnabled: Boolean,
     val seerrCardLoadingState: SeerrCardLoadingState,
@@ -138,7 +138,7 @@ internal fun DiscoverRowSlot(
         itemWidth = itemWidth,
         rowHorizontalPadding = args.rowHorizontalPadding,
         spacing = args.spacing,
-        backgroundColor = args.backgroundColor,
+        backgroundColorState = args.backgroundColorState,
         homeBackdropEnabled = args.homeBackdropEnabled,
         clippingEnabled = args.clippingEnabled,
         seerrCardLoadingState = args.seerrCardLoadingState,

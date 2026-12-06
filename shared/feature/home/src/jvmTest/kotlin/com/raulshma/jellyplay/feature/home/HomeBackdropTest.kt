@@ -29,7 +29,7 @@ class HomeBackdropTest {
         isLightTheme = isLightTheme,
         blurHash = blurHash,
         backdropUrl = backdropUrl,
-        backgroundColor = Color.Black,
+        backgroundColorState = StaticState(Color.Black),
     )
 
     // -- shouldRenderBackdrop -------------------------------------------------

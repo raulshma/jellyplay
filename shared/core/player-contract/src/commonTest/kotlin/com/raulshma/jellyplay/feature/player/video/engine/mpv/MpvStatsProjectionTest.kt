@@ -214,4 +214,84 @@ class MpvStatsProjectionTest {
         )
         assertEquals(0L, stats.bufferSizeBytes)
     }
+
+    @Test
+    fun staticStatsCache_cachesStaticKeysUntilCadenceOrInvalidate() {
+        var now = 1_000L
+        val cache = MpvStaticStatsCache(nowMs = { now })
+        val values = mutableMapOf<String, Any?>(
+            "video-format" to "hevc",
+            "hwdec-current" to "mediacodec",
+            "video-params/w" to 1920.0,
+            "avsync" to 0.001,
+        )
+        val reads = FakeReads(values)
+
+        val tick1 = cache.wrap(reads)
+        assertEquals("hevc", tick1.readString("video-format"))
+        assertEquals("mediacodec", tick1.readString("hwdec-current"))
+        assertEquals(1920.0, tick1.readDouble("video-params/w"))
+        assertEquals(0.001, tick1.readDouble("avsync"))
+        assertEquals(4, reads.asked.size)
+
+        // Within 2s cadence: static keys hit cache, dynamic keys still read through.
+        now = 2_000L
+        reads.asked.clear()
+        values["video-format"] = "h264"
+        values["video-params/w"] = 1280.0
+        values["avsync"] = 0.002
+        val tick2 = cache.wrap(reads)
+        assertEquals("hevc", tick2.readString("video-format"))
+        assertEquals("mediacodec", tick2.readString("hwdec-current"))
+        assertEquals(1920.0, tick2.readDouble("video-params/w"))
+        assertEquals(0.002, tick2.readDouble("avsync"))
+        assertEquals(listOf("avsync"), reads.asked)
+
+        // Past 2s cadence: static keys re-read.
+        now = 3_000L
+        reads.asked.clear()
+        val tick3 = cache.wrap(reads)
+        assertEquals("h264", tick3.readString("video-format"))
+        assertEquals(1280.0, tick3.readDouble("video-params/w"))
+        assertEquals(listOf("video-format", "video-params/w"), reads.asked)
+
+        // Explicit invalidate forces re-read even before cadence expires.
+        now = 3_100L
+        reads.asked.clear()
+        values["video-format"] = "av1"
+        cache.invalidate()
+        val tick4 = cache.wrap(reads)
+        assertEquals("av1", tick4.readString("video-format"))
+        assertEquals(listOf("video-format"), reads.asked)
+    }
+
+    @Test
+    fun staticStatsCache_retriesUnresolvedVideoFormatAndZeroDoubles() {
+        var now = 1_000L
+        val cache = MpvStaticStatsCache(nowMs = { now })
+        val values = mutableMapOf<String, Any?>(
+            "video-format" to null,
+            "hwdec-current" to null,
+            "video-params/w" to 0.0,
+        )
+        val reads = FakeReads(values)
+
+        val tick1 = cache.wrap(reads)
+        assertNull(tick1.readString("video-format"))
+        assertNull(tick1.readString("hwdec-current"))
+        assertEquals(0.0, tick1.readDouble("video-params/w"))
+
+        // Next tick within cadence: video-format (null) and video-params/w (0.0) retry;
+        // non-video-format null string (hwdec-current) stays cached until cadence/invalidate.
+        now = 1_500L
+        reads.asked.clear()
+        values["video-format"] = "hevc"
+        values["hwdec-current"] = "vaapi"
+        values["video-params/w"] = 3840.0
+        val tick2 = cache.wrap(reads)
+        assertEquals("hevc", tick2.readString("video-format"))
+        assertNull(tick2.readString("hwdec-current"))
+        assertEquals(3840.0, tick2.readDouble("video-params/w"))
+        assertEquals(listOf("video-format", "video-params/w"), reads.asked)
+    }
 }

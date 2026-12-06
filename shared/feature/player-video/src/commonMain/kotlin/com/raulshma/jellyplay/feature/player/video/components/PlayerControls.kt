@@ -279,8 +279,10 @@ internal data class SheetControls(
     val onDeinterlaceCycle: () -> Unit = {},
     /** Opens the Version sheet (multi-version items only — the overflow menu gates on the track fact). */
     val onVersionClick: () -> Unit = {},
-    // The manual up-next queue entry: shown when the queue holds items and no
-    // SyncPlay group session owns the order (its server-side queue replaces it).
+    // The manual up-next queue. Its two entry points — the control bar's
+    // queue button and the ⋮ menu's row — open the same sheet behind the one
+    // gate below: the queue holds items and no SyncPlay group session owns
+    // the order (its server-side queue replaces it).
     val queueItemCount: Int = 0,
     val isInSyncPlaySession: Boolean = false,
     val onQueueClick: () -> Unit = {},
@@ -289,7 +291,10 @@ internal data class SheetControls(
     // unaffected.
     val inputQuickToggles: List<PlayerOverflowMenuInputToggle> = emptyList(),
     val onInputQuickToggle: (String, Boolean) -> Unit = { _, _ -> },
-)
+) {
+    /** The queue's one gate: both entry points read it, neither re-derives it. */
+    val queueAvailable: Boolean get() = queueItemCount > 0 && !isInSyncPlaySession
+}
 
 /**
  * Track/metadata bundle for [PlayerControls]: the stream/track facts the
@@ -814,10 +819,12 @@ internal fun PlayerControls(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // The primary control cluster (quality / speed / audio / subtitle
-                    // / chapters / episodes / syncplay / aspect / info) is identical
-                    // in both layouts — hoist it once so the 12-arg call lives in a
-                    // single place. The portrait vs landscape branches differ only
-                    // in which Row wraps it and which right-cluster buttons pin.
+                    // / chapters / episodes / queue / syncplay / aspect / info) is
+                    // identical in both layouts — hoist it once so the call lives
+                    // in a single place. The portrait vs landscape branches differ
+                    // only in which Row wraps it and which right-cluster buttons
+                    // pin. The queue button is the ⋮ menu's entry without the menu:
+                    // the same [SheetControls.queueAvailable] gate, the same opener.
                     val primaryControls: @Composable () -> Unit = {
                         PrimaryMediaControls(
                             supportsLiveQualitySwitch = capabilities.supportsLiveQualitySwitch,
@@ -829,6 +836,9 @@ internal fun PlayerControls(
                             chapters = chapters,
                             hasEpisodes = sheets.hasEpisodes,
                             episodeBrowserEnabled = sheets.episodeBrowserEnabled,
+                            queueAvailable = sheets.queueAvailable,
+                            queueItemCount = sheets.queueItemCount,
+                            onQueueClick = sheets.onQueueClick,
                             isInSyncPlaySession = syncPlay.inSession,
                             currentAspectRatio = tracks.currentAspectRatio,
                         )
@@ -1108,7 +1118,7 @@ internal fun PlayerControls(
             hasNextEpisode = transport.hasNextEpisode,
             hasPreviousEpisode = transport.hasPreviousEpisode,
             queueItemCount = sheets.queueItemCount,
-            isInSyncPlaySession = sheets.isInSyncPlaySession,
+            queueVisible = sheets.queueAvailable,
             incognitoModeEnabled = sheets.incognitoModeEnabled,
         )
     }
@@ -1119,8 +1129,8 @@ internal fun PlayerControls(
 // The controls tree's private siblings live in sibling files under
 // components/; declarations are unchanged except `private` → `internal`:
 //  - PrimaryMediaControls.kt — the bottom bar's primary control cluster
-//    (quality / speed / audio / subtitles / chapters / episodes / SyncPlay /
-//    aspect / info), shared by the portrait and landscape/TV layouts.
+//    (quality / speed / audio / subtitles / chapters / episodes / queue /
+//    SyncPlay / aspect / info), shared by the portrait and landscape/TV layouts.
 //  - TvControllableSeekBar.kt — the scrubber + trickplay preview (band
 //    shading, segment/chapter/A-B markers, D-pad + drag seek wiring, the
 //    time labels).

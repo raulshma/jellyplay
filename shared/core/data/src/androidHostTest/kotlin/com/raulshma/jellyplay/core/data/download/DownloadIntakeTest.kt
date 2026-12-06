@@ -43,6 +43,7 @@ class DownloadIntakeTest {
     private val context: android.content.Context = mockk()
     private val intake = DownloadIntakeImpl(
         context, delegate, downloadRepository, policyStore, detailFeed, downloadsStore,
+        mockk<PlaylistDownloadCore>(),
     )
 
     private fun mediaDetail(): MediaDetail {

@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.download
 
 import com.raulshma.jellyplay.core.data.repository.DownloadCoverage
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflinePlaylistEntries
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -181,5 +182,27 @@ class MediaDownloadActionsTest {
 
         coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m1") }
         coVerify(exactly = 0) { offlineRepository.deleteOfflineSeries(any()) }
+    }
+
+    @Test
+    fun `removeDownload deletes every entry's download for a playlist card`() = runTest {
+        val offlinePlaylistEntries: OfflinePlaylistEntries = mockk {
+            coEvery { entryItemIds("pl-1") } returns listOf("m1", "m2")
+        }
+        val actions = MediaDownloadActions(
+            scope = this,
+            downloadRepository = downloadRepository,
+            downloadIntake = downloadIntake,
+            offlineRepository = offlineRepository,
+            messenger = messenger,
+            offlinePlaylistEntries = offlinePlaylistEntries,
+        )
+
+        actions.removeDownload(item("pl-1", MediaType.PLAYLIST))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m1") }
+        coVerify(exactly = 1) { offlineRepository.deleteOfflineItem("m2") }
+        coVerify(exactly = 0) { offlineRepository.deleteOfflineItem("pl-1") }
     }
 }

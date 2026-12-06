@@ -53,7 +53,9 @@ import kotlin.test.assertTrue
  *    the delegate's own failure copy verbatim (folded in from the former
  *    Android host-lane suite, which re-pinned these rows);
  *  - [DownloadIntakeBody.startSeries] forwards null episodeIds (whole-series)
- *    untouched.
+ *    untouched;
+ *  - [DownloadIntakeBody.startPlaylist] hands the playlist id to the playlist
+ *    core and passes its outcome back untouched.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DownloadIntakeBodyRoutingTest {
@@ -67,6 +69,7 @@ class DownloadIntakeBodyRoutingTest {
             DownloadsSlice(downloadQuality = DownloadQuality.HIGH_1080P),
         )
     }
+    private val playlistDownloads: PlaylistDownloadCore = mockk()
 
     private var noSourceCopy = "no source sentinel"
 
@@ -76,6 +79,7 @@ class DownloadIntakeBodyRoutingTest {
         policyStore = policyStore,
         detailFeed = detailFeed,
         downloadsStore = downloadsStore,
+        playlistDownloads = playlistDownloads,
         noSourceError = { noSourceCopy },
     )
 
@@ -222,5 +226,16 @@ class DownloadIntakeBodyRoutingTest {
 
         assertEquals(emptyList<String>(), result.getOrThrow())
         coVerify(exactly = 1) { downloadRepository.downloadSeries("series-1", null) }
+    }
+
+    @Test
+    fun `startPlaylist delegates to the playlist core verbatim`() = runTest {
+        val outcome = PlaylistDownloadResult(queued = 2, alreadyDownloaded = 1, unavailable = 0)
+        coEvery { playlistDownloads.startPlaylist("pl-1") } returns Result.success(outcome)
+
+        val result = body().startPlaylist("pl-1")
+
+        assertSame(outcome, result.getOrThrow())
+        coVerify(exactly = 1) { playlistDownloads.startPlaylist("pl-1") }
     }
 }

@@ -545,8 +545,13 @@ internal class PlayerSessionManager(
      * [VideoPlayerViewModel.loadCinemaIntro]: delegates to [loadMedia] with a
      * [PlaybackSource.Auto].
      */
-    suspend fun loadMedia(itemId: String, mediaSourceId: String?, startPositionTicks: Long) {
-        loadMedia(PlaybackSource.Auto(itemId, mediaSourceId), startPositionTicks)
+    suspend fun loadMedia(
+        itemId: String,
+        mediaSourceId: String?,
+        startPositionTicks: Long,
+        preHydratedAgg: VideoPlayerAggregate? = null,
+    ) {
+        loadMedia(PlaybackSource.Auto(itemId, mediaSourceId), startPositionTicks, preHydratedAgg)
     }
 
     /**
@@ -563,7 +568,11 @@ internal class PlayerSessionManager(
      * input and the metadata source for [loadOffline]. `Auto.resolve` then
      * maps a non-null download → Offline, null → Online.
      */
-    suspend fun loadMedia(source: PlaybackSource, startPositionTicks: Long) {
+    suspend fun loadMedia(
+        source: PlaybackSource,
+        startPositionTicks: Long,
+        preHydratedAgg: VideoPlayerAggregate? = null,
+    ) {
         val itemId = source.itemId
         // Kill any in-flight reasons fetch up front: reloading the *same*
         // item (watch-again, offline switch) would let the old fetch's
@@ -577,11 +586,18 @@ internal class PlayerSessionManager(
         lastLoadStartPositionMs = startPositionTicks / 10_000
         _sessionState.update { it.copy(currentItemId = itemId, loadPhase = LoadPhase.Loading.Preparing(startMs)) }
 
-        // The download lookup is needed both for Auto resolution and for
-        // metadata enrichment during offline playback, so it is performed
-        // unconditionally. The shared resolver owns the COMPLETED +
-        // file-exists predicate.
-        val download = playbackSourceResolver.resolveUsableDownload(itemId)
+        // Only Auto and Offline sources consult the download row; force-stream
+        // (PlaybackSource.Online) skips the DB + filesystem lookup entirely.
+        val download = if (source is PlaybackSource.Online) {
+            null
+        } else {
+            playbackSourceResolver.resolveUsableDownload(itemId)
+        }
+
+        // Reuse the caller's hydrated aggregate when provided (avoiding
+        // back-to-back aggregateRaw.first() snapshots inside one load spine);
+        // direct callers without one still await the hydrated DataStore value.
+        val hydratedAgg = preHydratedAgg ?: aggregateStore.aggregateRaw.first()
 
         val resolved = when (source) {
             is PlaybackSource.Auto -> {
@@ -589,9 +605,7 @@ internal class PlayerSessionManager(
                 // (prefer the stored download vs stream whenever online) and
                 // the live network status — the same flow the offline gate
                 // below reads, so the two agree on "is the server reachable".
-                // Await the hydrated aggregate (not the .value point read —
-                // see loadOffline) so a cold start reads the persisted pref.
-                val preference = aggregateStore.aggregateRaw.first().playback.offlinePlaybackPreference
+                val preference = hydratedAgg.playback.offlinePlaybackPreference
                 source.resolve(
                     download = download,
                     online = offlineModeManager.networkStatus.value.hasNetwork,
@@ -619,11 +633,13 @@ internal class PlayerSessionManager(
                 download = download,
                 downloadPath = resolved.downloadPath,
                 startPositionTicks = startPositionTicks,
+                agg = hydratedAgg,
             )
             is PlaybackSource.Online -> loadOnline(
                 itemId = itemId,
                 mediaSourceId = resolved.mediaSourceId,
                 startPositionTicks = startPositionTicks,
+                agg = hydratedAgg,
             )
             is PlaybackSource.Auto -> error("PlaybackSource.Auto must be resolved before dispatch")
         }
@@ -658,6 +674,7 @@ internal class PlayerSessionManager(
         download: com.raulshma.jellyplay.core.model.DownloadItem?,
         downloadPath: String,
         startPositionTicks: Long,
+        agg: VideoPlayerAggregate,
     ) {
         val localFile = java.io.File(downloadPath).takeIf { it.exists() }
         if (localFile == null) {
@@ -720,11 +737,6 @@ internal class PlayerSessionManager(
             )
         }
 
-        // Await the hydrated aggregate (not the .value point read, which is the
-        // empty default on cold start and would lose the saved per-item subtitle
-        // delay). loadOnline/loadOffline are suspend, so .first() on the raw
-        // flow blocks until the real DataStore values arrive.
-        val agg = aggregateStore.aggregateRaw.first()
         val playerType = agg.playback.preferredPlayer
 
         // Build the session detail through the canonical offline adapter
@@ -1064,6 +1076,7 @@ internal class PlayerSessionManager(
         itemId: String,
         mediaSourceId: String?,
         startPositionTicks: Long,
+        agg: VideoPlayerAggregate,
     ) {
         val startMs = (sessionState.value.loadPhase as? LoadPhase.Loading)?.startedAtMs ?: monotonicNowMillis()
         sessionLoadWatchdog.recordStage("FetchingMetadata")
@@ -1105,11 +1118,6 @@ internal class PlayerSessionManager(
         }
         val streams = source?.mediaStreams ?: emptyList()
 
-        // Await the hydrated aggregate (not the .value point read, which is the
-        // empty default on cold start and would lose the saved per-item subtitle
-        // delay). loadOnline/loadOffline are suspend, so .first() on the raw
-        // flow blocks until the real DataStore values arrive.
-        val agg = aggregateStore.aggregateRaw.first()
         val playerType = agg.playback.preferredPlayer
 
         // Consult the PlaybackInfo endpoint so the server decides Direct
