@@ -81,7 +81,9 @@ jobs:
             BASE="v${INPUT_VERSION}"
             echo "build_only=true" >> "$GITHUB_OUTPUT"
           else
-            BASE="v${BRANCH_NAME#release-beta/}"
+            # The branch carries the v (release-beta/v0.11.18); the dispatch
+            # input does not (0.11.18).
+            BASE="${BRANCH_NAME#release-beta/}"
             echo "build_only=false" >> "$GITHUB_OUTPUT"
           fi
           if ! [[ "$BASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -241,6 +243,10 @@ jobs:
           VERSION="$APK_VERSION"
           shopt -s nullglob
           apks=(app/build/outputs/apk/*/*/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "ERROR: No APK files found"
+            exit 1
+          fi
           for apk in "${apks[@]}"; do
             filename=$(basename "$apk")
             rest="${filename#app-}"
