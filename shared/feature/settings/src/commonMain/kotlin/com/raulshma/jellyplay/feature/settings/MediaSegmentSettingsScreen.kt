@@ -25,10 +25,10 @@ fun MediaSegmentSettingsScreen(
     highlightSettingId: String? = null,
     viewModel: PlaybackSettingsViewModel = koinViewModel(),
 ) {
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val preferences by viewModel.playbackSegmentPreferences.collectAsStateWithLifecycle()
     val showAdvanced by viewModel.showAdvancedSettings.collectAsStateWithLifecycle()
     val isTv = LocalTvMode.current
-    val rowFlags = playbackRowAdmissionFlags(isTv = isTv, showAdvanced = showAdvanced, preferences = preferences)
+    val rowFlags = RowAdmissionFlags(showAdvanced = showAdvanced, isTv = isTv)
     val scope = rememberCoroutineScope()
 
     val segmentGroups = listOf(

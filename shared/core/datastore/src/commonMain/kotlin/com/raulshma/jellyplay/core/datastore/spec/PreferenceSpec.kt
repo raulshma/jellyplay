@@ -117,9 +117,11 @@ data class PreferenceSearchSpec(
  * **Accepted residuals of the derived encoding (the no-reflection rule):** the projection
  * bundle copy and the per-field slice-category merges stay hand-written plain
  * accessors (`PreferenceProjections.kt` / `SliceCategoryMergers.kt`,
- * R8-safe), and adding a new preference still means one write-through test
- * line next to its row — the derivation covers key identity, encodings and
- * reset lists, not the slice plumbing or its coverage.
+ * R8-safe) — hand-written but not unpinned: every projection lane's
+ * membership is pinned from its read model (`ProjectionLaneMembershipTest`,
+ * ADR-0020) — and adding a new preference still means one write-through test
+ * line next to its row: the derivation covers key identity, encodings and
+ * reset lists, not the slice plumbing or its store-side coverage.
  */
 class PreferenceSpec<T> internal constructor(
     internal val storage: PreferenceStorage,

@@ -6,6 +6,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.model.PlaybackVideoQualityPreferences
+import com.raulshma.jellyplay.core.model.VideoPerformanceProfile
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import org.jetbrains.compose.resources.getString
@@ -15,6 +17,33 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_rede
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_redetect_failed
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_playback_entry_video_quality
 import org.koin.compose.viewmodel.koinViewModel
+
+/**
+ * The Video quality leaf's admission flags — the declared row admissions both
+ * the SettingsItemList totals and the emission `if`s on this leaf read. Pure
+ * (and internal) so the contract test can pin every WhenOn parent the leaf's
+ * groups declare against this wiring: the AUDIO_PASSTHROUGH pair dropping
+ * out of it is exactly how the five per-codec rows went permanently
+ * invisible. Only the four parents whose rows live on this leaf; the Basics
+ * leaf carries its own ([playbackBasicsRowAdmissionFlags]).
+ */
+internal fun playbackVideoQualityRowAdmissionFlags(
+    isTv: Boolean,
+    showAdvanced: Boolean,
+    preferences: PlaybackVideoQualityPreferences,
+): RowAdmissionFlags = RowAdmissionFlags(
+    isTv = isTv,
+    showAdvanced = showAdvanced,
+    parentsOn = rowParentsOn(
+        PlaybackRows.DialogueBoost.id to preferences.dialogueBoostEnabled,
+        PlaybackRows.AudioPassthrough.id to preferences.audioPassthrough,
+        PlaybackRows.SpatialAudio.id to preferences.spatialAudioEnabled,
+        // The Re-detect action row rides the profile row's AUTO state: an
+        // explicit LOW/MEDIUM/HIGH pins the tier, so re-detecting changes
+        // nothing and the row hides (any non-AUTO counts as the parent off).
+        PlaybackRows.VideoPerformanceProfile.id to (preferences.videoPerformanceProfile == VideoPerformanceProfile.AUTO),
+    ),
+)
 
 /**
  * The Video & transcoding leaf (ADR-0017): the whole Advanced Video group
@@ -33,10 +62,10 @@ fun PlaybackVideoQualityScreen(
     highlightSettingId: String? = null,
     viewModel: PlaybackSettingsViewModel = koinViewModel(),
 ) {
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val preferences by viewModel.playbackVideoQualityPreferences.collectAsStateWithLifecycle()
     val showAdvanced by viewModel.showAdvancedSettings.collectAsStateWithLifecycle()
     val isTv = LocalTvMode.current
-    val rowFlags = playbackRowAdmissionFlags(isTv = isTv, showAdvanced = showAdvanced, preferences = preferences)
+    val rowFlags = playbackVideoQualityRowAdmissionFlags(isTv = isTv, showAdvanced = showAdvanced, preferences = preferences)
     val scope = rememberCoroutineScope()
 
     val bus = LocalUserMessageBus.current

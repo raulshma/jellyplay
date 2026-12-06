@@ -3,8 +3,8 @@ package com.raulshma.jellyplay.feature.settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import com.raulshma.jellyplay.core.model.PlaybackPreferences
 import com.raulshma.jellyplay.core.model.LibVlcEngineConfig
+import com.raulshma.jellyplay.core.model.PlaybackEnginePreferences
 import com.raulshma.jellyplay.core.model.VlcAudioOutput
 import com.raulshma.jellyplay.core.model.VlcVideoOutput
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
@@ -29,7 +29,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_rese
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackVlcEngineRows(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackEnginePreferences,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
     scope: CoroutineScope,

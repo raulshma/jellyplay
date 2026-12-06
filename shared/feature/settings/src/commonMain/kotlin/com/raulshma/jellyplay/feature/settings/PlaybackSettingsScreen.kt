@@ -7,9 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.raulshma.jellyplay.core.model.PauseScreensaverMode
 import com.raulshma.jellyplay.core.model.PlaybackPreferences
-import com.raulshma.jellyplay.core.model.VideoPerformanceProfile
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
 import com.composables.icons.tabler.Tabler
@@ -22,36 +20,6 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_rese
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_reset_playback_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_reset_playback_message
 import org.koin.compose.viewmodel.koinViewModel
-
-/**
- * The playback domain's admission flags — the declared row admissions both
- * the SettingsItemList totals and the emission `if`s on every playback leaf
- * read. Pure (and internal) so the contract test can pin every WhenOn parent
- * the playback search groups declare against this wiring: the
- * AUDIO_PASSTHROUGH pair dropping out of it is exactly how the five
- * per-codec rows went permanently invisible.
- */
-internal fun playbackRowAdmissionFlags(
-    isTv: Boolean,
-    showAdvanced: Boolean,
-    preferences: PlaybackPreferences,
-): RowAdmissionFlags = RowAdmissionFlags(
-    isTv = isTv,
-    showAdvanced = showAdvanced,
-    parentsOn = rowParentsOn(
-        PlaybackRows.DialogueBoost.id to preferences.dialogueBoostEnabled,
-        PlaybackRows.VideoAutoplayNext.id to preferences.videoAutoplayNext,
-        PlaybackRows.AudioPassthrough.id to preferences.audioPassthrough,
-        PlaybackRows.SpatialAudio.id to preferences.spatialAudioEnabled,
-        // The pause-screensaver delay rides the mode row: any non-OFF
-        // screensaver counts as the parent being on.
-        PlaybackRows.PauseScreensaver.id to (preferences.pauseScreensaverMode != PauseScreensaverMode.OFF),
-        // The Re-detect action row rides the profile row's AUTO state: an
-        // explicit LOW/MEDIUM/HIGH pins the tier, so re-detecting changes
-        // nothing and the row hides (any non-AUTO counts as the parent off).
-        PlaybackRows.VideoPerformanceProfile.id to (preferences.videoPerformanceProfile == VideoPerformanceProfile.AUTO),
-    ),
-)
 
 /**
  * The playback hub's ONE ordered slot declaration (ADR-0009 amendment): the
@@ -93,11 +61,11 @@ private fun PlaybackHubSection(
             // declared route IS the destination (never reconstructed here, the
             // appearance/home hubs' shape), so hub links and search hits stay
             // on the same destination through one declaration. Each row's live
-            // summary is selected by row id (the folds read the ONE
-            // [PlaybackPreferences] slice all eight leaves render from), so a
-            // row added to the declaration surfaces here (or the selection
-            // fails loudly) instead of dropping off a hand-maintained parallel
-            // list.
+            // summary is selected by row id (the folds read the aggregate
+            // [PlaybackPreferences]; the leaves render from their own narrower
+            // lanes, ADR-0020), so a row added to the declaration surfaces
+            // here (or the selection fails loudly) instead of dropping off a
+            // hand-maintained parallel list.
             val summaries = mapOf(
                 PlaybackRows.BasicsEntrance.id to playbackBasicsSummaryParts(preferences),
                 PlaybackRows.ControlsEntrance.id to playbackControlsSummaryParts(preferences),
@@ -144,7 +112,8 @@ fun PlaybackSettingsScreen(
     navActions: SettingsNavActions,
     viewModel: PlaybackSettingsViewModel = koinViewModel(),
 ) {
-    // The entrance summaries read the same slice the leaves render from.
+    // The entrance summaries read the aggregate; each leaf renders from its
+    // own narrower lane (ADR-0020).
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
 
     val hubGroups = PlaybackHubSlots.withContent(

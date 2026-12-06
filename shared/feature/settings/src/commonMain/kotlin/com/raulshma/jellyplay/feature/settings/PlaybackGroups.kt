@@ -6,7 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.model.PlaybackLiveTvDvrPreferences
 import com.raulshma.jellyplay.core.model.PlaybackPreferences
+import com.raulshma.jellyplay.core.model.PlaybackSegmentPreferences
+import com.raulshma.jellyplay.core.model.PlaybackSyncPlayCastingPreferences
 import com.raulshma.jellyplay.core.model.SyncPlayJoinBehavior
 import com.raulshma.jellyplay.core.model.CastingStrategy
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
@@ -58,7 +61,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_dvr_
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackMediaSegmentsGroup(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackSegmentPreferences,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
     scope: CoroutineScope,
@@ -217,7 +220,7 @@ internal fun PlaybackMediaSegmentsGroup(
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackSyncPlayGroup(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackSyncPlayCastingPreferences,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
     scope: CoroutineScope,
@@ -300,7 +303,7 @@ internal fun PlaybackSyncPlayGroup(
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackCastingGroup(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackSyncPlayCastingPreferences,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
     scope: CoroutineScope,
@@ -375,7 +378,7 @@ internal fun PlaybackCastingGroup(
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackDvrGroup(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackLiveTvDvrPreferences,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
     scope: CoroutineScope,

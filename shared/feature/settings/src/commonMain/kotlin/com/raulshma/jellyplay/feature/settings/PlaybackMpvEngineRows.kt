@@ -3,10 +3,10 @@ package com.raulshma.jellyplay.feature.settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import com.raulshma.jellyplay.core.model.PlaybackPreferences
 import com.raulshma.jellyplay.core.model.MpvDebandMode
 import com.raulshma.jellyplay.core.model.MpvToneMappingCurve
 import com.raulshma.jellyplay.core.model.MpvEngineConfig
+import com.raulshma.jellyplay.core.model.PlaybackEnginePreferences
 import com.raulshma.jellyplay.core.model.parseMpvConfigOptions
 import com.raulshma.jellyplay.core.model.MpvVideoOutput
 import com.raulshma.jellyplay.core.model.MpvScaler
@@ -62,7 +62,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mpv_
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackMpvEngineRows(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackEnginePreferences,
     rowFlags: RowAdmissionFlags,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,

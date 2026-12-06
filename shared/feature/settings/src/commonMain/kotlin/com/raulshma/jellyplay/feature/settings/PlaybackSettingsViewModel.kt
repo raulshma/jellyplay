@@ -6,7 +6,15 @@ import com.raulshma.jellyplay.core.datastore.PreferencesEditor
 import com.raulshma.jellyplay.core.model.DevicePerformanceTier
 import com.raulshma.jellyplay.core.model.MpvAudioDevice
 import com.raulshma.jellyplay.core.model.PerformanceDetection
+import com.raulshma.jellyplay.core.model.PlaybackBasicsPreferences
+import com.raulshma.jellyplay.core.model.PlaybackControlsPreferences
+import com.raulshma.jellyplay.core.model.PlaybackEnginePreferences
+import com.raulshma.jellyplay.core.model.PlaybackLiveTvDvrPreferences
+import com.raulshma.jellyplay.core.model.PlaybackPlayerChromePreferences
 import com.raulshma.jellyplay.core.model.PlaybackPreferences
+import com.raulshma.jellyplay.core.model.PlaybackSegmentPreferences
+import com.raulshma.jellyplay.core.model.PlaybackSyncPlayCastingPreferences
+import com.raulshma.jellyplay.core.model.PlaybackVideoQualityPreferences
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.StreamingQuality
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
@@ -79,8 +87,44 @@ class PlaybackSettingsViewModel(
     private val videoPerformanceResolver: VideoPerformanceResolver? = null,
 ) : SettingsSectionViewModel(advancedSettings, editor) {
 
-    /** Playback-screen slice — recomposes this screen only on playback-field writes. */
+    /**
+     * The playback aggregate — the hub's entrance summaries and the readers
+     * that are not playback leaves (ADR-0020). Each leaf screen collects its
+     * own narrower lane below instead, so it recomposes only on writes to its
+     * own fields.
+     */
     val preferences: StateFlow<PlaybackPreferences> = projections.playbackPreferences
+
+    // The hub's leaves' lanes, in the hub's entrance order. Each lane is
+    // WhileSubscribed, so holding it here starts nothing — a leaf screen's
+    // collect starts it.
+    /** Fields read by the Basics leaf (`PlaybackBasicsScreen`). */
+    val playbackBasicsPreferences: StateFlow<PlaybackBasicsPreferences> = projections.playbackBasicsPreferences
+
+    /** Fields read by the Controls leaf (`PlaybackControlsScreen`). */
+    val playbackControlsPreferences: StateFlow<PlaybackControlsPreferences> = projections.playbackControlsPreferences
+
+    /** Fields read by the Player chrome leaf (`PlayerChromeSettingsScreen`). */
+    val playbackPlayerChromePreferences: StateFlow<PlaybackPlayerChromePreferences> =
+        projections.playbackPlayerChromePreferences
+
+    /** Fields read by the Video quality leaf (`PlaybackVideoQualityScreen`). */
+    val playbackVideoQualityPreferences: StateFlow<PlaybackVideoQualityPreferences> =
+        projections.playbackVideoQualityPreferences
+
+    /** Fields read by the Player engines leaf (`PlayerEngineSettingsScreen`). */
+    val playbackEnginePreferences: StateFlow<PlaybackEnginePreferences> = projections.playbackEnginePreferences
+
+    /** Fields read by the Segments leaf (`MediaSegmentSettingsScreen`). */
+    val playbackSegmentPreferences: StateFlow<PlaybackSegmentPreferences> = projections.playbackSegmentPreferences
+
+    /** Fields read by the SyncPlay & casting leaf (`SyncPlayCastingSettingsScreen`). */
+    val playbackSyncPlayCastingPreferences: StateFlow<PlaybackSyncPlayCastingPreferences> =
+        projections.playbackSyncPlayCastingPreferences
+
+    /** Fields read by the Live TV & DVR leaf (`LiveTvDvrSettingsScreen`). */
+    val playbackLiveTvDvrPreferences: StateFlow<PlaybackLiveTvDvrPreferences> =
+        projections.playbackLiveTvDvrPreferences
 
     /**
      * The connection-speed probe's outcome — [SpeedTestState.Running] while

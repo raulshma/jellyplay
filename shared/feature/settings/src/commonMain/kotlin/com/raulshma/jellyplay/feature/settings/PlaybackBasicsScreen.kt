@@ -7,7 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.model.PlaybackPreferences
+import com.raulshma.jellyplay.core.model.PauseScreensaverMode
+import com.raulshma.jellyplay.core.model.PlaybackBasicsPreferences
 import com.raulshma.jellyplay.core.model.PlaybackSpeedLadder
 import com.raulshma.jellyplay.core.model.SessionRestoreMode
 import com.raulshma.jellyplay.core.model.StillWatchingMode
@@ -78,7 +79,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun PlaybackBasicsGroup(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackBasicsPreferences,
     showAdvanced: Boolean,
     rowFlags: RowAdmissionFlags,
     highlightSettingId: String?,
@@ -415,7 +416,7 @@ internal fun PlaybackBasicsGroup(
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PlaybackBasicsAdvancedRows(
-    preferences: PlaybackPreferences,
+    preferences: PlaybackBasicsPreferences,
     rowFlags: RowAdmissionFlags,
     highlightSettingId: String?,
     viewModel: PlaybackSettingsViewModel,
@@ -761,6 +762,29 @@ private fun PlaybackBasicsAdvancedRows(
 }
 
 /**
+ * The Basics leaf's admission flags — the declared row admissions both the
+ * SettingsItemList totals and the emission `if`s on this leaf read. Pure (and
+ * internal) so the contract test can pin every WhenOn parent the leaf's
+ * groups declare against this wiring. Only the two parents whose rows live
+ * on this leaf; the other playback leaves carry their own (the Video quality
+ * leaf's is [playbackVideoQualityRowAdmissionFlags]) or none.
+ */
+internal fun playbackBasicsRowAdmissionFlags(
+    isTv: Boolean,
+    showAdvanced: Boolean,
+    preferences: PlaybackBasicsPreferences,
+): RowAdmissionFlags = RowAdmissionFlags(
+    isTv = isTv,
+    showAdvanced = showAdvanced,
+    parentsOn = rowParentsOn(
+        PlaybackRows.VideoAutoplayNext.id to preferences.videoAutoplayNext,
+        // The pause-screensaver delay rides the mode row: any non-OFF
+        // screensaver counts as the parent being on.
+        PlaybackRows.PauseScreensaver.id to (preferences.pauseScreensaverMode != PauseScreensaverMode.OFF),
+    ),
+)
+
+/**
  * The Playback Basics leaf (ADR-0017): the mainstream playback-behavior rows
  * ([PlaybackBasicsGroup]) behind the hub's Basics entrance. The advanced
  * rows ride the same advanced toggle they always did — the leaf carries the
@@ -774,10 +798,10 @@ fun PlaybackBasicsScreen(
     highlightSettingId: String? = null,
     viewModel: PlaybackSettingsViewModel = koinViewModel(),
 ) {
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val preferences by viewModel.playbackBasicsPreferences.collectAsStateWithLifecycle()
     val showAdvanced by viewModel.showAdvancedSettings.collectAsStateWithLifecycle()
     val isTv = LocalTvMode.current
-    val rowFlags = playbackRowAdmissionFlags(isTv = isTv, showAdvanced = showAdvanced, preferences = preferences)
+    val rowFlags = playbackBasicsRowAdmissionFlags(isTv = isTv, showAdvanced = showAdvanced, preferences = preferences)
     // Picker payloads built off suspend work (the desktop audio-device
     // enumeration on the engines leaf) launch here on the leaves that need it.
     val scope = androidx.compose.runtime.rememberCoroutineScope()

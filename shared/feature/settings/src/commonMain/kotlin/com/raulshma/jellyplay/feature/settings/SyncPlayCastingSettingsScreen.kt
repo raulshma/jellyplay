@@ -24,7 +24,7 @@ fun SyncPlayCastingSettingsScreen(
     highlightSettingId: String? = null,
     viewModel: PlaybackSettingsViewModel = koinViewModel(),
 ) {
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val preferences by viewModel.playbackSyncPlayCastingPreferences.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     val syncPlayCastingGroups = listOf(
