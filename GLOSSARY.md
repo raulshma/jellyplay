@@ -6,14 +6,14 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 
 - State sync (client side): lines 18–29
 - Plugin client: lines 30–37
-- Data layer: lines 38–49
-- Home: lines 50–71
-- Details: lines 72–89
-- Downloads: lines 90–105
-- Playback: lines 106–183
-- Admin (logs, plugins): lines 184–191
-- Settings: lines 192–209
-- Cross-feature: lines 210–268
+- Data layer: lines 38–51
+- Home: lines 52–73
+- Details: lines 74–93
+- Downloads: lines 94–109
+- Playback: lines 110–187
+- Admin (logs, plugins): lines 188–195
+- Settings: lines 196–213
+- Cross-feature: lines 214–272
 
 ## State sync (client side)
 
@@ -46,6 +46,8 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 **Worker retry verdict** — the attempt-cap ladder of every retrying worker/check as one pure fold `WorkerRetryVerdict.of(attempt, max)` (Retry/Exhausted + `shouldRetry`); budgets stay at their owners, only the attempt-vs-cap mapping folds, and the platform arms (`Result.retry()`/`failure()`, the desktop give-up) stay at callers — **a site re-spelling the attempt `<`/`>=` comparison by hand is the defect**. `WorkerRetryVerdictTest` pins the ladder.
 
 **Offline playlist entry list** — a downloaded playlist's content carried by the copy itself: the `offline_playlist_entries` table (keyed `playlistId` + `position`; each row is the entry as the batch saw it beside its promoted item id — an item listed twice is two rows, and the saved order is the play order), read ONLY through the `OfflinePlaylistEntries` seam (commonMain; `getPlaylistEntries` pages by position exactly like the remote `PlaylistEntriesReader`, `entryItemIds` feeds the delete fan-out). `DownloadIntake.startPlaylist` is the list's one writer — wholesale, through the module-internal `OfflinePlaylistStore.replaceAll`, refreshed on every run (the only way a server-side edit reaches the device) — **a screen, ViewModel or sync pass writing the list is a defect, and so is a consumer reaching the DAO past the seam**. Hygiene is the ordered pair in `OfflineMediaDao.cleanupOrphans`: `deleteOrphanedPlaylists` drops a copy once no saved entry has a `downloads` row (the copy has none of its own), then `deleteOrphanedPlaylistEntries` drops a saved list whose copy is gone — never an entry whose own download was deleted (the list is content, not a download index). → CONTEXT.md "Details feature" + "Downloads & insights".
+
+**Real-stack contract suite** — one jvmTest that wires a producer's real implementation to its consumer's real implementation so the contract between them is tested in one place, where each half's own suite pins its side against a double of the other (`HomeFeedRealStackContractTest`: the real `MediaRepositoryImpl` over the real `HomeSectionsFetcher` — ADR-0008); each half's own suites stay as they are, never absorbed. **Only a contract neither half can break alone earns one.** → CONTEXT.md "Home feature".
 
 ## Home
 
@@ -84,6 +86,8 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 **Seerr detail view** — movie/tv union as one pure fold `SeerrDetailView.of(movie, tv)` computed ONCE at screen root — **a descendant re-deriving it is a defect**. → CONTEXT.md "Details feature".
 
 **Detail load orchestrator** — the load-graph deep module (HomeRefresher pattern), sole writer of content state: VM-side UI writes cross a narrow `update` seam — patches, never a second writer. → CONTEXT.md "Details feature".
+
+**Content generation** — the per-item id (`MediaDetailSnapshot.contentGeneration`) the detail provider mints for every published resolution and for each consumer-originated content write (season rewrite, item-state rewrite, season expand) and keeps across attachment ticks (download progress, sync state, local row); the **Detail load orchestrator** reads nothing else to tell them apart — a new generation adopts content wholesale (origin included), the same generation adopts only the attachment fields. **A published resolution reusing the outgoing generation is the defect** — it reads as an attachment tick and the stale origin survives; `UnifiedMediaDetailProviderImplTest` and `DetailLoadOrchestratorChoreographyTest` pin the two halves. → CONTEXT.md "Details feature".
 
 **Playlist entries origin read** — a playlist's entry list has two sources and ONE picker: the load orchestrator's `collectionStripRoles.playlistEntries` reads the saved list (`OfflinePlaylistEntries`) for a local origin and the server (`PlaylistEntriesReader`) for a remote one, so a downloaded playlist opens offline as that playlist, in order, and the screen's Load more runs unchanged. The offline copy is read-only (mutations stay remote-gated) and its Play queues only the entries on the device — the pure `playlistPlaybackEntries` fold; a tap carries its position in the FULL saved list and the caller resolves the start by identity. **A screen, section or ViewModel branching on origin to fetch entries itself is a defect, and a server playlist reading the saved list is the same defect.** `PlaylistDetailActionsTest` + `DetailSectionEnrichmentArmsTest` pin the arms, `PlaylistDownloadGatingTest` the fold. → CONTEXT.md "Details feature".
 

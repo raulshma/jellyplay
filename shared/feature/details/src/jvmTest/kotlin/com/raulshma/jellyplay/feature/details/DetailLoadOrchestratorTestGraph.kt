@@ -73,6 +73,10 @@ import kotlinx.coroutines.test.TestScope
  * resolves silently. The strict-mock [mediaDetailProvider] stays recording —
  * the pins verify `refresh` call counts on it.
  *
+ * [DetailLoadRealStackContractTest] hands in the real provider instead
+ * (`provider`): the graph then wires it behind the orchestrator unchanged and
+ * stubs nothing on it — [stubProvider] and [parkRefresh] are the double's.
+ *
  * Virtual time: the orchestrator runs on a scheduler-linked scope (the
  * HomeRefresherTest `buildRefresher` hand-off idiom — SupervisorJob over the
  * caller's TestScope scheduler, NOT a child of the TestScope, so the parked
@@ -82,12 +86,15 @@ import kotlinx.coroutines.test.TestScope
  * [cancel] in @AfterTest so no collector or debounce chain survives the body.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class DetailLoadOrchestratorTestGraph(testScope: TestScope) {
+internal class DetailLoadOrchestratorTestGraph(
+    testScope: TestScope,
+    provider: MediaDetailProvider? = null,
+) {
 
     val strings: DetailStrings = fakeDetailStrings()
 
-    /** Strict recording double — the pins verify refresh counts on it. */
-    val mediaDetailProvider: MediaDetailProvider = mockk(relaxed = false)
+    /** The injected provider, else the strict recording double (the pins verify refresh counts on it). */
+    val mediaDetailProvider: MediaDetailProvider = provider ?: mockk(relaxed = false)
 
     val detailFeed: DetailFeed = mockk(relaxed = true)
     val libraryApiClient: LibraryApiClient = mockk(relaxed = true)
@@ -142,10 +149,13 @@ internal class DetailLoadOrchestratorTestGraph(testScope: TestScope) {
         coEvery { seerrRepository.getTmdbVideos(any(), any()) } returns Result.success(emptyList())
         coEvery { seerrRepository.getTmdbReviews(any(), any()) } returns Result.success(emptyList())
         coEvery { seerrRepository.getRatings(any(), any()) } returns Result.success(SeerrRatings())
-        coEvery { mediaDetailProvider.refresh(any()) } returns Unit
-        // Same-item re-entry invalidates the previous series through the
-        // provider; the strict mock needs the no-op stub.
-        every { mediaDetailProvider.invalidate(any()) } just Runs
+        if (provider == null) {
+            // The double's load-path stubs (a real provider answers both itself).
+            coEvery { mediaDetailProvider.refresh(any()) } returns Unit
+            // Same-item re-entry invalidates the previous series through the
+            // provider; the strict mock needs the no-op stub.
+            every { mediaDetailProvider.invalidate(any()) } just Runs
+        }
 
         val downloadActions = DownloadLifecycleActions.Factory(
             downloadIntake = mockk<DownloadIntake>(relaxed = true),
