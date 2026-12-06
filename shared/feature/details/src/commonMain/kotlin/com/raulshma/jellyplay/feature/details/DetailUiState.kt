@@ -362,16 +362,25 @@ sealed interface DetailUiLoadState {
     data object Loaded : DetailUiLoadState
 }
 
-/** Mutually-exclusive fetch phase for a playlist's entries on [DetailUiState]. */
+/**
+ * Fetch phases for a playlist's entries on [DetailUiState]. The screen
+ * sweeps every page on open, so there is no "loading more" phase: between
+ * pages the phase is [Loaded] while [PlaylistEntriesState.hasMore] still
+ * reads true.
+ */
 sealed interface PlaylistEntriesPhase {
     data object Idle : PlaylistEntriesPhase
     data object Loading : PlaylistEntriesPhase
-    data object LoadingMore : PlaylistEntriesPhase
     data object Loaded : PlaylistEntriesPhase
     data class Failed(val message: String?) : PlaylistEntriesPhase
 }
 
-/** Ordered entries and lifecycle state for a `MediaType.PLAYLIST` detail screen. */
+/**
+ * Ordered entries and lifecycle state for a `MediaType.PLAYLIST` detail
+ * screen. The list is swept to the server's total on open; [hasMore] is
+ * true only while that sweep is still running (or stopped on a failed page,
+ * with [phase] [PlaylistEntriesPhase.Failed]).
+ */
 @Immutable
 data class PlaylistEntriesState(
     val entries: List<PlaylistEntry> = emptyList(),

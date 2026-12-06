@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.composables.icons.tabler.Tabler
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.ArtworkThemeWrapper
 import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
@@ -602,6 +603,43 @@ fun MediaDetailScreen(
                 // The process-wide playback seams arrive as ONE constructor
                 // bundle ([MediaDetailPlaybackSeams]), hoisted to the screen's
                 // signature.
+                //
+                // Playlist dispatch (Play and Shuffle share it): the offline copy
+                // queues only what is on the device, so an undownloaded row never
+                // starts playback. [startIndex] is a position in [entries] — the
+                // Play set (playlistPlaybackEntries) or its shuffled twin; an
+                // index past the end falls back to the first entry that did.
+                val playPlaylistFrom: (List<PlaylistEntry>, Int) -> Unit = { entries, startIndex ->
+                    val start = startIndex.coerceAtMost(entries.lastIndex)
+                    if (start >= 0) {
+                        val target = entries[start].item
+                        if (target.mediaType.isAudioType) {
+                            val audioEntries = entries.filter { it.item.mediaType.isAudioType }
+                            val audioIndex = entries.take(start).count { it.item.mediaType.isAudioType }
+                            if (audioEntries.isNotEmpty()) {
+                                viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(audioIndex))
+                                onAudioClick(target.id)
+                            }
+                        } else if (target.mediaType.isVideoType) {
+                            seams.videoQueue.clear()
+                            entries.drop(start + 1)
+                                .map { it.item }
+                                .filter { it.mediaType.isVideoType }
+                                .forEach { queued ->
+                                    seams.videoQueue.enqueueLast(
+                                        com.raulshma.jellyplay.core.data.playback.VideoQueueItem(
+                                            itemId = queued.id,
+                                            title = queued.name,
+                                            subtitle = queued.seriesName ?: queued.year?.toString(),
+                                            imageUrl = viewModel.artwork.poster(queued),
+                                            runTimeTicks = queued.runTimeTicks,
+                                        ),
+                                    )
+                                }
+                            onPlayClick(target.id, null, target.playbackPositionTicks ?: 0L, null, null)
+                        }
+                    }
+                }
                 val playbackCallbacks = remember(viewModel, seams, onPlayClick, onAudioClick, onReadClick, itemId) {
                     PlaybackCallbacks(
                         onPlayClick = { playItemId: String, sourceId: String?, start: Long ->
@@ -741,9 +779,7 @@ fun MediaDetailScreen(
                             }
                         },
                         onPlayPlaylist = { requestedIndex ->
-                            // The offline copy queues only what is on the device, so
-                            // an undownloaded row never starts playback. The
-                            // requested position is one in the FULL saved list: an
+                            // The requested position is one in the FULL saved list: an
                             // entry that did not make the queue (undownloaded, or
                             // of an unplayable type) falls back to the first that did.
                             val state = viewModel.uiState.value
@@ -755,34 +791,19 @@ fun MediaDetailScreen(
                             )
                             val startIndex = entries.indexOfFirst { it === allEntries.getOrNull(requestedIndex) }
                                 .coerceAtLeast(0)
-                            if (startIndex <= entries.lastIndex) {
-                                val target = entries[startIndex].item
-                                if (target.mediaType.isAudioType) {
-                                    val audioEntries = entries.filter { it.item.mediaType.isAudioType }
-                                    val audioIndex = entries.take(startIndex).count { it.item.mediaType.isAudioType }
-                                    if (audioEntries.isNotEmpty()) {
-                                        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(audioIndex))
-                                        onAudioClick(target.id)
-                                    }
-                                } else if (target.mediaType.isVideoType) {
-                                    seams.videoQueue.clear()
-                                    entries.drop(startIndex + 1)
-                                        .map { it.item }
-                                        .filter { it.mediaType.isVideoType }
-                                        .forEach { queued ->
-                                            seams.videoQueue.enqueueLast(
-                                                com.raulshma.jellyplay.core.data.playback.VideoQueueItem(
-                                                    itemId = queued.id,
-                                                    title = queued.name,
-                                                    subtitle = queued.seriesName ?: queued.year?.toString(),
-                                                    imageUrl = viewModel.artwork.poster(queued),
-                                                    runTimeTicks = queued.runTimeTicks,
-                                                ),
-                                            )
-                                        }
-                                    onPlayClick(target.id, null, target.playbackPositionTicks ?: 0L, null, null)
-                                }
-                            }
+                            playPlaylistFrom(entries, startIndex)
+                        },
+                        onShufflePlaylist = {
+                            val state = viewModel.uiState.value
+                            playPlaylistFrom(
+                                shuffledPlaylistPlaybackEntries(
+                                    entries = state.playlistState.entries,
+                                    isLocal = state.origin?.isLocal == true,
+                                    downloadedIds = viewModel.quickActionDownloadedIds.value,
+                                    random = Random.Default,
+                                ),
+                                0,
+                            )
                         },
                     )
                 }
@@ -808,7 +829,12 @@ fun MediaDetailScreen(
                             )
                         },
                         onDeleteDownloadedEpisodes = { dialogSession.openDeleteEpisodesSheet() },
-                        onDownloadPlaylist = { viewModel.downloads.downloadPlaylist() },
+                        // The sheet reads the swept entry list and the downloaded
+                        // set live from state; the helper seeds quality at open
+                        // and runs the estimate.
+                        onOpenPlaylistDownload = {
+                            viewModel.downloads.openPlaylistDownloadSheet(viewModel.uiState.value.playlistState.entries)
+                        },
                         onDeletePlaylistDownloads = {
                             val target = detail?.item
                             pendingDeletePlaylistDownloads = pendingDeletePlaylistDownloads.hold(
@@ -944,7 +970,6 @@ fun MediaDetailScreen(
                 val playlistCallbacks = remember(viewModel, playbackCallbacks) {
                     PlaylistCallbacks(
                         onRetry = { viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries) },
-                        onLoadMore = { viewModel.onEvent(DetailUiEvent.LoadMorePlaylistEntries) },
                         onPlayEntry = { index -> playbackCallbacks.onPlayPlaylist(index) },
                         onMoveUp = { entry ->
                             val idx = viewModel.uiState.value.playlistState.entries
@@ -957,6 +982,11 @@ fun MediaDetailScreen(
                             if (idx != -1 && idx < entries.lastIndex) {
                                 viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, idx + 1))
                             }
+                        },
+                        // The drag handle's persist: the row lands at the index it
+                        // was dropped on in the list it was dragged in.
+                        onMoveEntry = { entry, newIndex ->
+                            viewModel.onEvent(DetailUiEvent.MovePlaylistEntry(entry, newIndex))
                         },
                         onRemoveEntry = { entry -> viewModel.onEvent(DetailUiEvent.RemovePlaylistEntry(entry)) },
                         // One entry on its own: a plain item download (never the
@@ -1099,6 +1129,35 @@ fun MediaDetailScreen(
                 },
                 onDismiss = { viewModel.playlists.dismissCreateDialog() },
             )
+        }
+
+        // ── Playlist download sheet (entry checklist + quality + lazy estimate).
+        // The sheet collects the full download state itself while open; the
+        // swept entry list and the downloaded-id set arrive live so a page
+        // landing after the open joins the checklist. ──
+        if (detail?.item?.mediaType == MediaType.PLAYLIST) {
+            val sheetDownloads by viewModel.downloads.state.collectAsStateWithLifecycle()
+            val sheetDownloadedIds by viewModel.quickActionDownloadedIds.collectAsStateWithLifecycle()
+            val sheet = sheetDownloads.playlistSheet
+            if (sheet.visible) {
+                val entries = uiState.playlistState.entries
+                PlaylistDownloadSheet(
+                    entries = entries,
+                    totalCount = uiState.playlistState.totalCount,
+                    downloadedIds = sheetDownloadedIds,
+                    sheet = sheet,
+                    availableStorageProvider = { viewModel.getAvailableStorageBytes(false) },
+                    posterUrl = { item -> viewModel.artwork.poster(item, maxWidth = 300) },
+                    onToggle = viewModel.downloads::togglePlaylistEntry,
+                    onSelectAll = viewModel.downloads::selectAllPlaylistEntries,
+                    onDeselectAll = { viewModel.downloads.deselectAllPlaylistEntries(entries) },
+                    onQualityChange = viewModel.downloads::setPlaylistSheetQuality,
+                    onConfirm = {
+                        viewModel.downloads.confirmPlaylistDownload(entries, sheetDownloadedIds)
+                    },
+                    onDismiss = { viewModel.downloads.dismissPlaylistDownloadSheet() },
+                )
+            }
         }
 
         // ── Add-to-Collection sheet + create dialog (the same

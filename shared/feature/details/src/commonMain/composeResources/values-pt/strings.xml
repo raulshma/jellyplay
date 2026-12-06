@@ -114,7 +114,6 @@
     <string name="detail_playlist_empty_hint">Adicione filmes, episódios ou faixas pelas páginas de detalhes.</string>
     <string name="detail_playlist_offline">Conecte-se ao servidor para ver os itens da lista de reprodução</string>
     <string name="detail_playlist_load_failed">Falha ao carregar os itens da lista de reprodução</string>
-    <string name="detail_playlist_load_more">Carregar mais (%1$d restantes)</string>
     <string name="detail_playlist_move_up">Mover para cima</string>
     <string name="detail_playlist_move_down">Mover para baixo</string>
     <string name="detail_playlist_remove">Remover da lista de reprodução</string>
@@ -555,4 +554,18 @@
     <string name="detail_download_series_arm_hint">Ativa esta série sem baixar episódios. Os novos episódios seguirão a sua configuração de download automático.</string>
     <string name="detail_download_series_arm_action">Ativar</string>
     <string name="detail_download_series_armed">Série ativada — os novos episódios seguirão a sua configuração de download automático.</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_playlist_download_sheet_title">Download playlist</string>
+    <string name="detail_playlist_download_estimating">Estimating size…</string>
+    <plurals name="detail_playlist_download_selected">
+            <item quantity="one">%1$d selected</item>
+            <item quantity="other">%1$d selected</item>
+        </plurals>
+    <string name="detail_playlist_download_loading_all">Loading every entry…</string>
+    <string name="detail_playlist_download_none_selected">Select at least one item to download</string>
+    <string name="detail_playlist_download_all_downloaded">Every entry is already downloaded</string>
+    <string name="detail_playlist_download_confirm">Download (%1$d)</string>
+    <string name="detail_playlist_load_rest_failed">Couldn\'t load every entry. Retry</string>
+    <string name="detail_shuffle_playlist">Shuffle</string>
+    <string name="detail_playlist_reorder_handle">Drag to reorder</string>
 </resources>

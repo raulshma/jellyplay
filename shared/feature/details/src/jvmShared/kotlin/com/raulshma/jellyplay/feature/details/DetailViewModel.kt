@@ -440,7 +440,6 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.SetLastViewedSeason -> setLastViewedSeason(event.seriesId, event.seasonId)
             is DetailUiEvent.SetShowDetailUpNext -> setShowDetailUpNext(event.enabled)
             is DetailUiEvent.RetryPlaylistEntries -> loader.retryPlaylistEntries()
-            is DetailUiEvent.LoadMorePlaylistEntries -> loader.loadMorePlaylistEntries()
             is DetailUiEvent.PlayPlaylistAudio -> playPlaylistAudio(event.startIndex)
             is DetailUiEvent.MovePlaylistEntry -> movePlaylistEntry(event.entry, event.newIndex)
             is DetailUiEvent.RemovePlaylistEntry -> removePlaylistEntry(event.entry)

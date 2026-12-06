@@ -2,6 +2,8 @@ package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.data.download.DownloadIntake
+import com.raulshma.jellyplay.core.data.download.PlaylistItemFootprint
+import com.raulshma.jellyplay.core.data.download.playlistEstimateBytes
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.playback.AdaptiveBitrateManager
 import com.raulshma.jellyplay.core.data.repository.DownloadProgress
@@ -18,8 +20,10 @@ import com.raulshma.jellyplay.core.model.maxBitrate
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,8 +57,8 @@ internal data class DownloadLifecycleState(
     val isDownloading: Boolean = false,
     val cellularDownloadWarningMb: Int? = null,
     val isDownloadingSeries: Boolean = false,
-    // True while the playlist batch verb is starting ([downloadPlaylist]) — the
-    // ⋮ entry reads "Downloading…" and ignores taps under it.
+    // True while the playlist batch verb is starting ([startPlaylistBatch]) — the
+    // sheet's Confirm and the ⋮ entry read "Downloading…" under it.
     val isDownloadingPlaylist: Boolean = false,
     val downloadSheetEpisodes: Map<String, List<MediaItem>> = emptyMap(),
     val downloadSheetLoadingSeasons: Set<String> = emptySet(),
@@ -63,6 +67,8 @@ internal data class DownloadLifecycleState(
     // [DownloadPickerState] so sheet visibility, quality, and subtitle selection
     // travel as one unit through the holder instead of three loose fields.
     val downloadPicker: DownloadPickerState = DownloadPickerState(),
+    // The playlist download sheet (entry checklist + quality + lazy estimate).
+    val playlistSheet: PlaylistDownloadSheetState = PlaylistDownloadSheetState(),
     // Download-details bottom sheet: on-disk file inventory (media + sidecars)
     // with live byte sizes. Null until the sheet is opened and the inventory
     // is loaded; empty once loaded if no files resolved on disk.
@@ -76,6 +82,44 @@ internal data class DownloadLifecycleState(
     // live global projection that needs no per-navigation reset.
     val episodeDownloadProgress: Map<String, Float> = emptyMap(),
 )
+
+/**
+ * The playlist download sheet's state (ADR-0022's sibling: the sheet the
+ * batch verb used to skip). The checklist reads as "selected unless
+ * deselected" ([deselectedItemIds]): the detail screen sweeps the entry list
+ * while the sheet may already be open, and an entry appended by a later page
+ * joins the selection by default instead of needing a merge. Downloaded
+ * entries are the sheet's locked rows and never count toward the batch.
+ *
+ * [footprints] is the lazy estimate's resolved tail — one
+ * [PlaylistItemFootprint] per distinct entry as its detail lands — and
+ * [pendingFootprints] the count still resolving; the byte total is a pure
+ * fold over the former at [quality] (`playlistEstimateBytes`), so a quality
+ * chip tap re-estimates without another fetch.
+ */
+@Immutable
+internal data class PlaylistDownloadSheetState(
+    val visible: Boolean = false,
+    val deselectedItemIds: Set<String> = emptySet(),
+    /** The batch's quality; seeded from the stored default, null never reaches the sheet. */
+    val quality: DownloadQuality = DownloadQuality.ORIGINAL,
+    val footprints: List<PlaylistItemFootprint> = emptyList(),
+    val pendingFootprints: Int = 0,
+)
+
+/**
+ * The sheet's queue set over the swept [entries]: every distinct item id not
+ * deselected and not already on the device ([downloadedIds]) — the batch's
+ * `entryItemIds`. Pure so the seeding, the toggles and the confirm agree.
+ */
+internal fun playlistSheetQueueIds(
+    entries: List<PlaylistEntry>,
+    deselectedItemIds: Set<String>,
+    downloadedIds: Set<String>,
+): Set<String> = entries.asSequence()
+    .map { it.item.id }
+    .filter { it !in deselectedItemIds && it !in downloadedIds }
+    .toSet()
 
 /**
  * The slim, low-frequency slice of [DownloadLifecycleState] the
@@ -316,16 +360,24 @@ internal class DownloadLifecycleActions(
     /**
      * Called from the UI after the user explicitly confirms a cellular
      * download that exceeded the cellular warning threshold. Clears the
-     * warning state and proceeds with the download.
+     * warning state and proceeds with the download — the playlist batch a
+     * sheet confirm parked here, or the single item's.
      */
     fun confirmCellularDownload() {
         val detail = session.value?.detail ?: return
-        val source = detail.mediaSources.firstOrNull() ?: return
         _state.update { it.copy(cellularDownloadWarningMb = null) }
+        val batch = pendingPlaylistBatch
+        pendingPlaylistBatch = null
+        if (batch != null) {
+            startPlaylistBatch(batch.entryItemIds, batch.quality)
+            return
+        }
+        val source = detail.mediaSources.firstOrNull() ?: return
         performDownload(detail.item, source)
     }
 
     fun dismissCellularDownloadWarning() {
+        pendingPlaylistBatch = null
         _state.update { it.copy(cellularDownloadWarningMb = null) }
     }
 
@@ -393,15 +445,128 @@ internal class DownloadLifecycleActions(
         }
     }
 
+    // The playlist sheet's lazy estimate collector — cancelled on dismiss,
+    // navigation reset and re-open (a fresh open re-resolves; the detail reads
+    // it repeats are cache hits).
+    private var playlistEstimateJob: Job? = null
+
+    // A sheet confirm parked behind the cellular warning dialog; consumed by
+    // confirmCellularDownload, dropped by dismiss.
+    private var pendingPlaylistBatch: PendingPlaylistBatch? = null
+
+    private data class PendingPlaylistBatch(val entryItemIds: Set<String>, val quality: DownloadQuality)
+
     /**
-     * The playlist batch verb ([DownloadIntake.startPlaylist]): every entry of
-     * the session playlist at the default quality, behind ONE storage-policy
-     * check — no sheet and no cellular warning, the batch core owns admission.
-     * The result's three counts travel on [DetailMessage.PlaylistDownload] for
-     * the screen to format; a batch that cannot start reports its error there
-     * with nothing written.
+     * Opens the playlist download sheet over the swept [entries]: every entry
+     * selected by default, the quality seeded from the stored default, and the
+     * lazy estimate started — [DownloadIntake.estimatePlaylist] resolves each
+     * distinct entry's detail (4-wide, through the cached read the batch's own
+     * resolve takes) and lands one footprint in state as it does.
      */
-    fun downloadPlaylist() {
+    fun openPlaylistDownloadSheet(entries: List<PlaylistEntry>) {
+        val detail = session.value?.detail ?: return
+        if (detail.item.mediaType != MediaType.PLAYLIST || entries.isEmpty()) return
+        playlistEstimateJob?.cancel()
+        val prefs = downloadsStore.downloads.value
+        val items = entries.distinctBy { it.item.id }.map { it.item }
+        _state.update {
+            it.copy(
+                playlistSheet = PlaylistDownloadSheetState(
+                    visible = true,
+                    quality = prefs.downloadQuality,
+                    pendingFootprints = items.size,
+                ),
+            )
+        }
+        playlistEstimateJob = scope.launch {
+            downloadIntake.estimatePlaylist(items).collect { footprint ->
+                _state.update { state ->
+                    state.copy(
+                        playlistSheet = state.playlistSheet.copy(
+                            footprints = state.playlistSheet.footprints + footprint,
+                            pendingFootprints = (state.playlistSheet.pendingFootprints - 1).coerceAtLeast(0),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissPlaylistDownloadSheet() {
+        playlistEstimateJob?.cancel()
+        _state.update { it.copy(playlistSheet = PlaylistDownloadSheetState()) }
+    }
+
+    /** Toggles one entry in or out of the sheet's selection (downloaded rows are the sheet's locked rows and never toggle). */
+    fun togglePlaylistEntry(itemId: String) {
+        _state.update { state ->
+            val sheet = state.playlistSheet
+            state.copy(
+                playlistSheet = sheet.copy(
+                    deselectedItemIds = if (itemId in sheet.deselectedItemIds) {
+                        sheet.deselectedItemIds - itemId
+                    } else {
+                        sheet.deselectedItemIds + itemId
+                    },
+                ),
+            )
+        }
+    }
+
+    /** "Select all": every entry joins the batch (the locked downloaded rows still never queue). */
+    fun selectAllPlaylistEntries() {
+        _state.update { it.copy(playlistSheet = it.playlistSheet.copy(deselectedItemIds = emptySet())) }
+    }
+
+    /** "Deselect all": every entry on screen leaves the batch. */
+    fun deselectAllPlaylistEntries(entries: List<PlaylistEntry>) {
+        _state.update {
+            it.copy(playlistSheet = it.playlistSheet.copy(deselectedItemIds = entries.map { e -> e.item.id }.toSet()))
+        }
+    }
+
+    /** The sheet's quality chip pick; the estimate re-folds over the resolved footprints. */
+    fun setPlaylistSheetQuality(quality: DownloadQuality) {
+        _state.update { it.copy(playlistSheet = it.playlistSheet.copy(quality = quality)) }
+    }
+
+    /**
+     * The sheet's Confirm: the queue set over [entries] ([playlistSheetQueueIds]),
+     * gated by the cellular warning when the metered-network threshold is set
+     * and the estimate at the picked quality reaches it (the single-item
+     * path's rule, applied to the batch total); the dialog's confirm resumes
+     * through [confirmCellularDownload]. An empty queue is a no-op — the
+     * sheet's Confirm is disabled there.
+     */
+    fun confirmPlaylistDownload(entries: List<PlaylistEntry>, downloadedIds: Set<String>) {
+        val detail = session.value?.detail ?: return
+        if (detail.item.mediaType != MediaType.PLAYLIST) return
+        val sheet = _state.value.playlistSheet
+        val queueIds = playlistSheetQueueIds(entries, sheet.deselectedItemIds, downloadedIds)
+        if (queueIds.isEmpty()) return
+        val prefs = downloadsStore.downloads.value
+        val thresholdMb = prefs.cellularDownloadSizeWarningMb
+        if (thresholdMb > 0 && !adaptiveBitrateManager.isUnmeteredConnection()) {
+            val estimateBytes = playlistEstimateBytes(sheet.footprints, sheet.quality) ?: 0L
+            val estimateMb = (estimateBytes / (1024L * 1024L)).toInt()
+            if (estimateMb >= thresholdMb) {
+                pendingPlaylistBatch = PendingPlaylistBatch(queueIds, sheet.quality)
+                _state.update { it.copy(cellularDownloadWarningMb = estimateMb) }
+                return
+            }
+        }
+        startPlaylistBatch(queueIds, sheet.quality)
+    }
+
+    /**
+     * The playlist batch verb ([DownloadIntake.startPlaylist]) behind the
+     * sheet's Confirm: the selected entries at the picked quality, behind ONE
+     * storage-policy check — the batch core owns admission. The result's three
+     * counts travel on [DetailMessage.PlaylistDownload] for the screen to
+     * format; a batch that cannot start reports its error there with nothing
+     * written.
+     */
+    internal fun startPlaylistBatch(entryItemIds: Set<String>, quality: DownloadQuality) {
         val detail = session.value?.detail ?: run {
             scope.launch {
                 messages.tryEmit(
@@ -418,9 +583,10 @@ internal class DownloadLifecycleActions(
         val item = detail.item
         if (item.mediaType != MediaType.PLAYLIST) return
 
+        dismissPlaylistDownloadSheet()
         scope.launch {
             _state.update { it.copy(isDownloadingPlaylist = true) }
-            downloadIntake.startPlaylist(item.id)
+            downloadIntake.startPlaylist(item.id, entryItemIds, quality)
                 .onSuccess { result ->
                     messages.tryEmit(
                         DetailMessage.PlaylistDownload(
@@ -626,6 +792,8 @@ internal class DownloadLifecycleActions(
     fun resetForNavigation() {
         downloadSheetEpisodesMap.clear()
         downloadSheetFetchedSeasonIds = emptySet()
+        playlistEstimateJob?.cancel()
+        pendingPlaylistBatch = null
         _state.update {
             it.copy(
                 isDownloading = false,
@@ -633,6 +801,7 @@ internal class DownloadLifecycleActions(
                 isDownloadingPlaylist = false,
                 cellularDownloadWarningMb = null,
                 downloadPicker = DownloadPickerState(),
+                playlistSheet = PlaylistDownloadSheetState(),
                 downloadSheetEpisodes = emptyMap(),
                 downloadSheetLoadingSeasons = emptySet(),
                 downloadedEpisodeIds = emptySet(),

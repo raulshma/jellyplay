@@ -644,8 +644,10 @@ internal const val PLAYLIST_ITEMS_PAGE_SIZE = 200
 
 /**
  * The PLAYLIST_ITEMS section module: ordered playlist entries list for
- * `MediaType.PLAYLIST` items. Fetches rich [PlaylistEntriesPage] rows (200
- * initially; subsequent pages load on demand via `LoadMorePlaylistEntries`).
+ * `MediaType.PLAYLIST` items. The enrichment sweeps every page of the rich
+ * [PlaylistEntriesPage] rows on open ([sweepPlaylistEntries] — rows append as
+ * each page lands), so the section, the header's runtime total, Shuffle and
+ * the download checklist all read one complete list.
  */
 internal object PlaylistItemsSectionModule : DetailSectionModule {
 
@@ -672,29 +674,34 @@ internal object PlaylistItemsSectionModule : DetailSectionModule {
             host.updateState {
                 it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Loading))
             }
-            strip.playlistEntries(playlistId = inputs.itemId, startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE)
-                .onSuccess { page ->
-                    if (!host.isCurrent(inputs.itemId)) return@onSuccess
-                    host.updateState {
-                        it.copy(
-                            playlistState = it.playlistState.copy(
-                                entries = page.entries,
-                                totalCount = page.totalRecordCount,
-                                phase = PlaylistEntriesPhase.Loaded,
-                            ),
-                        )
-                    }
+            val failure = sweepPlaylistEntries(
+                read = { startIndex, limit ->
+                    strip.playlistEntries(playlistId = inputs.itemId, startIndex = startIndex, limit = limit)
+                },
+            ) { accumulated, total ->
+                if (!host.isCurrent(inputs.itemId)) return@sweepPlaylistEntries
+                host.updateState {
+                    it.copy(
+                        playlistState = it.playlistState.copy(
+                            entries = accumulated,
+                            totalCount = total,
+                            phase = PlaylistEntriesPhase.Loaded,
+                        ),
+                    )
                 }
-                .onFailure { error ->
-                    if (!host.isCurrent(inputs.itemId)) return@onFailure
-                    host.updateState {
-                        it.copy(
-                            playlistState = it.playlistState.copy(
-                                phase = PlaylistEntriesPhase.Failed(error.message),
-                            ),
-                        )
-                    }
+            }
+            // A page that fails mid-sweep leaves the pages that landed on
+            // screen; the Failed phase over a non-empty list reads as the
+            // section's "load the rest" retry.
+            if (failure != null && host.isCurrent(inputs.itemId)) {
+                host.updateState {
+                    it.copy(
+                        playlistState = it.playlistState.copy(
+                            phase = PlaylistEntriesPhase.Failed(failure.message),
+                        ),
+                    )
                 }
+            }
         },
     )
 

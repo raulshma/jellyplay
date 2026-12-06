@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.details
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +42,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -56,6 +61,7 @@ import com.composables.icons.tabler.outline.ArrowUp
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.DotsVertical
 import com.composables.icons.tabler.outline.Download
+import com.composables.icons.tabler.outline.GripVertical
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Star
@@ -80,6 +86,7 @@ import com.raulshma.jellyplay.core.ui.components.ExpandableText
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.formatDurationMs
+import com.raulshma.jellyplay.core.ui.reorder.rememberReorderableOrderedList
 import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
 import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
@@ -111,11 +118,13 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_empty
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_empty_hint
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_entry_not_downloaded
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_item_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_failed
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_more
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_load_rest_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_more_options
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_move_down
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_move_up
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_reorder_handle
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_offline
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_remove
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_cast_crew
@@ -493,6 +502,30 @@ internal fun DetailHeaderSection(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         )
+                    }
+                    // A playlist carries no year or runtime of its own: the
+                    // header states the swept list's count and total runtime
+                    // instead (the runtime lands once the sweep completes).
+                    if (item.mediaType == MediaType.PLAYLIST) {
+                        val stats = remember(state.core.playlistState) { playlistStats(state.core.playlistState) }
+                        Text(
+                            text = pluralStringResource(
+                                Res.plurals.detail_playlist_item_count,
+                                stats.itemCount,
+                                stats.itemCount,
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        )
+                        stats.runtimeTicks?.let { ticks ->
+                            formatRuntimeLabelFromTicks(ticks)?.let { runtime ->
+                                Text(
+                                    text = runtime,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                )
+                            }
+                        }
                     }
                     formatRuntimeLabelFromTicks(item.runTimeTicks)?.let { runtime ->
                         Text(
@@ -1381,6 +1414,7 @@ internal fun DetailPlaylistItemsSection(
     // picks the read by origin), so the offline notice is only for a playlist
     // whose entries cannot be read at all.
     val isLocal = state.core.origin?.isLocal == true
+    val isTv = LocalTvMode.current
     // The downloaded-id FLOW local is collected here, at the section: only
     // the rows read which entries are on the device (marker + row verbs).
     val downloadedItemIdsFlow = LocalDownloadedItemIds.current
@@ -1449,8 +1483,28 @@ internal fun DetailPlaylistItemsSection(
                     }
                 }
                 else -> {
+                    // Drag reorder (touch/desktop): the shared reorderable
+                    // holder's mirror gives instant feedback, and ONE
+                    // onMoveEntry fires at drag end — the dragged row's index
+                    // at gesture start → its final index — riding the same
+                    // optimistic move the row ⋮ Move up/down dispatches. TV
+                    // keeps those menu moves as its only reorder path.
+                    var dragStart by remember { mutableStateOf<Pair<PlaylistEntry, Int>?>(null) }
+                    val latestOnMoveEntry by rememberUpdatedState(callbacks.playlist.onMoveEntry)
+                    val reorder = rememberReorderableOrderedList(
+                        storedOrder = entries,
+                        onPersist = { finalOrder ->
+                            val start = dragStart
+                            if (start != null) {
+                                val (dragged, fromIndex) = start
+                                val toIndex = finalOrder.indexOf(dragged)
+                                if (toIndex >= 0 && fromIndex != toIndex) latestOnMoveEntry(dragged, toIndex)
+                            }
+                        },
+                    )
+                    val canDrag = canEdit && !playlistState.isMutating && !isTv && entries.size > 1
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        entries.forEachIndexed { index, entry ->
+                        reorder.items.forEachIndexed { index, entry ->
                             val imageUrl = remember(entry.item) { callbacks.artwork.urls.poster(entry.item, maxWidth = 300) }
                             val onRowClick = remember(entry.item.id) { { callbacks.navigation.onItemClick(entry.item.id) } }
                             val onPlayClick = remember(index) { { callbacks.playlist.onPlayEntry(index) } }
@@ -1481,6 +1535,29 @@ internal fun DetailPlaylistItemsSection(
                                 onDeleteDownload = if (isDownloaded) {
                                     { callbacks.playlist.onDeleteEntryDownload(entry) }
                                 } else null,
+                                onMeasure = if (canDrag) {
+                                    { reorder.recordHeight(entry, it) }
+                                } else {
+                                    null
+                                },
+                                drag = if (canDrag && entry.playlistItemId != null) {
+                                    PlaylistRowDrag(
+                                        isDragging = dragStart?.first == entry,
+                                        onDragStart = {
+                                            dragStart = entry to index
+                                            reorder.onDragStart(entry)
+                                        },
+                                        onDrag = { delta -> reorder.onDrag(entry, delta) },
+                                        onDragEnd = {
+                                            // The holder persists INSIDE onDragEnd (reading dragStart)…
+                                            reorder.onDragEnd()
+                                            // …so the context clears only after the move was emitted.
+                                            dragStart = null
+                                        },
+                                    )
+                                } else {
+                                    null
+                                },
                                 menuExpanded = activeMenuRowKey == rowKey,
                                 onOpenMenu = { activeMenuRowKey = rowKey },
                                 onDismissMenu = { if (activeMenuRowKey == rowKey) activeMenuRowKey = null },
@@ -1493,7 +1570,17 @@ internal fun DetailPlaylistItemsSection(
                         }
                         if (playlistState.hasMore) {
                             Spacer(Modifier.height(6.dp))
-                            if (playlistState.phase is PlaylistEntriesPhase.LoadingMore) {
+                            if (playlistState.phase is PlaylistEntriesPhase.Failed) {
+                                // A page failed mid-sweep: the rows that landed
+                                // stay, and the retry re-sweeps the list.
+                                OutlinedButton(
+                                    onClick = callbacks.playlist.onRetry,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                                ) {
+                                    Text(stringResource(Res.string.detail_playlist_load_rest_failed))
+                                }
+                            } else {
+                                // The sweep is still reading pages.
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1501,18 +1588,6 @@ internal fun DetailPlaylistItemsSection(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     JellyPlayLoadingIndicator(color = MaterialTheme.colorScheme.primary)
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = callbacks.playlist.onLoadMore,
-                                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            Res.string.detail_playlist_load_more,
-                                            (playlistState.totalCount - entries.size).coerceAtLeast(0),
-                                        ),
-                                    )
                                 }
                             }
                         }
@@ -1522,6 +1597,14 @@ internal fun DetailPlaylistItemsSection(
         }
     }
 }
+
+/** The row's drag-reorder wiring (touch/desktop); null keeps the row drag-free. */
+private data class PlaylistRowDrag(
+    val isDragging: Boolean,
+    val onDragStart: () -> Unit,
+    val onDrag: (deltaY: Float) -> Unit,
+    val onDragEnd: () -> Unit,
+)
 
 @Composable
 private fun PlaylistEntryRow(
@@ -1542,6 +1625,9 @@ private fun PlaylistEntryRow(
     // Non-null adds that verb to the row's ⋮ menu.
     onDownload: (() -> Unit)?,
     onDeleteDownload: (() -> Unit)?,
+    /** The reorderable holder's height record (drag lists only). */
+    onMeasure: ((heightPx: Int) -> Unit)?,
+    drag: PlaylistRowDrag?,
     menuExpanded: Boolean,
     onOpenMenu: () -> Unit,
     onDismissMenu: () -> Unit,
@@ -1556,6 +1642,10 @@ private fun PlaylistEntryRow(
     val rowFocusState = rememberTvFocusState(focusedScale = 1.02f)
     val playFocusState = rememberTvFocusState(focusedScale = 1.08f)
     val menuFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    // The gesture reads the wiring through an updated-state mirror: the
+    // pointerInput is keyed once, so a closure captured at first composition
+    // would address a dead drag context.
+    val latestDrag by rememberUpdatedState(drag)
     val hasMenuActions = canMoveUp || canMoveDown || canRemove || onDownload != null || onDeleteDownload != null
     val progress = item.progressFraction()
     val subtitle = if (isUnavailableOffline) {
@@ -1568,6 +1658,8 @@ private fun PlaylistEntryRow(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isUnavailableOffline) 0.6f else 1f)
+            .then(if (onMeasure != null) Modifier.onSizeChanged { onMeasure(it.height) } else Modifier)
+            .graphicsLayer { alpha = if (drag?.isDragging == true) 0.85f else 1f }
             .clip(ShapeCache.smooth12)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
             .then(rowFocusState.focusModifier)
@@ -1684,6 +1776,33 @@ private fun PlaylistEntryRow(
             }
         }
 
+        // The long-press drag handle (touch reorder), the queue sheet's gesture.
+        if (drag != null) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .pointerInput(Unit) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { latestDrag?.onDragStart() },
+                            onDragEnd = { latestDrag?.onDragEnd() },
+                            onDragCancel = { latestDrag?.onDragEnd() },
+                        ) { change, dragAmount ->
+                            change.consume()
+                            latestDrag?.onDrag(dragAmount.y)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Tabler.Outline.GripVertical,
+                    contentDescription = stringResource(Res.string.detail_playlist_reorder_handle),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        .copy(alpha = if (drag.isDragging) 0.9f else 0.6f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
         if (hasMenuActions) {
             Box {
                 IconButton(
@@ -1769,7 +1888,7 @@ private fun PlaylistEntryRow(
     }
 }
 
-private fun formatPlaylistEntrySubtitle(item: MediaItem): String = when (item.mediaType) {
+internal fun formatPlaylistEntrySubtitle(item: MediaItem): String = when (item.mediaType) {
     MediaType.EPISODE -> {
         val code = buildString {
             item.seasonNumber?.let { append("S$it") }

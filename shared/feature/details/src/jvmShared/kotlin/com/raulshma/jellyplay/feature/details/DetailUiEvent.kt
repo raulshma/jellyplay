@@ -119,11 +119,8 @@ sealed interface DetailUiEvent {
     /** Toggles the detail screen's own Up Next section (the ⋮ menu pair). */
     data class SetShowDetailUpNext(val enabled: Boolean) : DetailUiEvent
 
-    /** Retries loading the initial page of playlist entries after a load error. */
+    /** Re-sweeps the playlist's entries after a load failure (the initial page or a later one). */
     data object RetryPlaylistEntries : DetailUiEvent
-
-    /** Loads the next page of playlist entries when `playlistState.hasMore` is true. */
-    data object LoadMorePlaylistEntries : DetailUiEvent
 
     /** Plays the playlist's audio items starting at [startIndex] (index within audio entries). */
     data class PlayPlaylistAudio(val startIndex: Int) : DetailUiEvent

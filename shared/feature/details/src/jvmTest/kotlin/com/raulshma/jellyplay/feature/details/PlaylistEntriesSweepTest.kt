@@ -1,0 +1,85 @@
+package com.raulshma.jellyplay.feature.details
+
+import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
+import com.raulshma.jellyplay.core.model.PlaylistEntry
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
+
+/**
+ * Pins [sweepPlaylistEntries]: pages read to the server's total, each page
+ * handed up as it lands (rows render progressively), an empty page ending the
+ * scan under an over-reported total, and a mid-sweep failure surfacing after
+ * the pages that landed.
+ */
+class PlaylistEntriesSweepTest {
+
+    private fun entry(id: String) =
+        PlaylistEntry(MediaItem(id = id, name = id, mediaType = MediaType.MOVIE), playlistItemId = "pli-$id")
+
+    @Test
+    fun `reads every page and hands the accumulated list up per page`() = runTest {
+        val pages = mapOf(
+            0 to PlaylistEntriesPage(listOf(entry("a"), entry("b")), totalRecordCount = 3),
+            2 to PlaylistEntriesPage(listOf(entry("c")), totalRecordCount = 3),
+        )
+        val reads = mutableListOf<Int>()
+        val delivered = mutableListOf<List<String>>()
+
+        val failure = sweepPlaylistEntries(
+            read = { startIndex, limit ->
+                reads += startIndex
+                assertEquals(PLAYLIST_ITEMS_PAGE_SIZE, limit)
+                Result.success(pages.getValue(startIndex))
+            },
+            onPage = { accumulated, total ->
+                delivered += accumulated.map { it.item.id }
+                assertEquals(3, total)
+            },
+        )
+
+        assertEquals(null, failure)
+        // The second page is requested right after the entries the first carried.
+        assertEquals(listOf(0, 2), reads)
+        assertEquals(listOf(listOf("a", "b"), listOf("a", "b", "c")), delivered)
+    }
+
+    @Test
+    fun `an empty page ends the scan under an over-reported total`() = runTest {
+        var calls = 0
+
+        val failure = sweepPlaylistEntries(
+            read = { startIndex, _ ->
+                calls++
+                Result.success(
+                    if (startIndex == 0) PlaylistEntriesPage(listOf(entry("a")), totalRecordCount = 1_000)
+                    else PlaylistEntriesPage(emptyList(), totalRecordCount = 1_000),
+                )
+            },
+            onPage = { _, _ -> },
+        )
+
+        assertEquals(null, failure)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `a page that fails mid-sweep returns the failure after the pages that landed`() = runTest {
+        val boom = IllegalStateException("connection lost")
+        val delivered = mutableListOf<List<String>>()
+
+        val failure = sweepPlaylistEntries(
+            read = { startIndex, _ ->
+                if (startIndex == 0) Result.success(PlaylistEntriesPage(listOf(entry("a")), totalRecordCount = 2))
+                else Result.failure(boom)
+            },
+            onPage = { accumulated, _ -> delivered += accumulated.map { it.item.id } },
+        )
+
+        assertSame(boom, failure)
+        assertEquals(listOf(listOf("a")), delivered)
+    }
+}

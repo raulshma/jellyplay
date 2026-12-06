@@ -256,7 +256,7 @@ class PlaylistDetailActionsTest {
     }
 
     @Test
-    fun loadsPlaylistEntries_andLoadMoreAppendsNextPage() = runTest(mainDispatcherRule.testDispatcher) {
+    fun loadsPlaylistEntries_andSweepsEveryPageOnOpen() = runTest(mainDispatcherRule.testDispatcher) {
         backgroundScope.launch { viewModel.uiState.collect {} }
         val page1 = stubPlaylistLoaded()
         val page2 = listOf(
@@ -270,14 +270,41 @@ class PlaylistDetailActionsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
 
+        // One load: every page, in order, no "Load more" step in between.
+        assertEquals(listOf("m1", "ep1", "m2"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
+        assertFalse(viewModel.uiState.value.playlistState.hasMore)
+        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
+    }
+
+    @Test
+    fun aPageFailingMidSweepKeepsTheRowsThatLanded_andRetryResweeps() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        val page1 = stubPlaylistLoaded()
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = page1, totalRecordCount = 3))
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 2, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.failure(RuntimeException("connection lost"))
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
         assertEquals(listOf("m1", "ep1"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
         assertTrue(viewModel.uiState.value.playlistState.hasMore)
+        assertTrue(viewModel.uiState.value.playlistState.phase is PlaylistEntriesPhase.Failed)
 
-        viewModel.onEvent(DetailUiEvent.LoadMorePlaylistEntries)
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 2, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(
+                PlaylistEntriesPage(
+                    entries = listOf(PlaylistEntry(MediaItem(id = "m2", name = "Movie 2", mediaType = MediaType.MOVIE), playlistItemId = "e3")),
+                    totalRecordCount = 3,
+                ),
+            )
+        viewModel.onEvent(DetailUiEvent.RetryPlaylistEntries)
         advanceUntilIdle()
 
         assertEquals(listOf("m1", "ep1", "m2"), viewModel.uiState.value.playlistState.entries.map { it.item.id })
         assertFalse(viewModel.uiState.value.playlistState.hasMore)
+        assertEquals(PlaylistEntriesPhase.Loaded, viewModel.uiState.value.playlistState.phase)
     }
 
     @Test

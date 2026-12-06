@@ -290,6 +290,12 @@ internal data class PlaybackCallbacks(
     val onPlayCollectionInOrder: (DetailUiState.FranchiseCollection) -> Unit = {},
     /** Plays a playlist starting from [startEntryIndex] (branching video vs audio). */
     val onPlayPlaylist: (startEntryIndex: Int) -> Unit = {},
+    /**
+     * Shuffle: plays the playlist's playable entries in random order (the
+     * same entry filter as Play, a fresh permutation per tap). Composition
+     * seam like [onPlayPlaylist] — the queue lives screen-side.
+     */
+    val onShufflePlaylist: () -> Unit = {},
 )
 
 /**
@@ -314,10 +320,10 @@ internal data class DownloadCallbacks(
     val onPendingSubtitleSelectionChange: (SubtitleSelection) -> Unit = {},
     val onDownloadSeriesClick: () -> Unit = {},
     /**
-     * Download every entry of the current playlist (the playlist batch verb —
-     * default quality, all external subtitles, one storage-policy check).
+     * Open the playlist download sheet (entry checklist + quality + estimate;
+     * the ⋮ "Download" entry and the action-row button both land here).
      */
-    val onDownloadPlaylist: () -> Unit = {},
+    val onOpenPlaylistDownload: () -> Unit = {},
     /**
      * Open the confirm dialog for deleting the offline playlist copy's
      * downloads — every entry's file, including ones downloaded before the
@@ -443,22 +449,25 @@ internal data class MetadataCallbacks(
 
 /**
  * Playlist-specific interactions on [MediaDetailScreen] (`MediaType.PLAYLIST`):
- * pagination retry/load-more, item play, item move/remove, per-entry download
- * verbs, and playlist-level rename/delete dialogs.
+ * sweep retry, item play, item move/remove, per-entry download verbs, drag
+ * reorder, and playlist-level rename/delete dialogs.
  *
  * Grouping rule: the two entry download verbs join this bundle because only
  * the items section renders them — [onDownloadEntry] rides the row-card
  * quick-action routing (a plain item download, offered on the server's
  * playlist only), [onDeleteEntryDownload] opens the confirm for one
  * downloaded entry (the server's playlist and the offline copy alike).
+ * [onMoveEntry] is the one reorder verb behind both the row ⋮ Move up/down
+ * (the TV path) and the drag handle's persist (touch/desktop).
  */
 @Immutable
 internal data class PlaylistCallbacks(
     val onRetry: () -> Unit = {},
-    val onLoadMore: () -> Unit = {},
     val onPlayEntry: (entryIndex: Int) -> Unit = {},
     val onMoveUp: (PlaylistEntry) -> Unit = {},
     val onMoveDown: (PlaylistEntry) -> Unit = {},
+    /** The drag handle's persist: [PlaylistEntry] lands at [newIndex] of the list it was dragged in. */
+    val onMoveEntry: (PlaylistEntry, newIndex: Int) -> Unit = { _, _ -> },
     val onRemoveEntry: (PlaylistEntry) -> Unit = {},
     /** Download one entry on its own (online playlists). */
     val onDownloadEntry: (PlaylistEntry) -> Unit = {},
