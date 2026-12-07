@@ -104,8 +104,9 @@ class DetailSectionEnrichmentArmsTest {
      * The fake implementing exactly the collection-family/strip modules'
      * roles — the shared guard/funnel host plus the strip and similar fetch
      * roles: canned reads (keyed like the former MockK stubs), the recorded
-     * calls the "never started" assertions read, and the state writes
-     * captured from [updateState].
+     * calls the "never started" assertions read, and the content state as
+     * [updateState] leaves it (each write reduces the one before it, like
+     * the real funnel).
      */
     private class FakeHost(
         private val preferences: DetailPreferences = DetailPreferences(),
@@ -124,8 +125,10 @@ class DetailSectionEnrichmentArmsTest {
 
         override fun isCurrent(itemId: String): Boolean = !stale
 
-        override fun updateState(reduce: (DetailUiState) -> DetailUiState) {
-            written = reduce(DetailUiState())
+        override fun updateState(reduce: (DetailUiState) -> DetailUiState): DetailUiState {
+            val next = reduce(written ?: DetailUiState())
+            written = next
+            return next
         }
 
         override suspend fun specialFeatures(itemId: String): Result<List<MediaItem>> =
@@ -628,5 +631,47 @@ class DetailSectionEnrichmentArmsTest {
         assertEquals(listOf("pl1"), host.playlistCalls)
         assertEquals(entries, host.written?.playlistState?.entries)
         assertEquals(PlaylistEntriesPhase.Loaded, host.written?.playlistState?.phase)
+    }
+
+    @Test
+    fun playlistItems_arm_stopsAtTheFirstRefusedPage_whenASweepIsSupersededMidFlight() = runTest {
+        val playlist = item("pl1", MediaType.PLAYLIST)
+        val rows = listOf("a", "b", "c", "d").map {
+            PlaylistEntry(item = item(it, MediaType.MOVIE), playlistItemId = "pi-$it")
+        }
+        val host = FakeHost()
+        val reads = mutableListOf<Int>()
+        // The strip role answers page by page — and lands an optimistic remove
+        // while page two is in flight, through the same funnel the ViewModel uses.
+        val strip = object : DetailCollectionStripRoles by host {
+            override suspend fun playlistEntries(
+                playlistId: String,
+                startIndex: Int,
+                limit: Int,
+            ): Result<PlaylistEntriesPage> {
+                reads += startIndex
+                if (startIndex == 0) return Result.success(PlaylistEntriesPage(entries = rows.take(2), totalRecordCount = 4))
+                val landed = host.written?.playlistState?.entries.orEmpty()
+                host.updateState {
+                    it.copy(
+                        playlistState = it.playlistState
+                            .copy(entries = landed.filterNot { row -> row.item.id == "a" }, totalCount = 3, isMutating = true)
+                            .supersedeSweep(),
+                    )
+                }
+                return Result.success(PlaylistEntriesPage(entries = rows.drop(2), totalRecordCount = 4))
+            }
+        }
+        val arm = PlaylistItemsSectionModule.enrichments(host, strip).single()
+
+        arm.run(inputs(playlist))
+
+        // The page read against the old rows lands nothing, and the superseded
+        // sweep reads no further.
+        assertEquals(listOf(0, 2), reads)
+        assertEquals(listOf("b"), host.written?.playlistState?.entries?.map { it.item.id })
+        assertEquals(3, host.written?.playlistState?.totalCount)
+        // It closes nothing either: the re-sweep the remove owes is still outstanding.
+        assertEquals(PlaylistEntriesPhase.Loading, host.written?.playlistState?.phase)
     }
 }

@@ -13,9 +13,10 @@ import kotlin.test.assertTrue
  *
  *  - **Resync semantic (the majority LaunchedEffect pattern):** a stored
  *    emission applies to the mirror only while NO drag is in flight; one
- *    arriving mid-gesture is ignored (not queued) — the drag's final order
- *    wins, is persisted at drag end, and its own fresh emission then resyncs
- *    the idle holder.
+ *    arriving mid-gesture never touches the mirror. A gesture that moved
+ *    something drops it and persists its own final order (whose fresh
+ *    emission then resyncs the idle holder); a drop where the gesture
+ *    started has no final order, persists nothing, and shows the emission.
  *  - **Write-on-diff persist at drag end only:** a sub-threshold drag (order
  *    unchanged) persists nothing; a crossing gesture persists the dragged
  *    final order in one write. The diff base is the last seeded order.
@@ -27,7 +28,7 @@ import kotlin.test.assertTrue
  */
 class ReorderableOrderedListTest {
 
-    private enum class Row { A, B, C }
+    private enum class Row { A, B, C, D }
 
     private fun holder(
         stored: List<Row>,
@@ -84,7 +85,7 @@ class ReorderableOrderedListTest {
         assertEquals(1, persisted.size)
     }
 
-    // ── Mid-drag store emission: ignored, not queued ──
+    // ── Mid-drag store emission ──
 
     @Test
     fun `store emission mid-drag does not touch the mirror and the drag end persists the dragged order`() {
@@ -102,6 +103,27 @@ class ReorderableOrderedListTest {
         // …and the drag's final order wins at drag end.
         h.onDragEnd()
         assertEquals(listOf(listOf(Row.A, Row.C, Row.B)), persisted)
+    }
+
+    @Test
+    fun `a drop where the gesture started shows the emission it waved through`() {
+        val persisted = mutableListOf<List<Row>>()
+        val h = holder(listOf(Row.A, Row.B, Row.C), persisted)
+
+        h.onDragStart(Row.C)
+        assertFalse(h.onDrag(Row.C, 40f), "a sub-threshold wobble")
+
+        // A page lands mid-gesture (the playlist sweep appending rows).
+        h.resync(listOf(Row.A, Row.B, Row.C, Row.D))
+        assertEquals(listOf(Row.A, Row.B, Row.C), h.items.toList(), "drag in flight: mirror untouched")
+
+        h.onDragEnd()
+
+        // The gesture ended where it began, so it has no final order: nothing
+        // is written — least of all the pre-emission order, which the call
+        // sites persisting wholesale would store as the list having lost D.
+        assertTrue(persisted.isEmpty())
+        assertEquals(listOf(Row.A, Row.B, Row.C, Row.D), h.items.toList(), "the idle mirror follows the store")
     }
 
     @Test

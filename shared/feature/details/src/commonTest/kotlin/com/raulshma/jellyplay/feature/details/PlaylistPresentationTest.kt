@@ -20,7 +20,7 @@ class PlaylistPresentationTest {
 
     @Test
     fun `count is the server total from the first page and the runtime waits for the sweep`() {
-        val sweeping = PlaylistEntriesState(entries = listOf(movie("a", 100L)), totalCount = 3, phase = PlaylistEntriesPhase.Loaded)
+        val sweeping = PlaylistEntriesState(entries = listOf(movie("a", 100L)), totalCount = 3, phase = PlaylistEntriesPhase.Loading)
         val stats = playlistStats(sweeping)
         assertEquals(3, stats.itemCount)
         assertNull(stats.runtimeTicks, "a runtime over a prefix would read as the playlist's")

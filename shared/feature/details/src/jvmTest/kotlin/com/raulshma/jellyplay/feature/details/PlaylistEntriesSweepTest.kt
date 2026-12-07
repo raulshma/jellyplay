@@ -12,8 +12,8 @@ import kotlin.test.assertSame
 /**
  * Pins [sweepPlaylistEntries]: pages read to the server's total, each page
  * handed up as it lands (rows render progressively), an empty page ending the
- * scan under an over-reported total, and a mid-sweep failure surfacing after
- * the pages that landed.
+ * scan under an over-reported total, a mid-sweep failure surfacing after the
+ * pages that landed, and a page the caller refuses ending the scan.
  */
 class PlaylistEntriesSweepTest {
 
@@ -38,6 +38,7 @@ class PlaylistEntriesSweepTest {
             onPage = { accumulated, total ->
                 delivered += accumulated.map { it.item.id }
                 assertEquals(3, total)
+                true
             },
         )
 
@@ -59,7 +60,7 @@ class PlaylistEntriesSweepTest {
                     else PlaylistEntriesPage(emptyList(), totalRecordCount = 1_000),
                 )
             },
-            onPage = { _, _ -> },
+            onPage = { _, _ -> true },
         )
 
         assertEquals(null, failure)
@@ -76,10 +77,32 @@ class PlaylistEntriesSweepTest {
                 if (startIndex == 0) Result.success(PlaylistEntriesPage(listOf(entry("a")), totalRecordCount = 2))
                 else Result.failure(boom)
             },
-            onPage = { accumulated, _ -> delivered += accumulated.map { it.item.id } },
+            onPage = { accumulated, _ ->
+                delivered += accumulated.map { it.item.id }
+                true
+            },
         )
 
         assertSame(boom, failure)
         assertEquals(listOf(listOf("a")), delivered)
+    }
+
+    @Test
+    fun `a page the caller refuses ends the sweep without reading further`() = runTest {
+        val reads = mutableListOf<Int>()
+        var landed = 0
+
+        val failure = sweepPlaylistEntries(
+            read = { startIndex, _ ->
+                reads += startIndex
+                Result.success(PlaylistEntriesPage(listOf(entry("a"), entry("b")), totalRecordCount = 1_000))
+            },
+            onPage = { _, _ -> ++landed < 2 },
+        )
+
+        // The first page lands, the second is refused: the sweep lets go of the
+        // list instead of reading 500 more pages nobody will show.
+        assertEquals(null, failure)
+        assertEquals(listOf(0, 2), reads)
     }
 }

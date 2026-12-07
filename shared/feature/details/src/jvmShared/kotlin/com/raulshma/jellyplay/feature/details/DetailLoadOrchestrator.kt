@@ -589,8 +589,9 @@ internal class DetailLoadOrchestrator(
     private val sectionHost = object : DetailSectionEnrichmentHost {
         override fun isCurrent(itemId: String): Boolean = loadGuard.isCurrent(itemId)
 
-        override fun updateState(reduce: (DetailUiState) -> DetailUiState) {
+        override fun updateState(reduce: (DetailUiState) -> DetailUiState): DetailUiState {
             _state.update(reduce)
+            return _state.value
         }
 
         override fun detailPreferences(): DetailPreferences = preferences.value
@@ -1091,7 +1092,7 @@ internal class DetailLoadOrchestrator(
         val state = _state.value
         val detail = state.detail ?: return
         if (!canReadPlaylistEntries(state, detail)) return
-        runEntriesSweep(detail.item.id, fromPhase = PlaylistEntriesPhase.Loading)
+        runEntriesSweep(detail.item.id)
     }
 
     /**
@@ -1103,41 +1104,31 @@ internal class DetailLoadOrchestrator(
         val state = _state.value
         val detail = state.detail ?: return
         if (detail.item.mediaType != MediaType.PLAYLIST || !state.capabilities.remoteDiscovery) return
-        runEntriesSweep(detail.item.id, fromPhase = state.playlistState.phase)
+        runEntriesSweep(detail.item.id)
     }
 
     /**
      * The orchestrator's sweep of a playlist's entries on [playlistLoadJob]
-     * (replace-and-cancel: a re-sweep supersedes the one in flight). The
-     * phase starts at [fromPhase] (Loading for a retry over an empty list,
-     * the current phase for a reload that keeps its rows on screen), goes
-     * Loaded as each page lands and Failed if a page does not — over the
-     * rows that landed.
+     * (replace-and-cancel: a re-sweep supersedes the one in flight), through
+     * [sweepPlaylistEntriesIntoState]: [PlaylistEntriesPhase.Loading] for the
+     * whole sweep — over whatever rows are on screen —
+     * [PlaylistEntriesPhase.Loaded] once at the end,
+     * [PlaylistEntriesPhase.Failed] over the rows that landed. The scope is
+     * Main.immediate, so the sweep is open — and the phase already Loading —
+     * by the time the caller regains control: a move/remove right after a
+     * reload reads that phase and knows it owes a re-sweep.
      */
-    private fun runEntriesSweep(itemId: String, fromPhase: PlaylistEntriesPhase) {
+    private fun runEntriesSweep(itemId: String) {
         playlistLoadJob?.cancel()
         playlistLoadJob = scope.launch {
-            _state.update { it.copy(playlistState = it.playlistState.copy(phase = fromPhase)) }
-            val failure = sweepPlaylistEntries(
-                read = { startIndex, limit ->
-                    collectionStripRoles.playlistEntries(itemId, startIndex = startIndex, limit = limit)
+            sweepPlaylistEntriesIntoState(
+                write = { reduce ->
+                    _state.update(reduce)
+                    _state.value
                 },
-            ) { accumulated, total ->
-                if (!loadGuard.isCurrent(itemId)) return@sweepPlaylistEntries
-                _state.update { cur ->
-                    cur.copy(
-                        playlistState = cur.playlistState.copy(
-                            entries = accumulated,
-                            totalCount = total,
-                            phase = PlaylistEntriesPhase.Loaded,
-                        ),
-                    )
-                }
-            }
-            if (failure != null && loadGuard.isCurrent(itemId)) {
-                _state.update { cur ->
-                    cur.copy(playlistState = cur.playlistState.copy(phase = PlaylistEntriesPhase.Failed(failure.message)))
-                }
+                isCurrent = { loadGuard.isCurrent(itemId) },
+            ) { startIndex, limit ->
+                collectionStripRoles.playlistEntries(itemId, startIndex = startIndex, limit = limit)
             }
         }
     }

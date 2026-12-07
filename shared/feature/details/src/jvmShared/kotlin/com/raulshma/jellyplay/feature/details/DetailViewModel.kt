@@ -1100,8 +1100,11 @@ class DetailViewModel internal constructor(
             val moved = removeAt(fromIndex)
             add(boundedIndex, moved)
         }
+        // A sweep in flight read its pages against the old rows: this write
+        // supersedes it, and the move owes a re-sweep once its request lands.
+        val supersededSweep = loader.state.value.playlistState.phase is PlaylistEntriesPhase.Loading
         loader.update {
-            it.copy(playlistState = it.playlistState.copy(entries = reordered, isMutating = true))
+            it.copy(playlistState = it.playlistState.copy(entries = reordered, isMutating = true).supersedeSweep())
         }
         launch {
             repo.movePlaylistItem(playlistId, entryId, boundedIndex)
@@ -1110,6 +1113,7 @@ class DetailViewModel internal constructor(
                     _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
                     loader.reloadPlaylistEntries()
                 }
+                .onSuccess { if (supersededSweep) loader.reloadPlaylistEntries() }
             loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
         }
     }
@@ -1121,13 +1125,16 @@ class DetailViewModel internal constructor(
         val current = loader.state.value.playlistState
         val updatedEntries = current.entries.filterNot { it.playlistItemId == entryId }
         val updatedTotal = (current.totalCount - 1).coerceAtLeast(updatedEntries.size)
+        // A sweep in flight read its pages against the old rows: this write
+        // supersedes it, and the remove owes a re-sweep once its request lands.
+        val supersededSweep = current.phase is PlaylistEntriesPhase.Loading
         loader.update {
             it.copy(
                 playlistState = it.playlistState.copy(
                     entries = updatedEntries,
                     totalCount = updatedTotal,
                     isMutating = true,
-                ),
+                ).supersedeSweep(),
             )
         }
         launch {
@@ -1140,6 +1147,7 @@ class DetailViewModel internal constructor(
                             itemId = entry.item.id,
                         ),
                     )
+                    if (supersededSweep) loader.reloadPlaylistEntries()
                 }
                 .onFailure { error ->
                     val fallback = strings.get(Res.string.detail_playlist_remove_failed)

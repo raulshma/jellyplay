@@ -139,8 +139,12 @@ internal interface DetailSectionEnrichmentHost {
     /** The staleness guard's identity check at suspension-point writes ([DetailLoadGuard.isCurrent]). */
     fun isCurrent(itemId: String): Boolean
 
-    /** The single content-state write seam (the `_uiState.update` funnel). */
-    fun updateState(reduce: (DetailUiState) -> DetailUiState)
+    /**
+     * The single content-state write seam (the `_uiState.update` funnel).
+     * Returns the state it wrote, so a caller at a suspension point can tell
+     * its own write from a superseder's ([sweepPlaylistEntriesIntoState]).
+     */
+    fun updateState(reduce: (DetailUiState) -> DetailUiState): DetailUiState
 
     /**
      * The projected detail-preference snapshot the arms' BODY-pref halves read
@@ -645,9 +649,9 @@ internal const val PLAYLIST_ITEMS_PAGE_SIZE = 200
 /**
  * The PLAYLIST_ITEMS section module: ordered playlist entries list for
  * `MediaType.PLAYLIST` items. The enrichment sweeps every page of the rich
- * [PlaylistEntriesPage] rows on open ([sweepPlaylistEntries] — rows append as
- * each page lands), so the section, the header's runtime total, Shuffle and
- * the download checklist all read one complete list.
+ * [PlaylistEntriesPage] rows on open ([sweepPlaylistEntriesIntoState] — rows
+ * append as each page lands), so the section, the header's runtime total,
+ * Shuffle and the download checklist all read one complete list.
  */
 internal object PlaylistItemsSectionModule : DetailSectionModule {
 
@@ -671,36 +675,11 @@ internal object PlaylistItemsSectionModule : DetailSectionModule {
             // one its saved entry list — the role picks the read by origin.
             gate = { it.mediaType == MediaType.PLAYLIST && (it.remoteDiscoveryAllowed || it.isLocal) },
         ) { inputs ->
-            host.updateState {
-                it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Loading))
-            }
-            val failure = sweepPlaylistEntries(
-                read = { startIndex, limit ->
-                    strip.playlistEntries(playlistId = inputs.itemId, startIndex = startIndex, limit = limit)
-                },
-            ) { accumulated, total ->
-                if (!host.isCurrent(inputs.itemId)) return@sweepPlaylistEntries
-                host.updateState {
-                    it.copy(
-                        playlistState = it.playlistState.copy(
-                            entries = accumulated,
-                            totalCount = total,
-                            phase = PlaylistEntriesPhase.Loaded,
-                        ),
-                    )
-                }
-            }
-            // A page that fails mid-sweep leaves the pages that landed on
-            // screen; the Failed phase over a non-empty list reads as the
-            // section's "load the rest" retry.
-            if (failure != null && host.isCurrent(inputs.itemId)) {
-                host.updateState {
-                    it.copy(
-                        playlistState = it.playlistState.copy(
-                            phase = PlaylistEntriesPhase.Failed(failure.message),
-                        ),
-                    )
-                }
+            sweepPlaylistEntriesIntoState(
+                write = host::updateState,
+                isCurrent = { host.isCurrent(inputs.itemId) },
+            ) { startIndex, limit ->
+                strip.playlistEntries(playlistId = inputs.itemId, startIndex = startIndex, limit = limit)
             }
         },
     )

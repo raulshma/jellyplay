@@ -150,9 +150,8 @@ class DetailSectionRegistryTest {
 
         override fun isCurrent(itemId: String): Boolean = true
 
-        override fun updateState(reduce: (DetailUiState) -> DetailUiState) {
-            written = reduce(DetailUiState())
-        }
+        override fun updateState(reduce: (DetailUiState) -> DetailUiState): DetailUiState =
+            reduce(DetailUiState()).also { written = it }
 
         override fun detailPreferences(): DetailPreferences = DetailPreferences()
 

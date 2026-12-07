@@ -8,13 +8,13 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 - Plugin client: lines 31–38
 - Data layer: lines 39–54
 - Home: lines 55–76
-- Details: lines 77–96
-- Downloads: lines 97–112
-- Playback: lines 113–190
-- Admin (logs, plugins): lines 191–198
-- Settings: lines 199–216
-- Cross-feature: lines 217–279
-- Releases & self-update: lines 281–285
+- Details: lines 77–98
+- Downloads: lines 99–114
+- Playback: lines 115–192
+- Admin (logs, plugins): lines 193–200
+- Settings: lines 201–218
+- Cross-feature: lines 219–281
+- Releases & self-update: lines 283–287
 
 ## State sync (client side)
 
@@ -93,6 +93,8 @@ Shared vocabulary for the client codebase: terms, idioms, and defect rules. Each
 **Content generation** — the per-item id (`MediaDetailSnapshot.contentGeneration`) the detail provider mints for every published resolution and for each consumer-originated content write (season rewrite, item-state rewrite, season expand) and keeps across attachment ticks (download progress, sync state, local row); the **Detail load orchestrator** reads nothing else to tell them apart — a new generation adopts content wholesale (origin included), the same generation adopts only the attachment fields. **A published resolution reusing the outgoing generation is the defect** — it reads as an attachment tick and the stale origin survives; `UnifiedMediaDetailProviderImplTest` and `DetailLoadOrchestratorChoreographyTest` pin the two halves. → CONTEXT.md "Details feature".
 
 **Playlist entries origin read** — a playlist's entry list has two sources and ONE picker: the load orchestrator's `collectionStripRoles.playlistEntries` reads the saved list (`OfflinePlaylistEntries`) for a local origin and the server (`PlaylistEntriesReader`) for a remote one, so a downloaded playlist opens offline as that playlist, in order. The screen SWEEPS every page on open (`sweepPlaylistEntries`, rows appending per page; the former Load more button retired) — the header's runtime total, Shuffle and the download checklist all read that one complete list, and a page failing mid-sweep keeps the rows that landed and offers a retry of the remainder. The offline copy is read-only (mutations stay remote-gated) and its Play queues only the entries on the device — the pure `playlistPlaybackEntries` fold; a tap carries its position in the FULL saved list and the caller resolves the start by identity. **A screen, section or ViewModel branching on origin to fetch entries itself is a defect, and a server playlist reading the saved list is the same defect.** `PlaylistDetailActionsTest` + `DetailSectionEnrichmentArmsTest` pin the arms, `PlaylistDownloadGatingTest` the fold, `PlaylistEntriesSweepTest` the sweep. → CONTEXT.md "Details feature".
+
+**Playlist entries supersession** — the playlist rows have two kinds of writer and the sweep always yields: a **sweep** (the open-time enrichment, or the load orchestrator's reload/retry) replaces the list wholesale with the server's view, an optimistic move/remove edits the rows on screen. Every sweep runs on the epoch `PlaylistEntriesState.openSweep` hands it (`sweepEpoch`) and a write carrying any other epoch is refused (`landSweep`), so a newer sweep — or a move/remove writing the rows (`supersedeSweep`) — **supersedes** the one in flight: its next page is refused and it stops reading. `PlaylistEntriesPhase.Loading` lasts the whole sweep, which makes it the one read for "this list is not final yet": a move/remove that finds it owes a re-sweep once its request lands, whether or not the rows on screen were complete — `hasMore` is NOT that signal (a reload over a complete list reads false throughout). **A superseded sweep's write landing is the defect — its failure as forbidden as its success — and a move/remove that superseded a sweep and leaves it un-re-swept is the same defect.** Same-item only: which item is on screen stays the detail load guard's call. `PlaylistEntriesStateTest` pins the rule, `PlaylistDetailActionsTest` the mutations, `DetailSectionEnrichmentArmsTest` the arm. → CONTEXT.md "Details feature".
 
 ## Downloads
 
