@@ -117,8 +117,8 @@ class PlaylistDownloadCore(
      * fetched twice) [ESTIMATE_WIDTH] at a time and emits one
      * [PlaylistItemFootprint] per entry as it lands — the sheet sums what it
      * has and shows the rest as pending. An entry whose detail does not
-     * resolve emits an all-null footprint (counted unknown, never a failure:
-     * an estimate is advisory). Collecting the flow runs it; cancelling the
+     * resolve emits a null footprint (size unknown, never a failure: an
+     * estimate is advisory). Collecting the flow runs it; cancelling the
      * collector (sheet dismissed) stops the fan-out.
      */
     fun estimate(items: List<MediaItem>): Flow<PlaylistItemFootprint> = channelFlow {
@@ -126,15 +126,13 @@ class PlaylistDownloadCore(
         for (item in items.distinctBy { it.id }) {
             launch {
                 permits.withPermit {
-                    val detail = mediaRepository().getMediaDetail(item.id, force = false).getOrNull()
-                    val source = detail?.mediaSources?.firstOrNull()
-                    send(
-                        PlaylistItemFootprint(
-                            itemId = item.id,
-                            sizeBytes = source?.size,
-                            runTimeTicks = detail?.item?.runTimeTicks ?: item.runTimeTicks,
-                        ),
-                    )
+                    val size = mediaRepository()
+                        .getMediaDetail(item.id, force = false)
+                        .getOrNull()
+                        ?.mediaSources
+                        ?.firstOrNull()
+                        ?.size
+                    send(PlaylistItemFootprint(itemId = item.id, sizeBytes = size))
                 }
             }
         }
@@ -143,7 +141,10 @@ class PlaylistDownloadCore(
     /**
      * Every entry of the playlist, in order, across every page. Stops at the
      * server's total or at an empty page — whichever comes first — so a
-     * server that under-reports its total cannot loop this.
+     * server that under-reports its total cannot loop this. Steps by the
+     * server's own page count, never by the rows the parental rating filter
+     * left (a withheld entry would otherwise be read around, and its
+     * neighbours twice).
      */
     private suspend fun readAllEntries(playlistId: String): List<PlaylistEntry> {
         val entries = mutableListOf<PlaylistEntry>()
@@ -153,8 +154,8 @@ class PlaylistDownloadCore(
                 .getPlaylistEntries(playlistId, startIndex = startIndex, limit = PLAYLIST_SCAN_PAGE_SIZE)
                 .getOrThrow()
             entries += page.entries
-            startIndex += page.entries.size
-            if (page.entries.isEmpty() || startIndex >= page.totalRecordCount) break
+            startIndex += page.serverPageCount
+            if (page.serverPageCount == 0 || startIndex >= page.totalRecordCount) break
         }
         return entries
     }

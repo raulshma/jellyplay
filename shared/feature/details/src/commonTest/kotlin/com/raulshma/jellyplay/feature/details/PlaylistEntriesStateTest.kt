@@ -5,8 +5,10 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /**
  * Pins the playlist rows' two-writer rule ([PlaylistEntriesState.sweepEpoch]):
@@ -68,5 +70,18 @@ class PlaylistEntriesStateTest {
         assertSame(newer, newer.landSweep(older.sweepEpoch) { it.copy(entries = listOf(entry("stale"))) })
         val landed = newer.landSweep(newer.sweepEpoch) { it.copy(entries = listOf(entry("fresh"))) }
         assertEquals(listOf("fresh"), landed.entries.map { it.item.id })
+    }
+
+    @Test
+    fun `hasMore reads the phase, so a complete sweep holding fewer rows than the server total has nothing more coming`() {
+        // The total is the server's; rows the parental rating withheld never
+        // arrive. Counted against the total, this list would read unfinished
+        // for good.
+        val withheld = PlaylistEntriesState(entries = listOf(entry("a")), totalCount = 3, phase = PlaylistEntriesPhase.Loaded)
+
+        assertFalse(withheld.hasMore)
+        assertTrue(withheld.copy(phase = PlaylistEntriesPhase.Loading).hasMore)
+        assertTrue(withheld.copy(phase = PlaylistEntriesPhase.Failed("boom")).hasMore, "a failed page leaves rows unread")
+        assertFalse(PlaylistEntriesState().hasMore)
     }
 }

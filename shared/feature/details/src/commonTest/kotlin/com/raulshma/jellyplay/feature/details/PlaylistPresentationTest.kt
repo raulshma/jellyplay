@@ -6,17 +6,22 @@ import com.raulshma.jellyplay.core.model.PlaylistEntry
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
  * Pins the playlist detail's presentation folds: the header's count·runtime
- * stats over the swept list, and Shuffle's entry set (the Play set, permuted).
+ * stats over the swept list, Shuffle's entry set (the Play set, permuted), and
+ * the audio queue a dispatch starts (the tracks in the dispatch list's order).
  */
 class PlaylistPresentationTest {
 
     private fun movie(id: String, runtimeTicks: Long? = null) =
         PlaylistEntry(MediaItem(id = id, name = id, mediaType = MediaType.MOVIE, runTimeTicks = runtimeTicks), playlistItemId = "pli-$id")
+
+    private fun track(id: String) =
+        PlaylistEntry(MediaItem(id = id, name = id, mediaType = MediaType.AUDIO), playlistItemId = "pli-$id")
 
     @Test
     fun `count is the server total from the first page and the runtime waits for the sweep`() {
@@ -58,5 +63,27 @@ class PlaylistPresentationTest {
         val entries = listOf(movie("a"), movie("b"), movie("c"))
         val shuffled = shuffledPlaylistPlaybackEntries(entries, isLocal = true, downloadedIds = setOf("b", "c"), random = Random(1))
         assertEquals(setOf("b", "c"), shuffled.map { it.item.id }.toSet())
+    }
+
+    @Test
+    fun `the audio queue is the dispatch list's tracks in its order - Shuffle's permutation is the queue`() {
+        // The shuffled dispatch list: a video row between two tracks that the
+        // saved order puts the other way round.
+        val shuffledDispatch = listOf(track("t2"), movie("m1"), track("t1"))
+        val queue = assertNotNull(playlistAudioQueue(shuffledDispatch, startIndex = 0))
+
+        assertEquals(listOf("t2", "t1"), queue.tracks.map { it.id }, "the queue is not rebuilt from the saved order")
+        assertEquals(0, queue.startIndex)
+
+        // Starting further down counts the start's seat among the tracks only.
+        val fromThird = assertNotNull(playlistAudioQueue(shuffledDispatch, startIndex = 2))
+        assertEquals(listOf("t2", "t1"), fromThird.tracks.map { it.id })
+        assertEquals(1, fromThird.startIndex)
+    }
+
+    @Test
+    fun `no audio queue when the start entry is not a track or the list is empty`() {
+        assertNull(playlistAudioQueue(listOf(track("t1"), movie("m1")), startIndex = 1), "a video start queues nothing here")
+        assertNull(playlistAudioQueue(emptyList(), startIndex = 0))
     }
 }

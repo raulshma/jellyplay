@@ -32,7 +32,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -92,20 +95,23 @@ internal data class DownloadLifecycleState(
  * entries are the sheet's locked rows and never count toward the batch.
  *
  * [footprints] is the lazy estimate's resolved tail — one
- * [PlaylistItemFootprint] per distinct entry as its detail lands — and
- * [pendingFootprints] the count still resolving; the byte total is a pure
- * fold over the queued entries' footprints at [quality]
- * ([playlistSheetEstimateBytes]), so a quality chip tap or a checklist toggle
- * re-estimates without another fetch.
+ * [PlaylistItemFootprint] per distinct entry on screen as its detail lands,
+ * a page that lands after the open included; the byte total is a pure fold
+ * over the queued entries' footprints ([playlistSheetEstimateBytes]), so a
+ * checklist toggle re-estimates without another fetch. An entry with no
+ * footprint yet is still resolving ([playlistSheetQueueResolved]).
  */
 @Immutable
 internal data class PlaylistDownloadSheetState(
     val visible: Boolean = false,
     val deselectedItemIds: Set<String> = emptySet(),
-    /** The batch's quality; seeded from the stored default, null never reaches the sheet. */
+    /**
+     * The batch's quality; seeded from the stored default, null never reaches
+     * the sheet. A chip pick rides to the batch verb only — it does not move
+     * the estimate, since a download is the original file at every quality.
+     */
     val quality: DownloadQuality = DownloadQuality.ORIGINAL,
     val footprints: List<PlaylistItemFootprint> = emptyList(),
-    val pendingFootprints: Int = 0,
 )
 
 /**
@@ -123,19 +129,50 @@ internal fun playlistSheetQueueIds(
     .toSet()
 
 /**
+ * The selection the batch verb receives: the queue ([playlistSheetQueueIds])
+ * — or, when the queue is empty only because EVERY entry is already on the
+ * device, every distinct entry. Nothing downloads then, and the batch still
+ * runs, because it writes the playlist's offline copy — the only way a
+ * server-side edit of the playlist reaches the device. Empty when nothing is
+ * selected.
+ */
+internal fun playlistSheetBatchIds(
+    entries: List<PlaylistEntry>,
+    deselectedItemIds: Set<String>,
+    downloadedIds: Set<String>,
+): Set<String> {
+    val queue = playlistSheetQueueIds(entries, deselectedItemIds, downloadedIds)
+    if (queue.isNotEmpty()) return queue
+    val every = entries.asSequence().map { it.item.id }.toSet()
+    return if (every.isNotEmpty() && downloadedIds.containsAll(every)) every else emptySet()
+}
+
+/**
+ * Whether every queued entry's footprint has resolved. The sheet's Confirm
+ * gate before the metered-network warning prices the queue: an unresolved
+ * entry reads as no bytes ([playlistSheetEstimateBytes] skips it), so a
+ * confirm taken while one is still resolving would price the queue short —
+ * and skip the warning it owed. Pure so the sheet and the confirm agree.
+ */
+internal fun playlistSheetQueueResolved(sheet: PlaylistDownloadSheetState, queueIds: Set<String>): Boolean {
+    val resolved = sheet.footprints.asSequence().map { it.itemId }.toSet()
+    return queueIds.all { it in resolved }
+}
+
+/**
  * The sheet's byte estimate: [playlistEstimateBytes] over the QUEUED entries'
- * footprints only ([queueIds] from [playlistSheetQueueIds]) at [quality] —
- * the storage line, its gate and the confirm's metered-network warning price
- * what Confirm will queue, never the whole list. An empty queue is 0, not
+ * footprints only ([queueIds] from [playlistSheetQueueIds]) — the storage
+ * line, its gate and the confirm's metered-network warning price what
+ * Confirm will queue, never the whole list. An empty queue is 0, not
  * unknown: nothing will be written. Null only while no queued entry's
- * footprint has resolved yet. Pure so the three agree.
+ * footprint knows a size. Pure so the three agree.
  */
 internal fun playlistSheetEstimateBytes(
     sheet: PlaylistDownloadSheetState,
     queueIds: Set<String>,
 ): Long? {
     if (queueIds.isEmpty()) return 0L
-    return playlistEstimateBytes(sheet.footprints.filter { it.itemId in queueIds }, sheet.quality)
+    return playlistEstimateBytes(sheet.footprints.filter { it.itemId in queueIds })
 }
 
 /**
@@ -462,9 +499,10 @@ internal class DownloadLifecycleActions(
         }
     }
 
-    // The playlist sheet's lazy estimate collector — cancelled on dismiss,
-    // navigation reset and re-open (a fresh open re-resolves; the detail reads
-    // it repeats are cache hits).
+    // The playlist sheet's lazy estimate collector — the parent of every
+    // resolve the open sheet starts; cancelled on dismiss, navigation reset
+    // and re-open (a fresh open re-resolves; the detail reads it repeats are
+    // cache hits).
     private var playlistEstimateJob: Job? = null
 
     // A sheet confirm parked behind the cellular warning dialog; consumed by
@@ -475,35 +513,45 @@ internal class DownloadLifecycleActions(
 
     /**
      * Opens the playlist download sheet over the swept [entries]: every entry
-     * selected by default, the quality seeded from the stored default, and the
-     * lazy estimate started — [DownloadIntake.estimatePlaylist] resolves each
+     * selected by default, the quality seeded from the stored default, and
+     * the lazy estimate started — [DownloadIntake.estimatePlaylist] resolves each
      * distinct entry's detail (4-wide, through the cached read the batch's own
      * resolve takes) and lands one footprint in state as it does.
+     *
+     * [liveEntries] is the same list as it keeps landing while the sheet is
+     * open (the sweep may still be reading pages). A later page joins the
+     * checklist selected, so its entries are estimated like the rest.
      */
-    fun openPlaylistDownloadSheet(entries: List<PlaylistEntry>) {
+    fun openPlaylistDownloadSheet(
+        entries: List<PlaylistEntry>,
+        liveEntries: Flow<List<PlaylistEntry>> = emptyFlow(),
+    ) {
         val detail = session.value?.detail ?: return
         if (detail.item.mediaType != MediaType.PLAYLIST || entries.isEmpty()) return
         playlistEstimateJob?.cancel()
         val prefs = downloadsStore.downloads.value
-        val items = entries.distinctBy { it.item.id }.map { it.item }
         _state.update {
             it.copy(
                 playlistSheet = PlaylistDownloadSheetState(
                     visible = true,
                     quality = prefs.downloadQuality,
-                    pendingFootprints = items.size,
                 ),
             )
         }
         playlistEstimateJob = scope.launch {
-            downloadIntake.estimatePlaylist(items).collect { footprint ->
-                _state.update { state ->
-                    state.copy(
-                        playlistSheet = state.playlistSheet.copy(
-                            footprints = state.playlistSheet.footprints + footprint,
-                            pendingFootprints = (state.playlistSheet.pendingFootprints - 1).coerceAtLeast(0),
-                        ),
-                    )
+            // What this open has asked about, so a list re-delivered with rows
+            // already on screen resolves nothing twice.
+            var requested = emptySet<String>()
+            (merge(flowOf(entries), liveEntries)).collect { list ->
+                val fresh = list.asSequence().map { it.item }.distinctBy { it.id }.filter { it.id !in requested }.toList()
+                requested = requested + fresh.map { it.id }
+                if (fresh.isEmpty()) return@collect
+                launch {
+                    downloadIntake.estimatePlaylist(fresh).collect { footprint ->
+                        _state.update { state ->
+                            state.copy(playlistSheet = state.playlistSheet.copy(footprints = state.playlistSheet.footprints + footprint))
+                        }
+                    }
                 }
             }
         }
@@ -542,37 +590,41 @@ internal class DownloadLifecycleActions(
         }
     }
 
-    /** The sheet's quality chip pick; the estimate re-folds over the resolved footprints. */
+    /** The sheet's quality chip pick: the batch's quality. The estimate does not move — a download is the original file at every quality. */
     fun setPlaylistSheetQuality(quality: DownloadQuality) {
         _state.update { it.copy(playlistSheet = it.playlistSheet.copy(quality = quality)) }
     }
 
     /**
-     * The sheet's Confirm: the queue set over [entries] ([playlistSheetQueueIds]),
-     * gated by the cellular warning when the metered-network threshold is set
-     * and the estimate for the QUEUED entries at the picked quality reaches it
-     * (the single-item path's rule, applied to the batch); the dialog's
-     * confirm resumes through [confirmCellularDownload]. An empty queue is a
-     * no-op — the sheet's Confirm is disabled there.
+     * The sheet's Confirm: the batch's selection over [entries]
+     * ([playlistSheetBatchIds] — the queue, or every entry when all of them
+     * are already on the device), gated by the cellular warning when the
+     * metered-network threshold is set and the estimate for the QUEUED entries
+     * reaches it (the single-item path's rule, applied to the batch); the
+     * dialog's confirm resumes through [confirmCellularDownload]. Nothing
+     * selected, or a queued entry still resolving, is a no-op — the sheet's
+     * Confirm is off in both, and an unresolved entry would price the warning
+     * short.
      */
     fun confirmPlaylistDownload(entries: List<PlaylistEntry>, downloadedIds: Set<String>) {
         val detail = session.value?.detail ?: return
         if (detail.item.mediaType != MediaType.PLAYLIST) return
         val sheet = _state.value.playlistSheet
+        val batchIds = playlistSheetBatchIds(entries, sheet.deselectedItemIds, downloadedIds)
         val queueIds = playlistSheetQueueIds(entries, sheet.deselectedItemIds, downloadedIds)
-        if (queueIds.isEmpty()) return
+        if (batchIds.isEmpty() || !playlistSheetQueueResolved(sheet, queueIds)) return
         val prefs = downloadsStore.downloads.value
         val thresholdMb = prefs.cellularDownloadSizeWarningMb
         if (thresholdMb > 0 && !adaptiveBitrateManager.isUnmeteredConnection()) {
             val estimateBytes = playlistSheetEstimateBytes(sheet, queueIds) ?: 0L
             val estimateMb = (estimateBytes / (1024L * 1024L)).toInt()
             if (estimateMb >= thresholdMb) {
-                pendingPlaylistBatch = PendingPlaylistBatch(queueIds, sheet.quality)
+                pendingPlaylistBatch = PendingPlaylistBatch(batchIds, sheet.quality)
                 _state.update { it.copy(cellularDownloadWarningMb = estimateMb) }
                 return
             }
         }
-        startPlaylistBatch(queueIds, sheet.quality)
+        startPlaylistBatch(batchIds, sheet.quality)
     }
 
     /**

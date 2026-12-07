@@ -254,7 +254,7 @@ class DownloadIntakeBodyRoutingTest {
     @Test
     fun `estimatePlaylist is the playlist core's estimate`() = runTest {
         val items = listOf(MediaItem(id = "a", name = "a", mediaType = MediaType.MOVIE))
-        val footprint = PlaylistItemFootprint("a", sizeBytes = 1L, runTimeTicks = null)
+        val footprint = PlaylistItemFootprint("a", sizeBytes = 1L)
         coEvery { playlistDownloads.estimate(items) } returns flowOf(footprint)
 
         val footprints = body().estimatePlaylist(items).toList()

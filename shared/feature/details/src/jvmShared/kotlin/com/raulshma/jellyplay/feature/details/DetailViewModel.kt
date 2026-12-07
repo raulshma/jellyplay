@@ -440,7 +440,7 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.SetLastViewedSeason -> setLastViewedSeason(event.seriesId, event.seasonId)
             is DetailUiEvent.SetShowDetailUpNext -> setShowDetailUpNext(event.enabled)
             is DetailUiEvent.RetryPlaylistEntries -> loader.retryPlaylistEntries()
-            is DetailUiEvent.PlayPlaylistAudio -> playPlaylistAudio(event.startIndex)
+            is DetailUiEvent.PlayPlaylistAudio -> playPlaylistAudio(event.tracks, event.startIndex)
             is DetailUiEvent.MovePlaylistEntry -> movePlaylistEntry(event.entry, event.newIndex)
             is DetailUiEvent.RemovePlaylistEntry -> removePlaylistEntry(event.entry)
             is DetailUiEvent.RestorePlaylistEntry -> restorePlaylistEntry(event.itemId)
@@ -1069,20 +1069,19 @@ class DetailViewModel internal constructor(
         }
     }
 
-    private fun playPlaylistAudio(startIndex: Int) {
-        val state = loader.state.value
-        // The offline copy queues only the tracks on the device — the same
-        // entry filter the screen applied when it counted [startIndex].
-        val downloadedIds = if (state.origin?.isLocal == true) mediaDownloadActions.downloadedIds.value else null
-        val audioTracks = state.playlistState.entries
-            .map { it.item }
-            .filter { it.mediaType.isAudioType && (downloadedIds == null || it.id in downloadedIds) }
-        if (audioTracks.isEmpty()) return
-        val playlistName = state.detail?.item?.name
+    /**
+     * The queue is [tracks] exactly as the screen built it — its order (the
+     * saved one or Shuffle's) and its offline narrowing are the screen's
+     * reads; a queue rebuilt here from the saved list would play Shuffle in
+     * order.
+     */
+    private fun playPlaylistAudio(tracks: List<MediaItem>, startIndex: Int) {
+        if (tracks.isEmpty()) return
+        val playlistName = loader.state.value.detail?.item?.name
         launch {
             audioQueueFacade.playTracks(
-                tracks = audioTracks,
-                startIndex = startIndex.coerceIn(0, audioTracks.lastIndex),
+                tracks = tracks,
+                startIndex = startIndex.coerceIn(0, tracks.lastIndex),
                 albumFallback = playlistName,
             )
         }

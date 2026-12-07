@@ -138,6 +138,20 @@
         <item quantity="one">%1$d elemento</item>
         <item quantity="other">%1$d elementi</item>
     </plurals>
+    <string name="detail_playlist_download_sheet_title">Scarica playlist</string>
+    <string name="detail_playlist_download_estimating">Stima della dimensione…</string>
+    <plurals name="detail_playlist_download_selected">
+        <item quantity="one">%1$d selezionato</item>
+        <item quantity="other">%1$d selezionati</item>
+    </plurals>
+    <string name="detail_playlist_download_loading_all">Caricamento di tutti gli elementi…</string>
+    <string name="detail_playlist_download_none_selected">Seleziona almeno un elemento da scaricare</string>
+    <string name="detail_playlist_download_all_downloaded">Tutti gli elementi sono già scaricati</string>
+    <string name="detail_playlist_download_confirm">Scarica (%1$d)</string>
+    <string name="detail_playlist_download_save_copy">Salva per uso offline</string>
+    <string name="detail_playlist_load_rest_failed">Impossibile caricare tutti gli elementi. Riprova</string>
+    <string name="detail_shuffle_playlist">Casuale</string>
+    <string name="detail_playlist_reorder_handle">Trascina per riordinare</string>
 
     <!-- ── Add to Collection picker ────────────────────────────────────── -->
     <string name="detail_option_add_to_collection">Aggiungi a raccolta</string>
@@ -554,18 +568,4 @@
     <string name="detail_download_series_arm_hint">Attiva questa serie senza scaricare episodi. I nuovi episodi seguiranno l\'impostazione di download automatico.</string>
     <string name="detail_download_series_arm_action">Attiva</string>
     <string name="detail_download_series_armed">Serie attivata — i nuovi episodi seguiranno l\'impostazione di download automatico.</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="detail_playlist_download_sheet_title">Download playlist</string>
-    <string name="detail_playlist_download_estimating">Estimating size…</string>
-    <plurals name="detail_playlist_download_selected">
-            <item quantity="one">%1$d selected</item>
-            <item quantity="other">%1$d selected</item>
-        </plurals>
-    <string name="detail_playlist_download_loading_all">Loading every entry…</string>
-    <string name="detail_playlist_download_none_selected">Select at least one item to download</string>
-    <string name="detail_playlist_download_all_downloaded">Every entry is already downloaded</string>
-    <string name="detail_playlist_download_confirm">Download (%1$d)</string>
-    <string name="detail_playlist_load_rest_failed">Couldn\'t load every entry. Retry</string>
-    <string name="detail_shuffle_playlist">Shuffle</string>
-    <string name="detail_playlist_reorder_handle">Drag to reorder</string>
 </resources>

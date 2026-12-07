@@ -202,6 +202,8 @@
     <string name="detail_playlist_download_none_selected">Select at least one item to download</string>
     <string name="detail_playlist_download_all_downloaded">Every entry is already downloaded</string>
     <string name="detail_playlist_download_confirm">Download (%1$d)</string>
+    <!-- Confirm while every entry is already on the device: nothing downloads, the playlist's offline copy is saved. -->
+    <string name="detail_playlist_download_save_copy">Save for offline</string>
     <!-- Playlist detail: the swept list's footer retry, the shuffle action, the drag handle. -->
     <string name="detail_playlist_load_rest_failed">Couldn\'t load every entry. Retry</string>
     <string name="detail_shuffle_playlist">Shuffle</string>

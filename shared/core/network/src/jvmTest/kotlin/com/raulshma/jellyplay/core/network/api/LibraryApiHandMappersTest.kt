@@ -224,6 +224,30 @@ class LibraryApiHandMappersTest {
     }
 
     @Test
+    fun `getPlaylistEntries keeps the server page count beside the rows the rating filter left`() = runTest {
+        // One row inside the rating ceiling, one above it: the filter drops the
+        // second, and the page still says the server sent two — the count a
+        // reader steps its start index by.
+        val api = RecordingApiClient(
+            responseBody = """
+                {"Items":[
+                    {"Id":"88888888-8888-4888-8888-888888888888","Name":"Safe One","Type":"Movie",
+                     "PlaylistItemId":"88888888888848888888888888888888","OfficialRating":"PG-13"},
+                    {"Id":"3b3b3b3b-1111-4333-8333-444444444444","Name":"Locked Out","Type":"Movie",
+                     "PlaylistItemId":"3b3b3b3b111143338333444444444444","OfficialRating":"NC-17"}
+                ],"TotalRecordCount":57,"StartIndex":0}
+            """.trimIndent(),
+        )
+        engine.updateApi(api)
+
+        val page = playlistClient.getPlaylistEntries(PLAYLIST_ID, startIndex = 0, limit = 200).getOrThrow()
+
+        assertEquals(listOf("88888888-8888-4888-8888-888888888888"), page.entries.map { it.item.id })
+        assertEquals(57, page.totalRecordCount)
+        assertEquals(2, page.serverPageCount)
+    }
+
+    @Test
     fun `playlist entry mutations send the entry token back verbatim`() = runTest {
         val api = RecordingApiClient(responseBody = "")
         engine.updateApi(api)
@@ -373,12 +397,14 @@ class LibraryApiHandMappersTest {
         /** The SDK uuid-parses the parentId — a wire-shaped id, not "pl-1". */
         const val PLAYLIST_ID = "55555555-5555-4555-8555-555555555555"
 
+        /** A rated user, so a page's parental filter has a real ceiling to enforce (unrated rows always pass). */
         val TEST_USER = UserInfo(
             id = "11111111-1111-4111-8111-111111111111",
             name = "testuser",
             serverAddress = "https://test.example.com",
             accessToken = "token-123",
             serverId = "server-1",
+            maxParentalAgeRating = 13,
         )
     }
 }

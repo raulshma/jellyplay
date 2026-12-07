@@ -12,7 +12,10 @@ import com.raulshma.jellyplay.core.model.PlaylistEntry
  * second source of truth beside the batch's own read. Stops at the server's
  * total or at an empty page — whichever comes first — so a server that
  * under-reports its total cannot loop this (the rule the playlist download
- * batch reads by).
+ * batch reads by). The sweep steps by the server's own page count
+ * ([PlaylistEntriesPage.serverPageCount]), never by the rows the parental
+ * rating filter left: a page holding a withheld entry is shorter than what
+ * the server read, and stepping by it would read that tail twice.
  *
  * Each [onPage] hands the accumulated list — the server's view, in order —
  * and answers whether it landed. A page that does not (its sweep was
@@ -33,10 +36,10 @@ internal suspend fun sweepPlaylistEntries(
     while (true) {
         val page = read(startIndex, PLAYLIST_ITEMS_PAGE_SIZE).getOrElse { return it }
         entries += page.entries
-        startIndex += page.entries.size
+        startIndex += page.serverPageCount
         val total = page.totalRecordCount
         val landed = onPage(entries.toList(), total)
-        if (!landed || page.entries.isEmpty() || startIndex >= total) return null
+        if (!landed || page.serverPageCount == 0 || startIndex >= total) return null
     }
 }
 

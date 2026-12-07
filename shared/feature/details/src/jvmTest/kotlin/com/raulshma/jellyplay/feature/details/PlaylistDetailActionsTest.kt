@@ -600,24 +600,57 @@ class PlaylistDetailActionsTest {
         assertTrue(messages.any { it is DetailMessage.PlaylistDeleted })
     }
 
+    // The saved order the screen's Shuffle permutes: t2 lands before t1.
+    private val savedAudioPlaylist = listOf(
+        PlaylistEntry(MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE), "e1"),
+        PlaylistEntry(MediaItem(id = "t1", name = "Track 1", mediaType = MediaType.AUDIO), "e2"),
+        PlaylistEntry(MediaItem(id = "t2", name = "Track 2", mediaType = MediaType.AUDIO), "e3"),
+    )
+
+    private val track1 = MediaItem(id = "t1", name = "Track 1", mediaType = MediaType.AUDIO)
+    private val track2 = MediaItem(id = "t2", name = "Track 2", mediaType = MediaType.AUDIO)
+
     @Test
-    fun playPlaylistAudioFiltersAudioTracksOnly() = runTest(mainDispatcherRule.testDispatcher) {
+    fun playPlaylistAudioQueuesTheTracksTheScreenBuiltInTheirOrder() = runTest(mainDispatcherRule.testDispatcher) {
         backgroundScope.launch { viewModel.uiState.collect {} }
         stubPlaylistLoaded()
-        val mixed = listOf(
-            PlaylistEntry(MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE), "e1"),
-            PlaylistEntry(MediaItem(id = "t1", name = "Track 1", mediaType = MediaType.AUDIO), "e2"),
-            PlaylistEntry(MediaItem(id = "t2", name = "Track 2", mediaType = MediaType.AUDIO), "e3"),
-        )
         coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
-            Result.success(PlaylistEntriesPage(entries = mixed, totalRecordCount = 3))
+            Result.success(PlaylistEntriesPage(entries = savedAudioPlaylist, totalRecordCount = 3))
         coEvery { audioQueueFacade.playTracks(any<List<MediaItem>>(), any(), any(), any(), any()) } returns
             AudioQueueOutcome.Started(emptyList(), startIndex = 0)
 
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
 
-        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(startIndex = 1))
+        // Shuffle's dispatch list is t2 then t1. The VM queues it as given: a
+        // queue rebuilt here from the saved list would play Shuffle in order.
+        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(tracks = listOf(track2, track1), startIndex = 0))
+        advanceUntilIdle()
+
+        coVerify {
+            audioQueueFacade.playTracks(
+                tracks = match { it.map(MediaItem::id) == listOf("t2", "t1") },
+                startIndex = 0,
+                shuffled = false,
+                albumFallback = "Watchlist",
+                imageMaxWidth = any(),
+            )
+        }
+    }
+
+    @Test
+    fun playPlaylistAudioClampsAStartIndexPastTheQueueToItsLastTrack() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        stubPlaylistLoaded()
+        coEvery { playlistEntriesReader.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
+            Result.success(PlaylistEntriesPage(entries = savedAudioPlaylist, totalRecordCount = 3))
+        coEvery { audioQueueFacade.playTracks(any<List<MediaItem>>(), any(), any(), any(), any()) } returns
+            AudioQueueOutcome.Started(emptyList(), startIndex = 0)
+
+        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
+        advanceUntilIdle()
+
+        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(tracks = listOf(track1, track2), startIndex = 9))
         advanceUntilIdle()
 
         coVerify {
@@ -693,40 +726,9 @@ class PlaylistDetailActionsTest {
     }
 
     @Test
-    fun playPlaylistAudioOfflineQueuesOnlyTheDownloadedTracks() = runTest(mainDispatcherRule.testDispatcher) {
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        stubPlaylistOffline()
-        val saved = listOf(
-            PlaylistEntry(MediaItem(id = "t1", name = "Track 1", mediaType = MediaType.AUDIO), playlistItemId = "e1"),
-            PlaylistEntry(MediaItem(id = "t2", name = "Track 2", mediaType = MediaType.AUDIO), playlistItemId = "e2"),
-        )
-        coEvery { offlinePlaylistEntries.getPlaylistEntries("pl-1", startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE) } returns
-            PlaylistEntriesPage(entries = saved, totalRecordCount = 2)
-        every { mediaDownloadActions.downloadedIds } returns MutableStateFlow(setOf("t2"))
-        coEvery { audioQueueFacade.playTracks(any<List<MediaItem>>(), any(), any(), any(), any()) } returns
-            AudioQueueOutcome.Started(emptyList(), startIndex = 0)
-
-        viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
-        advanceUntilIdle()
-
-        // The screen's row index counts audio entries within the playable
-        // list — offline that is the downloaded one — so row 2 is index 0.
-        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(startIndex = 0))
-        advanceUntilIdle()
-
-        coVerify {
-            audioQueueFacade.playTracks(
-                tracks = match { it.map(MediaItem::id) == listOf("t2") },
-                startIndex = 0,
-                shuffled = false,
-                albumFallback = "Watchlist",
-                imageMaxWidth = any(),
-            )
-        }
-    }
-
-    @Test
-    fun playPlaylistAudioOfflineQueuesNothingWhenNoTrackIsDownloaded() = runTest(mainDispatcherRule.testDispatcher) {
+    fun playPlaylistAudioStartsNothingForAnEmptyQueue() = runTest(mainDispatcherRule.testDispatcher) {
+        // The offline copy with no track on the device: the screen's Play set
+        // is empty, and an empty queue starts nothing.
         backgroundScope.launch { viewModel.uiState.collect {} }
         stubPlaylistOffline()
         val saved = listOf(
@@ -739,7 +741,7 @@ class PlaylistDetailActionsTest {
         viewModel.onEvent(DetailUiEvent.LoadItem("pl-1"))
         advanceUntilIdle()
 
-        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(startIndex = 0))
+        viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(tracks = emptyList(), startIndex = 0))
         advanceUntilIdle()
 
         coVerify(exactly = 0) { audioQueueFacade.playTracks(any(), any(), any(), any(), any()) }

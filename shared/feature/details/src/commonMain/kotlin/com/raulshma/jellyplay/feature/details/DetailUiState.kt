@@ -387,6 +387,11 @@ sealed interface PlaylistEntriesPhase {
  * true only while that sweep is still running (or stopped on a failed page,
  * with [phase] [PlaylistEntriesPhase.Failed]).
  *
+ * [totalCount] is the server's, entries the parental rating withholds never
+ * join [entries], so a complete sweep can hold fewer rows than the total.
+ * That is why [hasMore] reads [phase] and never the two counts against each
+ * other.
+ *
  * The rows have two kinds of writer — a sweep (the open-time enrichment or
  * the orchestrator's reload/retry), which replaces the list wholesale with
  * the server's view, and an optimistic move/remove, which edits the rows on
@@ -404,7 +409,8 @@ data class PlaylistEntriesState(
     val isMutating: Boolean = false,
     val sweepEpoch: Long = 0,
 ) {
-    val hasMore: Boolean get() = entries.size < totalCount
+    /** The list on screen is not the whole of it: a sweep is reading, or stopped short on a failed page. */
+    val hasMore: Boolean get() = phase is PlaylistEntriesPhase.Loading || phase is PlaylistEntriesPhase.Failed
 
     /**
      * Opens a sweep: [PlaylistEntriesPhase.Loading] for its whole run, on the

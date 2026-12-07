@@ -105,4 +105,45 @@ class PlaylistEntriesSweepTest {
         assertEquals(null, failure)
         assertEquals(listOf(0, 2), reads)
     }
+
+    @Test
+    fun `a page holding a withheld entry steps by the server count, so its tail is never read twice`() = runTest {
+        // The server sent three rows and the parental rating kept one back:
+        // the page carries two and says three. Stepping by the rows would ask
+        // for the third row again and list it beside its first copy.
+        val reads = mutableListOf<Int>()
+
+        val failure = sweepPlaylistEntries(
+            read = { startIndex, _ ->
+                reads += startIndex
+                Result.success(PlaylistEntriesPage(listOf(entry("a"), entry("b")), totalRecordCount = 3, serverPageCount = 3))
+            },
+            onPage = { _, _ -> true },
+        )
+
+        assertEquals(null, failure)
+        assertEquals(listOf(0), reads)
+    }
+
+    @Test
+    fun `a page whose every row is withheld does not end the sweep`() = runTest {
+        val reads = mutableListOf<Int>()
+
+        val failure = sweepPlaylistEntries(
+            read = { startIndex, _ ->
+                reads += startIndex
+                Result.success(
+                    if (startIndex == 0) {
+                        PlaylistEntriesPage(emptyList(), totalRecordCount = 2, serverPageCount = 1)
+                    } else {
+                        PlaylistEntriesPage(listOf(entry("a")), totalRecordCount = 2, serverPageCount = 1)
+                    },
+                )
+            },
+            onPage = { _, _ -> true },
+        )
+
+        assertEquals(null, failure)
+        assertEquals(listOf(0, 1), reads)
+    }
 }

@@ -262,9 +262,9 @@ class PlaylistDownloadCoreTest {
 
         assertEquals(
             listOf(
-                PlaylistItemFootprint("twice", sizeBytes = 7_000L, runTimeTicks = null),
-                PlaylistItemFootprint("other", sizeBytes = null, runTimeTicks = 90L),
-                PlaylistItemFootprint("unknown", sizeBytes = null, runTimeTicks = null),
+                PlaylistItemFootprint("twice", sizeBytes = 7_000L),
+                PlaylistItemFootprint("other", sizeBytes = null),
+                PlaylistItemFootprint("unknown", sizeBytes = null),
             ).sortedBy { it.itemId },
             footprints.sortedBy { it.itemId },
         )
@@ -369,6 +369,28 @@ class PlaylistDownloadCoreTest {
         assertEquals(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0), result)
         coVerify(exactly = 2) { reader.getPlaylistEntries(any(), any(), any()) }
         assertEquals(listOf("a"), savedList().map { it.itemId })
+    }
+
+    @Test
+    fun `a withheld entry never makes the scan read its neighbours twice`() = runTest {
+        val a = entry("a")
+        val b = entry("b")
+        detailResolves()
+        // The server sent three rows and the parental rating kept one back:
+        // the page carries two and says three. The scan steps by the three.
+        pages(0 to PlaylistEntriesPage(listOf(a, b), totalRecordCount = 3, serverPageCount = 3))
+        batchReturning(
+            mapOf(
+                "a" to BatchItemStart.Started(a.item, downloadOf("a", DownloadStatus.PENDING)),
+                "b" to BatchItemStart.Started(b.item, downloadOf("b", DownloadStatus.PENDING)),
+            ),
+        )
+
+        val result = core().startPlaylist("pl-1").getOrThrow()
+
+        assertEquals(PlaylistDownloadResult(queued = 2, alreadyDownloaded = 0, unavailable = 0), result)
+        coVerify(exactly = 1) { reader.getPlaylistEntries(any(), any(), any()) }
+        assertEquals(listOf("a", "b"), savedList().map { it.itemId })
     }
 
     @Test

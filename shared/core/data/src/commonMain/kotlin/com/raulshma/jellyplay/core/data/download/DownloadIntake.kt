@@ -155,9 +155,8 @@ interface DownloadIntake {
      * The playlist download sheet's byte estimate ([PlaylistItemFootprint]
      * per entry, emitted as each entry's detail resolves, 4-wide, through the
      * cached read the batch's own resolve takes). Advisory: an entry whose
-     * detail does not resolve emits an all-null footprint. The sheet sums
-     * with [playlistEstimateBytes]; cancelling the collection stops the
-     * fan-out.
+     * detail does not resolve emits a null footprint. The sheet sums with
+     * [playlistEstimateBytes]; cancelling the collection stops the fan-out.
      */
     fun estimatePlaylist(items: List<MediaItem>): Flow<PlaylistItemFootprint>
 

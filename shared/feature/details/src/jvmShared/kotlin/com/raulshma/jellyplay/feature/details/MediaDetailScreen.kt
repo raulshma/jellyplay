@@ -609,15 +609,23 @@ fun MediaDetailScreen(
                 // starts playback. [startIndex] is a position in [entries] — the
                 // Play set (playlistPlaybackEntries) or its shuffled twin; an
                 // index past the end falls back to the first entry that did.
+                // The audio queue is the dispatch list's tracks in ITS order
+                // ([playlistAudioQueue]): the event carries the tracks
+                // themselves, so Shuffle's permutation is the queue and the VM
+                // never rebuilds it from the saved list.
                 val playPlaylistFrom: (List<PlaylistEntry>, Int) -> Unit = { entries, startIndex ->
                     val start = startIndex.coerceAtMost(entries.lastIndex)
                     if (start >= 0) {
                         val target = entries[start].item
                         if (target.mediaType.isAudioType) {
-                            val audioEntries = entries.filter { it.item.mediaType.isAudioType }
-                            val audioIndex = entries.take(start).count { it.item.mediaType.isAudioType }
-                            if (audioEntries.isNotEmpty()) {
-                                viewModel.onEvent(DetailUiEvent.PlayPlaylistAudio(audioIndex))
+                            val audioQueue = playlistAudioQueue(entries, start)
+                            if (audioQueue != null) {
+                                viewModel.onEvent(
+                                    DetailUiEvent.PlayPlaylistAudio(
+                                        tracks = audioQueue.tracks,
+                                        startIndex = audioQueue.startIndex,
+                                    ),
+                                )
                                 onAudioClick(target.id)
                             }
                         } else if (target.mediaType.isVideoType) {
@@ -831,9 +839,15 @@ fun MediaDetailScreen(
                         onDeleteDownloadedEpisodes = { dialogSession.openDeleteEpisodesSheet() },
                         // The sheet reads the swept entry list and the downloaded
                         // set live from state; the helper seeds quality at open
-                        // and runs the estimate.
+                        // and estimates what is swept now AND every page that
+                        // lands while the sheet stays open.
                         onOpenPlaylistDownload = {
-                            viewModel.downloads.openPlaylistDownloadSheet(viewModel.uiState.value.playlistState.entries)
+                            viewModel.downloads.openPlaylistDownloadSheet(
+                                entries = viewModel.uiState.value.playlistState.entries,
+                                liveEntries = viewModel.uiState
+                                    .map { it.playlistState.entries }
+                                    .distinctUntilChanged(),
+                            )
                         },
                         onDeletePlaylistDownloads = {
                             val target = detail?.item
@@ -1134,7 +1148,8 @@ fun MediaDetailScreen(
         // ── Playlist download sheet (entry checklist + quality + lazy estimate).
         // The sheet collects the full download state itself while open; the
         // swept entry list and the downloaded-id set arrive live so a page
-        // landing after the open joins the checklist. ──
+        // landing after the open joins the checklist; the list's own "still
+        // reading" read gates Confirm until the sweep is final. ──
         if (detail?.item?.mediaType == MediaType.PLAYLIST) {
             val sheetDownloads by viewModel.downloads.state.collectAsStateWithLifecycle()
             val sheetDownloadedIds by viewModel.quickActionDownloadedIds.collectAsStateWithLifecycle()
@@ -1143,7 +1158,7 @@ fun MediaDetailScreen(
                 val entries = uiState.playlistState.entries
                 PlaylistDownloadSheet(
                     entries = entries,
-                    totalCount = uiState.playlistState.totalCount,
+                    sweepIncomplete = uiState.playlistState.hasMore,
                     downloadedIds = sheetDownloadedIds,
                     sheet = sheet,
                     availableStorageProvider = { viewModel.getAvailableStorageBytes(false) },

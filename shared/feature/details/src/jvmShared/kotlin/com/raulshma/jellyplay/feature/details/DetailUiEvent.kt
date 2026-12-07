@@ -122,8 +122,13 @@ sealed interface DetailUiEvent {
     /** Re-sweeps the playlist's entries after a load failure (the initial page or a later one). */
     data object RetryPlaylistEntries : DetailUiEvent
 
-    /** Plays the playlist's audio items starting at [startIndex] (index within audio entries). */
-    data class PlayPlaylistAudio(val startIndex: Int) : DetailUiEvent
+    /**
+     * Queues [tracks] — the playlist's audio items in the order the screen
+     * plays them (the saved order, or Shuffle's permutation), already narrowed
+     * to what the offline copy may play — and starts at [startIndex], a
+     * position within [tracks].
+     */
+    data class PlayPlaylistAudio(val tracks: List<MediaItem>, val startIndex: Int) : DetailUiEvent
 
     /** Reorders [entry] to [newIndex] in the current playlist (optimistic with server rollback). */
     data class MovePlaylistEntry(val entry: PlaylistEntry, val newIndex: Int) : DetailUiEvent

@@ -69,6 +69,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlis
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_estimating
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_loading_all
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_none_selected
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_save_copy
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_selected
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_download_sheet_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_size_unknown
@@ -84,23 +85,28 @@ import com.raulshma.jellyplay.core.ui.generated.resources.detail_select_all
  * The playlist download sheet: every swept entry as a checklist row
  * (already-downloaded entries locked, everything else selected until
  * deselected, Select all / Deselect all), the lazy byte estimate over the
- * resolved footprints of the QUEUED entries at the picked quality (re-folded
- * per chip tap and per checklist toggle) with the available-storage gate, and
- * the Advanced quality chips — the movie picker's storage line and Advanced
- * block, over the series sheet's checklist. Confirm queues
- * [playlistSheetQueueIds] through the VM; it stays disabled while the sweep
- * is incomplete (the batch needs the whole list), nothing is selected, or the
- * estimate exceeds the free space.
+ * resolved footprints of the QUEUED entries (re-folded per checklist toggle)
+ * with the available-storage gate, and the Advanced quality chips — the
+ * movie picker's storage line and Advanced block, over the series sheet's
+ * checklist. Confirm hands the batch its selection ([playlistSheetBatchIds])
+ * through the VM; it stays disabled while the sweep is incomplete (the batch
+ * needs the whole list), a queued entry's footprint is still resolving (the
+ * metered warning would be priced short), nothing is selected, or the
+ * estimate exceeds the free space. Every entry already on the device still
+ * confirms: nothing downloads, and the batch writes the playlist's offline
+ * copy.
  *
  * State lives in [DownloadLifecycleActions] (`playlistSheet`); the entries
  * and downloaded ids arrive live from the screen so rows appended by a later
- * page join the open sheet.
+ * page join the open sheet. [sweepIncomplete] is the list's own "not final
+ * yet" read (`PlaylistEntriesState.hasMore`) — never a row count against the
+ * server's total, which includes entries a parental rating withholds.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PlaylistDownloadSheet(
     entries: List<PlaylistEntry>,
-    totalCount: Int,
+    sweepIncomplete: Boolean,
     downloadedIds: Set<String>,
     sheet: PlaylistDownloadSheetState,
     availableStorageProvider: suspend () -> Long,
@@ -115,27 +121,45 @@ internal fun PlaylistDownloadSheet(
     val queueIds = remember(entries, sheet.deselectedItemIds, downloadedIds) {
         playlistSheetQueueIds(entries, sheet.deselectedItemIds, downloadedIds)
     }
-    val sweepIncomplete = entries.size < totalCount
+    val batchIds = remember(entries, sheet.deselectedItemIds, downloadedIds) {
+        playlistSheetBatchIds(entries, sheet.deselectedItemIds, downloadedIds)
+    }
+    // Nothing to queue because every entry is on the device: Confirm's job is
+    // the playlist's offline copy.
+    val savesOnly = batchIds.isNotEmpty() && queueIds.isEmpty()
+    val queueResolved = remember(sheet, queueIds) { playlistSheetQueueResolved(sheet, queueIds) }
     val availableBytes by produceState(initialValue = 0L) { value = availableStorageProvider() }
     val estimateBytes = remember(sheet, queueIds) { playlistSheetEstimateBytes(sheet, queueIds) }
     val estimateText = when {
         estimateBytes != null -> localizedStorageSize(estimateBytes)
-        sheet.pendingFootprints > 0 -> stringResource(Res.string.detail_playlist_download_estimating)
+        // A queued entry has no footprint yet: its size is on its way.
+        !queueResolved -> stringResource(Res.string.detail_playlist_download_estimating)
         else -> stringResource(Res.string.detail_size_unknown)
     }
     val enoughSpace = estimateBytes == null || estimateBytes <= availableBytes
-    val confirmEnabled = queueIds.isNotEmpty() && !sweepIncomplete && enoughSpace
-    // Why Confirm is off, in the order a user meets it.
+    val confirmEnabled = batchIds.isNotEmpty() && !sweepIncomplete && queueResolved && enoughSpace
+    // Why Confirm is off, in the order a user meets it — and, once every
+    // entry is on the device, what it does instead. A queued entry still
+    // resolving explains itself on the storage line, not twice.
     val confirmHint: StringResource? = when {
         sweepIncomplete -> Res.string.detail_playlist_download_loading_all
-        queueIds.isEmpty() && entries.any { it.item.id in downloadedIds } -> Res.string.detail_playlist_download_all_downloaded
-        queueIds.isEmpty() -> Res.string.detail_playlist_download_none_selected
+        batchIds.isEmpty() -> Res.string.detail_playlist_download_none_selected
+        savesOnly -> Res.string.detail_playlist_download_all_downloaded
         else -> null
     }
+    val confirmLabel = if (savesOnly) {
+        stringResource(Res.string.detail_playlist_download_save_copy)
+    } else {
+        stringResource(Res.string.detail_playlist_download_confirm, queueIds.size)
+    }
 
+    // Scrollable as a whole: on a short landscape screen the fixed parts alone
+    // outgrow the sheet. The checklist keeps its bounded height, as
+    // `scrollable` requires of every lazy list it holds.
     TvSafeSheet(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.detail_playlist_download_sheet_title),
+        scrollable = true,
     ) {
         val isTv = LocalJellyPlayUi.current.isTv
         val sideInset = if (isTv) 0.dp else 24.dp
@@ -269,7 +293,7 @@ internal fun PlaylistDownloadSheet(
                 }
                 Spacer(Modifier.size(8.dp))
                 Button(onClick = onConfirm, enabled = confirmEnabled) {
-                    Text(stringResource(Res.string.detail_playlist_download_confirm, queueIds.size))
+                    Text(confirmLabel)
                 }
             }
         }

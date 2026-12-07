@@ -27,6 +27,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -302,7 +303,7 @@ class DownloadLifecycleActionsTest {
 
     @Test
     fun `openPlaylistDownloadSheet selects every entry at the stored quality and starts the estimate`() = runTest {
-        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(PlaylistItemFootprint("a", 10L, null))
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(PlaylistItemFootprint("a", sizeBytes = 10L))
         val h = makeActions(
             scope = helperScope(),
             detail = playlistDetail(),
@@ -315,15 +316,46 @@ class DownloadLifecycleActionsTest {
         val sheet = h.state.value.playlistSheet
         assertTrue(sheet.visible)
         assertEquals(DownloadQuality.LOW_480P, sheet.quality)
-        // Distinct entries: one landed, one still resolving.
-        assertEquals(listOf(PlaylistItemFootprint("a", 10L, null)), sheet.footprints)
-        assertEquals(1, sheet.pendingFootprints)
+        // Distinct entries, resolved once: one footprint landed, one is still
+        // resolving — which is the queue's gate, not a count the sheet keeps.
+        coVerify(exactly = 1) { downloadIntake.estimatePlaylist(match { it.map { it.id } == listOf("a", "b") }) }
+        assertEquals(listOf(PlaylistItemFootprint("a", sizeBytes = 10L)), sheet.footprints)
+        assertFalse(playlistSheetQueueResolved(sheet, queueIds = setOf("a", "b")))
+        assertTrue(playlistSheetQueueResolved(sheet, queueIds = setOf("a")))
         assertEquals(setOf("a", "b"), playlistSheetQueueIds(listOf(plEntry("a"), plEntry("b")), sheet.deselectedItemIds, emptySet()))
     }
 
     @Test
+    fun `an entry landing after the sheet opens is estimated, and nothing already on screen is resolved twice`() = runTest {
+        // Every ask answers one footprint per item it was given.
+        coEvery { downloadIntake.estimatePlaylist(any()) } answers {
+            val ids = arg<List<MediaItem>>(0).map { it.id }
+            flowOf(*ids.map { PlaylistItemFootprint(it, sizeBytes = 1024L) }.toTypedArray())
+        }
+        val h = makeActions(scope = helperScope(), detail = playlistDetail())
+        // The sweep is still reading: the sheet opens on the first page.
+        val live = MutableStateFlow(listOf(plEntry("a")))
+
+        h.openPlaylistDownloadSheet(live.value, liveEntries = live)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { downloadIntake.estimatePlaylist(match { it.map { it.id } == listOf("a") }) }
+
+        // A later page lands — the first page re-delivered, two rows appended.
+        live.value = listOf(plEntry("a"), plEntry("b"), plEntry("c"))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { downloadIntake.estimatePlaylist(match { it.map { it.id } == listOf("b", "c") }) }
+        coVerify(exactly = 2) { downloadIntake.estimatePlaylist(any()) }
+        assertEquals(
+            listOf("a", "b", "c"),
+            h.state.value.playlistSheet.footprints.map { it.itemId },
+            "the late page's entries are estimated like the rest",
+        )
+    }
+
+    @Test
     fun `confirmPlaylistDownload queues the selected entries at the picked quality and dismisses the sheet`() = runTest {
-        coEvery { downloadIntake.estimatePlaylist(any()) } returns emptyFlow()
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(PlaylistItemFootprint("a", sizeBytes = 1L))
         coEvery { downloadIntake.startPlaylist("pl-1", setOf("a"), DownloadQuality.HIGH_1080P) } returns
             Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0))
         val h = makeActions(scope = helperScope(), detail = playlistDetail())
@@ -344,6 +376,68 @@ class DownloadLifecycleActionsTest {
             listOf(DetailMessage.PlaylistDownload(queuedCount = 1, alreadyDownloaded = 0, unavailable = 0, error = null)),
             messages.recorded,
         )
+    }
+
+    @Test
+    fun `a playlist already on the device confirms with every entry, so the batch saves its offline copy`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns
+            flowOf(PlaylistItemFootprint("a", sizeBytes = 1L), PlaylistItemFootprint("b", sizeBytes = 1L))
+        coEvery { downloadIntake.startPlaylist("pl-1", setOf("a", "b"), DownloadQuality.ORIGINAL) } returns
+            Result.success(PlaylistDownloadResult(queued = 0, alreadyDownloaded = 2, unavailable = 0))
+        val h = makeActions(scope = helperScope(), detail = playlistDetail())
+        val entries = listOf(plEntry("a"), plEntry("b"))
+        h.openPlaylistDownloadSheet(entries)
+        advanceUntilIdle()
+
+        // Nothing to download, but the batch still runs: it writes the
+        // playlist's offline copy, the only way a server-side edit reaches
+        // the device.
+        h.confirmPlaylistDownload(entries, downloadedIds = setOf("a", "b"))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { downloadIntake.startPlaylist("pl-1", setOf("a", "b"), DownloadQuality.ORIGINAL) }
+        assertFalse(h.state.value.playlistSheet.visible)
+        assertEquals(
+            listOf(DetailMessage.PlaylistDownload(queuedCount = 0, alreadyDownloaded = 2, unavailable = 0, error = null)),
+            messages.recorded,
+        )
+    }
+
+    @Test
+    fun `confirm waits for every queued entry's footprint - the metered warning prices what it cannot see yet`() = runTest {
+        val footprints = MutableSharedFlow<PlaylistItemFootprint>(extraBufferCapacity = 8)
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns footprints
+        val h = makeActions(
+            scope = helperScope(),
+            detail = playlistDetail(),
+            downloadsSlice = DownloadsSlice(cellularDownloadSizeWarningMb = 100),
+            unmetered = false,
+        )
+        val entries = listOf(plEntry("a"), plEntry("b"))
+        h.openPlaylistDownloadSheet(entries)
+        advanceUntilIdle()
+
+        // Metered, and neither queued entry has a footprint: an unresolved
+        // entry reads as no bytes, so a confirm now would skip the warning
+        // the queue owes. Nothing starts and the sheet stays.
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        assertNull(h.state.value.cellularDownloadWarningMb)
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any(), any(), any()) }
+        assertTrue(h.state.value.playlistSheet.visible)
+        assertTrue(messages.recorded.isEmpty())
+
+        // Resolved: the same confirm prices the whole queue and parks behind
+        // the warning.
+        footprints.tryEmit(PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024))
+        footprints.tryEmit(PlaylistItemFootprint("b", sizeBytes = 10L * 1024 * 1024))
+        advanceUntilIdle()
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        assertEquals(310, h.state.value.cellularDownloadWarningMb)
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any(), any(), any()) }
     }
 
     @Test
@@ -378,14 +472,50 @@ class DownloadLifecycleActionsTest {
     }
 
     @Test
+    fun `the batch takes the queue, or every entry once all of them are on the device`() {
+        val entries = listOf(plEntry("a"), plEntry("b"), plEntry("c"))
+        val allDownloaded = setOf("a", "b", "c")
+
+        // Nothing to queue because every entry is on the device: the batch
+        // still gets the whole list — it downloads nothing, and writes the
+        // playlist's offline copy.
+        assertEquals(
+            allDownloaded,
+            playlistSheetBatchIds(entries, deselectedItemIds = emptySet(), downloadedIds = allDownloaded),
+        )
+        assertEquals(setOf("c"), playlistSheetBatchIds(entries, deselectedItemIds = emptySet(), downloadedIds = setOf("a", "b")))
+        // An undownloaded entry the user deselected is a selection with
+        // nothing in it — not a save.
+        assertEquals(
+            emptySet(),
+            playlistSheetBatchIds(entries, deselectedItemIds = setOf("c"), downloadedIds = setOf("a", "b")),
+        )
+        assertEquals(emptySet(), playlistSheetBatchIds(entries, deselectedItemIds = allDownloaded, downloadedIds = emptySet()))
+        assertEquals(emptySet(), playlistSheetBatchIds(emptyList(), deselectedItemIds = emptySet(), downloadedIds = emptySet()))
+    }
+
+    @Test
+    fun `the queue is resolved only once every queued entry has a footprint`() {
+        val sheet = PlaylistDownloadSheetState(
+            footprints = listOf(
+                PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024),
+                PlaylistItemFootprint("b", sizeBytes = null), // the server withheld its size
+            ),
+        )
+
+        assertTrue(playlistSheetQueueResolved(sheet, queueIds = setOf("a", "b")), "a null size is a resolved footprint")
+        assertFalse(playlistSheetQueueResolved(sheet, queueIds = setOf("b", "c")), "c is still resolving")
+        assertTrue(playlistSheetQueueResolved(sheet, queueIds = emptySet()))
+    }
+
+    @Test
     fun `the sheet estimate covers only the queued entries and is zero for an empty queue`() {
         val mb = 1024L * 1024
         val sheet = PlaylistDownloadSheetState(
             footprints = listOf(
-                PlaylistItemFootprint("a", sizeBytes = 300L * mb, runTimeTicks = null),
-                PlaylistItemFootprint("b", sizeBytes = 10L * mb, runTimeTicks = null),
+                PlaylistItemFootprint("a", sizeBytes = 300L * mb),
+                PlaylistItemFootprint("b", sizeBytes = 10L * mb),
             ),
-            pendingFootprints = 1, // "c" is still resolving
         )
 
         assertEquals(310L * mb, playlistSheetEstimateBytes(sheet, queueIds = setOf("a", "b", "c")))
@@ -394,23 +524,17 @@ class DownloadLifecycleActionsTest {
         // Nothing queued has resolved yet: unknown, not zero.
         assertNull(playlistSheetEstimateBytes(sheet, queueIds = setOf("c")))
 
-        // The quality chip still applies inside the selection (8 Mbps × 90 min).
-        val at1080p = PlaylistDownloadSheetState(
-            quality = DownloadQuality.HIGH_1080P,
-            footprints = listOf(
-                PlaylistItemFootprint("a", sizeBytes = 20_000_000_000L, runTimeTicks = 90L * 60 * 10_000_000L),
-                PlaylistItemFootprint("b", sizeBytes = 300L * mb, runTimeTicks = null),
-            ),
-        )
-        assertEquals(5_400_000_000L + 300L * mb, playlistSheetEstimateBytes(at1080p, queueIds = setOf("a", "b")))
-        assertEquals(300L * mb, playlistSheetEstimateBytes(at1080p, queueIds = setOf("b")))
+        // The quality chip does not move the estimate: a download is the
+        // original file at every quality.
+        val at1080p = sheet.copy(quality = DownloadQuality.HIGH_1080P)
+        assertEquals(310L * mb, playlistSheetEstimateBytes(at1080p, queueIds = setOf("a", "b")))
     }
 
     @Test
     fun `the cellular warning prices only the queued entries`() = runTest {
         coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(
-            PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024, runTimeTicks = null),
-            PlaylistItemFootprint("b", sizeBytes = 10L * 1024 * 1024, runTimeTicks = null),
+            PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024),
+            PlaylistItemFootprint("b", sizeBytes = 10L * 1024 * 1024),
         )
         coEvery { downloadIntake.startPlaylist("pl-1", setOf("b"), DownloadQuality.ORIGINAL) } returns
             Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0))
@@ -452,7 +576,7 @@ class DownloadLifecycleActionsTest {
     @Test
     fun `a metered network parks the batch behind the cellular warning and confirm resumes it`() = runTest {
         coEvery { downloadIntake.estimatePlaylist(any()) } returns
-            flowOf(PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024, runTimeTicks = null))
+            flowOf(PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024))
         coEvery { downloadIntake.startPlaylist("pl-1", setOf("a"), DownloadQuality.ORIGINAL) } returns
             Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0))
         val h = makeActions(
@@ -481,7 +605,7 @@ class DownloadLifecycleActionsTest {
     @Test
     fun `dismissing the cellular warning drops the parked batch`() = runTest {
         coEvery { downloadIntake.estimatePlaylist(any()) } returns
-            flowOf(PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024, runTimeTicks = null))
+            flowOf(PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024))
         val h = makeActions(
             scope = helperScope(),
             detail = playlistDetail(),
@@ -520,7 +644,7 @@ class DownloadLifecycleActionsTest {
 
     @Test
     fun `a batch that cannot start emits the download-failed error`() = runTest {
-        coEvery { downloadIntake.estimatePlaylist(any()) } returns emptyFlow()
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(PlaylistItemFootprint("a", sizeBytes = 1L))
         // A throwable with no message exercises the strings-fallback path.
         coEvery { downloadIntake.startPlaylist("pl-1", setOf("a"), DownloadQuality.ORIGINAL) } returns
             Result.failure(RuntimeException())
