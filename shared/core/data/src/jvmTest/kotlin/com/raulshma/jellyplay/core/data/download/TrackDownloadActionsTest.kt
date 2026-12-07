@@ -80,6 +80,7 @@ class TrackDownloadActionsTest {
             playlistId: String,
             entryItemIds: Set<String>?,
             quality: DownloadQuality?,
+            saveOnly: Boolean,
         ): Result<PlaylistDownloadResult> =
             Result.success(PlaylistDownloadResult(queued = 0, alreadyDownloaded = 0, unavailable = 0))
         override fun estimatePlaylist(items: List<MediaItem>): Flow<PlaylistItemFootprint> = emptyFlow()

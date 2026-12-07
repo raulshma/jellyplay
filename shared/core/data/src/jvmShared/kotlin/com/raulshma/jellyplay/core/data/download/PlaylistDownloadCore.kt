@@ -58,16 +58,22 @@ class PlaylistDownloadCore(
     private val offlinePlaylistStore: OfflinePlaylistStore,
     private val downloadBatch: BatchDownloadCore,
 ) {
+    // Shared across initial and late-page estimate() collectors so concurrent
+    // detail reads never exceed ESTIMATE_WIDTH while the sheet is open.
+    private val estimatePermits = Semaphore(ESTIMATE_WIDTH)
+
     suspend fun startPlaylist(
         playlistId: String,
         entryItemIds: Set<String>? = null,
         quality: DownloadQuality? = null,
+        saveOnly: Boolean = false,
     ): Result<PlaylistDownloadResult> =
         runCatchingRethrowingCancellation {
             withContext(Dispatchers.IO) {
-                // The cap check is the batch's first act: a refused batch
-                // leaves no row behind.
-                val batch = downloadBatch.openBatch(quality)
+                // The cap check is the batch's first act when queueing media:
+                // a refused batch leaves no row behind. Save-only batches never
+                // enqueue media transfers.
+                val batch = if (saveOnly) null else downloadBatch.openBatch(quality)
 
                 // The playlist's own row and its entry pages are independent
                 // round-trips — start the detail read before enumerating.
@@ -83,16 +89,29 @@ class PlaylistDownloadCore(
                 // queued; the saved list below stays every entry.
                 val distinct = entries.distinctBy { it.item.id }.map { it.item }
                 val targets = if (entryItemIds == null) distinct else distinct.filter { it.id in entryItemIds }
-                val starts = downloadBatch.startAll(targets, batch)
 
                 var queued = 0
                 var alreadyDownloaded = 0
                 var unavailable = 0
-                for (start in starts) {
-                    when (start) {
-                        is BatchItemStart.Unavailable -> unavailable++
-                        is BatchItemStart.Started ->
-                            if (start.download.status == DownloadStatus.COMPLETED) alreadyDownloaded++ else queued++
+                if (batch == null) {
+                    // Save-only mode: verify each target is still available
+                    // locally without starting a transfer if retention deleted
+                    // it or its file went missing.
+                    for (target in targets) {
+                        if (writer.isLocallyAvailable(target.id)) {
+                            alreadyDownloaded++
+                        } else {
+                            unavailable++
+                        }
+                    }
+                } else {
+                    val starts = downloadBatch.startAll(targets, batch)
+                    for (start in starts) {
+                        when (start) {
+                            is BatchItemStart.Unavailable -> unavailable++
+                            is BatchItemStart.Started ->
+                                if (start.download.status == DownloadStatus.COMPLETED) alreadyDownloaded++ else queued++
+                        }
                     }
                 }
 
@@ -122,10 +141,9 @@ class PlaylistDownloadCore(
      * collector (sheet dismissed) stops the fan-out.
      */
     fun estimate(items: List<MediaItem>): Flow<PlaylistItemFootprint> = channelFlow {
-        val permits = Semaphore(ESTIMATE_WIDTH)
         for (item in items.distinctBy { it.id }) {
             launch {
-                permits.withPermit {
+                estimatePermits.withPermit {
                     val size = mediaRepository()
                         .getMediaDetail(item.id, force = false)
                         .getOrNull()

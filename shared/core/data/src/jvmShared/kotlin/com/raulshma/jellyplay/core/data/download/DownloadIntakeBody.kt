@@ -87,8 +87,9 @@ open class DownloadIntakeBody(
         playlistId: String,
         entryItemIds: Set<String>?,
         quality: DownloadQuality?,
+        saveOnly: Boolean,
     ): Result<PlaylistDownloadResult> =
-        playlistDownloads.startPlaylist(playlistId, entryItemIds, quality)
+        playlistDownloads.startPlaylist(playlistId, entryItemIds, quality, saveOnly)
 
     override fun estimatePlaylist(items: List<MediaItem>): Flow<PlaylistItemFootprint> =
         playlistDownloads.estimate(items)

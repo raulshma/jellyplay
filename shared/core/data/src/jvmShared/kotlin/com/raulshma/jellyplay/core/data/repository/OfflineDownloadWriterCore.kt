@@ -111,6 +111,20 @@ public class OfflineDownloadWriterCore(
         json = json,
     )
 
+    private fun DownloadEntity.isCompletedOnDisk(): Boolean =
+        status == DownloadStatus.COMPLETED.name &&
+            downloadPath.isNotBlank() &&
+            File(downloadPath).exists()
+
+    /**
+     * Returns whether [mediaItemId] currently has a completed download row
+     * whose media file still exists on disk.
+     */
+    suspend fun isLocallyAvailable(mediaItemId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            downloadDao.getDownloadByMediaItemId(mediaItemId)?.isCompletedOnDisk() == true
+        }
+
     /**
      * Creates (or dedupes to) the PENDING downloads row for [request]. The
      * [DownloadStartRequest] value object carries the per-item inputs.
@@ -121,8 +135,7 @@ public class OfflineDownloadWriterCore(
         val existing = downloadDao.getDownloadByMediaItemId(mediaItemId)
         if (existing != null) {
             val isCompleted = existing.status == DownloadStatus.COMPLETED.name
-            val fileExists = existing.downloadPath.isNotBlank() && java.io.File(existing.downloadPath).exists()
-            if (isCompleted && fileExists) {
+            if (existing.isCompletedOnDisk()) {
                 return@runCatchingRethrowingCancellation existing.toDownloadItem()
             }
             if (existing.status != DownloadStatus.FAILED.name && existing.status != DownloadStatus.CANCELLED.name && !isCompleted) {

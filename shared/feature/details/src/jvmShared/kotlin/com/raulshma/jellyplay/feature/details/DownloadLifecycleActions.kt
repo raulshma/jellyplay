@@ -175,6 +175,68 @@ internal fun playlistSheetEstimateBytes(
     return playlistEstimateBytes(sheet.footprints.filter { it.itemId in queueIds })
 }
 
+private fun MediaType.isAudioDestination(): Boolean =
+    this == MediaType.AUDIO || this == MediaType.MUSIC
+
+private fun partitionQueuedDestinations(
+    entries: List<PlaylistEntry>,
+    queueIds: Set<String>,
+): Pair<Set<String>, Set<String>> {
+    if (queueIds.isEmpty()) return emptySet<String>() to emptySet()
+    val audioIds = LinkedHashSet<String>()
+    val videoIds = LinkedHashSet<String>()
+    for (entry in entries) {
+        val id = entry.item.id
+        if (id !in queueIds) continue
+        if (entry.item.mediaType.isAudioDestination()) audioIds += id else videoIds += id
+    }
+    return audioIds to videoIds
+}
+
+/**
+ * Available free space on the destination volume(s) for [queueIds]: audio
+ * entries route to the Music directory (which can fall back to another volume
+ * when Music cannot be created on the selected one), while video/book entries
+ * route to the Movies/default volume.
+ */
+internal fun playlistSheetAvailableStorageBytes(
+    entries: List<PlaylistEntry>,
+    queueIds: Set<String>,
+    audioAvailableBytes: Long,
+    videoAvailableBytes: Long,
+): Long {
+    val (audioIds, videoIds) = partitionQueuedDestinations(entries, queueIds)
+    return when {
+        audioIds.isNotEmpty() && videoIds.isEmpty() -> audioAvailableBytes
+        audioIds.isEmpty() -> videoAvailableBytes
+        else -> minOf(audioAvailableBytes, videoAvailableBytes)
+    }
+}
+
+/**
+ * Whether the queued entries fit on their actual destination volume(s).
+ */
+internal fun playlistSheetHasEnoughStorage(
+    entries: List<PlaylistEntry>,
+    sheet: PlaylistDownloadSheetState,
+    queueIds: Set<String>,
+    audioAvailableBytes: Long,
+    videoAvailableBytes: Long,
+): Boolean {
+    val totalEstimate = playlistSheetEstimateBytes(sheet, queueIds) ?: return true
+    val (audioIds, videoIds) = partitionQueuedDestinations(entries, queueIds)
+    return when {
+        audioIds.isNotEmpty() && videoIds.isEmpty() -> totalEstimate <= audioAvailableBytes
+        audioIds.isEmpty() -> totalEstimate <= videoAvailableBytes
+        audioAvailableBytes == videoAvailableBytes -> totalEstimate <= audioAvailableBytes
+        else -> {
+            val audioBytes = playlistSheetEstimateBytes(sheet, audioIds) ?: 0L
+            val videoBytes = playlistSheetEstimateBytes(sheet, videoIds) ?: 0L
+            audioBytes <= audioAvailableBytes && videoBytes <= videoAvailableBytes
+        }
+    }
+}
+
 /**
  * The slim, low-frequency slice of [DownloadLifecycleState] the
  * ALWAYS-composed detail screen root collects — spinner booleans, picker,
@@ -423,7 +485,7 @@ internal class DownloadLifecycleActions(
         val batch = pendingPlaylistBatch
         pendingPlaylistBatch = null
         if (batch != null) {
-            startPlaylistBatch(batch.entryItemIds, batch.quality)
+            startPlaylistBatch(batch.entryItemIds, batch.quality, batch.saveOnly)
             return
         }
         val source = detail.mediaSources.firstOrNull() ?: return
@@ -509,7 +571,11 @@ internal class DownloadLifecycleActions(
     // confirmCellularDownload, dropped by dismiss.
     private var pendingPlaylistBatch: PendingPlaylistBatch? = null
 
-    private data class PendingPlaylistBatch(val entryItemIds: Set<String>, val quality: DownloadQuality)
+    private data class PendingPlaylistBatch(
+        val entryItemIds: Set<String>,
+        val quality: DownloadQuality,
+        val saveOnly: Boolean = false,
+    )
 
     /**
      * Opens the playlist download sheet over the swept [entries]: every entry
@@ -613,18 +679,19 @@ internal class DownloadLifecycleActions(
         val batchIds = playlistSheetBatchIds(entries, sheet.deselectedItemIds, downloadedIds)
         val queueIds = playlistSheetQueueIds(entries, sheet.deselectedItemIds, downloadedIds)
         if (batchIds.isEmpty() || !playlistSheetQueueResolved(sheet, queueIds)) return
+        val savesOnly = queueIds.isEmpty()
         val prefs = downloadsStore.downloads.value
         val thresholdMb = prefs.cellularDownloadSizeWarningMb
-        if (thresholdMb > 0 && !adaptiveBitrateManager.isUnmeteredConnection()) {
+        if (!savesOnly && thresholdMb > 0 && !adaptiveBitrateManager.isUnmeteredConnection()) {
             val estimateBytes = playlistSheetEstimateBytes(sheet, queueIds) ?: 0L
             val estimateMb = (estimateBytes / (1024L * 1024L)).toInt()
             if (estimateMb >= thresholdMb) {
-                pendingPlaylistBatch = PendingPlaylistBatch(batchIds, sheet.quality)
+                pendingPlaylistBatch = PendingPlaylistBatch(batchIds, sheet.quality, saveOnly = false)
                 _state.update { it.copy(cellularDownloadWarningMb = estimateMb) }
                 return
             }
         }
-        startPlaylistBatch(batchIds, sheet.quality)
+        startPlaylistBatch(batchIds, sheet.quality, saveOnly = savesOnly)
     }
 
     /**
@@ -635,7 +702,11 @@ internal class DownloadLifecycleActions(
      * format; a batch that cannot start reports its error there with nothing
      * written.
      */
-    internal fun startPlaylistBatch(entryItemIds: Set<String>, quality: DownloadQuality) {
+    internal fun startPlaylistBatch(
+        entryItemIds: Set<String>,
+        quality: DownloadQuality,
+        saveOnly: Boolean = false,
+    ) {
         val detail = session.value?.detail ?: run {
             scope.launch {
                 messages.tryEmit(
@@ -655,7 +726,7 @@ internal class DownloadLifecycleActions(
         dismissPlaylistDownloadSheet()
         scope.launch {
             _state.update { it.copy(isDownloadingPlaylist = true) }
-            downloadIntake.startPlaylist(item.id, entryItemIds, quality)
+            downloadIntake.startPlaylist(item.id, entryItemIds, quality, saveOnly = saveOnly)
                 .onSuccess { result ->
                     messages.tryEmit(
                         DetailMessage.PlaylistDownload(

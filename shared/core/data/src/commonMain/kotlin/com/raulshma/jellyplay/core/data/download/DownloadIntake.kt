@@ -149,6 +149,7 @@ interface DownloadIntake {
         playlistId: String,
         entryItemIds: Set<String>? = null,
         quality: DownloadQuality? = null,
+        saveOnly: Boolean = false,
     ): Result<PlaylistDownloadResult>
 
     /**

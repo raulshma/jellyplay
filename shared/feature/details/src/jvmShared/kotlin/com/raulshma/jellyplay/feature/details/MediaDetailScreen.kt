@@ -1161,7 +1161,7 @@ fun MediaDetailScreen(
                     sweepIncomplete = uiState.playlistState.hasMore,
                     downloadedIds = sheetDownloadedIds,
                     sheet = sheet,
-                    availableStorageProvider = { viewModel.getAvailableStorageBytes(false) },
+                    availableStorageProvider = { isAudio -> viewModel.getAvailableStorageBytes(isAudio) },
                     posterUrl = { item -> viewModel.artwork.poster(item, maxWidth = 300) },
                     onToggle = viewModel.downloads::togglePlaylistEntry,
                     onSelectAll = viewModel.downloads::selectAllPlaylistEntries,
