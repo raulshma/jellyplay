@@ -378,6 +378,62 @@ class DownloadLifecycleActionsTest {
     }
 
     @Test
+    fun `the sheet estimate covers only the queued entries and is zero for an empty queue`() {
+        val mb = 1024L * 1024
+        val sheet = PlaylistDownloadSheetState(
+            footprints = listOf(
+                PlaylistItemFootprint("a", sizeBytes = 300L * mb, runTimeTicks = null),
+                PlaylistItemFootprint("b", sizeBytes = 10L * mb, runTimeTicks = null),
+            ),
+            pendingFootprints = 1, // "c" is still resolving
+        )
+
+        assertEquals(310L * mb, playlistSheetEstimateBytes(sheet, queueIds = setOf("a", "b", "c")))
+        assertEquals(10L * mb, playlistSheetEstimateBytes(sheet, queueIds = setOf("b")))
+        assertEquals(0L, playlistSheetEstimateBytes(sheet, queueIds = emptySet()), "an empty queue writes nothing")
+        // Nothing queued has resolved yet: unknown, not zero.
+        assertNull(playlistSheetEstimateBytes(sheet, queueIds = setOf("c")))
+
+        // The quality chip still applies inside the selection (8 Mbps × 90 min).
+        val at1080p = PlaylistDownloadSheetState(
+            quality = DownloadQuality.HIGH_1080P,
+            footprints = listOf(
+                PlaylistItemFootprint("a", sizeBytes = 20_000_000_000L, runTimeTicks = 90L * 60 * 10_000_000L),
+                PlaylistItemFootprint("b", sizeBytes = 300L * mb, runTimeTicks = null),
+            ),
+        )
+        assertEquals(5_400_000_000L + 300L * mb, playlistSheetEstimateBytes(at1080p, queueIds = setOf("a", "b")))
+        assertEquals(300L * mb, playlistSheetEstimateBytes(at1080p, queueIds = setOf("b")))
+    }
+
+    @Test
+    fun `the cellular warning prices only the queued entries`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(
+            PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024, runTimeTicks = null),
+            PlaylistItemFootprint("b", sizeBytes = 10L * 1024 * 1024, runTimeTicks = null),
+        )
+        coEvery { downloadIntake.startPlaylist("pl-1", setOf("b"), DownloadQuality.ORIGINAL) } returns
+            Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0))
+        val h = makeActions(
+            scope = helperScope(),
+            detail = playlistDetail(),
+            downloadsSlice = DownloadsSlice(cellularDownloadSizeWarningMb = 100),
+            unmetered = false,
+        )
+        val entries = listOf(plEntry("a"), plEntry("b"))
+        h.openPlaylistDownloadSheet(entries)
+        advanceUntilIdle()
+        // Deselected: the 300 MB entry. The 10 MB queue is under the threshold.
+        h.togglePlaylistEntry("a")
+
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        assertNull(h.state.value.cellularDownloadWarningMb)
+        coVerify(exactly = 1) { downloadIntake.startPlaylist("pl-1", setOf("b"), DownloadQuality.ORIGINAL) }
+    }
+
+    @Test
     fun `toggling an entry flips its membership and select all clears the deselected set`() = runTest {
         coEvery { downloadIntake.estimatePlaylist(any()) } returns emptyFlow()
         val h = makeActions(scope = helperScope(), detail = playlistDetail())

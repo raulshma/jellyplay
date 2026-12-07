@@ -120,10 +120,15 @@ fun JellyPlaySnackbarContent(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
+            // Weighted, unfilled: the action is measured first and keeps the
+            // width its label needs; the message takes what is left and wraps.
+            // Unweighted, a long message claimed the whole row and the action
+            // folded to one letter per line.
             Text(
                 text = snackbarData.visuals.message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = contentColor,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (snackbarData.visuals.actionLabel != null) {
                 Spacer(modifier = Modifier.width(12.dp))

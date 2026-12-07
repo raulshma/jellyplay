@@ -47,7 +47,6 @@ import coil3.size.Size
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.Download
-import com.raulshma.jellyplay.core.data.download.playlistEstimateBytes
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -85,12 +84,13 @@ import com.raulshma.jellyplay.core.ui.generated.resources.detail_select_all
  * The playlist download sheet: every swept entry as a checklist row
  * (already-downloaded entries locked, everything else selected until
  * deselected, Select all / Deselect all), the lazy byte estimate over the
- * resolved footprints at the picked quality (re-folded per chip tap) with
- * the available-storage gate, and the Advanced quality chips — the movie
- * picker's storage line and Advanced block, over the series sheet's
- * checklist. Confirm queues [playlistSheetQueueIds] through the VM; it stays
- * disabled while the sweep is incomplete (the batch needs the whole list),
- * nothing is selected, or the estimate exceeds the free space.
+ * resolved footprints of the QUEUED entries at the picked quality (re-folded
+ * per chip tap and per checklist toggle) with the available-storage gate, and
+ * the Advanced quality chips — the movie picker's storage line and Advanced
+ * block, over the series sheet's checklist. Confirm queues
+ * [playlistSheetQueueIds] through the VM; it stays disabled while the sweep
+ * is incomplete (the batch needs the whole list), nothing is selected, or the
+ * estimate exceeds the free space.
  *
  * State lives in [DownloadLifecycleActions] (`playlistSheet`); the entries
  * and downloaded ids arrive live from the screen so rows appended by a later
@@ -117,7 +117,7 @@ internal fun PlaylistDownloadSheet(
     }
     val sweepIncomplete = entries.size < totalCount
     val availableBytes by produceState(initialValue = 0L) { value = availableStorageProvider() }
-    val estimateBytes = playlistEstimateBytes(sheet.footprints, sheet.quality)
+    val estimateBytes = remember(sheet, queueIds) { playlistSheetEstimateBytes(sheet, queueIds) }
     val estimateText = when {
         estimateBytes != null -> localizedStorageSize(estimateBytes)
         sheet.pendingFootprints > 0 -> stringResource(Res.string.detail_playlist_download_estimating)

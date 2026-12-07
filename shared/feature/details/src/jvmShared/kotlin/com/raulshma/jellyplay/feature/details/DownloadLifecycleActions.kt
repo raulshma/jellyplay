@@ -94,8 +94,9 @@ internal data class DownloadLifecycleState(
  * [footprints] is the lazy estimate's resolved tail — one
  * [PlaylistItemFootprint] per distinct entry as its detail lands — and
  * [pendingFootprints] the count still resolving; the byte total is a pure
- * fold over the former at [quality] (`playlistEstimateBytes`), so a quality
- * chip tap re-estimates without another fetch.
+ * fold over the queued entries' footprints at [quality]
+ * ([playlistSheetEstimateBytes]), so a quality chip tap or a checklist toggle
+ * re-estimates without another fetch.
  */
 @Immutable
 internal data class PlaylistDownloadSheetState(
@@ -120,6 +121,22 @@ internal fun playlistSheetQueueIds(
     .map { it.item.id }
     .filter { it !in deselectedItemIds && it !in downloadedIds }
     .toSet()
+
+/**
+ * The sheet's byte estimate: [playlistEstimateBytes] over the QUEUED entries'
+ * footprints only ([queueIds] from [playlistSheetQueueIds]) at [quality] —
+ * the storage line, its gate and the confirm's metered-network warning price
+ * what Confirm will queue, never the whole list. An empty queue is 0, not
+ * unknown: nothing will be written. Null only while no queued entry's
+ * footprint has resolved yet. Pure so the three agree.
+ */
+internal fun playlistSheetEstimateBytes(
+    sheet: PlaylistDownloadSheetState,
+    queueIds: Set<String>,
+): Long? {
+    if (queueIds.isEmpty()) return 0L
+    return playlistEstimateBytes(sheet.footprints.filter { it.itemId in queueIds }, sheet.quality)
+}
 
 /**
  * The slim, low-frequency slice of [DownloadLifecycleState] the
@@ -533,10 +550,10 @@ internal class DownloadLifecycleActions(
     /**
      * The sheet's Confirm: the queue set over [entries] ([playlistSheetQueueIds]),
      * gated by the cellular warning when the metered-network threshold is set
-     * and the estimate at the picked quality reaches it (the single-item
-     * path's rule, applied to the batch total); the dialog's confirm resumes
-     * through [confirmCellularDownload]. An empty queue is a no-op — the
-     * sheet's Confirm is disabled there.
+     * and the estimate for the QUEUED entries at the picked quality reaches it
+     * (the single-item path's rule, applied to the batch); the dialog's
+     * confirm resumes through [confirmCellularDownload]. An empty queue is a
+     * no-op — the sheet's Confirm is disabled there.
      */
     fun confirmPlaylistDownload(entries: List<PlaylistEntry>, downloadedIds: Set<String>) {
         val detail = session.value?.detail ?: return
@@ -547,7 +564,7 @@ internal class DownloadLifecycleActions(
         val prefs = downloadsStore.downloads.value
         val thresholdMb = prefs.cellularDownloadSizeWarningMb
         if (thresholdMb > 0 && !adaptiveBitrateManager.isUnmeteredConnection()) {
-            val estimateBytes = playlistEstimateBytes(sheet.footprints, sheet.quality) ?: 0L
+            val estimateBytes = playlistSheetEstimateBytes(sheet, queueIds) ?: 0L
             val estimateMb = (estimateBytes / (1024L * 1024L)).toInt()
             if (estimateMb >= thresholdMb) {
                 pendingPlaylistBatch = PendingPlaylistBatch(queueIds, sheet.quality)

@@ -503,9 +503,13 @@ internal fun DetailHeaderSection(
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         )
                     }
-                    // A playlist carries no year or runtime of its own: the
-                    // header states the swept list's count and total runtime
-                    // instead (the runtime lands once the sweep completes).
+                    // A playlist's count and runtime are its swept list's, not
+                    // the item's own (the runtime lands once the sweep
+                    // completes). The server DOES fill a playlist item's
+                    // runtime, so the generic chip below is skipped for a
+                    // playlist: printed beside the stats it laid the runtime
+                    // down twice, and its copy went stale after an in-place
+                    // remove, which re-sweeps the list but not the header item.
                     if (item.mediaType == MediaType.PLAYLIST) {
                         val stats = remember(state.core.playlistState) { playlistStats(state.core.playlistState) }
                         Text(
@@ -526,13 +530,14 @@ internal fun DetailHeaderSection(
                                 )
                             }
                         }
-                    }
-                    formatRuntimeLabelFromTicks(item.runTimeTicks)?.let { runtime ->
-                        Text(
-                            text = runtime,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        )
+                    } else {
+                        formatRuntimeLabelFromTicks(item.runTimeTicks)?.let { runtime ->
+                            Text(
+                                text = runtime,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                            )
+                        }
                     }
                     item.officialRating?.let {
                         Box(
