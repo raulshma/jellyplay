@@ -79,7 +79,7 @@ Builds:
   # second, or the builds silently swap their ABIs.
   - versionName: 0.11.18
     versionCode: 11181
-    commit: TO-FILL-v0.11.18-tag-commit # git rev-parse v0.11.18
+    commit: 00a75a6faf62995169abe1373f5b09278b3eb728 # v0.11.18 tag commit (git rev-parse v0.11.18)
     # `subdir: app` (added during MR review): fdroidserver builds inside
     # app/, so the task fragment below assembles assemblePhoneFdroidRelease
     # and the prebuild sed reaches the root settings file via ../.
@@ -148,7 +148,7 @@ Builds:
 
   - versionName: 0.11.18
     versionCode: 11182
-    commit: TO-FILL-v0.11.18-tag-commit # git rev-parse v0.11.18
+    commit: 00a75a6faf62995169abe1373f5b09278b3eb728 # v0.11.18 tag commit (git rev-parse v0.11.18)
     subdir: app
     submodules: true
     gradle:
