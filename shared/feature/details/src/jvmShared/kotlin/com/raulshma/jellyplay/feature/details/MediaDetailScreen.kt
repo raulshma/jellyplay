@@ -1049,7 +1049,9 @@ fun MediaDetailScreen(
                 }
 
                 val availableStorageProvider = remember(viewModel) {
-                    val provider: suspend (Boolean) -> Long = { isAudio: Boolean -> viewModel.getAvailableStorageBytes(isAudio) }
+                    val provider: suspend (Boolean) -> Long = { isAudio: Boolean ->
+                        viewModel.getAvailableStorageReading(isAudio).availableBytes
+                    }
                     provider
                 }
 
@@ -1161,7 +1163,7 @@ fun MediaDetailScreen(
                     sweepIncomplete = uiState.playlistState.hasMore,
                     downloadedIds = sheetDownloadedIds,
                     sheet = sheet,
-                    availableStorageProvider = { isAudio -> viewModel.getAvailableStorageBytes(isAudio) },
+                    availableStorageProvider = { isAudio -> viewModel.getAvailableStorageReading(isAudio) },
                     posterUrl = { item -> viewModel.artwork.poster(item, maxWidth = 300) },
                     onToggle = viewModel.downloads::togglePlaylistEntry,
                     onSelectAll = viewModel.downloads::selectAllPlaylistEntries,

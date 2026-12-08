@@ -1330,8 +1330,8 @@ class DetailViewModel internal constructor(
      * lived in the download-confirmation composable so the UI layer no longer
      * touches the filesystem.
      */
-    suspend fun getAvailableStorageBytes(isAudio: Boolean): Long =
-        storageProbe.availableBytes(isAudio)
+    suspend fun getAvailableStorageReading(isAudio: Boolean): StorageVolumeReading =
+        storageProbe.probeVolume(isAudio)
 
     override fun onCleared() {
         super.onCleared()

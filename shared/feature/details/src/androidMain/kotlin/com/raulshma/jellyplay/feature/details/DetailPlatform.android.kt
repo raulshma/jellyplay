@@ -7,6 +7,7 @@ import android.graphics.SurfaceTexture
 import android.Manifest
 import android.os.Build
 import android.os.StatFs
+import android.system.Os
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.runtime.Composable
@@ -64,7 +65,7 @@ class AndroidDetailStorageProbe(
     private val downloadsStore: DownloadsStore,
     private val storageLayout: DownloadStorageLayout,
 ) : DetailStorageProbe {
-    override suspend fun availableBytes(isAudio: Boolean): Long = withContext(Dispatchers.IO) {
+    override suspend fun probeVolume(isAudio: Boolean): StorageVolumeReading = withContext(Dispatchers.IO) {
         // StatFs over the SELECTED destination dir (not the hardcoded primary
         // external volume): with an SD card chosen as the download location,
         // the sheet must report the card's free space.
@@ -72,7 +73,13 @@ class AndroidDetailStorageProbe(
         val mediaType = if (isAudio) MediaType.AUDIO.name else MediaType.MOVIE.name
         val dir = storageLayout.destinationBaseDir(mediaType, pref)
         val stat = StatFs(dir.absolutePath)
-        stat.availableBlocksLong * stat.blockSizeLong
+        val availableBytes = stat.availableBlocksLong * stat.blockSizeLong
+        val volumeId = runCatching { Os.stat(dir.absolutePath).st_dev.toString() }
+            .getOrElse { dir.absolutePath }
+        StorageVolumeReading(
+            availableBytes = availableBytes,
+            volumeId = volumeId,
+        )
     }
 }
 

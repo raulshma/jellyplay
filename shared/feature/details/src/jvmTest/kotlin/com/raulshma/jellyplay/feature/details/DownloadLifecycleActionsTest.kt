@@ -547,13 +547,15 @@ class DownloadLifecycleActionsTest {
         )
 
         // Audio-only playlist: video volume has 100 MB (too small), audio fallback volume has 500 MB (fits).
+        val audio500 = StorageVolumeReading(500L * mb, volumeId = "vol-audio")
+        val video100 = StorageVolumeReading(100L * mb, volumeId = "vol-video")
         assertEquals(
             500L * mb,
             playlistSheetAvailableStorageBytes(
                 entries = listOf(audioEntry),
                 queueIds = setOf("a"),
-                audioAvailableBytes = 500L * mb,
-                videoAvailableBytes = 100L * mb,
+                audioStorage = audio500,
+                videoStorage = video100,
             ),
         )
         assertTrue(
@@ -561,8 +563,8 @@ class DownloadLifecycleActionsTest {
                 entries = listOf(audioEntry),
                 sheet = sheet,
                 queueIds = setOf("a"),
-                audioAvailableBytes = 500L * mb,
-                videoAvailableBytes = 100L * mb,
+                audioStorage = audio500,
+                videoStorage = video100,
             ),
         )
 
@@ -572,8 +574,8 @@ class DownloadLifecycleActionsTest {
                 entries = listOf(videoEntry),
                 sheet = sheet,
                 queueIds = setOf("v"),
-                audioAvailableBytes = 500L * mb,
-                videoAvailableBytes = 100L * mb,
+                audioStorage = audio500,
+                videoStorage = video100,
             ),
         )
 
@@ -583,8 +585,19 @@ class DownloadLifecycleActionsTest {
                 entries = listOf(audioEntry, videoEntry),
                 sheet = sheet,
                 queueIds = setOf("a", "v"),
-                audioAvailableBytes = 300L * mb,
-                videoAvailableBytes = 500L * mb,
+                audioStorage = StorageVolumeReading(300L * mb, volumeId = "vol-audio"),
+                videoStorage = StorageVolumeReading(500L * mb, volumeId = "vol-video"),
+            ),
+        )
+
+        // Mixed playlist on separate volumes with identical byte readings (500 MB each): checked separately -> fits.
+        assertTrue(
+            playlistSheetHasEnoughStorage(
+                entries = listOf(audioEntry, videoEntry),
+                sheet = sheet,
+                queueIds = setOf("a", "v"),
+                audioStorage = StorageVolumeReading(500L * mb, volumeId = "vol-audio"),
+                videoStorage = StorageVolumeReading(500L * mb, volumeId = "vol-video"),
             ),
         )
 
@@ -594,10 +607,44 @@ class DownloadLifecycleActionsTest {
                 entries = listOf(audioEntry, videoEntry),
                 sheet = sheet,
                 queueIds = setOf("a", "v"),
-                audioAvailableBytes = 500L * mb,
-                videoAvailableBytes = 500L * mb,
+                audioStorage = StorageVolumeReading(500L * mb, volumeId = "vol-shared"),
+                videoStorage = StorageVolumeReading(500L * mb, volumeId = "vol-shared"),
             ),
         )
+
+        // Mixed playlist on same volume with drifted readings (500 MB vs 499 MB):
+        // grouped by volumeId so 200 MB + 400 MB = 600 MB > 499 MB -> does not fit.
+        assertFalse(
+            playlistSheetHasEnoughStorage(
+                entries = listOf(audioEntry, videoEntry),
+                sheet = sheet,
+                queueIds = setOf("a", "v"),
+                audioStorage = StorageVolumeReading(500L * mb, volumeId = "vol-shared"),
+                videoStorage = StorageVolumeReading(499L * mb, volumeId = "vol-shared"),
+            ),
+        )
+    }
+
+    @Test
+    fun `DesktopDetailStorageProbe falls back to nearest existing ancestor when downloads dir is missing`() = runTest {
+        val tempRoot = kotlin.io.path.createTempDirectory("desktop-storage-probe-test")
+        try {
+            val probe = DesktopDetailStorageProbe(tempRoot)
+            val audioMissing = probe.probeVolume(isAudio = true)
+            val videoMissing = probe.probeVolume(isAudio = false)
+
+            assertTrue(audioMissing.availableBytes > 0L, "audio probe should not return 0 when downloads dir is missing")
+            assertEquals(tempRoot.toFile().usableSpace, audioMissing.availableBytes)
+            assertEquals(audioMissing.volumeId, videoMissing.volumeId)
+
+            val audioDir = tempRoot.resolve("downloads/music").toFile()
+            assertTrue(audioDir.mkdirs())
+            val audioExisting = probe.probeVolume(isAudio = true)
+            assertEquals(audioDir.usableSpace, audioExisting.availableBytes)
+            assertEquals(audioMissing.volumeId, audioExisting.volumeId)
+        } finally {
+            tempRoot.toFile().deleteRecursively()
+        }
     }
 
     @Test

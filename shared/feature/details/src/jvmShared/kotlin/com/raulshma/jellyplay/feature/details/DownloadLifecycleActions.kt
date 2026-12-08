@@ -202,14 +202,14 @@ private fun partitionQueuedDestinations(
 internal fun playlistSheetAvailableStorageBytes(
     entries: List<PlaylistEntry>,
     queueIds: Set<String>,
-    audioAvailableBytes: Long,
-    videoAvailableBytes: Long,
+    audioStorage: StorageVolumeReading,
+    videoStorage: StorageVolumeReading,
 ): Long {
     val (audioIds, videoIds) = partitionQueuedDestinations(entries, queueIds)
     return when {
-        audioIds.isNotEmpty() && videoIds.isEmpty() -> audioAvailableBytes
-        audioIds.isEmpty() -> videoAvailableBytes
-        else -> minOf(audioAvailableBytes, videoAvailableBytes)
+        audioIds.isNotEmpty() && videoIds.isEmpty() -> audioStorage.availableBytes
+        audioIds.isEmpty() -> videoStorage.availableBytes
+        else -> minOf(audioStorage.availableBytes, videoStorage.availableBytes)
     }
 }
 
@@ -220,19 +220,20 @@ internal fun playlistSheetHasEnoughStorage(
     entries: List<PlaylistEntry>,
     sheet: PlaylistDownloadSheetState,
     queueIds: Set<String>,
-    audioAvailableBytes: Long,
-    videoAvailableBytes: Long,
+    audioStorage: StorageVolumeReading,
+    videoStorage: StorageVolumeReading,
 ): Boolean {
     val totalEstimate = playlistSheetEstimateBytes(sheet, queueIds) ?: return true
     val (audioIds, videoIds) = partitionQueuedDestinations(entries, queueIds)
     return when {
-        audioIds.isNotEmpty() && videoIds.isEmpty() -> totalEstimate <= audioAvailableBytes
-        audioIds.isEmpty() -> totalEstimate <= videoAvailableBytes
-        audioAvailableBytes == videoAvailableBytes -> totalEstimate <= audioAvailableBytes
+        audioIds.isNotEmpty() && videoIds.isEmpty() -> totalEstimate <= audioStorage.availableBytes
+        audioIds.isEmpty() -> totalEstimate <= videoStorage.availableBytes
+        audioStorage.volumeId == videoStorage.volumeId ->
+            totalEstimate <= minOf(audioStorage.availableBytes, videoStorage.availableBytes)
         else -> {
             val audioBytes = playlistSheetEstimateBytes(sheet, audioIds) ?: 0L
             val videoBytes = playlistSheetEstimateBytes(sheet, videoIds) ?: 0L
-            audioBytes <= audioAvailableBytes && videoBytes <= videoAvailableBytes
+            audioBytes <= audioStorage.availableBytes && videoBytes <= videoStorage.availableBytes
         }
     }
 }

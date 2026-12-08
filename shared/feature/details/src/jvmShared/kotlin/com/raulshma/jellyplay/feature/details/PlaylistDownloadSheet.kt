@@ -109,7 +109,7 @@ internal fun PlaylistDownloadSheet(
     sweepIncomplete: Boolean,
     downloadedIds: Set<String>,
     sheet: PlaylistDownloadSheetState,
-    availableStorageProvider: suspend (isAudio: Boolean) -> Long,
+    availableStorageProvider: suspend (isAudio: Boolean) -> StorageVolumeReading,
     posterUrl: (MediaItem) -> String,
     onToggle: (itemId: String) -> Unit,
     onSelectAll: () -> Unit,
@@ -128,10 +128,14 @@ internal fun PlaylistDownloadSheet(
     // the playlist's offline copy.
     val savesOnly = batchIds.isNotEmpty() && queueIds.isEmpty()
     val queueResolved = remember(sheet, queueIds) { playlistSheetQueueResolved(sheet, queueIds) }
-    val videoAvailableBytes by produceState(initialValue = 0L) { value = availableStorageProvider(false) }
-    val audioAvailableBytes by produceState(initialValue = 0L) { value = availableStorageProvider(true) }
-    val availableBytes = remember(entries, queueIds, audioAvailableBytes, videoAvailableBytes) {
-        playlistSheetAvailableStorageBytes(entries, queueIds, audioAvailableBytes, videoAvailableBytes)
+    val videoStorage by produceState(initialValue = StorageVolumeReading(0L, "video")) {
+        value = availableStorageProvider(false)
+    }
+    val audioStorage by produceState(initialValue = StorageVolumeReading(0L, "audio")) {
+        value = availableStorageProvider(true)
+    }
+    val availableBytes = remember(entries, queueIds, audioStorage, videoStorage) {
+        playlistSheetAvailableStorageBytes(entries, queueIds, audioStorage, videoStorage)
     }
     val estimateBytes = remember(sheet, queueIds) { playlistSheetEstimateBytes(sheet, queueIds) }
     val estimateText = when {
@@ -140,8 +144,8 @@ internal fun PlaylistDownloadSheet(
         !queueResolved -> stringResource(Res.string.detail_playlist_download_estimating)
         else -> stringResource(Res.string.detail_size_unknown)
     }
-    val enoughSpace = remember(entries, sheet, queueIds, audioAvailableBytes, videoAvailableBytes) {
-        playlistSheetHasEnoughStorage(entries, sheet, queueIds, audioAvailableBytes, videoAvailableBytes)
+    val enoughSpace = remember(entries, sheet, queueIds, audioStorage, videoStorage) {
+        playlistSheetHasEnoughStorage(entries, sheet, queueIds, audioStorage, videoStorage)
     }
     val confirmEnabled = batchIds.isNotEmpty() && !sweepIncomplete && queueResolved && enoughSpace
     // Why Confirm is off, in the order a user meets it — and, once every
