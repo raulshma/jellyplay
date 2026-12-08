@@ -30,6 +30,7 @@ import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.VIDEO_TOP_LEVEL_ROUTES
 import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
 import com.raulshma.jellyplay.core.ui.navigation.visibleTopLevelRoutes
+import com.raulshma.jellyplay.feature.library.random.RandomPickerSheetHost
 import com.raulshma.jellyplay.feature.shell.rememberShellUserMessages
 import com.raulshma.jellyplay.shell.ShellInfra
 
@@ -355,6 +356,15 @@ internal fun MainContent(
                 activeTopLevelRoutes = activeTopLevelRoutes,
                 saveableStateHolder = saveableStateHolder,
                 entryDecorator = entryDecorator,
+            )
+
+            // The shell-rooted Random Picker host — ONE per shell, above the
+            // TV / phone / full-screen branch dispatch, so the RANDOM_PICK
+            // shortcut action reaches it from every screen (the sheet is a
+            // window-level overlay; no layout node in this Box).
+            RandomPickerSheetHost(
+                requests = arms.shellParams.shellHost.randomPicker.requests,
+                navigator = navigator,
             )
 
             Box(Modifier.fillMaxSize()) {

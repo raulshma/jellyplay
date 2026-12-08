@@ -296,6 +296,128 @@ object VideoPlayerPreferenceSpecs {
             ),
         ),
         /*
+         * Picture-in-Picture button visibility in the player control bar. Default **on**.
+         */
+        PreferenceSpec.plainBoolean(
+            keyName = "video_pip_button_enabled",
+            default = true,
+            resetCategory = PreferenceResetCategory.PLAYBACK,
+            search = PreferenceSearchSpec(
+                id = "video_pip_button_enabled",
+                titleKey = "settings_video_pip_button_enabled",
+                subtitleKey = "ss_video_pip_button_enabled_subtitle",
+                categoryKey = "ss_cat_playback",
+                keywords = listOf("pip", "picture in picture", "button", "mini", "window", "controls"),
+                routeKind = PlaybackPreferenceSpecs.ROUTE_PLAYER_CHROME_SETTINGS,
+                isAdvanced = true,
+            ),
+        ),
+        /*
+         * Jump-to-last-position (seek undo) button visibility in the player control bar. Default **on**.
+         */
+        PreferenceSpec.plainBoolean(
+            keyName = "video_jump_back_button_enabled",
+            default = true,
+            resetCategory = PreferenceResetCategory.PLAYBACK,
+            search = PreferenceSearchSpec(
+                id = "video_jump_back_button_enabled",
+                titleKey = "settings_video_jump_back_button_enabled",
+                subtitleKey = "ss_video_jump_back_button_enabled_subtitle",
+                categoryKey = "ss_cat_playback",
+                keywords = listOf("jump", "back", "last position", "undo", "seek", "button"),
+                routeKind = PlaybackPreferenceSpecs.ROUTE_PLAYER_CHROME_SETTINGS,
+                isAdvanced = true,
+            ),
+        ),
+        /*
+         * Desktop-only: auto-enter floating mini-PiP window when the main window loses focus
+         * or is minimized while video is actively playing. Default **off**.
+         */
+        PreferenceSpec.plainBoolean(
+            keyName = "desktop_auto_pip_on_focus_loss",
+            default = false,
+            resetCategory = PreferenceResetCategory.PLAYBACK,
+            search = PreferenceSearchSpec(
+                id = "desktop_auto_pip_on_focus_loss",
+                titleKey = "settings_desktop_auto_pip_on_focus_loss",
+                subtitleKey = "ss_desktop_auto_pip_on_focus_loss_subtitle",
+                categoryKey = "ss_cat_playback",
+                keywords = listOf("desktop", "pip", "picture in picture", "focus", "minimize", "floating", "mini"),
+                routeKind = PlaybackPreferenceSpecs.ROUTE_PLAYER_CHROME_SETTINGS,
+                isAdvanced = true,
+            ),
+        ),
+        /*
+         * Seconds of continuous pause before the Pause Details overlay appears (0–60; 0 = immediate).
+         */
+        PreferenceSpec.plainInt(
+            keyName = "pause_details_delay_seconds",
+            default = 0,
+            resetCategory = PreferenceResetCategory.PLAYBACK,
+            min = 0,
+            max = 60,
+            search = PreferenceSearchSpec(
+                id = "pause_details_delay_seconds",
+                titleKey = "settings_pause_details_delay_seconds",
+                subtitleKey = "ss_pause_details_delay_seconds_subtitle",
+                categoryKey = "ss_cat_playback",
+                keywords = listOf("pause", "details", "delay", "seconds", "wait", "overlay"),
+                routeKind = PlaybackPreferenceSpecs.ROUTE_PLAYER_CHROME_SETTINGS,
+                isAdvanced = true,
+            ),
+        ),
+        /*
+         * Tap anywhere on the Pause Details overlay to resume playback immediately. Default **off**.
+         */
+        PreferenceSpec.plainBoolean(
+            keyName = "pause_details_tap_to_resume",
+            default = false,
+            resetCategory = PreferenceResetCategory.PLAYBACK,
+            search = PreferenceSearchSpec(
+                id = "pause_details_tap_to_resume",
+                titleKey = "settings_pause_details_tap_to_resume",
+                subtitleKey = "ss_pause_details_tap_to_resume_subtitle",
+                categoryKey = "ss_cat_playback",
+                keywords = listOf("pause", "details", "tap", "click", "resume", "play"),
+                routeKind = PlaybackPreferenceSpecs.ROUTE_PLAYER_CHROME_SETTINGS,
+                isAdvanced = true,
+            ),
+        ),
+        /*
+         * Community (star) and critic (Rotten Tomatoes) rating pills in the player OSD header. Default **on**.
+         */
+        PreferenceSpec.plainBoolean(
+            keyName = "player_osd_ratings_enabled",
+            default = true,
+            resetCategory = PreferenceResetCategory.PLAYBACK,
+            search = PreferenceSearchSpec(
+                id = "player_osd_ratings_enabled",
+                titleKey = "settings_player_osd_ratings_enabled",
+                subtitleKey = "ss_player_osd_ratings_enabled_subtitle",
+                categoryKey = "ss_cat_playback",
+                keywords = listOf("osd", "player", "ratings", "stars", "critic", "rotten tomatoes", "imdb", "tmdb"),
+                routeKind = PlaybackPreferenceSpecs.ROUTE_PLAYER_CHROME_SETTINGS,
+                isAdvanced = true,
+            ),
+        ),
+        /*
+         * 5-second content rating & advisory banner at playback start (respects reduced motion). Default **off**.
+         */
+        PreferenceSpec.plainBoolean(
+            keyName = "playback_advisory_card_enabled",
+            default = false,
+            resetCategory = PreferenceResetCategory.PLAYBACK,
+            search = PreferenceSearchSpec(
+                id = "playback_advisory_card_enabled",
+                titleKey = "settings_playback_advisory_card_enabled",
+                subtitleKey = "ss_playback_advisory_card_enabled_subtitle",
+                categoryKey = "ss_cat_playback",
+                keywords = listOf("advisory", "content rating", "parental", "age", "banner", "start", "netflix"),
+                routeKind = PlaybackPreferenceSpecs.ROUTE_PLAYER_CHROME_SETTINGS,
+                isAdvanced = true,
+            ),
+        ),
+        /*
          * In-player playback diagnostics telemetry HUD & buffering pill. Default **off**.
          */
         PreferenceSpec.plainBoolean(
@@ -2115,6 +2237,23 @@ object VideoPlayerPreferenceSpecs {
     val VIDEO_RESUME_CHIP_MS_BOUNDS: ClosedRange<Long> = 0L..10_000L
 
     val VIDEO_SHOW_PREV_NEXT_BUTTONS: PreferenceSpec<Boolean> get() = row("video_show_prev_next_buttons")
+
+    val VIDEO_PIP_BUTTON_ENABLED: PreferenceSpec<Boolean> get() = row("video_pip_button_enabled")
+
+    val VIDEO_JUMP_BACK_BUTTON_ENABLED: PreferenceSpec<Boolean> get() = row("video_jump_back_button_enabled")
+
+    val DESKTOP_AUTO_PIP_ON_FOCUS_LOSS: PreferenceSpec<Boolean> get() = row("desktop_auto_pip_on_focus_loss")
+
+    val PAUSE_DETAILS_DELAY_SECONDS: PreferenceSpec<Int> get() = row("pause_details_delay_seconds")
+
+    /** The clamp every [PAUSE_DETAILS_DELAY_SECONDS] read/write shares (0..60 s). */
+    val PAUSE_DETAILS_DELAY_SECONDS_BOUNDS: IntRange = 0..60
+
+    val PAUSE_DETAILS_TAP_TO_RESUME: PreferenceSpec<Boolean> get() = row("pause_details_tap_to_resume")
+
+    val PLAYER_OSD_RATINGS_ENABLED: PreferenceSpec<Boolean> get() = row("player_osd_ratings_enabled")
+
+    val PLAYBACK_ADVISORY_CARD_ENABLED: PreferenceSpec<Boolean> get() = row("playback_advisory_card_enabled")
 
     val VIDEO_PLAYBACK_DIAGNOSTICS: PreferenceSpec<Boolean> get() = row("video_playback_diagnostics")
 

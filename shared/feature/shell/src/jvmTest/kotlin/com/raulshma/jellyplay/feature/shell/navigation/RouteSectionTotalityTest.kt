@@ -101,6 +101,7 @@ class RouteSectionTotalityTest {
             pendingSearchQuery = MutableStateFlow(null),
             onConsumeSearchQuery = {},
         ),
+        randomPicker = ShellRandomPickerHooks(requests = emptyFlow(), openPicker = {}),
     )
 
     /**

@@ -61,6 +61,7 @@ fun EntryProviderScope<NavKey>.appSections(
         // surface; the home module's `onShortcutAction` lambda keeps its
         // `(ShortcutAction) -> Unit` shape.
         onShortcutAction = host.home.shortcutActions::execute,
+        onOpenRandomPicker = host.randomPicker.openPicker,
         musicContent = {
             // Build the facade once per navigator/host lifetime so the music
             // subtree sees a single stable MusicNavActions instance (treated
@@ -83,7 +84,10 @@ fun EntryProviderScope<NavKey>.appSections(
             MusicHomeScreen(navActions = navActions)
         },
     )
-    librarySection(navigator)
+    // The Library header's Random Picker entry opens the shell-rooted picker
+    // sheet (the request stream the shared composition owns — the shortcut
+    // action reaches the same host from every screen).
+    librarySection(navigator, onOpenRandomPicker = host.randomPicker.openPicker)
     // The photo suite's Route.PhotoAlbum/Route.PhotoViewer entries
     // (feature/photos).
     photosSection(navigator)
@@ -127,6 +131,9 @@ fun EntryProviderScope<NavKey>.appSections(
         navigator = navigator,
         supportedActions = host.home.shortcutActions.supportedActions,
     )
+    // N.B. the shortcut surface's RANDOM_PICK arm is armed by the shared
+    // composition for every shell (nothing per shell to decide), so the
+    // Random Pick action is offered on Android and desktop alike.
 }
 
 /**

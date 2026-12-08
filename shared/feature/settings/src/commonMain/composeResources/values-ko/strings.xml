@@ -752,6 +752,8 @@
     <string name="settings_input_bindings_search_hint">컨트롤 검색</string>
     <string name="settings_input_bindings_search_empty">일치하는 컨트롤 없음</string>
     <string name="settings_input_bindings_preset_label">터치 프리셋</string>
+    <string name="settings_input_bindings_locked_banner">입력 바인딩은 서버 관리자에 의해 잠겨 있습니다.</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">터치 프리셋은 서버 관리자에 의해 잠겨 있습니다.</string>
     <string name="settings_input_bindings_count">바인딩 %1$d개</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d개 변경됨</string>
     <string name="settings_input_bindings_add_shortcut">키보드 단축키 추가</string>

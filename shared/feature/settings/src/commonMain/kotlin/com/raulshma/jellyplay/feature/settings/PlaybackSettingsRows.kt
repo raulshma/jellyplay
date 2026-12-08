@@ -490,6 +490,27 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.ss_video_resu
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_video_show_prev_next_buttons
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_video_show_prev_next_buttons_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_video_show_prev_next_buttons_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_video_pip_button_enabled
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_video_pip_button_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_video_pip_button_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_video_jump_back_button_enabled
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_video_jump_back_button_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_video_jump_back_button_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_desktop_auto_pip_on_focus_loss
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_desktop_auto_pip_on_focus_loss_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_desktop_auto_pip_on_focus_loss_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pause_details_delay_seconds
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pause_details_delay_seconds_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_pause_details_delay_seconds_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pause_details_tap_to_resume
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pause_details_tap_to_resume_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_pause_details_tap_to_resume_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_player_osd_ratings_enabled
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_player_osd_ratings_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_player_osd_ratings_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_playback_advisory_card_enabled
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_playback_advisory_card_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_playback_advisory_card_enabled_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_video_swipe_sensitivity
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_video_swipe_sensitivity_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_video_swipe_sensitivity_subtitle
@@ -2126,6 +2147,64 @@ internal object PlaybackRows {
         searchSubtitleRes = Res.string.ss_video_show_prev_next_buttons_subtitle,
     )
 
+    val PipButtonEnabled = SettingsRow(
+        id = "video_pip_button_enabled",
+        icon = Tabler.Outline.PictureInPicture,
+        titleRes = Res.string.settings_video_pip_button_enabled,
+        subtitleRes = Res.string.settings_video_pip_button_enabled_subtitle,
+        searchSubtitleRes = Res.string.ss_video_pip_button_enabled_subtitle,
+    )
+
+    val JumpBackButtonEnabled = SettingsRow(
+        id = "video_jump_back_button_enabled",
+        icon = Tabler.Outline.History,
+        titleRes = Res.string.settings_video_jump_back_button_enabled,
+        subtitleRes = Res.string.settings_video_jump_back_button_enabled_subtitle,
+        searchSubtitleRes = Res.string.ss_video_jump_back_button_enabled_subtitle,
+    )
+
+    val DesktopAutoPipOnFocusLoss = SettingsRow(
+        id = "desktop_auto_pip_on_focus_loss",
+        icon = Tabler.Outline.PictureInPicture,
+        titleRes = Res.string.settings_desktop_auto_pip_on_focus_loss,
+        subtitleRes = Res.string.settings_desktop_auto_pip_on_focus_loss_subtitle,
+        searchSubtitleRes = Res.string.ss_desktop_auto_pip_on_focus_loss_subtitle,
+        platforms = platformsForCapability(settingsCapabilities.supportsDesktopMiniPip),
+        gate = RowAdmission.All(RowAdmission.Advanced, RowAdmission.Platform(RowAdmissionCapability.DesktopMiniPip)),
+    )
+
+    val PauseDetailsDelaySeconds = SettingsRow(
+        id = "pause_details_delay_seconds",
+        icon = Tabler.Outline.Clock,
+        titleRes = Res.string.settings_pause_details_delay_seconds,
+        subtitleRes = Res.string.settings_pause_details_delay_seconds_subtitle,
+        searchSubtitleRes = Res.string.ss_pause_details_delay_seconds_subtitle,
+    )
+
+    val PauseDetailsTapToResume = SettingsRow(
+        id = "pause_details_tap_to_resume",
+        icon = Tabler.Outline.PlayerPlay,
+        titleRes = Res.string.settings_pause_details_tap_to_resume,
+        subtitleRes = Res.string.settings_pause_details_tap_to_resume_subtitle,
+        searchSubtitleRes = Res.string.ss_pause_details_tap_to_resume_subtitle,
+    )
+
+    val PlayerOsdRatingsEnabled = SettingsRow(
+        id = "player_osd_ratings_enabled",
+        icon = Tabler.Outline.Star,
+        titleRes = Res.string.settings_player_osd_ratings_enabled,
+        subtitleRes = Res.string.settings_player_osd_ratings_enabled_subtitle,
+        searchSubtitleRes = Res.string.ss_player_osd_ratings_enabled_subtitle,
+    )
+
+    val PlaybackAdvisoryCardEnabled = SettingsRow(
+        id = "playback_advisory_card_enabled",
+        icon = Tabler.Outline.AlertTriangle,
+        titleRes = Res.string.settings_playback_advisory_card_enabled,
+        subtitleRes = Res.string.settings_playback_advisory_card_enabled_subtitle,
+        searchSubtitleRes = Res.string.ss_playback_advisory_card_enabled_subtitle,
+    )
+
     val SwipeSensitivity = SettingsRow(
         id = "video_swipe_sensitivity",
         icon = Tabler.Outline.HandMove,
@@ -2583,6 +2662,13 @@ internal val PlaybackPlayerChromeRows: List<SettingsRow> = listOf(
     PlaybackRows.OverlayAnimations,
     PlaybackRows.ResumeChipMs,
     PlaybackRows.ShowPrevNextButtons,
+    PlaybackRows.PipButtonEnabled,
+    PlaybackRows.JumpBackButtonEnabled,
+    PlaybackRows.DesktopAutoPipOnFocusLoss,
+    PlaybackRows.PauseDetailsDelaySeconds,
+    PlaybackRows.PauseDetailsTapToResume,
+    PlaybackRows.PlayerOsdRatingsEnabled,
+    PlaybackRows.PlaybackAdvisoryCardEnabled,
     PlaybackRows.SwipeSensitivity,
     PlaybackRows.GestureOverlayLingerMs,
     PlaybackRows.CenterDoubleTapAction,

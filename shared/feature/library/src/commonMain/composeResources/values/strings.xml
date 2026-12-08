@@ -99,4 +99,22 @@
          the shared UserMessageBus; upstream keeps these untranslated). -->
     <string name="data_download_started">Download started</string>
     <string name="data_download_start_failed">Couldn\u2019t start the download</string>
+    <string name="random_picker_title">Random Picker</string>
+    <string name="random_picker_subtitle">Pick a random movie or show and open its details</string>
+    <string name="random_picker_source_title">Where to pick from</string>
+    <string name="random_picker_source_whole_library">Whole library</string>
+    <string name="random_picker_source_pinned">Playlist or collection</string>
+    <string name="random_picker_source_current_first">Current list first</string>
+    <string name="random_picker_pinned_choose">Choose a playlist or collection</string>
+    <string name="random_picker_current_first_hint">Uses the playlist or collection you are viewing first, then falls back to your library.</string>
+    <string name="random_picker_filters_title">Filters</string>
+    <string name="random_picker_include_movies">Movies</string>
+    <string name="random_picker_include_shows">Shows</string>
+    <string name="random_picker_unwatched_only">Unwatched only</string>
+    <string name="random_picker_pick">Pick</string>
+    <string name="random_picker_picking">Picking…</string>
+    <string name="random_picker_no_match">No matching items found. Try widening the filters.</string>
+    <string name="random_picker_open">Random Picker</string>
+    <string name="random_picker_kind_collection">Collection</string>
+    <string name="random_picker_kind_playlist">Playlist</string>
 </resources>

@@ -24,18 +24,20 @@ fun EntryProviderScope<NavKey>.homeSection(
     musicContent: @Composable () -> Unit,
     surpriseRequests: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
     onShortcutAction: (com.raulshma.jellyplay.core.ui.navigation.ShortcutAction) -> Unit = {},
+    onOpenRandomPicker: () -> Unit = {},
 ) {
     entry<Route.Home> {
         // Build the callbacks once per navigator lifetime so the HomeScreen subtree
         // sees a single stable `HomeCallbacks` instance (treated as @Immutable by
         // the Compose compiler) instead of fresh lambda allocations on every
         // recomposition — eliminates cascading recompositions of the home content.
-        val callbacks = remember(navigator, onShortcutAction) {
+        val callbacks = remember(navigator, onShortcutAction, onOpenRandomPicker) {
             homeCallbacks(
                 navigator = navigator,
                 onModeChange = onModeChange,
                 playOnStrategy = playOnStrategy,
                 onShortcutAction = onShortcutAction,
+                onOpenRandomPicker = onOpenRandomPicker,
             )
         }
         HomeScreen(
@@ -66,6 +68,7 @@ internal fun homeCallbacks(
     onModeChange: (HomeMode) -> Unit,
     playOnStrategy: HomePlayOnRedirect? = null,
     onShortcutAction: (com.raulshma.jellyplay.core.ui.navigation.ShortcutAction) -> Unit = {},
+    onOpenRandomPicker: () -> Unit = {},
 ): HomeCallbacks {
     return HomeCallbacks(
         onItemClick = { itemId, mediaType, parentId, itemName ->
@@ -114,6 +117,7 @@ internal fun homeCallbacks(
         // Route-carrier beside the settings-search carrier above.
         onOpenRoute = { route -> navigator.navigate(route) },
         onShortcutAction = onShortcutAction,
+        onOpenRandomPicker = onOpenRandomPicker,
         onNewsletterClick = { navigator.navigate(Route.Newsletter) },
         // The shortcut opens the row the highlight names — after
         // ADR-0017's split, pinned_home_sections lives on the

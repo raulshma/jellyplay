@@ -58,6 +58,13 @@ sealed class PlayerSheet {
      * `PlayerSessionManager.switchMediaSource`).
      */
     data object Version : PlayerSheet() { override val key = "Version" }
+
+    /**
+     * Searchable "Sync to Heard Line" subtitle cue sheet: pauses playback,
+     * snapshots the heard timestamp, lists/searches parsed subtitle cues, and
+     * applies `(heardAtMs - cueStartMs).coerceIn(-30_000, 30_000)` on selection.
+     */
+    data object SubtitleCueSearch : PlayerSheet() { override val key = "SubtitleCueSearch" }
 }
 
 /**

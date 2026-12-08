@@ -99,9 +99,9 @@ class SpecDerivedSearchItemsTest {
     }
 
     @Test
-    fun `playback chrome list keeps its 29-row order all-advanced`() {
+    fun `playback chrome list keeps its 36-row order all-advanced`() {
         val items = PlaybackPlayerChromeSearchItems
-        assertEquals(29, items.size)
+        assertEquals(36, items.size)
         assertEquals(PlaybackRows.BitmapSubtitleScale.id, items.first().id)
         assertEquals(PlaybackRows.PlaybackDiagnostics.id, items.last().id)
         // Every row rides the advanced toggle (the group composes only

@@ -753,6 +753,8 @@
     <string name="settings_input_bindings_search_hint">Rechercher dans les commandes</string>
     <string name="settings_input_bindings_search_empty">Aucune commande correspondante</string>
     <string name="settings_input_bindings_preset_label">Préréglage tactile</string>
+    <string name="settings_input_bindings_locked_banner">Les raccourcis sont verrouillés par l’administrateur du serveur.</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">Le préréglage tactile est verrouillé par l’administrateur du serveur.</string>
     <string name="settings_input_bindings_count">%1$d attributions</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d modifiées</string>
     <string name="settings_input_bindings_add_shortcut">Ajouter un raccourci clavier</string>

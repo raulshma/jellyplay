@@ -824,6 +824,8 @@
     <string name="settings_input_bindings_search_hint">Search controls</string>
     <string name="settings_input_bindings_search_empty">No controls match</string>
     <string name="settings_input_bindings_preset_label">Touch preset</string>
+    <string name="settings_input_bindings_locked_banner">Input bindings are locked by your server administrator.</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">The touch gesture preset is locked by your server administrator.</string>
     <string name="settings_input_bindings_count">%1$d bindings</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d modified</string>
     <string name="settings_input_bindings_add_shortcut">Add keyboard shortcut</string>

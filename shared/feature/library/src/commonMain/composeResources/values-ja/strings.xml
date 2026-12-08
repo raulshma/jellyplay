@@ -84,4 +84,22 @@
     <string name="library_filter_has_subtitles">字幕あり</string>
     <string name="library_filter_has_trailer">予告編あり</string>
     <string name="library_filter_subtitles">字幕</string>
+    <string name="random_picker_title">ランダム選択</string>
+    <string name="random_picker_subtitle">映画やシリーズをランダムに選んで詳細を開きます</string>
+    <string name="random_picker_source_title">選択範囲</string>
+    <string name="random_picker_source_whole_library">ライブラリ全体</string>
+    <string name="random_picker_source_pinned">プレイリストまたはコレクション</string>
+    <string name="random_picker_source_current_first">現在のリストを優先</string>
+    <string name="random_picker_pinned_choose">プレイリストまたはコレクションを選択</string>
+    <string name="random_picker_current_first_hint">閲覧中のプレイリストまたはコレクションを優先し、見つからない場合はライブラリにフォールバックします。</string>
+    <string name="random_picker_filters_title">フィルター</string>
+    <string name="random_picker_include_movies">映画</string>
+    <string name="random_picker_include_shows">シリーズ</string>
+    <string name="random_picker_unwatched_only">未視聴のみ</string>
+    <string name="random_picker_pick">選ぶ</string>
+    <string name="random_picker_picking">選択中…</string>
+    <string name="random_picker_no_match">一致する項目がありません。フィルターを緩めてみてください。</string>
+    <string name="random_picker_open">ランダム選択</string>
+    <string name="random_picker_kind_collection">コレクション</string>
+    <string name="random_picker_kind_playlist">プレイリスト</string>
 </resources>

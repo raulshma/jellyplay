@@ -270,6 +270,12 @@
     <string name="player_video_av_sync_decrease">%1$s verringern</string>
     <string name="player_video_av_sync_increase">%1$s erhöhen</string>
     <string name="player_video_picture_in_picture">Bild im Bild</string>
+    <string name="player_video_jump_back">Zur letzten Position springen</string>
+    <string name="player_video_pip_active_title">Wiedergabe im Bild-im-Bild-Fenster</string>
+    <string name="player_video_pip_return_to_window">Zurück ins Fenster</string>
+    <string name="player_video_pip_close">Bild im Bild schließen</string>
+    <string name="player_video_pip_skip_back">Zurückspulen</string>
+    <string name="player_video_pip_skip_forward">Vorspulen</string>
     <string name="player_video_play_next">Nächstes abspielen</string>
     <string name="player_video_turn_on_autoplay">Autoplay aktivieren</string>
     <string name="player_video_enter_pin">PIN eingeben</string>
@@ -495,4 +501,22 @@
     <string name="player_video_recovery_switch_engine">Zu %1$s wechseln</string>
     <string name="player_video_recovery_switch_engine_generic">Engine wechseln</string>
     <string name="player_video_recovery_boost_buffer">Puffer erhöhen (30s)</string>
+
+    <string name="player_video_subtitle_cue_search_title">Mit gehörter Zeile synchronisieren</string>
+    <string name="player_video_subtitle_cue_search_button">Mit gehörter Zeile synchronisieren</string>
+    <string name="player_video_subtitle_cue_search_placeholder">Gesprochenen Dialog suchen…</string>
+    <string name="player_video_subtitle_cue_search_heard_at">Gehört bei %1$s</string>
+    <string name="player_video_subtitle_cue_search_matches">%1$d von %2$d Zeilen</string>
+    <string name="player_video_subtitle_cue_search_loading">Untertitelzeilen werden geladen…</string>
+    <string name="player_video_subtitle_cue_search_image_notice">Bild-Untertitel (PGS/VOBSUB) enthalten keinen durchsuchbaren Text. Verwende die +/−-Tasten für die manuelle Verzögerung.</string>
+    <string name="player_video_subtitle_cue_search_empty">Für die aktive Spur sind keine durchsuchbaren Untertitelzeilen verfügbar.</string>
+    <string name="player_video_subtitle_cue_search_no_matches">Keine Untertitelzeilen für „%1$s“ gefunden.</string>
+    <string name="player_video_subtitle_cue_search_jump">Zur Zeile springen</string>
+    <string name="player_video_subtitle_cue_search_clamped">%1$s (begrenzt)</string>
+    <string name="player_video_subtitle_cue_search_hint">Tippe auf die zuletzt gehörte Zeile, um Untertitel automatisch zu synchronisieren.</string>
+
+    <!-- Pause details enhancements & playback advisory card -->
+    <string name="pause_details_tap_to_resume">Zum Fortsetzen tippen</string>
+    <string name="pause_details_watched_percent">%1$d%% angesehen</string>
+    <string name="player_advisory_rated">Freigegeben: %1$s</string>
 </resources>

@@ -84,4 +84,22 @@
     <string name="library_filter_has_subtitles">含字幕</string>
     <string name="library_filter_has_trailer">含预告片</string>
     <string name="library_filter_subtitles">字幕</string>
+    <string name="random_picker_title">随机选择</string>
+    <string name="random_picker_subtitle">随机挑选一部电影或剧集并打开详情</string>
+    <string name="random_picker_source_title">选择范围</string>
+    <string name="random_picker_source_whole_library">整个媒体库</string>
+    <string name="random_picker_source_pinned">播放列表或合集</string>
+    <string name="random_picker_source_current_first">优先当前列表</string>
+    <string name="random_picker_pinned_choose">选择一个播放列表或合集</string>
+    <string name="random_picker_current_first_hint">优先从正在浏览的播放列表或合集中选择，没有结果时回退到媒体库。</string>
+    <string name="random_picker_filters_title">筛选</string>
+    <string name="random_picker_include_movies">电影</string>
+    <string name="random_picker_include_shows">剧集</string>
+    <string name="random_picker_unwatched_only">仅未观看</string>
+    <string name="random_picker_pick">选择</string>
+    <string name="random_picker_picking">正在选择…</string>
+    <string name="random_picker_no_match">没有匹配的条目。请尝试放宽筛选条件。</string>
+    <string name="random_picker_open">随机选择</string>
+    <string name="random_picker_kind_collection">合集</string>
+    <string name="random_picker_kind_playlist">播放列表</string>
 </resources>

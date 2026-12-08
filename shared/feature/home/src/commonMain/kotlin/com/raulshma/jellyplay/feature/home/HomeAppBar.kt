@@ -78,6 +78,8 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.HomeMode
 import com.raulshma.jellyplay.core.model.OfflineMode
 import com.raulshma.jellyplay.core.ui.navigation.ResolvedShortcut
+import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
+import com.raulshma.jellyplay.core.ui.navigation.ShortcutCatalogTarget
 import com.raulshma.jellyplay.core.ui.components.HeaderStatus
 import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
 import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
@@ -87,6 +89,7 @@ import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowLeft
 import com.composables.icons.tabler.outline.Cast
+import com.composables.icons.tabler.outline.Dice
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Settings
@@ -104,6 +107,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.sync_icon_content
 import com.raulshma.jellyplay.feature.home.generated.resources.home_switch_user
 import com.raulshma.jellyplay.feature.home.generated.resources.home_search_placeholder
 import com.raulshma.jellyplay.feature.home.generated.resources.home_search
+import com.raulshma.jellyplay.feature.home.generated.resources.home_random_picker
 import com.raulshma.jellyplay.feature.home.generated.resources.home_go_online
 import com.raulshma.jellyplay.feature.home.generated.resources.home_clear_search
 import com.raulshma.jellyplay.feature.home.generated.resources.home_back
@@ -173,6 +177,8 @@ internal data class HomeDockCallbacks(
     val onShortcutClick: (ResolvedShortcut) -> Unit = {},
     /** Long-press a header shortcut (touch) — opens the shortcuts editor. */
     val onShortcutLongClick: (ResolvedShortcut) -> Unit = {},
+    /** Open the Library-Wide Random Picker configuration sheet from the home header. */
+    val onOpenRandomPicker: () -> Unit = {},
 )
 
 @Composable
@@ -727,6 +733,31 @@ private fun CollapsedDockContent(
                     onClick = onShortcutClick,
                     onLongClick = onShortcutLongClick,
                 )
+            }
+            val hasRandomPickerShortcut = remember(state.headerShortcuts) {
+                state.headerShortcuts.any {
+                    (it.target as? ShortcutCatalogTarget.Action)?.action == ShortcutAction.RANDOM_PICK
+                }
+            }
+            if (state.offlineMode == OfflineMode.ONLINE && !hasRandomPickerShortcut) {
+                val randomPickerFocusState = rememberTvFocusState()
+                Box(
+                    modifier = Modifier
+                        .then(randomPickerFocusState.focusModifier)
+                        .tvFocusIndicator(randomPickerFocusState, CircleShape)
+                ) {
+                    IconButton(
+                        onClick = callbacks.onOpenRandomPicker,
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        DockTintedIcon(
+                            imageVector = Tabler.Outline.Dice,
+                            contentDescription = stringResource(Res.string.home_random_picker),
+                            tintState = appBarIconColorFadedState,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
             }
             val searchFocusState = rememberTvFocusState()
             Box(

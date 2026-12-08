@@ -81,6 +81,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_back
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_current_time
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_group
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_jump_back
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_lock_screen
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_more_options
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_next_episode
@@ -200,6 +201,8 @@ internal data class TransportControls(
     val tvTrickplayBitmap: PlatformBitmap? = null,
     val isMuted: Boolean = false,
     val onMuteClick: () -> Unit = {},
+    val lastJumpBackPositionFlow: StateFlow<Long?> = MutableStateFlow(null),
+    val onJumpBackClick: () -> Unit = {},
 )
 
 /**
@@ -325,6 +328,10 @@ internal data class TrackControls(
      * through to the subtitle hub's full notice.
      */
     val mpvConfigNoticeActive: Boolean = false,
+    val showOsdRatings: Boolean = true,
+    val officialRating: String? = null,
+    val communityRating: Float? = null,
+    val criticRating: Float? = null,
 )
 
 @Composable
@@ -376,6 +383,10 @@ internal fun PlayerControls(
     overlayAnimations: Boolean = true,
     /** The center prev/play/next cluster; off renders only the play button. */
     showPrevNextButtons: Boolean = true,
+    /** Picture-in-Picture button visibility in the control bar. */
+    pipButtonEnabled: Boolean = true,
+    /** Quick Jump-Back (seek undo) button visibility in the control bar. */
+    jumpBackButtonEnabled: Boolean = true,
     /**
      * The button clusters' arrangement (the control-layout pref): DEFAULT
      * keeps prev|play|next and the full secondary cluster, SWAPPED_SEEK
@@ -522,14 +533,29 @@ internal fun PlayerControls(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (subtitle.isNotBlank()) {
-                            Text(
-                                subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        if (subtitle.isNotBlank() || tracks.showOsdRatings) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (subtitle.isNotBlank()) {
+                                    Text(
+                                        subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                }
+                                if (tracks.showOsdRatings) {
+                                    OsdRatingsRow(
+                                        officialRating = tracks.officialRating,
+                                        communityRating = tracks.communityRating,
+                                        criticRating = tracks.criticRating,
+                                    )
+                                }
+                            }
                         }
                     }
                     // The active-engine chip: a passive identity label (the
@@ -857,6 +883,12 @@ internal fun PlayerControls(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             primaryControls()
+                            if (jumpBackButtonEnabled) {
+                                JumpBackButton(
+                                    lastJumpBackPositionFlow = transport.lastJumpBackPositionFlow,
+                                    onClick = transport.onJumpBackClick,
+                                )
+                            }
                             PlayerIconButton(
                                 icon = Tabler.Outline.Lock,
                                 contentDescription = stringResource(Res.string.player_video_lock_screen),
@@ -869,7 +901,7 @@ internal fun PlayerControls(
                             // MINIMAL drops the non-essential conveniences
                             // (PiP, rotate) — the ⋮ menu carries their verbs;
                             // Lock / ⋮ always render, Mute follows.
-                            if (controlLayout != ControlLayout.MINIMAL) {
+                            if (pipButtonEnabled && controlLayout != ControlLayout.MINIMAL) {
                                 PipButton(onClick = gestures.onPipClick)
                             }
                             if (controlLayout != ControlLayout.MINIMAL) {
@@ -906,6 +938,12 @@ internal fun PlayerControls(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (jumpBackButtonEnabled) {
+                                JumpBackButton(
+                                    lastJumpBackPositionFlow = transport.lastJumpBackPositionFlow,
+                                    onClick = transport.onJumpBackClick,
+                                )
+                            }
                             if (!isTv) {
                                 PlayerIconButton(
                                     icon = Tabler.Outline.Lock,
@@ -918,7 +956,7 @@ internal fun PlayerControls(
                             }
                             // MINIMAL drops the non-essential conveniences
                             // (PiP, rotate) — same arm as the portrait cluster.
-                            if (!isTv && controlLayout != ControlLayout.MINIMAL) {
+                            if (!isTv && pipButtonEnabled && controlLayout != ControlLayout.MINIMAL) {
                                 PipButton(onClick = gestures.onPipClick)
                             }
                             if (!isTv && controlLayout != ControlLayout.MINIMAL) {
@@ -1120,6 +1158,26 @@ internal fun PlayerControls(
             queueItemCount = sheets.queueItemCount,
             queueVisible = sheets.queueAvailable,
             incognitoModeEnabled = sheets.incognitoModeEnabled,
+        )
+    }
+}
+
+/**
+ * Leaf-collected quick Jump-Back button: only appears when the session's seek
+ * history stack holds a previous position so [PlayerControls] never recomposes
+ * when seek history mutates.
+ */
+@Composable
+private fun JumpBackButton(
+    lastJumpBackPositionFlow: StateFlow<Long?>,
+    onClick: () -> Unit,
+) {
+    val lastPositionMs by lastJumpBackPositionFlow.collectAsStateWithLifecycle()
+    if (lastPositionMs != null) {
+        PlayerIconButton(
+            icon = Tabler.Outline.ArrowBackUp,
+            contentDescription = stringResource(Res.string.player_video_jump_back),
+            onClick = onClick,
         )
     }
 }

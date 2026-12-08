@@ -46,6 +46,22 @@ public actual object PlayerKeyCodes {
     public actual val KEYCODE_V: Int = 32
     public actual val KEYCODE_ESCAPE: Int = 21
     public actual val KEYCODE_BACK: Int = 22
+    public actual val KEYCODE_COMMA: Int = 33
+    public actual val KEYCODE_PERIOD: Int = 34
+    public actual val KEYCODE_Z: Int = 35
+    public actual val KEYCODE_S: Int = 36
+    public actual val KEYCODE_A: Int = 37
+    public actual val KEYCODE_C: Int = 38
+    public actual val KEYCODE_0: Int = 39
+    public actual val KEYCODE_1: Int = 40
+    public actual val KEYCODE_2: Int = 41
+    public actual val KEYCODE_3: Int = 42
+    public actual val KEYCODE_4: Int = 43
+    public actual val KEYCODE_5: Int = 44
+    public actual val KEYCODE_6: Int = 45
+    public actual val KEYCODE_7: Int = 46
+    public actual val KEYCODE_8: Int = 47
+    public actual val KEYCODE_9: Int = 48
 }
 
 /** The Compose event key → this seam's synthetic code. 0 = unmatched. */
@@ -80,6 +96,22 @@ private fun platformKeyCodeOfKey(key: Key): Int = when (key) {
     Key.F4 -> PlayerKeyCodes.KEYCODE_F4
     Key.M -> PlayerKeyCodes.KEYCODE_M
     Key.V -> PlayerKeyCodes.KEYCODE_V
+    Key.Comma -> PlayerKeyCodes.KEYCODE_COMMA
+    Key.Period -> PlayerKeyCodes.KEYCODE_PERIOD
+    Key.Z -> PlayerKeyCodes.KEYCODE_Z
+    Key.S -> PlayerKeyCodes.KEYCODE_S
+    Key.A -> PlayerKeyCodes.KEYCODE_A
+    Key.C -> PlayerKeyCodes.KEYCODE_C
+    Key.Zero, Key.NumPad0 -> PlayerKeyCodes.KEYCODE_0
+    Key.One, Key.NumPad1 -> PlayerKeyCodes.KEYCODE_1
+    Key.Two, Key.NumPad2 -> PlayerKeyCodes.KEYCODE_2
+    Key.Three, Key.NumPad3 -> PlayerKeyCodes.KEYCODE_3
+    Key.Four, Key.NumPad4 -> PlayerKeyCodes.KEYCODE_4
+    Key.Five, Key.NumPad5 -> PlayerKeyCodes.KEYCODE_5
+    Key.Six, Key.NumPad6 -> PlayerKeyCodes.KEYCODE_6
+    Key.Seven, Key.NumPad7 -> PlayerKeyCodes.KEYCODE_7
+    Key.Eight, Key.NumPad8 -> PlayerKeyCodes.KEYCODE_8
+    Key.Nine, Key.NumPad9 -> PlayerKeyCodes.KEYCODE_9
     Key.Escape -> PlayerKeyCodes.KEYCODE_ESCAPE
     else -> 0 // KEYCODE_UNKNOWN: unmatched keys fall through every when-branch.
 }

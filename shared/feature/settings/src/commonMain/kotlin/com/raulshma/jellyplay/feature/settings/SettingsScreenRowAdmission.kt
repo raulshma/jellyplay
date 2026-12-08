@@ -50,6 +50,7 @@ internal sealed interface RowAdmission {
             RowAdmissionCapability.IdleAmbientScreen -> flags.supportsIdleAmbientScreen
             RowAdmissionCapability.AppLocaleOverride -> flags.supportsAppLocaleOverride
             RowAdmissionCapability.Pip -> flags.supportsPip
+            RowAdmissionCapability.DesktopMiniPip -> flags.supportsDesktopMiniPip
         }
     }
 
@@ -109,7 +110,7 @@ internal sealed interface RowAdmission {
 }
 
 /** The [RowAdmission.Platform] capability vocabulary — one entry per gating flag. */
-internal enum class RowAdmissionCapability { ScreenOrientation, TouchGestures, SystemNotificationSettings, AppLock, Biometric, AudioDeviceSelection, MpvRenderProfiles, VolumeMemory, IdleAmbientScreen, AppLocaleOverride, Pip }
+internal enum class RowAdmissionCapability { ScreenOrientation, TouchGestures, SystemNotificationSettings, AppLock, Biometric, AudioDeviceSelection, MpvRenderProfiles, VolumeMemory, IdleAmbientScreen, AppLocaleOverride, Pip, DesktopMiniPip }
 
 /**
  * The inputs a [RowAdmission] evaluates against. The capability flags default
@@ -139,6 +140,8 @@ internal data class RowAdmissionFlags(
     val supportsAppLocaleOverride: Boolean = settingsCapabilities.supportsAppLocaleOverride,
     /** The auto-PiP toggle's capability flag (Android's PlayerActivity PiP stack). */
     val supportsPip: Boolean = settingsCapabilities.supportsPip,
+    /** Desktop floating mini-PiP window capability flag. */
+    val supportsDesktopMiniPip: Boolean = settingsCapabilities.supportsDesktopMiniPip,
     /** Parent row ids whose toggle is currently on — [RowAdmission.WhenOn] resolution. */
     val parentsOn: Set<String> = emptySet(),
 )

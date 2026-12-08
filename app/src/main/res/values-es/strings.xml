@@ -19,6 +19,8 @@
     <string name="shortcut_downloads_long">Abrir descargas</string>
     <string name="shortcut_surprise_short">Sorpresa</string>
     <string name="shortcut_surprise_long">Sorpréndeme</string>
+    <string name="shortcut_random_pick_short">Aleatorio</string>
+    <string name="shortcut_random_pick_long">Selección aleatoria</string>
     <string name="shortcut_settings_short">Ajustes</string>
     <string name="shortcut_settings_long">Abrir ajustes</string>
 

@@ -8,7 +8,7 @@ import com.raulshma.jellyplay.core.ui.navigation.Navigator
  * The ONE construction site for the shell-supplied [ShellHostHooks]: both
  * shells build their hooks through this factory (Android's MainContent and
  * the desktop DesktopNavScaffold), so the bundle-by-bundle wiring of the
- * five groups lives in this one file — adding a group is an edit here plus
+ * six groups lives in this one file — adding a group is an edit here plus
  * each call site's value wiring. The hook types stay dumb constructor-arg
  * bundles, untouched (their KDocs' deletion test still governs what MAY
  * become a field).
@@ -67,8 +67,11 @@ import com.raulshma.jellyplay.core.ui.navigation.Navigator
  *   collected admin states); the refresh arm wraps each shell's own
  *   session owner.
  * @param search searchSection's bundle (ShellSearchHooks) — the prefill
- *   channel (a StateFlow on purpose: the armed value must survive until
- *   the search screen consumes it) and its consume callback.
+ *   channel (a StateFlow on purpose: the armed value must survive until the
+ *   search screen consumes it) and its consume callback.
+ * @param randomPicker the Random Picker's bundle (ShellRandomPickerHooks) —
+ *   the request stream the shell-rooted host collects and the header entry
+ *   points' open arm (built by [rememberShellComposition]; nothing per shell).
  */
 @Composable
 fun rememberShellHost(
@@ -78,6 +81,7 @@ fun rememberShellHost(
     settings: ShellSettingsHooks,
     admin: ShellAdminHooks,
     search: ShellSearchHooks,
+    randomPicker: ShellRandomPickerHooks,
 ): ShellHostHooks = remember(
     navigator,
     home,
@@ -85,6 +89,7 @@ fun rememberShellHost(
     settings,
     admin,
     search,
+    randomPicker,
 ) {
     ShellHostHooks(
         home = home,
@@ -92,5 +97,6 @@ fun rememberShellHost(
         settings = settings,
         admin = admin,
         search = search,
+        randomPicker = randomPicker,
     )
 }

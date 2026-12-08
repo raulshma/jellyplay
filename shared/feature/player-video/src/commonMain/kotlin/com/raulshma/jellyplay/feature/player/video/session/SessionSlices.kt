@@ -36,10 +36,14 @@ import com.raulshma.jellyplay.feature.player.video.SessionRenderState
 import com.raulshma.jellyplay.feature.player.video.StillWatchingController
 import com.raulshma.jellyplay.feature.player.video.StillWatchingPromptState
 import com.raulshma.jellyplay.feature.player.video.SubtitleManager
+import com.raulshma.jellyplay.feature.player.video.SubtitlePreviewController
+import com.raulshma.jellyplay.feature.player.video.SubtitlePreviewState
 import com.raulshma.jellyplay.feature.player.video.SubtitleStyleController
 import com.raulshma.jellyplay.feature.player.video.SyncPlayBridge
 import com.raulshma.jellyplay.feature.player.video.SleepTimerController
+import com.raulshma.jellyplay.feature.player.video.TrackOption
 import com.raulshma.jellyplay.feature.player.video.TrackSelectionHelper
+import com.raulshma.jellyplay.feature.player.video.TransportRouter
 import com.raulshma.jellyplay.feature.player.video.UpNextCard
 import com.raulshma.jellyplay.feature.player.video.UpNextController
 import com.raulshma.jellyplay.feature.player.video.VideoEffectsController
@@ -309,9 +313,10 @@ internal class ControlsSessionSlice(
     private val abRepeat: AbRepeatController,
     sleepTimer: SleepTimerController,
     syncPlay: SyncPlayBridge,
-    trackSelectionHelper: TrackSelectionHelper,
+    private val trackSelectionHelper: TrackSelectionHelper,
     private val playerSessionManager: PlayerSessionManager,
     sessionRender: SessionRenderState,
+    private val transport: TransportRouter? = null,
 ) {
     /**
      * Reactive engine handle for composition (deterministic `key(engine)`
@@ -377,6 +382,25 @@ internal class ControlsSessionSlice(
     /** The audio/subtitle track slice (the control chrome's audio-track readout). */
     val trackState: StateFlow<TrackState> = trackSelectionHelper.state
 
+    /** Most recent recorded pre-seek position for the Jump-Back button / `Z` undo shortcut. */
+    val lastJumpBackPositionMs: StateFlow<Long?> =
+        transport?.lastJumpBackPositionMs ?: MutableStateFlow(null)
+
+    /** Undoes the last user seek; returns false if seek history is empty. */
+    fun jumpToLastPosition(): Boolean = transport?.jumpToLastPosition() ?: false
+
+    /** Steps forward (`+1`) or backward (`-1`) by one video frame. */
+    fun frameStep(direction: Int, fps: Float?): Boolean = transport?.frameStep(direction, fps) ?: false
+
+    /** Jumps directly to [percent]% (0..90) of duration. */
+    fun jumpToPercent(percent: Int): Boolean = transport?.jumpToPercent(percent) ?: false
+
+    /** Cycles through available subtitle tracks (including Off). */
+    fun cycleSubtitleTrack(): TrackOption? = trackSelectionHelper.cycleSubtitleTrack()
+
+    /** Cycles through available audio tracks. */
+    fun cycleAudioTrack(): TrackOption? = trackSelectionHelper.cycleAudioTrack()
+
     /**
      * The session-scoped render facts (deinterlace cycle for the gear menu;
      * override + effective-config lens for the sheet — shared with
@@ -433,6 +457,12 @@ internal class SheetsSessionSlice(
      * sheet-locally so a Settings change updates the open picker live.
      */
     val networkOffline: StateFlow<NetworkOfflineSlice>,
+    /**
+     * Subtitle cue-preview controller for the searchable "Sync to Heard Line"
+     * cue sheet. Nullable with default null so isolated slice verdict tests do
+     * not need to construct a preview controller.
+     */
+    private val subtitlePreview: SubtitlePreviewController? = null,
 ) {
     /** Reactive engine handle — the hub's custom-mpv-config ownership snapshot. */
     val engineFlow: StateFlow<MediaEngine?> = playerSessionManager.engineFlow
@@ -517,6 +547,22 @@ internal class SheetsSessionSlice(
         isForced: Boolean,
         isHearingImpaired: Boolean,
     ) = subtitles.uploadSubtitle(uri, fileName, language, isForced, isHearingImpaired)
+
+    // ── Subtitle cue search ("Sync to Heard Line") ───────────────────────
+
+    /** Parsed cue list + loading/image-sub status for the active subtitle track. */
+    val subtitlePreviewState: StateFlow<SubtitlePreviewState> =
+        subtitlePreview?.state ?: MutableStateFlow(SubtitlePreviewState())
+
+    /** Toggles the cue-preview sheet visibility gate (re-syncs embedded engine cues on open). */
+    fun setSubtitlePreviewSheetVisible(visible: Boolean) {
+        subtitlePreview?.setSheetVisible(visible)
+    }
+
+    /** Triggers an on-demand cue load for the active subtitle track (including embedded server VTT extraction). */
+    fun refreshSubtitlePreview() {
+        subtitlePreview?.onTrackSelectionChanged(allowEmbeddedExtraction = true)
+    }
 
     // ── Named style presets (the hub's Style tab) ─────────────────────────
 
@@ -665,6 +711,7 @@ internal fun PlaybackSession.createSessionSlices(
         subtitlePreferences = subtitlePreferences,
         availablePlayerTypes = availablePlayerTypes,
         networkOffline = networkOffline,
+        subtitlePreview = subtitlePreview,
     )
     // The diagnostics telemetry pump: the ACTIVE engine's live telemetry →
     // slice flows, subscriptions replaced on every engine swap (only the
@@ -751,6 +798,7 @@ internal fun PlaybackSession.createSessionSlices(
             trackSelectionHelper = trackSelectionHelper,
             playerSessionManager = playerSessionManager,
             sessionRender = sessionRender,
+            transport = transport,
         ),
         sheets = sheetsSlice,
         diagnostics = diagnosticsSlice,

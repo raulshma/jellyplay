@@ -57,6 +57,7 @@ import com.raulshma.jellyplay.feature.library.components.LibraryActionChipRow
 import com.raulshma.jellyplay.feature.library.components.LibraryFilterChipRow
 import com.raulshma.jellyplay.feature.library.components.groupByLabel
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Dice
 import com.composables.icons.tabler.outline.Restore
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -66,6 +67,7 @@ import com.raulshma.jellyplay.feature.library.generated.resources.library_all
 import com.raulshma.jellyplay.feature.library.generated.resources.library_item_count
 import com.raulshma.jellyplay.feature.library.generated.resources.library_reset
 import com.raulshma.jellyplay.feature.library.generated.resources.library_title
+import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_title
 
 /**
  * This screen's active-filter bar vocabulary: which dimensions render as
@@ -110,6 +112,7 @@ internal fun LibraryHeaderSection(
     hasActiveFilters: Boolean,
     onBack: (() -> Unit)?,
     openSheetState: MutableState<LibrarySheet?>,
+    onOpenRandomPicker: () -> Unit = {},
 ) {
     // Offline mode pins the Downloaded filter on for the chip row's RENDER
     // only — every toggle below writes the raw `browser.filters`, matching
@@ -224,6 +227,31 @@ internal fun LibraryHeaderSection(
                     errorMessage = error,
                     modifier = Modifier.padding(start = 8.dp),
                 )
+                // Library-Wide Random Picker entry — the header's chip
+                // language (glass chip, press scale, TV focus glow), opening
+                // the shell-rooted picker sheet.
+                ExpressiveChipContainer(
+                    onClick = onOpenRandomPicker,
+                    containerColor = if (LocalIsLightTheme.current) {
+                        Color.Black.copy(alpha = 0.06f)
+                    } else {
+                        Color.White.copy(alpha = 0.12f)
+                    },
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    Icon(
+                        Tabler.Outline.Dice,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(Res.string.random_picker_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
                 if (!inSectionMode) {
                     // Reset-all pill — matches the screen's chip/action
                     // language (glass chip, press scale, TV focus glow).

@@ -313,6 +313,34 @@ internal class TrackSelectionHelper(
     }
 
     /**
+     * Cycles to the next subtitle track option (including Off) and wraps around.
+     * Returns the newly selected [TrackOption], or null when fewer than two
+     * options exist.
+     */
+    fun cycleSubtitleTrack(): TrackOption? {
+        val tracks = _state.value.subtitleTracks
+        if (tracks.size <= 1) return null
+        val currentIdx = tracks.indexOfFirst { it.isSelected }.coerceAtLeast(0)
+        val next = tracks[(currentIdx + 1) % tracks.size]
+        selectSubtitleTrack(next, isUserOverride = true)
+        onSubtitleSelectionChanged()
+        return next
+    }
+
+    /**
+     * Cycles to the next available audio track and wraps around. Returns the
+     * newly selected [TrackOption], or null when fewer than two tracks exist.
+     */
+    fun cycleAudioTrack(): TrackOption? {
+        val tracks = _state.value.audioTracks
+        if (tracks.size <= 1) return null
+        val currentIdx = tracks.indexOfFirst { it.isSelected }.coerceAtLeast(0)
+        val next = tracks[(currentIdx + 1) % tracks.size]
+        selectAudioTrack(next, isUserOverride = true)
+        return next
+    }
+
+    /**
      * Shared body of the server-origin branches ([SERVER_TRACK_INDEX_BASE] and
      * up) in [selectAudioTrack] / [selectSubtitleTrack]. A synthetic server
      * track is a picker affordance, not an engine track: the auto-resolution

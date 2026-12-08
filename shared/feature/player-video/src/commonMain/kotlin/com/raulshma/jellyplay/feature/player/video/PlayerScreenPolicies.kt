@@ -193,7 +193,31 @@ internal fun shouldShowPauseDetails(
     isPaused: Boolean,
     hasDetails: Boolean,
     screensaverActive: Boolean,
-): Boolean = enabled && isPaused && hasDetails && !screensaverActive
+    delayElapsed: Boolean = true,
+): Boolean = enabled && isPaused && hasDetails && !screensaverActive && delayElapsed
+
+/**
+ * Gate for the 5-second playback-start content advisory card: shown only when
+ * the pref is enabled, playback is actively running past initialization, no
+ * PiP/lock/cast surface covers the player, and the item carries either an
+ * official rating or advisory tags.
+ */
+internal fun shouldShowPlaybackAdvisoryCard(
+    enabled: Boolean,
+    isPlaying: Boolean,
+    isInitializing: Boolean,
+    isInPipMode: Boolean,
+    isScreenLocked: Boolean,
+    isCasting: Boolean,
+    officialRating: String?,
+    advisoryTags: List<String>,
+): Boolean = enabled &&
+    isPlaying &&
+    !isInitializing &&
+    !isInPipMode &&
+    !isScreenLocked &&
+    !isCasting &&
+    (!officialRating.isNullOrBlank() || advisoryTags.isNotEmpty())
 
 /**
  * The decision matrix for the two mark-and-exit overflow actions. Pure so the

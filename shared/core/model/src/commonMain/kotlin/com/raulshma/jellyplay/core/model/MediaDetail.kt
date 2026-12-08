@@ -25,6 +25,7 @@ data class MediaDetail(
     val preferredMetadataCountryCode: String? = null,
     val imageInfos: List<ImageInfo> = emptyList(),
     val dateCreated: String? = null,
+    val endDate: String? = null,
     val overviewImageTag: String? = null,
     val chapters: List<ChapterInfo> = emptyList(),
     val people: List<PersonInfo> = emptyList(),

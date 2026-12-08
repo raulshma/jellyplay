@@ -28,6 +28,7 @@
     <!-- Home dock / search affordances. -->
     <string name="home_back">戻る</string>
     <string name="home_search">検索</string>
+    <string name="home_random_picker">ランダム選択</string>
     <string name="home_clear_search">検索を消去</string>
     <string name="home_search_placeholder">映画、シリーズ、音楽を検索…</string>
 

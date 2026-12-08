@@ -134,6 +134,7 @@ internal object PlayerSheetRegistry {
         PlayerSheet.Hdr,
         PlayerSheet.Render,
         PlayerSheet.Version,
+        PlayerSheet.SubtitleCueSearch,
     )
 
     /**
@@ -163,6 +164,7 @@ internal object PlayerSheetRegistry {
         PlayerSheet.Hdr -> PlayerSheetRegistration.migrated(HdrSheetModule)
         PlayerSheet.Render -> PlayerSheetRegistration.migrated(RenderSheetModule)
         PlayerSheet.Version -> PlayerSheetRegistration.pending(sheet)
+        PlayerSheet.SubtitleCueSearch -> PlayerSheetRegistration.migrated(SubtitleCueSearchSheetModule)
     }
 
     private val registrations: List<PlayerSheetRegistration> = order.map { registrationOf(it) }

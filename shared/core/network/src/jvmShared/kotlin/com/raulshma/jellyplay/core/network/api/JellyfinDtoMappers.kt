@@ -349,6 +349,7 @@ internal fun BaseItemDto.toMediaDetail() = MediaDetail(
     preferredMetadataLanguage = preferredMetadataLanguage,
     preferredMetadataCountryCode = preferredMetadataCountryCode,
     dateCreated = dateCreated?.toString(),
+    endDate = endDate?.toString(),
     canDelete = canDelete,
     people = (people?.map { person ->
         PersonInfo(

@@ -5,6 +5,8 @@ import com.raulshma.jellyplay.core.model.MediaSegmentType
 import com.raulshma.jellyplay.core.model.SegmentBehavior
 import com.raulshma.jellyplay.feature.player.video.chrome.stepSeekTargetMs
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
+import com.raulshma.jellyplay.feature.player.video.state.SeekHistoryStack
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The session-owned transport routing module (constructed in
@@ -101,7 +103,13 @@ internal class TransportRouter(
     private val persistSeek: (positionMs: Long) -> Unit,
     /** The dedicated position display flow write (the seek bar's immediate reflection). */
     private val writeDisplayedPosition: (positionMs: Long) -> Unit,
+    /** Active media item id — clears the seek-undo stack automatically across item switches. */
+    private val currentItemId: () -> String? = { null },
 ) {
+    private val seekHistory = SeekHistoryStack()
+
+    /** Most recent recorded pre-seek position for the Jump-Back button / `Z` undo action. */
+    val lastJumpBackPositionMs: StateFlow<Long?> = seekHistory.lastPositionMs
 
     /**
      * The seek routing funnel (the [play] companion): SyncPlay group first,
@@ -110,6 +118,9 @@ internal class TransportRouter(
      * `skipSegmentsOnSeek` clamp and the interaction clock.
      */
     fun seek(positionMs: Long, userInitiated: Boolean) {
+        if (userInitiated && (isInSyncPlaySession() || isCastConnected())) {
+            seekHistory.recordSeek(currentItemId(), currentPositionMs(), positionMs)
+        }
         when {
             isInSyncPlaySession() -> groupSeek(positionMs)
             isCastConnected() -> castSeek(positionMs)
@@ -125,6 +136,7 @@ internal class TransportRouter(
      * gating [userInitiated] controls.
      */
     fun seekLocal(positionMs: Long, userInitiated: Boolean) {
+        val originMs = currentPositionMs()
         if (userInitiated) {
             // A user-initiated seek resets the pass-out interaction clock and
             // feeds the still-watching counter through the same signal.
@@ -133,7 +145,7 @@ internal class TransportRouter(
         val effectiveTargetMs = if (userInitiated) {
             resolveForwardSeekSegmentClamp(
                 targetMs = positionMs,
-                currentPositionMs = currentPositionMs(),
+                currentPositionMs = originMs,
                 segments = segments(),
                 segmentBehaviors = segmentBehaviors(),
                 durationMs = durationMs(),
@@ -142,11 +154,61 @@ internal class TransportRouter(
         } else {
             positionMs
         }
+        if (userInitiated) {
+            seekHistory.recordSeek(currentItemId(), originMs, effectiveTargetMs)
+        }
         persistSeek(effectiveTargetMs)
         // Update the dedicated position flow so the seek bar reflects the
         // new position immediately; uiState is no longer the source of truth.
         writeDisplayedPosition(effectiveTargetMs)
         getEngine()?.seekTo(effectiveTargetMs)
+    }
+
+    /**
+     * Undoes the most recent meaningful user seek (`JUMP_LAST_POSITION` / `Z`
+     * and the Jump-Back control button). Returns false when no prior position
+     * is recorded for the current item.
+     */
+    fun jumpToLastPosition(): Boolean {
+        val targetMs = seekHistory.pop(currentItemId()) ?: return false
+        onUserInteraction()
+        seek(positionMs = targetMs, userInitiated = false)
+        return true
+    }
+
+    /**
+     * Steps forward or backward by one video frame (`FRAME_STEP_BACK` /
+     * `FRAME_STEP_FORWARD`), pausing active playback first and falling back to
+     * 24 fps when the stream does not report a valid frame rate.
+     */
+    fun frameStep(direction: Int, fps: Float?): Boolean {
+        val engine = getEngine() ?: return false
+        val effectiveFps = fps?.takeIf { it > 1f && it <= 240f }?.toDouble() ?: DEFAULT_FRAME_STEP_FPS
+        val frameMs = (1_000.0 / effectiveFps).toLong().coerceAtLeast(MIN_FRAME_STEP_MS)
+        if (engine.isPlaying.value) {
+            localPause()
+        }
+        val current = engine.currentPositionMs.takeIf { it >= 0L } ?: currentPositionMs()
+        val maxMs = (engine.durationMs.takeIf { it > 0L } ?: durationMs()).takeIf { it > 0L } ?: Long.MAX_VALUE
+        val delta = if (direction < 0) -frameMs else frameMs
+        val targetMs = (current + delta).coerceIn(0L, maxMs)
+        onUserInteraction()
+        seekLocal(positionMs = targetMs, userInitiated = false)
+        return true
+    }
+
+    /**
+     * Jumps directly to [percent]% (0..90) of the current item's duration
+     * (`JUMP_PERCENT_0`..`JUMP_PERCENT_9`). Returns false on live/unknown-
+     * duration streams.
+     */
+    fun jumpToPercent(percent: Int): Boolean {
+        val totalMs = (getEngine()?.durationMs?.takeIf { it > 0L } ?: durationMs())
+        if (totalMs <= 0L) return false
+        val clampedPercent = percent.coerceIn(0, 99)
+        val targetMs = ((totalMs * clampedPercent) / 100L).coerceIn(0L, totalMs)
+        seek(positionMs = targetMs, userInitiated = true)
+        return true
     }
 
     /**
@@ -280,5 +342,9 @@ internal fun PlaybackSession.transportRouter(
         onSegmentSkippedNotice = onSegmentSkippedNotice,
         persistSeek = { positionMs -> seekPersisted(positionMs) },
         writeDisplayedPosition = { positionMs -> handles.positionMs.value = positionMs },
+        currentItemId = { playerSessionManager.sessionState.value.currentItemId },
     )
 }
+
+private const val DEFAULT_FRAME_STEP_FPS = 24.0
+private const val MIN_FRAME_STEP_MS = 16L

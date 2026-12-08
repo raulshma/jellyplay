@@ -80,6 +80,7 @@ internal fun WindowScope.DesktopTitleBar(
     isFullscreenActive: Boolean,
     onAbout: () -> Unit,
     onPasteOpenLink: () -> Unit = {},
+    onRandomPick: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -154,6 +155,14 @@ internal fun WindowScope.DesktopTitleBar(
                             onClick = {
                                 closeMenu()
                                 onPasteOpenLink()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Random Pick") },
+                            trailingIcon = { MenuShortcutText(DesktopAccelerators.RandomPick.displayLabel) },
+                            onClick = {
+                                closeMenu()
+                                onRandomPick()
                             },
                         )
                         DropdownMenuItem(

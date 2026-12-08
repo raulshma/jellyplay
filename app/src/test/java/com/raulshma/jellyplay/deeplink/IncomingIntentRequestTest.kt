@@ -97,9 +97,16 @@ class IncomingIntentRequestTest {
     }
 
     @Test
+    fun `random-pick shortcut arms the one-shot random pick launch flag`() {
+        val disposition = classify(shortcutIntent(AppShortcutManager.ACTION_RANDOM_PICK))
+        assertEquals(IncomingIntentDisposition.Shortcut(route = null, armsRandomPickOnLaunch = true), disposition)
+    }
+
+    @Test
     fun `other shortcuts do not arm the surprise launch flag`() {
         val disposition = classify(shortcutIntent(AppShortcutManager.ACTION_SEARCH))
         assertFalse((disposition as IncomingIntentDisposition.Shortcut).armsSurpriseOnLaunch)
+        assertFalse(disposition.armsRandomPickOnLaunch)
     }
 
     @Test

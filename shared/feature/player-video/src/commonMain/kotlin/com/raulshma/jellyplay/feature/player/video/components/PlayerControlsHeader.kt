@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,13 +15,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Star
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.SyncStatusColors
+import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
+import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.core.ui.components.rememberIs24HourFormat
+import kotlin.math.roundToInt
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_ends_at
 import java.text.SimpleDateFormat
@@ -156,4 +163,61 @@ private fun computeEndsAtMinute(
     val remainingMs = (durationMs - currentPositionMs).coerceAtLeast(0L)
     val realRemainingMs = if (playbackSpeed > 0f) (remainingMs / playbackSpeed).toLong() else remainingMs
     return (System.currentTimeMillis() + realRemainingMs) / 60_000L
+}
+
+private val OsdStarColor = Color(0xFFFFCA28)
+private val OsdCriticColor = Color(0xFFEF5350)
+
+/**
+ * Compact header OSD rating cluster: board-aware parental rating pill,
+ * community star score (e.g. `★ 8.4`), and critic percentage (e.g. `92%`).
+ */
+@Composable
+internal fun OsdRatingsRow(
+    officialRating: String?,
+    communityRating: Float?,
+    criticRating: Float?,
+    modifier: Modifier = Modifier,
+) {
+    val rating = officialRating?.trim()?.takeIf { it.isNotEmpty() }
+    val hasCommunity = communityRating != null && communityRating > 0f
+    val hasCritic = criticRating != null && criticRating > 0f
+    if (rating == null && !hasCommunity && !hasCritic) return
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (rating != null) {
+            ParentalRatingPill(rating = rating, colored = true)
+        }
+        if (hasCommunity) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(
+                    imageVector = Tabler.Outline.Star,
+                    contentDescription = null,
+                    tint = OsdStarColor,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = remember(communityRating) { formatOneDecimal(communityRating.toDouble()) },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                )
+            }
+        }
+        if (hasCritic) {
+            Text(
+                text = "${criticRating.roundToInt()}%",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = OsdCriticColor,
+            )
+        }
+    }
 }

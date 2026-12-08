@@ -628,6 +628,9 @@
     <string name="ss_video_overlay_animations_subtitle">Anima a sobreposição de controles ao entrar e sair</string>
     <string name="ss_video_resume_chip_ms_subtitle">Quanto permanece o chip de “toque para reiniciar” (0 = nunca)</string>
     <string name="ss_video_show_prev_next_buttons_subtitle">Mostra os botões de pular episódio ao lado de Reproduzir</string>
+    <string name="ss_video_pip_button_enabled_subtitle">Mostra o botão Picture-in-Picture no cabeçalho do player</string>
+    <string name="ss_video_jump_back_button_enabled_subtitle">Mostra um botão rápido para voltar à posição anterior</string>
+    <string name="ss_desktop_auto_pip_on_focus_loss_subtitle">Abre automaticamente a janela flutuante Picture-in-Picture ao alternar janelas ou minimizar</string>
     <string name="ss_video_swipe_sensitivity_subtitle">Quão rápido respondem os deslizes de brilho/volume</string>
     <string name="ss_video_gesture_overlay_linger_ms_subtitle">Quanto tempo os indicadores de gesto ficam na tela</string>
     <string name="ss_video_center_double_tap_action_subtitle">O que um toque duplo no meio do vídeo faz</string>
@@ -670,4 +673,10 @@
     <string name="ss_video_confirm_exit_title">Confirmar saída</string>
     <string name="ss_video_confirm_exit_subtitle">Pressionar voltar pergunta primeiro antes de fechar o player</string>
     <string name="ss_tv_ui_scale_subtitle">Tamanho geral da interface da TV (Compacto / Pequeno / Padrão / Maior)</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="ss_pause_details_delay_seconds_subtitle">Atraso em segundos antes dos detalhes na pausa</string>
+    <string name="ss_pause_details_tap_to_resume_subtitle">Tocar no painel de detalhes na pausa para retomar</string>
+    <string name="ss_player_osd_ratings_enabled_subtitle">Exibir classificação e notas no cabeçalho do player</string>
+    <string name="ss_playback_advisory_card_enabled_subtitle">Aviso de classificação de 5 segundos ao iniciar</string>
 </resources>

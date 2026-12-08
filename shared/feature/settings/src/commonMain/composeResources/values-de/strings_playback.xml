@@ -330,6 +330,12 @@
     <string name="settings_video_resume_chip_ms_subtitle">Wie lange der „Antippen zum Neustart“-Chip bleibt (0 = nie)</string>
     <string name="settings_video_show_prev_next_buttons">Zurück-/Vor-Buttons</string>
     <string name="settings_video_show_prev_next_buttons_subtitle">Zeigt die Episoden-Skip-Buttons neben Play</string>
+    <string name="settings_video_pip_button_enabled">Bild-in-Bild-Button</string>
+    <string name="settings_video_pip_button_enabled_subtitle">Zeigt den Bild-in-Bild-Button in der Player-Kopfzeile</string>
+    <string name="settings_video_jump_back_button_enabled">Zurückspringen-Button</string>
+    <string name="settings_video_jump_back_button_enabled_subtitle">Zeigt einen Schnellbutton zum Zurückspringen an die letzte Position</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss">Auto-Miniplayer bei Fokusverlust</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss_subtitle">Öffnet beim Wechseln oder Minimieren automatisch das schwebende Bild-in-Bild-Fenster</string>
     <string name="settings_video_playback_diagnostics">Wiedergabediagnostik</string>
     <string name="settings_video_playback_diagnostics_subtitle">Netzwerkdurchsatz und Pufferungs-Telemetrie in Echtzeit anzeigen</string>
     <string name="settings_video_swipe_sensitivity">Wisch-Empfindlichkeit</string>
@@ -386,4 +392,15 @@
     <string name="settings_video_autoplay_wifi_only_subtitle">Überspringt das automatische Weiterspielen bei getakteter Verbindung</string>
     <string name="settings_video_confirm_exit">Beenden bestätigen</string>
     <string name="settings_video_confirm_exit_subtitle">Zurück drücken fragt zuerst, bevor der Player schließt</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="settings_pause_details_delay_seconds">Verzögerung der Pausendetails</string>
+    <string name="settings_pause_details_delay_seconds_subtitle">Wartezeit vor dem Einblenden der Pausendetails</string>
+    <string name="settings_pause_details_delay_immediate">Sofort</string>
+    <string name="settings_pause_details_tap_to_resume">Zum Fortsetzen auf Pausendetails tippen</string>
+    <string name="settings_pause_details_tap_to_resume_subtitle">Ein Tipp auf das Pausendetail-Overlay setzt die Wiedergabe fort</string>
+    <string name="settings_player_osd_ratings_enabled">Bewertungen im Player-OSD anzeigen</string>
+    <string name="settings_player_osd_ratings_enabled_subtitle">Altersfreigabe, Community- und Kritikerbewertung in der Kopfleiste anzeigen</string>
+    <string name="settings_playback_advisory_card_enabled">Hinweis-Karte beim Wiedergabestart</string>
+    <string name="settings_playback_advisory_card_enabled_subtitle">Beim Start 5 Sekunden lang Altersfreigabe und Inhaltshinweise anzeigen</string>
 </resources>

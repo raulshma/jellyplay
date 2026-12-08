@@ -139,6 +139,8 @@ internal fun LibraryScreen(
     onOpenDownloadDetail: (itemId: String, openDownloadSheet: Boolean) -> Unit = { _, _ -> },
     sectionContext: LibrarySectionContext? = null,
     onBack: (() -> Unit)? = null,
+    /** Opens the Library-Wide Random Picker sheet (the shell-rooted host). */
+    onOpenRandomPicker: () -> Unit = {},
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val folders by viewModel.folders.collectAsStateWithLifecycle()
@@ -310,6 +312,7 @@ internal fun LibraryScreen(
                             hasActiveFilters = hasActiveFilters,
                             onBack = onBack,
                             openSheetState = openSheetState,
+                            onOpenRandomPicker = onOpenRandomPicker,
                         )
 
                         LibraryContentSection(

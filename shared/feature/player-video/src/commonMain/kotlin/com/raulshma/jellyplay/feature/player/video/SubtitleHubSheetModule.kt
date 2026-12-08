@@ -207,6 +207,9 @@ internal object SubtitleHubSheetModule : PlayerSheetModule {
             delay = SubtitleHubDelayTab(
                 currentDelayMs = scope.uiState.subtitleStyle.offsetMs,
                 onOpenDelayOverlay = scope.inputs.onOpenSubtitleDelayOverlay,
+                onOpenCueSearch = {
+                    scope.inputs.onSheetChange(PlayerSheet.SubtitleCueSearch)
+                },
             ),
         )
     }

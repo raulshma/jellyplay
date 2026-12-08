@@ -330,6 +330,12 @@
     <string name="settings_video_resume_chip_ms_subtitle">Combien de temps reste la puce « touche pour redémarrer » (0 = jamais)</string>
     <string name="settings_video_show_prev_next_buttons">Boutons Précédent/Suivant</string>
     <string name="settings_video_show_prev_next_buttons_subtitle">Affiche les boutons de saut d’épisode à côté de Lire</string>
+    <string name="settings_video_pip_button_enabled">Bouton Image dans l’image</string>
+    <string name="settings_video_pip_button_enabled_subtitle">Affiche le bouton Image dans l’image dans l’en-tête du lecteur</string>
+    <string name="settings_video_jump_back_button_enabled">Bouton Revenir en arrière</string>
+    <string name="settings_video_jump_back_button_enabled_subtitle">Affiche un bouton rapide pour revenir à la position précédente</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss">Mini-lecteur auto en arrière-plan</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss_subtitle">Ouvre automatiquement la fenêtre flottante Image dans l’image lors d’un changement de fenêtre ou d’une réduction</string>
     <string name="settings_video_playback_diagnostics">Diagnostics de lecture</string>
     <string name="settings_video_playback_diagnostics_subtitle">Affiche le débit réseau et la télémétrie de mise en mémoire tampon en temps réel</string>
     <string name="settings_video_swipe_sensitivity">Sensibilité du balayage</string>
@@ -386,4 +392,15 @@
     <string name="settings_video_autoplay_wifi_only_subtitle">Ignore la lecture automatique du suivant sur une connexion facturée</string>
     <string name="settings_video_confirm_exit">Confirmer la sortie</string>
     <string name="settings_video_confirm_exit_subtitle">Appuyer sur retour demande d’abord avant de fermer le lecteur</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="settings_pause_details_delay_seconds">Délai des détails en pause</string>
+    <string name="settings_pause_details_delay_seconds_subtitle">Attendre avant d’afficher le panneau de détails en pause</string>
+    <string name="settings_pause_details_delay_immediate">Immédiat</string>
+    <string name="settings_pause_details_tap_to_resume">Toucher les détails en pause pour reprendre</string>
+    <string name="settings_pause_details_tap_to_resume_subtitle">Toucher le panneau de détails en pause reprend la lecture</string>
+    <string name="settings_player_osd_ratings_enabled">Afficher les notes dans l’OSD</string>
+    <string name="settings_player_osd_ratings_enabled_subtitle">Afficher la classification, la note et la critique dans la barre supérieure</string>
+    <string name="settings_playback_advisory_card_enabled">Carte d’avertissement au démarrage</string>
+    <string name="settings_playback_advisory_card_enabled_subtitle">Afficher une carte de classification pendant 5 secondes au début de la lecture</string>
 </resources>

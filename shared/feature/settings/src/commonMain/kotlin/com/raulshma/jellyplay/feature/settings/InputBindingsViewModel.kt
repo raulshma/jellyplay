@@ -1,8 +1,10 @@
 package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.data.repository.ProfileSyncRepository
 import com.raulshma.jellyplay.core.datastore.PreferencesEditor
 import com.raulshma.jellyplay.core.datastore.settings.PreferenceProjections
+import com.raulshma.jellyplay.core.datastore.videoplayer.VideoPlayerPreferenceSpecs
 import com.raulshma.jellyplay.core.model.GestureMode
 import com.raulshma.jellyplay.core.model.InputPattern
 import com.raulshma.jellyplay.core.model.PlaybackPreferences
@@ -11,16 +13,26 @@ import com.raulshma.jellyplay.core.model.PlayerBinding
 import com.raulshma.jellyplay.core.model.PlayerBindingIds
 import com.raulshma.jellyplay.core.model.PlayerInputDefaults
 import com.raulshma.jellyplay.core.model.PlayerInputMap
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+
+/** Composite sync key (`"ns/key"`) the server's admin-forced modes map addresses for input bindings. */
+internal val INPUT_BINDINGS_SYNC_KEY: String =
+    "prefs/" + VideoPlayerPreferenceSpecs.VIDEO_INPUT_BINDINGS.keyName
+
+/** Composite sync key (`"ns/key"`) the server's admin-forced modes map addresses for gesture mode. */
+internal val GESTURE_MODE_SYNC_KEY: String =
+    "prefs/" + VideoPlayerPreferenceSpecs.VIDEO_GESTURE_MODE.keyName
 
 /**
  * Everything the binding editor screen renders, in one slice: the persisted
- * map plus the three behavior flags a reset (whole or per-row) honors. The
- * screen recomposes only when one of THESE fields moves — unrelated
- * playback-preference writes stay invisible.
+ * map plus the three behavior flags a reset (whole or per-row) honors, and
+ * whether the companion plugin's admin-forced defaults lock the binding map or
+ * gesture preset. The screen recomposes only when one of THESE fields moves —
+ * unrelated playback-preference writes stay invisible.
  */
 @Immutable
 internal data class InputBindingsUiState(
@@ -28,6 +40,8 @@ internal data class InputBindingsUiState(
     val gestureMode: GestureMode,
     val holdSpeedEnabled: Boolean,
     val doubleTapHoldSeekEnabled: Boolean,
+    val bindingsLocked: Boolean = false,
+    val gestureModeLocked: Boolean = false,
 )
 
 /** What [InputBindingsViewModel.addKeyBinding] did with a captured combo. */
@@ -38,12 +52,17 @@ internal data class InputBindingsAddResult(
     val created: Boolean,
 )
 
-/** The editor's slice off one [PlaybackPreferences] emission — the single place the four fields are read. */
-private fun inputBindingsUiState(prefs: PlaybackPreferences): InputBindingsUiState = InputBindingsUiState(
+/** The editor's slice off one [PlaybackPreferences] emission plus forced sync keys. */
+private fun inputBindingsUiState(
+    prefs: PlaybackPreferences,
+    forcedKeys: Set<String>,
+): InputBindingsUiState = InputBindingsUiState(
     map = prefs.videoInputBindings,
     gestureMode = prefs.videoGestureMode,
     holdSpeedEnabled = prefs.videoHoldSpeedEnabled,
     doubleTapHoldSeekEnabled = prefs.videoDoubleTapHoldSeekEnabled,
+    bindingsLocked = INPUT_BINDINGS_SYNC_KEY in forcedKeys,
+    gestureModeLocked = GESTURE_MODE_SYNC_KEY in forcedKeys,
 )
 
 /**
@@ -52,12 +71,19 @@ private fun inputBindingsUiState(prefs: PlaybackPreferences): InputBindingsUiSta
  * [PreferencesEditor]. Every write replaces the full binding list — the
  * editor is the only writer of the blob besides the store's atomic
  * GestureMode preset (which the editor's rows observe as plain flag
- * changes).
+ * changes). When the companion plugin marks `prefs/input_bindings` or
+ * `prefs/video_gesture_mode` as admin-forced via [ProfileSyncRepository.forcedKeys],
+ * the corresponding mutations become read-only no-ops and the UI renders a
+ * lock indicator.
  */
 class InputBindingsViewModel(
     projections: PreferenceProjections,
     editor: PreferencesEditor,
+    syncRepository: ProfileSyncRepository? = null,
 ) : SettingsEditorViewModel(editor) {
+
+    private val forcedKeysFlow: StateFlow<Set<String>> =
+        syncRepository?.forcedKeys ?: MutableStateFlow(emptySet())
 
     /**
      * The screen's slice. `distinctUntilChanged` on the mapped data class:
@@ -68,11 +94,13 @@ class InputBindingsViewModel(
      * idle flow would give them a stale or empty map.
      */
     internal val uiState: StateFlow<InputBindingsUiState> = stateIn(
-        initial = inputBindingsUiState(projections.playbackPreferences.value),
+        initial = inputBindingsUiState(projections.playbackPreferences.value, forcedKeysFlow.value),
         started = SharingStarted.Eagerly,
-        flow = projections.playbackPreferences
-            .map(::inputBindingsUiState)
-            .distinctUntilChanged(),
+        flow = combine(
+            projections.playbackPreferences,
+            forcedKeysFlow,
+            ::inputBindingsUiState,
+        ).distinctUntilChanged(),
     )
 
     /**
@@ -83,20 +111,25 @@ class InputBindingsViewModel(
      * pre-existing duplicates.
      */
     fun setBindingAction(bindingId: String, action: PlayerAction) {
+        if (uiState.value.bindingsLocked) return
         updateMap { it.withBindingAction(bindingId, action) }
     }
 
     /** The quick-toggle switch: enabled flag only, binding untouched. */
     fun setBindingEnabled(bindingId: String, enabled: Boolean) {
+        if (uiState.value.bindingsLocked) return
         updateMap { it.withBindingEnabled(bindingId, enabled) }
     }
 
     /**
      * The GestureMode preset chips: the same atomic preset the playback
      * settings row writes — a mass flip of the touch rows' enabled flags,
-     * never a second gate.
+     * never a second gate. Blocked when either `video_gesture_mode` or
+     * `input_bindings` is admin-forced (since the preset rewrites both).
      */
     fun setGestureMode(mode: GestureMode) {
+        val state = uiState.value
+        if (state.gestureModeLocked || state.bindingsLocked) return
         edit { scope -> scope.videoPlayer.setVideoGestureMode(mode) }
     }
 
@@ -112,6 +145,7 @@ class InputBindingsViewModel(
      * [updateMap] reads inside the edit regardless.
      */
     internal fun addKeyBinding(pattern: InputPattern.Key): InputBindingsAddResult {
+        if (uiState.value.bindingsLocked) return InputBindingsAddResult(bindingId = "", created = false)
         val existing = uiState.value.map.bindings.firstOrNull { it.pattern == pattern }
         if (existing != null) return InputBindingsAddResult(existing.id, created = false)
         val id = PlayerBindingIds.customKeyId(pattern)
@@ -123,6 +157,7 @@ class InputBindingsViewModel(
 
     /** Swipe-delete on a user-captured row. Default rows never reach this. */
     fun removeBinding(bindingId: String) {
+        if (uiState.value.bindingsLocked) return
         updateMap { it.withoutBinding(bindingId) }
     }
 
@@ -133,6 +168,7 @@ class InputBindingsViewModel(
      */
     fun resetBinding(bindingId: String) {
         val state = uiState.value
+        if (state.bindingsLocked) return
         val default = PlayerInputDefaults.defaultBindingsById(
             gestureMode = state.gestureMode,
             holdSpeedEnabled = state.holdSpeedEnabled,
@@ -148,6 +184,7 @@ class InputBindingsViewModel(
      * preference set agree row for row.
      */
     fun resetToDefaults() {
+        if (uiState.value.bindingsLocked) return
         edit { scope ->
             val prefs = uiState.value
             // defaultMap(...) seeds the touch rows' enabled flags from the

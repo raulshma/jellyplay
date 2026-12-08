@@ -48,6 +48,7 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_subtitles
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_open_tester
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_cue_search_button
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay_hub_hint
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay_show_controls
@@ -165,11 +166,12 @@ internal data class SubtitleHubGetTab(
     val onUpload: (String, String, String?, Boolean, Boolean) -> Unit,
 )
 
-/** The Delay tab: the offset readout plus the button that opens the transparent overlay. */
+/** The Delay tab: the offset readout plus buttons to open the transparent overlay or cue-search sync sheet. */
 @Immutable
 internal data class SubtitleHubDelayTab(
     val currentDelayMs: Long,
     val onOpenDelayOverlay: () -> Unit,
+    val onOpenCueSearch: (() -> Unit)? = null,
 )
 
 /**
@@ -390,6 +392,7 @@ internal fun SubtitleHubSheet(
                 SubtitleHubTab.DELAY -> SubtitleDelayLauncherSection(
                     currentDelayMs = delay.currentDelayMs,
                     onOpenDelayOverlay = delay.onOpenDelayOverlay,
+                    onOpenCueSearch = delay.onOpenCueSearch,
                     isTv = isTv,
                 )
             }
@@ -406,6 +409,7 @@ internal fun SubtitleHubSheet(
 private fun SubtitleDelayLauncherSection(
     currentDelayMs: Long,
     onOpenDelayOverlay: () -> Unit,
+    onOpenCueSearch: (() -> Unit)?,
     isTv: Boolean,
 ) {
     Column(
@@ -439,6 +443,15 @@ private fun SubtitleDelayLauncherSection(
         Spacer(Modifier.height(20.dp))
         FilledTonalButton(onClick = onOpenDelayOverlay, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(Res.string.player_video_subtitle_delay_show_controls))
+        }
+        if (onOpenCueSearch != null) {
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.OutlinedButton(
+                onClick = onOpenCueSearch,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(Res.string.player_video_subtitle_cue_search_button))
+            }
         }
     }
 }

@@ -751,6 +751,8 @@
     <string name="settings_input_bindings_search_hint">Steuerungen durchsuchen</string>
     <string name="settings_input_bindings_search_empty">Keine passenden Steuerungen</string>
     <string name="settings_input_bindings_preset_label">Touch-Preset</string>
+    <string name="settings_input_bindings_locked_banner">Eingabebelegungen wurden von deinem Server-Administrator gesperrt.</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">Das Touch-Preset wurde von deinem Server-Administrator gesperrt.</string>
     <string name="settings_input_bindings_count">%1$d Belegungen</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d geändert</string>
     <string name="settings_input_bindings_add_shortcut">Tastenkürzel hinzufügen</string>

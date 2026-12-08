@@ -19,6 +19,8 @@
     <string name="shortcut_downloads_long">다운로드 열기</string>
     <string name="shortcut_surprise_short">랜덤</string>
     <string name="shortcut_surprise_long">랜덤 재생</string>
+    <string name="shortcut_random_pick_short">무작위</string>
+    <string name="shortcut_random_pick_long">무작위 선택</string>
     <string name="shortcut_settings_short">설정</string>
     <string name="shortcut_settings_long">설정 열기</string>
 

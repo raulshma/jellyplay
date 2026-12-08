@@ -717,6 +717,9 @@
     <string name="ss_video_overlay_animations_subtitle">Animate the control overlay in and out</string>
     <string name="ss_video_resume_chip_ms_subtitle">How long the "tap to restart" chip stays up (0 = never)</string>
     <string name="ss_video_show_prev_next_buttons_subtitle">Show the episode skip buttons beside play</string>
+    <string name="ss_video_pip_button_enabled_subtitle">Show the floating Picture-in-Picture button in the player header</string>
+    <string name="ss_video_jump_back_button_enabled_subtitle">Show a quick button to jump back to your previous seek position</string>
+    <string name="ss_desktop_auto_pip_on_focus_loss_subtitle">Open the floating Picture-in-Picture window automatically when switching away or minimizing</string>
     <string name="ss_video_swipe_sensitivity_subtitle">How fast the brightness/volume swipe responds</string>
     <string name="ss_video_gesture_overlay_linger_ms_subtitle">How long the gesture indicators stay on screen</string>
     <string name="ss_video_center_double_tap_action_subtitle">What a double-tap in the middle of the video does</string>
@@ -761,4 +764,10 @@
     <string name="ss_video_confirm_exit_title">Confirm Exit</string>
     <string name="ss_video_confirm_exit_subtitle">Pressing back first asks before closing the player</string>
     <string name="ss_tv_ui_scale_subtitle">Overall TV interface size (Compact / Small / Default / Larger)</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="ss_pause_details_delay_seconds_subtitle">Delay in seconds before showing pause details</string>
+    <string name="ss_pause_details_tap_to_resume_subtitle">Tap the pause details overlay to resume playback</string>
+    <string name="ss_player_osd_ratings_enabled_subtitle">Show age rating and scores in the video player header</string>
+    <string name="ss_playback_advisory_card_enabled_subtitle">5-second parental rating and content advisory banner on start</string>
 </resources>

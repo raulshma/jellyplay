@@ -255,6 +255,48 @@ internal val PLAYER_PREF_LEAVES: List<PlayerPrefLeaf> = listOf(
         write = { v -> copy(uiPrefs = uiPrefs.copy(showPrevNextButtons = v)) },
     ),
     prefLeaf(
+        "videoPipButtonEnabled",
+        readAggregate = { it.videoPlayer.videoPipButtonEnabled },
+        readState = { s -> s.uiPrefs.pipButtonEnabled },
+        write = { v -> copy(uiPrefs = uiPrefs.copy(pipButtonEnabled = v)) },
+    ),
+    prefLeaf(
+        "videoJumpBackButtonEnabled",
+        readAggregate = { it.videoPlayer.videoJumpBackButtonEnabled },
+        readState = { s -> s.uiPrefs.jumpBackButtonEnabled },
+        write = { v -> copy(uiPrefs = uiPrefs.copy(jumpBackButtonEnabled = v)) },
+    ),
+    prefLeaf(
+        "desktopAutoPipOnFocusLoss",
+        readAggregate = { it.videoPlayer.desktopAutoPipOnFocusLoss },
+        readState = { s -> s.uiPrefs.desktopAutoPipOnFocusLoss },
+        write = { v -> copy(uiPrefs = uiPrefs.copy(desktopAutoPipOnFocusLoss = v)) },
+    ),
+    prefLeaf(
+        "pauseDetailsDelaySeconds",
+        readAggregate = { it.videoPlayer.pauseDetailsDelaySeconds },
+        readState = { s -> s.uiPrefs.pauseDetailsDelaySeconds },
+        write = { v -> copy(uiPrefs = uiPrefs.copy(pauseDetailsDelaySeconds = v)) },
+    ),
+    prefLeaf(
+        "pauseDetailsTapToResume",
+        readAggregate = { it.videoPlayer.pauseDetailsTapToResume },
+        readState = { s -> s.uiPrefs.pauseDetailsTapToResume },
+        write = { v -> copy(uiPrefs = uiPrefs.copy(pauseDetailsTapToResume = v)) },
+    ),
+    prefLeaf(
+        "playerOsdRatingsEnabled",
+        readAggregate = { it.videoPlayer.playerOsdRatingsEnabled },
+        readState = { s -> s.uiPrefs.playerOsdRatingsEnabled },
+        write = { v -> copy(uiPrefs = uiPrefs.copy(playerOsdRatingsEnabled = v)) },
+    ),
+    prefLeaf(
+        "playbackAdvisoryCardEnabled",
+        readAggregate = { it.videoPlayer.playbackAdvisoryCardEnabled },
+        readState = { s -> s.uiPrefs.playbackAdvisoryCardEnabled },
+        write = { v -> copy(uiPrefs = uiPrefs.copy(playbackAdvisoryCardEnabled = v)) },
+    ),
+    prefLeaf(
         "videoSeekBarStyle",
         readAggregate = { it.videoPlayer.videoSeekBarStyle },
         readState = { s -> s.uiPrefs.seekBarStyle },

@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.shortcuts
 import androidx.compose.runtime.Immutable
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Cast
+import com.composables.icons.tabler.outline.Dice
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.Movie
@@ -23,6 +24,7 @@ import com.raulshma.jellyplay.core.ui.navigation.navKey
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.Res
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_action_offline_title
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_action_play_on_title
+import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_action_random_pick_title
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_action_surprise_title
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_about_description
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_about_title
@@ -309,6 +311,14 @@ class DefaultShortcutCatalog : ShortcutCatalog {
                 target = ShortcutCatalogTarget.Action(ShortcutAction.SURPRISE_ME),
                 labelRes = Res.string.shortcuts_action_surprise_title,
                 defaultIcon = Tabler.Outline.Sparkles,
+            ),
+            ShortcutCategory.ACTIONS,
+        ),
+        CatalogItem(
+            ShortcutCatalogEntry(
+                target = ShortcutCatalogTarget.Action(ShortcutAction.RANDOM_PICK),
+                labelRes = Res.string.shortcuts_action_random_pick_title,
+                defaultIcon = Tabler.Outline.Dice,
             ),
             ShortcutCategory.ACTIONS,
         ),

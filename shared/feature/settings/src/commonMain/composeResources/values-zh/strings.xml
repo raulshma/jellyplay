@@ -754,6 +754,8 @@
     <string name="settings_input_bindings_search_hint">搜索控制</string>
     <string name="settings_input_bindings_search_empty">没有匹配的控制</string>
     <string name="settings_input_bindings_preset_label">触摸预设</string>
+    <string name="settings_input_bindings_locked_banner">输入按键绑定已被服务器管理员锁定。</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">触摸预设已被服务器管理员锁定。</string>
     <string name="settings_input_bindings_count">%1$d 个绑定</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d 个已修改</string>
     <string name="settings_input_bindings_add_shortcut">添加键盘快捷键</string>

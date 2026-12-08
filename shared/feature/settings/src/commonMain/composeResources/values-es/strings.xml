@@ -753,6 +753,8 @@
     <string name="settings_input_bindings_search_hint">Buscar controles</string>
     <string name="settings_input_bindings_search_empty">Ningún control coincide</string>
     <string name="settings_input_bindings_preset_label">Preset táctil</string>
+    <string name="settings_input_bindings_locked_banner">Los controles están bloqueados por el administrador del servidor.</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">El preset táctil está bloqueado por el administrador del servidor.</string>
     <string name="settings_input_bindings_count">%1$d asignaciones</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d modificados</string>
     <string name="settings_input_bindings_add_shortcut">Añadir atajo de teclado</string>

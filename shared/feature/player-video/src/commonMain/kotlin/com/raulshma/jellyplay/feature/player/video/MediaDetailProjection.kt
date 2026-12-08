@@ -42,9 +42,11 @@ internal class MediaDetailProjection(
     /** Chapters are a top-level uiState field — the one direct state write this cluster had. */
     private val setChapters: (List<ChapterInfo>) -> Unit,
     /** The media-slice write ([MediaContentProjector.onDetail]). */
-    private val onDetail: (detail: MediaDetail, artworkUrl: String) -> Unit,
+    private val onDetail: (detail: MediaDetail, artworkUrl: String, detailArtwork: PlayerDetailArtwork) -> Unit,
     /** The media slice's artwork URL (the [ArtworkUrls] poster slot — item in, tagged URL out). */
     private val artworkUrl: (item: MediaItem) -> String,
+    /** Resolves optional clear-logo and disc art URLs for the Pause Details overlay. */
+    private val resolveDetailArtwork: (detail: MediaDetail) -> PlayerDetailArtwork = { PlayerDetailArtwork() },
     /** The episode-slice adoption ([UpNextController.adoptSeasonOf]). */
     private val adoptSeasonOf: (MediaDetail) -> Unit,
     /** Lyrics fold into the media slice ([MediaContentProjector.onLyrics]). */
@@ -58,7 +60,7 @@ internal class MediaDetailProjection(
     fun applyDetail(detail: MediaDetail) {
         setDetail(detail)
         setChapters(detail.chapters)
-        onDetail(detail, artworkUrl(detail.item))
+        onDetail(detail, artworkUrl(detail.item), resolveDetailArtwork(detail))
         adoptSeasonOf(detail)
         fetchCompanionLyrics(detail)
         applyVolumeMemory(detail)

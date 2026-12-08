@@ -44,4 +44,20 @@ public actual object PlayerKeyCodes {
     public actual val KEYCODE_V: Int = android.view.KeyEvent.KEYCODE_V
     public actual val KEYCODE_ESCAPE: Int = android.view.KeyEvent.KEYCODE_ESCAPE
     public actual val KEYCODE_BACK: Int = android.view.KeyEvent.KEYCODE_BACK
+    public actual val KEYCODE_COMMA: Int = android.view.KeyEvent.KEYCODE_COMMA
+    public actual val KEYCODE_PERIOD: Int = android.view.KeyEvent.KEYCODE_PERIOD
+    public actual val KEYCODE_Z: Int = android.view.KeyEvent.KEYCODE_Z
+    public actual val KEYCODE_S: Int = android.view.KeyEvent.KEYCODE_S
+    public actual val KEYCODE_A: Int = android.view.KeyEvent.KEYCODE_A
+    public actual val KEYCODE_C: Int = android.view.KeyEvent.KEYCODE_C
+    public actual val KEYCODE_0: Int = android.view.KeyEvent.KEYCODE_0
+    public actual val KEYCODE_1: Int = android.view.KeyEvent.KEYCODE_1
+    public actual val KEYCODE_2: Int = android.view.KeyEvent.KEYCODE_2
+    public actual val KEYCODE_3: Int = android.view.KeyEvent.KEYCODE_3
+    public actual val KEYCODE_4: Int = android.view.KeyEvent.KEYCODE_4
+    public actual val KEYCODE_5: Int = android.view.KeyEvent.KEYCODE_5
+    public actual val KEYCODE_6: Int = android.view.KeyEvent.KEYCODE_6
+    public actual val KEYCODE_7: Int = android.view.KeyEvent.KEYCODE_7
+    public actual val KEYCODE_8: Int = android.view.KeyEvent.KEYCODE_8
+    public actual val KEYCODE_9: Int = android.view.KeyEvent.KEYCODE_9
 }

@@ -660,6 +660,7 @@ internal class PlaybackSession(
             uiState.update { it.copy(chapters = chapters) }
         },
         artworkUrl = { item -> artworkUrls.poster(item) },
+        resolveDetailArtwork = { detail -> resolvePlayerDetailArtwork(artworkUrls, detail) },
         adoptSeasonOf = { detail -> upNext.adoptSeasonOf(detail) },
         getEngine = { playerSessionManager.engine },
     )
@@ -1219,13 +1220,7 @@ internal class PlaybackSession(
         onConfigDirty = { markEngineConfigDirty() },
     )
 
-    /**
-     * Owns the AV-sync sheet's cue preview (external track load + embedded cue
-     * accumulation + the sheet-visibility gate) — the `subtitlePreviewCues` /
-     * `subtitlePreviewSource` / `previewSheetVisible` uiState cluster. The
-     * engine-attach choreography feeds it the engine's cue list; track
-     * selection pokes it eagerly.
-     */
+    /** Owns the subtitle cue preview & cue-search state (external + lazy server VTT + embedded fallback). */
     internal val subtitlePreview = SubtitlePreviewController(
         scope = scope,
         loadCues = { source, headers -> subtitleSources.subtitlePreviewRepository.loadCues(source, headers) },
@@ -1236,6 +1231,7 @@ internal class PlaybackSession(
             trackSelectionHelper.state.value.subtitleTracks.firstOrNull { it.isSelected && it.index >= 0 }
         },
         getEngineCues = { playerSessionManager.engine?.currentCues?.value?.takeIf { it.isNotEmpty() } },
+        resolveEmbeddedSubtitleSource = { resolveEmbeddedSubtitleForCuePreview(it, playerSessionManager.sessionState.value, playbackRepository) },
     )
 
     /**

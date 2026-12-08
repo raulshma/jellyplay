@@ -628,6 +628,9 @@
     <string name="ss_video_overlay_animations_subtitle">Animiert das Steuerungs-Overlay hinein und hinaus</string>
     <string name="ss_video_resume_chip_ms_subtitle">Wie lange der „Antippen zum Neustart“-Chip bleibt (0 = nie)</string>
     <string name="ss_video_show_prev_next_buttons_subtitle">Zeigt die Episoden-Skip-Buttons neben Play</string>
+    <string name="ss_video_pip_button_enabled_subtitle">Zeigt den Bild-in-Bild-Button in der Player-Kopfzeile</string>
+    <string name="ss_video_jump_back_button_enabled_subtitle">Zeigt einen Schnellbutton zum Zurückspringen an die letzte Position</string>
+    <string name="ss_desktop_auto_pip_on_focus_loss_subtitle">Öffnet beim Wechseln oder Minimieren automatisch das schwebende Bild-in-Bild-Fenster</string>
     <string name="ss_video_swipe_sensitivity_subtitle">Wie schnell die Helligkeits-/Volumen-Wische reagieren</string>
     <string name="ss_video_gesture_overlay_linger_ms_subtitle">Wie lange die Gestenindikatoren auf dem Bildschirm bleiben</string>
     <string name="ss_video_center_double_tap_action_subtitle">Was ein Doppel tippen in der Mitte des Videos macht</string>
@@ -670,4 +673,10 @@
     <string name="ss_video_confirm_exit_title">Beenden bestätigen</string>
     <string name="ss_video_confirm_exit_subtitle">Zurück drücken fragt zuerst, bevor der Player schließt</string>
     <string name="ss_tv_ui_scale_subtitle">Gesamtgröße der TV-Oberfläche (Kompakt / Klein / Standard / Größer)</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="ss_pause_details_delay_seconds_subtitle">Verzögerung in Sekunden bis die Pausendetails erscheinen</string>
+    <string name="ss_pause_details_tap_to_resume_subtitle">Auf das Pausendetail-Overlay tippen um fortzusetzen</string>
+    <string name="ss_player_osd_ratings_enabled_subtitle">Altersfreigabe und Bewertungen in der Player-Kopfleiste</string>
+    <string name="ss_playback_advisory_card_enabled_subtitle">5-Sekunden-Hinweis zu Altersfreigabe und Inhalten beim Start</string>
 </resources>

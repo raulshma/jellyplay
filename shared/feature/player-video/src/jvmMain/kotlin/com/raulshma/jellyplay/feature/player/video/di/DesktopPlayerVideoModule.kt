@@ -4,6 +4,8 @@ import com.raulshma.jellyplay.core.data.playback.PipController
 import com.raulshma.jellyplay.feature.player.video.ActivePlayerController
 import com.raulshma.jellyplay.feature.player.video.CastManager
 import com.raulshma.jellyplay.feature.player.video.DesktopActivePlayerController
+import com.raulshma.jellyplay.feature.player.video.DesktopPipController
+import com.raulshma.jellyplay.feature.player.video.DesktopPipHostBridge
 import com.raulshma.jellyplay.feature.player.video.DesktopVideoPlayerPlatform
 import com.raulshma.jellyplay.feature.player.video.JellyfinRemotePlayCastStrategy
 import com.raulshma.jellyplay.feature.player.video.NoOpCastManager
@@ -12,7 +14,6 @@ import com.raulshma.jellyplay.feature.player.video.NoOpJellyfinRemotePlayCastStr
 import com.raulshma.jellyplay.feature.player.video.NoOpMediaSessionFactory
 import com.raulshma.jellyplay.feature.player.video.NoOpPipController
 import com.raulshma.jellyplay.feature.player.video.NoOpPlayerVideoMessageBus
-import com.raulshma.jellyplay.feature.player.video.NoOpSubtitlePreviewRepository
 import com.raulshma.jellyplay.feature.player.video.PlayerItemContentSources
 import com.raulshma.jellyplay.feature.player.video.PlayerOfflineSources
 import com.raulshma.jellyplay.feature.player.video.PlayerSessionSources
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.raulshma.jellyplay.feature.player.video.engine.PlayerEngineFactory
 import com.raulshma.jellyplay.feature.player.video.subtitle.FontProvider
+import com.raulshma.jellyplay.feature.player.video.subtitle.JellyfinSubtitleCueRepository
 import com.raulshma.jellyplay.feature.player.video.subtitle.SubtitlePreviewRepository
 import org.koin.compose.viewmodel.dsl.viewModel
 import org.koin.core.module.Module
@@ -77,13 +79,16 @@ val desktopPlayerVideoModule: Module = module {
     // and the player screen binds/unbinds through the same registry Android
     // uses. The no-op object stays for any headless consumer.
     single<ActivePlayerController> { DesktopActivePlayerController(get()) }
-    single<PipController> { NoOpPipController() }
+    single {
+        DesktopPipController().also { DesktopPipHostBridge.controller = it }
+    }
+    single<PipController> { get<DesktopPipController>() }
     single<PlayerVideoMessageBus> { NoOpPlayerVideoMessageBus }
     // "Play (with pre-rolls)": the one-shot Cinema Mode override the
     // detail screen arms before the play dispatch (core:player-contract).
     single { com.raulshma.jellyplay.core.data.playback.CinemaModeOverride() }
     single<FontProvider> { NoOpFontProvider }
-    single<SubtitlePreviewRepository> { NoOpSubtitlePreviewRepository }
+    single<SubtitlePreviewRepository> { JellyfinSubtitleCueRepository() }
     viewModel { params ->
         VideoPlayerViewModel(
             platform = get(),

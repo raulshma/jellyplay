@@ -330,6 +330,12 @@
     <string name="settings_video_resume_chip_ms_subtitle">「タップして最初から」チップの表示時間（0 = 表示しない）</string>
     <string name="settings_video_show_prev_next_buttons">前へ/次へボタン</string>
     <string name="settings_video_show_prev_next_buttons_subtitle">再生ボタンの横にエピソードスキップボタンを表示します</string>
+    <string name="settings_video_pip_button_enabled">ピクチャーインピクチャーボタン</string>
+    <string name="settings_video_pip_button_enabled_subtitle">プレーヤーヘッダーにピクチャーインピクチャーボタンを表示します</string>
+    <string name="settings_video_jump_back_button_enabled">前の位置に戻るボタン</string>
+    <string name="settings_video_jump_back_button_enabled_subtitle">直前のシーク位置に戻るクイックボタンを表示します</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss">フォーカス喪失時に自動でミニプレーヤー</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss_subtitle">ウィンドウを切り替えたり最小化したときに自動でフローティングPiPを開きます</string>
     <string name="settings_video_playback_diagnostics">再生診断</string>
     <string name="settings_video_playback_diagnostics_subtitle">リアルタイムのネットワークスループットとバッファリングのテレメトリーを表示</string>
     <string name="settings_video_swipe_sensitivity">スワイプ感度</string>
@@ -386,4 +392,15 @@
     <string name="settings_video_autoplay_wifi_only_subtitle">従量制接続中は次のエピソードの自動再生をスキップします</string>
     <string name="settings_video_confirm_exit">終了時の確認</string>
     <string name="settings_video_confirm_exit_subtitle">戻るボタンでプレーヤーを閉じる前に確認します</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="settings_pause_details_delay_seconds">一時停止詳細の表示遅延</string>
+    <string name="settings_pause_details_delay_seconds_subtitle">一時停止時に詳細オーバーレイを表示するまでの待機時間</string>
+    <string name="settings_pause_details_delay_immediate">すぐ表示</string>
+    <string name="settings_pause_details_tap_to_resume">一時停止詳細をタップして再開</string>
+    <string name="settings_pause_details_tap_to_resume_subtitle">一時停止詳細パネルの任意の場所をタップすると再生を再開します</string>
+    <string name="settings_player_osd_ratings_enabled">プレーヤーOSDに評価を表示</string>
+    <string name="settings_player_osd_ratings_enabled_subtitle">上部バーに年齢制限、ユーザー評価、批評家スコアを表示します</string>
+    <string name="settings_playback_advisory_card_enabled">再生開始時のコンテンツ警告カード</string>
+    <string name="settings_playback_advisory_card_enabled_subtitle">再生開始時に年齢制限と警告カードを5秒間表示します</string>
 </resources>

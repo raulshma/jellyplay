@@ -54,20 +54,86 @@ class PauseDetailsPolicyTest {
 
     @Test
     fun theDecisionIsExactlyTheConjunction() {
-        // Exhaustive 16-row matrix: true iff (enabled ∧ paused ∧ details ∧ ¬screensaver).
+        // Exhaustive 32-row matrix: true iff (enabled ∧ paused ∧ details ∧ ¬screensaver ∧ delayElapsed).
         for (enabled in listOf(false, true)) {
             for (isPaused in listOf(false, true)) {
                 for (hasDetails in listOf(false, true)) {
                     for (screensaverActive in listOf(false, true)) {
-                        val expected = enabled && isPaused && hasDetails && !screensaverActive
-                        assertEquals(
-                            expected,
-                            shouldShowPauseDetails(enabled, isPaused, hasDetails, screensaverActive),
-                            "matrix row(enabled=$enabled, paused=$isPaused, details=$hasDetails, screensaver=$screensaverActive)",
-                        )
+                        for (delayElapsed in listOf(false, true)) {
+                            val expected = enabled && isPaused && hasDetails && !screensaverActive && delayElapsed
+                            assertEquals(
+                                expected,
+                                shouldShowPauseDetails(enabled, isPaused, hasDetails, screensaverActive, delayElapsed),
+                                "matrix row(enabled=$enabled, paused=$isPaused, details=$hasDetails, screensaver=$screensaverActive, delayElapsed=$delayElapsed)",
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun advisoryCardRequiresEnabledPlayingNormalModeAndRatingOrAdvisoryTags() {
+        assertTrue(
+            shouldShowPlaybackAdvisoryCard(
+                enabled = true,
+                isPlaying = true,
+                isInitializing = false,
+                isInPipMode = false,
+                isScreenLocked = false,
+                isCasting = false,
+                officialRating = "TV-MA",
+                advisoryTags = emptyList(),
+            ),
+        )
+        assertTrue(
+            shouldShowPlaybackAdvisoryCard(
+                enabled = true,
+                isPlaying = true,
+                isInitializing = false,
+                isInPipMode = false,
+                isScreenLocked = false,
+                isCasting = false,
+                officialRating = null,
+                advisoryTags = listOf("Violence"),
+            ),
+        )
+        assertFalse(
+            shouldShowPlaybackAdvisoryCard(
+                enabled = true,
+                isPlaying = true,
+                isInitializing = false,
+                isInPipMode = false,
+                isScreenLocked = false,
+                isCasting = false,
+                officialRating = " ",
+                advisoryTags = emptyList(),
+            ),
+        )
+        assertFalse(
+            shouldShowPlaybackAdvisoryCard(
+                enabled = true,
+                isPlaying = true,
+                isInitializing = false,
+                isInPipMode = true,
+                isScreenLocked = false,
+                isCasting = false,
+                officialRating = "PG-13",
+                advisoryTags = listOf("Language"),
+            ),
+        )
+        assertFalse(
+            shouldShowPlaybackAdvisoryCard(
+                enabled = false,
+                isPlaying = true,
+                isInitializing = false,
+                isInPipMode = false,
+                isScreenLocked = false,
+                isCasting = false,
+                officialRating = "PG-13",
+                advisoryTags = listOf("Language"),
+            ),
+        )
     }
 }

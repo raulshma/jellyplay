@@ -19,6 +19,8 @@
     <string name="shortcut_downloads_long">打开下载</string>
     <string name="shortcut_surprise_short">随机</string>
     <string name="shortcut_surprise_long">随机推荐</string>
+    <string name="shortcut_random_pick_short">随机</string>
+    <string name="shortcut_random_pick_long">随机选择</string>
     <string name="shortcut_settings_short">设置</string>
     <string name="shortcut_settings_long">打开设置</string>
 

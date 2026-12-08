@@ -755,6 +755,8 @@
     <string name="settings_input_bindings_search_hint">Cerca controlli</string>
     <string name="settings_input_bindings_search_empty">Nessun controllo corrisponde</string>
     <string name="settings_input_bindings_preset_label">Preset touch</string>
+    <string name="settings_input_bindings_locked_banner">Le scorciatoie di input sono bloccate dall’amministratore del server.</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">Il preset touch è bloccato dall’amministratore del server.</string>
     <string name="settings_input_bindings_count">%1$d associazioni</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d modificate</string>
     <string name="settings_input_bindings_add_shortcut">Aggiungi scorciatoia da tastiera</string>

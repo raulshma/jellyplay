@@ -163,6 +163,13 @@ class VideoPlayerStore constructor(
         val VIDEO_OVERLAY_ANIMATIONS = booleanPreferencesKey(VideoPlayerPreferenceSpecs.VIDEO_OVERLAY_ANIMATIONS.keyName)
         val VIDEO_RESUME_CHIP_MS = longPreferencesKey(VideoPlayerPreferenceSpecs.VIDEO_RESUME_CHIP_MS.keyName)
         val VIDEO_SHOW_PREV_NEXT_BUTTONS = booleanPreferencesKey(VideoPlayerPreferenceSpecs.VIDEO_SHOW_PREV_NEXT_BUTTONS.keyName)
+        val VIDEO_PIP_BUTTON_ENABLED = booleanPreferencesKey(VideoPlayerPreferenceSpecs.VIDEO_PIP_BUTTON_ENABLED.keyName)
+        val VIDEO_JUMP_BACK_BUTTON_ENABLED = booleanPreferencesKey(VideoPlayerPreferenceSpecs.VIDEO_JUMP_BACK_BUTTON_ENABLED.keyName)
+        val DESKTOP_AUTO_PIP_ON_FOCUS_LOSS = booleanPreferencesKey(VideoPlayerPreferenceSpecs.DESKTOP_AUTO_PIP_ON_FOCUS_LOSS.keyName)
+        val PAUSE_DETAILS_DELAY_SECONDS = intPreferencesKey(VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS.keyName)
+        val PAUSE_DETAILS_TAP_TO_RESUME = booleanPreferencesKey(VideoPlayerPreferenceSpecs.PAUSE_DETAILS_TAP_TO_RESUME.keyName)
+        val PLAYER_OSD_RATINGS_ENABLED = booleanPreferencesKey(VideoPlayerPreferenceSpecs.PLAYER_OSD_RATINGS_ENABLED.keyName)
+        val PLAYBACK_ADVISORY_CARD_ENABLED = booleanPreferencesKey(VideoPlayerPreferenceSpecs.PLAYBACK_ADVISORY_CARD_ENABLED.keyName)
         val VIDEO_PLAYBACK_DIAGNOSTICS = booleanPreferencesKey(VideoPlayerPreferenceSpecs.VIDEO_PLAYBACK_DIAGNOSTICS.keyName)
         val VIDEO_SWIPE_SENSITIVITY = stringPreferencesKey(VideoPlayerPreferenceSpecs.VIDEO_SWIPE_SENSITIVITY.keyName)
         val VIDEO_GESTURE_OVERLAY_LINGER_MS = longPreferencesKey(VideoPlayerPreferenceSpecs.VIDEO_GESTURE_OVERLAY_LINGER_MS.keyName)
@@ -264,6 +271,14 @@ class VideoPlayerStore constructor(
         videoResumeChipMs = VideoPlayerPreferenceSpecs.VIDEO_RESUME_CHIP_MS.readFrom(prefs)
             .coerceIn(VideoPlayerPreferenceSpecs.VIDEO_RESUME_CHIP_MS_BOUNDS),
         videoShowPrevNextButtons = VideoPlayerPreferenceSpecs.VIDEO_SHOW_PREV_NEXT_BUTTONS.readFrom(prefs),
+        videoPipButtonEnabled = VideoPlayerPreferenceSpecs.VIDEO_PIP_BUTTON_ENABLED.readFrom(prefs),
+        videoJumpBackButtonEnabled = VideoPlayerPreferenceSpecs.VIDEO_JUMP_BACK_BUTTON_ENABLED.readFrom(prefs),
+        desktopAutoPipOnFocusLoss = VideoPlayerPreferenceSpecs.DESKTOP_AUTO_PIP_ON_FOCUS_LOSS.readFrom(prefs),
+        pauseDetailsDelaySeconds = VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS.readFrom(prefs)
+            .coerceIn(VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS_BOUNDS),
+        pauseDetailsTapToResume = VideoPlayerPreferenceSpecs.PAUSE_DETAILS_TAP_TO_RESUME.readFrom(prefs),
+        playerOsdRatingsEnabled = VideoPlayerPreferenceSpecs.PLAYER_OSD_RATINGS_ENABLED.readFrom(prefs),
+        playbackAdvisoryCardEnabled = VideoPlayerPreferenceSpecs.PLAYBACK_ADVISORY_CARD_ENABLED.readFrom(prefs),
         videoPlaybackDiagnostics = VideoPlayerPreferenceSpecs.VIDEO_PLAYBACK_DIAGNOSTICS.readFrom(prefs),
         videoSwipeSensitivity = VideoPlayerPreferenceSpecs.VIDEO_SWIPE_SENSITIVITY.readFrom(prefs),
         videoGestureOverlayLingerMs = VideoPlayerPreferenceSpecs.VIDEO_GESTURE_OVERLAY_LINGER_MS.readFrom(prefs)
@@ -631,6 +646,46 @@ class VideoPlayerStore constructor(
         dataStore.edit { VideoPlayerPreferenceSpecs.VIDEO_SHOW_PREV_NEXT_BUTTONS.writeTo(it, enabled) }
     }
 
+    /** Picture-in-Picture button visibility in the player control bar. Default on. */
+    suspend fun setVideoPipButtonEnabled(enabled: Boolean) {
+        dataStore.edit { VideoPlayerPreferenceSpecs.VIDEO_PIP_BUTTON_ENABLED.writeTo(it, enabled) }
+    }
+
+    /** Jump-to-last-position button visibility in the player control bar. Default on. */
+    suspend fun setVideoJumpBackButtonEnabled(enabled: Boolean) {
+        dataStore.edit { VideoPlayerPreferenceSpecs.VIDEO_JUMP_BACK_BUTTON_ENABLED.writeTo(it, enabled) }
+    }
+
+    /** Desktop-only: auto-enter floating mini-PiP on window focus loss or minimize. Default off. */
+    suspend fun setDesktopAutoPipOnFocusLoss(enabled: Boolean) {
+        dataStore.edit { VideoPlayerPreferenceSpecs.DESKTOP_AUTO_PIP_ON_FOCUS_LOSS.writeTo(it, enabled) }
+    }
+
+    /** Seconds of continuous pause before the Pause Details overlay appears (0–60). */
+    suspend fun setPauseDetailsDelaySeconds(seconds: Int) {
+        dataStore.edit {
+            VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS.writeTo(
+                it,
+                seconds.coerceIn(VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS_BOUNDS),
+            )
+        }
+    }
+
+    /** When true, tapping anywhere on the Pause Details overlay resumes playback immediately. */
+    suspend fun setPauseDetailsTapToResume(enabled: Boolean) {
+        dataStore.edit { VideoPlayerPreferenceSpecs.PAUSE_DETAILS_TAP_TO_RESUME.writeTo(it, enabled) }
+    }
+
+    /** Show community and critic rating pills in the player OSD header. Default on. */
+    suspend fun setPlayerOsdRatingsEnabled(enabled: Boolean) {
+        dataStore.edit { VideoPlayerPreferenceSpecs.PLAYER_OSD_RATINGS_ENABLED.writeTo(it, enabled) }
+    }
+
+    /** Show a 5-second content rating & advisory banner at playback start. Default off. */
+    suspend fun setPlaybackAdvisoryCardEnabled(enabled: Boolean) {
+        dataStore.edit { VideoPlayerPreferenceSpecs.PLAYBACK_ADVISORY_CARD_ENABLED.writeTo(it, enabled) }
+    }
+
     /** In-player playback diagnostics telemetry HUD & buffering pill. Default off. */
     suspend fun setVideoPlaybackDiagnostics(enabled: Boolean) {
         dataStore.edit { VideoPlayerPreferenceSpecs.VIDEO_PLAYBACK_DIAGNOSTICS.writeTo(it, enabled) }
@@ -918,6 +973,16 @@ class VideoPlayerStore constructor(
                 slice.videoResumeChipMs.coerceIn(VideoPlayerPreferenceSpecs.VIDEO_RESUME_CHIP_MS_BOUNDS),
             )
             VideoPlayerPreferenceSpecs.VIDEO_SHOW_PREV_NEXT_BUTTONS.writeTo(prefs, slice.videoShowPrevNextButtons)
+            VideoPlayerPreferenceSpecs.VIDEO_PIP_BUTTON_ENABLED.writeTo(prefs, slice.videoPipButtonEnabled)
+            VideoPlayerPreferenceSpecs.VIDEO_JUMP_BACK_BUTTON_ENABLED.writeTo(prefs, slice.videoJumpBackButtonEnabled)
+            VideoPlayerPreferenceSpecs.DESKTOP_AUTO_PIP_ON_FOCUS_LOSS.writeTo(prefs, slice.desktopAutoPipOnFocusLoss)
+            VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS.writeTo(
+                prefs,
+                slice.pauseDetailsDelaySeconds.coerceIn(VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS_BOUNDS),
+            )
+            VideoPlayerPreferenceSpecs.PAUSE_DETAILS_TAP_TO_RESUME.writeTo(prefs, slice.pauseDetailsTapToResume)
+            VideoPlayerPreferenceSpecs.PLAYER_OSD_RATINGS_ENABLED.writeTo(prefs, slice.playerOsdRatingsEnabled)
+            VideoPlayerPreferenceSpecs.PLAYBACK_ADVISORY_CARD_ENABLED.writeTo(prefs, slice.playbackAdvisoryCardEnabled)
             VideoPlayerPreferenceSpecs.VIDEO_PLAYBACK_DIAGNOSTICS.writeTo(prefs, slice.videoPlaybackDiagnostics)
             VideoPlayerPreferenceSpecs.VIDEO_SWIPE_SENSITIVITY.writeTo(prefs, slice.videoSwipeSensitivity)
             VideoPlayerPreferenceSpecs.VIDEO_GESTURE_OVERLAY_LINGER_MS.writeTo(
@@ -1072,6 +1137,20 @@ data class VideoPlayerSlice(
     val videoResumeChipMs: Long = VideoPlayerPreferenceSpecs.VIDEO_RESUME_CHIP_MS.default,
     /** The center prev/play/next cluster. Default **on**. */
     val videoShowPrevNextButtons: Boolean = VideoPlayerPreferenceSpecs.VIDEO_SHOW_PREV_NEXT_BUTTONS.default,
+    /** Picture-in-Picture button visibility in the player control bar. Default **on**. */
+    val videoPipButtonEnabled: Boolean = VideoPlayerPreferenceSpecs.VIDEO_PIP_BUTTON_ENABLED.default,
+    /** Jump-to-last-position button visibility in the player control bar. Default **on**. */
+    val videoJumpBackButtonEnabled: Boolean = VideoPlayerPreferenceSpecs.VIDEO_JUMP_BACK_BUTTON_ENABLED.default,
+    /** Desktop-only: auto-enter floating mini-PiP on focus loss or minimize. Default **off**. */
+    val desktopAutoPipOnFocusLoss: Boolean = VideoPlayerPreferenceSpecs.DESKTOP_AUTO_PIP_ON_FOCUS_LOSS.default,
+    /** Seconds of continuous pause before Pause Details appears (0–60; 0 = immediate). */
+    val pauseDetailsDelaySeconds: Int = VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS.default,
+    /** Tap anywhere on the Pause Details overlay to resume playback. Default **off**. */
+    val pauseDetailsTapToResume: Boolean = VideoPlayerPreferenceSpecs.PAUSE_DETAILS_TAP_TO_RESUME.default,
+    /** Community and critic rating pills in the player OSD header. Default **on**. */
+    val playerOsdRatingsEnabled: Boolean = VideoPlayerPreferenceSpecs.PLAYER_OSD_RATINGS_ENABLED.default,
+    /** 5-second content rating & advisory banner at playback start. Default **off**. */
+    val playbackAdvisoryCardEnabled: Boolean = VideoPlayerPreferenceSpecs.PLAYBACK_ADVISORY_CARD_ENABLED.default,
     /** In-player playback diagnostics telemetry HUD & buffering pill. Default **off**. */
     val videoPlaybackDiagnostics: Boolean = VideoPlayerPreferenceSpecs.VIDEO_PLAYBACK_DIAGNOSTICS.default,
     /** Brightness/volume swipe-curve sensitivity. Default DEFAULT (exponent 0.8). */

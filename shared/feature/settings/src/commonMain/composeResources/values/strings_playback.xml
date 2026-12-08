@@ -438,6 +438,12 @@
     <string name="settings_video_resume_chip_ms_subtitle">How long the "tap to restart" chip stays up (0 = never)</string>
     <string name="settings_video_show_prev_next_buttons">Previous / Next Buttons</string>
     <string name="settings_video_show_prev_next_buttons_subtitle">Show the episode skip buttons beside play</string>
+    <string name="settings_video_pip_button_enabled">Picture-in-Picture Button</string>
+    <string name="settings_video_pip_button_enabled_subtitle">Show the floating Picture-in-Picture button in the player header</string>
+    <string name="settings_video_jump_back_button_enabled">Jump Back Button</string>
+    <string name="settings_video_jump_back_button_enabled_subtitle">Show a quick button to jump back to your previous seek position</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss">Auto Mini-Player on Focus Loss</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss_subtitle">Open the floating Picture-in-Picture window automatically when switching away or minimizing</string>
     <string name="settings_video_playback_diagnostics">Playback Diagnostics</string>
     <string name="settings_video_playback_diagnostics_subtitle">Show real-time network throughput and buffering telemetry</string>
     <string name="settings_video_swipe_sensitivity">Swipe Sensitivity</string>
@@ -498,4 +504,15 @@
     <string name="settings_video_autoplay_wifi_only_subtitle">Skip auto-play next while on a metered connection</string>
     <string name="settings_video_confirm_exit">Confirm Exit</string>
     <string name="settings_video_confirm_exit_subtitle">Pressing back first asks before closing the player</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="settings_pause_details_delay_seconds">Pause Details Delay</string>
+    <string name="settings_pause_details_delay_seconds_subtitle">Wait before showing the pause details overlay</string>
+    <string name="settings_pause_details_delay_immediate">Immediate</string>
+    <string name="settings_pause_details_tap_to_resume">Tap Pause Details to Resume</string>
+    <string name="settings_pause_details_tap_to_resume_subtitle">Tapping anywhere on the pause details panel resumes playback</string>
+    <string name="settings_player_osd_ratings_enabled">Show Ratings in Player OSD</string>
+    <string name="settings_player_osd_ratings_enabled_subtitle">Display age rating, star score, and critic score in the top bar</string>
+    <string name="settings_playback_advisory_card_enabled">Playback Advisory Card</string>
+    <string name="settings_playback_advisory_card_enabled_subtitle">Show a 5-second content rating card when playback starts</string>
 </resources>

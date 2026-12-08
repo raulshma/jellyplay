@@ -26,6 +26,9 @@ enum class ShortcutAction(val id: String) {
     /** Play a random recommendation (the "Surprise Me" pill). */
     SURPRISE_ME("surprise_me"),
 
+    /** Open the Library-Wide Random Picker (opens a random item's detail screen). */
+    RANDOM_PICK("random_pick"),
+
     /** Open the Play On device picker. */
     PLAY_ON("play_on"),
 

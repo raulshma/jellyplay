@@ -19,6 +19,8 @@
     <string name="shortcut_downloads_long">ダウンロードを開く</string>
     <string name="shortcut_surprise_short">おまかせ</string>
     <string name="shortcut_surprise_long">おまかせ</string>
+    <string name="shortcut_random_pick_short">ランダム</string>
+    <string name="shortcut_random_pick_long">ランダム選択</string>
     <string name="shortcut_settings_short">設定</string>
     <string name="shortcut_settings_long">設定を開く</string>
 

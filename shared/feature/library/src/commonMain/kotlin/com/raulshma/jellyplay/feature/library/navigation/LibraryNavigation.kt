@@ -31,11 +31,12 @@ private class LibraryEntryCallbacks(
     val onBack: () -> Unit,
 )
 
-/** Renders [LibraryScreen] over the shared wiring; only the section entry adds [sectionContext] (and with it a back affordance — the tab and browse entries are top-level, no back). */
+/** Renders [LibraryScreen] over the shared wiring; only the section entry adds [sectionContext] (and with it a back affordance — the tab and browse entries are top-level, no back). [onOpenRandomPicker] opens the shell-rooted Random Picker sheet (a remembered shell lambda — passed straight through). */
 @Composable
 private fun LibraryEntry(
     navigator: Navigator,
     sectionContext: LibrarySectionContext? = null,
+    onOpenRandomPicker: () -> Unit = {},
 ) {
     val callbacks = remember(navigator) {
         LibraryEntryCallbacks(
@@ -59,16 +60,20 @@ private fun LibraryEntry(
         onOpenDownloadDetail = callbacks.onOpenDownloadDetail,
         sectionContext = sectionContext,
         onBack = callbacks.onBack.takeIf { sectionContext != null },
+        onOpenRandomPicker = onOpenRandomPicker,
     )
 }
 
-fun EntryProviderScope<NavKey>.librarySection(navigator: Navigator) {
+fun EntryProviderScope<NavKey>.librarySection(
+    navigator: Navigator,
+    onOpenRandomPicker: () -> Unit = {},
+) {
     entry<Route.Library> {
-        LibraryEntry(navigator)
+        LibraryEntry(navigator, onOpenRandomPicker = onOpenRandomPicker)
     }
 
     entry<Route.LibraryBrowse> {
-        LibraryEntry(navigator)
+        LibraryEntry(navigator, onOpenRandomPicker = onOpenRandomPicker)
     }
 
     entry<Route.LibrarySection> { key ->
@@ -87,7 +92,7 @@ fun EntryProviderScope<NavKey>.librarySection(navigator: Navigator) {
                 tag = key.tag,
             )
         }
-        LibraryEntry(navigator, sectionContext)
+        LibraryEntry(navigator, sectionContext, onOpenRandomPicker = onOpenRandomPicker)
     }
 
     entry<Route.Favorites> {

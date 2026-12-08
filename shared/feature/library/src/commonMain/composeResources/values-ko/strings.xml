@@ -84,4 +84,22 @@
     <string name="library_filter_has_subtitles">자막 있음</string>
     <string name="library_filter_has_trailer">예고편 있음</string>
     <string name="library_filter_subtitles">자막</string>
+    <string name="random_picker_title">무작위 선택</string>
+    <string name="random_picker_subtitle">무작위로 영화나 시리즈를 골라 세부 정보를 엽니다</string>
+    <string name="random_picker_source_title">선택 범위</string>
+    <string name="random_picker_source_whole_library">전체 라이브러리</string>
+    <string name="random_picker_source_pinned">재생목록 또는 컬렉션</string>
+    <string name="random_picker_source_current_first">현재 목록 우선</string>
+    <string name="random_picker_pinned_choose">재생목록 또는 컬렉션 선택</string>
+    <string name="random_picker_current_first_hint">보고 있는 재생목록 또는 컬렉션을 먼저 사용하고, 결과가 없으면 라이브러리로 대체합니다.</string>
+    <string name="random_picker_filters_title">필터</string>
+    <string name="random_picker_include_movies">영화</string>
+    <string name="random_picker_include_shows">시리즈</string>
+    <string name="random_picker_unwatched_only">시청하지 않은 항목만</string>
+    <string name="random_picker_pick">선택</string>
+    <string name="random_picker_picking">선택 중…</string>
+    <string name="random_picker_no_match">일치하는 항목이 없습니다. 필터를 완화해 보세요.</string>
+    <string name="random_picker_open">무작위 선택</string>
+    <string name="random_picker_kind_collection">컬렉션</string>
+    <string name="random_picker_kind_playlist">재생목록</string>
 </resources>

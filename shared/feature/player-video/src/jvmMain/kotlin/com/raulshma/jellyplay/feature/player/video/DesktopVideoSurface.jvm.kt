@@ -1,19 +1,47 @@
 package com.raulshma.jellyplay.feature.player.video
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.PictureInPicture
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
+import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_next_episode
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_pause
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_pip_active_title
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_pip_close
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_pip_return_to_window
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_pip_skip_back
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_pip_skip_forward
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_play
 import com.sun.jna.Native
 import java.awt.BorderLayout
 import java.awt.Canvas
 import java.awt.Color
 import java.awt.event.HierarchyEvent
 import javax.swing.JPanel
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Desktop actual of the engine video-surface seam: a SwingPanel
@@ -72,18 +100,69 @@ internal actual fun EngineVideoSurface(
         softwareSurface != null &&
         DesktopVideoSurfaceBridge.isSoftwareVideoSurfaceSupported
     ) {
-        DesktopSoftwareVideoPane(
-            surface = softwareSurface,
-            playingFlow = engine.isPlaying,
-            // Drives the pane's paused-vs-idle tick policy: while ANYTHING is
-            // loaded (non-IDLE, incl. ENDED keep-open) the pane keeps a 250 ms
-            // watchdog so seek-while-paused repaints; when fully IDLE it stops
-            // polling entirely.
-            playbackStateFlow = engine.playbackState,
-            effectiveZoom = effectiveZoom,
-            onSurfaceCreated = onSurfaceCreated,
-            onSurfaceUpdate = onSurfaceUpdate,
-        )
+        val pipController = DesktopPipHostBridge.controller
+        val isInPipMode by (pipController?.isInPipMode ?: remember { MutableStateFlow(false) })
+            .collectAsState()
+
+        DisposableEffect(softwareSurface, engine) {
+            pipController?.registerSurface(
+                DesktopPipSurfaceBinding(
+                    surface = softwareSurface,
+                    playingFlow = engine.isPlaying,
+                    playbackStateFlow = engine.playbackState,
+                ),
+            )
+            onDispose {
+                pipController?.clearSurface(softwareSurface)
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            DesktopSoftwareVideoPane(
+                surface = softwareSurface,
+                playingFlow = engine.isPlaying,
+                // Drives the pane's paused-vs-idle tick policy: while ANYTHING is
+                // loaded (non-IDLE, incl. ENDED keep-open) the pane keeps a 250 ms
+                // watchdog so seek-while-paused repaints; when fully IDLE it stops
+                // polling entirely.
+                playbackStateFlow = engine.playbackState,
+                effectiveZoom = effectiveZoom,
+                onSurfaceCreated = onSurfaceCreated,
+                onSurfaceUpdate = onSurfaceUpdate,
+                pausedForPip = isInPipMode,
+            )
+            if (isInPipMode) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(ComposeColor.Black.copy(alpha = 0.88f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(24.dp),
+                    ) {
+                        Icon(
+                            imageVector = Tabler.Outline.PictureInPicture,
+                            contentDescription = null,
+                            tint = ComposeColor.White.copy(alpha = 0.8f),
+                            modifier = Modifier.size(40.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.player_video_pip_active_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ComposeColor.White,
+                        )
+                        FilledTonalButton(
+                            onClick = { pipController?.exitPip(restoreMainWindow = false) },
+                        ) {
+                            Text(text = stringResource(Res.string.player_video_pip_return_to_window))
+                        }
+                    }
+                }
+            }
+        }
         return
     }
     // SwingPanel/HWND host.: this composes BEFORE the engine exists
@@ -160,4 +239,26 @@ internal actual fun EngineVideoSurface(
 private class VideoSurface(
     val canvas: Canvas,
     val handleProvider: () -> Long?,
+)
+
+/** Localized labels resolved inside `:shared:feature:player-video` for the Desktop PiP window. */
+data class DesktopPipStrings(
+    val returnToWindow: String,
+    val closePip: String,
+    val skipBack: String,
+    val skipForward: String,
+    val play: String,
+    val pause: String,
+    val nextEpisode: String,
+)
+
+@Composable
+fun rememberDesktopPipStrings(): DesktopPipStrings = DesktopPipStrings(
+    returnToWindow = stringResource(Res.string.player_video_pip_return_to_window),
+    closePip = stringResource(Res.string.player_video_pip_close),
+    skipBack = stringResource(Res.string.player_video_pip_skip_back),
+    skipForward = stringResource(Res.string.player_video_pip_skip_forward),
+    play = stringResource(Res.string.player_video_play),
+    pause = stringResource(Res.string.player_video_pause),
+    nextEpisode = stringResource(Res.string.player_video_next_episode),
 )

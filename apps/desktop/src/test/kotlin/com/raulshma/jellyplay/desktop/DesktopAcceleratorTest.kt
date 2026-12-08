@@ -70,19 +70,34 @@ class DesktopAcceleratorTest {
     }
 
     @Test
+    fun `ctrl+shift+r matches random-pick ahead of refresh`() {
+        assertEquals(
+            DesktopAcceleratorAction.RandomPick,
+            DesktopAccelerators.match(Key.R, isCtrlPressed = true, isShiftPressed = true)?.action,
+        )
+        assertEquals(
+            DesktopAcceleratorAction.Refresh,
+            DesktopAccelerators.match(Key.R, isCtrlPressed = true, isShiftPressed = false)?.action,
+        )
+        assertNull(DesktopAccelerators.match(Key.R, isCtrlPressed = false, isShiftPressed = true))
+    }
+
+    @Test
     fun `rows render the same display literals the menus always showed`() {
         assertEquals("Ctrl+R", DesktopAccelerators.Refresh.displayLabel)
+        assertEquals("Ctrl+Shift+R", DesktopAccelerators.RandomPick.displayLabel)
         assertEquals("Ctrl+Q", DesktopAccelerators.Exit.displayLabel)
         assertEquals("F11", DesktopAccelerators.ToggleFullscreen.displayLabel)
         assertEquals("Ctrl+Shift+V", DesktopAccelerators.PasteOpenLink.displayLabel)
     }
 
     @Test
-    fun `the table is exactly the four rows`() {
-        assertEquals(4, DesktopAccelerators.All.size)
+    fun `the table is exactly the five rows`() {
+        assertEquals(5, DesktopAccelerators.All.size)
         assertEquals(
             DesktopAccelerators.All.map { it.action }.toSet(),
             setOf(
+                DesktopAcceleratorAction.RandomPick,
                 DesktopAcceleratorAction.Refresh,
                 DesktopAcceleratorAction.Exit,
                 DesktopAcceleratorAction.ToggleFullscreen,

@@ -628,6 +628,9 @@
     <string name="ss_video_overlay_animations_subtitle">Anime la superposition de commandes à l’entrée et à la sortie</string>
     <string name="ss_video_resume_chip_ms_subtitle">Combien de temps reste la puce « touche pour redémarrer » (0 = jamais)</string>
     <string name="ss_video_show_prev_next_buttons_subtitle">Affiche les boutons de saut d’épisode à côté de Lire</string>
+    <string name="ss_video_pip_button_enabled_subtitle">Affiche le bouton Image dans l’image dans l’en-tête du lecteur</string>
+    <string name="ss_video_jump_back_button_enabled_subtitle">Affiche un bouton rapide pour revenir à la position précédente</string>
+    <string name="ss_desktop_auto_pip_on_focus_loss_subtitle">Ouvre automatiquement la fenêtre flottante Image dans l’image lors d’un changement de fenêtre ou d’une réduction</string>
     <string name="ss_video_swipe_sensitivity_subtitle">À quelle vitesse répondent les balayages de luminosité/volume</string>
     <string name="ss_video_gesture_overlay_linger_ms_subtitle">Combien de temps les indicateurs de geste restent à l’écran</string>
     <string name="ss_video_center_double_tap_action_subtitle">Ce que fait un double tap au milieu de la vidéo</string>
@@ -670,4 +673,10 @@
     <string name="ss_video_confirm_exit_title">Confirmer la sortie</string>
     <string name="ss_video_confirm_exit_subtitle">Appuyer sur retour demande d’abord avant de fermer le lecteur</string>
     <string name="ss_tv_ui_scale_subtitle">Taille globale de l'interface du téléviseur (Compacte / Petite / Par défaut / Plus grande)</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="ss_pause_details_delay_seconds_subtitle">Délai en secondes avant les détails en pause</string>
+    <string name="ss_pause_details_tap_to_resume_subtitle">Toucher l’écran de pause pour reprendre la lecture</string>
+    <string name="ss_player_osd_ratings_enabled_subtitle">Afficher classification et notes dans l’en-tête du lecteur</string>
+    <string name="ss_playback_advisory_card_enabled_subtitle">Bannière d’avertissement de 5 secondes au démarrage</string>
 </resources>

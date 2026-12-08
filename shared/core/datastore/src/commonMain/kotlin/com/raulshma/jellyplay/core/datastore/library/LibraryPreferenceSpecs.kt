@@ -10,11 +10,13 @@ import com.raulshma.jellyplay.core.model.DetailBackdropResolution
 import com.raulshma.jellyplay.core.model.DetailChapterCardSize
 import com.raulshma.jellyplay.core.model.DetailDensity
 import com.raulshma.jellyplay.core.model.DetailStaggerStyle
+import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryViewMode
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.PromotedRailSource
+import com.raulshma.jellyplay.core.model.RandomPickerConfig
 import com.raulshma.jellyplay.core.model.SmartPlayPriority
 import kotlinx.serialization.encodeToString
 
@@ -33,6 +35,8 @@ private var cachedDefaultLibrarySortOrders: ParsedCache<Map<String, String>> = P
 private var cachedLibraryViewModes: ParsedCache<Map<String, String>> = ParsedCache(null, emptyMap())
 private var cachedLibraryFilters: ParsedCache<Map<String, String>> = ParsedCache(null, emptyMap())
 private var cachedDetailHiddenFranchiseIds: ParsedCache<Set<String>> = ParsedCache(null, emptySet())
+private var cachedRandomPickerConfig: ParsedCache<RandomPickerConfig> = ParsedCache(null, RandomPickerConfig())
+private var cachedElsewhereConfig: ParsedCache<ElsewhereConfig> = ParsedCache(null, ElsewhereConfig())
 
 /**
  * The library-browsing domain's single preference declaration: one
@@ -540,6 +544,40 @@ object LibraryPreferenceSpecs {
             default = false,
             resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
         ),
+        /** Library-wide Random Picker filters & source config (JSON). */
+        PreferenceSpec.derived(
+            keyName = "random_picker_config",
+            default = RandomPickerConfig(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedRandomPickerConfig,
+                    default = RandomPickerConfig(),
+                    parse = { PreferenceCodec.json.decodeFromString<RandomPickerConfig>(it) },
+                    cacheRef = { cachedRandomPickerConfig = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
+        /** Elsewhere on library details config (regions, allowlist, regex ignore). */
+        PreferenceSpec.derived(
+            keyName = "elsewhere_config",
+            default = ElsewhereConfig(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedElsewhereConfig,
+                    default = ElsewhereConfig(),
+                    parse = { PreferenceCodec.json.decodeFromString<ElsewhereConfig>(it) },
+                    cacheRef = { cachedElsewhereConfig = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
     )
 
     /**
@@ -701,6 +739,10 @@ object LibraryPreferenceSpecs {
     val DETAIL_PROMOTED_RAIL_SOURCE: PreferenceSpec<PromotedRailSource> get() = row("detail_promoted_rail_source")
 
     val DETAIL_EPISODE_OVERVIEW_PREVIEW: PreferenceSpec<Boolean> get() = row("detail_episode_overview_preview")
+
+    val RANDOM_PICKER_CONFIG: PreferenceSpec<RandomPickerConfig> get() = row("random_picker_config")
+
+    val ELSEWHERE_CONFIG: PreferenceSpec<ElsewhereConfig> get() = row("elsewhere_config")
 
     /** The rows keyed by wire name — the accessor lookup's memo (built once). */
     private val rowsByName: Map<String, PreferenceSpec<*>> by lazy { all.associateBy { it.keyName } }

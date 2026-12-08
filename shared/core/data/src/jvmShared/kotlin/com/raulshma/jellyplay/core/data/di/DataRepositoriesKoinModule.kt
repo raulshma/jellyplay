@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.data.di
 
+import com.raulshma.jellyplay.core.data.random.RandomPickerController
+import com.raulshma.jellyplay.core.data.random.RandomPickerControllerImpl
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.repository.AuthRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.BookTocCacheRepository
@@ -207,6 +209,17 @@ internal val dataRepositoriesModule: Module = module {
     single { SmartPlaylistRepository(get(), get()) }
 
     single { MoodPlaylistRepository(get(), get(), get()) }
+
+    single {
+        RandomPickerControllerImpl(
+            libraryApiClient = get(),
+            collectionApiClient = get(),
+            playlistApiClient = get(),
+            playlistEntriesApiClient = get(),
+            libraryStore = get(),
+        )
+    }
+    single<RandomPickerController> { get<RandomPickerControllerImpl>() }
 
     // The byte-cap rule previously built by DataModule.provideStoragePolicy —
     // same stores, same DAO-backed suspend aggregate.

@@ -104,4 +104,5 @@
     <string name="shortcuts_customize_empty_no_definitions">Aún no hay atajos: añade uno arriba.</string>
     <string name="shortcuts_customize_header_empty_title">Sin atajos en el encabezado</string>
     <string name="shortcuts_customize_header_empty_message">Fija hasta %1$d atajos en la cápsula de la parte superior de la pantalla de inicio.</string>
+    <string name="shortcuts_action_random_pick_title">Selección aleatoria</string>
 </resources>

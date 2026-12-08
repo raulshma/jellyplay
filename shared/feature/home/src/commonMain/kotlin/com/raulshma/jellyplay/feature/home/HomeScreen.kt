@@ -186,6 +186,8 @@ data class HomeCallbacks(
      * call sites compiling.
      */
     val onShortcutAction: (com.raulshma.jellyplay.core.ui.navigation.ShortcutAction) -> Unit = {},
+    /** Open the Library-Wide Random Picker sheet from the Home header. */
+    val onOpenRandomPicker: () -> Unit = {},
 )
 
 /**
@@ -1270,6 +1272,7 @@ private fun HomeDockArea(
             onShowSyncDetails = dockOnShowSyncDetails,
             onShortcutClick = dockOnShortcutClick,
             onShortcutLongClick = dockOnShortcutLongClick,
+            onOpenRandomPicker = callbacks.onOpenRandomPicker,
         ),
         onHeroFocusDown = remember(heroFocusRequester) {
             { heroFocusRequester.tryRequestFocus("top_dock_down_hero") }

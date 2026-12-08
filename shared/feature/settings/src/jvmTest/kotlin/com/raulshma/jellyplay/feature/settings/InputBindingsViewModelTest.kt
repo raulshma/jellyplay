@@ -202,4 +202,27 @@ class InputBindingsViewModelTest {
             "the flip must be swallowed — the candidate preserves a duplicate",
         )
     }
+
+    @Test
+    fun `forced sync keys lock input bindings and gesture mode mutations`() = runTest {
+        val forcedKeys = MutableStateFlow(setOf(INPUT_BINDINGS_SYNC_KEY, GESTURE_MODE_SYNC_KEY))
+        val syncRepo = mockk<com.raulshma.jellyplay.core.data.repository.ProfileSyncRepository>(relaxed = true)
+        io.mockk.every { syncRepo.forcedKeys } returns forcedKeys
+
+        val viewModel = InputBindingsViewModel(projections, editor, syncRepo)
+        assertTrue(viewModel.uiState.value.bindingsLocked)
+        assertTrue(viewModel.uiState.value.gestureModeLocked)
+
+        viewModel.setBindingEnabled(PlayerInputDefaults.ID_KEY_SPACE, false)
+        viewModel.setBindingAction(PlayerInputDefaults.ID_KEY_SPACE, PlayerAction.EXIT_PLAYER)
+        viewModel.setGestureMode(GestureMode.TAP_ONLY)
+        viewModel.resetToDefaults()
+        val addResult = viewModel.addKeyBinding(InputPattern.Key(PlayerInputKey.M, ctrl = true))
+        runEdits()
+
+        assertFalse(addResult.created)
+        coVerify(exactly = 0) { videoPlayerStore.updateVideoInputBindings(any()) }
+        coVerify(exactly = 0) { videoPlayerStore.setVideoInputBindings(any()) }
+        coVerify(exactly = 0) { videoPlayerStore.setVideoGestureMode(any()) }
+    }
 }

@@ -104,4 +104,5 @@
     <string name="shortcuts_customize_empty_no_definitions">还没有快捷方式——请在上方添加。</string>
     <string name="shortcuts_customize_header_empty_title">没有顶栏快捷方式</string>
     <string name="shortcuts_customize_header_empty_message">最多可将 %1$d 个快捷方式固定到主页顶部的胶囊栏。</string>
+    <string name="shortcuts_action_random_pick_title">随机选择</string>
 </resources>

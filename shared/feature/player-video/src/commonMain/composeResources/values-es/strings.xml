@@ -270,6 +270,12 @@
     <string name="player_video_av_sync_decrease">Disminuir %1$s</string>
     <string name="player_video_av_sync_increase">Aumentar %1$s</string>
     <string name="player_video_picture_in_picture">Imagen en imagen</string>
+    <string name="player_video_jump_back">Volver a la posición anterior</string>
+    <string name="player_video_pip_active_title">Reproduciendo en Imagen en imagen</string>
+    <string name="player_video_pip_return_to_window">Volver a la ventana</string>
+    <string name="player_video_pip_close">Cerrar Imagen en imagen</string>
+    <string name="player_video_pip_skip_back">Retroceder</string>
+    <string name="player_video_pip_skip_forward">Avanzar</string>
     <string name="player_video_play_next">Reproducir siguiente</string>
     <string name="player_video_turn_on_autoplay">Activar reproducción automática</string>
     <string name="player_video_enter_pin">Introducir PIN</string>
@@ -495,4 +501,22 @@
     <string name="player_video_recovery_switch_engine">Cambiar a %1$s</string>
     <string name="player_video_recovery_switch_engine_generic">Cambiar de motor</string>
     <string name="player_video_recovery_boost_buffer">Ampliar búfer (30s)</string>
+
+    <string name="player_video_subtitle_cue_search_title">Sincronizar con línea escuchada</string>
+    <string name="player_video_subtitle_cue_search_button">Sincronizar con línea escuchada</string>
+    <string name="player_video_subtitle_cue_search_placeholder">Buscar diálogo escuchado…</string>
+    <string name="player_video_subtitle_cue_search_heard_at">Escuchado en %1$s</string>
+    <string name="player_video_subtitle_cue_search_matches">%1$d de %2$d líneas</string>
+    <string name="player_video_subtitle_cue_search_loading">Cargando líneas de subtítulos…</string>
+    <string name="player_video_subtitle_cue_search_image_notice">Los subtítulos de imagen (PGS/VOBSUB) no contienen texto buscable. Usa los controles +/− para ajustar el retraso manualmente.</string>
+    <string name="player_video_subtitle_cue_search_empty">No hay líneas de subtítulos buscables disponibles para la pista activa.</string>
+    <string name="player_video_subtitle_cue_search_no_matches">Ninguna línea de subtítulos coincide con «%1$s».</string>
+    <string name="player_video_subtitle_cue_search_jump">Ir a la línea</string>
+    <string name="player_video_subtitle_cue_search_clamped">%1$s (limitado)</string>
+    <string name="player_video_subtitle_cue_search_hint">Toca la línea que acabas de escuchar para sincronizar los subtítulos automáticamente.</string>
+
+    <!-- Pause details enhancements & playback advisory card -->
+    <string name="pause_details_tap_to_resume">Toca en cualquier parte para reanudar</string>
+    <string name="pause_details_watched_percent">%1$d%% visto</string>
+    <string name="player_advisory_rated">Clasificación %1$s</string>
 </resources>

@@ -28,6 +28,7 @@
     <!-- Home dock / search affordances. -->
     <string name="home_back">Indietro</string>
     <string name="home_search">Cerca</string>
+    <string name="home_random_picker">Scelta casuale</string>
     <string name="home_clear_search">Cancella ricerca</string>
     <string name="home_search_placeholder">Cerca film, serie, musica…</string>
 

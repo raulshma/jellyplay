@@ -1,120 +1,362 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.PlayerPlay
+import com.composables.icons.tabler.outline.Star
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.model.PersonInfo
+import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
+import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.pause_details_starring
+import com.raulshma.jellyplay.feature.player.video.generated.resources.pause_details_tap_to_resume
+import com.raulshma.jellyplay.feature.player.video.generated.resources.pause_details_watched_percent
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 
 /** How many top-billed cast names the ribbon carries (only data already in state). */
 private const val PAUSE_DETAILS_CAST_LIMIT = 5
+private const val PAUSE_DETAILS_GENRE_LIMIT = 3
 
 // Constant inputs, so the scrim isn't re-allocated on every uiState recomposition.
 private val PauseDetailsScrimBrush = Brush.verticalGradient(
-    0f to Color.Transparent,
-    0.55f to Color.Transparent,
-    1f to Color.Black.copy(alpha = 0.62f),
+    0f to Color.Black.copy(alpha = 0.14f),
+    0.40f to Color.Black.copy(alpha = 0.25f),
+    1f to Color.Black.copy(alpha = 0.78f),
 )
 
+private val StarAccentColor = Color(0xFFFFCA28)
+private val CriticAccentColor = Color(0xFFEF5350)
+
 /**
- * The pause-details overlay (#13): a quiet bottom-start panel over the paused
- * frame — the item's title, its metadata line (the same derivation the
- * control chrome renders: "Series · S1E5" for episodes, a trimmed synopsis
- * for movies), the synopsis, and a top-billed cast ribbon. All data rides
- * the uiState projection the player already holds — nothing is fetched.
+ * The pause-details overlay (#13 + Wave 1.3 parity): a quiet bottom-start
+ * panel over the paused frame with ClearLogo / title fallback, optional disc
+ * artwork, production year, board-aware colored parental rating pill, ratings,
+ * genres, synopsis, top-billed cast ribbon, live playback progress bar + `%`
+ * watched + **Ends at** (reusing [EndsAtLabel]), and optional tap-to-resume.
  *
- * DECLARED data divergence: the player's uiState carries no production year
- * (the item model is not projected into `MediaContentState`), so the panel
- * renders the metadata line in the year's place; the policy signature keeps
- * the details gate independent of that.
- *
- * Visibility rides the call site's AnimatedVisibility (the
- * [com.raulshma.jellyplay.feature.player.video.shouldShowPauseDetails] fold);
- * this composable is the render half only. Over the video the panel uses the
- * player scrim tokens (always-dark chrome over arbitrary content, like the
- * trickplay bubble), with M3 typography — visually quiet by design.
+ * [currentPositionFlow] is leaf-collected inside the progress row so position
+ * ticks never invalidate the player root.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PauseDetailsOverlay(
     title: String,
     metadataLine: String,
     synopsis: String,
     cast: List<PersonInfo>,
+    productionYear: Int? = null,
+    officialRating: String? = null,
+    logoImageUrl: String? = null,
+    discImageUrl: String? = null,
+    communityRating: Float? = null,
+    criticRating: Float? = null,
+    genres: List<String> = emptyList(),
+    currentPositionFlow: StateFlow<Long> = MutableStateFlow(0L),
+    durationMs: Long = 0L,
+    playbackSpeed: Float = 1f,
+    tapToResume: Boolean = false,
+    onResume: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
+    val tapInteractionSource = remember { MutableInteractionSource() }
+    val tapModifier = if (tapToResume) {
+        Modifier.clickable(
+            interactionSource = tapInteractionSource,
+            indication = null,
+            onClick = onResume,
+        )
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(tapModifier),
+    ) {
         // Surface scrim: bottom-heavy, soft — the paused frame stays visible.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(PauseDetailsScrimBrush),
         )
-        val castNames = cast.take(PAUSE_DETAILS_CAST_LIMIT).map { it.name }.filter { it.isNotBlank() }
+        val castNames = remember(cast) {
+            cast.take(PAUSE_DETAILS_CAST_LIMIT).map { it.name }.filter { it.isNotBlank() }
+        }
+        val visibleGenres = remember(genres) { genres.take(PAUSE_DETAILS_GENRE_LIMIT) }
+        var logoFailed by remember(logoImageUrl) { mutableStateOf(false) }
+        var discFailed by remember(discImageUrl) { mutableStateOf(false) }
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .widthIn(max = 560.dp)
-                .fillMaxWidth(0.72f)
-                .padding(start = 48.dp, bottom = 148.dp, end = 24.dp),
+                .widthIn(max = 620.dp)
+                .fillMaxWidth(0.76f)
+                .padding(start = 48.dp, bottom = 128.dp, end = 24.dp),
         ) {
-            if (metadataLine.isNotBlank()) {
-                Text(
-                    text = metadataLine,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = playerOnScrim().copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (!discImageUrl.isNullOrBlank() && !discFailed) {
+                    AsyncImage(
+                        model = discImageUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        onError = { discFailed = true },
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    if (!logoImageUrl.isNullOrBlank() && !logoFailed) {
+                        AsyncImage(
+                            model = logoImageUrl,
+                            contentDescription = title,
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart,
+                            onError = { logoFailed = true },
+                            modifier = Modifier
+                                .heightIn(max = 54.dp)
+                                .widthIn(max = 300.dp),
+                        )
+                    } else if (title.isNotBlank()) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = playerOnScrim(),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (metadataLine.isNotBlank()) {
+                        Text(
+                            text = metadataLine,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = playerOnScrim().copy(alpha = 0.78f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
             }
-            if (title.isNotBlank()) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = playerOnScrim(),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+
+            val hasBadges = productionYear != null ||
+                !officialRating.isNullOrBlank() ||
+                communityRating != null ||
+                criticRating != null ||
+                visibleGenres.isNotEmpty()
+            if (hasBadges) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 10.dp),
+                ) {
+                    if (!officialRating.isNullOrBlank()) {
+                        ParentalRatingPill(rating = officialRating, colored = true)
+                    }
+                    if (productionYear != null && productionYear > 0) {
+                        Text(
+                            text = productionYear.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = playerOnScrim().copy(alpha = 0.85f),
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                    }
+                    if (communityRating != null && communityRating > 0f) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        ) {
+                            Icon(
+                                imageVector = Tabler.Outline.Star,
+                                contentDescription = null,
+                                tint = StarAccentColor,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = remember(communityRating) { formatOneDecimal(communityRating.toDouble()) },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = playerOnScrim(),
+                            )
+                        }
+                    }
+                    if (criticRating != null && criticRating > 0f) {
+                        Text(
+                            text = "${criticRating.roundToInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CriticAccentColor,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                    }
+                    if (visibleGenres.isNotEmpty()) {
+                        Text(
+                            text = visibleGenres.joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = playerOnScrim().copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                    }
+                }
             }
+
             if (synopsis.isNotBlank()) {
                 Text(
                     text = synopsis,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = playerOnScrim().copy(alpha = 0.8f),
+                    color = playerOnScrim().copy(alpha = 0.84f),
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
+
             if (castNames.isNotEmpty()) {
                 Text(
                     text = stringResource(Res.string.pause_details_starring) + " " +
                         castNames.joinToString(separator = " · "),
                     style = MaterialTheme.typography.labelMedium,
-                    color = playerOnScrim().copy(alpha = 0.65f),
+                    color = playerOnScrim().copy(alpha = 0.68f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 10.dp),
                 )
             }
+
+            if (durationMs > 0L) {
+                Spacer(Modifier.height(14.dp))
+                PauseDetailsProgressFooter(
+                    currentPositionFlow = currentPositionFlow,
+                    durationMs = durationMs,
+                    playbackSpeed = playbackSpeed,
+                )
+            }
+
+            if (tapToResume) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.padding(top = 12.dp),
+                ) {
+                    Icon(
+                        imageVector = Tabler.Outline.PlayerPlay,
+                        contentDescription = null,
+                        tint = playerOnScrim().copy(alpha = 0.62f),
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.pause_details_tap_to_resume),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = playerOnScrim().copy(alpha = 0.62f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Leaf collector for playback progress inside [PauseDetailsOverlay]: renders
+ * the slim progress bar, integer watched percentage, and wall-clock **Ends at**
+ * readout reusing [EndsAtLabel].
+ */
+@Composable
+private fun PauseDetailsProgressFooter(
+    currentPositionFlow: StateFlow<Long>,
+    durationMs: Long,
+    playbackSpeed: Float,
+) {
+    val currentPositionMs by currentPositionFlow.collectAsStateWithLifecycle()
+    val fraction = if (durationMs > 0L) {
+        (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(0.75f),
+    ) {
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp)),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = playerOnScrim().copy(alpha = 0.22f),
+            strokeCap = StrokeCap.Round,
+            drawStopIndicator = {},
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.pause_details_watched_percent, percent),
+                style = MaterialTheme.typography.labelSmall,
+                color = playerOnScrim().copy(alpha = 0.78f),
+            )
+            EndsAtLabel(
+                currentPositionFlow = currentPositionFlow,
+                duration = durationMs,
+                playbackSpeed = playbackSpeed,
+                controlsVisible = true,
+            )
         }
     }
 }

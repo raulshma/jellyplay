@@ -168,7 +168,16 @@ val settingsModule: Module = module {
         )
     }
 
-    viewModelOf(::InputBindingsViewModel)
+    // Hand-written, not viewModelOf: syncRepository rides getOrNull so unit
+    // tests and plugin-absent environments stay seam-free while production
+    // surfaces admin-forced binding locks via ProfileSyncRepository.forcedKeys.
+    viewModel {
+        InputBindingsViewModel(
+            projections = get(),
+            editor = get(),
+            syncRepository = getOrNull(),
+        )
+    }
 
     viewModelOf(::AudioSettingsViewModel)
 

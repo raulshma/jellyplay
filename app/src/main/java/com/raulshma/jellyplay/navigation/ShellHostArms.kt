@@ -159,7 +159,7 @@ internal fun rememberShellHostArms(
     // The shell-host hooks (ShellHostHooks) behind the shared section
     // graph, built through the shared rememberShellComposition — the ONE
     // construction site for the audio clicks, the admin gate's lazy reads,
-    // the ShortcutActionSurface and the five hook bundles (the desktop's
+    // the ShortcutActionSurface and the six hook bundles (the desktop's
     // DesktopNavScaffold feeds the same arms; the construction lives in
     // shared/feature/shell). The model's signals (admin gate, update
     // check, surprise/search prefill) and the Play On controller meet the

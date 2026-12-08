@@ -754,6 +754,8 @@
     <string name="settings_input_bindings_search_hint">Pesquisar controlos</string>
     <string name="settings_input_bindings_search_empty">Nenhum controlo corresponde</string>
     <string name="settings_input_bindings_preset_label">Predefinição de toque</string>
+    <string name="settings_input_bindings_locked_banner">Os atalhos de entrada estão bloqueados pelo administrador do servidor.</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">A predefinição de toque está bloqueada pelo administrador do servidor.</string>
     <string name="settings_input_bindings_count">%1$d atribuições</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d alteradas</string>
     <string name="settings_input_bindings_add_shortcut">Adicionar atalho de teclado</string>

@@ -197,6 +197,8 @@ data class DetailPreferences(
     val promotedRailSource: PromotedRailSource = PromotedRailSource.DEFAULT,
     /** 2-line overview snippets on the season lists' episode rows. */
     val episodeOverviewPreview: Boolean = false,
+    /** Elsewhere streaming-provider settings on library Movie/Series/Season details. */
+    val elsewhereConfig: ElsewhereConfig = ElsewhereConfig(),
 ) {
     /** Whether [seriesId]'s theme music is per-series muted. */
     fun isThemeMusicMutedFor(seriesId: String): Boolean = seriesId in themeMusicMutedSeriesIds

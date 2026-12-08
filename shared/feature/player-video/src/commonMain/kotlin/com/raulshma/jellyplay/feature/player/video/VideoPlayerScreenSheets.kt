@@ -414,6 +414,8 @@ internal fun PlayerSheetRouter(
             // RenderSheetModule.Content; the "save for this series" toggle
             // rides the inputs bundle.
             RenderSheetModule.Content(moduleScope)
+        is PlayerSheet.SubtitleCueSearch ->
+            SubtitleCueSearchSheetModule.Content(moduleScope)
         PlayerSheet.None -> { }
     }
 }

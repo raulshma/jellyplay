@@ -71,7 +71,6 @@ import com.raulshma.jellyplay.feature.player.video.state.SeekChipCommitClock
 import com.raulshma.jellyplay.feature.player.video.engine.AspectRatio
 import com.raulshma.jellyplay.feature.player.video.engine.ZoomSafeSubtitleStrategy
 import com.raulshma.jellyplay.feature.player.video.components.AmbientBackdropLayer
-import com.raulshma.jellyplay.feature.player.video.components.PauseDetailsOverlay
 import com.raulshma.jellyplay.feature.player.video.components.PauseIdleOverlay
 import com.raulshma.jellyplay.feature.player.video.components.rememberPauseIdleController
 import com.raulshma.jellyplay.feature.player.video.components.PlaybackErrorDialog
@@ -388,6 +387,7 @@ fun VideoPlayerScreen(
         detachForBackgroundCast = { viewModel.onEvent(VideoPlayerUiEvent.DetachForBackgroundCast) },
         setScreenLocked = { viewModel.onEvent(VideoPlayerUiEvent.SetScreenLocked(it)) },
         clearPlayerView = { playerViewRef = null },
+        desktopAutoPipOnFocusLoss = uiState.uiPrefs.desktopAutoPipOnFocusLoss,
     )
 
     // The BACK hide-or-exit ladder (the seam's Android actual wires the
@@ -877,39 +877,29 @@ fun VideoPlayerScreen(
             viewModel.onEvent(VideoPlayerUiEvent.UserInteraction)
         }
     }
-    val actionExecutor = remember(gestureController, chrome) {
-        PlayerActionExecutor(
-            getInputMap = { currentInputMap },
-            chrome = chrome,
-            getIsPlaying = { currentIsPlaying },
-            getPlaybackSpeed = { uiState.playbackSpeed },
-            getSubtitleOffsetMs = { uiState.subtitleStyle.offsetMs },
-            getSupportsAudioDelay = { uiState.engineCapabilities.supportsAudioDelay },
-            getAudioDelayMs = { viewModel.sessionSlices.controls.effectsState.value.audioDelayMs },
-            getSeekStepMs = { currentSeekDurationMs },
-            getSeekPreset = { uiState.gestures.keyboardSeekPreset },
-            getHasNextEpisode = { uiState.episodes.nextEpisode != null || uiState.hasQueuedNext },
-            getHasPreviousEpisode = { uiState.episodes.previousEpisode != null },
-            getCurrentPositionMs = { viewModel.sessionSlices.controls.engine?.currentPositionMs ?: 0L },
-            getDurationMs = { viewModel.sessionSlices.controls.engine?.durationMs ?: 0L },
-            onSeekCommit = { doSeekTo(it) },
-            doTogglePlayPause = { currentDoTogglePlayPause() },
-            doPlay = doPlay,
-            doPause = doPause,
-            toggleOrientation = { currentToggleOrientation() },
-            streamVolumeAdjuster = { up -> currentStreamVolumeAdjuster(up) },
-            setAudioDelay = { ms -> viewModel.sessionSlices.controls.setAudioDelay(ms) },
-            onUiEvent = { viewModel.onEvent(it) },
-            doSeekForward = doSeekForward,
-            doSeekBack = doSeekBack,
-            setShowDelayOverlay = { showDelayOverlay = it },
-            onBack = { currentOnBack() },
-            onScreenshotClick = { currentOnScreenshotClick() },
-            performConfirmHaptic = performConfirmHaptic,
-            onUserInteraction = onKeyUserInteraction,
-            gestureController = gestureController,
-        )
-    }
+    val actionExecutor = rememberPlayerActionExecutor(
+        viewModel = viewModel,
+        controls = viewModel.sessionSlices.controls,
+        gestureController = gestureController,
+        chrome = chrome,
+        getInputMap = { currentInputMap },
+        getIsPlaying = { currentIsPlaying },
+        getSeekStepMs = { currentSeekDurationMs },
+        onSeekCommit = { doSeekTo(it) },
+        doTogglePlayPause = { currentDoTogglePlayPause() },
+        doPlay = doPlay,
+        doPause = doPause,
+        toggleOrientation = { currentToggleOrientation() },
+        streamVolumeAdjuster = { up -> currentStreamVolumeAdjuster(up) },
+        doSeekForward = doSeekForward,
+        doSeekBack = doSeekBack,
+        setShowDelayOverlay = { showDelayOverlay = it },
+        onBack = { currentOnBack() },
+        onScreenshotClick = { currentOnScreenshotClick() },
+        performConfirmHaptic = performConfirmHaptic,
+        onUserInteraction = onKeyUserInteraction,
+        openSheet = { sheet -> currentSheet = sheet },
+    )
     val seekState = actionExecutor.seekState
 
     // The input-dispatch module's ONE instance (the GLOSSARY "Input dispatch
@@ -1404,30 +1394,18 @@ fun VideoPlayerScreen(
                 performConfirmHaptic = performConfirmHaptic,
             )
 
-            // ── Pause details (#13) ─────────────────────────────────────────
-            // Shows immediately on pause (unlike the #11 screensaver, which
-            // waits out the idle budget): a quiet bottom-start panel with the
-            // item's title, metadata line, synopsis and top-billed cast —
-            // all data the uiState projection already carries. Yields to the
-            // screensaver when both are active (the policy fold below), and
-            // the initial-load/buffering windows stay excluded from "paused".
-            AnimatedVisibility(
-                visible = shouldShowPauseDetails(
-                    enabled = uiState.uiPrefs.pauseDetailsEnabled,
-                    isPaused = !isPlaying && !uiState.isInitializing,
-                    hasDetails = uiState.title.isNotBlank() || uiState.media.overview.isNotBlank(),
-                    screensaverActive = pauseIdleActive,
-                ),
-                enter = fadeIn(tween(pauseDetailsFadeInMs(uiState.uiPrefs.pauseFadeStyle), easing = AlphaEasing)),
-                exit = fadeOut(tween(pauseDetailsFadeOutMs(uiState.uiPrefs.pauseFadeStyle), easing = AlphaEasing)),
-            ) {
-                PauseDetailsOverlay(
-                    title = uiState.title,
-                    metadataLine = uiState.subtitle,
-                    synopsis = uiState.media.overview,
-                    cast = uiState.media.people,
-                )
-            }
+            PlayerPauseAndAdvisoryTier(
+                uiState = uiState,
+                currentPositionFlow = viewModel.currentPositionMs,
+                durationMs = duration,
+                playbackSpeed = playbackSpeed,
+                isPlaying = isPlaying,
+                pauseIdleActive = pauseIdleActive,
+                isInPipMode = isInPipMode,
+                isScreenLocked = isScreenLocked,
+                isCasting = isCastConnected,
+                onResume = doPlay,
+            )
 
             if (isScreenLocked && !isInPipMode) {
                 PlayerLockOverlayTier(
@@ -1661,14 +1639,12 @@ fun VideoPlayerScreen(
                 viewModel.remoteScreenshotRequests.collect { onScreenshotClick() }
             }
 
-            // Transparent VLC-style subtitle-delay overlay. Sits over the video
-            // (below the control chrome) so the user can watch subtitles shift.
-            // Passes empty-space taps through to the host gesture layer.
             if (showDelayOverlay && !isInPipMode && !isScreenLocked) {
                 PlayerSubtitleDelayOverlay(
                     currentDelayMs = uiState.subtitleStyle.offsetMs,
                     onChange = { viewModel.onEvent(VideoPlayerUiEvent.SetSubtitleDelay(it)) },
                     onDismiss = { showDelayOverlay = false },
+                    onOpenCueSearch = { showDelayOverlay = false; openSheet(PlayerSheet.SubtitleCueSearch) },
                 )
             }
 
@@ -1700,6 +1676,8 @@ fun VideoPlayerScreen(
                     tvTrickplayBitmap = if (isTv) trickplayFeeds.tvBitmap else null,
                     isMuted = uiState.isMuted,
                     onMuteClick = onMuteClick,
+                    lastJumpBackPositionFlow = controls.lastJumpBackPositionMs,
+                    onJumpBackClick = arms.onJumpBackClick,
                 ),
                 gestures = GestureControls(
                     onBack = onBack,
@@ -1765,6 +1743,10 @@ fun VideoPlayerScreen(
                     showPlaybackMetadata = uiState.uiPrefs.showPlaybackMetadata,
                     hasMultipleVersions = uiState.media.mediaSources.size > 1,
                     mpvConfigNoticeActive = engine?.subtitleStyleOwnership?.isActive == true,
+                    showOsdRatings = uiState.uiPrefs.playerOsdRatingsEnabled,
+                    officialRating = uiState.media.officialRating,
+                    communityRating = uiState.media.communityRating,
+                    criticRating = uiState.media.criticRating,
                 ),
                 isVisible = chrome.visible && !isInPipMode && !isScreenLocked,
                 capabilities = uiState.engineCapabilities,
@@ -1791,6 +1773,8 @@ fun VideoPlayerScreen(
                 // The player-chrome customization cluster (prefs mirrors).
                 overlayAnimations = uiState.uiPrefs.overlayAnimations,
                 showPrevNextButtons = uiState.uiPrefs.showPrevNextButtons,
+                pipButtonEnabled = uiState.uiPrefs.pipButtonEnabled,
+                jumpBackButtonEnabled = uiState.uiPrefs.jumpBackButtonEnabled,
                 controlLayout = uiState.uiPrefs.controlLayout,
                 showEngineBadge = uiState.uiPrefs.showEngineBadge,
                 // The engine chip's label: the session's preferred engine —

@@ -14,11 +14,13 @@ import com.raulshma.jellyplay.core.model.DetailBackdropResolution
 import com.raulshma.jellyplay.core.model.DetailChapterCardSize
 import com.raulshma.jellyplay.core.model.DetailDensity
 import com.raulshma.jellyplay.core.model.DetailStaggerStyle
+import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryViewMode
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.PromotedRailSource
+import com.raulshma.jellyplay.core.model.RandomPickerConfig
 import com.raulshma.jellyplay.core.model.SmartPlayPriority
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -137,6 +139,8 @@ class LibraryStore constructor(
         val DETAIL_STREAM_FALLBACK_LANGUAGE = stringPreferencesKey(LibraryPreferenceSpecs.DETAIL_STREAM_FALLBACK_LANGUAGE.keyName)
         val DETAIL_PROMOTED_RAIL_SOURCE = stringPreferencesKey(LibraryPreferenceSpecs.DETAIL_PROMOTED_RAIL_SOURCE.keyName)
         val DETAIL_EPISODE_OVERVIEW_PREVIEW = booleanPreferencesKey(LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.keyName)
+        val RANDOM_PICKER_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.keyName)
+        val ELSEWHERE_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.ELSEWHERE_CONFIG.keyName)
     }
 
     val library: StateFlow<LibrarySlice> =
@@ -211,6 +215,8 @@ class LibraryStore constructor(
             ?: DETAIL_STREAM_FALLBACK_LANGUAGE_DEFAULT,
         detailPromotedRailSource = LibraryPreferenceSpecs.DETAIL_PROMOTED_RAIL_SOURCE.readFrom(prefs),
         detailEpisodeOverviewPreview = LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.readFrom(prefs),
+        randomPickerConfig = LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.readFrom(prefs),
+        elsewhereConfig = LibraryPreferenceSpecs.ELSEWHERE_CONFIG.readFrom(prefs),
     )
 
     // ------------------------------------------------------------------
@@ -536,6 +542,14 @@ class LibraryStore constructor(
         dataStore.edit { LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.writeTo(it, enabled) }
     }
 
+    suspend fun setRandomPickerConfig(config: RandomPickerConfig) {
+        dataStore.edit { LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.writeTo(it, config) }
+    }
+
+    suspend fun setElsewhereConfig(config: ElsewhereConfig) {
+        dataStore.edit { LibraryPreferenceSpecs.ELSEWHERE_CONFIG.writeTo(it, config) }
+    }
+
     suspend fun setLibraryGroupBy(groupBy: GroupBy) {
         dataStore.edit { LibraryPreferenceSpecs.LIBRARY_GROUP_BY.writeTo(it, groupBy) }
     }
@@ -637,6 +651,8 @@ class LibraryStore constructor(
             prefs[Keys.DETAIL_STREAM_FALLBACK_LANGUAGE] = slice.detailStreamFallbackLanguage
             LibraryPreferenceSpecs.DETAIL_PROMOTED_RAIL_SOURCE.writeTo(prefs, slice.detailPromotedRailSource)
             LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.writeTo(prefs, slice.detailEpisodeOverviewPreview)
+            LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.writeTo(prefs, slice.randomPickerConfig)
+            LibraryPreferenceSpecs.ELSEWHERE_CONFIG.writeTo(prefs, slice.elsewhereConfig)
         }
     }
 }
@@ -803,4 +819,8 @@ data class LibrarySlice(
     val detailPromotedRailSource: PromotedRailSource = LibraryPreferenceSpecs.DETAIL_PROMOTED_RAIL_SOURCE.default,
     /** 2-line overview snippets on the season lists' episode rows. */
     val detailEpisodeOverviewPreview: Boolean = LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.default,
+    /** Persisted Library-Wide Random Picker filter & source configuration. */
+    val randomPickerConfig: RandomPickerConfig = LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.default,
+    /** Persisted Elsewhere streaming-provider config on library detail pages. */
+    val elsewhereConfig: ElsewhereConfig = LibraryPreferenceSpecs.ELSEWHERE_CONFIG.default,
 )

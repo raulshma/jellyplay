@@ -4,8 +4,8 @@ import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
 
 /**
  * The shell's EXECUTION surface for the shortcut action vocabulary
- * ([ShortcutAction] — Surprise Me / Play On / offline toggle): one module per
- * shell that owns both halves of the dispatcher —
+ * ([ShortcutAction] — Surprise Me / Random Pick / Play On / offline toggle):
+ * one module per shell that owns both halves of the dispatcher —
  *
  *  - **capability** ([supports] / [supportedActions]): whether this shell can
  *    actually run the action, derived from which execution arms were supplied
@@ -43,6 +43,12 @@ import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
  *   the platform [com.raulshma.jellyplay.core.data.offline.OfflineModeManager]
  *   (desktop's manual toggle is that manager's documented only path).
  *   `null` = unsupported.
+ * @param openRandomPicker fires a Library-Wide Random Picker request — a
+ *   DIRECT pick with the saved config, answered by the shell-rooted picker
+ *   host (both shells compose one; the shared composition arms this from its
+ *   own request stream, so the action is supported wherever that composition
+ *   is used). Needs no focusHome: the host sits above the section graph.
+ *   `null` = unsupported (a bare surface in tests).
  * @param onUnsupported the loud-but-non-crashing failure for an action this
  *   shell did not arm — reachable only through a stored definition that
  *   outlived a capability change (the customize editor filters unsupported
@@ -55,6 +61,7 @@ class ShortcutActionSurface(
     private val requestPlayOn: (() -> Unit)?,
     private val toggleOffline: (() -> Unit)?,
     private val onUnsupported: (ShortcutAction) -> Unit,
+    private val openRandomPicker: (() -> Unit)? = null,
 ) {
 
     /**
@@ -65,6 +72,7 @@ class ShortcutActionSurface(
      */
     val supportedActions: Set<ShortcutAction> = buildSet {
         if (armSurprise != null) add(ShortcutAction.SURPRISE_ME)
+        if (openRandomPicker != null) add(ShortcutAction.RANDOM_PICK)
         if (requestPlayOn != null) add(ShortcutAction.PLAY_ON)
         if (toggleOffline != null) add(ShortcutAction.TOGGLE_OFFLINE)
     }
@@ -93,6 +101,10 @@ class ShortcutActionSurface(
                     focusHome()
                     arm()
                 }
+            }
+            ShortcutAction.RANDOM_PICK -> {
+                val arm = openRandomPicker
+                if (arm == null) onUnsupported(action) else arm()
             }
             ShortcutAction.PLAY_ON -> {
                 val arm = requestPlayOn

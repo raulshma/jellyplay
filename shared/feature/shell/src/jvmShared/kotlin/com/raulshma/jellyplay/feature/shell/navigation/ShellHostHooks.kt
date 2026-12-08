@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.shell.navigation
 
 import com.raulshma.jellyplay.core.model.HomeMode
 import com.raulshma.jellyplay.feature.home.navigation.HomePlayOnRedirect
+import com.raulshma.jellyplay.feature.library.random.RandomPickerRequest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -33,6 +34,26 @@ class ShellHostHooks(
     val admin: ShellAdminHooks,
     /** searchSection's prefill channel — see [ShellSearchHooks]. */
     val search: ShellSearchHooks,
+    /** The Random Picker's request stream + header entry point — see [ShellRandomPickerHooks]. */
+    val randomPicker: ShellRandomPickerHooks,
+)
+
+/**
+ * The Library-Wide Random Picker's shell bundle. Unlike the other groups
+ * nothing here differs per shell: the shared composition owns the request
+ * stream ([rememberShellComposition]) and every shell composes ONE
+ * library-feature `RandomPickerSheetHost` over it, so the shortcut action and
+ * the header entry points reach the picker from every screen.
+ *
+ * @param requests the request stream the shell-rooted host collects — the
+ *   shortcut surface's RANDOM_PICK arm (a direct pick) and [openPicker] both
+ *   emit into it.
+ * @param openPicker arms a sheet-open request — the Library / Home header
+ *   entry points' path (configuration + Pick).
+ */
+data class ShellRandomPickerHooks(
+    val requests: Flow<RandomPickerRequest>,
+    val openPicker: () -> Unit,
 )
 
 /**
@@ -57,10 +78,10 @@ class ShellHostHooks(
  *   [kotlinx.coroutines.flow.emptyFlow] (an identity-stable singleton).
  * @param shortcutActions the shell's shortcut-action execution surface
  *   ([ShortcutActionSurface]) — the ONE dispatcher for the header shortcut
- *   actions (Surprise Me / Play On / offline toggle) behind every action
- *   surface: the home dock's header pills, the Android overflow menu's action
- *   fold, and — through [ShortcutActionSurface.supportedActions] — the
- *   shortcuts-customize editor's picker. Required, with no default: a shell
+ *   actions (Surprise Me / Random Pick / Play On / offline toggle) behind
+ *   every action surface: the home dock's header pills, the Android overflow
+ *   menu's action fold, and — through [ShortcutActionSurface.supportedActions] —
+ *   the shortcuts-customize editor's picker. Required, with no default: a shell
  *   that cannot run an action arms the surface accordingly (null arm) instead
  *   of passing a silent no-op lambda — a shell must never make a pinned
  *   action click do nothing.
