@@ -1,7 +1,9 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.model.ElsewhereAvailability
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +55,8 @@ data class DetailLateEnrichments(
     val seasonRatings: Map<String, Map<Int, com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore>> = emptyMap(),
     val hasIntroSegment: Boolean = false,
     val hasCreditSegment: Boolean = false,
+    val releaseDates: TmdbReleaseDates? = null,
+    val elsewhere: ElsewhereAvailability? = null,
     val smartPlayTarget: DetailUiState.SmartPlayTarget? = null,
     val book: DetailUiState.BookDetailState? = null,
 ) {
@@ -89,6 +93,8 @@ fun DetailUiState.lateEnrichments(): DetailLateEnrichments = DetailLateEnrichmen
     seasonRatings = seasonRatings,
     hasIntroSegment = hasIntroSegment,
     hasCreditSegment = hasCreditSegment,
+    releaseDates = releaseDates,
+    elsewhere = elsewhere,
     smartPlayTarget = smartPlayTarget,
     book = book,
 )
@@ -120,6 +126,8 @@ fun DetailUiState.withoutLateEnrichments(): DetailUiState = copy(
     seasonRatings = emptyMap(),
     hasIntroSegment = false,
     hasCreditSegment = false,
+    releaseDates = null,
+    elsewhere = null,
     smartPlayTarget = null,
     book = null,
 )
@@ -146,6 +154,8 @@ fun DetailUiState.mergedWith(late: DetailLateEnrichments): DetailUiState = copy(
     seasonRatings = late.seasonRatings,
     hasIntroSegment = late.hasIntroSegment,
     hasCreditSegment = late.hasCreditSegment,
+    releaseDates = late.releaseDates,
+    elsewhere = late.elsewhere,
     smartPlayTarget = late.smartPlayTarget,
     book = late.book,
 )

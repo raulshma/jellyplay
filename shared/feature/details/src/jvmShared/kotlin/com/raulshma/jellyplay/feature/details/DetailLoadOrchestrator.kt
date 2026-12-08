@@ -23,6 +23,7 @@ import com.raulshma.jellyplay.core.model.CollectionSummary
 import com.raulshma.jellyplay.core.model.DetailCapabilities
 import com.raulshma.jellyplay.core.model.DetailOrigin
 import com.raulshma.jellyplay.core.model.DetailPreferences
+import com.raulshma.jellyplay.core.model.ElsewhereAvailability
 import com.raulshma.jellyplay.core.model.HomeFreshness
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
@@ -36,8 +37,10 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.NetworkStatus
 import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.SearchResult
+import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.seerr.SeerrRatings
+import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderRegion
 import com.raulshma.jellyplay.core.model.seerr.TmdbDetails
 import com.raulshma.jellyplay.core.model.seriesIdForDetail
 import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
@@ -628,6 +631,35 @@ internal class DetailLoadOrchestrator(
             seasonNumber: Int,
         ): Map<Int, JellyPlayEpisodeScore>? =
             pluginArms.tmdbSeasonRatings(tmdbId, seasonNumber)
+
+        override suspend fun tmdbMovieReleaseDates(tmdbId: Int): TmdbReleaseDates? =
+            runCatchingRethrowingCancellation {
+                tmdbApiClient?.getMovieReleaseDates(tmdbId)?.getOrNull()
+            }.getOrNull()
+
+        override suspend fun tmdbWatchProviders(
+            tmdbId: Int,
+            mediaType: MediaType,
+        ): Map<String, SeerrWatchProviderRegion>? =
+            runCatchingRethrowingCancellation {
+                tmdbApiClient?.getWatchProviders(tmdbId, mediaType)?.getOrNull()
+            }.getOrNull()
+
+        override suspend fun tmdbSeasonWatchProviders(
+            tmdbId: Int,
+            seasonNumber: Int,
+        ): Map<String, SeerrWatchProviderRegion>? =
+            runCatchingRethrowingCancellation {
+                tmdbApiClient?.getSeasonWatchProviders(tmdbId, seasonNumber)?.getOrNull()
+            }.getOrNull()
+
+        override suspend fun seriesTmdbId(seriesId: String): Int? =
+            runCatchingRethrowingCancellation {
+                detailFeed.getMediaDetail(seriesId, force = false).getOrNull()?.let { resolveTmdbId(it) }
+            }.getOrNull()
+
+        override fun seerrStreamingRegion(): String =
+            remoteDiscovery.seerrRepository.preferences.value.streamingRegion
     }
 
     private val similarRoles = object : DetailSimilarRoles {

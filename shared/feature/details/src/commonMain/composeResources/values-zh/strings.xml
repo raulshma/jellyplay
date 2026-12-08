@@ -555,4 +555,24 @@
     <string name="detail_download_series_arm_hint">在不下载剧集的情况下将其加入自动下载。新剧集将跟随自动下载设置。</string>
     <string name="detail_download_series_arm_action">添加</string>
     <string name="detail_download_series_armed">剧集已加入自动下载，新剧集将跟随自动下载设置。</string>
+    <string name="detail_link_letterboxd">Letterboxd</string>
+    <string name="detail_link_simkl">SIMKL</string>
+    <string name="detail_header_progress_watched">已看 %1$s</string>
+    <string name="detail_header_progress_remaining">剩余 %1$s</string>
+    <string name="detail_header_progress_count_watched">已看 %1$d/%2$d</string>
+    <string name="detail_header_progress_count_remaining">剩余 %1$d 项</string>
+    <string name="detail_header_bitrate_video">视频 · %1$s</string>
+    <string name="detail_header_bitrate_total">总码率 · %1$s</string>
+    <string name="detail_header_release_cinema">院线 · %1$s</string>
+    <string name="detail_header_release_digital">数字 · %1$s</string>
+    <string name="detail_header_release_physical">实体碟片 · %1$s</string>
+    <string name="detail_header_air_next">下次播出 · %1$s</string>
+    <string name="detail_header_air_last">上次播出 · %1$s</string>
+    <string name="detail_header_audio_language_format">音轨 · %1$s</string>
+    <string name="detail_elsewhere_title">观看平台</string>
+    <string name="detail_elsewhere_search_country">搜索国家代码 (如 US, GB, JP)</string>
+    <string name="detail_elsewhere_open_justwatch">在 TMDB 上查看</string>
+    <string name="detail_elsewhere_not_available">当前在 %1$s 暂无流媒体片源</string>
+    <string name="detail_elsewhere_season_single">第%1$d季</string>
+    <string name="detail_elsewhere_season_range">第%1$d–%2$d季</string>
 </resources>

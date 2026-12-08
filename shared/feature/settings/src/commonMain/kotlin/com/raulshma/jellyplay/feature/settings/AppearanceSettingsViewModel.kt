@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.settings
 import com.raulshma.jellyplay.core.datastore.PreferencesEditor
 import com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore
 import com.raulshma.jellyplay.core.model.AppearanceScreenPreferences
+import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.NavigationCustomizationPreferences
 import com.raulshma.jellyplay.core.model.PerformanceLevel
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
@@ -27,6 +28,9 @@ class AppearanceSettingsViewModel(
 
     /** Appearance-screen slice — recomposes this screen only on appearance-field writes. */
     val preferences: StateFlow<AppearanceScreenPreferences> = projections.appearanceScreenPreferences
+
+    /** Detail-preferences slice — backs the Elsewhere editor on the detail display screen. */
+    val detailPreferences: StateFlow<DetailPreferences> = projections.detailPreferences
 
     /** Navigation-customization slice, consumed by the embedded `NavigationCustomizationGroup`. */
     val navigationCustomizationPreferences: StateFlow<NavigationCustomizationPreferences> =

@@ -1358,4 +1358,16 @@
     <string name="settings_auto_arm_from_arr_subtitle">ダウンロード済みエピソードがなくても、Sonarrで管理中のシリーズを自動ダウンロードの対象にします（実験的機能）</string>
     <string name="ss_auto_arm_from_arr_title">Sonarrのシリーズを自動で追加</string>
     <string name="ss_auto_arm_from_arr_subtitle">ダウンロード済みエピソードがなくても、Sonarrで管理中のシリーズを自動ダウンロードの対象にします</string>
+    <string name="settings_detail_section_elsewhere">視聴できるサービス (Elsewhere)</string>
+    <string name="settings_elsewhere_title">視聴できるサービス (Elsewhere)</string>
+    <string name="settings_elsewhere_subtitle">配信地域、プロバイダーの絞り込み、未配信時メッセージ</string>
+    <string name="settings_elsewhere_enabled">詳細ページに Elsewhere を表示</string>
+    <string name="settings_elsewhere_use_seerr_region">Seerr 設定から地域を同期</string>
+    <string name="settings_elsewhere_preferred_region">優先国コード</string>
+    <string name="settings_elsewhere_default_providers">許可プロバイダー一覧 (カンマ区切り)</string>
+    <string name="settings_elsewhere_ignore_regex">除外プロバイダー (正規表現)</string>
+    <string name="settings_elsewhere_custom_message">未配信時のカスタムメッセージ</string>
+    <string name="settings_elsewhere_dialog_save">保存</string>
+    <string name="settings_elsewhere_dialog_cancel">キャンセル</string>
+    <string name="settings_elsewhere_dialog_reset">リセット</string>
 </resources>

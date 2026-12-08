@@ -50,6 +50,9 @@ internal enum class DetailSectionKind(val delayIndex: Int) {
     /** JellyPlay companion plugin's aggregated external-ratings chip row (ADR 0010). */
     PLUGIN_RATINGS(3),
 
+    /** Cross-region TMDB streaming availability ("Elsewhere" / Where to Watch). */
+    ELSEWHERE(3),
+
     /** Book Contents (TOC cache) or the video chapter thumbnail row — first match wins. */
     CHAPTERS_OR_TOC(4),
 

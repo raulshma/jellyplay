@@ -98,10 +98,28 @@ import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
+import com.raulshma.jellyplay.core.ui.util.formatFileSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_last
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_next
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_audio_language_format
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_bitrate_total
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_bitrate_video
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_count_remaining
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_count_watched
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_remaining
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_watched
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_cinema
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_digital
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_physical
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_letterboxd
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_simkl
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_finished_badge
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_format_comic
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_page_progress
@@ -285,6 +303,22 @@ private fun DetailLogoTitle(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun HeaderDatePill(text: String) {
+    Box(
+        modifier = Modifier
+            .clip(ShapeCache.smooth4)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+        )
     }
 }
 
@@ -683,6 +717,158 @@ internal fun DetailHeaderSection(
                             hasCredits = state.core.hasCreditSegment,
                         )
                     }
+                    // Watch Progress cycling pill (% -> Watched -> Remaining)
+                    val watchProgress = remember(
+                        detail,
+                        state.core.sortedEpisodes,
+                        state.core.episodes,
+                        state.core.collectionItems,
+                        state.core.playlistState,
+                    ) { resolveDetailWatchProgress(state.core, detail) }
+                    watchProgress?.let { progress ->
+                        var progressMode by remember(item.id) { mutableStateOf(DetailWatchProgressMode.PERCENT) }
+                        val progressText = when (progressMode) {
+                            DetailWatchProgressMode.PERCENT -> if (progress.isContainer) {
+                                "${progress.percentInt}% (${progress.watchedCount}/${progress.totalCount})"
+                            } else {
+                                "${progress.percentInt}%"
+                            }
+                            DetailWatchProgressMode.WATCHED -> if (progress.totalTicks > 0L) {
+                                stringResource(
+                                    Res.string.detail_header_progress_watched,
+                                    formatDurationFromTicks(progress.watchedTicks),
+                                )
+                            } else {
+                                stringResource(
+                                    Res.string.detail_header_progress_count_watched,
+                                    progress.watchedCount,
+                                    progress.totalCount,
+                                )
+                            }
+                            DetailWatchProgressMode.REMAINING -> if (progress.totalTicks > 0L) {
+                                stringResource(
+                                    Res.string.detail_header_progress_remaining,
+                                    formatDurationFromTicks(progress.remainingTicks),
+                                )
+                            } else {
+                                stringResource(
+                                    Res.string.detail_header_progress_count_remaining,
+                                    (progress.totalCount - progress.watchedCount).coerceAtLeast(0),
+                                )
+                            }
+                        }
+                        val progressFocus = rememberTvFocusState(focusedScale = 1.05f)
+                        Box(
+                            modifier = Modifier
+                                .clip(ShapeCache.smooth4)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                                .then(progressFocus.focusModifier)
+                                .then(Modifier.tvFocusIndicator(progressFocus, ShapeCache.smooth4))
+                                .clickable { progressMode = progressMode.next() }
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = progressText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                            )
+                        }
+                    }
+                    // File size & Video <-> Total Bitrate toggle pill
+                    val mediaMetrics = remember(detail, state.selectedVersionId) {
+                        resolveDetailMediaMetrics(detail, state.selectedVersionId)
+                    }
+                    mediaMetrics?.fileSizeBytes?.let { bytes ->
+                        Box(
+                            modifier = Modifier
+                                .clip(ShapeCache.smooth4)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = formatFileSize(bytes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                            )
+                        }
+                    }
+                    if (mediaMetrics?.videoBitrateBps != null || mediaMetrics?.totalBitrateBps != null) {
+                        var showTotalBitrate by remember(item.id, state.selectedVersionId) { mutableStateOf(false) }
+                        val canToggleBitrate =
+                            mediaMetrics.videoBitrateBps != null && mediaMetrics.totalBitrateBps != null
+                        val activeBps = if (showTotalBitrate) {
+                            mediaMetrics.totalBitrateBps ?: mediaMetrics.videoBitrateBps
+                        } else {
+                            mediaMetrics.videoBitrateBps ?: mediaMetrics.totalBitrateBps
+                        }
+                        if (activeBps != null) {
+                            val formattedBps = remember(activeBps) { MediaInfoFormat.formatBitrate(activeBps) }
+                            val bitrateLabel = if (showTotalBitrate || mediaMetrics.videoBitrateBps == null) {
+                                stringResource(Res.string.detail_header_bitrate_total, formattedBps)
+                            } else {
+                                stringResource(Res.string.detail_header_bitrate_video, formattedBps)
+                            }
+                            val bitrateFocus = rememberTvFocusState(focusedScale = 1.05f)
+                            Box(
+                                modifier = Modifier
+                                    .clip(ShapeCache.smooth4)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                    .then(if (canToggleBitrate) bitrateFocus.focusModifier else Modifier)
+                                    .then(if (canToggleBitrate) Modifier.tvFocusIndicator(bitrateFocus, ShapeCache.smooth4) else Modifier)
+                                    .then(
+                                        if (canToggleBitrate) {
+                                            Modifier.clickable { showTotalBitrate = !showTotalBitrate }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = bitrateLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                )
+                            }
+                        }
+                    }
+                    // Movie Cinema / Digital / Physical release date pills
+                    if (item.mediaType == MediaType.MOVIE) {
+                        state.core.releaseDates?.let { dates ->
+                            dates.cinemaDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                                HeaderDatePill(stringResource(Res.string.detail_header_release_cinema, formatDate(iso)))
+                            }
+                            dates.digitalDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                                HeaderDatePill(stringResource(Res.string.detail_header_release_digital, formatDate(iso)))
+                            }
+                            dates.physicalDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                                HeaderDatePill(stringResource(Res.string.detail_header_release_physical, formatDate(iso)))
+                            }
+                        }
+                    }
+                    // Series / Season Next & Last Air Date pills
+                    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+                    val airDates = remember(
+                        item,
+                        state.core.upcomingEpisodes,
+                        state.core.episodes,
+                        state.core.sortedEpisodes,
+                        today,
+                    ) {
+                        resolveSeriesAirDates(
+                            item = item,
+                            upcomingEpisodes = state.core.upcomingEpisodes,
+                            episodes = state.core.episodes,
+                            sortedEpisodes = state.core.sortedEpisodes,
+                            today = today,
+                        )
+                    }
+                    airDates?.nextAirDate?.let { iso ->
+                        HeaderDatePill(stringResource(Res.string.detail_header_air_next, formatDate(iso)))
+                    }
+                    airDates?.lastAirDate?.let { iso ->
+                        HeaderDatePill(stringResource(Res.string.detail_header_air_last, formatDate(iso)))
+                    }
                 }
             }
 
@@ -732,6 +918,34 @@ internal fun DetailHeaderSection(
                             Route.LibrarySection(
                                 title = tag.name,
                                 tag = tag.name,
+                            ),
+                        )
+                    },
+                )
+            }
+
+            val audioLanguages = remember(detail, state.selectedVersionId) {
+                resolveDetailAudioLanguages(detail, state.selectedVersionId, ::languageDisplayName)
+            }
+            if (audioLanguages.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                val audioTagNavEnabled = state.core.capabilities.tagNavigation
+                val audioChipsLabeled = audioLanguages.map { chip ->
+                    chip to stringResource(Res.string.detail_header_audio_language_format, chip.displayName)
+                }
+                DetailChipRow(
+                    chips = audioChipsLabeled,
+                    key = { it.first.rawLanguage },
+                    contentType = "audio_language",
+                    navigable = audioTagNavEnabled,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.95f),
+                    label = { it.second },
+                    onClick = { (chip, _) ->
+                        callbacks.navigation.onNavigate(
+                            Route.LibrarySection(
+                                title = chip.displayName,
+                                tag = chip.filterTag,
                             ),
                         )
                     },
@@ -929,6 +1143,8 @@ internal fun DetailOverviewSection(
     // show_external_links preference is off. Shown after the media description.
     val tmdbLinkLabel = stringResource(Res.string.detail_link_tmdb)
     val imdbLinkLabel = stringResource(Res.string.detail_link_imdb)
+    val letterboxdLinkLabel = stringResource(Res.string.detail_link_letterboxd)
+    val simklLinkLabel = stringResource(Res.string.detail_link_simkl)
     // Memoized on exactly the inputs the merge reads (the SeasonsSection
     // note: collection keys, not the whole detail's data-class equality).
     val externalLinks = remember(
@@ -937,12 +1153,16 @@ internal fun DetailOverviewSection(
         item.mediaType,
         tmdbLinkLabel,
         imdbLinkLabel,
+        letterboxdLinkLabel,
+        simklLinkLabel,
     ) {
         buildDetailExternalLinks(
             detail = detail,
             mediaType = if (item.mediaType == MediaType.MOVIE) "movie" else "tv",
             tmdbLabel = tmdbLinkLabel,
             imdbLabel = imdbLinkLabel,
+            letterboxdLabel = letterboxdLinkLabel,
+            simklLabel = simklLinkLabel,
         )
     }
     val showExternalLinks = detailExternalLinksVisible(

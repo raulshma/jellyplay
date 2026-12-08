@@ -339,14 +339,14 @@ class SpecDerivedSearchItemsTest {
     }
 
     @Test
-    fun `appearance detail list keeps its 17-row visible order and deep-links the leaf`() {
+    fun `appearance detail list keeps its 18-row visible order and deep-links the leaf`() {
         // ADR-0017's split of the former "Library & Cards" group, narrowed
         // by the phase-5 reclassification: the visible detail block — the
         // filmography pair, the display toggles, the section-order editor
         // and the play/menu picks. The density/limit tuning moved to the
         // advanced "Density & limits" list below.
         val items = AppearanceDetailSearchItems
-        assertEquals(17, items.size)
+        assertEquals(18, items.size)
         assertEquals(
             listOf(
                 AppearanceRows.ShowFilmographyRoles.id,
@@ -367,6 +367,7 @@ class SpecDerivedSearchItemsTest {
                 AppearanceRows.SmartPlayPriority.id,
                 AppearanceRows.StreamFallbackLanguage.id,
                 AppearanceRows.PromotedRailSource.id,
+                AppearanceRows.Elsewhere.id,
             ),
             items.map { it.id },
         )

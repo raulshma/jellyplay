@@ -97,7 +97,7 @@ class SettingsSearchCatalogTest {
         assertEquals(21, SettingsScreenGroups.appearanceTheme.items.size)
         assertEquals(13, SettingsScreenGroups.appearanceNavigation.items.size)
         assertEquals(22, SettingsScreenGroups.appearanceLibraryViews.items.size)
-        assertEquals(17, SettingsScreenGroups.appearanceDetail.items.size)
+        assertEquals(18, SettingsScreenGroups.appearanceDetail.items.size)
         assertEquals(13, SettingsScreenGroups.appearanceDetailTuning.items.size)
         // The master level row lives in the hub's level group now; the
         // Theme leaf's Performance group keeps only the Reduce Motion toggle.

@@ -183,6 +183,7 @@ class DetailSectionRegistryTest {
                 DetailSectionKind.CHAPTERS_OR_TOC,
                 DetailSectionKind.ALBUM_TRACKS,
                 DetailSectionKind.PLUGIN_RATINGS,
+                DetailSectionKind.ELSEWHERE,
                 DetailSectionKind.UP_NEXT,
                 DetailSectionKind.UPCOMING_EPISODES,
                 DetailSectionKind.SEASONS,
@@ -465,6 +466,10 @@ class DetailSectionRegistryTest {
                                 JellyPlayPluginRating(source = "RT", score = 96.0),
                             ),
                             tmdbReviews = listOf(TmdbReview(id = "r1", content = "...")),
+                            elsewhere = com.raulshma.jellyplay.core.model.ElsewhereAvailability(
+                                activeRegion = "US",
+                                providers = listOf(com.raulshma.jellyplay.core.model.seerr.SeerrWatchProvider(id = 8, name = "Netflix")),
+                            ),
                         ),
                         itemId = "k1",
                     )

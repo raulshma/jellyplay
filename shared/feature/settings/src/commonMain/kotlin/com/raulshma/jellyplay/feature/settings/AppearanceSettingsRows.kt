@@ -70,6 +70,8 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_date
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_date_format_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_dynamic_theming
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_dynamic_theming_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_elsewhere_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_elsewhere_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_newsletter
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_newsletter_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_font_size_app
@@ -1276,6 +1278,17 @@ internal object AppearanceRows {
         gate = RowAdmission.Always,
     )
 
+    val Elsewhere = SettingsRow(
+        id = "elsewhere_config",
+        icon = Tabler.Outline.World,
+        titleRes = Res.string.settings_elsewhere_title,
+        subtitleRes = Res.string.settings_elsewhere_subtitle,
+        searchSubtitleRes = Res.string.settings_elsewhere_subtitle,
+        keywords = listOf("elsewhere", "streaming", "providers", "watch", "tmdb", "region", "country", "details"),
+        route = Route.DetailDisplaySettings(),
+        gate = RowAdmission.Always,
+    )
+
     val EpisodeOverviewPreview = SettingsRow(
         id = "detail_episode_overview_preview",
         icon = Tabler.Outline.TextSize,
@@ -1682,6 +1695,7 @@ internal val AppearanceDetailRows: List<SettingsRow> = listOf(
     AppearanceRows.SmartPlayPriority,
     AppearanceRows.StreamFallbackLanguage,
     AppearanceRows.PromotedRailSource,
+    AppearanceRows.Elsewhere,
 )
 
 /**

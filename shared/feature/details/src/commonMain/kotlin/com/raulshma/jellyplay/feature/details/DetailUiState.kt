@@ -6,10 +6,12 @@ import com.raulshma.jellyplay.core.model.DetailAssets
 import com.raulshma.jellyplay.core.model.DetailCapabilities
 import com.raulshma.jellyplay.core.model.DetailContext
 import com.raulshma.jellyplay.core.model.DetailOrigin
+import com.raulshma.jellyplay.core.model.ElsewhereAvailability
 import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
@@ -105,6 +107,10 @@ data class DetailUiState(
     /** True when the resolved item has an OUTRO (credits) media segment. Paired
      *  with [hasIntroSegment] to drive the detail-side skip chip. Remote-only. */
     val hasCreditSegment: Boolean = false,
+    /** Cinema / Digital / Physical release dates from TMDB (`MOVIE` only). */
+    val releaseDates: TmdbReleaseDates? = null,
+    /** Cross-region TMDB streaming availability ("Where to Watch / Elsewhere"). */
+    val elsewhere: ElsewhereAvailability? = null,
     // ── jellyfin-plugin-jellyplay companion sections (ADR 0010) ──
     // All three reset to empty on navigation/refresh (the clearedForReload
     // defaults) and stay empty on ANY plugin failure — silent absence, never

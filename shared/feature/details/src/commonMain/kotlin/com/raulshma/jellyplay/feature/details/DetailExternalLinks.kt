@@ -85,11 +85,13 @@ private fun externalLinkBrandColor(url: String): Color? = when {
     url.contains("themoviedb.org") -> BrandColors.tmdb
     url.contains("imdb.com") -> BrandColors.imdb
     url.contains("thetvdb.com") -> BrandColors.tvdb
+    url.contains("letterboxd.com") -> BrandColors.letterboxd
+    url.contains("simkl.com") -> BrandColors.simkl
     else -> null
 }
 
 /**
- * Lowercased url host with the `www.` prefix stripped — the dedupe key of
+ * Lowercased url host with `www.` / `api.` prefixes stripped — the dedupe key of
  * [buildDetailExternalLinks]. Null when the url carries no `scheme://`
  * authority (callers then fall back to the whole url as the key, so distinct
  * malformed entries survive and identical ones collapse).
@@ -98,7 +100,10 @@ internal fun externalLinkHost(url: String): String? {
     val rest = url.substringAfter("://", "")
     if (rest.isEmpty()) return null
     val host = rest.substringBefore('/').substringBefore('?').lowercase()
-    return host.removePrefix("www.").ifEmpty { null }
+    return host
+        .removePrefix("www.")
+        .removePrefix("api.")
+        .ifEmpty { null }
 }
 
 /**
@@ -131,11 +136,14 @@ internal fun buildDetailExternalLinks(
     mediaType: String,
     tmdbLabel: String,
     imdbLabel: String,
+    letterboxdLabel: String? = null,
+    simklLabel: String? = null,
 ): List<ExternalUrl> {
+    val tmdbId = resolveTmdbId(detail)?.takeIf { it > 0 }
+    val imdbId = resolveImdbId(detail)
     val merged = buildList {
         addAll(detail.externalUrls)
-        val tmdbId = resolveTmdbId(detail)
-        if (tmdbId != null && tmdbId > 0) {
+        if (tmdbId != null) {
             add(
                 ExternalUrl(
                     name = tmdbLabel,
@@ -143,13 +151,29 @@ internal fun buildDetailExternalLinks(
                 ),
             )
         }
-        resolveImdbId(detail)?.let { imdbId ->
+        imdbId?.let { id ->
             add(
                 ExternalUrl(
                     name = imdbLabel,
-                    url = "https://www.imdb.com/title/$imdbId",
+                    url = "https://www.imdb.com/title/$id",
                 ),
             )
+        }
+        if (letterboxdLabel != null && mediaType == "movie") {
+            val letterboxdUrl = when {
+                imdbId != null -> "https://letterboxd.com/imdb/$imdbId"
+                tmdbId != null -> "https://letterboxd.com/tmdb/$tmdbId"
+                else -> null
+            }
+            letterboxdUrl?.let { add(ExternalUrl(name = letterboxdLabel, url = it)) }
+        }
+        if (simklLabel != null) {
+            val simklUrl = when {
+                imdbId != null -> "https://api.simkl.com/redirect?to=simkl&imdb=$imdbId"
+                tmdbId != null -> "https://api.simkl.com/redirect?to=simkl&tmdb=$tmdbId&type=$mediaType"
+                else -> null
+            }
+            simklUrl?.let { add(ExternalUrl(name = simklLabel, url = it)) }
         }
     }
     // Dedupe by host, first occurrence wins (server entry > constructed twin).

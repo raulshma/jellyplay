@@ -567,4 +567,24 @@
     <string name="detail_download_series_arm_hint">Aktiviert diese Serie, ohne Episoden herunterzuladen. Neue Episoden folgen der Auto-Download-Einstellung.</string>
     <string name="detail_download_series_arm_action">Aktivieren</string>
     <string name="detail_download_series_armed">Serie aktiviert — neue Episoden folgen der Auto-Download-Einstellung.</string>
+    <string name="detail_link_letterboxd">Letterboxd</string>
+    <string name="detail_link_simkl">SIMKL</string>
+    <string name="detail_header_progress_watched">%1$s gesehen</string>
+    <string name="detail_header_progress_remaining">%1$s verbleibend</string>
+    <string name="detail_header_progress_count_watched">%1$d/%2$d gesehen</string>
+    <string name="detail_header_progress_count_remaining">Noch %1$d</string>
+    <string name="detail_header_bitrate_video">Video · %1$s</string>
+    <string name="detail_header_bitrate_total">Gesamt · %1$s</string>
+    <string name="detail_header_release_cinema">Kino · %1$s</string>
+    <string name="detail_header_release_digital">Digital · %1$s</string>
+    <string name="detail_header_release_physical">Physisch · %1$s</string>
+    <string name="detail_header_air_next">Nächste Ausstrahlung · %1$s</string>
+    <string name="detail_header_air_last">Letzte Ausstrahlung · %1$s</string>
+    <string name="detail_header_audio_language_format">Ton · %1$s</string>
+    <string name="detail_elsewhere_title">Verfügbarkeit</string>
+    <string name="detail_elsewhere_search_country">Ländercode suchen (z. B. DE, US, GB)</string>
+    <string name="detail_elsewhere_open_justwatch">Auf TMDB ansehen</string>
+    <string name="detail_elsewhere_not_available">Derzeit nicht im Stream in %1$s verfügbar</string>
+    <string name="detail_elsewhere_season_single">S%1$d</string>
+    <string name="detail_elsewhere_season_range">S%1$d–S%2$d</string>
 </resources>

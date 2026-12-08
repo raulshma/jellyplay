@@ -81,7 +81,8 @@ internal object DetailEnrichmentRegistry {
             PluginAnimeMarkersEnrichmentModule.enrichments(host, pluginGate, plugin) +
             PluginSeasonRatingsEnrichmentModule.enrichments(host, pluginGate, ratings) +
             TrailersEnrichmentModule.enrichments(host, media) +
-            ThemeVideoEnrichmentModule.enrichments(host, media)
+            ThemeVideoEnrichmentModule.enrichments(host, media) +
+            MovieReleaseDatesEnrichmentModule.enrichments(host, ratings)
 }
 
 /**
@@ -519,6 +520,28 @@ internal object ThemeVideoEnrichmentModule {
             if (streamUrl.isBlank()) return@DetailEnrichment
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState { it.copy(themeVideoStreamUrl = streamUrl) }
+        },
+    )
+}
+
+/**
+ * Fetches Cinema (Theatrical) / Digital / Physical release dates from TMDB for
+ * `MOVIE` items so the detail header can surface all three dates cleanly.
+ */
+internal object MovieReleaseDatesEnrichmentModule {
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        ratings: DetailRatingsRoles,
+    ) = listOf(
+        DetailEnrichment(
+            name = "movieReleaseDates",
+            gate = { it.remoteDiscoveryAllowed && it.detail.item.mediaType == MediaType.MOVIE },
+        ) { inputs ->
+            val tmdbId = resolveTmdbId(inputs.detail)?.takeIf { it > 0 } ?: return@DetailEnrichment
+            val dates = ratings.tmdbMovieReleaseDates(tmdbId) ?: return@DetailEnrichment
+            if (!dates.hasAny) return@DetailEnrichment
+            if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+            host.updateState { it.copy(releaseDates = dates) }
         },
     )
 }

@@ -548,6 +548,7 @@ class DetailSectionAdmissionTest {
             DetailSectionKind.MEDIA_INFO to 2,
             DetailSectionKind.OVERVIEW to 3,
             DetailSectionKind.PLUGIN_RATINGS to 3,
+            DetailSectionKind.ELSEWHERE to 3,
             DetailSectionKind.CHAPTERS_OR_TOC to 4,
             DetailSectionKind.ALBUM_TRACKS to 5,
             DetailSectionKind.UP_NEXT to 6,

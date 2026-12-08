@@ -1071,4 +1071,16 @@
     <string name="settings_flat_cards_subtitle">Remove the outline stroke from media cards</string>
     <string name="settings_overscroll">Overscroll Effect</string>
     <string name="settings_overscroll_subtitle">The stretch or glow at the ends of scrollable lists</string>
+    <string name="settings_detail_section_elsewhere">Where to Watch (Elsewhere)</string>
+    <string name="settings_elsewhere_title">Where to Watch (Elsewhere)</string>
+    <string name="settings_elsewhere_subtitle">Streaming regions, provider filters &amp; fallback message</string>
+    <string name="settings_elsewhere_enabled">Show Elsewhere on detail pages</string>
+    <string name="settings_elsewhere_use_seerr_region">Sync region from Seerr preferences</string>
+    <string name="settings_elsewhere_preferred_region">Preferred country code</string>
+    <string name="settings_elsewhere_default_providers">Provider allowlist (comma-separated)</string>
+    <string name="settings_elsewhere_ignore_regex">Ignore providers regex</string>
+    <string name="settings_elsewhere_custom_message">Custom unavailable message</string>
+    <string name="settings_elsewhere_dialog_save">Save</string>
+    <string name="settings_elsewhere_dialog_cancel">Cancel</string>
+    <string name="settings_elsewhere_dialog_reset">Reset</string>
 </resources>

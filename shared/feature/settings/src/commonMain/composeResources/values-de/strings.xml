@@ -1359,4 +1359,16 @@
     <string name="settings_auto_arm_from_arr_subtitle">Aktiviert von Sonarr verwaltete Serien für den Auto-Download, auch wenn keine Episoden heruntergeladen sind (experimentell)</string>
     <string name="ss_auto_arm_from_arr_title">In Sonarr verwaltete Serien automatisch aktivieren</string>
     <string name="ss_auto_arm_from_arr_subtitle">Aktiviert von Sonarr verwaltete Serien für den Auto-Download, auch wenn keine Episoden heruntergeladen sind</string>
+    <string name="settings_detail_section_elsewhere">Verfügbarkeit (Elsewhere)</string>
+    <string name="settings_elsewhere_title">Verfügbarkeit (Elsewhere)</string>
+    <string name="settings_elsewhere_subtitle">Streaming-Regionen, Anbieterfilter &amp; Hinweistext</string>
+    <string name="settings_elsewhere_enabled">Elsewhere auf Detailseiten anzeigen</string>
+    <string name="settings_elsewhere_use_seerr_region">Region aus Seerr-Einstellungen übernehmen</string>
+    <string name="settings_elsewhere_preferred_region">Bevorzugter Ländercode</string>
+    <string name="settings_elsewhere_default_providers">Anbieter-Allowlist (kommagetrennt)</string>
+    <string name="settings_elsewhere_ignore_regex">Anbieter-Ignoriermuster (Regex)</string>
+    <string name="settings_elsewhere_custom_message">Eigene Nachricht bei Nichtverfügbarkeit</string>
+    <string name="settings_elsewhere_dialog_save">Speichern</string>
+    <string name="settings_elsewhere_dialog_cancel">Abbrechen</string>
+    <string name="settings_elsewhere_dialog_reset">Zurücksetzen</string>
 </resources>

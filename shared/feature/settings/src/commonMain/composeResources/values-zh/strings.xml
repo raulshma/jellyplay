@@ -1360,4 +1360,16 @@
     <string name="settings_auto_arm_from_arr_subtitle">将Sonarr关注的剧集加入自动下载，即使尚未下载任何剧集（实验性功能）</string>
     <string name="ss_auto_arm_from_arr_title">自动添加Sonarr关注的剧集</string>
     <string name="ss_auto_arm_from_arr_subtitle">将Sonarr关注的剧集加入自动下载，即使尚未下载任何剧集</string>
+    <string name="settings_detail_section_elsewhere">观看平台 (Elsewhere)</string>
+    <string name="settings_elsewhere_title">观看平台 (Elsewhere)</string>
+    <string name="settings_elsewhere_subtitle">流媒体地区、平台筛选与无片源提示</string>
+    <string name="settings_elsewhere_enabled">在详情页显示 Elsewhere</string>
+    <string name="settings_elsewhere_use_seerr_region">同步 Seerr 偏好中的地区</string>
+    <string name="settings_elsewhere_preferred_region">首选国家/地区代码</string>
+    <string name="settings_elsewhere_default_providers">允许的平台列表（逗号分隔）</string>
+    <string name="settings_elsewhere_ignore_regex">忽略平台正则表达式</string>
+    <string name="settings_elsewhere_custom_message">无片源时自定义提示语</string>
+    <string name="settings_elsewhere_dialog_save">保存</string>
+    <string name="settings_elsewhere_dialog_cancel">取消</string>
+    <string name="settings_elsewhere_dialog_reset">重置</string>
 </resources>

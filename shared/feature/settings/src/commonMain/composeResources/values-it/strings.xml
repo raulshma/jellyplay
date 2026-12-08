@@ -1362,4 +1362,16 @@
     <string name="settings_auto_arm_from_arr_subtitle">Attiva per il download automatico le serie monitorate in Sonarr anche senza episodi scaricati (sperimentale)</string>
     <string name="ss_auto_arm_from_arr_title">Attiva automaticamente le serie monitorate in Sonarr</string>
     <string name="ss_auto_arm_from_arr_subtitle">Attiva per il download automatico le serie monitorate in Sonarr anche senza episodi scaricati</string>
+    <string name="settings_detail_section_elsewhere">Dove guardare (Elsewhere)</string>
+    <string name="settings_elsewhere_title">Dove guardare (Elsewhere)</string>
+    <string name="settings_elsewhere_subtitle">Regioni di streaming, filtri provider e messaggio</string>
+    <string name="settings_elsewhere_enabled">Mostra Elsewhere nelle pagine di dettaglio</string>
+    <string name="settings_elsewhere_use_seerr_region">Sincronizza regione dalle preferenze di Seerr</string>
+    <string name="settings_elsewhere_preferred_region">Codice paese preferito</string>
+    <string name="settings_elsewhere_default_providers">Lista provider consentiti (separati da virgola)</string>
+    <string name="settings_elsewhere_ignore_regex">Regex provider da ignorare</string>
+    <string name="settings_elsewhere_custom_message">Messaggio personalizzato se non disponibile</string>
+    <string name="settings_elsewhere_dialog_save">Salva</string>
+    <string name="settings_elsewhere_dialog_cancel">Annulla</string>
+    <string name="settings_elsewhere_dialog_reset">Ripristina</string>
 </resources>

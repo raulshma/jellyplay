@@ -114,6 +114,8 @@ import com.composables.icons.tabler.outline.Plus
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_available
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_imdb
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_letterboxd
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_simkl
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tmdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tvdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_request
@@ -561,15 +563,35 @@ private fun SeerrDetailContent(
                                 val tmdbLabel = stringResource(Res.string.detail_link_tmdb)
                                 val imdbLabel = stringResource(Res.string.detail_link_imdb)
                                 val tvdbLabel = stringResource(Res.string.detail_link_tvdb)
+                                val letterboxdLabel = stringResource(Res.string.detail_link_letterboxd)
+                                val simklLabel = stringResource(Res.string.detail_link_simkl)
                                 // Memoized on exactly the id inputs the builder
                                 // reads (the media-detail externalLinks idiom)
                                 // so the list is not re-allocated per
                                 // recomposition of the rail.
-                                val externalLinks = remember(seerrMediaType, seerrTmdbId, seerrImdbId, seerrTvdbId) {
+                                val externalLinks = remember(
+                                    seerrMediaType,
+                                    seerrTmdbId,
+                                    seerrImdbId,
+                                    seerrTvdbId,
+                                    tmdbLabel,
+                                    imdbLabel,
+                                    tvdbLabel,
+                                    letterboxdLabel,
+                                    simklLabel,
+                                ) {
                                     buildList {
                                         add(ExternalUrl(name = tmdbLabel, url = "https://www.themoviedb.org/$seerrMediaType/$seerrTmdbId"))
                                         seerrImdbId?.let { add(ExternalUrl(name = imdbLabel, url = "https://www.imdb.com/title/$it")) }
                                         seerrTvdbId?.let { add(ExternalUrl(name = tvdbLabel, url = "https://thetvdb.com/dereferrer/series/$seerrTvdbId")) }
+                                        if (view.isMovie) {
+                                            val lbUrl = seerrImdbId?.let { "https://letterboxd.com/imdb/$it" }
+                                                ?: "https://letterboxd.com/tmdb/$seerrTmdbId"
+                                            add(ExternalUrl(name = letterboxdLabel, url = lbUrl))
+                                        }
+                                        val simklUrl = seerrImdbId?.let { "https://api.simkl.com/redirect?to=simkl&imdb=$it" }
+                                            ?: "https://api.simkl.com/redirect?to=simkl&tmdb=$seerrTmdbId&type=$seerrMediaType"
+                                        add(ExternalUrl(name = simklLabel, url = simklUrl))
                                     }
                                 }
                                 DetailExternalLinksRow(links = externalLinks)

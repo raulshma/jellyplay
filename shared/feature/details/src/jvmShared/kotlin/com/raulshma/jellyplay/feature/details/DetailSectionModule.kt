@@ -27,6 +27,8 @@ import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.CollectionSummary
 import com.raulshma.jellyplay.core.model.DetailPreferences
+import com.raulshma.jellyplay.core.model.ElsewhereAvailability
+import com.raulshma.jellyplay.core.model.ElsewhereResolver
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
@@ -38,7 +40,9 @@ import com.raulshma.jellyplay.core.model.MediaSegment
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.SearchResult
+import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.seerr.SeerrRatings
+import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderRegion
 import com.raulshma.jellyplay.core.model.seerr.TmdbDetails
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -211,6 +215,29 @@ internal interface DetailRatingsRoles {
 
     /** The per-season TMDB scores. Null when the plugin seam is unwired — silent absence. */
     suspend fun tmdbSeasonRatings(tmdbId: String, seasonNumber: Int): Map<Int, JellyPlayEpisodeScore>? = null
+
+    /** TMDB Cinema/Digital/Physical release dates for a movie. Null when unwired/empty. */
+    suspend fun tmdbMovieReleaseDates(tmdbId: Int): TmdbReleaseDates? = null
+
+    /** Direct TMDB watch providers for a movie or TV series across regions. */
+    suspend fun tmdbWatchProviders(tmdbId: Int, mediaType: MediaType): Map<String, SeerrWatchProviderRegion>? = null
+
+    /** Direct TMDB watch providers for a specific TV season across regions. */
+    suspend fun tmdbSeasonWatchProviders(tmdbId: Int, seasonNumber: Int): Map<String, SeerrWatchProviderRegion>? = null
+
+    /** Optional companion-plugin Elsewhere proxy hook (Wave 3/4 server cache). */
+    suspend fun pluginElsewhere(
+        itemId: String,
+        tmdbId: Int,
+        mediaType: MediaType,
+        region: String,
+    ): ElsewhereAvailability? = null
+
+    /** Resolves a parent series' TMDB id when a SEASON detail lacks its own TMDB id. */
+    suspend fun seriesTmdbId(seriesId: String): Int? = null
+
+    /** Currently configured Seerr streaming region (defaults to `"US"`). */
+    fun seerrStreamingRegion(): String = "US"
 }
 
 /**
@@ -862,6 +889,145 @@ internal object MoreInCollectionSectionModule : DetailSectionModule {
 }
 
 /**
+ * The ELSEWHERE ("Where to Watch") section module for Movie, Series, and Season
+ * details: resolves multi-region streaming providers directly from TMDB (or via
+ * the companion plugin proxy when available), grouping matching consecutive
+ * series seasons cleanly.
+ */
+internal object ElsewhereSectionModule : DetailSectionModule {
+
+    override val kind: DetailSectionKind = DetailSectionKind.ELSEWHERE
+
+    override fun isAdmitted(
+        state: DetailContentState,
+        detail: MediaDetail,
+        showActionButtons: Boolean,
+        showMediaInfo: Boolean,
+    ): Boolean {
+        val elsewhere = state.core.elsewhere ?: return false
+        val config = state.preferences.elsewhereConfig
+        if (!config.enabled) return false
+        val mediaType = detail.item.mediaType
+        if (mediaType != MediaType.MOVIE && mediaType != MediaType.SERIES && mediaType != MediaType.SEASON) {
+            return false
+        }
+        return elsewhere.providers.isNotEmpty() ||
+            elsewhere.seasonGroups.isNotEmpty() ||
+            elsewhere.allRegions.isNotEmpty() ||
+            config.customNotAvailableMessage.isNotBlank()
+    }
+
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        ratings: DetailRatingsRoles,
+    ) = listOf(
+        DetailEnrichment(
+            name = "elsewhere",
+            gate = {
+                it.remoteDiscoveryAllowed && (
+                    it.detail.item.mediaType == MediaType.MOVIE ||
+                        it.detail.item.mediaType == MediaType.SERIES ||
+                        it.detail.item.mediaType == MediaType.SEASON
+                    )
+            },
+        ) { inputs ->
+            val config = host.detailPreferences().elsewhereConfig
+            if (!config.enabled) return@DetailEnrichment
+            val item = inputs.detail.item
+            val tmdbMediaType = when (item.mediaType) {
+                MediaType.MOVIE -> MediaType.MOVIE
+                MediaType.SERIES, MediaType.SEASON -> MediaType.SERIES
+                else -> return@DetailEnrichment
+            }
+            val tmdbId = resolveTmdbId(inputs.detail)?.takeIf { it > 0 }
+                ?: if (item.mediaType == MediaType.SEASON) {
+                    item.seriesId?.let { ratings.seriesTmdbId(it) }?.takeIf { it > 0 }
+                } else {
+                    null
+                }
+                ?: return@DetailEnrichment
+
+            val rawRegion = if (config.useSeerrRegion) {
+                ratings.seerrStreamingRegion().ifBlank { config.preferredRegion }
+            } else {
+                config.preferredRegion
+            }
+            val activeRegion = rawRegion.trim().uppercase().ifEmpty { "US" }
+
+            val pluginResolved = ratings.pluginElsewhere(inputs.itemId, tmdbId, tmdbMediaType, activeRegion)
+            if (pluginResolved != null) {
+                if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+                host.updateState { it.copy(elsewhere = pluginResolved) }
+                return@DetailEnrichment
+            }
+
+            val seriesRegions = ratings.tmdbWatchProviders(tmdbId, tmdbMediaType).orEmpty()
+            val seasonRegions: Map<Int, Map<String, SeerrWatchProviderRegion>> = when (item.mediaType) {
+                MediaType.SERIES -> {
+                    val numberedSeasons = inputs.snapshot.seasons
+                        .mapNotNull { it.indexNumber?.takeIf { n -> n > 0 } }
+                        .distinct()
+                        .sorted()
+                    if (numberedSeasons.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        host.mapConcurrent(numberedSeasons) { seasonNumber ->
+                            ratings.tmdbSeasonWatchProviders(tmdbId, seasonNumber)
+                                ?.takeIf { it.isNotEmpty() }
+                                ?.let { regions -> seasonNumber to regions }
+                        }.filterNotNull().toMap()
+                    }
+                }
+                MediaType.SEASON -> {
+                    val seasonNumber = (item.indexNumber ?: item.seasonNumber)?.takeIf { it > 0 }
+                    if (seasonNumber != null) {
+                        val seasonMap = ratings.tmdbSeasonWatchProviders(tmdbId, seasonNumber).orEmpty()
+                        if (seasonMap.isNotEmpty()) mapOf(seasonNumber to seasonMap) else emptyMap()
+                    } else {
+                        emptyMap()
+                    }
+                }
+                else -> emptyMap()
+            }
+
+            val resolvedAllRegions = if (item.mediaType == MediaType.SEASON && seasonRegions.isNotEmpty()) {
+                seasonRegions.values.first()
+            } else {
+                seriesRegions
+            }
+            if (
+                resolvedAllRegions.isEmpty() &&
+                seasonRegions.isEmpty() &&
+                config.customNotAvailableMessage.isBlank()
+            ) {
+                return@DetailEnrichment
+            }
+            val resolved = ElsewhereResolver.resolve(
+                regionCode = activeRegion,
+                allRegions = resolvedAllRegions,
+                seasonRegions = seasonRegions,
+                config = config,
+            )
+            if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+            host.updateState { it.copy(elsewhere = resolved) }
+        },
+    )
+
+    @Composable
+    override fun Content(scope: DetailSectionRenderScope) {
+        val elsewhere = scope.state.core.elsewhere ?: return
+        StaggeredDetailSection(visible = true, delayIndex = kind.delayIndex) {
+            ElsewhereSection(
+                delayIndex = kind.delayIndex,
+                elsewhere = elsewhere,
+                config = scope.state.preferences.elsewhereConfig,
+                bodyContentPad = scope.bodyContentPad,
+            )
+        }
+    }
+}
+
+/**
  * The detail section registry: the ordered list of [DetailSectionModule]s —
  * one per [DetailSectionKind] (the completeness pin lives in
  * DetailSectionRegistryTest). [admittedSections] re-sorts the admitted kinds
@@ -879,6 +1045,7 @@ internal object DetailSectionRegistry {
         ChaptersOrTocSectionModule,
         AlbumTracksSectionModule,
         PluginRatingsSectionModule,
+        ElsewhereSectionModule,
         UpNextSectionModule,
         UpcomingEpisodesSectionModule,
         SeasonsSectionModule,
@@ -952,6 +1119,7 @@ internal object DetailSectionRegistry {
         similar: DetailSimilarRoles,
     ): List<DetailEnrichment> =
         PluginRatingsSectionModule.enrichments(host, pluginGate, ratings) +
+            ElsewhereSectionModule.enrichments(host, ratings) +
             UpcomingEpisodesSectionModule.enrichments(host, strip) +
             CollectionItemsSectionModule.enrichments(host, strip) +
             PlaylistItemsSectionModule.enrichments(host, strip) +

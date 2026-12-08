@@ -555,4 +555,24 @@
     <string name="detail_download_series_arm_hint">에피소드를 다운로드하지 않고 이 시리즈를 자동 다운로드 대상으로 지정합니다. 새 에피소드는 자동 다운로드 설정을 따릅니다.</string>
     <string name="detail_download_series_arm_action">추가</string>
     <string name="detail_download_series_armed">시리즈가 자동 다운로드 대상으로 지정되었습니다. 새 에피소드는 자동 다운로드 설정을 따릅니다.</string>
+    <string name="detail_link_letterboxd">Letterboxd</string>
+    <string name="detail_link_simkl">SIMKL</string>
+    <string name="detail_header_progress_watched">%1$s 시청함</string>
+    <string name="detail_header_progress_remaining">%1$s 남음</string>
+    <string name="detail_header_progress_count_watched">%1$d/%2$d 시청함</string>
+    <string name="detail_header_progress_count_remaining">%1$d개 남음</string>
+    <string name="detail_header_bitrate_video">비디오 · %1$s</string>
+    <string name="detail_header_bitrate_total">전체 · %1$s</string>
+    <string name="detail_header_release_cinema">극장 · %1$s</string>
+    <string name="detail_header_release_digital">디지털 · %1$s</string>
+    <string name="detail_header_release_physical">실물 매체 · %1$s</string>
+    <string name="detail_header_air_next">다음 방영 · %1$s</string>
+    <string name="detail_header_air_last">마지막 방영 · %1$s</string>
+    <string name="detail_header_audio_language_format">오디오 · %1$s</string>
+    <string name="detail_elsewhere_title">시청 가능한 곳</string>
+    <string name="detail_elsewhere_search_country">국가 코드 검색 (예: KR, US, GB)</string>
+    <string name="detail_elsewhere_open_justwatch">TMDB에서 보기</string>
+    <string name="detail_elsewhere_not_available">%1$s에서 현재 스트리밍되지 않음</string>
+    <string name="detail_elsewhere_season_single">S%1$d</string>
+    <string name="detail_elsewhere_season_range">S%1$d–S%2$d</string>
 </resources>
