@@ -113,7 +113,6 @@
     <string name="detail_playlist_empty_hint">映画、エピソード、トラックの詳細ページから追加できます。</string>
     <string name="detail_playlist_offline">プレイリストの項目を表示するにはサーバーに接続してください</string>
     <string name="detail_playlist_load_failed">プレイリスト項目の読み込みに失敗しました</string>
-    <string name="detail_playlist_load_more">さらに読み込む（残り %1$d 件）</string>
     <string name="detail_playlist_move_up">上へ移動</string>
     <string name="detail_playlist_move_down">下へ移動</string>
     <string name="detail_playlist_remove">プレイリストから削除</string>
@@ -137,6 +136,19 @@
     <plurals name="detail_playlist_item_count">
         <item quantity="other">%1$d 件のアイテム</item>
     </plurals>
+    <string name="detail_playlist_download_sheet_title">プレイリストをダウンロード</string>
+    <string name="detail_playlist_download_estimating">サイズを推定中…</string>
+    <plurals name="detail_playlist_download_selected">
+        <item quantity="other">%1$d件を選択中</item>
+    </plurals>
+    <string name="detail_playlist_download_loading_all">すべての項目を読み込み中…</string>
+    <string name="detail_playlist_download_none_selected">ダウンロードする項目を1つ以上選択してください</string>
+    <string name="detail_playlist_download_all_downloaded">すべての項目はすでにダウンロード済みです</string>
+    <string name="detail_playlist_download_confirm">ダウンロード (%1$d)</string>
+    <string name="detail_playlist_download_save_copy">オフライン用に保存</string>
+    <string name="detail_playlist_load_rest_failed">すべての項目を読み込めませんでした。再試行</string>
+    <string name="detail_shuffle_playlist">シャッフル</string>
+    <string name="detail_playlist_reorder_handle">ドラッグして並べ替え</string>
 
     <!-- ── コレクションに追加 ────────────────────────────────────────── -->
     <string name="detail_option_add_to_collection">コレクションに追加</string>

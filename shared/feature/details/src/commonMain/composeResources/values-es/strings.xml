@@ -114,7 +114,6 @@
     <string name="detail_playlist_empty_hint">Añade películas, episodios o pistas desde sus páginas de detalles.</string>
     <string name="detail_playlist_offline">Conéctate al servidor para ver los elementos de la lista de reproducción</string>
     <string name="detail_playlist_load_failed">Error al cargar los elementos de la lista de reproducción</string>
-    <string name="detail_playlist_load_more">Cargar más (%1$d restantes)</string>
     <string name="detail_playlist_move_up">Subir</string>
     <string name="detail_playlist_move_down">Bajar</string>
     <string name="detail_playlist_remove">Quitar de la lista de reproducción</string>
@@ -139,6 +138,20 @@
         <item quantity="one">%1$d elemento</item>
         <item quantity="other">%1$d elementos</item>
     </plurals>
+    <string name="detail_playlist_download_sheet_title">Descargar lista de reproducción</string>
+    <string name="detail_playlist_download_estimating">Estimando tamaño…</string>
+    <plurals name="detail_playlist_download_selected">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
+    <string name="detail_playlist_download_loading_all">Cargando todos los elementos…</string>
+    <string name="detail_playlist_download_none_selected">Selecciona al menos un elemento para descargar</string>
+    <string name="detail_playlist_download_all_downloaded">Todos los elementos ya están descargados</string>
+    <string name="detail_playlist_download_confirm">Descargar (%1$d)</string>
+    <string name="detail_playlist_download_save_copy">Guardar para usar sin conexión</string>
+    <string name="detail_playlist_load_rest_failed">No se pudieron cargar todos los elementos. Reintentar</string>
+    <string name="detail_shuffle_playlist">Aleatorio</string>
+    <string name="detail_playlist_reorder_handle">Arrastra para reordenar</string>
 
     <!-- ── Add to Collection picker ────────────────────────────────────── -->
     <string name="detail_option_add_to_collection">Añadir a colección</string>

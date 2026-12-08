@@ -46,13 +46,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.filled.Heart
+import com.composables.icons.tabler.outline.ArrowsShuffle
 import com.composables.icons.tabler.outline.Book
 import com.composables.icons.tabler.outline.ChevronDown
+import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Eye
 import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.PlayerTrackNext
+import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
@@ -85,6 +88,9 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_read
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_skip_available_both
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_skip_available_credits
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_skip_available_intro
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_delete_downloads
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_download
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_shuffle_playlist
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_version_select
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -135,11 +141,16 @@ internal fun DetailActionButtons(
     val downloadedItemIds by remember(downloadedItemIdsFlow) {
         downloadedItemIdsFlow ?: MutableStateFlow(emptySet())
     }.collectAsStateWithLifecycle(initialValue = emptySet())
-    val hasPlayablePlaylistItems = isPlaylist && playlistPlaybackEntries(
-        entries = state.core.playlistState.entries,
-        isLocal = state.core.origin?.isLocal == true,
-        downloadedIds = downloadedItemIds,
-    ).isNotEmpty()
+    val playablePlaylistEntries = if (isPlaylist) {
+        playlistPlaybackEntries(
+            entries = state.core.playlistState.entries,
+            isLocal = state.core.origin?.isLocal == true,
+            downloadedIds = downloadedItemIds,
+        )
+    } else {
+        emptyList()
+    }
+    val hasPlayablePlaylistItems = playablePlaylistEntries.isNotEmpty()
     val bookFormat = if (isBook) BookFormat.fromPath(detail.path) else null
     val isReadableBook = bookFormat != null
     val isFormatUnknownBook = isBook && !isReadableBook && detail.path.isNullOrBlank()
@@ -265,6 +276,20 @@ internal fun DetailActionButtons(
     // more than one version (media source) to choose between — video items
     // only (audio/albums resolve playback elsewhere; books/playlists have no sources).
     val canPickVersion = !isBook && !isFolder && !isPlaylist && !isAudio && detail.mediaSources.size > 1
+    // Playlist-only actions beside Play. Shuffle needs two playable entries to
+    // be a shuffle. Download opens the playlist download sheet on the server's
+    // playlist (the ⋮ entry's twin); the offline copy's button flips to the
+    // "Delete downloads" confirm. A playlist with an entry on the device
+    // reads as downloaded (primary tint), whatever else is queued.
+    val isLocalPlaylist = isPlaylist && state.core.origin?.isLocal == true
+    val canShufflePlaylist = playablePlaylistEntries.size >= 2
+    val playlistHasDownload = isPlaylist && state.core.playlistState.entries.any { it.item.id in downloadedItemIds }
+    val playlistDownloadAction: PlaylistDownloadAction? = when {
+        !isPlaylist -> null
+        isLocalPlaylist -> if (playlistHasDownload) PlaylistDownloadAction.DELETE_DOWNLOADS else null
+        state.core.playlistState.entries.isNotEmpty() -> PlaylistDownloadAction.DOWNLOAD_SHEET
+        else -> null
+    }
 
     if (vertical) {
         Column(
@@ -293,6 +318,21 @@ internal fun DetailActionButtons(
                             VersionPickerButton(
                                 style = PlayButtonStyle.Vertical,
                                 onClick = callbacks.playback.onOpenVersionPicker,
+                            )
+                        }
+                        if (canShufflePlaylist) {
+                            ShufflePlaylistButton(
+                                style = PlayButtonStyle.Vertical,
+                                onClick = callbacks.playback.onShufflePlaylist,
+                            )
+                        }
+                        playlistDownloadAction?.let { action ->
+                            PlaylistDownloadButton(
+                                style = PlayButtonStyle.Vertical,
+                                action = action,
+                                downloaded = playlistHasDownload,
+                                onOpenSheet = callbacks.download.onOpenPlaylistDownload,
+                                onDeleteDownloads = callbacks.download.onDeletePlaylistDownloads,
                             )
                         }
                     }
@@ -372,6 +412,27 @@ internal fun DetailActionButtons(
                 }
             }
 
+            if (canShufflePlaylist) {
+                FadingItem {
+                    ShufflePlaylistButton(
+                        style = PlayButtonStyle.Horizontal,
+                        onClick = callbacks.playback.onShufflePlaylist,
+                    )
+                }
+            }
+
+            playlistDownloadAction?.let { action ->
+                FadingItem {
+                    PlaylistDownloadButton(
+                        style = PlayButtonStyle.Horizontal,
+                        action = action,
+                        downloaded = playlistHasDownload,
+                        onOpenSheet = callbacks.download.onOpenPlaylistDownload,
+                        onDeleteDownloads = callbacks.download.onDeletePlaylistDownloads,
+                    )
+                }
+            }
+
             if (!isPlaylist) {
                 FadingItem {
                     MarkWatchedButton(
@@ -403,6 +464,9 @@ internal fun DetailActionButtons(
 /** Distinguishes the vertical (full-width, 52dp) from horizontal (fixed 200×56dp) play button. */
 private enum class PlayButtonStyle { Vertical, Horizontal }
 
+/** What the playlist's action-row download button does, decided once above the layouts. */
+private enum class PlaylistDownloadAction { DOWNLOAD_SHEET, DELETE_DOWNLOADS }
+
 /**
  * The small chevron button beside Play that opens the version picker
  * ([VersionPickerSheet]) — rendered only when the item carries more than one
@@ -413,6 +477,65 @@ private enum class PlayButtonStyle { Vertical, Horizontal }
 private fun VersionPickerButton(
     style: PlayButtonStyle,
     onClick: () -> Unit,
+) {
+    PlayAdjacentButton(
+        style = style,
+        icon = Tabler.Outline.ChevronDown,
+        label = stringResource(Res.string.detail_version_select),
+        onClick = onClick,
+    )
+}
+
+/** Shuffle beside Play: dispatches the playlist's playable entries in random order. */
+@Composable
+private fun ShufflePlaylistButton(
+    style: PlayButtonStyle,
+    onClick: () -> Unit,
+) {
+    PlayAdjacentButton(
+        style = style,
+        icon = Tabler.Outline.ArrowsShuffle,
+        label = stringResource(Res.string.detail_shuffle_playlist),
+        onClick = onClick,
+    )
+}
+
+/**
+ * The playlist's Download beside Play: the server's playlist opens the
+ * download sheet (the ⋮ entry's twin), the offline copy opens the "Delete
+ * downloads" confirm. A playlist with an entry on the device tints primary —
+ * the row's downloaded marker.
+ */
+@Composable
+private fun PlaylistDownloadButton(
+    style: PlayButtonStyle,
+    action: PlaylistDownloadAction,
+    downloaded: Boolean,
+    onOpenSheet: () -> Unit,
+    onDeleteDownloads: () -> Unit,
+) {
+    val delete = action == PlaylistDownloadAction.DELETE_DOWNLOADS
+    PlayAdjacentButton(
+        style = style,
+        icon = if (delete) Tabler.Outline.Trash else Tabler.Outline.Download,
+        label = stringResource(if (delete) Res.string.detail_option_delete_downloads else Res.string.detail_option_download),
+        onClick = if (delete) onDeleteDownloads else onOpenSheet,
+        highlighted = downloaded,
+    )
+}
+
+/**
+ * The square icon button sized to the Play button's height (the pair reads as
+ * one control). [highlighted] tints the icon primary — the row's downloaded
+ * marker — instead of the resting on-surface.
+ */
+@Composable
+private fun PlayAdjacentButton(
+    style: PlayButtonStyle,
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    highlighted: Boolean = false,
 ) {
     val focusState = rememberTvFocusState(focusedScale = 1.08f)
     val shape = if (style == PlayButtonStyle.Vertical) ShapeCache.smooth14 else ShapeCache.smooth16
@@ -435,9 +558,9 @@ private fun VersionPickerButton(
             ),
     ) {
         Icon(
-            Tabler.Outline.ChevronDown,
-            contentDescription = stringResource(Res.string.detail_version_select),
-            tint = MaterialTheme.colorScheme.onSurface,
+            icon,
+            contentDescription = label,
+            tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(22.dp),
         )
     }

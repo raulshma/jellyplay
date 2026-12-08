@@ -419,6 +419,8 @@ internal fun List<BaseItemDto>.toFilteredMediaItems(maxParentalRating: Int?): Li
  * Maps a playlist-items query result into rich [PlaylistEntry] rows paired with
  * each server `playlistItemId` and [totalRecordCount], filtering by parental
  * rating with the same single-timestamp clock pass as [toFilteredMediaItems].
+ * The page's own count is the server's, taken before that filter: a reader
+ * steps by it, never by the rows the filter left.
  */
 internal fun BaseItemDtoQueryResult.toPlaylistEntriesPage(maxParentalRating: Int?): PlaylistEntriesPage {
     val now = DateTime.now()
@@ -435,6 +437,7 @@ internal fun BaseItemDtoQueryResult.toPlaylistEntriesPage(maxParentalRating: Int
     return PlaylistEntriesPage(
         entries = entries,
         totalRecordCount = totalRecordCount,
+        serverPageCount = items.size,
     )
 }
 

@@ -8,12 +8,14 @@ import com.raulshma.jellyplay.core.data.util.DownloadDelegate
 import com.raulshma.jellyplay.core.data.util.DownloadResult
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
+import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.isMusicTrack
 import com.raulshma.jellyplay.core.model.isVideoType
 import com.raulshma.jellyplay.core.model.maxBitrate
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The one JVM body of the [DownloadIntake] seam (V3 downloads conveyor) —
@@ -81,8 +83,16 @@ open class DownloadIntakeBody(
         return downloadRepository.downloadSeries(seriesId, episodeIds)
     }
 
-    override suspend fun startPlaylist(playlistId: String): Result<PlaylistDownloadResult> =
-        playlistDownloads.startPlaylist(playlistId)
+    override suspend fun startPlaylist(
+        playlistId: String,
+        entryItemIds: Set<String>?,
+        quality: DownloadQuality?,
+        saveOnly: Boolean,
+    ): Result<PlaylistDownloadResult> =
+        playlistDownloads.startPlaylist(playlistId, entryItemIds, quality, saveOnly)
+
+    override fun estimatePlaylist(items: List<MediaItem>): Flow<PlaylistItemFootprint> =
+        playlistDownloads.estimate(items)
 
     override suspend fun startFromItem(item: MediaItem): DownloadRequestResult {
         val inline = item.mediaType.isVideoType || item.mediaType.isMusicTrack

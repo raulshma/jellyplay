@@ -114,7 +114,6 @@
     <string name="detail_playlist_empty_hint">Füge Filme, Episoden oder Titel über ihre Detailseiten hinzu.</string>
     <string name="detail_playlist_offline">Mit dem Server verbinden, um Wiedergabelisten-Einträge anzuzeigen</string>
     <string name="detail_playlist_load_failed">Wiedergabelisten-Einträge konnten nicht geladen werden</string>
-    <string name="detail_playlist_load_more">Mehr laden (%1$d verbleibend)</string>
     <string name="detail_playlist_move_up">Nach oben</string>
     <string name="detail_playlist_move_down">Nach unten</string>
     <string name="detail_playlist_remove">Aus Wiedergabeliste entfernen</string>
@@ -139,6 +138,20 @@
         <item quantity="one">%1$d Eintrag</item>
         <item quantity="other">%1$d Einträge</item>
     </plurals>
+    <string name="detail_playlist_download_sheet_title">Wiedergabeliste herunterladen</string>
+    <string name="detail_playlist_download_estimating">Größe wird geschätzt…</string>
+    <plurals name="detail_playlist_download_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <string name="detail_playlist_download_loading_all">Alle Einträge werden geladen…</string>
+    <string name="detail_playlist_download_none_selected">Wähle mindestens ein Element zum Herunterladen aus</string>
+    <string name="detail_playlist_download_all_downloaded">Alle Einträge sind bereits heruntergeladen</string>
+    <string name="detail_playlist_download_confirm">Herunterladen (%1$d)</string>
+    <string name="detail_playlist_download_save_copy">Offline speichern</string>
+    <string name="detail_playlist_load_rest_failed">Nicht alle Einträge konnten geladen werden. Erneut versuchen</string>
+    <string name="detail_shuffle_playlist">Zufällig</string>
+    <string name="detail_playlist_reorder_handle">Zum Neuordnen ziehen</string>
 
     <!-- ── Add to Collection picker ────────────────────────────────────── -->
     <string name="detail_option_add_to_collection">Zur Sammlung hinzufügen</string>

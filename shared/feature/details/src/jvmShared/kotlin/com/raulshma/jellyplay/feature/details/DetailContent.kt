@@ -234,7 +234,7 @@ internal fun DetailContent(
         onDeletePlaylist = callbacks.playlist.onOpenDeleteDialog,
         playlistEntries = state.core.playlistState.entries,
         isDownloadingPlaylist = state.downloads.isDownloadingPlaylist,
-        onDownloadPlaylist = callbacks.download.onDownloadPlaylist,
+        onDownloadPlaylist = callbacks.download.onOpenPlaylistDownload,
         onDeletePlaylistDownloads = callbacks.download.onDeletePlaylistDownloads,
     )
 

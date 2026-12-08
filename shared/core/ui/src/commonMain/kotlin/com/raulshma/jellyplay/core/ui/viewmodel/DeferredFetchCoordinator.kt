@@ -209,7 +209,7 @@ class DeferredFetchCoordinator<K, T>(
 
     /** The screen wires this with a single `DeferredRefreshEffect(...)`. */
     val deferredRefresher = DeferredUserDataRefresher(
-        userDataChanges = userDataChanges,
+        changes = userDataChanges,
         scope = scope,
         onRefresh = ::refreshSilently,
     )

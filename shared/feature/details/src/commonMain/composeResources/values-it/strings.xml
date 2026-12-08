@@ -114,7 +114,6 @@
     <string name="detail_playlist_empty_hint">Aggiungi film, episodi o brani dalle rispettive pagine dei dettagli.</string>
     <string name="detail_playlist_offline">Connettiti al server per visualizzare gli elementi della playlist</string>
     <string name="detail_playlist_load_failed">Impossibile caricare gli elementi della playlist</string>
-    <string name="detail_playlist_load_more">Carica altri (%1$d rimanenti)</string>
     <string name="detail_playlist_move_up">Sposta su</string>
     <string name="detail_playlist_move_down">Sposta giù</string>
     <string name="detail_playlist_remove">Rimuovi dalla playlist</string>
@@ -139,6 +138,20 @@
         <item quantity="one">%1$d elemento</item>
         <item quantity="other">%1$d elementi</item>
     </plurals>
+    <string name="detail_playlist_download_sheet_title">Scarica playlist</string>
+    <string name="detail_playlist_download_estimating">Stima della dimensione…</string>
+    <plurals name="detail_playlist_download_selected">
+        <item quantity="one">%1$d selezionato</item>
+        <item quantity="other">%1$d selezionati</item>
+    </plurals>
+    <string name="detail_playlist_download_loading_all">Caricamento di tutti gli elementi…</string>
+    <string name="detail_playlist_download_none_selected">Seleziona almeno un elemento da scaricare</string>
+    <string name="detail_playlist_download_all_downloaded">Tutti gli elementi sono già scaricati</string>
+    <string name="detail_playlist_download_confirm">Scarica (%1$d)</string>
+    <string name="detail_playlist_download_save_copy">Salva per uso offline</string>
+    <string name="detail_playlist_load_rest_failed">Impossibile caricare tutti gli elementi. Riprova</string>
+    <string name="detail_shuffle_playlist">Casuale</string>
+    <string name="detail_playlist_reorder_handle">Trascina per riordinare</string>
 
     <!-- ── Add to Collection picker ────────────────────────────────────── -->
     <string name="detail_option_add_to_collection">Aggiungi a raccolta</string>

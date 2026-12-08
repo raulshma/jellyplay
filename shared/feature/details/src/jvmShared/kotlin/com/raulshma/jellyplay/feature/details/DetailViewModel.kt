@@ -440,8 +440,7 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.SetLastViewedSeason -> setLastViewedSeason(event.seriesId, event.seasonId)
             is DetailUiEvent.SetShowDetailUpNext -> setShowDetailUpNext(event.enabled)
             is DetailUiEvent.RetryPlaylistEntries -> loader.retryPlaylistEntries()
-            is DetailUiEvent.LoadMorePlaylistEntries -> loader.loadMorePlaylistEntries()
-            is DetailUiEvent.PlayPlaylistAudio -> playPlaylistAudio(event.startIndex)
+            is DetailUiEvent.PlayPlaylistAudio -> playPlaylistAudio(event.tracks, event.startIndex)
             is DetailUiEvent.MovePlaylistEntry -> movePlaylistEntry(event.entry, event.newIndex)
             is DetailUiEvent.RemovePlaylistEntry -> removePlaylistEntry(event.entry)
             is DetailUiEvent.RestorePlaylistEntry -> restorePlaylistEntry(event.itemId)
@@ -1070,20 +1069,19 @@ class DetailViewModel internal constructor(
         }
     }
 
-    private fun playPlaylistAudio(startIndex: Int) {
-        val state = loader.state.value
-        // The offline copy queues only the tracks on the device — the same
-        // entry filter the screen applied when it counted [startIndex].
-        val downloadedIds = if (state.origin?.isLocal == true) mediaDownloadActions.downloadedIds.value else null
-        val audioTracks = state.playlistState.entries
-            .map { it.item }
-            .filter { it.mediaType.isAudioType && (downloadedIds == null || it.id in downloadedIds) }
-        if (audioTracks.isEmpty()) return
-        val playlistName = state.detail?.item?.name
+    /**
+     * The queue is [tracks] exactly as the screen built it — its order (the
+     * saved one or Shuffle's) and its offline narrowing are the screen's
+     * reads; a queue rebuilt here from the saved list would play Shuffle in
+     * order.
+     */
+    private fun playPlaylistAudio(tracks: List<MediaItem>, startIndex: Int) {
+        if (tracks.isEmpty()) return
+        val playlistName = loader.state.value.detail?.item?.name
         launch {
             audioQueueFacade.playTracks(
-                tracks = audioTracks,
-                startIndex = startIndex.coerceIn(0, audioTracks.lastIndex),
+                tracks = tracks,
+                startIndex = startIndex.coerceIn(0, tracks.lastIndex),
                 albumFallback = playlistName,
             )
         }
@@ -1101,8 +1099,11 @@ class DetailViewModel internal constructor(
             val moved = removeAt(fromIndex)
             add(boundedIndex, moved)
         }
+        // A sweep in flight read its pages against the old rows: this write
+        // supersedes it, and the move owes a re-sweep once its request lands.
+        val supersededSweep = loader.state.value.playlistState.phase is PlaylistEntriesPhase.Loading
         loader.update {
-            it.copy(playlistState = it.playlistState.copy(entries = reordered, isMutating = true))
+            it.copy(playlistState = it.playlistState.copy(entries = reordered, isMutating = true).supersedeSweep())
         }
         launch {
             repo.movePlaylistItem(playlistId, entryId, boundedIndex)
@@ -1111,6 +1112,7 @@ class DetailViewModel internal constructor(
                     _messages.tryEmit(DetailMessage.Text(UserErrorMessages.resolve(error, fallback)))
                     loader.reloadPlaylistEntries()
                 }
+                .onSuccess { if (supersededSweep) loader.reloadPlaylistEntries() }
             loader.update { it.copy(playlistState = it.playlistState.copy(isMutating = false)) }
         }
     }
@@ -1122,13 +1124,16 @@ class DetailViewModel internal constructor(
         val current = loader.state.value.playlistState
         val updatedEntries = current.entries.filterNot { it.playlistItemId == entryId }
         val updatedTotal = (current.totalCount - 1).coerceAtLeast(updatedEntries.size)
+        // A sweep in flight read its pages against the old rows: this write
+        // supersedes it, and the remove owes a re-sweep once its request lands.
+        val supersededSweep = current.phase is PlaylistEntriesPhase.Loading
         loader.update {
             it.copy(
                 playlistState = it.playlistState.copy(
                     entries = updatedEntries,
                     totalCount = updatedTotal,
                     isMutating = true,
-                ),
+                ).supersedeSweep(),
             )
         }
         launch {
@@ -1141,6 +1146,7 @@ class DetailViewModel internal constructor(
                             itemId = entry.item.id,
                         ),
                     )
+                    if (supersededSweep) loader.reloadPlaylistEntries()
                 }
                 .onFailure { error ->
                     val fallback = strings.get(Res.string.detail_playlist_remove_failed)
@@ -1324,8 +1330,8 @@ class DetailViewModel internal constructor(
      * lived in the download-confirmation composable so the UI layer no longer
      * touches the filesystem.
      */
-    suspend fun getAvailableStorageBytes(isAudio: Boolean): Long =
-        storageProbe.availableBytes(isAudio)
+    suspend fun getAvailableStorageReading(isAudio: Boolean): StorageVolumeReading =
+        storageProbe.probeVolume(isAudio)
 
     override fun onCleared() {
         super.onCleared()

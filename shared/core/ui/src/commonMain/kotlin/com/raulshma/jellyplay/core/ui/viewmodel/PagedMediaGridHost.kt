@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -64,6 +65,17 @@ class PagedMediaGridHost(
      * the photo-album shape.
      */
     userDataChanges: Flow<UserDataChange>? = null,
+    /**
+     * The catalog structure feed (core:data's `CatalogChanges`, as a plain
+     * flow so this module's dependency set is unchanged): a playlist or
+     * collection created/deleted, an item removed, a rename — writes that
+     * change WHICH rows a server-owned list carries. Rides the same
+     * deferred refresher as [userDataChanges]: a grid off-screen during the
+     * write regenerates on return instead of keeping its pre-write pages.
+     * Null (the default) adds nothing; a host with no [userDataChanges] has
+     * no refresher either, whatever this carries.
+     */
+    structureChanges: Flow<*>? = null,
     /** The shared quick-action id set, re-exposed for the host's screens. */
     val downloadedIds: StateFlow<Set<String>>? = null,
     /** Whether this platform has a download pipeline; screens gate the download CTA on it. */
@@ -99,7 +111,10 @@ class PagedMediaGridHost(
      * null when the host was built without [userDataChanges].
      */
     val deferredRefresher: DeferredUserDataRefresher? =
-        userDataChanges?.let { DeferredUserDataRefresher(it, scope, _refreshTrigger) }
+        userDataChanges?.let {
+            val triggers = if (structureChanges == null) it else merge(it, structureChanges)
+            DeferredUserDataRefresher(triggers, scope, _refreshTrigger)
+        }
 
     /**
      * Bumps the pager generation: the paged query's key changes, the

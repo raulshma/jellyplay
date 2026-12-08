@@ -21,11 +21,15 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
  * Resync semantic (the majority pattern, pinned by
  * `ReorderableOrderedListTest`): a stored-order emission applies to the
  * mirror and the working order only while NO drag is in flight — an emission
- * that arrives mid-gesture is ignored, not queued; the gesture's final order
- * wins, is persisted on drag end (write-on-diff against the last seeded
- * order), and the persist's own fresh emission then resyncs the idle holder.
- * The holder state survives recompositions (`remember`); the first
- * composition seeds synchronously so the list never renders empty.
+ * that arrives mid-gesture never touches the mirror. What becomes of it
+ * depends on how the gesture ends. One that moved something has a final
+ * order of its own: that order wins, is persisted on drag end
+ * (write-on-diff against the last seeded order) with the emission dropped,
+ * and the persist's own fresh emission then resyncs the idle holder. One
+ * that ends where it began has none, so it persists nothing and the holder
+ * simply follows the store again: the emission it waved through is what the
+ * mirror shows. The holder state survives recompositions (`remember`); the
+ * first composition seeds synchronously so the list never renders empty.
  *
  * Compose-observable half: [items] is the mirror the rows render from;
  * [ReorderState] stays unchanged as the order/policy source of truth.
@@ -43,6 +47,12 @@ class ReorderableOrderedListState<T : Any>(
      */
     private var seededOrder: List<T> = emptyList()
 
+    /** The mirror when the gesture began — what "ended where it started" is judged against. */
+    private var gestureStartOrder: List<T> = emptyList()
+
+    /** The latest emission waved through by the gesture in flight; null once the gesture is over. */
+    private var wavedThroughEmission: List<T>? = null
+
     /** The observable mirror list the rows render from. */
     val items: SnapshotStateList<T> = mutableStateListOf()
 
@@ -52,11 +62,16 @@ class ReorderableOrderedListState<T : Any>(
     /**
      * Applies a stored-order emission per the pinned semantic: the diff
      * base always advances to [order], but the mirror + working order are
-     * updated only when no drag is in flight.
+     * updated only when no drag is in flight. Mid-gesture the emission is
+     * kept for [onDragEnd], which shows it if the gesture ends up with no
+     * final order of its own.
      */
     fun resync(order: List<T>) {
         seededOrder = order
-        if (reorder.isDragging) return
+        if (reorder.isDragging) {
+            wavedThroughEmission = order
+            return
+        }
         items.clear()
         items.addAll(order)
         reorder.submitOrder(order)
@@ -70,6 +85,7 @@ class ReorderableOrderedListState<T : Any>(
     /** Starts a gesture on [item]. */
     fun onDragStart(item: T) {
         reorder.beginDrag(item)
+        gestureStartOrder = items.toList()
     }
 
     /**
@@ -89,6 +105,16 @@ class ReorderableOrderedListState<T : Any>(
     /** Ends the gesture and persists — the only write point, and only on diff. */
     fun onDragEnd() {
         reorder.endDrag()
+        val wavedThrough = wavedThroughEmission
+        wavedThroughEmission = null
+        if (wavedThrough != null && items.toList() == gestureStartOrder) {
+            // The gesture ended where it began: no final order of its own, so
+            // nothing to persist. The holder is idle again, which makes the
+            // store's latest emission what the mirror shows — persisting here
+            // instead would write the pre-emission order back over it.
+            resync(wavedThrough)
+            return
+        }
         persist()
     }
 

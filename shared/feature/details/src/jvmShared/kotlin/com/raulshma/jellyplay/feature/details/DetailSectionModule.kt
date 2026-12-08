@@ -139,8 +139,12 @@ internal interface DetailSectionEnrichmentHost {
     /** The staleness guard's identity check at suspension-point writes ([DetailLoadGuard.isCurrent]). */
     fun isCurrent(itemId: String): Boolean
 
-    /** The single content-state write seam (the `_uiState.update` funnel). */
-    fun updateState(reduce: (DetailUiState) -> DetailUiState)
+    /**
+     * The single content-state write seam (the `_uiState.update` funnel).
+     * Returns the state it wrote, so a caller at a suspension point can tell
+     * its own write from a superseder's ([sweepPlaylistEntriesIntoState]).
+     */
+    fun updateState(reduce: (DetailUiState) -> DetailUiState): DetailUiState
 
     /**
      * The projected detail-preference snapshot the arms' BODY-pref halves read
@@ -644,8 +648,10 @@ internal const val PLAYLIST_ITEMS_PAGE_SIZE = 200
 
 /**
  * The PLAYLIST_ITEMS section module: ordered playlist entries list for
- * `MediaType.PLAYLIST` items. Fetches rich [PlaylistEntriesPage] rows (200
- * initially; subsequent pages load on demand via `LoadMorePlaylistEntries`).
+ * `MediaType.PLAYLIST` items. The enrichment sweeps every page of the rich
+ * [PlaylistEntriesPage] rows on open ([sweepPlaylistEntriesIntoState] — rows
+ * append as each page lands), so the section, the header's runtime total,
+ * Shuffle and the download checklist all read one complete list.
  */
 internal object PlaylistItemsSectionModule : DetailSectionModule {
 
@@ -669,32 +675,12 @@ internal object PlaylistItemsSectionModule : DetailSectionModule {
             // one its saved entry list — the role picks the read by origin.
             gate = { it.mediaType == MediaType.PLAYLIST && (it.remoteDiscoveryAllowed || it.isLocal) },
         ) { inputs ->
-            host.updateState {
-                it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Loading))
+            sweepPlaylistEntriesIntoState(
+                write = host::updateState,
+                isCurrent = { host.isCurrent(inputs.itemId) },
+            ) { startIndex, limit ->
+                strip.playlistEntries(playlistId = inputs.itemId, startIndex = startIndex, limit = limit)
             }
-            strip.playlistEntries(playlistId = inputs.itemId, startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE)
-                .onSuccess { page ->
-                    if (!host.isCurrent(inputs.itemId)) return@onSuccess
-                    host.updateState {
-                        it.copy(
-                            playlistState = it.playlistState.copy(
-                                entries = page.entries,
-                                totalCount = page.totalRecordCount,
-                                phase = PlaylistEntriesPhase.Loaded,
-                            ),
-                        )
-                    }
-                }
-                .onFailure { error ->
-                    if (!host.isCurrent(inputs.itemId)) return@onFailure
-                    host.updateState {
-                        it.copy(
-                            playlistState = it.playlistState.copy(
-                                phase = PlaylistEntriesPhase.Failed(error.message),
-                            ),
-                        )
-                    }
-                }
         },
     )
 

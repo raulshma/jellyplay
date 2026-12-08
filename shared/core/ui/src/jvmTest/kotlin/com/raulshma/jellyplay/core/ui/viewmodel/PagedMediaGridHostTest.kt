@@ -131,6 +131,64 @@ class PagedMediaGridHostTest {
     }
 
     @Test
+    fun offScreen_catalog_change_rides_the_same_deferred_refresh() = runTest {
+        var generations = 0
+        val userDataChanges = MutableSharedFlow<UserDataChange>(extraBufferCapacity = 16)
+        val structureChanges = MutableSharedFlow<String>(extraBufferCapacity = 16)
+        val host = PagedMediaGridHost(
+            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+            userDataChanges = userDataChanges,
+            structureChanges = structureChanges,
+            source = { trigger ->
+                trigger.flatMapLatest {
+                    generations++
+                    flowOf(PagingData.empty<MediaItem>())
+                }
+            },
+        )
+        val refresher = host.deferredRefresher
+        assertNotNull(refresher)
+        val collector = launch { host.items.collect {} }
+        advanceUntilIdle()
+        assertEquals(1, generations)
+
+        // A playlist deleted from its detail screen while this grid is
+        // underneath: same contract as a user-data change — mark, never
+        // regenerate mid-life, one regeneration on re-entry.
+        refresher.onScreenActiveChanged(false)
+        structureChanges.emit("/Items/pl-1")
+        advanceUntilIdle()
+        assertEquals(1, generations, "an off-screen catalog write must not regenerate mid-life")
+
+        refresher.onScreenActiveChanged(true)
+        advanceUntilIdle()
+        assertEquals(2, generations, "re-entry regenerates for the catalog write exactly like a user-data write")
+
+        // And the user-data half still arms the same flag.
+        refresher.onScreenActiveChanged(false)
+        userDataChanges.emit(UserDataChange("user-1", listOf("m1")))
+        advanceUntilIdle()
+        assertEquals(2, generations)
+        refresher.onScreenActiveChanged(true)
+        advanceUntilIdle()
+        assertEquals(3, generations)
+        collector.cancel()
+    }
+
+    @Test
+    fun structure_changes_without_a_user_data_feed_add_no_refresher() = runTest {
+        val host = PagedMediaGridHost(
+            scope = backgroundScope,
+            structureChanges = MutableSharedFlow<String>(extraBufferCapacity = 16),
+            source = { flowOf(PagingData.empty()) },
+        )
+        assertNull(
+            host.deferredRefresher,
+            "a host with no userDataChanges has no refresher whatever the structure feed carries",
+        )
+    }
+
+    @Test
     fun host_is_the_deferredRefreshHost_front_and_noops_without_a_feed() = runTest {
         var generations = 0
         val userDataChanges = MutableSharedFlow<UserDataChange>(extraBufferCapacity = 16)

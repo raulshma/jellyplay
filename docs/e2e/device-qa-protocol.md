@@ -9,6 +9,10 @@ device tap of a pass. Passes that applied it: `device-pip-pass.md`,
 
 - `./gradlew :app:assemblePhoneStoreDebug` (arm64) → install via adb or the
   `android` CLI. Debug applicationId: `com.raulshma.jellyplay.dev`.
+- Two activities in a debug build answer the launcher category — the app's
+  and LeakCanary's `LeakLauncherActivity` — so a plain `LAUNCHER` intent
+  opens the system chooser. Start the app on an explicit component:
+  `am start -W -n com.raulshma.jellyplay.dev/com.raulshma.jellyplay.MainActivity`.
 - The engine under test is a user setting: Settings → Playback → Basics →
   **Player Engine** (the Playback row labelled "Engine Config" is per-engine
   config, not the selector). The `jellyplay://settings` deeplink opens

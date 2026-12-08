@@ -53,6 +53,17 @@ interface DetailThemeMusic {
     val isPlaying: StateFlow<Boolean>
 }
 
+/**
+ * Free-space reading paired with an opaque [volumeId] identifying the backing
+ * filesystem/mount so callers checking multiple destinations (e.g. audio
+ * Music subtree vs. video Movies subtree) know whether they share a volume
+ * without comparing volatile byte counts.
+ */
+data class StorageVolumeReading(
+    val availableBytes: Long,
+    val volumeId: String,
+)
+
 interface DetailStorageProbe {
     /**
      * Available bytes on the volume backing the download destination — the
@@ -62,7 +73,13 @@ interface DetailStorageProbe {
      * `File.getUsableSpace()` on desktop (DesktopDownloadStorageLayout
      * precedent).
      */
-    suspend fun availableBytes(isAudio: Boolean): Long
+    suspend fun availableBytes(isAudio: Boolean): Long = probeVolume(isAudio).availableBytes
+
+    /**
+     * Available bytes paired with an opaque identifier for the destination's
+     * backing volume.
+     */
+    suspend fun probeVolume(isAudio: Boolean): StorageVolumeReading
 }
 
 /**

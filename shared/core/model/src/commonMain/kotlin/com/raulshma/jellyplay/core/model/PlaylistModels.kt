@@ -43,12 +43,19 @@ data class PlaylistEntry(
     val playlistItemId: String? = null,
 )
 
-/** Paged slice of [PlaylistEntry] rows plus the server's total item count. */
+/**
+ * Paged slice of [PlaylistEntry] rows plus the server's total item count.
+ * [serverPageCount] is how many rows the server put on THIS page, before the
+ * parental-rating filter a reader applies: the number a reader advances its
+ * start index by. The filtered [entries] can be shorter, and a reader stepping
+ * by that would re-read the tail of the page.
+ */
 @Immutable
 @Serializable
 data class PlaylistEntriesPage(
     val entries: List<PlaylistEntry>,
     val totalRecordCount: Int = entries.size,
+    val serverPageCount: Int = entries.size,
 )
 
 @Immutable

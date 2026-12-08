@@ -589,8 +589,9 @@ internal class DetailLoadOrchestrator(
     private val sectionHost = object : DetailSectionEnrichmentHost {
         override fun isCurrent(itemId: String): Boolean = loadGuard.isCurrent(itemId)
 
-        override fun updateState(reduce: (DetailUiState) -> DetailUiState) {
+        override fun updateState(reduce: (DetailUiState) -> DetailUiState): DetailUiState {
             _state.update(reduce)
+            return _state.value
         }
 
         override fun detailPreferences(): DetailPreferences = preferences.value
@@ -1086,93 +1087,49 @@ internal class DetailLoadOrchestrator(
         detail.item.mediaType == MediaType.PLAYLIST &&
             (state.capabilities.remoteDiscovery || state.origin?.isLocal == true)
 
-    /** Retries fetching the initial page of playlist entries after a load failure. */
+    /** Re-sweeps the playlist's entries after a load failure (the pages that landed are replaced from page 0). */
     fun retryPlaylistEntries() {
         val state = _state.value
         val detail = state.detail ?: return
         if (!canReadPlaylistEntries(state, detail)) return
-        val itemId = detail.item.id
-        playlistLoadJob?.cancel()
-        playlistLoadJob = scope.launch {
-            _state.update { it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Loading)) }
-            collectionStripRoles.playlistEntries(itemId, startIndex = 0, limit = PLAYLIST_ITEMS_PAGE_SIZE)
-                .onSuccess { page ->
-                    if (!loadGuard.isCurrent(itemId)) return@onSuccess
-                    _state.update {
-                        it.copy(
-                            playlistState = it.playlistState.copy(
-                                entries = page.entries,
-                                totalCount = page.totalRecordCount,
-                                phase = PlaylistEntriesPhase.Loaded,
-                            ),
-                        )
-                    }
-                }
-                .onFailure { error ->
-                    if (!loadGuard.isCurrent(itemId)) return@onFailure
-                    _state.update {
-                        it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.Failed(error.message)))
-                    }
-                }
-        }
+        runEntriesSweep(detail.item.id)
     }
 
-    /** Appends the next page of playlist entries when `playlistState.hasMore` is true. */
-    fun loadMorePlaylistEntries() {
-        val state = _state.value
-        val detail = state.detail ?: return
-        if (!canReadPlaylistEntries(state, detail)) return
-        val pl = state.playlistState
-        if (pl.phase !is PlaylistEntriesPhase.Loaded || !pl.hasMore || pl.isMutating) return
-        val itemId = detail.item.id
-        val offset = pl.entries.size
-        playlistLoadJob?.cancel()
-        playlistLoadJob = scope.launch {
-            _state.update { it.copy(playlistState = it.playlistState.copy(phase = PlaylistEntriesPhase.LoadingMore)) }
-            collectionStripRoles.playlistEntries(itemId, startIndex = offset, limit = PLAYLIST_ITEMS_PAGE_SIZE)
-                .onSuccess { page ->
-                    if (!loadGuard.isCurrent(itemId)) return@onSuccess
-                    _state.update { cur ->
-                        cur.copy(
-                            playlistState = cur.playlistState.copy(
-                                entries = cur.playlistState.entries + page.entries,
-                                totalCount = page.totalRecordCount,
-                                phase = PlaylistEntriesPhase.Loaded,
-                            ),
-                        )
-                    }
-                }
-                .onFailure {
-                    if (!loadGuard.isCurrent(itemId)) return@onFailure
-                    _state.update { cur ->
-                        cur.copy(playlistState = cur.playlistState.copy(phase = PlaylistEntriesPhase.Loaded))
-                    }
-                }
-        }
-    }
-
-    /** Re-fetches the currently loaded span of playlist entries (e.g. after undo restore or rollback). */
+    /**
+     * Re-fetches the playlist's whole entry list (e.g. after undo restore or
+     * rollback) — a sweep from page 0, so the list stays complete whatever
+     * the previously loaded span was.
+     */
     fun reloadPlaylistEntries() {
         val state = _state.value
         val detail = state.detail ?: return
         if (detail.item.mediaType != MediaType.PLAYLIST || !state.capabilities.remoteDiscovery) return
-        val itemId = detail.item.id
-        val limit = maxOf(PLAYLIST_ITEMS_PAGE_SIZE, state.playlistState.entries.size)
+        runEntriesSweep(detail.item.id)
+    }
+
+    /**
+     * The orchestrator's sweep of a playlist's entries on [playlistLoadJob]
+     * (replace-and-cancel: a re-sweep supersedes the one in flight), through
+     * [sweepPlaylistEntriesIntoState]: [PlaylistEntriesPhase.Loading] for the
+     * whole sweep — over whatever rows are on screen —
+     * [PlaylistEntriesPhase.Loaded] once at the end,
+     * [PlaylistEntriesPhase.Failed] over the rows that landed. The scope is
+     * Main.immediate, so the sweep is open — and the phase already Loading —
+     * by the time the caller regains control: a move/remove right after a
+     * reload reads that phase and knows it owes a re-sweep.
+     */
+    private fun runEntriesSweep(itemId: String) {
         playlistLoadJob?.cancel()
         playlistLoadJob = scope.launch {
-            collectionStripRoles.playlistEntries(itemId, startIndex = 0, limit = limit)
-                .onSuccess { page ->
-                    if (!loadGuard.isCurrent(itemId)) return@onSuccess
-                    _state.update { cur ->
-                        cur.copy(
-                            playlistState = cur.playlistState.copy(
-                                entries = page.entries,
-                                totalCount = page.totalRecordCount,
-                                phase = PlaylistEntriesPhase.Loaded,
-                            ),
-                        )
-                    }
-                }
+            sweepPlaylistEntriesIntoState(
+                write = { reduce ->
+                    _state.update(reduce)
+                    _state.value
+                },
+                isCurrent = { loadGuard.isCurrent(itemId) },
+            ) { startIndex, limit ->
+                collectionStripRoles.playlistEntries(itemId, startIndex = startIndex, limit = limit)
+            }
         }
     }
 }

@@ -362,24 +362,80 @@ sealed interface DetailUiLoadState {
     data object Loaded : DetailUiLoadState
 }
 
-/** Mutually-exclusive fetch phase for a playlist's entries on [DetailUiState]. */
+/**
+ * Fetch phases for a playlist's entries on [DetailUiState]. The screen
+ * sweeps every page on open, so there is no "loading more" phase: [Loading]
+ * lasts the whole sweep (rows already on screen stay rendered while
+ * [PlaylistEntriesState.hasMore] still reads true) and [Loaded] lands once,
+ * with the last page.
+ *
+ * [Loading] is therefore also the screen's one read for "this list is not
+ * final yet": it holds while a sweep reads and after an optimistic
+ * move/remove supersedes one, until the re-sweep that move/remove owes
+ * has run ([PlaylistEntriesState.supersedeSweep]).
+ */
 sealed interface PlaylistEntriesPhase {
     data object Idle : PlaylistEntriesPhase
     data object Loading : PlaylistEntriesPhase
-    data object LoadingMore : PlaylistEntriesPhase
     data object Loaded : PlaylistEntriesPhase
     data class Failed(val message: String?) : PlaylistEntriesPhase
 }
 
-/** Ordered entries and lifecycle state for a `MediaType.PLAYLIST` detail screen. */
+/**
+ * Ordered entries and lifecycle state for a `MediaType.PLAYLIST` detail
+ * screen. The list is swept to the server's total on open; [hasMore] is
+ * true only while that sweep is still running (or stopped on a failed page,
+ * with [phase] [PlaylistEntriesPhase.Failed]).
+ *
+ * [totalCount] is the server's, entries the parental rating withholds never
+ * join [entries], so a complete sweep can hold fewer rows than the total.
+ * That is why [hasMore] reads [phase] and never the two counts against each
+ * other.
+ *
+ * The rows have two kinds of writer — a sweep (the open-time enrichment or
+ * the orchestrator's reload/retry), which replaces the list wholesale with
+ * the server's view, and an optimistic move/remove, which edits the rows on
+ * screen — and [sweepEpoch] keeps them from clobbering each other: a sweep
+ * runs on the epoch [openSweep] handed it, a write carrying any other epoch
+ * is refused ([landSweep]), and a move/remove bumps the epoch together with
+ * its rows ([supersedeSweep]) so a page read against the old rows cannot
+ * land. Same-item only: which item is on screen stays the load guard's call.
+ */
 @Immutable
 data class PlaylistEntriesState(
     val entries: List<PlaylistEntry> = emptyList(),
     val totalCount: Int = 0,
     val phase: PlaylistEntriesPhase = PlaylistEntriesPhase.Idle,
     val isMutating: Boolean = false,
+    val sweepEpoch: Long = 0,
 ) {
-    val hasMore: Boolean get() = entries.size < totalCount
+    /** The list on screen is not the whole of it: a sweep is reading, or stopped short on a failed page. */
+    val hasMore: Boolean get() = phase is PlaylistEntriesPhase.Loading || phase is PlaylistEntriesPhase.Failed
+
+    /**
+     * Opens a sweep: [PlaylistEntriesPhase.Loading] for its whole run, on the
+     * fresh [supersedeSweep] epoch its writes carry.
+     */
+    fun openSweep(): PlaylistEntriesState =
+        supersedeSweep().copy(phase = PlaylistEntriesPhase.Loading)
+
+    /**
+     * Supersedes the sweep in flight, if any — a newer sweep opening, or an
+     * optimistic move/remove writing the rows locally: the pages that sweep
+     * is still reading were read against the old rows. [phase] is left alone,
+     * so a move/remove learns whether it owes a re-sweep by reading [phase]
+     * BEFORE calling this: [PlaylistEntriesPhase.Loading] there means a sweep
+     * was in flight.
+     */
+    fun supersedeSweep(): PlaylistEntriesState = copy(sweepEpoch = sweepEpoch + 1)
+
+    /**
+     * A sweep's write — a page landing, the closing phase — applied only
+     * while [epoch] is still the current sweep's. A superseded sweep's write
+     * returns this unchanged: its failure is as forbidden as its success.
+     */
+    fun landSweep(epoch: Long, write: (PlaylistEntriesState) -> PlaylistEntriesState): PlaylistEntriesState =
+        if (sweepEpoch != epoch) this else write(this)
 }
 
 /**

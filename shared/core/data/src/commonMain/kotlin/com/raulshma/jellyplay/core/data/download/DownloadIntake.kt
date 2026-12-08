@@ -2,9 +2,11 @@ package com.raulshma.jellyplay.core.data.download
 
 import com.raulshma.jellyplay.core.data.util.DownloadResult
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
+import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The series download sheet's (AutoDownloadMode?, confirmed) pair folded
@@ -127,21 +129,37 @@ interface DownloadIntake {
     ): Result<List<String>>
 
     /**
-     * Downloads a whole playlist for offline: every entry of every page at
-     * the default quality with all external subtitles (episodes included,
-     * each arming its series), plus the playlist's own offline copy — its
-     * shelf row and its saved entry list — so it opens offline as that
-     * playlist, in order. Entries already on the device are skipped; a failed
-     * or cancelled earlier attempt restarts.
+     * Downloads a playlist for offline: the selected entries of every page
+     * ([entryItemIds] = the sheet's checked distinct item ids; null = every
+     * entry) at [quality] (null = the stored default) with all external
+     * subtitles (episodes included, each arming its series), plus the
+     * playlist's own offline copy — its shelf row and its saved entry list,
+     * EVERY entry in order whatever was selected, so it opens offline as that
+     * playlist. Entries already on the device are skipped; a failed or
+     * cancelled earlier attempt restarts.
      *
-     * Returns the outcome counts for the caller to format ("Downloading N ·
-     * M already downloaded · K unavailable"), or a failure when the batch
-     * could not start (the playlist or its pages did not fetch, or the
-     * storage policy refused) — in which case nothing was written. The
-     * saved list is refreshed on every run, which is the only way a
-     * server-side edit of the playlist reaches the device.
+     * Returns the outcome counts over the selected entries for the caller to
+     * format ("Downloading N · M already downloaded · K unavailable"), or a
+     * failure when the batch could not start (the playlist or its pages did
+     * not fetch, or the storage policy refused) — in which case nothing was
+     * written. The saved list is refreshed on every run, which is the only
+     * way a server-side edit of the playlist reaches the device.
      */
-    suspend fun startPlaylist(playlistId: String): Result<PlaylistDownloadResult>
+    suspend fun startPlaylist(
+        playlistId: String,
+        entryItemIds: Set<String>? = null,
+        quality: DownloadQuality? = null,
+        saveOnly: Boolean = false,
+    ): Result<PlaylistDownloadResult>
+
+    /**
+     * The playlist download sheet's byte estimate ([PlaylistItemFootprint]
+     * per entry, emitted as each entry's detail resolves, 4-wide, through the
+     * cached read the batch's own resolve takes). Advisory: an entry whose
+     * detail does not resolve emits a null footprint. The sheet sums with
+     * [playlistEstimateBytes]; cancelling the collection stops the fan-out.
+     */
+    fun estimatePlaylist(items: List<MediaItem>): Flow<PlaylistItemFootprint>
 
     /**
      * Starts a download straight from a browse [item] (card long-press), with

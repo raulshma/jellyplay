@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.data.download.DownloadIntake
 import com.raulshma.jellyplay.core.data.download.PlaylistDownloadResult
+import com.raulshma.jellyplay.core.data.download.PlaylistItemFootprint
 import com.raulshma.jellyplay.core.data.playback.AdaptiveBitrateManager
 import com.raulshma.jellyplay.core.data.repository.DownloadProgress
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
@@ -18,6 +19,7 @@ import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -25,7 +27,10 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -289,94 +294,483 @@ class DownloadLifecycleActionsTest {
     }
     // endregion
 
-    // region downloadPlaylist (the playlist batch verb)
+    // region playlist download sheet (entry checklist + quality + estimate → the batch verb)
+    private fun playlistDetail() =
+        MediaDetail(item = MediaItem(id = "pl-1", name = "Playlist", mediaType = MediaType.PLAYLIST))
+
+    private fun plEntry(id: String) =
+        PlaylistEntry(MediaItem(id = id, name = id, mediaType = MediaType.MOVIE), playlistItemId = "pli-$id")
+
     @Test
-    fun `downloadPlaylist success emits PlaylistDownload with the three counts`() = runTest {
-        val detail = MediaDetail(
-            item = MediaItem(id = "pl-1", name = "Playlist", mediaType = MediaType.PLAYLIST),
+    fun `openPlaylistDownloadSheet selects every entry at the stored quality and starts the estimate`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(PlaylistItemFootprint("a", sizeBytes = 10L))
+        val h = makeActions(
+            scope = helperScope(),
+            detail = playlistDetail(),
+            downloadsSlice = DownloadsSlice(downloadQuality = DownloadQuality.LOW_480P),
         )
-        coEvery { downloadIntake.startPlaylist("pl-1") } returns
-            Result.success(PlaylistDownloadResult(queued = 3, alreadyDownloaded = 1, unavailable = 2))
 
-        val h = makeActions(scope = helperScope(), detail = detail)
-
-        h.downloadPlaylist()
+        h.openPlaylistDownloadSheet(listOf(plEntry("a"), plEntry("b"), plEntry("a")))
         advanceUntilIdle()
 
+        val sheet = h.state.value.playlistSheet
+        assertTrue(sheet.visible)
+        assertEquals(DownloadQuality.LOW_480P, sheet.quality)
+        // Distinct entries, resolved once: one footprint landed, one is still
+        // resolving — which is the queue's gate, not a count the sheet keeps.
+        coVerify(exactly = 1) { downloadIntake.estimatePlaylist(match { it.map { it.id } == listOf("a", "b") }) }
+        assertEquals(listOf(PlaylistItemFootprint("a", sizeBytes = 10L)), sheet.footprints)
+        assertFalse(playlistSheetQueueResolved(sheet, queueIds = setOf("a", "b")))
+        assertTrue(playlistSheetQueueResolved(sheet, queueIds = setOf("a")))
+        assertEquals(setOf("a", "b"), playlistSheetQueueIds(listOf(plEntry("a"), plEntry("b")), sheet.deselectedItemIds, emptySet()))
+    }
+
+    @Test
+    fun `an entry landing after the sheet opens is estimated, and nothing already on screen is resolved twice`() = runTest {
+        // Every ask answers one footprint per item it was given.
+        coEvery { downloadIntake.estimatePlaylist(any()) } answers {
+            val ids = arg<List<MediaItem>>(0).map { it.id }
+            flowOf(*ids.map { PlaylistItemFootprint(it, sizeBytes = 1024L) }.toTypedArray())
+        }
+        val h = makeActions(scope = helperScope(), detail = playlistDetail())
+        // The sweep is still reading: the sheet opens on the first page.
+        val live = MutableStateFlow(listOf(plEntry("a")))
+
+        h.openPlaylistDownloadSheet(live.value, liveEntries = live)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { downloadIntake.estimatePlaylist(match { it.map { it.id } == listOf("a") }) }
+
+        // A later page lands — the first page re-delivered, two rows appended.
+        live.value = listOf(plEntry("a"), plEntry("b"), plEntry("c"))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { downloadIntake.estimatePlaylist(match { it.map { it.id } == listOf("b", "c") }) }
+        coVerify(exactly = 2) { downloadIntake.estimatePlaylist(any()) }
         assertEquals(
-            listOf(
-                DetailMessage.PlaylistDownload(queuedCount = 3, alreadyDownloaded = 1, unavailable = 2, error = null),
-            ),
+            listOf("a", "b", "c"),
+            h.state.value.playlistSheet.footprints.map { it.itemId },
+            "the late page's entries are estimated like the rest",
+        )
+    }
+
+    @Test
+    fun `confirmPlaylistDownload queues the selected entries at the picked quality and dismisses the sheet`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(PlaylistItemFootprint("a", sizeBytes = 1L))
+        coEvery { downloadIntake.startPlaylist("pl-1", setOf("a"), DownloadQuality.HIGH_1080P, false) } returns
+            Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0))
+        val h = makeActions(scope = helperScope(), detail = playlistDetail())
+        val entries = listOf(plEntry("a"), plEntry("b"), plEntry("c"))
+        h.openPlaylistDownloadSheet(entries)
+        h.togglePlaylistEntry("b")
+        h.setPlaylistSheetQuality(DownloadQuality.HIGH_1080P)
+        advanceUntilIdle()
+
+        // "c" is already on the device: a locked row that never queues.
+        h.confirmPlaylistDownload(entries, downloadedIds = setOf("c"))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { downloadIntake.startPlaylist("pl-1", setOf("a"), DownloadQuality.HIGH_1080P, false) }
+        assertFalse(h.state.value.playlistSheet.visible)
+        assertFalse(h.state.value.isDownloadingPlaylist)
+        assertEquals(
+            listOf(DetailMessage.PlaylistDownload(queuedCount = 1, alreadyDownloaded = 0, unavailable = 0, error = null)),
             messages.recorded,
         )
-        assertFalse(h.state.value.isDownloadingPlaylist)
-        // The playlist never rides the series verb.
-        coVerify(exactly = 0) { downloadIntake.startSeries(any(), any()) }
     }
 
     @Test
-    fun `downloadPlaylist flips isDownloadingPlaylist while the batch starts`() = runTest {
-        val detail = MediaDetail(
-            item = MediaItem(id = "pl-1", name = "Playlist", mediaType = MediaType.PLAYLIST),
-        )
-        // Same gate trick as the single download above: read .value at the
-        // suspended intake call.
-        val gate = CompletableDeferred<Result<PlaylistDownloadResult>>()
-        coEvery { downloadIntake.startPlaylist("pl-1") } coAnswers { gate.await() }
-
-        val h = makeActions(scope = helperScope(), detail = detail)
-
-        h.downloadPlaylist()
-        advanceUntilIdle() // runs the launch up to the suspended startPlaylist call
-
-        assertTrue(h.state.value.isDownloadingPlaylist)
-        assertTrue(messages.recorded.isEmpty())
-
-        gate.complete(Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0)))
+    fun `a playlist already on the device confirms with every entry, so the batch saves its offline copy`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns
+            flowOf(PlaylistItemFootprint("a", sizeBytes = 1L), PlaylistItemFootprint("b", sizeBytes = 1L))
+        coEvery { downloadIntake.startPlaylist("pl-1", setOf("a", "b"), DownloadQuality.ORIGINAL, true) } returns
+            Result.success(PlaylistDownloadResult(queued = 0, alreadyDownloaded = 2, unavailable = 0))
+        val h = makeActions(scope = helperScope(), detail = playlistDetail())
+        val entries = listOf(plEntry("a"), plEntry("b"))
+        h.openPlaylistDownloadSheet(entries)
         advanceUntilIdle()
 
-        assertFalse(h.state.value.isDownloadingPlaylist)
-    }
-
-    @Test
-    fun `downloadPlaylist with no loaded session emits details-not-loaded error`() = runTest {
-        val h = makeActions(scope = helperScope(), detail = null)
-
-        h.downloadPlaylist()
+        // Nothing to download, but the batch still runs: it writes the
+        // playlist's offline copy, the only way a server-side edit reaches
+        // the device.
+        h.confirmPlaylistDownload(entries, downloadedIds = setOf("a", "b"))
         advanceUntilIdle()
 
-        val msg = messages.recorded.filterIsInstance<DetailMessage.PlaylistDownload>().single()
-        assertEquals(0, msg.queuedCount)
+        coVerify(exactly = 1) { downloadIntake.startPlaylist("pl-1", setOf("a", "b"), DownloadQuality.ORIGINAL, true) }
+        assertFalse(h.state.value.playlistSheet.visible)
         assertEquals(
-            strings.get(Res.string.detail_error_details_not_loaded),
-            msg.error,
+            listOf(DetailMessage.PlaylistDownload(queuedCount = 0, alreadyDownloaded = 2, unavailable = 0, error = null)),
+            messages.recorded,
         )
-        coVerify(exactly = 0) { downloadIntake.startPlaylist(any()) }
     }
 
     @Test
-    fun `downloadPlaylist on a non-playlist does nothing`() = runTest {
-        val movieDetail = MediaDetail(item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE))
-        val h = makeActions(scope = helperScope(), detail = movieDetail)
-
-        h.downloadPlaylist()
+    fun `confirm waits for every queued entry's footprint - the metered warning prices what it cannot see yet`() = runTest {
+        val footprints = MutableSharedFlow<PlaylistItemFootprint>(extraBufferCapacity = 8)
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns footprints
+        val h = makeActions(
+            scope = helperScope(),
+            detail = playlistDetail(),
+            downloadsSlice = DownloadsSlice(cellularDownloadSizeWarningMb = 100),
+            unmetered = false,
+        )
+        val entries = listOf(plEntry("a"), plEntry("b"))
+        h.openPlaylistDownloadSheet(entries)
         advanceUntilIdle()
 
+        // Metered, and neither queued entry has a footprint: an unresolved
+        // entry reads as no bytes, so a confirm now would skip the warning
+        // the queue owes. Nothing starts and the sheet stays.
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        assertNull(h.state.value.cellularDownloadWarningMb)
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any(), any(), any(), any()) }
+        assertTrue(h.state.value.playlistSheet.visible)
         assertTrue(messages.recorded.isEmpty())
-        assertFalse(h.state.value.isDownloadingPlaylist)
-        coVerify(exactly = 0) { downloadIntake.startPlaylist(any()) }
+
+        // Resolved: the same confirm prices the whole queue and parks behind
+        // the warning.
+        footprints.tryEmit(PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024))
+        footprints.tryEmit(PlaylistItemFootprint("b", sizeBytes = 10L * 1024 * 1024))
+        advanceUntilIdle()
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        assertEquals(310, h.state.value.cellularDownloadWarningMb)
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `downloadPlaylist intake failure emits the download-failed error`() = runTest {
-        val detail = MediaDetail(
-            item = MediaItem(id = "pl-1", name = "Playlist", mediaType = MediaType.PLAYLIST),
-        )
-        // A throwable with no message exercises the strings-fallback path.
-        coEvery { downloadIntake.startPlaylist("pl-1") } returns Result.failure(RuntimeException())
-        val h = makeActions(scope = helperScope(), detail = detail)
+    fun `confirmPlaylistDownload with nothing to queue is a no-op`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns emptyFlow()
+        val h = makeActions(scope = helperScope(), detail = playlistDetail())
+        val entries = listOf(plEntry("a"), plEntry("b"))
+        h.openPlaylistDownloadSheet(entries)
+        h.deselectAllPlaylistEntries(entries)
+        advanceUntilIdle()
 
-        h.downloadPlaylist()
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any(), any(), any(), any()) }
+        assertTrue(messages.recorded.isEmpty())
+        assertTrue(h.state.value.playlistSheet.visible)
+    }
+
+    @Test
+    fun `the queue set skips deselected and downloaded entries and counts an item listed twice once`() {
+        val entries = listOf(plEntry("a"), plEntry("b"), plEntry("a"), plEntry("c"))
+
+        assertEquals(
+            setOf("a", "c"),
+            playlistSheetQueueIds(entries, deselectedItemIds = setOf("b"), downloadedIds = emptySet()),
+        )
+        assertEquals(
+            setOf("b"),
+            playlistSheetQueueIds(entries, deselectedItemIds = emptySet(), downloadedIds = setOf("a", "c")),
+        )
+    }
+
+    @Test
+    fun `the batch takes the queue, or every entry once all of them are on the device`() {
+        val entries = listOf(plEntry("a"), plEntry("b"), plEntry("c"))
+        val allDownloaded = setOf("a", "b", "c")
+
+        // Nothing to queue because every entry is on the device: the batch
+        // still gets the whole list — it downloads nothing, and writes the
+        // playlist's offline copy.
+        assertEquals(
+            allDownloaded,
+            playlistSheetBatchIds(entries, deselectedItemIds = emptySet(), downloadedIds = allDownloaded),
+        )
+        assertEquals(setOf("c"), playlistSheetBatchIds(entries, deselectedItemIds = emptySet(), downloadedIds = setOf("a", "b")))
+        // An undownloaded entry the user deselected is a selection with
+        // nothing in it — not a save.
+        assertEquals(
+            emptySet(),
+            playlistSheetBatchIds(entries, deselectedItemIds = setOf("c"), downloadedIds = setOf("a", "b")),
+        )
+        assertEquals(emptySet(), playlistSheetBatchIds(entries, deselectedItemIds = allDownloaded, downloadedIds = emptySet()))
+        assertEquals(emptySet(), playlistSheetBatchIds(emptyList(), deselectedItemIds = emptySet(), downloadedIds = emptySet()))
+    }
+
+    @Test
+    fun `the queue is resolved only once every queued entry has a footprint`() {
+        val sheet = PlaylistDownloadSheetState(
+            footprints = listOf(
+                PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024),
+                PlaylistItemFootprint("b", sizeBytes = null), // the server withheld its size
+            ),
+        )
+
+        assertTrue(playlistSheetQueueResolved(sheet, queueIds = setOf("a", "b")), "a null size is a resolved footprint")
+        assertFalse(playlistSheetQueueResolved(sheet, queueIds = setOf("b", "c")), "c is still resolving")
+        assertTrue(playlistSheetQueueResolved(sheet, queueIds = emptySet()))
+    }
+
+    @Test
+    fun `the sheet estimate covers only the queued entries and is zero for an empty queue`() {
+        val mb = 1024L * 1024
+        val sheet = PlaylistDownloadSheetState(
+            footprints = listOf(
+                PlaylistItemFootprint("a", sizeBytes = 300L * mb),
+                PlaylistItemFootprint("b", sizeBytes = 10L * mb),
+            ),
+        )
+
+        assertEquals(310L * mb, playlistSheetEstimateBytes(sheet, queueIds = setOf("a", "b", "c")))
+        assertEquals(10L * mb, playlistSheetEstimateBytes(sheet, queueIds = setOf("b")))
+        assertEquals(0L, playlistSheetEstimateBytes(sheet, queueIds = emptySet()), "an empty queue writes nothing")
+        // Nothing queued has resolved yet: unknown, not zero.
+        assertNull(playlistSheetEstimateBytes(sheet, queueIds = setOf("c")))
+
+        // The quality chip does not move the estimate: a download is the
+        // original file at every quality.
+        val at1080p = sheet.copy(quality = DownloadQuality.HIGH_1080P)
+        assertEquals(310L * mb, playlistSheetEstimateBytes(at1080p, queueIds = setOf("a", "b")))
+    }
+
+    @Test
+    fun `storage check evaluates audio entries against audio destination volume`() {
+        val mb = 1024L * 1024L
+        val audioEntry = PlaylistEntry(
+            item = MediaItem(id = "a", name = "Track A", mediaType = MediaType.AUDIO),
+            playlistItemId = "pli-a",
+        )
+        val videoEntry = plEntry("v")
+        val sheet = PlaylistDownloadSheetState(
+            visible = true,
+            footprints = listOf(
+                PlaylistItemFootprint("a", sizeBytes = 200L * mb),
+                PlaylistItemFootprint("v", sizeBytes = 400L * mb),
+            ),
+        )
+
+        // Audio-only playlist: video volume has 100 MB (too small), audio fallback volume has 500 MB (fits).
+        val audio500 = StorageVolumeReading(500L * mb, volumeId = "vol-audio")
+        val video100 = StorageVolumeReading(100L * mb, volumeId = "vol-video")
+        assertEquals(
+            500L * mb,
+            playlistSheetAvailableStorageBytes(
+                entries = listOf(audioEntry),
+                queueIds = setOf("a"),
+                audioStorage = audio500,
+                videoStorage = video100,
+            ),
+        )
+        assertTrue(
+            playlistSheetHasEnoughStorage(
+                entries = listOf(audioEntry),
+                sheet = sheet,
+                queueIds = setOf("a"),
+                audioStorage = audio500,
+                videoStorage = video100,
+            ),
+        )
+
+        // Video-only playlist: uses video volume (100 MB < 400 MB -> does not fit).
+        assertFalse(
+            playlistSheetHasEnoughStorage(
+                entries = listOf(videoEntry),
+                sheet = sheet,
+                queueIds = setOf("v"),
+                audioStorage = audio500,
+                videoStorage = video100,
+            ),
+        )
+
+        // Mixed playlist on separate volumes: 200 MB audio <= 300 MB audio, 400 MB video <= 500 MB video -> fits.
+        assertTrue(
+            playlistSheetHasEnoughStorage(
+                entries = listOf(audioEntry, videoEntry),
+                sheet = sheet,
+                queueIds = setOf("a", "v"),
+                audioStorage = StorageVolumeReading(300L * mb, volumeId = "vol-audio"),
+                videoStorage = StorageVolumeReading(500L * mb, volumeId = "vol-video"),
+            ),
+        )
+
+        // Mixed playlist on separate volumes with identical byte readings (500 MB each): checked separately -> fits.
+        assertTrue(
+            playlistSheetHasEnoughStorage(
+                entries = listOf(audioEntry, videoEntry),
+                sheet = sheet,
+                queueIds = setOf("a", "v"),
+                audioStorage = StorageVolumeReading(500L * mb, volumeId = "vol-audio"),
+                videoStorage = StorageVolumeReading(500L * mb, volumeId = "vol-video"),
+            ),
+        )
+
+        // Mixed playlist on same volume (500 MB): 200 MB + 400 MB = 600 MB > 500 MB -> does not fit.
+        assertFalse(
+            playlistSheetHasEnoughStorage(
+                entries = listOf(audioEntry, videoEntry),
+                sheet = sheet,
+                queueIds = setOf("a", "v"),
+                audioStorage = StorageVolumeReading(500L * mb, volumeId = "vol-shared"),
+                videoStorage = StorageVolumeReading(500L * mb, volumeId = "vol-shared"),
+            ),
+        )
+
+        // Mixed playlist on same volume with drifted readings (500 MB vs 499 MB):
+        // grouped by volumeId so 200 MB + 400 MB = 600 MB > 499 MB -> does not fit.
+        assertFalse(
+            playlistSheetHasEnoughStorage(
+                entries = listOf(audioEntry, videoEntry),
+                sheet = sheet,
+                queueIds = setOf("a", "v"),
+                audioStorage = StorageVolumeReading(500L * mb, volumeId = "vol-shared"),
+                videoStorage = StorageVolumeReading(499L * mb, volumeId = "vol-shared"),
+            ),
+        )
+    }
+
+    @Test
+    fun `DesktopDetailStorageProbe falls back to nearest existing ancestor when downloads dir is missing`() = runTest {
+        val tempRoot = kotlin.io.path.createTempDirectory("desktop-storage-probe-test")
+        try {
+            val probe = DesktopDetailStorageProbe(tempRoot)
+            val audioMissing = probe.probeVolume(isAudio = true)
+            val videoMissing = probe.probeVolume(isAudio = false)
+
+            assertTrue(audioMissing.availableBytes > 0L, "audio probe should not return 0 when downloads dir is missing")
+            assertEquals(tempRoot.toFile().usableSpace, audioMissing.availableBytes)
+            assertEquals(audioMissing.volumeId, videoMissing.volumeId)
+
+            val audioDir = tempRoot.resolve("downloads/music").toFile()
+            assertTrue(audioDir.mkdirs())
+            val audioExisting = probe.probeVolume(isAudio = true)
+            assertEquals(audioDir.usableSpace, audioExisting.availableBytes)
+            assertEquals(audioMissing.volumeId, audioExisting.volumeId)
+        } finally {
+            tempRoot.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `the cellular warning prices only the queued entries`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(
+            PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024),
+            PlaylistItemFootprint("b", sizeBytes = 10L * 1024 * 1024),
+        )
+        coEvery { downloadIntake.startPlaylist("pl-1", setOf("b"), DownloadQuality.ORIGINAL, false) } returns
+            Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0))
+        val h = makeActions(
+            scope = helperScope(),
+            detail = playlistDetail(),
+            downloadsSlice = DownloadsSlice(cellularDownloadSizeWarningMb = 100),
+            unmetered = false,
+        )
+        val entries = listOf(plEntry("a"), plEntry("b"))
+        h.openPlaylistDownloadSheet(entries)
+        advanceUntilIdle()
+        // Deselected: the 300 MB entry. The 10 MB queue is under the threshold.
+        h.togglePlaylistEntry("a")
+
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        assertNull(h.state.value.cellularDownloadWarningMb)
+        coVerify(exactly = 1) { downloadIntake.startPlaylist("pl-1", setOf("b"), DownloadQuality.ORIGINAL, false) }
+    }
+
+    @Test
+    fun `toggling an entry flips its membership and select all clears the deselected set`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns emptyFlow()
+        val h = makeActions(scope = helperScope(), detail = playlistDetail())
+        h.openPlaylistDownloadSheet(listOf(plEntry("a"), plEntry("b")))
+
+        h.togglePlaylistEntry("a")
+        assertEquals(setOf("a"), h.state.value.playlistSheet.deselectedItemIds)
+        h.togglePlaylistEntry("a")
+        assertEquals(emptySet(), h.state.value.playlistSheet.deselectedItemIds)
+        h.deselectAllPlaylistEntries(listOf(plEntry("a"), plEntry("b")))
+        assertEquals(setOf("a", "b"), h.state.value.playlistSheet.deselectedItemIds)
+        h.selectAllPlaylistEntries()
+        assertEquals(emptySet(), h.state.value.playlistSheet.deselectedItemIds)
+    }
+
+    @Test
+    fun `a metered network parks the batch behind the cellular warning and confirm resumes it`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns
+            flowOf(PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024))
+        coEvery { downloadIntake.startPlaylist("pl-1", setOf("a"), DownloadQuality.ORIGINAL, false) } returns
+            Result.success(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0))
+        val h = makeActions(
+            scope = helperScope(),
+            detail = playlistDetail(),
+            downloadsSlice = DownloadsSlice(cellularDownloadSizeWarningMb = 100),
+            unmetered = false,
+        )
+        val entries = listOf(plEntry("a"))
+        h.openPlaylistDownloadSheet(entries)
+        advanceUntilIdle()
+
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        assertEquals(300, h.state.value.cellularDownloadWarningMb)
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any(), any(), any(), any()) }
+
+        h.confirmCellularDownload()
+        advanceUntilIdle()
+
+        assertNull(h.state.value.cellularDownloadWarningMb)
+        coVerify(exactly = 1) { downloadIntake.startPlaylist("pl-1", setOf("a"), DownloadQuality.ORIGINAL, false) }
+    }
+
+    @Test
+    fun `dismissing the cellular warning drops the parked batch`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns
+            flowOf(PlaylistItemFootprint("a", sizeBytes = 300L * 1024 * 1024))
+        val h = makeActions(
+            scope = helperScope(),
+            detail = playlistDetail(),
+            downloadsSlice = DownloadsSlice(cellularDownloadSizeWarningMb = 100),
+            unmetered = false,
+        )
+        val entries = listOf(plEntry("a"))
+        h.openPlaylistDownloadSheet(entries)
+        advanceUntilIdle()
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
+        advanceUntilIdle()
+
+        h.dismissCellularDownloadWarning()
+        // A later single-item confirm must not fire the dropped batch.
+        h.confirmCellularDownload()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `openPlaylistDownloadSheet without a session or on a non-playlist does nothing`() = runTest {
+        val noSession = makeActions(scope = helperScope(), detail = null)
+        noSession.openPlaylistDownloadSheet(listOf(plEntry("a")))
+        val movie = makeActions(scope = helperScope(), detail = MediaDetail(item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE)))
+        movie.openPlaylistDownloadSheet(listOf(plEntry("a")))
+        val empty = makeActions(scope = helperScope(), detail = playlistDetail())
+        empty.openPlaylistDownloadSheet(emptyList())
+        advanceUntilIdle()
+
+        assertFalse(noSession.state.value.playlistSheet.visible)
+        assertFalse(movie.state.value.playlistSheet.visible)
+        assertFalse(empty.state.value.playlistSheet.visible)
+        assertTrue(messages.recorded.isEmpty())
+    }
+
+    @Test
+    fun `a batch that cannot start emits the download-failed error`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns flowOf(PlaylistItemFootprint("a", sizeBytes = 1L))
+        // A throwable with no message exercises the strings-fallback path.
+        coEvery { downloadIntake.startPlaylist("pl-1", setOf("a"), DownloadQuality.ORIGINAL, false) } returns
+            Result.failure(RuntimeException())
+        val h = makeActions(scope = helperScope(), detail = playlistDetail())
+        val entries = listOf(plEntry("a"))
+        h.openPlaylistDownloadSheet(entries)
+        advanceUntilIdle()
+
+        h.confirmPlaylistDownload(entries, downloadedIds = emptySet())
         advanceUntilIdle()
 
         val msg = messages.recorded.filterIsInstance<DetailMessage.PlaylistDownload>().single()
@@ -384,6 +778,20 @@ class DownloadLifecycleActionsTest {
         assertEquals(0, msg.unavailable)
         assertEquals(strings.get(Res.string.detail_error_download_failed), msg.error)
         assertFalse(h.state.value.isDownloadingPlaylist)
+    }
+
+    @Test
+    fun `a confirm after the session cleared emits details-not-loaded`() = runTest {
+        coEvery { downloadIntake.estimatePlaylist(any()) } returns emptyFlow()
+        val h = makeActions(scope = helperScope(), detail = null)
+        // The confirm path reads the session itself: no detail → the batch's
+        // not-loaded message, nothing queued.
+        h.startPlaylistBatch(setOf("a"), DownloadQuality.ORIGINAL)
+        advanceUntilIdle()
+
+        val msg = messages.recorded.filterIsInstance<DetailMessage.PlaylistDownload>().single()
+        assertEquals(strings.get(Res.string.detail_error_details_not_loaded), msg.error)
+        coVerify(exactly = 0) { downloadIntake.startPlaylist(any(), any(), any(), any()) }
     }
     // endregion
 

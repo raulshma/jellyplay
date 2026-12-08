@@ -70,6 +70,7 @@ class FavoritesViewModelTest {
         viewModel = FavoritesViewModel(
             libraryFeed = libraryFeed,
             userDataChanges = userDataEvents,
+            catalogChanges = FakeCatalogChanges(),
             userDataMutator = userDataMutator,
             imageUrlProvider = imageUrlProvider,
             artworkUrls = ArtworkUrls.EMPTY,

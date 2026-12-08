@@ -404,7 +404,7 @@ internal fun SeriesArmActionRow(
  * compose-resources only substitutes `%n$s`/`%n$d` (issue #158).
  */
 @Composable
-private fun localizedStorageSize(bytes: Long): String {
+internal fun localizedStorageSize(bytes: Long): String {
     val (value, unit) = bytes.toStorageBytesValue()
     return when (unit) {
         StorageBytesUnit.B -> stringResource(Res.string.detail_size_b, value.toLong())
@@ -422,7 +422,7 @@ private fun localizedStorageSize(bytes: Long): String {
  * season header so D-pad focus reads consistently on TV.
  */
 @Composable
-private fun AdvancedToggleRow(
+internal fun AdvancedToggleRow(
     expanded: Boolean,
     hint: String,
     onClick: () -> Unit,
@@ -476,7 +476,7 @@ private fun AdvancedToggleRow(
  * so the picker feels native to the detail screen.
  */
 @Composable
-private fun PickerChip(
+internal fun PickerChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,

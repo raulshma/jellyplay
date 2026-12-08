@@ -113,7 +113,6 @@
     <string name="detail_playlist_empty_hint">영화, 에피소드 또는 트랙의 세부정보 페이지에서 추가하세요.</string>
     <string name="detail_playlist_offline">재생목록 항목을 보려면 서버에 연결하세요</string>
     <string name="detail_playlist_load_failed">재생목록 항목을 불러오지 못했습니다</string>
-    <string name="detail_playlist_load_more">더 불러오기 (%1$d개 남음)</string>
     <string name="detail_playlist_move_up">위로 이동</string>
     <string name="detail_playlist_move_down">아래로 이동</string>
     <string name="detail_playlist_remove">재생목록에서 제거</string>
@@ -137,6 +136,19 @@
     <plurals name="detail_playlist_item_count">
         <item quantity="other">항목 %1$d개</item>
     </plurals>
+    <string name="detail_playlist_download_sheet_title">재생목록 다운로드</string>
+    <string name="detail_playlist_download_estimating">크기 추정 중…</string>
+    <plurals name="detail_playlist_download_selected">
+        <item quantity="other">%1$d개 선택됨</item>
+    </plurals>
+    <string name="detail_playlist_download_loading_all">모든 항목 불러오는 중…</string>
+    <string name="detail_playlist_download_none_selected">다운로드할 항목을 하나 이상 선택하세요</string>
+    <string name="detail_playlist_download_all_downloaded">모든 항목이 이미 다운로드되어 있습니다</string>
+    <string name="detail_playlist_download_confirm">다운로드 (%1$d)</string>
+    <string name="detail_playlist_download_save_copy">오프라인용으로 저장</string>
+    <string name="detail_playlist_load_rest_failed">모든 항목을 불러올 수 없습니다. 다시 시도</string>
+    <string name="detail_shuffle_playlist">셔플</string>
+    <string name="detail_playlist_reorder_handle">드래그하여 순서 변경</string>
 
     <!-- ── 컬렉션에 추가 ────────────────────────────────────────────── -->
     <string name="detail_option_add_to_collection">컬렉션에 추가</string>

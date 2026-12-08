@@ -57,6 +57,7 @@ fun desktopNetworkModule(configDir: Path): Module = module {
             okHttpConfigProvider = get(),
             bandwidthInterceptor = get(),
             serverAddressRouter = get(),
+            structureWriteFeed = get(),
             clientCertificateProvider = get(),
         )
     }

@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.library
 import androidx.paging.PagingData
 import com.raulshma.jellyplay.core.data.download.QuickDownloadActions
 import com.raulshma.jellyplay.core.data.download.pagedGridQuickActions
+import com.raulshma.jellyplay.core.data.repository.CatalogChanges
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
 import com.raulshma.jellyplay.core.model.UserDataChange
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
@@ -24,6 +25,8 @@ internal class FavoritesViewModel(
     private val libraryFeed: LibraryFeed,
     /** The user-data change feed the quick actions' watched/download mirrors ride. */
     private val userDataChanges: Flow<UserDataChange>,
+    /** The catalog structure feed (ADR-0022) — an item deleted from the library leaves the favorites grid on return. */
+    private val catalogChanges: CatalogChanges,
     private val userDataMutator: UserDataMutator,
     private val imageUrlProvider: ImageUrlProvider,
     /** The item-based artwork accessor set the favorites grid renders through. */
@@ -56,6 +59,7 @@ internal class FavoritesViewModel(
     private val pagedGrid = PagedMediaGridHost(
         scope = scope,
         userDataChanges = quickActions.userDataChanges,
+        structureChanges = catalogChanges.catalogChanges,
         downloadedIds = quickActions.downloadedIds,
         downloadSupported = quickActions.downloadSupported,
         setPlayedSilently = quickActions.setPlayedSilently,

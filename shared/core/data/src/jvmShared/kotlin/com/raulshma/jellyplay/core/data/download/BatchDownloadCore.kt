@@ -92,12 +92,16 @@ class BatchDownloadCore(
      * provider) and compares against both ceilings — a reached ceiling throws
      * here, so call this BEFORE the batch's own writes: a refused batch must
      * leave no row behind.
+     *
+     * [quality] overrides the stored default for this batch only (the
+     * playlist sheet's chip pick); null — the series sheet and every other
+     * batch — starts at the stored default as before.
      */
-    suspend fun openBatch(): Batch {
+    suspend fun openBatch(quality: DownloadQuality? = null): Batch {
         val prefs = downloadsStore.downloads.first()
         val batchCurrentBytes = storagePolicy.enforce()
         return Batch(
-            qualityMaxBitrate = qualityToMaxBitrate(prefs.downloadQuality),
+            qualityMaxBitrate = (quality ?: prefs.downloadQuality).maxBitrate,
             budgetHint = if (batchCurrentBytes >= 0) batchCurrentBytes else null,
         )
     }
@@ -134,15 +138,6 @@ class BatchDownloadCore(
                 BatchItemStart.Unavailable(item)
             }
         }
-
-    /**
-     * Maps a [DownloadQuality] preference to the max bitrate (bits/s) passed
-     * to the stream-URL builder. `null` means "no cap" → original quality.
-     * Values are aligned with [AdaptiveBitrateManager] streaming presets so
-     * the downloaded file matches what the user would see streamed at the
-     * equivalent quality.
-     */
-    private fun qualityToMaxBitrate(quality: DownloadQuality): Int? = quality.maxBitrate
 
     private companion object {
         const val TAG = "BatchDownloadCore"

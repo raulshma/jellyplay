@@ -164,7 +164,6 @@
     <string name="detail_playlist_empty_hint">Add movies, episodes, or tracks from their detail pages.</string>
     <string name="detail_playlist_offline">Connect to server to view playlist items</string>
     <string name="detail_playlist_load_failed">Failed to load playlist items</string>
-    <string name="detail_playlist_load_more">Load more (%1$d remaining)</string>
     <string name="detail_playlist_move_up">Move up</string>
     <string name="detail_playlist_move_down">Move down</string>
     <string name="detail_playlist_remove">Remove from playlist</string>
@@ -192,6 +191,23 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <!-- Playlist download sheet: entry checklist + quality + lazy byte estimate. -->
+    <string name="detail_playlist_download_sheet_title">Download playlist</string>
+    <string name="detail_playlist_download_estimating">Estimating size…</string>
+    <plurals name="detail_playlist_download_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="detail_playlist_download_loading_all">Loading every entry…</string>
+    <string name="detail_playlist_download_none_selected">Select at least one item to download</string>
+    <string name="detail_playlist_download_all_downloaded">Every entry is already downloaded</string>
+    <string name="detail_playlist_download_confirm">Download (%1$d)</string>
+    <!-- Confirm while every entry is already on the device: nothing downloads, the playlist's offline copy is saved. -->
+    <string name="detail_playlist_download_save_copy">Save for offline</string>
+    <!-- Playlist detail: the swept list's footer retry, the shuffle action, the drag handle. -->
+    <string name="detail_playlist_load_rest_failed">Couldn\'t load every entry. Retry</string>
+    <string name="detail_shuffle_playlist">Shuffle</string>
+    <string name="detail_playlist_reorder_handle">Drag to reorder</string>
 
     <!-- ── Add to Collection picker ────────────────────────────────────── -->
     <string name="detail_option_add_to_collection">Add to Collection</string>

@@ -8,6 +8,7 @@ import com.raulshma.jellyplay.core.data.download.QuickDownloadActions
 import com.raulshma.jellyplay.core.data.download.pagedGridQuickActions
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
+import com.raulshma.jellyplay.core.data.repository.CatalogChanges
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
@@ -78,6 +79,13 @@ internal class LibraryViewModel(
     private val libraryFeed: LibraryFeed,
     /** The server user-data change feed (the grid's deferred-refresh arming). */
     private val userDataChanges: UserDataChanges,
+    /**
+     * The catalog structure feed (ADR-0022): a playlist/collection created or
+     * deleted, an item removed or renamed while this grid was off-screen
+     * marks it stale like a user-data change does, so returning from the
+     * detail screen regenerates the pages instead of showing the deleted row.
+     */
+    private val catalogChanges: CatalogChanges,
     private val mediaCatalogueEnrichments: MediaCatalogueEnrichments,
     private val offlineRepository: OfflineRepository,
     private val quickDownloadActions: QuickDownloadActions,
@@ -318,6 +326,7 @@ internal class LibraryViewModel(
     private val pagedGrid = PagedMediaGridHost(
         scope = scope,
         userDataChanges = quickActions.userDataChanges,
+        structureChanges = catalogChanges.catalogChanges,
         downloadedIds = quickActions.downloadedIds,
         downloadSupported = quickActions.downloadSupported,
         setPlayedSilently = quickActions.setPlayedSilently,

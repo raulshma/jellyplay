@@ -9,9 +9,11 @@ import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.database.dao.OfflinePlaylistEntryDao
 import com.raulshma.jellyplay.core.database.entity.OfflinePlaylistEntryEntity
 import com.raulshma.jellyplay.core.model.DownloadItem
+import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.PlaylistEntry
@@ -23,6 +25,10 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.Runs
 import io.mockk.slot
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -208,6 +214,67 @@ class PlaylistDownloadCoreTest {
     }
 
     @Test
+    fun `the sheet's selection narrows what is queued, never what is saved`() = runTest {
+        val a = entry("a")
+        val b = entry("b")
+        val c = entry("c")
+        detailResolves()
+        pages(0 to PlaylistEntriesPage(listOf(a, b, c), totalRecordCount = 3))
+        batchReturning(
+            mapOf(
+                "a" to BatchItemStart.Started(a.item, downloadOf("a", DownloadStatus.PENDING)),
+                "b" to BatchItemStart.Started(b.item, downloadOf("b", DownloadStatus.PENDING)),
+                "c" to BatchItemStart.Unavailable(c.item),
+            ),
+        )
+
+        val result = core().startPlaylist("pl-1", entryItemIds = setOf("b")).getOrThrow()
+
+        coVerify(exactly = 1) { downloadBatch.startAll(listOf(b.item), any()) }
+        assertEquals(PlaylistDownloadResult(queued = 1, alreadyDownloaded = 0, unavailable = 0), result)
+        assertEquals(listOf("a", "b", "c"), savedList().map { it.itemId })
+    }
+
+    @Test
+    fun `the sheet's quality pick is the batch's start quality`() = runTest {
+        detailResolves()
+        pages(0 to PlaylistEntriesPage(listOf(entry("a")), totalRecordCount = 1))
+        coEvery { downloadBatch.openBatch(DownloadQuality.LOW_480P) } returns
+            BatchDownloadCore.Batch(qualityMaxBitrate = 1_500_000, budgetHint = null)
+        coEvery { downloadBatch.startAll(any(), any()) } returns emptyList()
+
+        core().startPlaylist("pl-1", quality = DownloadQuality.LOW_480P).getOrThrow()
+
+        coVerify(exactly = 1) { downloadBatch.openBatch(DownloadQuality.LOW_480P) }
+        coVerify(exactly = 0) { downloadBatch.openBatch(null) }
+    }
+
+    @Test
+    fun `the estimate resolves each distinct entry once and emits its footprint`() = runTest {
+        val twice = entry("twice")
+        val other = entry("other")
+        val unknown = entry("unknown")
+        coEvery { detailFeed.getMediaDetail("twice", force = false) } returns
+            Result.success(MediaDetail(item = twice.item, mediaSources = listOf(MediaSource(id = "s", name = "s", size = 7_000L, runTimeTicks = 50L))))
+        coEvery { detailFeed.getMediaDetail("other", force = false) } returns
+            Result.success(MediaDetail(item = other.item.copy(runTimeTicks = 90L)))
+        coEvery { detailFeed.getMediaDetail("unknown", force = false) } returns
+            Result.failure(IllegalStateException("offline"))
+
+        val footprints = core().estimate(listOf(twice.item, other.item, twice.item, unknown.item)).toList()
+
+        assertEquals(
+            listOf(
+                PlaylistItemFootprint("twice", sizeBytes = 7_000L),
+                PlaylistItemFootprint("other", sizeBytes = null),
+                PlaylistItemFootprint("unknown", sizeBytes = null),
+            ).sortedBy { it.itemId },
+            footprints.sortedBy { it.itemId },
+        )
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("twice", force = false) }
+    }
+
+    @Test
     fun `a playlist already on the device still refreshes its copy`() = runTest {
         val a = entry("a")
         val b = entry("b")
@@ -308,6 +375,28 @@ class PlaylistDownloadCoreTest {
     }
 
     @Test
+    fun `a withheld entry never makes the scan read its neighbours twice`() = runTest {
+        val a = entry("a")
+        val b = entry("b")
+        detailResolves()
+        // The server sent three rows and the parental rating kept one back:
+        // the page carries two and says three. The scan steps by the three.
+        pages(0 to PlaylistEntriesPage(listOf(a, b), totalRecordCount = 3, serverPageCount = 3))
+        batchReturning(
+            mapOf(
+                "a" to BatchItemStart.Started(a.item, downloadOf("a", DownloadStatus.PENDING)),
+                "b" to BatchItemStart.Started(b.item, downloadOf("b", DownloadStatus.PENDING)),
+            ),
+        )
+
+        val result = core().startPlaylist("pl-1").getOrThrow()
+
+        assertEquals(PlaylistDownloadResult(queued = 2, alreadyDownloaded = 0, unavailable = 0), result)
+        coVerify(exactly = 1) { reader.getPlaylistEntries(any(), any(), any()) }
+        assertEquals(listOf("a", "b"), savedList().map { it.itemId })
+    }
+
+    @Test
     fun `the playlist row is written with its own artwork urls`() = runTest {
         detailResolves()
         pages(0 to PlaylistEntriesPage(listOf(entry("a")), totalRecordCount = 1))
@@ -320,6 +409,72 @@ class PlaylistDownloadCoreTest {
         coVerify(exactly = 1) {
             imageUrlProvider.getImageUrlOrNull("pl-1", "poster-tag")
             imageUrlProvider.getBackdropUrl("pl-1", 1280, "backdrop-tag")
+        }
+    }
+
+    @Test
+    fun `saveOnly skips batch transfers when retention removes an entry`() = runTest {
+        val a = entry("a")
+        val b = entry("b")
+        detailResolves()
+        pages(0 to PlaylistEntriesPage(listOf(a, b), totalRecordCount = 2))
+        coEvery { writer.isLocallyAvailable("a") } returns true
+        coEvery { writer.isLocallyAvailable("b") } returns false
+
+        val result = core().startPlaylist("pl-1", setOf("a", "b"), DownloadQuality.ORIGINAL, saveOnly = true).getOrThrow()
+
+        assertEquals(PlaylistDownloadResult(queued = 0, alreadyDownloaded = 1, unavailable = 1), result)
+        coVerify(exactly = 0) { downloadBatch.openBatch(any()) }
+        coVerify(exactly = 0) { downloadBatch.startAll(any(), any()) }
+        assertEquals(listOf("a", "b"), savedList().map { it.itemId })
+    }
+
+    @Test
+    fun `saveOnly writes nothing when no entries remain locally available`() = runTest {
+        val a = entry("a")
+        detailResolves()
+        pages(0 to PlaylistEntriesPage(listOf(a), totalRecordCount = 1))
+        coEvery { writer.isLocallyAvailable("a") } returns false
+
+        val result = core().startPlaylist("pl-1", setOf("a"), DownloadQuality.ORIGINAL, saveOnly = true).getOrThrow()
+
+        assertEquals(PlaylistDownloadResult(queued = 0, alreadyDownloaded = 0, unavailable = 1), result)
+        coVerify(exactly = 0) { downloadBatch.openBatch(any()) }
+        coVerify(exactly = 0) { downloadBatch.startAll(any(), any()) }
+        coVerify(exactly = 0) { writer.saveOfflineMetadataForDetail(any(), any(), any()) }
+        coVerify(exactly = 0) { entryDao.replaceAll(any(), any()) }
+    }
+
+    @Test
+    fun `estimate caps concurrent detail reads at four across overlapping page calls`() = runTest {
+        val active = java.util.concurrent.atomic.AtomicInteger(0)
+        val peak = java.util.concurrent.atomic.AtomicInteger(0)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { detailFeed.getMediaDetail(any(), force = false) } coAnswers {
+            val now = active.incrementAndGet()
+            peak.updateAndGet { maxOf(it, now) }
+            gate.await()
+            active.decrementAndGet()
+            val id = firstArg<String>()
+            Result.success(
+                MediaDetail(
+                    item = MediaItem(id = id, name = id, mediaType = MediaType.MOVIE),
+                    mediaSources = listOf(MediaSource(id = "s-$id", name = "src", size = 100L)),
+                ),
+            )
+        }
+        val instance = core()
+        val page1 = (1..4).map { entry("p1-$it").item }
+        val page2 = (1..4).map { entry("p2-$it").item }
+
+        coroutineScope {
+            val a1 = launch { instance.estimate(page1).toList() }
+            val a2 = launch { instance.estimate(page2).toList() }
+            advanceUntilIdle()
+            assertEquals(4, peak.get())
+            gate.complete(Unit)
+            a1.join()
+            a2.join()
         }
     }
 }

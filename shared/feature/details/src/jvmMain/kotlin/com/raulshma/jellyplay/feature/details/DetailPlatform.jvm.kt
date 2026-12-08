@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -44,10 +45,25 @@ private object NoopDetailThemeMusic : DetailThemeMusic {
 class DesktopDetailStorageProbe(
     private val dataDir: Path,
 ) : DetailStorageProbe {
-    override suspend fun availableBytes(isAudio: Boolean): Long = withContext(Dispatchers.IO) {
+    override suspend fun probeVolume(isAudio: Boolean): StorageVolumeReading = withContext(Dispatchers.IO) {
         val base = File(dataDir.toFile(), if (isAudio) "downloads/music" else "downloads")
-        val probe = if (base.exists()) base else base.parentFile ?: dataDir.toFile()
-        probe.usableSpace
+        val target = nearestExistingAncestor(base) ?: dataDir.toFile()
+        StorageVolumeReading(
+            availableBytes = target.usableSpace,
+            volumeId = resolveVolumeId(target),
+        )
+    }
+
+    private fun resolveVolumeId(target: File): String =
+        runCatching { Files.getFileStore(target.toPath()).toString() }
+            .getOrElse { target.toPath().root?.toString() ?: target.absolutePath }
+
+    private fun nearestExistingAncestor(file: File): File? {
+        var current: File? = file
+        while (current != null && !current.exists()) {
+            current = current.parentFile
+        }
+        return current
     }
 }
 
