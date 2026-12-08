@@ -259,6 +259,10 @@ data class ArrCalendarItem(
     val monitored: Boolean = true,
     val overview: String? = null,
     val posterPath: String? = null,
+    val backdropPath: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeTitle: String? = null,
 ) {
     /**
      * The row-identity tuple shared by every consumer that must tell rows

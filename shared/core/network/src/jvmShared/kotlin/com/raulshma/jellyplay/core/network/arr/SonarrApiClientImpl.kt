@@ -79,7 +79,22 @@ class SonarrApiClientImpl(
         start: String,
         end: String,
     ): Result<List<ArrCalendarItem>> =
-        engine.getCalendar(server, start, end, SonarrEpisodeResource.serializer(), SonarrEpisodeResource::toCalendarItem)
+        getCalendar(server, start, end, unmonitored = false)
+
+    override suspend fun getCalendar(
+        server: ArrServerConfig,
+        start: String,
+        end: String,
+        unmonitored: Boolean,
+    ): Result<List<ArrCalendarItem>> =
+        engine.getCalendar(
+            server = server,
+            start = start,
+            end = end,
+            row = SonarrEpisodeResource.serializer(),
+            toModel = SonarrEpisodeResource::toCalendarItem,
+            unmonitored = unmonitored,
+        )
 
     override suspend fun getHistory(
         server: ArrServerConfig,

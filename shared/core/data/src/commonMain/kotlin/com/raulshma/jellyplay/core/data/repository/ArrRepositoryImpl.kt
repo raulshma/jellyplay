@@ -89,6 +89,7 @@ class ArrRepositoryImpl(
     private val arrPreferencesStore: ArrPreferencesStore,
     private val cacheScope: CoroutineScope,
 ) : ArrRepository,
+    ArrCalendarUnmonitoredRefresher,
     SonarrSeriesOperations,
     ArrReleaseOperations {
 
@@ -171,6 +172,13 @@ class ArrRepositoryImpl(
     }
 
     override suspend fun refreshCalendar(from: LocalDate, to: LocalDate): Result<Unit> =
+        refreshCalendar(from, to, includeUnmonitored = false)
+
+    override suspend fun refreshCalendar(
+        from: LocalDate,
+        to: LocalDate,
+        includeUnmonitored: Boolean,
+    ): Result<Unit> =
         withContext(cacheScope.coroutineContext) {
             val summary = resolveServers().getOrDefault(ArrServiceSummary())
             val key = windowKey(from, to)
@@ -184,7 +192,12 @@ class ArrRepositoryImpl(
             val startStr = from.toString()
             val endStr = to.toString()
             val combined = resolveSemaphore.mapConcurrent(summary.radarrServers + summary.sonarrServers) { srv ->
-                clientFor(srv).getCalendar(startStr, endStr).getOrElse { emptyList() }
+                val result = if (includeUnmonitored) {
+                    clientFor(srv).getCalendar(startStr, endStr, unmonitored = true)
+                } else {
+                    clientFor(srv).getCalendar(startStr, endStr)
+                }
+                result.getOrElse { emptyList() }
             }.flatten()
             // Two *arr instances tracking the same title (or one instance
             // reachable under two canonical base URLs) yield byte-identical

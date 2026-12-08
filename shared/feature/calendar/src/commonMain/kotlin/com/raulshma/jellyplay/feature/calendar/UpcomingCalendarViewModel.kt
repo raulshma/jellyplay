@@ -3,14 +3,27 @@ package com.raulshma.jellyplay.feature.calendar
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
+import com.raulshma.jellyplay.core.data.repository.ArrCalendarUnmonitoredRefresher
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
+import com.raulshma.jellyplay.core.data.session.SessionIdentityProvider
+import com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore
+import com.raulshma.jellyplay.core.datastore.library.LibraryStore
+import com.raulshma.jellyplay.core.model.CalendarConfig
+import com.raulshma.jellyplay.core.model.CalendarFirstDayOfWeek
+import com.raulshma.jellyplay.core.model.CalendarPresentationMode
+import com.raulshma.jellyplay.core.model.CalendarViewMode
+import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
+import com.raulshma.jellyplay.core.model.seerr.buildBackdropUrl
 import com.raulshma.jellyplay.core.model.seerr.buildPosterUrl
 import com.raulshma.jellyplay.core.model.seerr.pick
+import com.raulshma.jellyplay.core.network.api.LibraryApiClient
+import com.raulshma.jellyplay.core.network.api.MediaInfoApiClient
 import com.raulshma.jellyplay.core.ui.viewmodel.IdEnricher
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
@@ -22,145 +35,194 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.YearMonth
+import kotlinx.datetime.minus
 import kotlinx.datetime.onDay
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import kotlinx.datetime.yearMonth
 import kotlin.time.Clock
 
+private data class EnrichedCalendarArt(
+    val posterUrl: String?,
+    val backdropUrl: String?,
+)
+
 /**
- * Whole-screen state for the Upcoming Calendar. The merged calendar stream is
- * mirrored into [items]; [enrichedPosters] holds TMDB poster URLs resolved in
- * the background so [CalendarCard] can fall back to them when the *arr poster
- * URL is unreachable (the common case behind a reverse proxy).
+ * Whole-screen state for the Upcoming Calendar: view mode, presentation style,
+ * active dates, combinable OR/AND/NOT filters, preference toggles (first day of
+ * week, 12h/24h time, unmonitored items), and per-item flags (watchlist/watched/
+ * requested/library access).
  */
 @Immutable
 data class UpcomingCalendarUiState(
     val items: List<ArrCalendarItem> = emptyList(),
     val visibleMonth: YearMonth = today().yearMonth,
+    val selectedDate: LocalDate = today(),
     val filter: CalendarFilter = CalendarFilter.ALL,
+    val filterState: CalendarFilterState = CalendarFilterState(),
+    val viewMode: CalendarViewMode = CalendarViewMode.MONTH,
+    val presentationMode: CalendarPresentationMode = CalendarPresentationMode.LIST,
+    val firstDayOfWeek: CalendarFirstDayOfWeek = CalendarFirstDayOfWeek.MONDAY,
+    val use24hTime: Boolean = false,
+    val includeUnmonitored: Boolean = true,
+    val itemFlags: Map<String, CalendarItemFlags> = emptyMap(),
     val isLoading: Boolean = false,
     val error: String? = null,
-    /**
-     * No Radarr/Sonarr server resolved (neither Seerr-discovered nor manual) —
-     * the feature's only gate (ADR-0019). False until the first resolution
-     * lands, so a cold start never flashes the disabled state.
-     */
     val noServers: Boolean = false,
 )
 
 class UpcomingCalendarViewModel(
     private val arrRepository: ArrRepository,
     private val seerrRepository: SeerrRepository,
+    private val libraryApiClient: LibraryApiClient? = null,
+    private val mediaInfoApiClient: MediaInfoApiClient? = null,
+    private val sessionIdentityProvider: SessionIdentityProvider? = null,
+    private val libraryStore: LibraryStore? = null,
+    private val appearanceStore: AppearanceStore? = null,
 ) : JellyPlayViewModel() {
 
-    private val _state = composeState(UpcomingCalendarUiState())
+    private val initialConfig: CalendarConfig = libraryStore?.library?.value?.calendarConfig ?: CalendarConfig()
+    private val initialUse24h: Boolean =
+        initialConfig.timeFormat24h ?: appearanceStore?.appearance?.value?.timeUse24h ?: false
+
+    private val _state = composeState(
+        UpcomingCalendarUiState(
+            viewMode = initialConfig.viewMode,
+            presentationMode = initialConfig.presentationMode,
+            firstDayOfWeek = initialConfig.firstDayOfWeek,
+            use24hTime = initialUse24h,
+            includeUnmonitored = initialConfig.includeUnmonitored,
+        ),
+    )
     val state: State<UpcomingCalendarUiState> = _state.asState()
 
-    // The poster-enrichment map lives OUTSIDE the ui state (the
-    // DownloadsViewModel split): copying the whole-screen ui state per
-    // network-paced completion would recompose the whole calendar N times
-    // during load. Cards read their moving value from this flow; the ui state
-    // carries only structure.
     private val _enrichedPosters = MutableStateFlow<Map<Int, String>>(emptyMap())
     val enrichedPosters: StateFlow<Map<Int, String>> = _enrichedPosters.asStateFlow()
 
-    /**
-     * Per-item slice of [enrichedPosters] — map lookup + `distinctUntilChanged`
-     * (the [PhotoFolderChildUrlsStore.childUrlsFor] fold): each calendar card
-     * collects only its own slice, so a poster-enrichment merge — which
-     * produces a new Map reference — invalidates only the one card whose
-     * poster landed, not the whole month grid re-collecting the map at the
-     * screen root.
-     */
+    private val _enrichedBackdrops = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val enrichedBackdrops: StateFlow<Map<Int, String>> = _enrichedBackdrops.asStateFlow()
+
     fun enrichedPosterFor(tmdbId: Int): Flow<String?> =
         enrichedPosters.map { it[tmdbId] }.distinctUntilChanged()
 
-    /**
-     * The poster enrichment fan-out over the [IdEnricher] core:
-     * Semaphore(4)-bounded Seerr lookups, per-item failures swallowed, and the
-     * merge is this screen's append-only rule — existing entries are never
-     * clobbered — applied inside the enricher's snapshot-atomic block (which
-     * keeps the read-then-write race-free). The key carries the model-level
-     * [SeerrMediaKind] (mapped off the *arr item's ArrMediaType below), and
-     * the fetch fork reads [SeerrMediaKind.pick] — the same movie/TV fold the
-     * Seerr detail paths ride. The fetch resolves the TMDB poster path through
-     * the right details endpoint and flattens it to a URL via [buildPosterUrl]
-     * (blank paths → null → swallowed, so the *arr poster URL remains the
-     * card's primary source).
-     */
-    private val posterEnricher = IdEnricher<Pair<Int, SeerrMediaKind>, String>(
+    fun enrichedBackdropFor(tmdbId: Int): Flow<String?> =
+        enrichedBackdrops.map { it[tmdbId] }.distinctUntilChanged()
+
+    private val posterEnricher = IdEnricher<Pair<Int, SeerrMediaKind>, EnrichedCalendarArt>(
         scope = scope,
         fetch = { (tmdbId, kind) ->
-            val posterPath = kind.pick(
-                movie = { seerrRepository.getMovieDetails(tmdbId).getOrNull()?.posterPath },
-                tv = { seerrRepository.getTvDetails(tmdbId).getOrNull()?.posterPath },
+            var posterPath: String? = null
+            var backdropPath: String? = null
+            kind.pick(
+                movie = {
+                    val details = seerrRepository.getMovieDetails(tmdbId).getOrNull()
+                    posterPath = details?.posterPath
+                    backdropPath = details?.backdropPath
+                },
+                tv = {
+                    val details = seerrRepository.getTvDetails(tmdbId).getOrNull()
+                    posterPath = details?.posterPath
+                    backdropPath = details?.backdropPath
+                },
             )
-            posterPath?.let { buildPosterUrl(it) }
+            val poster = posterPath?.let { buildPosterUrl(it) }
+            val backdrop = backdropPath?.let { buildBackdropUrl(it) }
+            if (poster == null && backdrop == null) null else EnrichedCalendarArt(poster, backdrop)
         },
-        merge = { (tmdbId, _), url ->
-            // Append-only rule preserved: existing entries are never clobbered.
-            _enrichedPosters.update { current ->
-                if (tmdbId in current) current else current + (tmdbId to url)
+        merge = { (tmdbId, _), art ->
+            if (art.posterUrl != null) {
+                _enrichedPosters.update { current ->
+                    if (tmdbId in current) current else current + (tmdbId to art.posterUrl)
+                }
+            }
+            if (art.backdropUrl != null) {
+                _enrichedBackdrops.update { current ->
+                    if (tmdbId in current) current else current + (tmdbId to art.backdropUrl)
+                }
             }
         },
     )
 
-    /**
-     * The active month collector, cancelled + re-launched whenever the visible
-     * month changes. Without this each [changeMonth] would leak a permanent
-     * collector for the previous window.
-     */
     private var monthCollectorJob: Job? = null
+    private var flagsIndex: CalendarFlagsIndex = CalendarFlagsIndex()
 
     init {
         startMonthCollector()
-        // Single long-lived enrichment watcher: reacts to item changes from
-        // any month. snapshotFlow bridges Compose snapshot state into a Flow
-        // (the same pattern SettingsViewModel uses).
         launch {
             snapshotFlow { _state.value.items }
                 .distinctUntilChanged()
-                .collect { enrichMissing(it) }
+                .collect { items ->
+                    enrichMissing(items)
+                    recomputeFlags(items)
+                }
+        }
+        if (libraryStore != null || appearanceStore != null) {
+            launch {
+                libraryStore?.library
+                    ?.map { it.calendarConfig }
+                    ?.distinctUntilChanged()
+                    ?.collect { config ->
+                        val fallback24 = appearanceStore?.appearance?.value?.timeUse24h ?: false
+                        val effective24 = config.timeFormat24h ?: fallback24
+                        val old = _state.value
+                        val needReload = old.viewMode != config.viewMode ||
+                            old.includeUnmonitored != config.includeUnmonitored ||
+                            (config.viewMode == CalendarViewMode.WEEK && old.firstDayOfWeek != config.firstDayOfWeek)
+                        _state.value = old.copy(
+                            viewMode = config.viewMode,
+                            presentationMode = config.presentationMode,
+                            firstDayOfWeek = config.firstDayOfWeek,
+                            use24hTime = effective24,
+                            includeUnmonitored = config.includeUnmonitored,
+                        )
+                        if (needReload) {
+                            startMonthCollector()
+                            refresh()
+                        }
+                    }
+            }
         }
         refresh()
+        refreshMetadataSignals()
     }
 
-    /**
-     * (Re)launches the calendar-flow collector for the current [visibleMonth].
-     * The previous collector is cancelled first; the new one is scoped to the
-     * window `[atDay(1), atEndOfMonth]`. Emits are only mirrored while the
-     * visible month hasn't moved on (guards against a slow emit landing after
-     * the user navigated to a different month).
-     */
+    /** Computes the inclusive fetch bounds matching the active view mode. */
+    private fun activeWindow(s: UpcomingCalendarUiState = _state.value): Pair<LocalDate, LocalDate> {
+        val monthStart = s.visibleMonth.onDay(1)
+        val monthEnd = s.visibleMonth.lastDay
+        return when (s.viewMode) {
+            CalendarViewMode.MONTH, CalendarViewMode.DAY -> monthStart to monthEnd
+            CalendarViewMode.WEEK -> {
+                val (ws, we) = weekWindow(s.selectedDate, s.firstDayOfWeek)
+                minOf(ws, monthStart) to maxOf(we, monthEnd)
+            }
+            CalendarViewMode.AGENDA -> agendaWindow(s.selectedDate)
+        }
+    }
+
     private fun startMonthCollector() {
         monthCollectorJob?.cancel()
         monthCollectorJob = launch {
             val month = _state.value.visibleMonth
-            val from = month.onDay(1)
-            val to = month.lastDay
-            // Dates stay kotlinx.datetime across the repository boundary —
-            // no conversion at this seam.
+            val (from, to) = activeWindow(_state.value)
             arrRepository.calendar(from, to).collect { items ->
-                if (_state.value.visibleMonth == month) {
-                    _state.value = _state.value.copy(items = items, error = null)
+                val cur = _state.value
+                val stillMatches = when (cur.viewMode) {
+                    CalendarViewMode.AGENDA -> activeWindow(cur) == (from to to)
+                    else -> cur.visibleMonth == month
+                }
+                if (stillMatches) {
+                    _state.value = cur.copy(items = items, error = null)
                 }
             }
         }
     }
 
-    /**
-     * Resolves TMDB posters for any items lacking an enriched entry.
-     * Fire-and-forget: failures are swallowed (the *arr poster URL remains the
-     * primary source on the card). Append-only: existing entries are never
-     * clobbered. The already-enriched check reads the map once at fan-out
-     * time (the hand-rolled ladder's frozen snapshot), so a same-month
-     * re-emission re-fetches nothing.
-     */
     private fun enrichMissing(items: List<ArrCalendarItem>) {
         val already = _enrichedPosters.value
         val toEnrich = items
@@ -170,48 +232,154 @@ class UpcomingCalendarViewModel(
         posterEnricher.enrich(toEnrich)
     }
 
-/**
- * The *arr calendar item's media type mapped onto the model-level Seerr kind
- * (the vocabulary the poster enricher's fetch fork reads). ArrMediaType has
- * no unmatched arm — both values map 1:1.
- */
-private fun ArrMediaType.toSeerrKind(): SeerrMediaKind = when (this) {
-    ArrMediaType.MOVIE -> SeerrMediaKind.MOVIE
-    ArrMediaType.SERIES -> SeerrMediaKind.TV
-}
+    private fun recomputeFlags(items: List<ArrCalendarItem>) {
+        if (items.isEmpty()) {
+            _state.value = _state.value.copy(itemFlags = emptyMap())
+            return
+        }
+        val map = items.associate { it.rowKey() to flagsIndex.resolve(it) }
+        _state.value = _state.value.copy(itemFlags = map)
+    }
 
-    /** Re-fetches the calendar for the visible month. Never throws. */
+    private fun refreshMetadataSignals() {
+        if (mediaInfoApiClient == null && libraryApiClient == null && sessionIdentityProvider == null) return
+        launch {
+            val watchlistTmdb = mutableSetOf<Int>()
+            val watchlistTvdb = mutableSetOf<Int>()
+            val watchlistTitles = mutableSetOf<String>()
+            val watchedTmdb = mutableSetOf<Int>()
+            val watchedTvdb = mutableSetOf<Int>()
+            val watchedTitles = mutableSetOf<String>()
+            val inLibTmdb = mutableSetOf<Int>()
+            val inLibTvdb = mutableSetOf<Int>()
+            val inLibTitles = mutableSetOf<String>()
+            val requestedTmdb = mutableSetOf<Int>()
+            val requestedTvdb = mutableSetOf<Int>()
+
+            val userId = runCatchingRethrowingCancellation {
+                sessionIdentityProvider?.currentIdentity()?.userId
+            }.getOrNull()
+
+            if (!userId.isNullOrBlank() && mediaInfoApiClient != null) {
+                runCatchingRethrowingCancellation {
+                    mediaInfoApiClient.getItemsWithUserData(
+                        userId = userId,
+                        includeItemTypes = listOf("Movie", "Series"),
+                        limit = 500,
+                    ).getOrNull()?.second.orEmpty()
+                }.getOrNull()?.forEach { item ->
+                    val tmdb = item.providerIds?.get("tmdb")?.toIntOrNull()
+                    val tvdb = item.providerIds?.get("tvdb")?.toIntOrNull()
+                    val titleKey = CalendarFlagsIndex.mediaTitleMatchKey(item.mediaType, item.name)
+                    if (tmdb != null) inLibTmdb += tmdb
+                    if (tvdb != null) inLibTvdb += tvdb
+                    if (titleKey != null) inLibTitles += titleKey
+                    if (item.isFavorite) {
+                        if (tmdb != null) watchlistTmdb += tmdb
+                        if (tvdb != null) watchlistTvdb += tvdb
+                        if (titleKey != null) watchlistTitles += titleKey
+                    }
+                    if (item.isPlayed) {
+                        if (tmdb != null) watchedTmdb += tmdb
+                        if (tvdb != null) watchedTvdb += tvdb
+                        if (titleKey != null) watchedTitles += titleKey
+                    }
+                }
+            }
+
+            if (libraryApiClient != null) {
+                runCatchingRethrowingCancellation {
+                    libraryApiClient.getFavorites(
+                        mediaTypes = listOf(MediaType.MOVIE, MediaType.SERIES),
+                        limit = 200,
+                    ).getOrNull()?.items.orEmpty()
+                }.getOrNull()?.forEach { item ->
+                    val tmdb = item.providerIds?.get("tmdb")?.toIntOrNull()
+                    val tvdb = item.providerIds?.get("tvdb")?.toIntOrNull()
+                    val titleKey = CalendarFlagsIndex.mediaTitleMatchKey(item.mediaType, item.name)
+                    if (tmdb != null) {
+                        watchlistTmdb += tmdb
+                        inLibTmdb += tmdb
+                    }
+                    if (tvdb != null) {
+                        watchlistTvdb += tvdb
+                        inLibTvdb += tvdb
+                    }
+                    if (titleKey != null) {
+                        watchlistTitles += titleKey
+                        inLibTitles += titleKey
+                    }
+                }
+            }
+
+            runCatchingRethrowingCancellation {
+                if (seerrRepository.preferences.value.serverUrl.isNotBlank()) {
+                    seerrRepository.getRequests(take = 100, skip = 0, filter = "all").getOrNull()?.items.orEmpty()
+                } else {
+                    emptyList()
+                }
+            }.getOrNull()?.forEach { req ->
+                if (req.media.tmdbId > 0) requestedTmdb += req.media.tmdbId
+                req.media.tvdbId?.let { if (it > 0) requestedTvdb += it }
+            }
+
+            flagsIndex = CalendarFlagsIndex(
+                watchlistTmdbIds = watchlistTmdb,
+                watchlistTvdbIds = watchlistTvdb,
+                watchlistTitleKeys = watchlistTitles,
+                watchedTmdbIds = watchedTmdb,
+                watchedTvdbIds = watchedTvdb,
+                watchedTitleKeys = watchedTitles,
+                inLibraryTmdbIds = inLibTmdb,
+                inLibraryTvdbIds = inLibTvdb,
+                inLibraryTitleKeys = inLibTitles,
+                requestedTmdbIds = requestedTmdb,
+                requestedTvdbIds = requestedTvdb,
+            )
+            recomputeFlags(_state.value.items)
+        }
+    }
+
+    private fun ArrMediaType.toSeerrKind(): SeerrMediaKind = when (this) {
+        ArrMediaType.MOVIE -> SeerrMediaKind.MOVIE
+        ArrMediaType.SERIES -> SeerrMediaKind.TV
+    }
+
+    /** Re-fetches the calendar for the active window. Never throws. */
     fun refresh() {
         launch {
             loadInto(
                 start = { _state.value = _state.value.copy(isLoading = true, error = null) },
                 fetch = {
-                    val month = _state.value.visibleMonth
-                    arrRepository.refreshCalendar(month.onDay(1), month.lastDay)
+                    val (from, to) = activeWindow(_state.value)
+                    val cur = _state.value
+                    val refresher = arrRepository
+                    if (refresher is ArrCalendarUnmonitoredRefresher) {
+                        refresher.refreshCalendar(from, to, cur.includeUnmonitored)
+                    } else {
+                        arrRepository.refreshCalendar(from, to)
+                    }
                 },
-                // The success arm is deliberately empty (see loadInto):
-                // items land through the month collector, not this payload.
                 onSuccess = { },
                 onFailure = { _state.value = _state.value.copy(error = it.message) },
             )
-            // The server gate settles once after the ladder (the refresh
-            // already resolved the servers, so this read rides the cache).
             val summary = arrRepository.resolveServers().getOrDefault(ArrServiceSummary())
             _state.value = _state.value.copy(isLoading = false, noServers = summary.isEmpty)
         }
     }
 
-    /**
-     * Shifts the visible month by [delta] months (negative = past). Restarts
-     * the collector on the new window and refreshes. Swapping the month clears
-     * stale items immediately so the list doesn't briefly show the stale
-     * month's rows during the fetch.
-     */
+    /** Shifts the visible month by [delta] months (preserves month-nav behavior). */
     fun changeMonth(delta: Int) {
         val newMonth = _state.value.visibleMonth.plus(delta, DateTimeUnit.MONTH)
         if (newMonth == _state.value.visibleMonth) return
+        val newSelected = if (_state.value.selectedDate.yearMonth == newMonth) {
+            _state.value.selectedDate
+        } else {
+            newMonth.onDay(1)
+        }
         _state.value = _state.value.copy(
             visibleMonth = newMonth,
+            selectedDate = newSelected,
             items = emptyList(),
             error = null,
         )
@@ -219,29 +387,83 @@ private fun ArrMediaType.toSeerrKind(): SeerrMediaKind = when (this) {
         refresh()
     }
 
-    /** Jumps the visible month back to the current month. */
-    fun goToToday() {
-        val now = today().yearMonth
-        if (_state.value.visibleMonth == now) return
-        _state.value = _state.value.copy(visibleMonth = now, items = emptyList(), error = null)
-        startMonthCollector()
-        refresh()
+    /** Shifts the active Day / Week / Month / Agenda window cleanly by [delta] steps. */
+    fun shiftPeriod(delta: Int) {
+        when (_state.value.viewMode) {
+            CalendarViewMode.DAY -> selectDate(
+                if (delta >= 0) {
+                    _state.value.selectedDate.plus(delta, DateTimeUnit.DAY)
+                } else {
+                    _state.value.selectedDate.minus(DatePeriod(days = -delta))
+                },
+            )
+            CalendarViewMode.WEEK -> selectDate(
+                if (delta >= 0) {
+                    _state.value.selectedDate.plus(delta * 7, DateTimeUnit.DAY)
+                } else {
+                    _state.value.selectedDate.minus(DatePeriod(days = -delta * 7))
+                },
+            )
+            CalendarViewMode.AGENDA -> {
+                val nextDate = if (delta >= 0) {
+                    _state.value.selectedDate.plus(delta * 30, DateTimeUnit.DAY)
+                } else {
+                    _state.value.selectedDate.minus(DatePeriod(days = -delta * 30))
+                }
+                _state.value = _state.value.copy(
+                    selectedDate = nextDate,
+                    visibleMonth = nextDate.yearMonth,
+                    items = emptyList(),
+                    error = null,
+                )
+                startMonthCollector()
+                refresh()
+            }
+            CalendarViewMode.MONTH -> changeMonth(delta)
+        }
     }
 
-    /**
-     * Jumps the visible month to the month containing [date] (used by the
-     * tap-month → date-picker affordance). If the month is already visible
-     * this is a no-op fetch; otherwise it swaps the month + refreshes like
-     * [changeMonth]. Returns whether the month actually changed, so the
-     * caller can decide whether to request a scroll-to-day.
-     */
+    /** Selects a specific [date], swapping the month window if crossing a boundary. */
+    fun selectDate(date: LocalDate) {
+        val old = _state.value
+        val oldWindow = activeWindow(old)
+        val newMonth = date.yearMonth
+        val updated = old.copy(selectedDate = date, visibleMonth = newMonth)
+        val newWindow = activeWindow(updated)
+        if (oldWindow != newWindow) {
+            _state.value = updated.copy(items = emptyList(), error = null)
+            startMonthCollector()
+            refresh()
+        } else {
+            _state.value = updated
+        }
+    }
+
+    /** Jumps back to today cleanly. */
+    fun goToToday() {
+        val now = today()
+        val nowMonth = now.yearMonth
+        val old = _state.value
+        if (old.visibleMonth == nowMonth && old.selectedDate == now && old.viewMode != CalendarViewMode.AGENDA) return
+        if (old.visibleMonth == nowMonth && old.viewMode == CalendarViewMode.MONTH) return
+        val oldWindow = activeWindow(old)
+        val updated = old.copy(visibleMonth = nowMonth, selectedDate = now)
+        val newWindow = activeWindow(updated)
+        if (oldWindow != newWindow || old.visibleMonth != nowMonth) {
+            _state.value = updated.copy(items = emptyList(), error = null)
+            startMonthCollector()
+            refresh()
+        } else {
+            _state.value = updated
+        }
+    }
+
+    /** Jumps to [date] from the picker; returns true if the month window changed. */
     fun goToDate(date: LocalDate): Boolean {
         val target = date.yearMonth
-        if (_state.value.visibleMonth == target) return false
-        _state.value = _state.value.copy(visibleMonth = target, items = emptyList(), error = null)
-        startMonthCollector()
-        refresh()
-        return true
+        val monthChanged = _state.value.visibleMonth != target
+        selectDate(date)
+        return monthChanged
     }
 
     /** Pure client-side filter switch; no network. */
@@ -249,20 +471,73 @@ private fun ArrMediaType.toSeerrKind(): SeerrMediaKind = when (this) {
         _state.value = _state.value.copy(filter = filter)
     }
 
-    /**
-     * Stable per-row id for LazyColumn `key = { ... }`. Delegates to
-     * [ArrCalendarItem.rowKey] — the same identity tuple the repository's
-     * cross-server de-duplication keys on, so a row that survives the merge
-     * is guaranteed a unique list key (the duplicate-key crash this replaces
-     * came from two sources: same-series same-slot episodes and the same
-     * title fetched from two *arr servers).
-     */
+    fun cycleFilterTag(tag: CalendarFilterTag) {
+        _state.value = _state.value.copy(filterState = _state.value.filterState.cycled(tag))
+    }
+
+    fun toggleFilterMatchMode() {
+        val next = _state.value.filterState.matchMode.toggle()
+        _state.value = _state.value.copy(
+            filterState = _state.value.filterState.copy(matchMode = next),
+        )
+    }
+
+    fun clearAdvancedFilters() {
+        _state.value = _state.value.copy(filterState = _state.value.filterState.cleared())
+    }
+
+    fun setViewMode(mode: CalendarViewMode) {
+        val old = _state.value
+        if (old.viewMode == mode) return
+        val oldWindow = activeWindow(old)
+        val updated = old.copy(viewMode = mode)
+        val newWindow = activeWindow(updated)
+        _state.value = if (oldWindow != newWindow) updated.copy(items = emptyList(), error = null) else updated
+        persistConfig { it.copy(viewMode = mode) }
+        if (oldWindow != newWindow) {
+            startMonthCollector()
+            refresh()
+        }
+    }
+
+    fun setPresentationMode(mode: CalendarPresentationMode) {
+        _state.value = _state.value.copy(presentationMode = mode)
+        persistConfig { it.copy(presentationMode = mode) }
+    }
+
+    fun setFirstDayOfWeek(firstDay: CalendarFirstDayOfWeek) {
+        val old = _state.value
+        if (old.firstDayOfWeek == firstDay) return
+        val oldWindow = activeWindow(old)
+        val updated = old.copy(firstDayOfWeek = firstDay)
+        val newWindow = activeWindow(updated)
+        _state.value = updated
+        persistConfig { it.copy(firstDayOfWeek = firstDay) }
+        if (oldWindow != newWindow) {
+            startMonthCollector()
+            refresh()
+        }
+    }
+
+    fun setUse24hTime(use24h: Boolean) {
+        _state.value = _state.value.copy(use24hTime = use24h)
+        persistConfig { it.copy(timeFormat24h = use24h) }
+    }
+
+    fun setIncludeUnmonitored(include: Boolean) {
+        if (_state.value.includeUnmonitored == include) return
+        _state.value = _state.value.copy(includeUnmonitored = include)
+        persistConfig { it.copy(includeUnmonitored = include) }
+        refresh()
+    }
+
+    private fun persistConfig(transform: (CalendarConfig) -> CalendarConfig) {
+        val store = libraryStore ?: return
+        val next = transform(store.library.value.calendarConfig)
+        launch { store.setCalendarConfig(next) }
+    }
+
     fun stableRowId(item: ArrCalendarItem): String = item.rowKey()
 }
 
-/**
- * Today's date in the device timezone, centralised so the screen and VM agree.
- * kotlin.time.Clock + the kotlinx todayIn extension (the java.time ZoneId
- * seam is gone).
- */
 internal fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())

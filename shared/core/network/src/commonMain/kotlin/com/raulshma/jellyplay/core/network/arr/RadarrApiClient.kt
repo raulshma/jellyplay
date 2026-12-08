@@ -95,6 +95,13 @@ interface RadarrApiClient {
         end: String,
     ): Result<List<ArrCalendarItem>>
 
+    suspend fun getCalendar(
+        server: ArrServerConfig,
+        start: String,
+        end: String,
+        unmonitored: Boolean,
+    ): Result<List<ArrCalendarItem>> = getCalendar(server, start, end)
+
     /**
      * `GET /api/v3/history?eventType=...` — recent grab/import/fail events.
      */

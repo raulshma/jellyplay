@@ -227,6 +227,7 @@ internal data class SonarrSeriesResource(
     val id: Int = 0,
     val title: String = "",
     val tvdbId: Int? = null,
+    val tmdbId: Int? = null,
     val monitored: Boolean = false,
     val path: String? = null,
     val images: List<ArrMediaCover> = emptyList(),
@@ -244,6 +245,9 @@ internal data class SonarrEpisodeResource(
     val title: String = "",
     val airDateUtc: String? = null,
     val hasFile: Boolean = false,
+    val monitored: Boolean? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
     val overview: String? = null,
     val series: SonarrSeriesResource? = null,
 )

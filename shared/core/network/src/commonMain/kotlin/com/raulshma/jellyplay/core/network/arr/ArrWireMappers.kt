@@ -74,6 +74,9 @@ internal fun RadarrMovieResource.toCalendarItem(): ArrCalendarItem {
         // Prefer remoteUrl (absolute); fall back to url, which behind a
         // reverse proxy is often the only field populated (relative path).
         posterPath = images.firstOrNull { it.coverType == "poster" }?.posterPreference(),
+        backdropPath = images.firstOrNull {
+            it.coverType == "fanart" || it.coverType == "backdrop"
+        }?.posterPreference(),
     )
 }
 
@@ -205,6 +208,7 @@ internal fun SonarrQueueResource.toArrQueueItem(): ArrQueueItem {
 internal fun SonarrEpisodeResource.toCalendarItem(): ArrCalendarItem {
     val series = series
     return ArrCalendarItem(
+        tmdbId = series?.tmdbId,
         tvdbId = series?.tvdbId,
         // The episode's own id: with series-level tvdbId/title, this is the
         // only field that separates two episodes airing in the same slot
@@ -214,11 +218,17 @@ internal fun SonarrEpisodeResource.toCalendarItem(): ArrCalendarItem {
         mediaType = ArrMediaType.SERIES,
         airDateUtc = airDateUtc,
         hasFile = hasFile,
-        monitored = series?.monitored ?: true,
+        monitored = (monitored ?: true) && (series?.monitored ?: true),
         overview = overview,
         // Prefer remoteUrl (absolute); fall back to url (relative path),
         // which behind a reverse proxy is often the only field populated.
         posterPath = series?.images?.firstOrNull { it.coverType == "poster" }?.posterPreference(),
+        backdropPath = series?.images?.firstOrNull {
+            it.coverType == "fanart" || it.coverType == "backdrop"
+        }?.posterPreference(),
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        episodeTitle = if (series != null) title.takeIf { it.isNotBlank() } else null,
     )
 }
 

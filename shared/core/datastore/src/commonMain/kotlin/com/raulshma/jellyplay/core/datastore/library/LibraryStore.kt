@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.datastore.PreferenceCodec
 import com.raulshma.jellyplay.core.datastore.sliceStateFlow
+import com.raulshma.jellyplay.core.model.CalendarConfig
 import com.raulshma.jellyplay.core.model.DetailBackdropResolution
 import com.raulshma.jellyplay.core.model.DetailChapterCardSize
 import com.raulshma.jellyplay.core.model.DetailDensity
@@ -141,6 +142,7 @@ class LibraryStore constructor(
         val DETAIL_EPISODE_OVERVIEW_PREVIEW = booleanPreferencesKey(LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.keyName)
         val RANDOM_PICKER_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.keyName)
         val ELSEWHERE_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.ELSEWHERE_CONFIG.keyName)
+        val CALENDAR_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.CALENDAR_CONFIG.keyName)
     }
 
     val library: StateFlow<LibrarySlice> =
@@ -217,6 +219,7 @@ class LibraryStore constructor(
         detailEpisodeOverviewPreview = LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.readFrom(prefs),
         randomPickerConfig = LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.readFrom(prefs),
         elsewhereConfig = LibraryPreferenceSpecs.ELSEWHERE_CONFIG.readFrom(prefs),
+        calendarConfig = LibraryPreferenceSpecs.CALENDAR_CONFIG.readFrom(prefs),
     )
 
     // ------------------------------------------------------------------
@@ -550,6 +553,10 @@ class LibraryStore constructor(
         dataStore.edit { LibraryPreferenceSpecs.ELSEWHERE_CONFIG.writeTo(it, config) }
     }
 
+    suspend fun setCalendarConfig(config: CalendarConfig) {
+        dataStore.edit { LibraryPreferenceSpecs.CALENDAR_CONFIG.writeTo(it, config) }
+    }
+
     suspend fun setLibraryGroupBy(groupBy: GroupBy) {
         dataStore.edit { LibraryPreferenceSpecs.LIBRARY_GROUP_BY.writeTo(it, groupBy) }
     }
@@ -653,6 +660,7 @@ class LibraryStore constructor(
             LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.writeTo(prefs, slice.detailEpisodeOverviewPreview)
             LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.writeTo(prefs, slice.randomPickerConfig)
             LibraryPreferenceSpecs.ELSEWHERE_CONFIG.writeTo(prefs, slice.elsewhereConfig)
+            LibraryPreferenceSpecs.CALENDAR_CONFIG.writeTo(prefs, slice.calendarConfig)
         }
     }
 }
@@ -823,4 +831,6 @@ data class LibrarySlice(
     val randomPickerConfig: RandomPickerConfig = LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.default,
     /** Persisted Elsewhere streaming-provider config on library detail pages. */
     val elsewhereConfig: ElsewhereConfig = LibraryPreferenceSpecs.ELSEWHERE_CONFIG.default,
+    /** Persisted Upcoming Calendar view, presentation, first day & time config. */
+    val calendarConfig: CalendarConfig = LibraryPreferenceSpecs.CALENDAR_CONFIG.default,
 )

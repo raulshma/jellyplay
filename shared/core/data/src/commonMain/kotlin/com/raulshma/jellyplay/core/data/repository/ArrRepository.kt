@@ -223,6 +223,18 @@ interface ArrRepository {
 }
 
 /**
+ * Narrow calendar extension allowing [ArrRepositoryImpl] to request unmonitored
+ * calendar entries without expanding the pinned 19-member [ArrRepository] surface.
+ */
+interface ArrCalendarUnmonitoredRefresher {
+    suspend fun refreshCalendar(
+        from: LocalDate,
+        to: LocalDate,
+        includeUnmonitored: Boolean,
+    ): Result<Unit>
+}
+
+/**
  * The Sonarr series-management family the "Manage Series" screen
  * (feature:details' ManageSeriesViewModel) consumes — split out of
  * [ArrRepository] because it serves exactly that one screen while every other

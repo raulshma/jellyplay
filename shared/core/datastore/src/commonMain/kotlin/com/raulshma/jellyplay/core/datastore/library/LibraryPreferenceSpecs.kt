@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.datastore.ParsedCache
 import com.raulshma.jellyplay.core.datastore.PreferenceCodec
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSearchSpec
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSpec
+import com.raulshma.jellyplay.core.model.CalendarConfig
 import com.raulshma.jellyplay.core.model.DetailBackdropResolution
 import com.raulshma.jellyplay.core.model.DetailChapterCardSize
 import com.raulshma.jellyplay.core.model.DetailDensity
@@ -37,6 +38,7 @@ private var cachedLibraryFilters: ParsedCache<Map<String, String>> = ParsedCache
 private var cachedDetailHiddenFranchiseIds: ParsedCache<Set<String>> = ParsedCache(null, emptySet())
 private var cachedRandomPickerConfig: ParsedCache<RandomPickerConfig> = ParsedCache(null, RandomPickerConfig())
 private var cachedElsewhereConfig: ParsedCache<ElsewhereConfig> = ParsedCache(null, ElsewhereConfig())
+private var cachedCalendarConfig: ParsedCache<CalendarConfig> = ParsedCache(null, CalendarConfig())
 
 /**
  * The library-browsing domain's single preference declaration: one
@@ -578,6 +580,23 @@ object LibraryPreferenceSpecs {
             },
             encode = { PreferenceCodec.json.encodeToString(it) },
         ),
+        /** Upcoming Calendar multi-view, presentation, first day & time config (JSON). */
+        PreferenceSpec.derived(
+            keyName = "calendar_config",
+            default = CalendarConfig(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedCalendarConfig,
+                    default = CalendarConfig(),
+                    parse = { PreferenceCodec.json.decodeFromString<CalendarConfig>(it) },
+                    cacheRef = { cachedCalendarConfig = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
     )
 
     /**
@@ -743,6 +762,8 @@ object LibraryPreferenceSpecs {
     val RANDOM_PICKER_CONFIG: PreferenceSpec<RandomPickerConfig> get() = row("random_picker_config")
 
     val ELSEWHERE_CONFIG: PreferenceSpec<ElsewhereConfig> get() = row("elsewhere_config")
+
+    val CALENDAR_CONFIG: PreferenceSpec<CalendarConfig> get() = row("calendar_config")
 
     /** The rows keyed by wire name — the accessor lookup's memo (built once). */
     private val rowsByName: Map<String, PreferenceSpec<*>> by lazy { all.associateBy { it.keyName } }

@@ -101,6 +101,7 @@ class LibrarySpecDerivationTest {
         "detail_episode_overview_preview" to Boolean::class,
         "random_picker_config" to String::class,
         "elsewhere_config" to String::class,
+        "calendar_config" to String::class,
     )
 
     private fun expectedKey(name: String, type: KClass<*>): Preferences.Key<*> = when (type) {
@@ -272,13 +273,14 @@ class LibrarySpecDerivationTest {
         assertEquals(LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.default, slice.detailEpisodeOverviewPreview)
         assertEquals(LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.default, slice.randomPickerConfig)
         assertEquals(LibraryPreferenceSpecs.ELSEWHERE_CONFIG.default, slice.elsewhereConfig)
-        // Totality: the 58 pinned properties are ALL the slice's fields (58
+        assertEquals(LibraryPreferenceSpecs.CALENDAR_CONFIG.default, slice.calendarConfig)
+        // Totality: the 59 pinned properties are ALL the slice's fields (59
         // rows, every row slice-bound). A field added without a spec-default
         // pin above (and without bumping this count) fails here. Statics (the
         // @Serializable Companion, Compose's $stable) don't count.
         val instanceFields = LibrarySlice()::class.java.declaredFields
             .count { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(58, instanceFields)
+        assertEquals(59, instanceFields)
     }
 
     /** Writes [spec]'s default through its derived write (the default IS the row's T). */

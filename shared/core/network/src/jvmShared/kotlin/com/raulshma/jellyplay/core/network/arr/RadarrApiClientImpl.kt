@@ -67,7 +67,22 @@ class RadarrApiClientImpl(
         start: String,
         end: String,
     ): Result<List<ArrCalendarItem>> =
-        engine.getCalendar(server, start, end, RadarrMovieResource.serializer(), RadarrMovieResource::toCalendarItem)
+        getCalendar(server, start, end, unmonitored = false)
+
+    override suspend fun getCalendar(
+        server: ArrServerConfig,
+        start: String,
+        end: String,
+        unmonitored: Boolean,
+    ): Result<List<ArrCalendarItem>> =
+        engine.getCalendar(
+            server = server,
+            start = start,
+            end = end,
+            row = RadarrMovieResource.serializer(),
+            toModel = RadarrMovieResource::toCalendarItem,
+            unmonitored = unmonitored,
+        )
 
     override suspend fun getHistory(
         server: ArrServerConfig,

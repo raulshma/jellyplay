@@ -190,13 +190,16 @@ internal class ArrV3Client(
         end: String,
         row: KSerializer<W>,
         toModel: (W) -> M,
-    ): Result<List<M>> =
-        getList(
-            server,
-            "/calendar",
-            listOf("start" to start, "end" to end) + service.calendarIncludeParams,
-            row,
-        ).map { rows -> rows.map(toModel) }
+        unmonitored: Boolean = false,
+    ): Result<List<M>> {
+        val params = buildList {
+            add("start" to start)
+            add("end" to end)
+            addAll(service.calendarIncludeParams)
+            if (unmonitored) add("unmonitored" to "true")
+        }
+        return getList(server, "/calendar", params, row).map { rows -> rows.map(toModel) }
+    }
 
     // ── history ─────────────────────────────────────────────────────────────
 
