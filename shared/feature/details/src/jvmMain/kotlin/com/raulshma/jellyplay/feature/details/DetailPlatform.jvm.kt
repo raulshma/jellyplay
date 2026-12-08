@@ -48,13 +48,15 @@ class DesktopDetailStorageProbe(
     override suspend fun probeVolume(isAudio: Boolean): StorageVolumeReading = withContext(Dispatchers.IO) {
         val base = File(dataDir.toFile(), if (isAudio) "downloads/music" else "downloads")
         val target = nearestExistingAncestor(base) ?: dataDir.toFile()
-        val volumeId = runCatching { Files.getFileStore(target.toPath()).toString() }
-            .getOrElse { target.toPath().root?.toString() ?: target.absolutePath }
         StorageVolumeReading(
             availableBytes = target.usableSpace,
-            volumeId = volumeId,
+            volumeId = resolveVolumeId(target),
         )
     }
+
+    private fun resolveVolumeId(target: File): String =
+        runCatching { Files.getFileStore(target.toPath()).toString() }
+            .getOrElse { target.toPath().root?.toString() ?: target.absolutePath }
 
     private fun nearestExistingAncestor(file: File): File? {
         var current: File? = file

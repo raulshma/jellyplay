@@ -74,13 +74,15 @@ class AndroidDetailStorageProbe(
         val dir = storageLayout.destinationBaseDir(mediaType, pref)
         val stat = StatFs(dir.absolutePath)
         val availableBytes = stat.availableBlocksLong * stat.blockSizeLong
-        val volumeId = runCatching { Os.stat(dir.absolutePath).st_dev.toString() }
-            .getOrElse { dir.absolutePath }
         StorageVolumeReading(
             availableBytes = availableBytes,
-            volumeId = volumeId,
+            volumeId = resolveVolumeId(dir.absolutePath),
         )
     }
+
+    private fun resolveVolumeId(path: String): String =
+        runCatching { Os.stat(path).st_dev.toString() }
+            .getOrElse { path }
 }
 
 /** Android platform pick for the details module (registered app-side). */
