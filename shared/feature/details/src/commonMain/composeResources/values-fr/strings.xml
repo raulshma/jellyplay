@@ -590,7 +590,6 @@
     <string name="detail_elsewhere_season_range">S%1$d–S%2$d</string>
     <string name="detail_option_report_issue">Report issue</string>
     <string name="detail_msg_issue_reported">Issue reported</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_seerr_collection_request_missing">Request missing movies</string>
     <string name="detail_seerr_collection_requested">Requested %1$d of %2$d movies</string>
     <string name="detail_seerr_collection_quota_stopped"> — stopped: quota reached</string>
@@ -691,4 +690,9 @@
     <string name="detail_dtdd_not_reported">%1$s : non signalé</string>
     <string name="detail_dtdd_search_topics">Rechercher des sujets</string>
     <string name="detail_dtdd_done">Terminé</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_wikidata_awards_title">Récompenses</string>
+    <string name="detail_ribbon_certified_fresh">RT Certification fraîche</string>
+    <string name="detail_ribbon_letterboxd">Letterboxd Top 250 n°%1$d</string>
+    <string name="detail_person_awards_title">Récompenses</string>
 </resources>

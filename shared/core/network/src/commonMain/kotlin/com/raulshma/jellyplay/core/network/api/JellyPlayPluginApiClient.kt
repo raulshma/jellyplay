@@ -44,7 +44,8 @@ interface JellyPlayPluginApiClient :
     JellyPlaySeerrAutomationsRoutes,
     JellyPlayMediaTagsRoutes,
     JellyPlayCatchUpRoutes,
-    JellyPlayDtddRoutes
+    JellyPlayDtddRoutes,
+    JellyPlayWikidataRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -1120,6 +1121,39 @@ data class JellyPlayDtddCatalogTopicEntry(
 @Serializable
 data class JellyPlayDtddCatalogResult(
     val topics: List<JellyPlayDtddCatalogTopicEntry> = emptyList(),
+)
+
+/** One Wikidata award claim (`GET jellyplay/wikidata/awards|person-awards`). */
+@Serializable
+data class JellyPlayWikidataAwardEntry(
+    val award: String,
+    val result: String = "",
+    val year: Int? = null,
+    val recipients: List<String> = emptyList(),
+    val works: List<String> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayWikidataAwardsEntry(
+    val cacheKey: String = "",
+    val found: Boolean = false,
+    val awards: List<JellyPlayWikidataAwardEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayWikidataAwardsResult(
+    val awards: JellyPlayWikidataAwardsEntry? = null,
+)
+
+@Serializable
+data class JellyPlayAwardRibbonsEntry(
+    val certifiedFresh: Boolean = false,
+    val letterboxdRank: Int? = null,
+)
+
+@Serializable
+data class JellyPlayAwardRibbonsResult(
+    val ribbons: JellyPlayAwardRibbonsEntry? = null,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

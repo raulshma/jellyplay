@@ -126,6 +126,10 @@ data class DetailUiState(
     val contentWarnings: com.raulshma.jellyplay.core.model.DtddWarnings? = null,
     /** The user's tracked DTDD trigger names (Wave 4.3). */
     val dtddTrackedTriggers: List<String> = emptyList(),
+    /** Wikidata detailed awards for this title (Wave 4.3); empty = section absent. */
+    val wikidataAwards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
+    /** Chart ribbons for this title (Wave 4.3); null = no ribbons. */
+    val awardRibbons: com.raulshma.jellyplay.core.model.AwardRibbons? = null,
     /** Server-scored "More like this" ([JellyPlayPluginFeatures.Recommendations]),
      *  hydrated into displayable items the shared poster row renders. Empty =
      *  section absent; the stock relatedItems row stays in place beside it. */

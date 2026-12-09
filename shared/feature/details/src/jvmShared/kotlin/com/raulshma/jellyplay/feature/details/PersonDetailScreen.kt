@@ -68,6 +68,7 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.model.PersonRef
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_person_awards_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_person_costars_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_person_empty_description
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_person_empty_title
@@ -120,6 +121,7 @@ private fun PersonFilmographyRoleFilter.labelRes(): StringResource = when (this)
 private fun PersonFilmography(
     filmography: List<MediaItem>,
     biography: String?,
+    awards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
     credits: Map<String, PersonInfo>,
     costars: List<PersonRef>,
     /** Tag-aware poster URL for a filmography card (the item carries its own tag). */
@@ -198,6 +200,7 @@ private fun PersonFilmography(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 PersonHeader(
                     biography = biography,
+                    awards = awards,
                     costars = costars,
                     getImageUrl = getImageUrl,
                     onPersonClick = onPersonClick,
@@ -292,6 +295,7 @@ private fun PersonFilmography(
 @Composable
 private fun PersonHeader(
     biography: String?,
+    awards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
     costars: List<PersonRef>,
     getImageUrl: (String) -> String,
     onPersonClick: (String) -> Unit,
@@ -316,6 +320,31 @@ private fun PersonHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = contentPad),
             )
+        }
+        // Wikidata person awards (Wave 4.3): won/nominated claims with works.
+        if (awards.isNotEmpty()) {
+            Text(
+                text = stringResource(Res.string.detail_person_awards_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = contentPad),
+            )
+            androidx.compose.foundation.layout.Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(horizontal = contentPad),
+            ) {
+                awards.forEach { award ->
+                    val details = listOfNotNull(
+                        award.result.takeIf { it.isNotBlank() },
+                        award.year?.toString(),
+                        award.works.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                    ).joinToString(" · ")
+                    Text(
+                        text = if (details.isBlank()) award.award else "${award.award} — $details",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         // "frequently appears with" — avatars of the co-stars credited on
         // the person's most-recent title, tap-through to that person's screen
@@ -520,6 +549,7 @@ fun PersonDetailScreen(
             PersonFilmography(
                 filmography = filmography,
                 biography = success.biography,
+                awards = success.awards,
                 credits = credits,
                 costars = costars,
                 posterUrl = viewModel::poster,

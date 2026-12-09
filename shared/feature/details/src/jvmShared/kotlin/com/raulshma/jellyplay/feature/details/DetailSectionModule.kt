@@ -228,6 +228,12 @@ internal interface DetailRatingsRoles {
     /** The user's tracked DTDD trigger names (library slice). Empty when unwired. */
     fun dtddTrackedTriggers(): List<String> = emptyList()
 
+    /** Wikidata title awards (Wave 4.3). Null when unwired — silent absence. */
+    suspend fun wikidataTitleAwards(mediaType: String, tmdbId: String): com.raulshma.jellyplay.core.model.WikidataAwards? = null
+
+    /** Chart ribbons (Wave 4.3). Null when unwired — silent absence. */
+    suspend fun awardRibbons(mediaType: String, tmdbId: String, imdbId: String?): com.raulshma.jellyplay.core.model.AwardRibbons? = null
+
     /** The appearance toggle for award badges — the externalRatings awards leg. */
     fun awardsBadgesEnabled(): Boolean = false
 

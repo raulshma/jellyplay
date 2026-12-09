@@ -18,7 +18,9 @@ import com.raulshma.jellyplay.core.model.normalizeServerAddress
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
+import com.raulshma.jellyplay.core.model.WikidataAwards
 import com.raulshma.jellyplay.core.model.MediaTagEntry
 import com.raulshma.jellyplay.core.model.TagCacheDelta
 import com.raulshma.jellyplay.core.model.TagLookOverride
@@ -1017,6 +1019,37 @@ class JellyPlayPluginApiClientImpl(
         val text = requester.getBodyText("/jellyplay/dtdd/catalog")
             ?: throw Exception("JellyPlay DTDD catalog fetch failed")
         json.decodeFromString<JellyPlayDtddCatalogResult>(text).topics.map { it.toModel() }
+    }
+
+    // ------------------------------------------------------------------
+    // Wikidata awards & ribbons
+    // ------------------------------------------------------------------
+
+    override suspend fun getTitleAwards(mediaType: String, tmdbId: String): Result<WikidataAwards?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/wikidata/awards?mediaType=" + java.net.URLEncoder.encode(mediaType, "UTF-8") +
+                "&tmdbId=" + java.net.URLEncoder.encode(tmdbId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayWikidataAwardsResult>(text).awards?.toModel()
+    }
+
+    override suspend fun getPersonAwards(tmdbId: String): Result<WikidataAwards?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/wikidata/person-awards?tmdbId=" + java.net.URLEncoder.encode(tmdbId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayWikidataAwardsResult>(text).awards?.toModel()
+    }
+
+    override suspend fun getRibbons(mediaType: String, tmdbId: String, imdbId: String?): Result<AwardRibbons?> = runCatchingIO {
+        val path = buildString {
+            append("/jellyplay/wikidata/ribbons?mediaType=")
+            append(java.net.URLEncoder.encode(mediaType, "UTF-8"))
+            append("&tmdbId=")
+            append(java.net.URLEncoder.encode(tmdbId, "UTF-8"))
+            imdbId?.let { append("&imdbId=").append(java.net.URLEncoder.encode(it, "UTF-8")) }
+        }
+        val text = requester.getBodyText(path) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayAwardRibbonsResult>(text).ribbons?.toModel()
     }
 
     // ------------------------------------------------------------------

@@ -83,7 +83,8 @@ internal object DetailEnrichmentRegistry {
             TrailersEnrichmentModule.enrichments(host, media) +
             ThemeVideoEnrichmentModule.enrichments(host, media) +
             MovieReleaseDatesEnrichmentModule.enrichments(host, ratings) +
-            DtddEnrichmentModule.enrichments(host, pluginGate, ratings)
+            DtddEnrichmentModule.enrichments(host, pluginGate, ratings) +
+            WikidataEnrichmentModule.enrichments(host, pluginGate, ratings)
 }
 
 /**
@@ -597,6 +598,39 @@ internal object DtddEnrichmentModule {
                 it.copy(
                     contentWarnings = warnings,
                     dtddTrackedTriggers = ratings.dtddTrackedTriggers(),
+                )
+            }
+        },
+    )
+}
+
+/**
+ * Wikidata detailed awards + chart ribbons (Wave 4.3): title awards and
+ * RT/Letterboxd ribbons behind the `wikidata-awards` gate (Movie/Series,
+ * TMDB-keyed). Silent absence on any failure.
+ */
+internal object WikidataEnrichmentModule {
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        pluginGate: DetailPluginGateRole,
+        ratings: DetailRatingsRoles,
+    ) = listOf(
+        DetailEnrichment(
+            name = "wikidataAwards",
+            gate = { it.remoteDiscoveryAllowed &&
+                (it.detail.item.mediaType == MediaType.MOVIE || it.detail.item.mediaType == MediaType.SERIES) },
+        ) { inputs ->
+            if (!pluginGate.pluginFeature(JellyPlayPluginFeatures.WikidataAwards, inputs.itemId)) return@DetailEnrichment
+            val tmdbId = resolveTmdbId(inputs.detail) ?: return@DetailEnrichment
+            val mediaType = if (inputs.detail.item.mediaType == MediaType.SERIES) "tv" else "movie"
+            val awards = ratings.wikidataTitleAwards(mediaType, tmdbId.toString())?.awards.orEmpty()
+            val ribbons = ratings.awardRibbons(mediaType, tmdbId.toString(), resolveImdbId(inputs.detail))
+            if (awards.isEmpty() && ribbons == null) return@DetailEnrichment
+            if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+            host.updateState {
+                it.copy(
+                    wikidataAwards = awards,
+                    awardRibbons = ribbons,
                 )
             }
         },

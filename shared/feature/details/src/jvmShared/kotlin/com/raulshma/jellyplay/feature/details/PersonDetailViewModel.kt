@@ -40,6 +40,7 @@ private data class PersonDetailContent(
     val costars: List<PersonRef> = emptyList(),
     val biography: String? = null,
     val profileImageUrl: String? = null,
+    val awards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
 )
 
 class PersonDetailViewModel constructor(
@@ -61,6 +62,8 @@ class PersonDetailViewModel constructor(
     private val requestSupport: SeerrRequestSupport,
     /** TMDB name search — the strip's person-id fallback when the page carries no provider id. */
     private val tmdbApiClient: TmdbApiClient,
+    /** Wikidata person awards (Wave 4.3); null in unwired test graphs — section absent. */
+    private val wikidataRoutes: com.raulshma.jellyplay.core.network.api.JellyPlayWikidataRoutes? = null,
 ) : JellyPlayViewModel() {
 
     /**
@@ -115,6 +118,7 @@ class PersonDetailViewModel constructor(
                     costars = content.costars,
                     biography = content.biography,
                     profileImageUrl = content.profileImageUrl,
+                    awards = content.awards,
                 )
             },
         )
@@ -156,7 +160,18 @@ class PersonDetailViewModel constructor(
             val itemsDeferred = async { libraryApiClient.getItemsByPerson(personId) }
 
             val detailResult = detailDeferred.await()
+            // Wikidata person awards (Wave 4.3): rides the landed detail's
+            // TMDB id; failure/absence leaves the section empty silently.
+            val awardsDeferred = async {
+                val tmdbId = detailResult.getOrNull()?.let { resolveTmdbId(it) }
+                if (tmdbId == null || wikidataRoutes == null) {
+                    emptyList()
+                } else {
+                    wikidataRoutes.getPersonAwards(tmdbId.toString()).getOrNull()?.awards.orEmpty()
+                }
+            }
             val itemsResult = itemsDeferred.await()
+            val awards = awardsDeferred.await()
 
             // All-or-nothing: a failed half fails the whole fetch (the
             // filmography error wins when both fail), keeping whatever is
@@ -197,6 +212,7 @@ class PersonDetailViewModel constructor(
                 filmography = items,
                 filmographyCredits = filmographyCredits(items, personId),
                 costars = costars,
+                awards = awards,
                 biography = detail.item.overview?.takeIf { it.isNotBlank() },
                 profileImageUrl = imageUrlProvider.getImageUrl(personId).takeIf { it.isNotBlank() },
             )

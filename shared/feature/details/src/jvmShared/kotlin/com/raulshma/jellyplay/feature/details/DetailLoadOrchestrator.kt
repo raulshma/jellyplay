@@ -637,6 +637,19 @@ internal class DetailLoadOrchestrator(
         override fun dtddTrackedTriggers(): List<String> =
             libraryStore?.library?.value?.dtddTrackedTriggers.orEmpty()
 
+        override suspend fun wikidataTitleAwards(
+            mediaType: String,
+            tmdbId: String,
+        ): com.raulshma.jellyplay.core.model.WikidataAwards? =
+            pluginArms.wikidataTitleAwards(mediaType, tmdbId)
+
+        override suspend fun awardRibbons(
+            mediaType: String,
+            tmdbId: String,
+            imdbId: String?,
+        ): com.raulshma.jellyplay.core.model.AwardRibbons? =
+            pluginArms.awardRibbons(mediaType, tmdbId, imdbId)
+
         override fun awardsBadgesEnabled(): Boolean =
             appearanceStore?.appearance?.value?.detailsAwardsBadgesEnabled == true
 

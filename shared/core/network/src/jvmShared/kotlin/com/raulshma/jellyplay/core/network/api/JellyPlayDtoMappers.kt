@@ -26,7 +26,10 @@ import com.raulshma.jellyplay.core.model.CatchUpEntry
 import com.raulshma.jellyplay.core.model.CatchUpSummary
 import com.raulshma.jellyplay.core.model.ContentWarning
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
+import com.raulshma.jellyplay.core.model.WikidataAward
+import com.raulshma.jellyplay.core.model.WikidataAwards
 import com.raulshma.jellyplay.core.model.CatchUpTopTitle
 import com.raulshma.jellyplay.core.model.CatchUpUserSummary
 import com.raulshma.jellyplay.core.model.MediaTagEntry
@@ -297,6 +300,18 @@ fun JellyPlayDtddWarningsEntry.toModel(): DtddWarnings =
 /** [JellyPlayDtddCatalogTopicEntry] → the catalog topic model. */
 fun JellyPlayDtddCatalogTopicEntry.toModel(): DtddCatalogTopic =
     DtddCatalogTopic(id, name, category, group)
+
+/** [JellyPlayWikidataAwardsEntry] → the awards model. */
+fun JellyPlayWikidataAwardsEntry.toModel(): WikidataAwards =
+    WikidataAwards(
+        cacheKey = cacheKey,
+        found = found,
+        awards = awards.map { WikidataAward(it.award, it.result, it.year, it.recipients, it.works) },
+    )
+
+/** [JellyPlayAwardRibbonsEntry] → the ribbons model. */
+fun JellyPlayAwardRibbonsEntry.toModel(): AwardRibbons =
+    AwardRibbons(certifiedFresh, letterboxdRank)
 
 /** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */
 fun JellyPlayActivityEntry.toModel(): ActivityEntry? {

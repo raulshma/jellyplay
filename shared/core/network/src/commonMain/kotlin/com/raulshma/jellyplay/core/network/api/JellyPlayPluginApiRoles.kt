@@ -19,7 +19,9 @@ import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.CatchUpEntry
 import com.raulshma.jellyplay.core.model.CatchUpSummary
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
+import com.raulshma.jellyplay.core.model.WikidataAwards
 import com.raulshma.jellyplay.core.model.MediaTagEntry
 import com.raulshma.jellyplay.core.model.TagCacheDelta
 import com.raulshma.jellyplay.core.model.TagLookOverride
@@ -744,4 +746,20 @@ interface JellyPlayDtddRoutes {
 
     /** The topic catalog for the tracked-triggers picker. */
     suspend fun getDtddCatalog(): Result<List<DtddCatalogTopic>>
+}
+
+/**
+ * The Wikidata awards role — the `wikidata-awards` contract area
+ * (`jellyplay/wikidata…`): cached SPARQL award claims + chart ribbons.
+ * Returns core:model projections; null = old-plugin 404 degradation.
+ */
+interface JellyPlayWikidataRoutes {
+    /** Detailed awards for one movie/series (mediaType "movie"|"tv", TMDB id). */
+    suspend fun getTitleAwards(mediaType: String, tmdbId: String): Result<WikidataAwards?>
+
+    /** Detailed awards for one person (TMDB person id). */
+    suspend fun getPersonAwards(tmdbId: String): Result<WikidataAwards?>
+
+    /** Chart ribbons (RT Certified Fresh + Letterboxd Top 250 rank). */
+    suspend fun getRibbons(mediaType: String, tmdbId: String, imdbId: String?): Result<AwardRibbons?>
 }

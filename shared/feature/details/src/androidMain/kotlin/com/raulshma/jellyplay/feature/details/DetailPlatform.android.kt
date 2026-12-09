@@ -142,6 +142,7 @@ fun androidDetailsModule(context: Context): Module = module {
                 featureGate = get(),
                 ratingsApi = get(),
                 dtddApi = get(),
+                wikidataApi = get(),
                 recommendationsApi = get(),
                 markersApi = get(),
             ),
@@ -192,6 +193,7 @@ fun androidDetailsModule(context: Context): Module = module {
             discover = get(),
             requestSupport = get(),
             tmdbApiClient = get(),
+            wikidataRoutes = get(),
         )
     }
 }

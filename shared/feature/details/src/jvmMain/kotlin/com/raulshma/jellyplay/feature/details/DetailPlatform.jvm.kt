@@ -125,6 +125,7 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
                 featureGate = get(),
                 ratingsApi = get(),
                 dtddApi = get(),
+                wikidataApi = get(),
                 recommendationsApi = get(),
                 markersApi = get(),
             ),
@@ -175,6 +176,7 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
             discover = get(),
             requestSupport = get(),
             tmdbApiClient = get(),
+            wikidataRoutes = get(),
         )
     }
 }

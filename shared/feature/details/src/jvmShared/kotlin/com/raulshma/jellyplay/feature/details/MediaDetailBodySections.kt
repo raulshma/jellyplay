@@ -125,6 +125,9 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_content_warnings_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_ribbon_certified_fresh
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_ribbon_letterboxd
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_wikidata_awards_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_done
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_not_reported
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_search_topics
@@ -1018,6 +1021,61 @@ internal fun DetailHeaderSection(
                             contentColor = Color.White,
                             enabled = false,
                         )
+                    }
+                }
+            }
+
+            // Wikidata detailed awards + chart ribbons (Wave 4.3).
+            val wikidataAwards = state.core.wikidataAwards
+            val awardRibbons = state.core.awardRibbons
+            if (wikidataAwards.isNotEmpty() || awardRibbons?.certifiedFresh == true || awardRibbons?.letterboxdRank != null) {
+                var awardsExpanded by remember { mutableStateOf(false) }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(Res.string.detail_wikidata_awards_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { awardsExpanded = !awardsExpanded },
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 6.dp),
+                ) {
+                    if (awardRibbons?.certifiedFresh == true) {
+                        TagChip(
+                            label = stringResource(Res.string.detail_ribbon_certified_fresh),
+                            containerColor = Color(0xFFB3261E).copy(alpha = 0.88f),
+                            contentColor = Color.White,
+                            enabled = false,
+                        )
+                    }
+                    awardRibbons?.letterboxdRank?.let { rank ->
+                        TagChip(
+                            label = stringResource(Res.string.detail_ribbon_letterboxd, rank),
+                            containerColor = Color(0xFF00C030).copy(alpha = 0.85f),
+                            contentColor = Color.Black,
+                            enabled = false,
+                        )
+                    }
+                }
+                if (awardsExpanded) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) {
+                        wikidataAwards.forEach { award ->
+                            val details = listOfNotNull(
+                                award.result.takeIf { it.isNotBlank() },
+                                award.year?.toString(),
+                                award.recipients.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                                award.works.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                            ).joinToString(" · ")
+                            Text(
+                                text = if (details.isBlank()) award.award else "${award.award} — $details",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                 }
             }

@@ -17,8 +17,11 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
 import com.raulshma.jellyplay.core.model.BookFormat
+import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
+import com.raulshma.jellyplay.core.model.WikidataAwards
 import com.raulshma.jellyplay.core.network.api.JellyPlayDtddRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayWikidataRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayMarkersRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayRatingsRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayRecommendationsRoutes
@@ -53,6 +56,7 @@ internal class DetailPluginArms(
     val featureGate: JellyPlayFeatureGate? = null,
     val ratingsApi: JellyPlayRatingsRoutes? = null,
     val dtddApi: JellyPlayDtddRoutes? = null,
+    val wikidataApi: JellyPlayWikidataRoutes? = null,
     val recommendationsApi: JellyPlayRecommendationsRoutes? = null,
     val markersApi: JellyPlayMarkersRoutes? = null,
 ) {
@@ -80,6 +84,18 @@ internal class DetailPluginArms(
     /** The DoesTheDogDie catalog role (picker topics). Unwired → empty. */
     suspend fun dtddCatalog(): List<com.raulshma.jellyplay.core.model.DtddCatalogTopic> =
         dtddApi?.getDtddCatalog()?.getOrNull().orEmpty()
+
+    /** The Wikidata title-awards role, payload-unwrapped. Unwired → null. */
+    suspend fun wikidataTitleAwards(mediaType: String, tmdbId: String): WikidataAwards? =
+        wikidataApi?.getTitleAwards(mediaType, tmdbId)?.getOrNull()
+
+    /** The Wikidata person-awards role, payload-unwrapped. Unwired → null. */
+    suspend fun wikidataPersonAwards(tmdbId: String): WikidataAwards? =
+        wikidataApi?.getPersonAwards(tmdbId)?.getOrNull()
+
+    /** The chart-ribbons role, payload-unwrapped. Unwired → null. */
+    suspend fun awardRibbons(mediaType: String, tmdbId: String, imdbId: String?): AwardRibbons? =
+        wikidataApi?.getRibbons(mediaType, tmdbId, imdbId)?.getOrNull()
 
     /** The OMDb awards role, payload-unwrapped. Unwired → no awards line. */
     suspend fun omdbAwards(imdbId: String): JellyPlayPluginOmdbAwards? =
