@@ -25,6 +25,7 @@ import com.composables.icons.tabler.outline.ArrowsJoin
 import com.composables.icons.tabler.outline.ArrowsSplit
 import com.composables.icons.tabler.outline.Bell
 import com.composables.icons.tabler.outline.BellOff
+import com.composables.icons.tabler.outline.Bookmark
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Eye
 
@@ -77,6 +78,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_everywhere
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_video_bookmarks
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_unhide_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_continue_watching
@@ -407,6 +409,8 @@ internal fun rememberMediaOptions(
     hiddenContentEnabled: Boolean = false,
     canToggleHiddenContent: Boolean = false,
     onToggleHiddenContent: () -> Unit = {},
+    // ── Video Bookmarks library entry (Wave 3.3). ──
+    onOpenVideoBookmarks: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
     // [LocalActiveDownloadFlow] and is collected HERE (this builder is the
@@ -466,6 +470,7 @@ internal fun rememberMediaOptions(
     val labelEnableSpoilerGuard = stringResource(Res.string.detail_option_enable_spoiler_guard)
     val labelDisableSpoilerGuard = stringResource(Res.string.detail_option_disable_spoiler_guard)
     val labelHideEverywhere = stringResource(Res.string.detail_option_hide_everywhere)
+    val labelVideoBookmarks = stringResource(Res.string.detail_option_video_bookmarks)
     val labelUnhideEverywhere = stringResource(Res.string.detail_option_unhide_everywhere)
     val labelShowInNextUp = stringResource(Res.string.detail_option_show_in_next_up)
     val labelShowInContinueWatching = stringResource(Res.string.detail_option_show_in_continue_watching)
@@ -815,6 +820,18 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         onToggleHiddenContent()
+                    }
+                )
+            }
+            if (!isPlaylist && !isAudio) {
+                add(
+                    MediaOption(
+                        id = "video_bookmarks_library",
+                        label = labelVideoBookmarks,
+                        icon = Tabler.Outline.Bookmark,
+                    ) {
+                        onClose()
+                        onOpenVideoBookmarks()
                     }
                 )
             }

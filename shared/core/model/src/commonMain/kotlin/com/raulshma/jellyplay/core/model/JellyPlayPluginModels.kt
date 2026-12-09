@@ -68,6 +68,7 @@ object JellyPlayPluginFeatures {
     const val Shoko = "shoko"
     const val SpoilerGuard = "spoiler-guard"
     const val HiddenContent = "hidden-content"
+    const val VideoBookmarks = "video-bookmarks"
 }
 
 /**

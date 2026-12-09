@@ -1652,6 +1652,7 @@ fun VideoPlayerScreen(
             // because they float over arbitrary video content, regardless of the app theme.
             // Drawers and other surfaces outside this wrapper still respect the ambient theme.
             PlayerDarkTheme {
+            val bookmarkPins by viewModel.videoBookmarkPins.collectAsStateWithLifecycle()
             PlayerControls(
                 title = title,
                 subtitle = subtitle,
@@ -1661,6 +1662,7 @@ fun VideoPlayerScreen(
                 videoStatsFlow = viewModel.videoStats,
                 playbackSpeed = playbackSpeed,
                 chapters = uiState.chapters,
+                bookmarkPins = bookmarkPins,
                 effectsControls = effectsControls,
                 segments = uiState.segmentState.segments,
                 transport = TransportControls(
@@ -1701,6 +1703,7 @@ fun VideoPlayerScreen(
                     onVideoStatsClick = onVideoStatsClick,
                     videoFiltersActive = !uiState.videoFx.videoEffects.isNeutral,
                     onScreenshotClick = onScreenshotClick,
+                    onAddVideoBookmark = arms.onAddVideoBookmark,
                     onAbRepeatToggle = arms.onAbRepeatToggle,
                     onAbRepeatSetA = arms.onAbRepeatSetA,
                     onAbRepeatSetB = arms.onAbRepeatSetB,

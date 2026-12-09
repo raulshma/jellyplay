@@ -652,4 +652,28 @@
     <string name="detail_hidden_confirm_title">Masquer ce titre ?</string>
     <string name="detail_hidden_confirm_message">Il disparaîtra de votre bibliothèque, de la recherche, des recommandations et de l’accueil jusqu’à ce que vous le réaffichiez.</string>
     <string name="detail_hidden_confirm_snooze">Ne plus demander pendant 15 minutes</string>
+    <string name="detail_option_video_bookmarks">Marque-pages vidéo</string>
+    <string name="video_bookmarks_title">Marque-pages vidéo</string>
+    <string name="video_bookmarks_empty">Aucun marque-page pour le moment. Ajoutez-en un depuis le menu du lecteur pendant la lecture.</string>
+    <string name="video_bookmarks_search_hint">Rechercher des marque-pages</string>
+    <string name="video_bookmarks_tab_movies">Films</string>
+    <string name="video_bookmarks_tab_series">Séries</string>
+    <string name="video_bookmarks_tab_others">Autres</string>
+    <string name="video_bookmarks_merge_duplicates">Fusionner les doublons</string>
+    <string name="video_bookmarks_offset_seconds">Ajuster le décalage temporel</string>
+    <string name="video_bookmarks_offset_title">Décaler %1$d marque-pages</string>
+    <string name="video_bookmarks_offset_hint">Secondes à ajouter (négatif = plus tôt). Limité à 0:00:00.</string>
+    <string name="video_bookmarks_apply_offset">Appliquer le décalage</string>
+    <string name="video_bookmarks_clear_selection">Effacer la sélection</string>
+    <string name="video_bookmarks_edit_title">Modifier le marque-page</string>
+    <string name="video_bookmarks_edit_label">Libellé</string>
+    <string name="video_bookmarks_edit_time">Heure (HH:MM:SS)</string>
+    <string name="video_bookmarks_play_cd">Lire à partir de %1$s</string>
+    <string name="video_bookmarks_relink_cd">Relier à nouveau ce marque-page</string>
+    <string name="video_bookmarks_relink_hint">Trouver le titre de remplacement dans la bibliothèque</string>
+    <string name="video_bookmarks_orphan_badge">orphelin</string>
+    <string name="video_bookmarks_unknown_title">Titre inconnu</string>
+    <string name="video_bookmarks_select_cd">Sélectionner le marque-page</string>
+    <string name="video_bookmarks_save">Enregistrer</string>
+    <string name="video_bookmarks_cancel">Annuler</string>
 </resources>

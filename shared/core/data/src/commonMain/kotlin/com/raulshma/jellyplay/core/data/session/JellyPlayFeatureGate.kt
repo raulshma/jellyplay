@@ -155,6 +155,7 @@ class JellyPlayFeatureGate(
             JellyPlayPluginFeatures.Analytics,
             JellyPlayPluginFeatures.SpoilerGuard,
             JellyPlayPluginFeatures.HiddenContent,
+            JellyPlayPluginFeatures.VideoBookmarks,
         )
     }
 }

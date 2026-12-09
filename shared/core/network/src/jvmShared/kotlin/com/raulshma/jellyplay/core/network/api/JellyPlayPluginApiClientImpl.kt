@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.core.model.HiddenContentEntry
 import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
 import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
@@ -689,6 +690,114 @@ class JellyPlayPluginApiClientImpl(
         put("targetType", targetType.wireKey)
         put("scope", scope.wireKey)
         seriesId?.let { put("seriesId", it) }
+    }
+
+    // ------------------------------------------------------------------
+    // video bookmarks
+    // ------------------------------------------------------------------
+
+    override suspend fun getVideoBookmarks(
+        itemId: String?,
+        tmdbId: String?,
+        tvdbId: String?,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+    ): Result<List<VideoBookmark>?> = runCatchingIO {
+        val params = buildList {
+            itemId?.let { add("itemId=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            tmdbId?.let { add("tmdbId=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            tvdbId?.let { add("tvdbId=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            seasonNumber?.let { add("season=$it") }
+            episodeNumber?.let { add("episode=$it") }
+        }
+        val suffix = if (params.isEmpty()) "" else "?" + params.joinToString("&")
+        val text = requester.getBodyText("/jellyplay/video-bookmarks$suffix") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayVideoBookmarksResult>(text).bookmarks.map { it.toModel() }
+    }
+
+    override suspend fun upsertVideoBookmark(
+        id: String?,
+        itemId: String,
+        timestampTicks: Long,
+        label: String,
+        tmdbId: String?,
+        tvdbId: String?,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+    ): Result<VideoBookmark> = runCatchingIO {
+        val body = buildJsonObject {
+            id?.let { put("id", it) }
+            put("itemId", itemId)
+            put("timestampTicks", timestampTicks)
+            put("label", label)
+            tmdbId?.let { put("tmdbId", it) }
+            tvdbId?.let { put("tvdbId", it) }
+            seasonNumber?.let { put("seasonNumber", it) }
+            episodeNumber?.let { put("episodeNumber", it) }
+        }
+        val text = requester.postForText(
+            "/jellyplay/video-bookmarks",
+            body.toString(),
+            "JellyPlay video bookmark save failed",
+        )
+        json.decodeFromString<JellyPlayVideoBookmarkEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay video bookmark save failed: missing entry")
+    }
+
+    override suspend fun deleteVideoBookmark(id: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/video-bookmarks/" + java.net.URLEncoder.encode(id, "UTF-8"),
+            "JellyPlay video bookmark delete failed",
+        )
+    }
+
+    override suspend fun mergeVideoBookmarks(ids: List<String>): Result<VideoBookmark> = runCatchingIO {
+        val body = buildJsonObject { put("ids", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) })) }
+        val text = requester.postForText(
+            "/jellyplay/video-bookmarks/merge",
+            body.toString(),
+            "JellyPlay video bookmark merge failed",
+        )
+        json.decodeFromString<JellyPlayVideoBookmarkEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay video bookmark merge failed: missing entry")
+    }
+
+    override suspend fun offsetVideoBookmarks(
+        ids: List<String>,
+        itemId: String?,
+        deltaTicks: Long,
+    ): Result<List<VideoBookmark>> = runCatchingIO {
+        val body = buildJsonObject {
+            put("ids", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            itemId?.let { put("itemId", it) }
+            put("deltaTicks", deltaTicks)
+        }
+        val text = requester.postForText(
+            "/jellyplay/video-bookmarks/offset",
+            body.toString(),
+            "JellyPlay video bookmark offset failed",
+        )
+        json.decodeFromString<JellyPlayVideoBookmarksResult>(text).bookmarks.map { it.toModel() }
+    }
+
+    override suspend fun relinkVideoBookmark(
+        id: String,
+        itemId: String,
+        tmdbId: String?,
+        tvdbId: String?,
+    ): Result<VideoBookmark> = runCatchingIO {
+        val body = buildJsonObject {
+            put("itemId", itemId)
+            tmdbId?.let { put("tmdbId", it) }
+            tvdbId?.let { put("tvdbId", it) }
+        }
+        val text = requester.postForText(
+            "/jellyplay/video-bookmarks/" + java.net.URLEncoder.encode(id, "UTF-8") + "/relink",
+            body.toString(),
+            "JellyPlay video bookmark relink failed",
+        )
+        json.decodeFromString<JellyPlayVideoBookmarkEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay video bookmark relink failed: missing entry")
     }
 
     // ------------------------------------------------------------------

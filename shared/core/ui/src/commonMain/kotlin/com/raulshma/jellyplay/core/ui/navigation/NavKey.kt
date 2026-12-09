@@ -163,6 +163,11 @@ sealed class Route : NavKey {
         override val isDetail = true
     }
 
+    /** Video bookmarks library (Wave 3.3): every pin across the library, grouped Movies/Series/Others. */
+    @Serializable data object VideoBookmarks : Route() {
+        override val isModal = true
+    }
+
     /** Sonarr-style series management screen (collapsible seasons, per-episode actions). */
     @Serializable data class ManageSeries(val seriesId: String) : Route() {
         override val isDetail = true

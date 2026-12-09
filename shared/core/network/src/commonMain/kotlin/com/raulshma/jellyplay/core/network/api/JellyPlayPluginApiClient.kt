@@ -37,7 +37,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayAnalyticsRoutes,
     JellyPlayArrRoutes,
     JellyPlaySpoilerGuardRoutes,
-    JellyPlayHiddenContentRoutes
+    JellyPlayHiddenContentRoutes,
+    JellyPlayVideoBookmarksRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -765,6 +766,32 @@ data class JellyPlayHiddenEntryResult(
 @Serializable
 data class JellyPlayHiddenClearedResult(
     val cleared: Int = 0,
+)
+
+/** One video bookmark row (`GET jellyplay/video-bookmarks`). */
+@Serializable
+data class JellyPlayVideoBookmarkEntry(
+    val id: String,
+    val itemId: String,
+    val timestampTicks: Long,
+    val label: String = "",
+    val tmdbId: String? = null,
+    val tvdbId: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val matchKind: String = "exact",
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlayVideoBookmarksResult(
+    val bookmarks: List<JellyPlayVideoBookmarkEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayVideoBookmarkEntryResult(
+    val entry: JellyPlayVideoBookmarkEntry? = null,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

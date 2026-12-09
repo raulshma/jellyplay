@@ -104,6 +104,8 @@ internal fun TvControllableSeekBar(
     showBufferedRange: Boolean = true,
     /** The chapter markers; off hides them. */
     showChapterMarkers: Boolean = true,
+    /** Video bookmark pins (Wave 3.3): exact pins primary, fallback pins amber. */
+    bookmarkPins: List<com.raulshma.jellyplay.core.model.VideoBookmarkPin> = emptyList(),
     /** The elapsed/total labels under the bar; off renders the minimal bar. */
     showTimestamps: Boolean = true,
     /**
@@ -478,6 +480,30 @@ internal fun TvControllableSeekBar(
                                 ),
                                 size = androidx.compose.ui.geometry.Size(markerWidth, markerHeight),
                                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()),
+                            )
+                        }
+                    }
+                }
+
+                // Video bookmark pins (Wave 3.3): taller than chapter ticks;
+                // exact matches primary, provider fallbacks amber.
+                if (bookmarkPins.isNotEmpty() && duration > 0) {
+                    val exactColor = activeColor
+                    val fallbackColor = androidx.compose.ui.graphics.Color(0xFFFFB300)
+                    bookmarkPins.forEach { pin ->
+                        val pinFraction = ticksToFraction(pin.timestampTicks, duration)
+                        if (pinFraction in 0f..1f) {
+                            val markerX = pinFraction * trackWidth
+                            val markerHeight = 12.dp.toPx()
+                            val markerWidth = 3.dp.toPx()
+                            drawRoundRect(
+                                color = if (pin.exact) exactColor else fallbackColor,
+                                topLeft = androidx.compose.ui.geometry.Offset(
+                                    markerX - markerWidth / 2f,
+                                    trackY + trackHeight.toPx() / 2f - markerHeight / 2f,
+                                ),
+                                size = androidx.compose.ui.geometry.Size(markerWidth, markerHeight),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()),
                             )
                         }
                     }

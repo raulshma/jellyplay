@@ -216,6 +216,7 @@ internal fun DetailContent(
         hiddenContentEnabled = callbacks.userData.hiddenContentEnabled,
         canToggleHiddenContent = callbacks.userData.canToggleHiddenContent,
         onToggleHiddenContent = callbacks.userData.onToggleHiddenContent,
+        onOpenVideoBookmarks = callbacks.navigation.onOpenVideoBookmarks,
         onHideDetailUpNext = callbacks.userData.onHideDetailUpNext,
         onShowDetailUpNext = callbacks.userData.onShowDetailUpNext,
         // The per-series notify entry rides the platform seam — desktop

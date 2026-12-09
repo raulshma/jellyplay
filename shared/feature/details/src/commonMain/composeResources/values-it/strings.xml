@@ -652,4 +652,28 @@
     <string name="detail_hidden_confirm_title">Nascondere questo titolo?</string>
     <string name="detail_hidden_confirm_message">Scomparirà dalla libreria, dalla ricerca, dai consigli e dalla Home finché non lo mostri di nuovo.</string>
     <string name="detail_hidden_confirm_snooze">Non chiedere più per 15 minuti</string>
+    <string name="detail_option_video_bookmarks">Segnalibri video</string>
+    <string name="video_bookmarks_title">Segnalibri video</string>
+    <string name="video_bookmarks_empty">Nessun segnalibro ancora. Aggiungine uno dal menu del lettore durante la riproduzione.</string>
+    <string name="video_bookmarks_search_hint">Cerca segnalibri</string>
+    <string name="video_bookmarks_tab_movies">Film</string>
+    <string name="video_bookmarks_tab_series">Serie</string>
+    <string name="video_bookmarks_tab_others">Altro</string>
+    <string name="video_bookmarks_merge_duplicates">Unisci duplicati</string>
+    <string name="video_bookmarks_offset_seconds">Regola offset temporale</string>
+    <string name="video_bookmarks_offset_title">Sposta %1$d segnalibri</string>
+    <string name="video_bookmarks_offset_hint">Secondi da aggiungere (negativo = prima). Limitato a 0:00:00.</string>
+    <string name="video_bookmarks_apply_offset">Applica offset</string>
+    <string name="video_bookmarks_clear_selection">Cancella selezione</string>
+    <string name="video_bookmarks_edit_title">Modifica segnalibro</string>
+    <string name="video_bookmarks_edit_label">Etichetta</string>
+    <string name="video_bookmarks_edit_time">Ora (HH:MM:SS)</string>
+    <string name="video_bookmarks_play_cd">Riproduci da %1$s</string>
+    <string name="video_bookmarks_relink_cd">Ricollega questo segnalibro</string>
+    <string name="video_bookmarks_relink_hint">Trova il titolo sostitutivo nella libreria</string>
+    <string name="video_bookmarks_orphan_badge">orfano</string>
+    <string name="video_bookmarks_unknown_title">Titolo sconosciuto</string>
+    <string name="video_bookmarks_select_cd">Seleziona segnalibro</string>
+    <string name="video_bookmarks_save">Salva</string>
+    <string name="video_bookmarks_cancel">Annulla</string>
 </resources>

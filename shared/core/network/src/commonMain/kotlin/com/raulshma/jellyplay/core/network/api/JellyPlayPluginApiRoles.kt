@@ -8,6 +8,7 @@ import com.raulshma.jellyplay.core.model.HiddenContentEntry
 import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
 import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
@@ -521,4 +522,54 @@ interface JellyPlayHiddenContentRoutes {
 
     /** Admin cross-user clear; returns the count. */
     suspend fun adminClearHiddenContent(userId: String, scope: HiddenScope? = null): Result<Int>
+}
+
+/**
+ * The video-bookmarks role — the `video-bookmarks` contract area
+ * (`jellyplay/video-bookmarks…`): timestamped playback pins with
+ * provider-fallback resolution, merge/offset/relink management ops.
+ * Returns core:model projections; reads degrade to null on the old-plugin 404.
+ */
+interface JellyPlayVideoBookmarksRoutes {
+    /**
+     * With [itemId] (+ optional provider/season/episode coordinates): the
+     * item's resolved bookmarks (exact + provider fallback). Without:
+     * every bookmark the caller owns. null = old-plugin 404 degradation.
+     */
+    suspend fun getVideoBookmarks(
+        itemId: String? = null,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+        seasonNumber: Int? = null,
+        episodeNumber: Int? = null,
+    ): Result<List<VideoBookmark>?>
+
+    /** Creates or updates one bookmark; the returned entry is the server row. */
+    suspend fun upsertVideoBookmark(
+        id: String?,
+        itemId: String,
+        timestampTicks: Long,
+        label: String,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+        seasonNumber: Int? = null,
+        episodeNumber: Int? = null,
+    ): Result<VideoBookmark>
+
+    /** Deletes one bookmark; 404 surfaces as a failed Result. */
+    suspend fun deleteVideoBookmark(id: String): Result<Unit>
+
+    /** Merge duplicates to the earliest-created primary; returns the survivor row. */
+    suspend fun mergeVideoBookmarks(ids: List<String>): Result<VideoBookmark>
+
+    /** Batch time offset; returns the shifted rows. */
+    suspend fun offsetVideoBookmarks(ids: List<String>, itemId: String?, deltaTicks: Long): Result<List<VideoBookmark>>
+
+    /** Re-links an orphaned bookmark to its replacement item. */
+    suspend fun relinkVideoBookmark(
+        id: String,
+        itemId: String,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+    ): Result<VideoBookmark>
 }

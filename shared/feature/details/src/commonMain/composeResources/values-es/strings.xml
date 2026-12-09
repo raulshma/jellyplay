@@ -653,4 +653,28 @@
     <string name="detail_hidden_confirm_title">¿Ocultar este título?</string>
     <string name="detail_hidden_confirm_message">Desaparecerá de tu biblioteca, búsqueda, recomendaciones e inicio hasta que lo muestres de nuevo.</string>
     <string name="detail_hidden_confirm_snooze">No volver a preguntar durante 15 minutos</string>
+    <string name="detail_option_video_bookmarks">Marcadores de video</string>
+    <string name="video_bookmarks_title">Marcadores de video</string>
+    <string name="video_bookmarks_empty">Aún no hay marcadores. Añade uno desde el menú del reproductor mientras miras.</string>
+    <string name="video_bookmarks_search_hint">Buscar marcadores</string>
+    <string name="video_bookmarks_tab_movies">Películas</string>
+    <string name="video_bookmarks_tab_series">Series</string>
+    <string name="video_bookmarks_tab_others">Otros</string>
+    <string name="video_bookmarks_merge_duplicates">Unir duplicados</string>
+    <string name="video_bookmarks_offset_seconds">Ajustar desplazamiento de tiempo</string>
+    <string name="video_bookmarks_offset_title">Desplazar %1$d marcadores</string>
+    <string name="video_bookmarks_offset_hint">Segundos a sumar (negativo = antes). Limitado a 0:00:00.</string>
+    <string name="video_bookmarks_apply_offset">Aplicar desplazamiento</string>
+    <string name="video_bookmarks_clear_selection">Borrar selección</string>
+    <string name="video_bookmarks_edit_title">Editar marcador</string>
+    <string name="video_bookmarks_edit_label">Etiqueta</string>
+    <string name="video_bookmarks_edit_time">Tiempo (HH:MM:SS)</string>
+    <string name="video_bookmarks_play_cd">Reproducir desde %1$s</string>
+    <string name="video_bookmarks_relink_cd">Volver a vincular este marcador</string>
+    <string name="video_bookmarks_relink_hint">Encuentra el título de reemplazo en la biblioteca</string>
+    <string name="video_bookmarks_orphan_badge">huérfano</string>
+    <string name="video_bookmarks_unknown_title">Título desconocido</string>
+    <string name="video_bookmarks_select_cd">Seleccionar marcador</string>
+    <string name="video_bookmarks_save">Guardar</string>
+    <string name="video_bookmarks_cancel">Cancelar</string>
 </resources>

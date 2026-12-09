@@ -517,6 +517,8 @@ internal data class NavigationCallbacks(
     val onManageSeries: () -> Unit = {},
     /** Wave 2.3: opens Manage Movie for the current item (Radarr-tracked movies). */
     val onManageMovie: () -> Unit = {},
+    /** Wave 3.3: opens the cross-item video-bookmarks library. */
+    val onOpenVideoBookmarks: () -> Unit = {},
     val onEditClick: () -> Unit = {},
 )
 

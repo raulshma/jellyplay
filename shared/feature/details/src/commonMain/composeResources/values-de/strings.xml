@@ -651,4 +651,28 @@
     <string name="detail_hidden_confirm_title">Diesen Titel ausblenden?</string>
     <string name="detail_hidden_confirm_message">Er verschwindet aus Bibliothek, Suche, Empfehlungen und Startseite, bis du ihn wieder einblendest.</string>
     <string name="detail_hidden_confirm_snooze">15 Minuten nicht mehr fragen</string>
+    <string name="detail_option_video_bookmarks">Video-Lesezeichen</string>
+    <string name="video_bookmarks_title">Video-Lesezeichen</string>
+    <string name="video_bookmarks_empty">Noch keine Lesezeichen. Füge eines aus dem Player-Überlaufmenü während der Wiedergabe hinzu.</string>
+    <string name="video_bookmarks_search_hint">Lesezeichen suchen</string>
+    <string name="video_bookmarks_tab_movies">Filme</string>
+    <string name="video_bookmarks_tab_series">Serien</string>
+    <string name="video_bookmarks_tab_others">Sonstiges</string>
+    <string name="video_bookmarks_merge_duplicates">Duplikate zusammenführen</string>
+    <string name="video_bookmarks_offset_seconds">Zeitversatz anpassen</string>
+    <string name="video_bookmarks_offset_title">%1$d Lesezeichen verschieben</string>
+    <string name="video_bookmarks_offset_hint">Sekunden zum Hinzufügen (negativ = früher). Begrenzt auf 0:00:00.</string>
+    <string name="video_bookmarks_apply_offset">Versatz anwenden</string>
+    <string name="video_bookmarks_clear_selection">Auswahl aufheben</string>
+    <string name="video_bookmarks_edit_title">Lesezeichen bearbeiten</string>
+    <string name="video_bookmarks_edit_label">Beschriftung</string>
+    <string name="video_bookmarks_edit_time">Zeit (HH:MM:SS)</string>
+    <string name="video_bookmarks_play_cd">Ab %1$s abspielen</string>
+    <string name="video_bookmarks_relink_cd">Dieses Lesezeichen neu verknüpfen</string>
+    <string name="video_bookmarks_relink_hint">Ersetztitel in der Bibliothek finden</string>
+    <string name="video_bookmarks_orphan_badge">verwaist</string>
+    <string name="video_bookmarks_unknown_title">Unbekannter Titel</string>
+    <string name="video_bookmarks_select_cd">Lesezeichen auswählen</string>
+    <string name="video_bookmarks_save">Speichern</string>
+    <string name="video_bookmarks_cancel">Abbrechen</string>
 </resources>

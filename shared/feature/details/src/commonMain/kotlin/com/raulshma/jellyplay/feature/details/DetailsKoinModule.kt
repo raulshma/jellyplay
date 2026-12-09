@@ -125,4 +125,12 @@ val detailsModule: Module = module {
             spoilerGuardRepository = get(),
         )
     }
+    viewModel {
+        VideoBookmarksViewModel(
+            bookmarksRepository = get(),
+            detailFeed = get(),
+            libraryFeed = get(),
+            artworkUrls = get(),
+        )
+    }
 }

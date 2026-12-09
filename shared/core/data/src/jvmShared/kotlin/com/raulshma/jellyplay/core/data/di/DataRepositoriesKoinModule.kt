@@ -40,6 +40,8 @@ import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.HiddenContentRepository
 import com.raulshma.jellyplay.core.data.repository.HiddenContentRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SmartPlaylistRepository
+import com.raulshma.jellyplay.core.data.repository.VideoBookmarksRepository
+import com.raulshma.jellyplay.core.data.repository.VideoBookmarksRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository
 import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.StoragePolicy
@@ -219,6 +221,19 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<HiddenContentRepository> { get<HiddenContentRepositoryImpl>() }
+
+    // Video bookmarks (Wave 3.3, `video-bookmarks` feature): server pins
+    // mirrored into the shared preferences DataStore (offline playback pins).
+    single {
+        VideoBookmarksRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<VideoBookmarksRepository> { get<VideoBookmarksRepositoryImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

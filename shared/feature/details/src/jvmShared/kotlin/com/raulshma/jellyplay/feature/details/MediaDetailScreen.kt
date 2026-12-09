@@ -1050,6 +1050,9 @@ fun MediaDetailScreen(
                         onNavigateToSeries = onNavigateToSeries,
                         onManageSeries = { onManageSeries(itemId) },
                         onManageMovie = { onManageMovie(itemId) },
+                        onOpenVideoBookmarks = {
+                            onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.VideoBookmarks)
+                        },
                         onEditClick = { onEditClick(itemId) },
                     )
                 }

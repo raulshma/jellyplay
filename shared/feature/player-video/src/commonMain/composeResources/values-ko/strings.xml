@@ -518,4 +518,5 @@
     <string name="pause_details_tap_to_resume">화면을 탭하여 계속 재생</string>
     <string name="pause_details_watched_percent">%1$d%% 시청됨</string>
     <string name="player_advisory_rated">등급 %1$s</string>
+    <string name="player_video_add_bookmark">여기에 북마크 추가</string>
 </resources>

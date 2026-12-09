@@ -520,4 +520,5 @@
     <string name="pause_details_tap_to_resume">Tocca ovunque per riprendere</string>
     <string name="pause_details_watched_percent">%1$d%% visto</string>
     <string name="player_advisory_rated">Classificazione %1$s</string>
+    <string name="player_video_add_bookmark">Aggiungi segnalibro qui</string>
 </resources>

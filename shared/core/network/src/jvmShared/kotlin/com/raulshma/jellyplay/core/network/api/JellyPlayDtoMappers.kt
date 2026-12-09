@@ -5,6 +5,8 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
 import com.raulshma.jellyplay.core.model.HiddenContentEntry
+import com.raulshma.jellyplay.core.model.VideoBookmark
+import com.raulshma.jellyplay.core.model.VideoBookmarkMatchKind
 import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
@@ -118,3 +120,19 @@ fun JellyPlayHiddenEntry.toModel(): HiddenContentEntry? {
         createdAt = createdAt,
     )
 }
+
+/** [JellyPlayVideoBookmarkEntry] → the bookmark model (verbatim; match kind folds unknown spellings to exact). */
+fun JellyPlayVideoBookmarkEntry.toModel(): VideoBookmark =
+    VideoBookmark(
+        id = id,
+        itemId = itemId,
+        timestampTicks = timestampTicks,
+        label = label,
+        tmdbId = tmdbId,
+        tvdbId = tvdbId,
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        matchKind = VideoBookmarkMatchKind.fromWireKey(matchKind),
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+    )

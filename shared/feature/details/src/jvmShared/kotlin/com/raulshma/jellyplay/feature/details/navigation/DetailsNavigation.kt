@@ -12,6 +12,7 @@ import com.raulshma.jellyplay.feature.details.MediaDetailScreen
 import com.raulshma.jellyplay.feature.details.MediaInfoScreen
 import com.raulshma.jellyplay.feature.details.PersonDetailScreen
 import com.raulshma.jellyplay.feature.details.ReviewsScreen
+import com.raulshma.jellyplay.feature.details.VideoBookmarksScreen
 import com.raulshma.jellyplay.feature.details.SeerrDetailScreen
 
 fun EntryProviderScope<NavKey>.detailsSection(
@@ -105,6 +106,13 @@ fun EntryProviderScope<NavKey>.detailsSection(
         ReviewsScreen(
             itemId = key.itemId,
             onBack = { navigator.goBack() },
+        )
+    }
+
+    entry<Route.VideoBookmarks> {
+        VideoBookmarksScreen(
+            onBack = { navigator.goBack() },
+            onNavigate = { route -> navigator.navigate(route) },
         )
     }
 
