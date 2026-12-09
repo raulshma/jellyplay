@@ -37,10 +37,11 @@ import okhttp3.OkHttpClient
  */
 class RadarrApiClientImpl(
     private val okHttpClient: OkHttpClient,
+    bridge: ArrBridge? = null,
 ) : RadarrApiClient {
 
     /** The one v3 endpoint engine, carrying Radarr's divergent bits. */
-    private val engine = ArrV3Client(okHttpClient, ArrV3Service.RADARR)
+    private val engine = ArrV3Client(okHttpClient, ArrV3Service.RADARR, bridge)
 
     override suspend fun getQueue(server: ArrServerConfig): Result<List<ArrQueueItem>> =
         engine.getQueue(server, RadarrQueueResource.serializer(), RadarrQueueResource::toArrQueueItem)
@@ -168,9 +169,102 @@ class RadarrApiClientImpl(
                     movieFileId = it.movieFileId,
                     hasFile = it.hasFile,
                     monitored = it.monitored,
+                    fileSizeBytes = it.movieFile?.size?.toLong(),
+                    quality = it.movieFile?.quality?.name,
+                    qualityProfileId = it.qualityProfileId,
+                    path = it.path,
+                    minimumAvailability = com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability.fromWire(it.minimumAvailability),
                 )
             }
         }
+
+    override suspend fun getMovieFullInfo(
+        server: ArrServerConfig,
+        tmdbId: Int,
+    ): Result<com.raulshma.jellyplay.core.model.arr.ArrMovieResolution?> =
+        engine.getList(
+            server, "/movie", listOf("tmdbId" to tmdbId.toString()), RadarrMovieResource.serializer(),
+        ).map { list -> list.firstOrNull()?.toArrMovieResolution(server.id) }
+
+    override suspend fun getMovieById(
+        server: ArrServerConfig,
+        movieId: Int,
+    ): Result<com.raulshma.jellyplay.core.model.arr.ArrMovieResolution?> =
+        engine.getObject(server, "/movie/$movieId", emptyList(), RadarrMovieResource.serializer())
+            .mapCatching { it.toArrMovieResolution(server.id) }
+            .recoverCatching { e ->
+                if ((e as? com.raulshma.jellyplay.core.network.api.ApiException)?.httpCode == 404) null else throw e
+            }
+
+    override suspend fun lookupMovie(
+        server: ArrServerConfig,
+        tmdbId: Int,
+    ): Result<com.raulshma.jellyplay.core.model.arr.ArrMovieResolution?> =
+        lookupMovieRaw(server, tmdbId).map { raw -> raw?.toArrMovieResolution(server.id) }
+
+    override suspend fun addMovie(
+        server: ArrServerConfig,
+        request: com.raulshma.jellyplay.core.model.arr.ArrAddMovieRequest,
+    ): Result<com.raulshma.jellyplay.core.model.arr.ArrMovieResolution> {
+        val lookup = lookupMovieRaw(server, request.tmdbId)
+        val raw = lookup.getOrNull() ?: return Result.failure(
+            lookup.exceptionOrNull()
+                ?: com.raulshma.jellyplay.core.network.api.ApiException.fromHttp(
+                    404, "Radarr lookup found no movie for this TMDB id.",
+                ),
+        )
+        val body = RadarrMovieAddBody(
+            title = raw.title,
+            tmdbId = request.tmdbId,
+            year = raw.year,
+            qualityProfileId = request.qualityProfileId,
+            rootFolderPath = request.rootFolderPath,
+            monitored = request.monitored,
+            minimumAvailability = request.minimumAvailability.wire,
+            images = raw.images,
+            addOptions = RadarrAddOptions(searchForMovie = request.searchForMovie),
+        )
+        return engine.postJsonFor(
+            server, "/movie", engine.json.encodeToString(body), RadarrMovieResource.serializer(),
+        ).map { it.toArrMovieResolution(server.id) }
+    }
+
+    override suspend fun updateMovie(
+        server: ArrServerConfig,
+        movieId: Int,
+        monitored: Boolean?,
+        qualityProfileId: Int?,
+        minimumAvailability: com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability?,
+    ): Result<com.raulshma.jellyplay.core.model.arr.ArrMovieResolution> {
+        val current = engine.getObject(server, "/movie/$movieId", emptyList(), RadarrMovieResource.serializer())
+        val raw = current.getOrNull() ?: return Result.failure(
+            current.exceptionOrNull() ?: IllegalStateException("Radarr movie read failed."),
+        )
+        val edited = raw.copy(
+            monitored = monitored ?: raw.monitored,
+            qualityProfileId = qualityProfileId ?: raw.qualityProfileId,
+            minimumAvailability = minimumAvailability?.wire ?: raw.minimumAvailability,
+        )
+        val put = engine.putJson(server, "/movie/$movieId", engine.json.encodeToString(edited))
+        put.exceptionOrNull()?.let { return Result.failure(it) }
+        return getMovieById(server, movieId).mapCatching { created ->
+            created ?: throw IllegalStateException("Radarr movie vanished after update.")
+        }
+    }
+
+    override suspend fun getRootFolders(server: ArrServerConfig): Result<List<com.raulshma.jellyplay.core.model.arr.ArrRootFolderOption>> =
+        engine.getList(server, "/rootfolder", emptyList(), ArrRootFolderResource.serializer())
+            .map { rows -> rows.map { it.toOption() } }
+
+    override suspend fun getQualityProfiles(server: ArrServerConfig): Result<List<com.raulshma.jellyplay.core.model.arr.ArrQualityProfileOption>> =
+        engine.getList(server, "/qualityprofile", emptyList(), ArrQualityProfileResource.serializer())
+            .map { rows -> rows.map { it.toOption() } }
+
+    /** The raw lookup row `addMovie` posts back (title/year/covers ride it verbatim). */
+    private suspend fun lookupMovieRaw(server: ArrServerConfig, tmdbId: Int): Result<RadarrMovieResource?> =
+        engine.getList(
+            server, "/movie/lookup", listOf("tmdbId" to tmdbId.toString()), RadarrMovieResource.serializer(),
+        ).map { list -> list.firstOrNull() }
 
     override suspend fun deleteMovieFile(server: ArrServerConfig, movieFileId: Int): Result<Unit> =
         engine.deletePath(server, "/movieFile/$movieFileId")

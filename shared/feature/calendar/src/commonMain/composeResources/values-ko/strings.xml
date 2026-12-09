@@ -64,4 +64,11 @@
     <string name="calendar_badge_missing">없음</string>
     <string name="calendar_day_selected_empty">%1$s에 예정된 항목이 없습니다.</string>
     <string name="calendar_agenda_range_label">향후 30일 · %1$s</string>
+    <string name="calendar_shoko_toggle">Shoko</string>
+    <string name="calendar_shoko_type_episodes">에피소드</string>
+    <string name="calendar_shoko_type_specials">스페셜</string>
+    <string name="calendar_shoko_type_credits">크레딧</string>
+    <string name="calendar_shoko_type_trailers">예고편</string>
+    <string name="calendar_shoko_type_parodies">패러디</string>
+    <string name="calendar_shoko_type_other">기타</string>
 </resources>

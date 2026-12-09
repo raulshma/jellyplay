@@ -253,10 +253,20 @@ class ImplicitStateRatchetTest {
         ),
         DeclaredDivergence(
             pathSuffix =
-                "feature/arrqueue/src/commonMain/kotlin/com/raulshma/jellyplay/feature/arrqueue/ReleaseSearchState.kt",
+                "feature/details/src/commonMain/kotlin/com/raulshma/jellyplay/feature/details/ManageMovieUiState.kt",
+            pattern = patternSpinnerFlags,
+            reason = "raised to exempt (2026-12-09) for Wave 2.3: the Manage Movie screen's " +
+                "`isLoading` load latch — a genuinely two-state latch mirroring " +
+                "ManageSeriesUiState's, on a screen that launches exactly one resolve on entry",
+            date = "2026-12-09",
+        ),
+        DeclaredDivergence(
+            pathSuffix =
+                "core/model/src/commonMain/kotlin/com/raulshma/jellyplay/core/model/arr/ReleaseSearchState.kt",
             pattern = patternParkedMessages,
             reason = "the ReleaseSearchState data class's `grabError: String? = null` constructor " +
-                "field — rendered state on an immutable slice, not a parked one-shot",
+                "field — rendered state on an immutable slice, not a parked one-shot " +
+                "(path follows the Wave 2.3 move from feature/arrqueue to core:model)",
             date = "2026-11-17",
         ),
         DeclaredDivergence(

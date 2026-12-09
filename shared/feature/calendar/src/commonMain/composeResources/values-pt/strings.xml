@@ -64,4 +64,11 @@
     <string name="calendar_badge_missing">Faltando</string>
     <string name="calendar_day_selected_empty">Sem lançamentos em %1$s.</string>
     <string name="calendar_agenda_range_label">Próximos 30 dias · %1$s</string>
+    <string name="calendar_shoko_toggle">Shoko</string>
+    <string name="calendar_shoko_type_episodes">Episódios</string>
+    <string name="calendar_shoko_type_specials">Especiais</string>
+    <string name="calendar_shoko_type_credits">Créditos</string>
+    <string name="calendar_shoko_type_trailers">Trailers</string>
+    <string name="calendar_shoko_type_parodies">Paródias</string>
+    <string name="calendar_shoko_type_other">Outros</string>
 </resources>

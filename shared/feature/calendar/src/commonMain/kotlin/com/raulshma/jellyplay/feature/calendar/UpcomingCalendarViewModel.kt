@@ -5,6 +5,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.repository.ArrCalendarUnmonitoredRefresher
+import com.raulshma.jellyplay.core.data.repository.ArrPluginCatalog
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
 import com.raulshma.jellyplay.core.data.session.SessionIdentityProvider
@@ -17,6 +18,7 @@ import com.raulshma.jellyplay.core.model.CalendarViewMode
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
+import com.raulshma.jellyplay.core.model.arr.ShokoCalendarEpisode
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 import com.raulshma.jellyplay.core.model.seerr.buildBackdropUrl
@@ -74,6 +76,13 @@ data class UpcomingCalendarUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val noServers: Boolean = false,
+    // Wave 2.3 Shoko source: master toggle + excluded episode types, and the
+    // configured-instance facts the filter row + row links read.
+    val showShoko: Boolean = true,
+    val shokoExcludedEpisodeTypes: Set<String> = emptySet(),
+    val shokoConfigured: Boolean = false,
+    /** Bridge Shoko instance base URLs by plugin server id (the "Open in Shoko" link source). */
+    val shokoServers: Map<String, String> = emptyMap(),
 )
 
 class UpcomingCalendarViewModel(
@@ -84,7 +93,15 @@ class UpcomingCalendarViewModel(
     private val sessionIdentityProvider: SessionIdentityProvider? = null,
     private val libraryStore: LibraryStore? = null,
     private val appearanceStore: AppearanceStore? = null,
+    /** The Wave 2.3 bridge catalog (Shoko servers + episodes); null = the Shoko source never merges. */
+    private val arrPluginCatalog: ArrPluginCatalog? = null,
 ) : JellyPlayViewModel() {
+
+    /** The latest *arr window snapshot (collector-written; merged with Shoko at publish). */
+    private var lastArrItems: List<ArrCalendarItem> = emptyList()
+
+    /** The latest raw Shoko episodes for the active window (type-filtered at publish). */
+    private var lastShokoEpisodes: List<ShokoCalendarEpisode> = emptyList()
 
     private val initialConfig: CalendarConfig = libraryStore?.library?.value?.calendarConfig ?: CalendarConfig()
     private val initialUse24h: Boolean =
@@ -97,6 +114,8 @@ class UpcomingCalendarViewModel(
             firstDayOfWeek = initialConfig.firstDayOfWeek,
             use24hTime = initialUse24h,
             includeUnmonitored = initialConfig.includeUnmonitored,
+            showShoko = initialConfig.showShoko,
+            shokoExcludedEpisodeTypes = initialConfig.shokoExcludedEpisodeTypes.toSet(),
         ),
     )
     val state: State<UpcomingCalendarUiState> = _state.asState()
@@ -172,6 +191,7 @@ class UpcomingCalendarViewModel(
                         val old = _state.value
                         val needReload = old.viewMode != config.viewMode ||
                             old.includeUnmonitored != config.includeUnmonitored ||
+                            old.showShoko != config.showShoko ||
                             (config.viewMode == CalendarViewMode.WEEK && old.firstDayOfWeek != config.firstDayOfWeek)
                         _state.value = old.copy(
                             viewMode = config.viewMode,
@@ -179,7 +199,12 @@ class UpcomingCalendarViewModel(
                             firstDayOfWeek = config.firstDayOfWeek,
                             use24hTime = effective24,
                             includeUnmonitored = config.includeUnmonitored,
+                            showShoko = config.showShoko,
+                            shokoExcludedEpisodeTypes = config.shokoExcludedEpisodeTypes.toSet(),
                         )
+                        if (old.shokoExcludedEpisodeTypes != config.shokoExcludedEpisodeTypes.toSet()) {
+                            publishItems()
+                        }
                         if (needReload) {
                             startMonthCollector()
                             refresh()
@@ -207,20 +232,94 @@ class UpcomingCalendarViewModel(
 
     private fun startMonthCollector() {
         monthCollectorJob?.cancel()
+        lastArrItems = emptyList()
+        lastShokoEpisodes = emptyList()
         monthCollectorJob = launch {
             val month = _state.value.visibleMonth
             val (from, to) = activeWindow(_state.value)
+            // Shoko window fetch runs alongside the *arr collector (Wave 2.3):
+            // both sides publish through publishItems(), which re-checks the
+            // window-still-matches guard before writing state.
+            launch { fetchShokoWindow(from, to, month) }
             arrRepository.calendar(from, to).collect { items ->
-                val cur = _state.value
-                val stillMatches = when (cur.viewMode) {
-                    CalendarViewMode.AGENDA -> activeWindow(cur) == (from to to)
-                    else -> cur.visibleMonth == month
-                }
-                if (stillMatches) {
-                    _state.value = cur.copy(items = items, error = null)
-                }
+                lastArrItems = items
+                publishItems(from, to, month)
             }
         }
+    }
+
+    /** The merged publish: latest *arr window + type-filtered Shoko rows, deduped by rowKey. */
+    private fun publishItems(from: LocalDate? = null, to: LocalDate? = null, month: YearMonth? = null) {
+        val cur = _state.value
+        val stillMatches = when (cur.viewMode) {
+            CalendarViewMode.AGENDA -> from == null || activeWindow(cur) == (from to to)
+            else -> month == null || cur.visibleMonth == month
+        }
+        if (!stillMatches) return
+        val shokoMapped = if (cur.showShoko) {
+            lastShokoEpisodes
+                .filter { it.episodeType !in cur.shokoExcludedEpisodeTypes }
+                .map { it.toCalendarItem() }
+        } else {
+            emptyList()
+        }
+        val merged = (lastArrItems + shokoMapped).distinctBy { it.rowKey() }
+        _state.value = cur.copy(items = merged, error = null)
+    }
+
+    /**
+     * Fetches the Shoko source for one window (Wave 2.3): server list +
+     * per-instance episodes, failures degrade that instance to no rows. The
+     * type filter applies at publish, so toggling a type chip never refetches.
+     */
+    private suspend fun fetchShokoWindow(from: LocalDate, to: LocalDate, month: YearMonth) {
+        val catalog = arrPluginCatalog ?: return
+        val servers = catalog.shokoServers().getOrDefault(emptyList())
+        _state.value = _state.value.copy(
+            shokoConfigured = servers.isNotEmpty(),
+            shokoServers = servers.associate { it.pluginServerId to it.baseUrl },
+        )
+        if (!_state.value.showShoko || servers.isEmpty()) {
+            lastShokoEpisodes = emptyList()
+            publishItems(from, to, month)
+            return
+        }
+        val episodes = servers.flatMap { server ->
+            catalog.shokoEpisodes(server.pluginServerId, from, to).getOrDefault(emptyList())
+        }
+        lastShokoEpisodes = episodes
+        publishItems(from, to, month)
+    }
+
+    /** The Shoko row's calendar projection (synthetic negative episode ids keep rowKeys collision-free). */
+    private fun ShokoCalendarEpisode.toCalendarItem(): ArrCalendarItem {
+        val coordinates = listOfNotNull(
+            seasonNumber?.let { "S$it" },
+            episodeNumber?.let { "E$it" },
+        ).joinToString("")
+        return ArrCalendarItem(
+            tmdbId = null,
+            tvdbId = null,
+            episodeId = -(episodeId + 1) - (pluginServerId.hashCode().mod(100_000) * 100_000),
+            title = seriesTitle?.takeIf { it.isNotBlank() } ?: episodeTitle ?: coordinates,
+            mediaType = ArrMediaType.SERIES,
+            airDateUtc = airDateUtc,
+            hasFile = false,
+            monitored = true,
+            seasonNumber = seasonNumber,
+            episodeNumber = episodeNumber,
+            episodeTitle = episodeTitle,
+            shokoServerId = pluginServerId,
+            shokoSeriesId = seriesId,
+        )
+    }
+
+    /** The "Open in Shoko" web URL for a Shoko row, or null for *arr rows / unknown instances. */
+    fun shokoWebUrlFor(item: ArrCalendarItem): String? {
+        val serverId = item.shokoServerId ?: return null
+        val base = _state.value.shokoServers[serverId]?.trimEnd('/') ?: return null
+        val seriesId = item.shokoSeriesId
+        return if (seriesId != null) "$base/#/series/$seriesId" else base
     }
 
     private fun enrichMissing(items: List<ArrCalendarItem>) {
@@ -364,7 +463,14 @@ class UpcomingCalendarViewModel(
                 onFailure = { _state.value = _state.value.copy(error = it.message) },
             )
             val summary = arrRepository.resolveServers().getOrDefault(ArrServiceSummary())
-            _state.value = _state.value.copy(isLoading = false, noServers = summary.isEmpty)
+            // A Shoko-only setup (bridge-configured, no direct *arr) still has a source.
+            val shokoConfigured = _state.value.shokoConfigured ||
+                (arrPluginCatalog?.shokoServers()?.getOrDefault(emptyList())?.isNotEmpty() == true)
+            _state.value = _state.value.copy(
+                isLoading = false,
+                noServers = summary.isEmpty && !shokoConfigured,
+                shokoConfigured = shokoConfigured,
+            )
         }
     }
 
@@ -529,6 +635,24 @@ class UpcomingCalendarViewModel(
         _state.value = _state.value.copy(includeUnmonitored = include)
         persistConfig { it.copy(includeUnmonitored = include) }
         refresh()
+    }
+
+    /** Shoko source master toggle (Wave 2.3): turning on re-runs the window fetch via the collector restart. */
+    fun setShowShoko(show: Boolean) {
+        if (_state.value.showShoko == show) return
+        _state.value = _state.value.copy(showShoko = show)
+        persistConfig { it.copy(showShoko = show) }
+        startMonthCollector()
+        refresh()
+    }
+
+    /** Toggles one Shoko episode type's exclusion (instant re-filter at publish, no refetch). */
+    fun toggleShokoEpisodeType(type: String) {
+        val next = _state.value.shokoExcludedEpisodeTypes.toMutableSet()
+        if (!next.add(type)) next.remove(type)
+        _state.value = _state.value.copy(shokoExcludedEpisodeTypes = next)
+        persistConfig { it.copy(shokoExcludedEpisodeTypes = next.toList()) }
+        publishItems()
     }
 
     private fun persistConfig(transform: (CalendarConfig) -> CalendarConfig) {

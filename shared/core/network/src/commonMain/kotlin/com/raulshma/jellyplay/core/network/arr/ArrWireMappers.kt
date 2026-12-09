@@ -2,6 +2,11 @@ package com.raulshma.jellyplay.core.network.arr
 
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
+import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
+import com.raulshma.jellyplay.core.model.arr.ArrMovieResolution
+import com.raulshma.jellyplay.core.model.arr.ArrQualityProfileOption
+import com.raulshma.jellyplay.core.model.arr.ArrRootFolderOption
+import com.raulshma.jellyplay.core.model.arr.ArrSeriesType
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
@@ -354,6 +359,42 @@ internal fun SonarrSeriesResource.toSonarrSeriesInfo(): SonarrSeriesInfo = Sonar
     monitored = monitored,
     path = path,
     nextAiring = nextAiring,
+    qualityProfileId = qualityProfileId,
+    seriesType = ArrSeriesType.fromWire(seriesType),
+    seasonFolder = seasonFolder,
+)
+
+/**
+ * The `/movie` row → [ArrMovieResolution] projection the Manage/Add surface
+ * maps through. [serverId] is the owning connection's id (the resource
+ * itself never carries it — the impl tags it, like queue rows).
+ */
+internal fun RadarrMovieResource.toArrMovieResolution(serverId: String): ArrMovieResolution =
+    ArrMovieResolution(
+        serverId = serverId,
+        movieId = id,
+        title = title,
+        monitored = monitored,
+        hasFile = hasFile,
+        movieFileId = movieFileId,
+        fileSizeBytes = movieFile?.size?.toLong(),
+        quality = movieFile?.quality?.name,
+        qualityProfileId = qualityProfileId,
+        path = path,
+        minimumAvailability = ArrMinimumAvailability.fromWire(minimumAvailability),
+    )
+
+/** `GET /rootfolder` row → picker option (the shared shape both services send). */
+internal fun ArrRootFolderResource.toOption(): ArrRootFolderOption = ArrRootFolderOption(
+    path = path,
+    freeSpaceBytes = freeSpace?.toLong(),
+    accessible = accessible,
+)
+
+/** `GET /qualityprofile` row → picker option. */
+internal fun ArrQualityProfileResource.toOption(): ArrQualityProfileOption = ArrQualityProfileOption(
+    id = id,
+    name = name,
 )
 
 /**

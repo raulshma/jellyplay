@@ -64,4 +64,11 @@
     <string name="calendar_badge_missing">缺失</string>
     <string name="calendar_day_selected_empty">%1$s 暂无安排。</string>
     <string name="calendar_agenda_range_label">未来 30 天 · %1$s</string>
+    <string name="calendar_shoko_toggle">Shoko</string>
+    <string name="calendar_shoko_type_episodes">剧集</string>
+    <string name="calendar_shoko_type_specials">特别篇</string>
+    <string name="calendar_shoko_type_credits">演职员</string>
+    <string name="calendar_shoko_type_trailers">预告片</string>
+    <string name="calendar_shoko_type_parodies">恶搞</string>
+    <string name="calendar_shoko_type_other">其他</string>
 </resources>

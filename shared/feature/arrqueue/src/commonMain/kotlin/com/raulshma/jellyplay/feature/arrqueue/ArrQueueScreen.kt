@@ -74,6 +74,7 @@ import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.components.SelectionActionBar
 import com.raulshma.jellyplay.core.ui.components.StatusPill
+import com.raulshma.jellyplay.core.ui.components.arr.ReleaseSearchSheet
 import com.raulshma.jellyplay.core.ui.components.downloads.QueueDeleteConfirmActions
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.Res
@@ -103,7 +104,8 @@ import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_sele
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_selected_count
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_title
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_unknown_error
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_title
+import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_title
 import kotlinx.coroutines.flow.merge
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -314,7 +316,7 @@ fun ArrQueueScreen(
     // The interactive release-search sheet (the queue row's overflow action).
     releaseSearchState.item?.let { openItem ->
         ReleaseSearchSheet(
-            item = openItem,
+            subtitle = openItem.title,
             sheet = releaseSearchState.sheet,
             onDismiss = { releaseSearchViewModel.dismiss() },
             onSearchAgain = { releaseSearchViewModel.searchAgain() },
@@ -517,7 +519,7 @@ private fun QueueRowOverflowMenu(
         onDismissRequest = { expanded = false },
     ) {
         DropdownMenuItem(
-            text = { Text(stringResource(Res.string.releaseSearch_title)) },
+            text = { Text(stringResource(CoreUiRes.string.releaseSearch_title)) },
             leadingIcon = {
                 Icon(Tabler.Outline.Search, contentDescription = null, modifier = Modifier.size(18.dp))
             },

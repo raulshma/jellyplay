@@ -357,6 +357,16 @@ internal interface DetailAmbientRoles {
     /** The ARR servers resolve ([ArrRepository.resolveServers]) — the arrServerResolve arm. */
     suspend fun resolveArrServers(): Result<ArrServiceSummary> = Result.success(ArrServiceSummary())
 
+    /**
+     * The tracked probe for a movie's tmdb id (Wave 2.3): true = tracked on
+     * some instance, false = tracked nowhere, null = unknown (probe failed /
+     * seam unwired — the menu leaves both Manage and Add hidden).
+     */
+    suspend fun probeArrMovieTracked(tmdbId: Int): Boolean? = null
+
+    /** The tracked probe for a series' tvdb id — the [probeArrMovieTracked] twin. */
+    suspend fun probeArrSeriesTracked(tvdbId: Int): Boolean? = null
+
     /** The Seerr companion trigger (the VM's loadSeerrDataIfNeeded) — the seerrDiscovery arm. No-op by default. */
     suspend fun triggerSeerrDiscovery(detail: MediaDetail) {}
 }

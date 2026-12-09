@@ -130,6 +130,13 @@ import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_pick
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_prefs_cd
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_prev_month_cd
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_refresh_cd
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_toggle
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_credits
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_episodes
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_other
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_parodies
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_specials
+import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_trailers
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_releases_count
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_12h
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_24h
@@ -407,6 +414,14 @@ fun UpcomingCalendarScreen(
                                         onCycleTag = viewModel::cycleFilterTag,
                                         onClear = viewModel::clearAdvancedFilters,
                                     )
+                                    if (state.shokoConfigured) {
+                                        ShokoFilterChipsRow(
+                                            showShoko = state.showShoko,
+                                            excludedTypes = state.shokoExcludedEpisodeTypes,
+                                            onToggleShoko = viewModel::setShowShoko,
+                                            onToggleType = viewModel::toggleShokoEpisodeType,
+                                        )
+                                    }
                                 }
                             }
 
@@ -619,22 +634,27 @@ private fun CalendarItemHost(
         remember(tmdbId) { viewModel.enrichedBackdropFor(tmdbId) }
             .collectAsStateWithLifecycle(viewModel.enrichedBackdrops.value[tmdbId])
     }
-    val cardOnClick = remember(item, noDetailText, onItemClick) {
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    val cardOnClick = remember(item, noDetailText, onItemClick, viewModel, uriHandler) {
         {
             val tmdbId = item.tmdbId
-            if (tmdbId != null) {
-                val mediaType = if (item.mediaType == ArrMediaType.MOVIE) "movie" else "tv"
-                onItemClick(tmdbId, mediaType)
-            } else {
-                showInfoMessage(noDetailText)
+            val shokoUrl = viewModel.shokoWebUrlFor(item)
+            when {
+                tmdbId != null -> {
+                    val mediaType = if (item.mediaType == ArrMediaType.MOVIE) "movie" else "tv"
+                    onItemClick(tmdbId, mediaType)
+                }
+                shokoUrl != null -> uriHandler.openUri(shokoUrl)
+                else -> showInfoMessage(noDetailText)
             }
         }
     }
+    val cardEnabled = item.tmdbId != null || viewModel.shokoWebUrlFor(item) != null
     when (presentationMode) {
         CalendarPresentationMode.LIST -> CalendarCard(
             item = item,
             enrichedPosterUrl = enrichedPosterState?.value,
-            enabled = item.tmdbId != null,
+            enabled = cardEnabled,
             flags = flags,
             use24hTime = use24hTime,
             onClick = cardOnClick,
@@ -644,7 +664,7 @@ private fun CalendarItemHost(
             item = item,
             enrichedPosterUrl = enrichedPosterState?.value,
             enrichedBackdropUrl = enrichedBackdropState?.value,
-            enabled = item.tmdbId != null,
+            enabled = cardEnabled,
             flags = flags,
             use24hTime = use24hTime,
             onClick = cardOnClick,
@@ -653,7 +673,7 @@ private fun CalendarItemHost(
         CalendarPresentationMode.CARDS -> CalendarPosterGridCard(
             item = item,
             enrichedPosterUrl = enrichedPosterState?.value,
-            enabled = item.tmdbId != null,
+            enabled = cardEnabled,
             flags = flags,
             use24hTime = use24hTime,
             onClick = cardOnClick,
@@ -866,6 +886,62 @@ private fun CombinableFilterChipsRow(
                     onClick = onClear,
                     leadingIcon = { Icon(Tabler.Outline.X, contentDescription = null, modifier = Modifier.size(14.dp)) },
                     label = { Text(stringResource(Res.string.calendar_filter_clear)) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The Shoko source row (Wave 2.3): the master toggle plus per-type chips.
+ * A chip reads selected while its type is NOT excluded; tapping toggles the
+ * exclusion (instant re-filter, no refetch).
+ */
+@Composable
+private fun ShokoFilterChipsRow(
+    showShoko: Boolean,
+    excludedTypes: Set<String>,
+    onToggleShoko: (Boolean) -> Unit,
+    onToggleType: (String) -> Unit,
+) {
+    val typeChips = listOf(
+        "Episodes" to stringResource(Res.string.calendar_shoko_type_episodes),
+        "Specials" to stringResource(Res.string.calendar_shoko_type_specials),
+        "Credits" to stringResource(Res.string.calendar_shoko_type_credits),
+        "Trailers" to stringResource(Res.string.calendar_shoko_type_trailers),
+        "Parodies" to stringResource(Res.string.calendar_shoko_type_parodies),
+        "Other" to stringResource(Res.string.calendar_shoko_type_other),
+    )
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        item(key = "shokoToggle") {
+            FilterChip(
+                selected = showShoko,
+                onClick = { onToggleShoko(!showShoko) },
+                label = {
+                    Text(
+                        text = stringResource(Res.string.calendar_shoko_toggle),
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                colors = if (showShoko) {
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                } else {
+                    FilterChipDefaults.filterChipColors()
+                },
+            )
+        }
+        if (showShoko) {
+            items(typeChips, key = { it.first }) { (type, label) ->
+                FilterChip(
+                    selected = type !in excludedTypes,
+                    onClick = { onToggleType(type) },
+                    label = { Text(label) },
                 )
             }
         }

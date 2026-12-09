@@ -1170,6 +1170,7 @@ internal fun DetailMediaInfoSection(
 internal fun DetailOverviewSection(
     delayIndex: Int,
     state: DetailContentState,
+    callbacks: DetailContentCallbacks,
     detail: MediaDetail,
     item: MediaItem,
     bodyContentPad: Dp,
@@ -1210,8 +1211,24 @@ internal fun DetailOverviewSection(
         links = externalLinks,
     )
 
+    // Wave 2.3 admin *arr status dropdown: admin-gated (canManageMetadata),
+    // remote-only, and only on kinds with a title-status fold. The instance
+    // list rides the enrichment-retained summary; rows load on first open.
+    val arrSummary = state.core.arrServersSummary
+    val arrKindServers = remember(arrSummary, item.mediaType) {
+        when (item.mediaType) {
+            MediaType.MOVIE -> arrSummary?.radarrServers.orEmpty()
+            MediaType.SERIES, MediaType.EPISODE, MediaType.SEASON -> arrSummary?.sonarrServers.orEmpty()
+            else -> emptyList()
+        }
+    }
+    val showArrStatus = state.core.canManageMetadata &&
+        state.core.capabilities.remoteDiscovery &&
+        state.core.origin?.isLocal != true &&
+        (arrKindServers.isNotEmpty() || state.core.bazarrBridgeServers.isNotEmpty())
+
     val overview = item.overview?.takeIf { it.isNotBlank() }
-    if (overview == null && !showExternalLinks) return
+    if (overview == null && !showExternalLinks && !showArrStatus) return
 
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         Column(
@@ -1243,6 +1260,19 @@ internal fun DetailOverviewSection(
                     DetailExternalLinksRow(
                         links = externalLinks,
                         arrangement = Arrangement.spacedBy(12.dp),
+                    )
+                }
+            }
+            if (showArrStatus) {
+                if (overview != null || showExternalLinks) {
+                    Spacer(Modifier.height(12.dp))
+                }
+                FadingItem {
+                    ArrStatusDropdownChip(
+                        servers = arrKindServers,
+                        rows = state.core.arrTitleStatusRows,
+                        bazarrServers = state.core.bazarrBridgeServers,
+                        onFirstOpen = { callbacks.arr.onLoadTitleStatus() },
                     )
                 }
             }

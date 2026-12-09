@@ -64,4 +64,11 @@
     <string name="calendar_badge_missing">未取得</string>
     <string name="calendar_day_selected_empty">%1$s の予定はありません。</string>
     <string name="calendar_agenda_range_label">今後30日間 · %1$s</string>
+    <string name="calendar_shoko_toggle">Shoko</string>
+    <string name="calendar_shoko_type_episodes">エピソード</string>
+    <string name="calendar_shoko_type_specials">スペシャル</string>
+    <string name="calendar_shoko_type_credits">クレジット</string>
+    <string name="calendar_shoko_type_trailers">予告編</string>
+    <string name="calendar_shoko_type_parodies">パロディ</string>
+    <string name="calendar_shoko_type_other">その他</string>
 </resources>

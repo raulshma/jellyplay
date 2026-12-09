@@ -168,6 +168,11 @@ sealed class Route : NavKey {
         override val isDetail = true
     }
 
+    /** Radarr movie management screen (monitor/profile/minimum-availability + search). */
+    @Serializable data class ManageMovie(val itemId: String) : Route() {
+        override val isDetail = true
+    }
+
     @Serializable data class CollectionDetail(val collectionId: String) : Route() {
         override val isDetail = true
     }

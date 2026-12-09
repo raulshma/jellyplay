@@ -4,6 +4,10 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
+import com.raulshma.jellyplay.core.model.arr.ArrPathMapping
+import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.ShokoCalendarEpisode
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -382,4 +386,44 @@ interface JellyPlayAnalyticsRoutes {
      * (the "not available" state), never error.
      */
     suspend fun getMyAnalytics(days: Int = 30): Result<JellyPlayMyAnalytics?>
+}
+
+/**
+ * The *arr-bridge role — the `arr-bridge` + `shoko` contract areas
+ * (`jellyplay/arr/…`, `jellyplay/shoko/…`): the key-free server listings the
+ * repository merges ahead of its direct connections, the per-instance path
+ * mappings, and the Shoko episode read behind the calendar source. Main
+ * consumer: `ArrRepositoryImpl` (core:data) — the typed *arr calls themselves
+ * still ride the direct clients, whose transport routes plugin-brokered
+ * servers (see `ArrServerConfig.viaPluginServerId`) through the plugin proxy.
+ */
+interface JellyPlayArrRoutes {
+    /**
+     * The enabled Sonarr/Radarr instances the plugin brokers, as ready-to-use
+     * [ArrServerConfig]s ([ArrServerConfig.viaPluginServerId] set, key empty —
+     * the key never leaves the server). Disabled rows and other kinds stop at
+     * the impl.
+     */
+    suspend fun getPluginArrServers(): Result<List<ArrServerConfig>>
+
+    /** The enabled Bazarr/Shoko instances as key-free refs, in plugin list order. */
+    suspend fun getPluginExternalServers(): Result<List<ArrBridgeExternalServer>>
+
+    /** Every configured path mapping, in plugin list order. */
+    suspend fun getArrPathMappings(): Result<List<ArrPathMapping>>
+
+    /**
+     * One Shoko instance's episodes airing inside `[from]..[to]` (inclusive
+     * ISO `yyyy-MM-dd` days — strings because core:network carries no datetime
+     * dependency), fetched through the bridge proxy and window-filtered at the
+     * seam: rows without an air date never land on a calendar day and stop here.
+     */
+    suspend fun getShokoEpisodes(
+        pluginServerId: String,
+        from: String,
+        to: String,
+    ): Result<List<ShokoCalendarEpisode>>
+
+    /** Admin reachability probe for one bridge server; 403 for non-admins surfaces as a failed Result. */
+    suspend fun probeArrServer(pluginServerId: String): Result<JellyPlayArrProbe>
 }

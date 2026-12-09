@@ -34,7 +34,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayRowsRoutes,
     JellyPlayUserDataRoutes,
     JellyPlayTranscodesRoutes,
-    JellyPlayAnalyticsRoutes
+    JellyPlayAnalyticsRoutes,
+    JellyPlayArrRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -630,6 +631,63 @@ data class JellyPlaySeerrStatus(
     val serverUrl: String? = null,
     val linked: Boolean = false,
     val createdAt: Long? = null,
+)
+
+/** One key-free *arr-bridge server row (`GET jellyplay/arr/servers`) — the stored key never crosses. */
+@Serializable
+data class JellyPlayArrServerEntry(
+    val id: Long,
+    val kind: String,
+    val name: String,
+    val baseUrl: String,
+    val enabled: Boolean = true,
+    val hasApiKey: Boolean = false,
+)
+
+@Serializable
+data class JellyPlayArrServersResult(
+    val servers: List<JellyPlayArrServerEntry> = emptyList(),
+)
+
+/** One per-instance path mapping row (`GET jellyplay/arr/pathMappings`). */
+@Serializable
+data class JellyPlayArrPathMappingEntry(
+    val id: Long,
+    val serverId: Long,
+    val jellyfinPath: String,
+    val arrPath: String,
+)
+
+@Serializable
+data class JellyPlayArrPathMappingsResult(
+    val mappings: List<JellyPlayArrPathMappingEntry> = emptyList(),
+)
+
+/** The admin reachability probe outcome (`GET jellyplay/arr/servers/{id}/status`). */
+@Serializable
+data class JellyPlayArrProbe(
+    val id: Long,
+    val reachable: Boolean,
+    val statusCode: Int? = null,
+)
+
+/**
+ * One tolerant Shoko v3 Episode row — every field optional so an
+ * upstream shape drift degrades to coordinate-only calendar rows instead
+ * of a decode failure. Title spellings ride both `title` and `name`
+ * (and `seriesTitle` when the payload embeds it); the impl folds them.
+ */
+@Serializable
+data class JellyPlayShokoEpisodeEntry(
+    val id: Int? = null,
+    val seriesID: Int? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeType: String? = null,
+    val airDate: String? = null,
+    val title: String? = null,
+    val name: String? = null,
+    val seriesTitle: String? = null,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

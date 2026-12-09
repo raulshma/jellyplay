@@ -156,6 +156,7 @@ internal object OverviewSectionModule : DetailSectionModule {
         DetailOverviewSection(
             delayIndex = kind.delayIndex,
             state = scope.state,
+            callbacks = scope.callbacks,
             detail = scope.detail,
             item = scope.item,
             bodyContentPad = scope.bodyContentPad,

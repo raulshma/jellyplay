@@ -5,6 +5,11 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
+import com.raulshma.jellyplay.core.model.arr.ArrPathMapping
+import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
+import com.raulshma.jellyplay.core.model.arr.ShokoCalendarEpisode
 import com.raulshma.jellyplay.core.network.auth.tokenAuthHeader
 import java.io.BufferedReader
 import java.util.concurrent.TimeUnit
@@ -294,6 +299,57 @@ class JellyPlayPluginApiClientImpl(
     }
 
     // ------------------------------------------------------------------
+    // *arr bridge + Shoko
+    // ------------------------------------------------------------------
+
+    override suspend fun getPluginArrServers(): Result<List<ArrServerConfig>> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/arr/servers", "JellyPlay arr servers fetch failed")
+        json.decodeFromString<JellyPlayArrServersResult>(text).servers.mapNotNull { it.toArrServerConfig() }
+    }
+
+    override suspend fun getPluginExternalServers(): Result<List<ArrBridgeExternalServer>> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/arr/servers", "JellyPlay arr servers fetch failed")
+        json.decodeFromString<JellyPlayArrServersResult>(text).servers
+            .filter { it.enabled && (it.kind.equals("bazarr", ignoreCase = true) || it.kind.equals("shoko", ignoreCase = true)) }
+            .map { entry ->
+                ArrBridgeExternalServer(
+                    pluginServerId = entry.id.toString(),
+                    kind = entry.kind.lowercase(),
+                    name = entry.name,
+                    baseUrl = entry.baseUrl,
+                )
+            }
+    }
+
+    override suspend fun getArrPathMappings(): Result<List<ArrPathMapping>> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/arr/pathMappings", "JellyPlay arr path mappings fetch failed")
+        json.decodeFromString<JellyPlayArrPathMappingsResult>(text).mappings.map { entry ->
+            ArrPathMapping(
+                serverId = entry.serverId.toString(),
+                jellyfinPath = entry.jellyfinPath,
+                arrPath = entry.arrPath,
+            )
+        }
+    }
+
+    override suspend fun getShokoEpisodes(
+        pluginServerId: String,
+        from: String,
+        to: String,
+    ): Result<List<ShokoCalendarEpisode>> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/shoko/$pluginServerId/Episode?includeXref=true&pageSize=1000"
+        ) ?: return@runCatchingIO emptyList()
+        json.decodeFromString<List<JellyPlayShokoEpisodeEntry>>(text)
+            .mapNotNull { it.toShokoCalendarEpisode(pluginServerId, from, to) }
+    }
+
+    override suspend fun probeArrServer(pluginServerId: String): Result<JellyPlayArrProbe> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/arr/servers/$pluginServerId/status", "JellyPlay arr probe failed")
+        json.decodeFromString<JellyPlayArrProbe>(text)
+    }
+
+    // ------------------------------------------------------------------
     // ratings
     // ------------------------------------------------------------------
 
@@ -550,4 +606,56 @@ class JellyPlayPluginApiClientImpl(
             readerJob.cancel()
         }
     }
+}
+
+/**
+ * The wire→model fold for one bridge server row: enabled Sonarr/Radarr rows
+ * become ready-to-use configs (key empty — the credential stays server-side);
+ * everything else (disabled, Bazarr/Shoko, unknown kinds) stops here.
+ */
+private fun JellyPlayArrServerEntry.toArrServerConfig(): ArrServerConfig? {
+    if (!enabled) return null
+    val kind = when (kind.lowercase()) {
+        "radarr" -> ArrServiceKind.RADARR
+        "sonarr" -> ArrServiceKind.SONARR
+        else -> return null
+    }
+    return ArrServerConfig(
+        id = "plugin:$id",
+        baseUrl = baseUrl,
+        apiKey = "",
+        name = name,
+        kind = kind,
+        isManual = false,
+        viaPluginServerId = id.toString(),
+    )
+}
+
+/**
+ * The Shoko window fold: an episode lands only with both ids AND an air date
+ * inside `[from]..[to]` (the date-prefix day fold the calendar reads) —
+ * undated rows have no calendar day and stop here.
+ */
+private fun JellyPlayShokoEpisodeEntry.toShokoCalendarEpisode(
+    pluginServerId: String,
+    from: String,
+    to: String,
+): ShokoCalendarEpisode? {
+    val episodeId = id ?: return null
+    val series = seriesID ?: return null
+    // ISO yyyy-MM-dd prefixes compare lexicographically; the model's day fold
+    // re-parses strictly downstream, so a malformed prefix still drops there.
+    val day = airDate?.take(10)?.takeIf { it.length == 10 } ?: return null
+    if (day < from || day > to) return null
+    return ShokoCalendarEpisode(
+        pluginServerId = pluginServerId,
+        episodeId = episodeId,
+        seriesId = series,
+        seriesTitle = seriesTitle?.takeIf { it.isNotBlank() },
+        episodeTitle = (title ?: name)?.takeIf { it.isNotBlank() },
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        episodeType = episodeType?.takeIf { it.isNotBlank() } ?: "Episodes",
+        airDateUtc = airDate,
+    )
 }

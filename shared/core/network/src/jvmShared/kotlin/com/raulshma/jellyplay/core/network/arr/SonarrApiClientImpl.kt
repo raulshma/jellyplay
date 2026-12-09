@@ -49,10 +49,11 @@ import okhttp3.Request
  */
 class SonarrApiClientImpl(
     private val okHttpClient: OkHttpClient,
+    bridge: ArrBridge? = null,
 ) : SonarrApiClient {
 
     /** The one v3 endpoint engine, carrying Sonarr's divergent bits. */
-    private val engine = ArrV3Client(okHttpClient, ArrV3Service.SONARR)
+    private val engine = ArrV3Client(okHttpClient, ArrV3Service.SONARR, bridge)
 
     override suspend fun getQueue(server: ArrServerConfig): Result<List<ArrQueueItem>> =
         engine.getQueue(server, SonarrQueueResource.serializer(), SonarrQueueResource::toArrQueueItem)
@@ -187,10 +188,10 @@ class SonarrApiClientImpl(
     )
 
     override suspend fun findSeriesByTvdb(server: ArrServerConfig, tvdbId: Int): Result<Int?> {
-        val url = engine.buildUrl(server.baseUrl, "/series").newBuilder()
+        val url = engine.buildUrl(server, "/series").newBuilder()
             .addQueryParameter("tvdbId", tvdbId.toString())
             .build()
-        val request = Request.Builder().url(url).withApiKey(server.apiKey).get().build()
+        val request = Request.Builder().url(url).withArrAuth(server, engine.bridge).get().build()
         // /series?tvdbId= SHOULD return only the matching series, but some
         // Sonarr versions/configs ignore the param and return ALL series. Do
         // NOT trust `firstOrNull()` here — it would pick the wrong series and
@@ -212,11 +213,11 @@ class SonarrApiClientImpl(
         episodeNumber: Int,
     ): Result<SonarrEpisodeInfo?> {
         // Fast path: query the single season + filter client-side.
-        val seasonUrl = engine.buildUrl(server.baseUrl, "/episode").newBuilder()
+        val seasonUrl = engine.buildUrl(server, "/episode").newBuilder()
             .addQueryParameter("seriesId", seriesId.toString())
             .addQueryParameter("seasonNumber", seasonNumber.toString())
             .build()
-        val seasonReq = Request.Builder().url(seasonUrl).withApiKey(server.apiKey).get().build()
+        val seasonReq = Request.Builder().url(seasonUrl).withArrAuth(server, engine.bridge).get().build()
         val fastPath = engine.executeText(seasonReq).mapCatching { body ->
             parseEpisodeList(body)
                 .firstOrNull { it.seasonNumber == seasonNumber && it.episodeNumber == episodeNumber }
@@ -259,10 +260,10 @@ class SonarrApiClientImpl(
         server: ArrServerConfig,
         seriesId: Int,
     ): Result<List<SonarrEpisodeLookupResource>> {
-        val url = engine.buildUrl(server.baseUrl, "/episode").newBuilder()
+        val url = engine.buildUrl(server, "/episode").newBuilder()
             .addQueryParameter("seriesId", seriesId.toString())
             .build()
-        val request = Request.Builder().url(url).withApiKey(server.apiKey).get().build()
+        val request = Request.Builder().url(url).withArrAuth(server, engine.bridge).get().build()
         return engine.executeText(request).map { body -> parseEpisodeList(body) }
     }
 
@@ -290,10 +291,10 @@ class SonarrApiClientImpl(
     }
 
     override suspend fun getSeriesInfo(server: ArrServerConfig, tvdbId: Int): Result<SonarrSeriesInfo?> {
-        val url = engine.buildUrl(server.baseUrl, "/series").newBuilder()
+        val url = engine.buildUrl(server, "/series").newBuilder()
             .addQueryParameter("tvdbId", tvdbId.toString())
             .build()
-        val request = Request.Builder().url(url).withApiKey(server.apiKey).get().build()
+        val request = Request.Builder().url(url).withArrAuth(server, engine.bridge).get().build()
         // Same defensive client-side filter as findSeriesByTvdb: some Sonarr
         // versions ignore the ?tvdbId= param and return ALL series.
         return engine.executeText(request).mapCatching { body ->
@@ -317,16 +318,54 @@ class SonarrApiClientImpl(
         // projection (title, airDate, overview, file size/quality) the
         // management UI needs. getAllEpisodes itself decodes the leaner
         // SonarrEpisodeLookupResource, so we issue the request directly here.
-        val url = engine.buildUrl(server.baseUrl, "/episode").newBuilder()
+        val url = engine.buildUrl(server, "/episode").newBuilder()
             .addQueryParameter("seriesId", seriesId.toString())
             .build()
-        val request = Request.Builder().url(url).withApiKey(server.apiKey).get().build()
+        val request = Request.Builder().url(url).withArrAuth(server, engine.bridge).get().build()
         return engine.executeText(request).mapCatching { body ->
             val arr = engine.json.decodeFromString<JsonArray>(body)
             arr.map { engine.json.decodeFromJsonElement(SonarrManagedEpisodeResource.serializer(), it) }
                 .map { it.toArrSeriesEpisode() }
         }
     }
+
+    override suspend fun lookupSeries(server: ArrServerConfig, tvdbId: Int): Result<SonarrSeriesInfo?> =
+        engine.getList(server, "/series/lookup", listOf("tvdbId" to tvdbId.toString()), SonarrSeriesResource.serializer())
+            .mapCatching { rows -> filterSeriesByTvdb(rows, tvdbId)?.toSonarrSeriesInfo() }
+
+    override suspend fun addSeries(
+        server: ArrServerConfig,
+        request: com.raulshma.jellyplay.core.model.arr.ArrAddSeriesRequest,
+    ): Result<SonarrSeriesInfo> {
+        val lookup = lookupSeries(server, request.tvdbId)
+        val info = lookup.getOrNull() ?: return Result.failure(
+            lookup.exceptionOrNull()
+                ?: com.raulshma.jellyplay.core.network.api.ApiException.fromHttp(
+                    404, "Sonarr lookup found no series for this TVDB id.",
+                ),
+        )
+        val body = SonarrSeriesAddBody(
+            title = info.title,
+            tvdbId = request.tvdbId,
+            qualityProfileId = request.qualityProfileId,
+            rootFolderPath = request.rootFolderPath,
+            monitored = request.monitored,
+            seasonFolder = request.seasonFolder,
+            seriesType = request.seriesType.wire,
+            addOptions = SonarrAddOptions(searchForMissingEpisodes = request.searchForMissingEpisodes),
+        )
+        return engine.postJsonFor(
+            server, "/series", engine.json.encodeToString(body), SonarrSeriesResource.serializer(),
+        ).map { it.toSonarrSeriesInfo() }
+    }
+
+    override suspend fun getRootFolders(server: ArrServerConfig): Result<List<com.raulshma.jellyplay.core.model.arr.ArrRootFolderOption>> =
+        engine.getList(server, "/rootfolder", emptyList(), ArrRootFolderResource.serializer())
+            .map { rows -> rows.map { it.toOption() } }
+
+    override suspend fun getQualityProfiles(server: ArrServerConfig): Result<List<com.raulshma.jellyplay.core.model.arr.ArrQualityProfileOption>> =
+        engine.getList(server, "/qualityprofile", emptyList(), ArrQualityProfileResource.serializer())
+            .map { rows -> rows.map { it.toOption() } }
 
     override suspend fun testConnection(server: ArrServerConfig): Result<Unit> =
         engine.testConnection(server)

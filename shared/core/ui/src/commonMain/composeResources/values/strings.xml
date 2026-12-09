@@ -545,4 +545,26 @@
     <string name="core_ui_seerr_discover_tv">TV shows</string>
     <string name="core_ui_seerr_more_from_name">More from %1$s</string>
     <string name="core_ui_seerr_more_from_collection">Missing from this collection</string>
+    <string name="releaseSearch_title">Search releases</string>
+    <string name="releaseSearch_loading">Searching indexers — this can take up to a minute.</string>
+    <string name="releaseSearch_empty">No releases found</string>
+    <string name="releaseSearch_cache_miss_body">The server\'s cached search results have expired. Run the search again.</string>
+    <string name="releaseSearch_search_again">Search again</string>
+    <string name="releaseSearch_retry">Retry</string>
+    <string name="releaseSearch_sort_score">Score</string>
+    <string name="releaseSearch_sort_seeders">Seeders</string>
+    <string name="releaseSearch_sort_age">Age</string>
+    <string name="releaseSearch_approved">Approved</string>
+    <string name="releaseSearch_rejected">Rejected</string>
+    <string name="releaseSearch_grab_anyway">Grab anyway</string>
+    <string name="releaseSearch_grab_title">Grab release?</string>
+    <string name="releaseSearch_grab_message">Send "%1$s" to the download client?</string>
+    <string name="releaseSearch_grab_rejected_message">"%1$s" was rejected: %2$s. Grab anyway?</string>
+    <string name="releaseSearch_grab_sent">Grab sent for "%1$s"</string>
+    <string name="releaseSearch_history_grabbed">Previously grabbed</string>
+    <string name="releaseSearch_history_failed">Previously failed</string>
+    <string name="releaseSearch_full_season">Full season</string>
+    <string name="releaseSearch_seeders_leechers">%1$d seeders · %2$d leechers</string>
+    <string name="arrRelease_grab">Grab</string>
+    <string name="arrRelease_unknown_error">Unknown error</string>
 </resources>

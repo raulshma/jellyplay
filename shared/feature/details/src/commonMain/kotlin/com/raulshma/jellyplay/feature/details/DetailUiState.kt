@@ -1,6 +1,9 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
+import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
+import com.raulshma.jellyplay.core.model.arr.ArrTitleStatusRow
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestSnapshot
 import com.raulshma.jellyplay.core.model.seerr.SeerrTitleIssuesState
 import com.raulshma.jellyplay.core.model.DetailAssets
@@ -219,6 +222,19 @@ data class DetailUiState(
     // canManageSeries combine stays a pure derivation over snapshot state
     // instead of issuing network I/O on every identity tick.
     val sonarrServersResolved: Boolean = false,
+    // Wave 2.3 *arr menu state, written by the widened arrServerResolve arm:
+    // the Radarr twin of the latch above, the retained resolved summary (the
+    // admin status dropdown's instance list), and the tracked probes
+    // (true/false once probed; null = not probed yet / probe failed).
+    val radarrServersResolved: Boolean = false,
+    val arrServersSummary: ArrServiceSummary? = null,
+    val arrMovieTracked: Boolean? = null,
+    val arrSeriesTracked: Boolean? = null,
+    // The admin status dropdown's rows (title-status fold + Bazarr instances),
+    // loaded lazily on first open via DetailUiEvent.LoadArrTitleStatus.
+    val arrTitleStatusRows: List<ArrTitleStatusRow> = emptyList(),
+    val arrTitleStatusLoaded: Boolean = false,
+    val bazarrBridgeServers: List<ArrBridgeExternalServer> = emptyList(),
     // Book-only extras (BOOK media type, null otherwise): the resolved format,
     // the local TOC cache (contents + page count), and the reader marks
     // counts. Written by the VM's loadBookExtras — the cache row comes from

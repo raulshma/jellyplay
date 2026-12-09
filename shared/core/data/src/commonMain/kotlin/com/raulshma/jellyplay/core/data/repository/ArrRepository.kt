@@ -1,21 +1,30 @@
 package com.raulshma.jellyplay.core.data.repository
 
+import com.raulshma.jellyplay.core.model.arr.ArrAddMovieRequest
+import com.raulshma.jellyplay.core.model.arr.ArrAddSeriesRequest
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
 import com.raulshma.jellyplay.core.model.arr.ArrCommandName
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadSummary
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrRedownloadResult
+import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
+import com.raulshma.jellyplay.core.model.arr.ArrMovieResolution
+import com.raulshma.jellyplay.core.model.arr.ArrPathMapping
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesResolution
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.ArrServerOptions
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
+import com.raulshma.jellyplay.core.model.arr.ArrTitleStatusRow
 import com.raulshma.jellyplay.core.model.arr.ArrWantedItem
+import com.raulshma.jellyplay.core.model.arr.ShokoCalendarEpisode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 
@@ -355,5 +364,169 @@ interface ArrReleaseOperations {
      * events exist. Best-effort: callers treat a failure as "no badges".
      */
     suspend fun releaseHistoryStatuses(item: ArrQueueItem): Result<Map<String, ArrReleaseHistoryStatus>>
+}
+
+/**
+ * The plugin-brokered catalog face of the *arr bridge (Wave 2.3): the
+ * key-free external-instance listings (Bazarr / Shoko), the per-instance
+ * path mappings, the Shoko calendar read, and the admin reachability
+ * probe — everything the typed *arr clients cannot express because those
+ * instances exist only behind the plugin proxy. Split from the aggregate
+ * for the same one-consumer-family reason as [SonarrSeriesOperations];
+ * the JVM actual is the same [ArrRepositoryImpl] single. Every member
+ * gates on its capability (`arr-bridge` / `shoko`) and degrades to an
+ * empty success when the bridge is absent — callers never special-case
+ * the plugin's presence.
+ */
+interface ArrPluginCatalog {
+
+    /** Every path mapping across bridge servers (empty when unconfigured). */
+    suspend fun pathMappings(): Result<List<ArrPathMapping>>
+
+    /** The enabled Bazarr instances (key-free refs) for the admin status dropdown. */
+    suspend fun bazarrServers(): Result<List<ArrBridgeExternalServer>>
+
+    /** The enabled Shoko instances (key-free refs) feeding the calendar source. */
+    suspend fun shokoServers(): Result<List<ArrBridgeExternalServer>>
+
+    /** One Shoko instance's episodes inside `[from]..[to]` for the calendar merge. */
+    suspend fun shokoEpisodes(
+        pluginServerId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): Result<List<ShokoCalendarEpisode>>
+
+    /**
+     * Admin reachability probe for one bridge server (the dropdown's
+     * green/amber/gray dot source for Bazarr rows). [com.raulshma.jellyplay.core.network.api.JellyPlayArrProbe]
+     * `reachable` is true when the instance answered at all.
+     */
+    suspend fun probeBridgeServer(pluginServerId: String): Result<com.raulshma.jellyplay.core.network.api.JellyPlayArrProbe>
+}
+
+/**
+ * The Radarr movie-management family the "Manage Movie" screen (feature:
+ * details' ManageMovieViewModel) consumes — the [SonarrSeriesOperations]
+ * mirror for movies, keyed by tmdb id. Each member resolves the owning
+ * Radarr server + internal movie id internally, so the UI never knows
+ * which instance tracks the movie.
+ */
+interface RadarrMovieOperations {
+
+    /**
+     * Resolves the Radarr server + full manage projection for [tmdbId];
+     * fails when no configured Radarr instance tracks the movie.
+     */
+    suspend fun resolveRadarrMovie(tmdbId: Int): Result<ArrMovieResolution>
+
+    /**
+     * Applies the non-null edits (monitored / quality profile / minimum
+     * availability) to the tracked movie and returns the re-read resolution.
+     */
+    suspend fun updateRadarrMovie(
+        tmdbId: Int,
+        monitored: Boolean? = null,
+        qualityProfileId: Int? = null,
+        minimumAvailability: ArrMinimumAvailability? = null,
+    ): Result<ArrMovieResolution>
+
+    /** Queues a `RefreshMovie` (metadata refresh from TMDB). */
+    suspend fun refreshRadarrMovie(tmdbId: Int): Result<Unit>
+
+    /** Queues a `RescanMovie` (disk scan for the movie file). */
+    suspend fun rescanRadarrMovie(tmdbId: Int): Result<Unit>
+
+    /** Queues a `SearchMovie` (auto-search the monitored movie). */
+    suspend fun searchRadarrMovie(tmdbId: Int): Result<Unit>
+}
+
+/**
+ * The add-to-*arr family (Wave 2.3): server picker inputs (root folders +
+ * quality profiles per instance) and the two add verbs the details Add
+ * sheet confirms. Keyed by the Jellyfin provider ids the detail carries.
+ */
+interface ArrAddOperations {
+
+    /**
+     * The picker vocabulary per resolved server of [kind] (or only
+     * [serverId] when given): root folders with free space + quality
+     * profiles. Per-server fetch failures degrade that server to empty
+     * lists rather than failing the sheet.
+     */
+    suspend fun serverOptions(
+        kind: ArrServiceKind,
+        serverId: String? = null,
+    ): Result<List<ArrServerOptions>>
+
+    /** Adds the movie to its target Radarr instance; returns the created resolution. */
+    suspend fun addMovie(request: ArrAddMovieRequest): Result<ArrMovieResolution>
+
+    /** Adds the series to its target Sonarr instance; returns the created series' resolution. */
+    suspend fun addSeries(request: ArrAddSeriesRequest): Result<ArrSeriesResolution>
+}
+
+/**
+ * The media-keyed release family (Wave 2.3): the item-menu counterpart of
+ * the queue-keyed [ArrReleaseOperations]. Each member resolves the owning
+ * server + *arr-internal ids from the title's provider ids, so a Movie /
+ * Series / Season / Episode detail can open the release sheet without a
+ * queue row ever existing. Failures mirror the queue-keyed seam's shapes
+ * (404 actionable messages; [ArrReleaseCacheUnavailable] on cache miss).
+ */
+interface ArrItemReleaseOperations {
+
+    /** `GET /release?movieId=` for the movie [tmdbId] tracks on some Radarr instance. */
+    suspend fun searchReleasesForMovie(tmdbId: Int): Result<List<ArrRelease>>
+
+    /** `GET /release?episodeId=` for tvdb [tvdbId] S[seasonNumber]E[episodeNumber]. */
+    suspend fun searchReleasesForEpisode(tvdbId: Int, seasonNumber: Int, episodeNumber: Int): Result<List<ArrRelease>>
+
+    /** `GET /release?seriesId=&seasonNumber=` — the whole-season pack search. */
+    suspend fun searchReleasesForSeason(tvdbId: Int, seasonNumber: Int): Result<List<ArrRelease>>
+
+    /** Grabs [release] for the movie [tmdbId] (override carries the movie identity). */
+    suspend fun grabReleaseForMovie(tmdbId: Int, release: ArrRelease, override: Boolean): Result<Unit>
+
+    /** Grabs [release] for one episode (override carries series + episode identities). */
+    suspend fun grabReleaseForEpisode(
+        tvdbId: Int,
+        seasonNumber: Int,
+        episodeNumber: Int,
+        release: ArrRelease,
+        override: Boolean,
+    ): Result<Unit>
+
+    /** Grabs a season-pack [release] (override resolves the pack's episode ids). */
+    suspend fun grabReleaseForSeason(
+        tvdbId: Int,
+        seasonNumber: Int,
+        release: ArrRelease,
+        override: Boolean,
+    ): Result<Unit>
+
+    /** History guid badges for the movie [tmdbId]'s owning server (best-effort, like the queue-keyed twin). */
+    suspend fun releaseHistoryStatusesForMovie(tmdbId: Int): Result<Map<String, ArrReleaseHistoryStatus>>
+
+    /** History guid badges for the series [tvdbId]'s owning server. */
+    suspend fun releaseHistoryStatusesForSeries(tvdbId: Int): Result<Map<String, ArrReleaseHistoryStatus>>
+}
+
+/**
+ * The per-instance title-standing family behind the admin *arr status
+ * dropdown on details: one row per resolved server of the title's kind.
+ */
+interface ArrTitleStatusOperations {
+
+    /**
+     * The title's standing on every resolved server of [kind]: tracked rows
+     * carry downloaded/missing state + counts + (path-mapping-folded) path;
+     * untracked and unreachable servers still row (gray dot) so the
+     * dropdown lists the whole fleet.
+     */
+    suspend fun titleStatus(
+        kind: ArrServiceKind,
+        tmdbId: Int? = null,
+        tvdbId: Int? = null,
+    ): Result<List<ArrTitleStatusRow>>
 }
 

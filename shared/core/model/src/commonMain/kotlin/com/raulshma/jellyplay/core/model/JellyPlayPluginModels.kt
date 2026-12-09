@@ -64,6 +64,8 @@ object JellyPlayPluginFeatures {
     const val Transcodes = "transcodes"
     const val Push = "push"
     const val Analytics = "analytics"
+    const val ArrBridge = "arr-bridge"
+    const val Shoko = "shoko"
 }
 
 /**

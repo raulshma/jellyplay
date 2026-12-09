@@ -119,6 +119,8 @@ fun MediaDetailScreen(
     onPersonClick: (personId: String) -> Unit,
     onNavigateToSeries: (seriesId: String) -> Unit,
     onManageSeries: (seriesId: String) -> Unit = {},
+    /** Wave 2.3: open Manage Movie (Radarr) for a tracked movie item. */
+    onManageMovie: (itemId: String) -> Unit = {},
     onNavigate: (Route) -> Unit = {},
     onEditClick: (itemId: String) -> Unit = {},
     /** Seed for the series download sheet (route deep-link from a card
@@ -523,6 +525,10 @@ fun MediaDetailScreen(
             // item — the render gate for the request dialog below.
             val seerrRequest = uiState.seerrRequest
             val seerrDialogItem by viewModel.seerrRequestDialog.item.collectAsStateWithLifecycle()
+            // Wave 2.3 *arr holders' snapshots — the render gates for the
+            // release/add sheets below (target null = closed).
+            val arrReleaseSearch by viewModel.itemReleaseSearch.state.collectAsStateWithLifecycle()
+            val arrAddState by viewModel.arrAdd.state.collectAsStateWithLifecycle()
 
             // Seerr card loading state for prefetch animation: one root-level
             // bundle of the callback + loading state; descendant rows read them
@@ -890,7 +896,7 @@ fun MediaDetailScreen(
                     )
                 }
 
-                val seasonsCallbacks = remember(viewModel, seriesIdForSeasons, dispatchMarkPlayedAction) {
+                val seasonsCallbacks = remember(viewModel, seriesIdForSeasons, dispatchMarkPlayedAction, uiState.sonarrServersResolved, uiState.detail) {
                     SeasonsCallbacks(
                         onSeasonSelected = { seasonId: String ->
                             viewModel.onEvent(
@@ -910,6 +916,24 @@ fun MediaDetailScreen(
                         },
                         onMarkSeasonPlayed = { seasonId -> dispatchMarkPlayedAction(true, true, seasonId) },
                         onMarkSeasonUnplayed = { seasonId -> dispatchMarkPlayedAction(true, false, seasonId) },
+                        // Wave 2.3: the season eye-menu's release search (Sonarr resolved).
+                        canSearchSeasonReleases = uiState.sonarrServersResolved,
+                        onSearchSeasonReleases = { seasonNumber ->
+                            val loaded = uiState.detail
+                            if (loaded != null) {
+                                viewModel.onEvent(
+                                    DetailUiEvent.OpenItemReleaseSearch(
+                                        com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                                            kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR,
+                                            title = loaded.item.name.orEmpty(),
+                                            tvdbId = loaded.providerIds["tvdb"]?.toIntOrNull(),
+                                            seriesId = seriesIdForSeasons,
+                                            seasonNumber = seasonNumber,
+                                        ),
+                                    ),
+                                )
+                            }
+                        },
                     )
                 }
 
@@ -950,6 +974,31 @@ fun MediaDetailScreen(
                     )
                 }
 
+                // Wave 2.3 *arr item-menu openers: targets are built from the
+                // loaded detail at tap time (the holder resolves episode/
+                // season series-tvdb ids from the parent series id).
+                val arrCallbacks = remember(viewModel) {
+                    ArrCallbacks(
+                        onAddToArr = {
+                            viewModel.uiState.value.detail?.let { loaded ->
+                                arrAddTargetOf(loaded)?.let { target ->
+                                    viewModel.onEvent(DetailUiEvent.OpenArrAdd(target))
+                                }
+                            }
+                        },
+                        onSearchReleases = {
+                            viewModel.uiState.value.detail?.let { loaded ->
+                                arrReleaseTargetOf(loaded)?.let { target ->
+                                    viewModel.onEvent(DetailUiEvent.OpenItemReleaseSearch(target))
+                                }
+                            }
+                        },
+                        onLoadTitleStatus = {
+                            viewModel.onEvent(DetailUiEvent.LoadArrTitleStatus)
+                        },
+                    )
+                }
+
                 val addToCallbacks = remember(viewModel) {
                     AddToCallbacks(
                         onAddToPlaylist = { viewModel.playlists.openPicker() },
@@ -959,7 +1008,7 @@ fun MediaDetailScreen(
 
                 val navigationCallbacks = remember(
                     onItemClick, onPersonClick, onNavigateToSeries, onNavigate, onEditClick,
-                    onManageSeries, onBack, itemId,
+                    onManageSeries, onManageMovie, onBack, itemId,
                 ) {
                     NavigationCallbacks(
                         onBack = onBack,
@@ -971,6 +1020,7 @@ fun MediaDetailScreen(
                         },
                         onNavigateToSeries = onNavigateToSeries,
                         onManageSeries = { onManageSeries(itemId) },
+                        onManageMovie = { onManageMovie(itemId) },
                         onEditClick = { onEditClick(itemId) },
                     )
                 }
@@ -1047,6 +1097,7 @@ fun MediaDetailScreen(
                     screenCallbacks,
                     metadataCallbacks,
                     playlistCallbacks,
+                    arrCallbacks,
                 ) {
                     DetailContentCallbacks(
                         artwork = artworkCallbacks,
@@ -1060,6 +1111,7 @@ fun MediaDetailScreen(
                         screen = screenCallbacks,
                         metadata = metadataCallbacks,
                         playlist = playlistCallbacks,
+                        arr = arrCallbacks,
                     )
                 }
 
@@ -1125,6 +1177,29 @@ fun MediaDetailScreen(
                             viewModel.seerrRequests.requestMedia(item, seasons, serverId, profileId, rootFolder, tags, tvdbId)
                         },
                         onDismiss = { viewModel.seerrRequestDialog.dismiss() },
+                    )
+                }
+
+                // Wave 2.3 *arr sheets — the item-menu release search (the
+                // core:ui sheet the queue screen shares) and the Add sheet,
+                // both gated on their holder's frozen-at-open target.
+                arrReleaseSearch.target?.let { target ->
+                    com.raulshma.jellyplay.core.ui.components.arr.ReleaseSearchSheet(
+                        subtitle = target.title,
+                        sheet = arrReleaseSearch.sheet,
+                        onDismiss = { viewModel.itemReleaseSearch.dismiss() },
+                        onSearchAgain = { viewModel.itemReleaseSearch.searchAgain() },
+                        onSortSelected = { viewModel.itemReleaseSearch.selectSort(it) },
+                        onToggleInfo = { viewModel.itemReleaseSearch.toggleInfo(it) },
+                        onRequestGrab = { viewModel.itemReleaseSearch.requestGrab(it) },
+                        onDismissGrabDialog = { viewModel.itemReleaseSearch.dismissGrabDialog() },
+                        onConfirmGrab = { viewModel.itemReleaseSearch.confirmGrab() },
+                    )
+                }
+                arrAddState.target?.let {
+                    ArrAddSheet(
+                        state = arrAddState,
+                        holder = viewModel.arrAdd,
                     )
                 }
 
@@ -1785,4 +1860,69 @@ fun rememberMediaDetailPlaybackSeams(): MediaDetailPlaybackSeams = MediaDetailPl
 private enum class PlaylistDialogKind {
     RENAME,
     DELETE_CONFIRM,
+}
+
+/**
+ * The Add-to-*arr target for the loaded [detail] (Wave 2.3): movies key off
+ * tmdb, series off tvdb; other kinds have no add verb. Null when the
+ * identity the kind needs is absent (the menu gate already hides those).
+ */
+private fun arrAddTargetOf(
+    detail: com.raulshma.jellyplay.core.model.MediaDetail,
+): com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget? {
+    val item = detail.item
+    return when (item.mediaType) {
+        com.raulshma.jellyplay.core.model.MediaType.MOVIE -> {
+            val tmdbId = resolveTmdbId(detail) ?: return null
+            com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR,
+                title = item.name.orEmpty(),
+                tmdbId = tmdbId,
+            )
+        }
+        com.raulshma.jellyplay.core.model.MediaType.SERIES -> {
+            val tvdbId = detail.providerIds["tvdb"]?.toIntOrNull() ?: return null
+            com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR,
+                title = item.name.orEmpty(),
+                tvdbId = tvdbId,
+            )
+        }
+        else -> null
+    }
+}
+
+/**
+ * The release-search target for the loaded [detail] (Wave 2.3): tracked
+ * movies key off tmdb; episodes key off season/episode numbers + the
+ * parent series id (the holder resolves its tvdb id). Null for other kinds.
+ */
+private fun arrReleaseTargetOf(
+    detail: com.raulshma.jellyplay.core.model.MediaDetail,
+): com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget? {
+    val item = detail.item
+    return when (item.mediaType) {
+        com.raulshma.jellyplay.core.model.MediaType.MOVIE -> {
+            val tmdbId = resolveTmdbId(detail) ?: return null
+            com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR,
+                title = item.name.orEmpty(),
+                tmdbId = tmdbId,
+            )
+        }
+        com.raulshma.jellyplay.core.model.MediaType.EPISODE -> {
+            if (item.seasonNumber == null || item.episodeNumber == null) {
+                null
+            } else {
+                com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                    kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR,
+                    title = item.name.orEmpty(),
+                    seriesId = item.seriesId,
+                    seasonNumber = item.seasonNumber,
+                    episodeNumber = item.episodeNumber,
+                )
+            }
+        }
+        else -> null
+    }
 }

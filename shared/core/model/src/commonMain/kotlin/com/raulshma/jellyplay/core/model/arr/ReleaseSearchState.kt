@@ -1,8 +1,6 @@
-package com.raulshma.jellyplay.feature.arrqueue
+package com.raulshma.jellyplay.core.model.arr
 
 import androidx.compose.runtime.Immutable
-import com.raulshma.jellyplay.core.model.arr.ArrRelease
-import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
 
 /**
  * Sort orders for the release sheet's rows — the sheet header's sort switch.
@@ -44,7 +42,7 @@ sealed interface ReleaseSearchPhase {
 }
 
 /** The release sheet's intent/event vocabulary — the [ReleaseSearchState] reducer's input. */
-internal sealed interface ReleaseSearchEvent {
+sealed interface ReleaseSearchEvent {
     /** A search (initial or "Search again") started for the open item. */
     data object SearchStarted : ReleaseSearchEvent
 
@@ -121,7 +119,7 @@ data class ReleaseSearchState(
 }
 
 /** True when a release row was rejected and its grab needs `shouldOverride`. */
-internal val ArrRelease.needsOverride: Boolean get() = !approved
+val ArrRelease.needsOverride: Boolean get() = !approved
 
 /**
  * The release sheet's pure reducer — every state transition, once. The VM maps
@@ -137,7 +135,7 @@ internal val ArrRelease.needsOverride: Boolean get() = !approved
  *   closed + rows disabled, success → row removed (Empty when the last one),
  *   failure → [ReleaseSearchState.grabError] with the list intact.
  */
-internal object ReleaseSearchStateMachine {
+object ReleaseSearchStateMachine {
 
     fun reduce(state: ReleaseSearchState, event: ReleaseSearchEvent): ReleaseSearchState = when (event) {
         is ReleaseSearchEvent.SearchStarted -> ReleaseSearchState(sort = state.sort)

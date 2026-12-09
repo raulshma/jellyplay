@@ -765,6 +765,33 @@ internal class DetailLoadOrchestrator(
         override suspend fun resolveArrServers(): Result<ArrServiceSummary> =
             remoteDiscovery.arrRepository.resolveServers()
 
+        override suspend fun probeArrMovieTracked(tmdbId: Int): Boolean? =
+            probeTracked(com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR, tmdbId = tmdbId, tvdbId = null)
+
+        override suspend fun probeArrSeriesTracked(tvdbId: Int): Boolean? =
+            probeTracked(com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR, tmdbId = null, tvdbId = tvdbId)
+
+        /**
+         * The tri-state fold over title-status rows: any DOWNLOADED/MISSING
+         * row = tracked; every row UNTRACKED = untracked; anything else
+         * (all unreachable / no rows / no seam) = unknown.
+         */
+        private suspend fun probeTracked(
+            kind: com.raulshma.jellyplay.core.model.arr.ArrServiceKind,
+            tmdbId: Int?,
+            tvdbId: Int?,
+        ): Boolean? {
+            val ops = remoteDiscovery.arrTitleStatusOperations ?: return null
+            val rows = ops.titleStatus(kind, tmdbId = tmdbId, tvdbId = tvdbId).getOrNull() ?: return null
+            if (rows.isEmpty()) return null
+            val tracked = rows.any {
+                it.state == com.raulshma.jellyplay.core.model.arr.ArrTitleStatus.DOWNLOADED ||
+                    it.state == com.raulshma.jellyplay.core.model.arr.ArrTitleStatus.MISSING
+            }
+            if (tracked) return true
+            return if (rows.all { it.state == com.raulshma.jellyplay.core.model.arr.ArrTitleStatus.UNTRACKED }) false else null
+        }
+
         override suspend fun triggerSeerrDiscovery(detail: MediaDetail) =
             loadSeerrDataIfNeeded(detail)
     }

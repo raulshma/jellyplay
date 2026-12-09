@@ -38,6 +38,7 @@ import com.raulshma.jellyplay.core.network.api.LiveTvApiClientImpl
 import com.raulshma.jellyplay.core.network.api.MediaInfoApiClient
 import com.raulshma.jellyplay.core.network.api.JellyPlayPluginApiClient
 import com.raulshma.jellyplay.core.network.api.JellyPlayAnalyticsRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayArrRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayCapabilitiesRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayDeviceRegistryRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayEventsRoutes
@@ -241,6 +242,7 @@ val networkJvmModule: Module = module {
     single<JellyPlayUserDataRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single<JellyPlayTranscodesRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single<JellyPlayAnalyticsRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayArrRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single { PluginApiClientImpl(get()) }
     single<PluginApiClient> { get<PluginApiClientImpl>() }
 
@@ -263,9 +265,19 @@ val networkJvmModule: Module = module {
     single<SeerrApiClient> { get<SeerrApiClientImpl>() }
     single { TmdbApiClientImpl(get()) }
     single<TmdbApiClient> { get<TmdbApiClientImpl>() }
-    single { RadarrApiClientImpl(get()) }
+    // *arr bridge (Wave 2.3): plugin-brokered servers rewrite to the plugin
+    // proxy with the JELLYFIN token — the same session reads the Seerr bridge
+    // above uses; direct servers are untouched.
+    single {
+        val engine = get<JellyfinApiEngine>()
+        com.raulshma.jellyplay.core.network.arr.ArrBridge(
+            jellyfinBaseUrl = { engine.activeServerAddress ?: engine.session.value?.server?.address },
+            jellyfinToken = { engine.session.value?.user?.accessToken },
+        )
+    }
+    single { RadarrApiClientImpl(get(), get()) }
     single<RadarrApiClient> { get<RadarrApiClientImpl>() }
-    single { SonarrApiClientImpl(get()) }
+    single { SonarrApiClientImpl(get(), get()) }
     single<SonarrApiClient> { get<SonarrApiClientImpl>() }
 
     single {

@@ -47,6 +47,8 @@ internal class ArrClientSupport(
     okHttpClient: OkHttpClient,
     internal val json: Json,
     private val serviceName: String,
+    /** The plugin-broker routing context; null = every server addresses directly. */
+    internal val bridge: ArrBridge? = null,
 ) {
 
     private val http = HttpExecutor(
@@ -64,6 +66,21 @@ internal class ArrClientSupport(
         // The *arr API root is /api/v3; the trailing path is appended as-is so
         // callers can pass query strings via [HttpUrl.Builder] after the fact.
         return "$base/api/v3$path".toHttpUrl()
+    }
+
+    /**
+     * The server-aware URL join: a plugin-brokered server ([ArrBridge.routeFor]
+     * non-null) addresses through the Jellyfin host's `jellyplay/arr/{id}`
+     * proxy root — the path already carries the `/api/v3`-relative tail the
+     * direct arm appends — and every other server keeps the direct join.
+     */
+    fun buildUrl(server: ArrServerConfig, path: String): HttpUrl {
+        val route = bridge?.routeFor(server)
+        return if (route != null) {
+            "${route.baseUrl}/jellyplay/arr/${route.pluginServerId}$path".toHttpUrl()
+        } else {
+            buildUrl(server.baseUrl, path)
+        }
     }
 
     suspend fun executeRequest(request: Request): Result<String> = http.executeForText(request)
@@ -126,8 +143,8 @@ internal class ArrClientSupport(
 
     suspend fun deleteRequest(server: ArrServerConfig, path: String): Result<Unit> {
         val request = Request.Builder()
-            .url(buildUrl(server.baseUrl, path))
-            .withApiKey(server.apiKey)
+            .url(buildUrl(server, path))
+            .withArrAuth(server, bridge)
             .delete()
             .build()
         return parseUnit(request)
@@ -139,8 +156,8 @@ internal class ArrClientSupport(
     ): Result<Unit> {
         val body = "{}".toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
-            .url(buildUrl(server.baseUrl, path))
-            .withApiKey(server.apiKey)
+            .url(buildUrl(server, path))
+            .withArrAuth(server, bridge)
             .post(body)
             .build()
         return parseUnit(request)
@@ -148,12 +165,20 @@ internal class ArrClientSupport(
 }
 
 /**
- * The *arr v3 auth header — the same header name Seerr uses. Top-level so the
+ * The *arr auth header for [server]: the Jellyfin token (MediaBrowser form)
+ * when [bridge] routes the server through the plugin proxy, else the direct
+ * `X-Api-Key` header — the same header name Seerr uses. Top-level so the
  * clients' request-builder chains read exactly as they did when each impl
  * hand-carried its private copy.
  */
-internal fun Request.Builder.withApiKey(apiKey: String): Request.Builder =
-    header("X-Api-Key", apiKey)
+internal fun Request.Builder.withArrAuth(server: ArrServerConfig, bridge: ArrBridge?): Request.Builder {
+    val route = bridge?.routeFor(server)
+    return if (route != null) {
+        header("Authorization", "MediaBrowser Token=\"${route.token}\"")
+    } else {
+        header("X-Api-Key", server.apiKey)
+    }
+}
 
 /**
  * Applies the [ArrQueueDeleteOptions] as query params on a DELETE URL.

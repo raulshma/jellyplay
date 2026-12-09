@@ -41,6 +41,15 @@ data class ArrServerConfig(
     val name: String,
     val kind: ArrServiceKind,
     val isManual: Boolean = false,
+    /**
+     * The plugin bridge server id (`arr_servers.Id` as a string) when this
+     * instance is brokered by jellyfin-plugin-jellyplay (`arr-bridge`):
+     * requests route through `jellyplay/arr/{viaPluginServerId}/…` with the
+     * Jellyfin token and [apiKey] stays empty (the key never leaves the
+     * server). Null for direct connections (manual + Seerr-discovered),
+     * which [baseUrl]/[apiKey] address directly.
+     */
+    val viaPluginServerId: String? = null,
 )
 
 /**
@@ -263,6 +272,10 @@ data class ArrCalendarItem(
     val seasonNumber: Int? = null,
     val episodeNumber: Int? = null,
     val episodeTitle: String? = null,
+    /** Wave 2.3: the Shoko bridge server id when this row came from the Shoko calendar source (null on *arr rows). */
+    val shokoServerId: String? = null,
+    /** The Shoko series id for the row's "Open in Shoko" link; null on *arr rows. */
+    val shokoSeriesId: Int? = null,
 ) {
     /**
      * The row-identity tuple shared by every consumer that must tell rows

@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.feature.details.CollectionDetailScreen
 import com.raulshma.jellyplay.feature.details.CastAndCrewScreen
+import com.raulshma.jellyplay.feature.details.ManageMovieScreen
 import com.raulshma.jellyplay.feature.details.ManageSeriesScreen
 import com.raulshma.jellyplay.feature.details.MediaDetailScreen
 import com.raulshma.jellyplay.feature.details.MediaInfoScreen
@@ -49,6 +50,7 @@ fun EntryProviderScope<NavKey>.detailsSection(
             onPersonClick = { personId -> navigator.navigate(Route.PersonDetail(personId)) },
             onNavigateToSeries = { seriesId -> navigator.navigate(Route.MediaDetail(seriesId)) },
             onManageSeries = { seriesId -> navigator.navigate(Route.ManageSeries(seriesId)) },
+            onManageMovie = { itemId -> navigator.navigate(Route.ManageMovie(itemId)) },
             onNavigate = { route -> navigator.navigate(route) },
             onEditClick = { itemId -> navigator.navigate(Route.MetadataEditor(itemId)) },
             openDownloadSheetOnEntry = key.openDownloadSheet,
@@ -59,6 +61,13 @@ fun EntryProviderScope<NavKey>.detailsSection(
     entry<Route.ManageSeries> { key ->
         ManageSeriesScreen(
             seriesId = key.seriesId,
+            onBack = { navigator.goBack() },
+        )
+    }
+
+    entry<Route.ManageMovie> { key ->
+        ManageMovieScreen(
+            itemId = key.itemId,
             onBack = { navigator.goBack() },
         )
     }

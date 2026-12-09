@@ -372,6 +372,40 @@ class DetailViewModel internal constructor(
         clearRequestResult = seerrRequestState::clearRequestResult,
     )
 
+    // ── *arr item-menu surface (Wave 2.3): the release sheet + add sheet ──
+    // VM-owned holders on the SeerrRequestStateHolder template — state the
+    // screen collects directly, feedback onto the DetailMessage bus above.
+    // The series-tvdb resolver reads the parent series' provider ids through
+    // the detail feed (episode/season targets carry the Jellyfin series id).
+    internal val itemReleaseSearch = ItemReleaseSearchHolder(
+        scope = scope,
+        ops = remoteDiscovery.arrItemReleaseOperations,
+        resolveSeriesTvdb = { seriesId ->
+            detailFeed.getMediaDetail(seriesId, force = false).getOrNull()
+                ?.providerIds?.get("tvdb")?.toIntOrNull()
+        },
+        messages = _messages,
+        strings = strings,
+    )
+
+    internal val arrAdd = ArrAddHolder(
+        scope = scope,
+        ops = remoteDiscovery.arrAddOperations,
+        messages = _messages,
+        strings = strings,
+        onAdded = { target ->
+            // The menu swaps Add → Manage in place: flip the tracked latch
+            // through the loader's update seam (the enrichment's own write path).
+            loader.update { state ->
+                if (target.kind == com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR) {
+                    state.copy(arrMovieTracked = true)
+                } else {
+                    state.copy(arrSeriesTracked = true)
+                }
+            }
+        },
+    )
+
     /**
      * The per-title issue surface (report button badge + report modal) — the
      * [SeerrTitleIssues] template beside [seerrRequestState]. Null when no
@@ -531,6 +565,59 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.CommentOnIssue -> seerrTitleIssuesHolder?.issueThread?.comment(event.text)
             is DetailUiEvent.SetIssueOpen -> seerrTitleIssuesHolder?.issueThread?.setOpen(event.open, event.comment)
             is DetailUiEvent.RetryIssueThread -> seerrTitleIssuesHolder?.issueThread?.retry()
+            is DetailUiEvent.OpenItemReleaseSearch -> itemReleaseSearch.open(event.target)
+            is DetailUiEvent.OpenArrAdd -> arrAdd.open(event.target)
+            is DetailUiEvent.LoadArrTitleStatus -> loadArrTitleStatus()
+        }
+    }
+
+    /**
+     * The admin status dropdown's lazy load (first open only): the title's
+     * per-instance standing plus the Bazarr instances, folded into the
+     * content state through the loader's update seam. Failures degrade to
+     * empty rows (the dropdown renders its instances from the retained
+     * summary alone) and still latch loaded — reopening re-reads only via a
+     * fresh detail load, matching the enrichment arms' one-shot reads.
+     */
+    private fun loadArrTitleStatus() {
+        if (uiState.value.arrTitleStatusLoaded) return
+        val detail = uiState.value.detail ?: return
+        val kind = when (detail.item.mediaType) {
+            com.raulshma.jellyplay.core.model.MediaType.MOVIE ->
+                com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR
+            com.raulshma.jellyplay.core.model.MediaType.SERIES,
+            com.raulshma.jellyplay.core.model.MediaType.EPISODE,
+            com.raulshma.jellyplay.core.model.MediaType.SEASON,
+            -> com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR
+            else -> return
+        }
+        val tmdbId = resolveTmdbId(detail)
+        launch {
+            // Episode/season details carry their OWN tvdb id; Sonarr resolves
+            // by the SERIES tvdb id, read off the parent series detail.
+            val tvdbId = if (detail.item.mediaType == com.raulshma.jellyplay.core.model.MediaType.SERIES) {
+                detail.providerIds["tvdb"]?.toIntOrNull()
+            } else {
+                detail.item.seriesId?.let { seriesId ->
+                    detailFeed.getMediaDetail(seriesId, force = false).getOrNull()
+                        ?.providerIds?.get("tvdb")?.toIntOrNull()
+                }
+            }
+            val rows = remoteDiscovery.arrTitleStatusOperations
+                ?.titleStatus(kind, tmdbId = tmdbId, tvdbId = tvdbId)
+                ?.getOrDefault(emptyList())
+                .orEmpty()
+            val bazarr = remoteDiscovery.arrPluginCatalog
+                ?.bazarrServers()
+                ?.getOrDefault(emptyList())
+                .orEmpty()
+            loader.update {
+                it.copy(
+                    arrTitleStatusRows = rows,
+                    arrTitleStatusLoaded = true,
+                    bazarrBridgeServers = bazarr,
+                )
+            }
         }
     }
 

@@ -1,7 +1,12 @@
 package com.raulshma.jellyplay.core.network.arr
 
+import com.raulshma.jellyplay.core.model.arr.ArrAddMovieRequest
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
+import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
+import com.raulshma.jellyplay.core.model.arr.ArrMovieResolution
+import com.raulshma.jellyplay.core.model.arr.ArrQualityProfileOption
+import com.raulshma.jellyplay.core.model.arr.ArrRootFolderOption
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
 import com.raulshma.jellyplay.core.model.arr.ArrCommandName
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
@@ -217,6 +222,50 @@ interface RadarrApiClient {
     ): Result<Unit>
 
     /**
+     * `GET /api/v3/movie?tmdbId=...` → the full manage projection
+     * ([ArrMovieResolution]: monitored/quality profile/path/minimum
+     * availability/file size). Null when Radarr does not track the movie.
+     */
+    suspend fun getMovieFullInfo(server: ArrServerConfig, tmdbId: Int): Result<ArrMovieResolution?>
+
+    /** `GET /api/v3/movie/{id}` → the same manage projection by internal id; null on 404. */
+    suspend fun getMovieById(server: ArrServerConfig, movieId: Int): Result<ArrMovieResolution?>
+
+    /**
+     * `GET /api/v3/movie/lookup?tmdbId=...` → the TMDB-side row an add would
+     * post (title/year/covers), as a resolution with movieId 0. Null when
+     * Radarr's lookup finds nothing for the tmdb id.
+     */
+    suspend fun lookupMovie(server: ArrServerConfig, tmdbId: Int): Result<ArrMovieResolution?>
+
+    /**
+     * `POST /api/v3/movie` — adds the lookup row for [ArrAddMovieRequest.tmdbId]
+     * with the caller's profile/root/monitor/minimum-availability choices and
+     * returns the created movie's resolution. Fails 404 when the lookup finds
+     * nothing (the title is unknown to TMDB via Radarr).
+     */
+    suspend fun addMovie(server: ArrServerConfig, request: ArrAddMovieRequest): Result<ArrMovieResolution>
+
+    /**
+     * `PUT /api/v3/movie/{id}` — applies the non-null edits to the fetched
+     * resource (GET-modify-PUT, the only safe shape for a full-resource PUT)
+     * and returns the re-read resolution.
+     */
+    suspend fun updateMovie(
+        server: ArrServerConfig,
+        movieId: Int,
+        monitored: Boolean? = null,
+        qualityProfileId: Int? = null,
+        minimumAvailability: ArrMinimumAvailability? = null,
+    ): Result<ArrMovieResolution>
+
+    /** `GET /api/v3/rootfolder` — the instance's candidate roots with free space (the Add sheet's picker). */
+    suspend fun getRootFolders(server: ArrServerConfig): Result<List<ArrRootFolderOption>>
+
+    /** `GET /api/v3/qualityprofile` — the instance's quality profiles (the Add sheet's picker). */
+    suspend fun getQualityProfiles(server: ArrServerConfig): Result<List<ArrQualityProfileOption>>
+
+    /**
      * `GET /api/v3/system/status` — connection probe. Succeeds iff 2xx.
      */
     suspend fun testConnection(server: ArrServerConfig): Result<Unit>
@@ -236,4 +285,14 @@ data class RadarrMovieInfo(
     val hasFile: Boolean,
     /** Current monitored flag. Re-monitor is skipped when already true. */
     val monitored: Boolean,
+    /** Linked file's size in bytes (Wave 2.3); null without a file. */
+    val fileSizeBytes: Long? = null,
+    /** Linked file's quality display name; null without a file. */
+    val quality: String? = null,
+    /** Assigned quality profile id; null when unreported. */
+    val qualityProfileId: Int? = null,
+    /** On-disk movie folder (`path`); null when absent. */
+    val path: String? = null,
+    /** Minimum-availability gate folded from the wire enum; null when unreported/unknown. */
+    val minimumAvailability: com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability? = null,
 )

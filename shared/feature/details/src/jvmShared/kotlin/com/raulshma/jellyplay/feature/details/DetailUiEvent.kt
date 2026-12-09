@@ -189,4 +189,15 @@ sealed interface DetailUiEvent {
 
     /** Re-reads the open thread (the thread failure's retry). */
     data object RetryIssueThread : DetailUiEvent
+
+    // ── *arr item-menu surface (Wave 2.3) ───────────────────────────────────
+
+    /** Opens the item-menu release-search sheet for [target] (the holder resolves episode/season tvdb ids). */
+    data class OpenItemReleaseSearch(val target: com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget) : DetailUiEvent
+
+    /** Opens the Add-to-*arr sheet for [target]. */
+    data class OpenArrAdd(val target: com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget) : DetailUiEvent
+
+    /** Lazily loads the admin status dropdown's rows for the loaded title (first open only). */
+    data object LoadArrTitleStatus : DetailUiEvent
 }

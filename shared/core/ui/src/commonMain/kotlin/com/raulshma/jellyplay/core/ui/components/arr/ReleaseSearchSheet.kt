@@ -1,4 +1,4 @@
-package com.raulshma.jellyplay.feature.arrqueue
+package com.raulshma.jellyplay.core.ui.components.arr
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,9 +38,12 @@ import com.composables.icons.tabler.outline.Magnet
 import com.composables.icons.tabler.outline.Search
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
-import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchPhase
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchState
+import com.raulshma.jellyplay.core.model.arr.ReleaseSort
+import com.raulshma.jellyplay.core.model.arr.needsOverride
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
@@ -48,35 +51,36 @@ import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndica
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.StatusPill
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.Res
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_cancel
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_grab
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_unknown_error
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_approved
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_cache_miss_body
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_empty
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_full_season
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_grab_anyway
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_grab_message
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_grab_rejected_message
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_grab_title
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_history_failed
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_history_grabbed
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_loading
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_rejected
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_retry
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_search_again
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_seeders_leechers
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_sort_age
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_sort_score
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_sort_seeders
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_title
+import com.raulshma.jellyplay.core.ui.generated.resources.Res
+import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
+import com.raulshma.jellyplay.core.ui.generated.resources.arrRelease_grab
+import com.raulshma.jellyplay.core.ui.generated.resources.arrRelease_unknown_error
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_approved
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_cache_miss_body
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_empty
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_full_season
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_anyway
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_message
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_rejected_message
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_title
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_history_failed
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_history_grabbed
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_loading
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_rejected
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_retry
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_search_again
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_seeders_leechers
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_sort_age
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_sort_score
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_sort_seeders
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * The interactive release-search sheet (the DownloadDetailsSheet TvSafeSheet
- * pattern): opens from a queue row's overflow action, lists the owning
+ * pattern): opens from a queue row's overflow action OR a detail item menu,
+ * lists the owning
  * server's candidate releases with seeders/quality/score/approval state, and
  * grabs one — plain, or with `shouldOverride` ("Grab anyway") for a rejected
  * row. All state comes from [ReleaseSearchState] (the pure machine); this file
@@ -84,8 +88,8 @@ import org.jetbrains.compose.resources.stringResource
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReleaseSearchSheet(
-    item: ArrQueueItem,
+fun ReleaseSearchSheet(
+    subtitle: String,
     sheet: ReleaseSearchState,
     onDismiss: () -> Unit,
     onSearchAgain: () -> Unit,
@@ -109,7 +113,7 @@ internal fun ReleaseSearchSheet(
             SheetHeader(
                 title = stringResource(Res.string.releaseSearch_title),
                 icon = Tabler.Outline.Search,
-                subtitle = item.title,
+                subtitle = subtitle,
                 onClose = onDismiss,
             )
 
@@ -127,7 +131,7 @@ internal fun ReleaseSearchSheet(
                 )
 
                 is ReleaseSearchPhase.Error -> ReleaseSearchRecoverableErrorState(
-                    text = phase.message ?: stringResource(Res.string.arrqueue_unknown_error),
+                    text = phase.message ?: stringResource(Res.string.arrRelease_unknown_error),
                     actionLabel = stringResource(Res.string.releaseSearch_retry),
                     onAction = onSearchAgain,
                 )
@@ -159,12 +163,12 @@ internal fun ReleaseSearchSheet(
                 stringResource(Res.string.releaseSearch_grab_message, release.title)
             },
             confirmText = stringResource(
-                if (rejected) Res.string.releaseSearch_grab_anyway else Res.string.arrqueue_grab,
+                if (rejected) Res.string.releaseSearch_grab_anyway else Res.string.arrRelease_grab,
             ),
             onConfirm = onConfirmGrab,
             confirmLoading = sheet.grabbing,
             onDismiss = onDismissGrabDialog,
-            dismissText = stringResource(Res.string.arrqueue_cancel),
+            dismissText = stringResource(Res.string.core_cancel),
             tone = ConfirmTone.NEUTRAL,
             icon = Tabler.Outline.Magnet,
         )
@@ -412,7 +416,7 @@ private fun ReleaseRow(
                     shape = ShapeCache.smooth12,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) {
-                    Text(stringResource(Res.string.arrqueue_grab), style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(Res.string.arrRelease_grab), style = MaterialTheme.typography.labelMedium)
                 }
             }
 

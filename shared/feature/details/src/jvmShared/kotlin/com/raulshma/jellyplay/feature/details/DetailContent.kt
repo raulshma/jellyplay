@@ -245,6 +245,26 @@ internal fun DetailContent(
         reportIssueBadge = if (state.core.showSeerrIssueIndicator) state.core.seerrTitleIssues.badge else null,
         reportIssueAccent = state.core.showSeerrIssueIndicator && state.core.seerrTitleIssues.badge != null,
         onReportIssue = callbacks.seerr.onReportIssue,
+        // *arr item-menu entries (Wave 2.3): the tracked probes + server
+        // latches the arrServerResolve enrichment wrote; unknown (null)
+        // tracked state hides both Manage and Add.
+        canManageMovie = state.core.capabilities.remoteDiscovery &&
+            item?.mediaType == MediaType.MOVIE && state.core.arrMovieTracked == true,
+        canAddToRadarr = state.core.capabilities.remoteDiscovery &&
+            item?.mediaType == MediaType.MOVIE && state.core.arrMovieTracked == false &&
+            state.core.radarrServersResolved,
+        canAddToSonarr = state.core.capabilities.remoteDiscovery &&
+            item?.mediaType == MediaType.SERIES && state.core.arrSeriesTracked == false &&
+            state.core.sonarrServersResolved,
+        onManageMovie = callbacks.navigation.onManageMovie,
+        onAddToArr = callbacks.arr.onAddToArr,
+        canSearchReleases = state.core.capabilities.remoteDiscovery && when (item?.mediaType) {
+            MediaType.MOVIE -> state.core.arrMovieTracked == true
+            MediaType.EPISODE -> state.core.sonarrServersResolved &&
+                item.seasonNumber != null && item.episodeNumber != null
+            else -> false
+        },
+        onSearchReleases = callbacks.arr.onSearchReleases,
     )
 
     // ── promoted rail resolution ─────────────────────────────────────

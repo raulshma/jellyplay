@@ -25,6 +25,7 @@ val calendarModule: Module = module {
             sessionIdentityProvider = getOrNull(),
             libraryStore = getOrNull(),
             appearanceStore = getOrNull(),
+            arrPluginCatalog = getOrNull(),
         )
     }
 }

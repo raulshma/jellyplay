@@ -143,7 +143,7 @@ fun CalendarCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    ServiceBadge(kind = if (item.mediaType == ArrMediaType.MOVIE) ArrServiceKind.RADARR else ArrServiceKind.SONARR)
+                    ServiceBadge(item = item)
                     StatusPill(hasFile = item.hasFile, monitored = item.monitored)
                     if (flags.isWatchlist) {
                         HighlightBadge(
@@ -274,7 +274,7 @@ fun CalendarBackdropCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    ServiceBadge(kind = if (item.mediaType == ArrMediaType.MOVIE) ArrServiceKind.RADARR else ArrServiceKind.SONARR)
+                    ServiceBadge(item = item)
                     StatusPill(hasFile = item.hasFile, monitored = item.monitored)
                     if (flags.isRequested) {
                         HighlightBadge(
@@ -484,10 +484,11 @@ private fun HighlightBadge(
 }
 
 @Composable
-private fun ServiceBadge(kind: ArrServiceKind) {
-    val (label, color) = when (kind) {
-        ArrServiceKind.RADARR -> "Radarr" to StatusColors.requested
-        ArrServiceKind.SONARR -> "Sonarr" to StatusColors.pending
+private fun ServiceBadge(item: ArrCalendarItem) {
+    val (label, color) = when {
+        item.shokoServerId != null -> "Shoko" to StatusColors.info
+        item.mediaType == ArrMediaType.MOVIE -> "Radarr" to StatusColors.requested
+        else -> "Sonarr" to StatusColors.pending
     }
     Surface(
         shape = RoundedCornerShape(6.dp),

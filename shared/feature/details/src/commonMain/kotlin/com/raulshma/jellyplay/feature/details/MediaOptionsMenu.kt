@@ -34,6 +34,7 @@ import com.composables.icons.tabler.outline.ListDetails
 import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.Pencil
 import com.composables.icons.tabler.outline.Playlist
+import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.PlayerTrackNext
 import com.composables.icons.tabler.outline.PlayerTrackPrev
 import com.composables.icons.tabler.outline.Refresh
@@ -77,7 +78,11 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_continue_watching
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_next_up
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_instant_mix
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_radarr
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_sonarr
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_manage_movie
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_manage_series
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_search_releases
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_merge_versions
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_refresh_metadata
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_report_issue
@@ -375,6 +380,19 @@ internal fun rememberMediaOptions(
     reportIssueAccent: Boolean = false,
     /** Opens the report modal for the current title. */
     onReportIssue: () -> Unit = {},
+    // ── *arr item-menu family (Wave 2.3): gates computed in DetailContent ──
+    /** Tracked-in-Radarr movie → Manage Movie route. */
+    canManageMovie: Boolean = false,
+    onManageMovie: () -> Unit = {},
+    /** Untracked movie with a Radarr server resolved → Add sheet. */
+    canAddToRadarr: Boolean = false,
+    /** Untracked series with a Sonarr server resolved → Add sheet. */
+    canAddToSonarr: Boolean = false,
+    /** Opens the Add-to-*arr sheet for the current item. */
+    onAddToArr: () -> Unit = {},
+    /** Tracked movie / resolvable episode → item-menu release sheet. */
+    canSearchReleases: Boolean = false,
+    onSearchReleases: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
     // [LocalActiveDownloadFlow] and is collected HERE (this builder is the
@@ -437,6 +455,10 @@ internal fun rememberMediaOptions(
     val labelShowDetailUpNext = stringResource(Res.string.detail_option_show_detail_up_next)
     val labelTechnicalInfo = stringResource(Res.string.detail_option_technical_info)
     val labelManageSeries = stringResource(Res.string.detail_option_manage_series)
+    val labelManageMovie = stringResource(Res.string.detail_option_manage_movie)
+    val labelAddToRadarr = stringResource(Res.string.detail_option_add_to_radarr)
+    val labelAddToSonarr = stringResource(Res.string.detail_option_add_to_sonarr)
+    val labelSearchReleases = stringResource(Res.string.detail_option_search_releases)
     val labelRefreshMetadata = stringResource(Res.string.detail_option_refresh_metadata)
     val labelIdentify = stringResource(Res.string.detail_option_identify)
     val labelAddToPlaylist = stringResource(Res.string.detail_option_add_to_playlist)
@@ -471,6 +493,8 @@ internal fun rememberMediaOptions(
         seriesNotificationsEnabled, platformSupportsNotifications,
         labelNotifyNewEpisodes, labelStopNotifyingNewEpisodes,
         canReportIssue, reportIssueBadge, reportIssueAccent, labelReportIssue,
+        canManageMovie, canAddToRadarr, canAddToSonarr, canSearchReleases,
+        labelManageMovie, labelAddToRadarr, labelAddToSonarr, labelSearchReleases,
         canRenamePlaylist, canDeletePlaylist, labelRenamePlaylist, labelDeletePlaylist) {
         buildList {
             if (canRenamePlaylist) {
@@ -755,6 +779,26 @@ internal fun rememberMediaOptions(
             if (canManageSeries) {
                 add(MediaOption("manage_series", labelManageSeries, Tabler.Outline.ListDetails) {
                     onClose(); onManageSeries()
+                })
+            }
+            if (canManageMovie) {
+                add(MediaOption("manage_movie", labelManageMovie, Tabler.Outline.ListDetails) {
+                    onClose(); onManageMovie()
+                })
+            }
+            if (canAddToRadarr) {
+                add(MediaOption("add_to_radarr", labelAddToRadarr, Tabler.Outline.Plus) {
+                    onClose(); onAddToArr()
+                })
+            }
+            if (canAddToSonarr) {
+                add(MediaOption("add_to_sonarr", labelAddToSonarr, Tabler.Outline.Plus) {
+                    onClose(); onAddToArr()
+                })
+            }
+            if (canSearchReleases) {
+                add(MediaOption("search_releases", labelSearchReleases, Tabler.Outline.Search) {
+                    onClose(); onSearchReleases()
                 })
             }
             if (!isPlaylist) {

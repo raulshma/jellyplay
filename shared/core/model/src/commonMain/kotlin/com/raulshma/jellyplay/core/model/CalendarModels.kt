@@ -40,4 +40,8 @@ data class CalendarConfig(
     val firstDayOfWeek: CalendarFirstDayOfWeek = CalendarFirstDayOfWeek.MONDAY,
     val timeFormat24h: Boolean? = null,
     val includeUnmonitored: Boolean = true,
+    /** Wave 2.3: merge the Shoko anime source into the calendar when a bridge instance is configured. */
+    val showShoko: Boolean = true,
+    /** Shoko episode types hidden from the calendar (`Episodes`/`Specials`/`Credits`/`Trailers`/`Parodies`/`Other`); empty = show all. */
+    val shokoExcludedEpisodeTypes: List<String> = emptyList(),
 )

@@ -516,4 +516,26 @@
     <string name="core_ui_seerr_discover_tv">Series</string>
     <string name="core_ui_seerr_more_from_name">Más de %1$s</string>
     <string name="core_ui_seerr_more_from_collection">Falta en esta colección</string>
+    <string name="releaseSearch_title">Buscar releases</string>
+    <string name="releaseSearch_loading">Buscando en indexadores — puede tardar hasta un minuto.</string>
+    <string name="releaseSearch_empty">No se encontraron releases</string>
+    <string name="releaseSearch_cache_miss_body">Los resultados de búsqueda en caché del servidor han caducado. Vuelve a ejecutar la búsqueda.</string>
+    <string name="releaseSearch_search_again">Buscar de nuevo</string>
+    <string name="releaseSearch_retry">Reintentar</string>
+    <string name="releaseSearch_sort_score">Puntuación</string>
+    <string name="releaseSearch_sort_seeders">Seeders</string>
+    <string name="releaseSearch_sort_age">Antigüedad</string>
+    <string name="releaseSearch_approved">Aprobado</string>
+    <string name="releaseSearch_rejected">Rechazado</string>
+    <string name="releaseSearch_grab_anyway">Descargar de todos modos</string>
+    <string name="releaseSearch_grab_title">¿Descargar el release?</string>
+    <string name="releaseSearch_grab_message">¿Enviar "%1$s" al cliente de descargas?</string>
+    <string name="releaseSearch_grab_rejected_message">"%1$s" fue rechazado: %2$s. ¿Descargar de todos modos?</string>
+    <string name="releaseSearch_grab_sent">Descarga enviada para "%1$s"</string>
+    <string name="releaseSearch_history_grabbed">Descargado previamente</string>
+    <string name="releaseSearch_history_failed">Fallado previamente</string>
+    <string name="releaseSearch_full_season">Temporada completa</string>
+    <string name="releaseSearch_seeders_leechers">%1$d seeders · %2$d leechers</string>
+    <string name="arrRelease_grab">Forzar</string>
+    <string name="arrRelease_unknown_error">Error desconocido</string>
 </resources>

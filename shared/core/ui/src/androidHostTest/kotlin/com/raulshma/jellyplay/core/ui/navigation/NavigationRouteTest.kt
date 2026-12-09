@@ -42,6 +42,7 @@ class NavigationRouteTest {
         Route.CastAndCrew("item-1"),
         Route.Reviews("item-1"),
         Route.ManageSeries("series-1"),
+        Route.ManageMovie("item-1"),
         Route.CollectionDetail("collection-1"),
         Route.StudioDetail("studio-1", "Studio"),
         Route.MediaInfo("item-1"),

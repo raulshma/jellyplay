@@ -155,6 +155,59 @@ internal data class RadarrMovieResource(
     val physicalRelease: String? = null,
     val overview: String? = null,
     val images: List<ArrMediaCover> = emptyList(),
+    // Manage/Add surface (Wave 2.3): additive reads — older payloads decode null.
+    val qualityProfileId: Int? = null,
+    val path: String? = null,
+    val minimumAvailability: String? = null,
+    val movieFile: RadarrMovieFileResource? = null,
+)
+
+/** The `movieFile` sub-object of [RadarrMovieResource] (the linked file's size + quality). */
+@Serializable
+internal data class RadarrMovieFileResource(
+    val id: Int = 0,
+    val size: Double? = null,
+    val quality: ArrQuality? = null,
+)
+
+/**
+ * `POST /movie` body (add-to-Radarr): the lookup row's identity fields with
+ * the caller's profile/root/monitor choices applied. [images] echoes the
+ * lookup row's covers (Radarr expects them back on add).
+ */
+@Serializable
+internal data class RadarrMovieAddBody(
+    val title: String,
+    val tmdbId: Int,
+    val year: Int? = null,
+    val qualityProfileId: Int,
+    val rootFolderPath: String,
+    val monitored: Boolean,
+    val minimumAvailability: String,
+    val images: List<ArrMediaCover> = emptyList(),
+    val addOptions: RadarrAddOptions? = null,
+)
+
+/** Radarr's post-add options (`addOptions` on the add body). */
+@Serializable
+internal data class RadarrAddOptions(
+    val searchForMovie: Boolean? = null,
+)
+
+/** `GET /rootfolder` row — identical on Radarr and Sonarr. */
+@Serializable
+internal data class ArrRootFolderResource(
+    val id: Int = 0,
+    val path: String = "",
+    val accessible: Boolean = true,
+    val freeSpace: Double? = null,
+)
+
+/** `GET /qualityprofile` row — identical on Radarr and Sonarr. */
+@Serializable
+internal data class ArrQualityProfileResource(
+    val id: Int = 0,
+    val name: String = "",
 )
 
 /** A Radarr history row (`GET /history` record): event + `movie`. */
@@ -235,6 +288,32 @@ internal data class SonarrSeriesResource(
     /** Sonarr's own next-episode air time (ISO); null with none announced. */
     val nextAiring: String? = null,
     val images: List<ArrMediaCover> = emptyList(),
+    // Add/manage surface (Wave 2.3): additive reads — older payloads decode null.
+    val qualityProfileId: Int? = null,
+    val seriesType: String? = null,
+    val seasonFolder: Boolean? = null,
+)
+
+/**
+ * `POST /series` body (add-to-Sonarr): the lookup row's title/tvdb identity
+ * with the caller's profile/root/monitor choices applied.
+ */
+@Serializable
+internal data class SonarrSeriesAddBody(
+    val title: String,
+    val tvdbId: Int,
+    val qualityProfileId: Int,
+    val rootFolderPath: String,
+    val monitored: Boolean,
+    val seasonFolder: Boolean,
+    val seriesType: String,
+    val addOptions: SonarrAddOptions? = null,
+)
+
+/** Sonarr's post-add options (`addOptions` on the add body). */
+@Serializable
+internal data class SonarrAddOptions(
+    val searchForMissingEpisodes: Boolean? = null,
 )
 
 /**

@@ -117,19 +117,43 @@ internal object ArrServerResolveEnrichmentModule {
     ) = listOf(
         DetailEnrichment(
             name = "arrServerResolve",
-            // SERIES/EPISODE only (the canManageSeries menu lives on series
-            // detail), and only when a Sonarr-resolvable tvdb id exists.
+            // SERIES/EPISODE with a tvdb id (the canManageSeries menu), or a
+            // MOVIE with a tmdb id (Wave 2.3's Manage/Add-to-Radarr entries +
+            // the admin status dropdown's retained summary).
             gate = {
                 it.remoteDiscoveryAllowed &&
-                    (it.mediaType == MediaType.SERIES || it.mediaType == MediaType.EPISODE) &&
-                    it.detail.providerIds["tvdb"]?.toIntOrNull() != null
+                    (
+                        ((it.mediaType == MediaType.SERIES || it.mediaType == MediaType.EPISODE) &&
+                            it.detail.providerIds["tvdb"]?.toIntOrNull() != null) ||
+                            (it.mediaType == MediaType.MOVIE && resolveTmdbId(it.detail) != null)
+                        )
             },
         ) { inputs ->
             val summary = ambient.resolveArrServers()
                 .getOrDefault(ArrServiceSummary())
-            // Guard: don't write sonarr resolution onto a different item's state.
+            // Tracked probes (only when the kind has at least one server, so
+            // an unconfigured install never pays the round trips).
+            val movieTracked = if (inputs.mediaType == MediaType.MOVIE && summary.radarrServers.isNotEmpty()) {
+                resolveTmdbId(inputs.detail)?.let { ambient.probeArrMovieTracked(it) }
+            } else {
+                null
+            }
+            val seriesTracked = if (inputs.mediaType == MediaType.SERIES && summary.sonarrServers.isNotEmpty()) {
+                inputs.detail.providerIds["tvdb"]?.toIntOrNull()?.let { ambient.probeArrSeriesTracked(it) }
+            } else {
+                null
+            }
+            // Guard: don't write arr resolution onto a different item's state.
             if (host.isCurrent(inputs.itemId)) {
-                host.updateState { it.copy(sonarrServersResolved = summary.sonarrServers.isNotEmpty()) }
+                host.updateState {
+                    it.copy(
+                        sonarrServersResolved = summary.sonarrServers.isNotEmpty(),
+                        radarrServersResolved = summary.radarrServers.isNotEmpty(),
+                        arrServersSummary = summary,
+                        arrMovieTracked = movieTracked ?: it.arrMovieTracked,
+                        arrSeriesTracked = seriesTracked ?: it.arrSeriesTracked,
+                    )
+                }
             }
         },
     )

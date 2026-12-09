@@ -367,6 +367,10 @@ internal data class SeasonsCallbacks(
     val onCompactEpisodeListChange: (Boolean) -> Unit = {},
     val onMarkSeasonPlayed: (seasonId: String) -> Unit = {},
     val onMarkSeasonUnplayed: (seasonId: String) -> Unit = {},
+    /** Wave 2.3: the season eye-menu's release-search entry gate (Sonarr resolved). */
+    val canSearchSeasonReleases: Boolean = false,
+    /** Opens the item-menu release sheet for the whole season [seasonNumber]. */
+    val onSearchSeasonReleases: (seasonNumber: Int) -> Unit = {},
 )
 
 /**
@@ -496,7 +500,27 @@ internal data class NavigationCallbacks(
     val onSeeAllCast: () -> Unit = {},
     val onNavigateToSeries: (String) -> Unit = {},
     val onManageSeries: () -> Unit = {},
+    /** Wave 2.3: opens Manage Movie for the current item (Radarr-tracked movies). */
+    val onManageMovie: () -> Unit = {},
     val onEditClick: () -> Unit = {},
+)
+
+/**
+ * The *arr item-menu actions (Wave 2.3): Add-to-*arr and release-search
+ * openers for the current item. Targets are built screen-side from the
+ * loaded detail at tap time (the holder resolves episode/season tvdb ids).
+ *
+ * Grouping rule: the two sheet openers the ⋮ menu's *arr entries land on —
+ * navigation-shaped (Manage routes) stays in [NavigationCallbacks].
+ */
+@Immutable
+internal data class ArrCallbacks(
+    /** Opens the Add-to-*arr sheet for the current item. */
+    val onAddToArr: () -> Unit = {},
+    /** Opens the release-search sheet for the current item. */
+    val onSearchReleases: () -> Unit = {},
+    /** Lazily loads the admin status dropdown's rows (first open only). */
+    val onLoadTitleStatus: () -> Unit = {},
 )
 
 /**
@@ -545,4 +569,5 @@ internal data class DetailContentCallbacks(
     val screen: ScreenCallbacks = ScreenCallbacks(),
     val metadata: MetadataCallbacks = MetadataCallbacks(),
     val playlist: PlaylistCallbacks = PlaylistCallbacks(),
+    val arr: ArrCallbacks = ArrCallbacks(),
 )

@@ -1,10 +1,16 @@
 package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
+import com.raulshma.jellyplay.core.data.repository.ArrAddOperations
+import com.raulshma.jellyplay.core.data.repository.ArrItemReleaseOperations
+import com.raulshma.jellyplay.core.data.repository.ArrPluginCatalog
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
+import com.raulshma.jellyplay.core.data.repository.ArrTitleStatusOperations
+import com.raulshma.jellyplay.core.data.repository.RadarrMovieOperations
 import com.raulshma.jellyplay.core.data.repository.SeerrIssueTracker
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
+import com.raulshma.jellyplay.core.data.repository.SonarrSeriesOperations
 import com.raulshma.jellyplay.core.data.seerr.SeerrQuotaReader
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestDelegate
 
@@ -31,4 +37,15 @@ internal class RemoteDiscoveryClients constructor(
     val seerrQuotaReader: SeerrQuotaReader? = null,
     val seerrRequestSupport: SeerrRequestSupport? = null,
     val seerrIssueTracker: SeerrIssueTracker? = null,
+    /**
+     * The Wave 2.3 *arr manage/add/release/title-status seams (defaulted null
+     * like the bundle's other late members; production passes the singles and
+     * the VM degrades to hidden menu entries when a seam is null).
+     */
+    val radarrMovieOperations: RadarrMovieOperations? = null,
+    val sonarrSeriesOperations: SonarrSeriesOperations? = null,
+    val arrAddOperations: ArrAddOperations? = null,
+    val arrItemReleaseOperations: ArrItemReleaseOperations? = null,
+    val arrTitleStatusOperations: ArrTitleStatusOperations? = null,
+    val arrPluginCatalog: ArrPluginCatalog? = null,
 )

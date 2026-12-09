@@ -44,7 +44,25 @@ import org.koin.dsl.module
 val detailsModule: Module = module {
     single<DetailStrings> { detailStrings() }
     single { DetailStores(get(), get(), get(), get(), get(), get()) }
-    single { RemoteDiscoveryClients(get(), get(), get(), get(), get(), get(), get()) }
+    single {
+        RemoteDiscoveryClients(
+            seerrRepository = get(),
+            seerrRequestDelegate = get(),
+            arrRepository = get(),
+            offlineModeManager = get(),
+            seerrQuotaReader = get(),
+            seerrRequestSupport = get(),
+            seerrIssueTracker = get(),
+            // Wave 2.3 *arr manage/add/release/title-status seams (same
+            // ArrRepositoryImpl single family, bound in core:data).
+            radarrMovieOperations = get(),
+            sonarrSeriesOperations = get(),
+            arrAddOperations = get(),
+            arrItemReleaseOperations = get(),
+            arrTitleStatusOperations = get(),
+            arrPluginCatalog = get(),
+        )
+    }
     single { PlaylistTargets.Factory(get(), get()) }
 
     // The #147 download quick-actions merge: the
@@ -78,6 +96,15 @@ val detailsModule: Module = module {
             // SonarrSeriesOperations over it, the same over-the-impl pattern
             // as ArrRepository itself).
             sonarr = get(),
+        )
+    }
+    viewModel {
+        ManageMovieViewModel(
+            strings = get(),
+            detailFeed = get(),
+            // The Radarr twin seam (same over-the-impl binding family).
+            radarr = get(),
+            arrAddOperations = get(),
         )
     }
     viewModel {
