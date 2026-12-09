@@ -671,7 +671,6 @@
     <string name="detail_household_save">保存</string>
     <string name="detail_household_cancel">取消</string>
     <string name="detail_arr_downloading_percent">正在下载 %1$d%%</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_content_warnings_title">内容警告</string>
     <string name="detail_dtdd_track_triggers">跟踪触发项</string>
     <string name="detail_dtdd_not_reported">%1$s：未报告</string>
@@ -682,4 +681,8 @@
     <string name="detail_ribbon_certified_fresh">RT 新鲜认证</string>
     <string name="detail_ribbon_letterboxd">Letterboxd 前 250 #%1$d</string>
     <string name="detail_person_awards_title">奖项</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_anilist_reviews_title">AniList 评论</string>
+    <string name="detail_reviews_translate">翻译</string>
+    <string name="detail_reviews_show_original">显示原文</string>
 </resources>

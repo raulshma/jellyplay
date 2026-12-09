@@ -745,4 +745,7 @@
     <string name="detail_ribbon_certified_fresh">RT Certified Fresh</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d</string>
     <string name="detail_person_awards_title">Awards</string>
+    <string name="detail_anilist_reviews_title">AniList reviews</string>
+    <string name="detail_reviews_translate">Translate</string>
+    <string name="detail_reviews_show_original">Show original</string>
 </resources>

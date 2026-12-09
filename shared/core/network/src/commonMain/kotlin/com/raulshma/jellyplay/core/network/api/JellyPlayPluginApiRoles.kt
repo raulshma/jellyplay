@@ -19,6 +19,7 @@ import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.CatchUpEntry
 import com.raulshma.jellyplay.core.model.CatchUpSummary
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.AniListReviews
 import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.WikidataAwards
@@ -762,4 +763,21 @@ interface JellyPlayWikidataRoutes {
 
     /** Chart ribbons (RT Certified Fresh + Letterboxd Top 250 rank). */
     suspend fun getRibbons(mediaType: String, tmdbId: String, imdbId: String?): Result<AwardRibbons?>
+}
+
+/**
+ * The AniList reviews + translation role — the `anilist-reviews` +
+ * `translation` contract areas (`jellyplay/anilist…`, `jellyplay/translation…`):
+ * sanitized top reviews and LibreTranslate-backed review translation.
+ * Returns core:model projections; null = old-plugin 404 degradation.
+ */
+interface JellyPlayReviewsRoutes {
+    /** Top AniList reviews for one anime (AniList media id). */
+    suspend fun getAniListReviews(anilistId: Int): Result<AniListReviews?>
+
+    /** Translates one English review body into [target] (ISO code); null when unconfigured/failed. */
+    suspend fun translateReview(text: String, target: String): Result<String?>
+
+    /** Target language codes the configured instance accepts from English. */
+    suspend fun getTranslationLanguages(): Result<List<String>>
 }

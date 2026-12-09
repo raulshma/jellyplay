@@ -63,6 +63,9 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_anilist_reviews_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_reviews_show_original
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_reviews_translate
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_average
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_body_hint
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_cancel
@@ -119,6 +122,7 @@ fun ReviewsScreen(
                 modifier = Modifier.padding(padding),
             )
             is ReviewsUiState.Success -> {
+                val translationTarget = viewModel.translationTarget()
                 val adaptiveInfo = com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo.current
                 val isTv = LocalTvMode.current
                 val contentPad = adaptiveInfo.contentPadding(isTv)
@@ -187,6 +191,44 @@ fun ReviewsScreen(
                             )
                         }
                     }
+                    // AniList reviews (Wave 4.3) between household and TMDB.
+                    current.anilist?.let { anilist ->
+                        item(key = "anilist-header") {
+                            Text(
+                                text = stringResource(Res.string.detail_anilist_reviews_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        items(
+                            items = anilist.reviews,
+                            key = { review -> "anilist-${review.url}-${review.author}" },
+                            contentType = { "anilistReview" },
+                        ) { review ->
+                            val key = "anilist-${review.url}-${review.author}"
+                            val translated = current.translatedBodies[key]
+                            AniListReviewCard(
+                                review = review,
+                                displayContent = translated,
+                                translationToggle = translationTarget?.let { target ->
+                                    {
+                                        TextButton(onClick = { viewModel.toggleTranslation(key, review.body, target) }) {
+                                            Text(
+                                                stringResource(
+                                                    if (translated != null) {
+                                                        Res.string.detail_reviews_show_original
+                                                    } else {
+                                                        Res.string.detail_reviews_translate
+                                                    },
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
                     items(
                         count = current.reviews.size,
                         key = { index -> current.reviews[index].id.ifEmpty { "review_$index" } },
@@ -196,8 +238,27 @@ fun ReviewsScreen(
                         // the focus ring lets a long review list be scrolled
                         // to the end with the D-pad.
                         val reviewFocusState = rememberTvFocusState(focusedScale = 1.01f)
+                        val review = current.reviews[index]
+                        val key = "tmdb-${review.id.ifEmpty { index.toString() }}"
+                        val translated = current.translatedBodies[key]
                         TmdbReviewCard(
-                            review = current.reviews[index],
+                            review = review,
+                            displayContent = translated,
+                            translationToggle = translationTarget?.let { target ->
+                                {
+                                    TextButton(onClick = { viewModel.toggleTranslation(key, review.content, target) }) {
+                                        Text(
+                                            stringResource(
+                                                if (translated != null) {
+                                                    Res.string.detail_reviews_show_original
+                                                } else {
+                                                    Res.string.detail_reviews_translate
+                                                },
+                                            ),
+                                        )
+                                    }
+                                }
+                            },
                             modifier = if (isTv) {
                                 Modifier
                                     .then(reviewFocusState.focusModifier)
@@ -372,6 +433,10 @@ internal fun TmdbReviewCard(
     review: TmdbReview,
     contentMaxLines: Int = Int.MAX_VALUE,
     modifier: Modifier = Modifier,
+    /** Translated body override (Wave 4.3); null renders the original content. */
+    displayContent: String? = null,
+    /** Translation toggle rendered under the body (Wave 4.3); null hides it. */
+    translationToggle: (@Composable () -> Unit)? = null,
 ) {
     // Display name falls back username-first: TMDB often ships an
     // empty author_details.name for casual reviewers.
@@ -432,11 +497,78 @@ internal fun TmdbReviewCard(
             }
         }
         Text(
-            text = review.content,
+            text = displayContent ?: review.content,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
             maxLines = contentMaxLines,
             overflow = TextOverflow.Ellipsis,
         )
+        translationToggle?.invoke()
+    }
+}
+
+/** AniList review card (Wave 4.3) — same shell vocabulary as [TmdbReviewCard]. */
+@Composable
+internal fun AniListReviewCard(
+    review: com.raulshma.jellyplay.core.model.AniListReview,
+    modifier: Modifier = Modifier,
+    displayContent: String? = null,
+    translationToggle: (@Composable () -> Unit)? = null,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ShapeCache.smooth16)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = review.author?.take(1)?.uppercase().orEmpty().ifBlank { "?" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column {
+                Text(
+                    text = review.author.orEmpty(),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                review.score?.let { score ->
+                    Text(
+                        text = stringResource(Res.string.detail_review_rating, formatFixed(score.toDouble(), 1)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        review.summary?.takeIf { it.isNotBlank() }?.let { summary ->
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Text(
+            text = displayContent ?: review.body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+        )
+        translationToggle?.invoke()
     }
 }

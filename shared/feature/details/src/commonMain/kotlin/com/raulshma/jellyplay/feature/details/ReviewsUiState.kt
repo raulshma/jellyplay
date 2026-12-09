@@ -17,6 +17,10 @@ sealed interface ReviewsUiState {
         val reviews: List<TmdbReview>,
         /** Household reviews (Wave 3.4) ahead of the TMDB list; null = feature unavailable. */
         val household: HouseholdReviews? = null,
+        /** AniList reviews (Wave 4.3); null = section absent. */
+        val anilist: com.raulshma.jellyplay.core.model.AniListReviews? = null,
+        /** Translated review bodies by card key (Wave 4.3); absent key = original text. */
+        val translatedBodies: Map<String, String> = emptyMap(),
     ) : ReviewsUiState
     data class Error(val message: String) : ReviewsUiState
 }

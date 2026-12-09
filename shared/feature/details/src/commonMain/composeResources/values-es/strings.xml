@@ -685,7 +685,6 @@
     <string name="detail_household_save">Guardar</string>
     <string name="detail_household_cancel">Cancelar</string>
     <string name="detail_arr_downloading_percent">Descargando %1$d%%</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_content_warnings_title">Advertencias de contenido</string>
     <string name="detail_dtdd_track_triggers">Seguir desencadenantes</string>
     <string name="detail_dtdd_not_reported">%1$s: no reportado</string>
@@ -696,4 +695,8 @@
     <string name="detail_ribbon_certified_fresh">RT Certified Fresh</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d</string>
     <string name="detail_person_awards_title">Premios</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_anilist_reviews_title">Reseñas de AniList</string>
+    <string name="detail_reviews_translate">Traducir</string>
+    <string name="detail_reviews_show_original">Mostrar original</string>
 </resources>

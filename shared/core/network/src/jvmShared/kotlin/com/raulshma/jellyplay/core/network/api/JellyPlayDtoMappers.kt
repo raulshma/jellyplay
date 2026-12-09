@@ -26,6 +26,8 @@ import com.raulshma.jellyplay.core.model.CatchUpEntry
 import com.raulshma.jellyplay.core.model.CatchUpSummary
 import com.raulshma.jellyplay.core.model.ContentWarning
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.AniListReview
+import com.raulshma.jellyplay.core.model.AniListReviews
 import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.WikidataAward
@@ -312,6 +314,25 @@ fun JellyPlayWikidataAwardsEntry.toModel(): WikidataAwards =
 /** [JellyPlayAwardRibbonsEntry] → the ribbons model. */
 fun JellyPlayAwardRibbonsEntry.toModel(): AwardRibbons =
     AwardRibbons(certifiedFresh, letterboxdRank)
+
+/** [JellyPlayAniListReviewsEntry] → the AniList reviews model. */
+fun JellyPlayAniListReviewsEntry.toModel(): AniListReviews =
+    AniListReviews(
+        siteUrl = siteUrl,
+        reviews = reviews.map { review ->
+            AniListReview(
+                author = review.author,
+                authorUrl = review.authorUrl,
+                summary = review.summary,
+                body = review.body,
+                score = review.score,
+                rating = review.rating,
+                ratingAmount = review.ratingAmount,
+                createdAt = review.createdAt,
+                url = review.url,
+            )
+        },
+    )
 
 /** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */
 fun JellyPlayActivityEntry.toModel(): ActivityEntry? {

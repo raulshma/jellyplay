@@ -671,7 +671,6 @@
     <string name="detail_household_save">保存</string>
     <string name="detail_household_cancel">キャンセル</string>
     <string name="detail_arr_downloading_percent">ダウンロード中 %1$d%%</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_content_warnings_title">コンテンツ警告</string>
     <string name="detail_dtdd_track_triggers">トリガーを追跡</string>
     <string name="detail_dtdd_not_reported">%1$s: 報告なし</string>
@@ -682,4 +681,8 @@
     <string name="detail_ribbon_certified_fresh">RT認定フレッシュ</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d位</string>
     <string name="detail_person_awards_title">受賞歴</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_anilist_reviews_title">AniListレビュー</string>
+    <string name="detail_reviews_translate">翻訳</string>
+    <string name="detail_reviews_show_original">原文を表示</string>
 </resources>

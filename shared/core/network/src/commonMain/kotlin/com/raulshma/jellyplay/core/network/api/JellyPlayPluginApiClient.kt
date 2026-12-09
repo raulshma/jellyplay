@@ -45,7 +45,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayMediaTagsRoutes,
     JellyPlayCatchUpRoutes,
     JellyPlayDtddRoutes,
-    JellyPlayWikidataRoutes
+    JellyPlayWikidataRoutes,
+    JellyPlayReviewsRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -1154,6 +1155,47 @@ data class JellyPlayAwardRibbonsEntry(
 @Serializable
 data class JellyPlayAwardRibbonsResult(
     val ribbons: JellyPlayAwardRibbonsEntry? = null,
+)
+
+/** One AniList review (`GET jellyplay/anilist/reviews`). */
+@Serializable
+data class JellyPlayAniListReviewEntry(
+    val author: String? = null,
+    val authorUrl: String? = null,
+    val summary: String? = null,
+    val body: String = "",
+    val score: Int? = null,
+    val rating: Int = 0,
+    val ratingAmount: Int = 0,
+    val createdAt: String? = null,
+    val url: String? = null,
+)
+
+@Serializable
+data class JellyPlayAniListReviewsEntry(
+    val siteUrl: String? = null,
+    val reviews: List<JellyPlayAniListReviewEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayAniListReviewsResult(
+    val reviews: JellyPlayAniListReviewsEntry? = null,
+)
+
+@Serializable
+data class JellyPlayTranslationResultEntry(
+    val translated: String = "",
+    val target: String = "",
+)
+
+@Serializable
+data class JellyPlayTranslationResult(
+    val result: JellyPlayTranslationResultEntry? = null,
+)
+
+@Serializable
+data class JellyPlayTranslationLanguagesResult(
+    val languages: List<String> = emptyList(),
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

@@ -87,6 +87,9 @@ val detailsModule: Module = module {
             seerrRepository = get(),
             // Household reviews (Wave 3.4) — the core:data single.
             socialRepository = get(),
+            // AniList + translation (Wave 4.3) — the plugin family single.
+            reviewsExtraRoutes = get(),
+            projections = get(),
         )
     }
     viewModel {

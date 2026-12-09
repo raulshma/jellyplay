@@ -18,6 +18,7 @@ import com.raulshma.jellyplay.core.model.normalizeServerAddress
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.AniListReviews
 import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.WikidataAwards
@@ -1050,6 +1051,32 @@ class JellyPlayPluginApiClientImpl(
         }
         val text = requester.getBodyText(path) ?: return@runCatchingIO null
         json.decodeFromString<JellyPlayAwardRibbonsResult>(text).ribbons?.toModel()
+    }
+
+    // ------------------------------------------------------------------
+    // AniList reviews & translation
+    // ------------------------------------------------------------------
+
+    override suspend fun getAniListReviews(anilistId: Int): Result<AniListReviews?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/anilist/reviews?anilistId=$anilistId")
+            ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayAniListReviewsResult>(text).reviews?.toModel()
+    }
+
+    override suspend fun translateReview(text: String, target: String): Result<String?> = runCatchingIO {
+        val body = buildJsonObject {
+            put("text", text)
+            put("target", target)
+        }
+        val response = requester.postForTextOrNull("/jellyplay/translation", body.toString())
+            ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayTranslationResult>(response).result?.translated
+    }
+
+    override suspend fun getTranslationLanguages(): Result<List<String>> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/translation/languages")
+            ?: throw Exception("JellyPlay translation languages fetch failed")
+        json.decodeFromString<JellyPlayTranslationLanguagesResult>(text).languages
     }
 
     // ------------------------------------------------------------------

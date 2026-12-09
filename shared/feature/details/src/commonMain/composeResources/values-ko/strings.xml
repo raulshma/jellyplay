@@ -671,7 +671,6 @@
     <string name="detail_household_save">저장</string>
     <string name="detail_household_cancel">취소</string>
     <string name="detail_arr_downloading_percent">다운로드 중 %1$d%%</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_content_warnings_title">콘텐츠 경고</string>
     <string name="detail_dtdd_track_triggers">트리거 추적</string>
     <string name="detail_dtdd_not_reported">%1$s: 보고 없음</string>
@@ -682,4 +681,8 @@
     <string name="detail_ribbon_certified_fresh">RT 인증 프레시</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d위</string>
     <string name="detail_person_awards_title">수상 내역</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_anilist_reviews_title">AniList 리뷰</string>
+    <string name="detail_reviews_translate">번역</string>
+    <string name="detail_reviews_show_original">원문 표시</string>
 </resources>
