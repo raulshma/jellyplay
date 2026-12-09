@@ -252,6 +252,11 @@ data class DetailUiState(
     val arrTitleStatusRows: List<ArrTitleStatusRow> = emptyList(),
     val arrTitleStatusLoaded: Boolean = false,
     val bazarrBridgeServers: List<ArrBridgeExternalServer> = emptyList(),
+    // Live *arr download progress for the current item (Wave 3.6), folded
+    // from the hoisted ArrProgressStore in the VM's combine; null = not downloading.
+    val arrProgressFraction: Float? = null,
+    /** Import-pickup successor for the current item (Wave 3.6) — the screen redirects to it. */
+    val arrSuccessorItemId: String? = null,
     // Book-only extras (BOOK media type, null otherwise): the resolved format,
     // the local TOC cache (contents + page count), and the reader marks
     // counts. Written by the VM's loadBookExtras — the cache row comes from

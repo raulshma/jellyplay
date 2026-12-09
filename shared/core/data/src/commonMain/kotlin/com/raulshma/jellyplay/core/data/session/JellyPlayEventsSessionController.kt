@@ -245,6 +245,9 @@ class JellyPlayEventsSessionController(
                 Log.d(TAG, "Maintenance active=${event.active}")
             is JellyPlayPluginEvent.MaintenanceReminder ->
                 Log.d(TAG, "Maintenance reminder received")
+            // Import pickup refreshes via ArrProgressStore's own collection.
+            is JellyPlayPluginEvent.ArrArrival ->
+                Log.d(TAG, "Arr arrival: ${event.key} -> ${event.jellyfinItemId}")
             is JellyPlayPluginEvent.Unknown ->
                 Log.d(TAG, "Unknown plugin event: ${event.event}")
         }

@@ -874,6 +874,11 @@ sealed class Route : NavKey {
         override val isModal = true
     }
 
+    /** Admin Seerr automations (Wave 3.6, `seerr-automations` feature): permission audit + import/sync runs. */
+    @Serializable data object AdminSeerrAutomations : Route() {
+        override val isModal = true
+    }
+
     @Serializable data object UserStatistics : Route()
 
     @Serializable data class UserStatisticsDetail(val userId: String) : Route() {

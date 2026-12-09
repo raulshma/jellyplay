@@ -48,6 +48,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_downloading_percent
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_episodes_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_open_in
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_status_chip
@@ -78,8 +79,10 @@ internal fun DetailExternalLinksRow(
     // overrides this to a start-aligned arrangement matching its chip rows.
     arrangement: Arrangement.Horizontal =
         Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+    /** Live *arr download fraction (Wave 3.6); null renders no chip. */
+    downloadProgressFraction: Float? = null,
 ) {
-    if (links.isEmpty()) return
+    if (links.isEmpty() && downloadProgressFraction == null) return
     val uriHandler = LocalUriHandler.current
 
     FlowRow(
@@ -87,6 +90,21 @@ internal fun DetailExternalLinksRow(
         horizontalArrangement = arrangement,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        downloadProgressFraction?.let { fraction ->
+            SuggestionChip(
+                onClick = {},
+                enabled = false,
+                label = {
+                    Text(
+                        text = stringResource(
+                            Res.string.detail_arr_downloading_percent,
+                            (fraction.coerceIn(0f, 1f) * 100).toInt(),
+                        ),
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+            )
+        }
         links.forEach { link ->
             val brandColor = externalLinkBrandColor(link.url)
             SuggestionChip(

@@ -10,6 +10,7 @@ import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
 import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.ArrItemProgress
 import com.raulshma.jellyplay.core.model.MaintenanceLockMode
 import com.raulshma.jellyplay.core.model.MaintenanceMode
 import com.raulshma.jellyplay.core.model.MaintenanceState
@@ -363,6 +364,16 @@ class JellyPlayPluginApiClientImpl(
     override suspend fun probeArrServer(pluginServerId: String): Result<JellyPlayArrProbe> = runCatchingIO {
         val text = getBodyTextOr404("/jellyplay/arr/servers/$pluginServerId/status", "JellyPlay arr probe failed")
         json.decodeFromString<JellyPlayArrProbe>(text)
+    }
+
+    override suspend fun getArrProgress(keys: List<String>): Result<List<ArrItemProgress>> = runCatchingIO {
+        if (keys.isEmpty()) return@runCatchingIO emptyList()
+        val joined = keys.joinToString(",") { java.net.URLEncoder.encode(it, "UTF-8") }
+        val text = requester.getBodyText("/jellyplay/arr/progress?keys=$joined")
+            ?: return@runCatchingIO emptyList()
+        json.decodeFromString<JellyPlayArrProgressResult>(text).progress.map { entry ->
+            ArrItemProgress(key = entry.key, fraction = entry.fraction, state = entry.state, kind = entry.kind)
+        }
     }
 
     // ------------------------------------------------------------------
@@ -919,6 +930,34 @@ class JellyPlayPluginApiClientImpl(
         )
         json.decodeFromString<JellyPlayMaintenanceResult>(text).state?.toModel()
             ?: throw Exception("JellyPlay maintenance clear failed: missing state")
+    }
+
+    // ------------------------------------------------------------------
+    // seerr automations (admin)
+    // ------------------------------------------------------------------
+
+    override suspend fun getSeerrPermissionAudit(): Result<List<JellyPlaySeerrAuditEntry>> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/seerrautomation/audit", "JellyPlay seerr automation audit failed")
+        json.decodeFromString<JellyPlaySeerrAuditResult>(text).audit
+    }
+
+    override suspend fun importSeerrUsers(): Result<Int> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/seerrautomation/import-users",
+            "{}",
+            "JellyPlay seerr user import failed",
+        )
+        json.decodeFromString<JellyPlaySeerrImportResult>(text).created
+    }
+
+    override suspend fun syncSeerrWatchlist(): Result<Pair<Int, Int>> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/seerrautomation/sync-watchlist",
+            "{}",
+            "JellyPlay seerr watchlist sync failed",
+        )
+        val result = json.decodeFromString<JellyPlaySeerrWatchlistSyncResult>(text)
+        result.added to result.removed
     }
 
     /** Token-free GET for the login screen's pre-session probe (blocking — always inside [runCatchingIO]). */

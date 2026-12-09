@@ -100,6 +100,8 @@ fun AdminDashboardScreen(
     onHiddenContent: () -> Unit = {},
     /** Gated on the companion plugin's `maintenance-mode` feature; off = no tile. */
     onMaintenance: () -> Unit = {},
+    /** Gated on the companion plugin's `seerr-automations` feature; off = no tile. */
+    onSeerrAutomations: () -> Unit = {},
     viewModel: AdminDashboardViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -108,6 +110,7 @@ fun AdminDashboardScreen(
     val analyticsEnabled by viewModel.jellyPlayAnalyticsEnabled.collectAsStateWithLifecycle()
     val hiddenContentEnabled by viewModel.jellyPlayHiddenContentEnabled.collectAsStateWithLifecycle()
     val maintenanceEnabled by viewModel.jellyPlayMaintenanceEnabled.collectAsStateWithLifecycle()
+    val seerrAutomationsEnabled by viewModel.jellyPlaySeerrAutomationsEnabled.collectAsStateWithLifecycle()
     val contractMismatch by viewModel.jellyPlayContractMismatch.collectAsStateWithLifecycle()
     val pluginVersion by viewModel.jellyPlayPluginVersion.collectAsStateWithLifecycle()
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -294,6 +297,8 @@ fun AdminDashboardScreen(
                     showHiddenContent = hiddenContentEnabled,
                     onMaintenance = onMaintenance,
                     showMaintenance = maintenanceEnabled,
+                    onSeerrAutomations = onSeerrAutomations,
+                    showSeerrAutomations = seerrAutomationsEnabled,
                     contractMismatch = contractMismatch,
                     pluginVersion = pluginVersion,
                     onStopSession = { viewModel.showStopSessionDialog(it) },
@@ -337,6 +342,9 @@ private fun DashboardContent(
     onMaintenance: () -> Unit = {},
     showHiddenContent: Boolean = false,
     showMaintenance: Boolean = false,
+    /** Gated on the companion plugin's `seerr-automations` feature; off = no tile. */
+    onSeerrAutomations: () -> Unit = {},
+    showSeerrAutomations: Boolean = false,
     /** Non-null when the probe decoded a payload this client's contract gate refuses — the one-line drift hint (the plugin tiles gate closed). */
     contractMismatch: JellyPlayContractMismatch? = null,
     /** The plugin's served version from the last decoded probe (names the server's build in the hint). */
@@ -478,6 +486,8 @@ private fun DashboardContent(
                 onHiddenContent = onHiddenContent,
                 showMaintenance = showMaintenance,
                 onMaintenance = onMaintenance,
+                showSeerrAutomations = showSeerrAutomations,
+                onSeerrAutomations = onSeerrAutomations,
             )
         }
     }

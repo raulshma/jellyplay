@@ -149,6 +149,13 @@ class AdminDashboardViewModel(
         pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.MaintenanceMode)
 
     /**
+     * Whether the dashboard may offer the Seerr automations tile: the
+     * maintenance tile's gate shape over the `seerr-automations` key.
+     */
+    val jellyPlaySeerrAutomationsEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.SeerrAutomations)
+
+    /**
      * The plugin's own version from the last decoded probe (null before it) —
      * the dashboard's contract-mismatch line names it.
      */

@@ -257,13 +257,31 @@ internal fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    MainHomeContent(
-        state = state,
-        viewModel = viewModel,
-        callbacks = callbacks,
-        musicContent = musicContent,
-        surpriseRequests = surpriseRequests,
-    )
+    // *arr download rings (Wave 3.6): ONE hoisted store read at the host;
+    // cards consume the map synchronously (zero per-card effects).
+    val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore = org.koin.compose.koinInject()
+    val arrProgress by arrProgressStore.progress.collectAsStateWithLifecycle()
+    LaunchedEffect(state.sections) {
+        val keys = state.sections.flatMap { it.items }.mapNotNull { item ->
+            com.raulshma.jellyplay.core.model.arrProgressKey(
+                item.providerIds?.get("tmdb"),
+                item.providerIds?.get("tvdb"),
+            )
+        }.take(48)
+        arrProgressStore.refresh(keys)
+    }
+
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.raulshma.jellyplay.core.ui.components.LocalArrProgress provides arrProgress,
+    ) {
+        MainHomeContent(
+            state = state,
+            viewModel = viewModel,
+            callbacks = callbacks,
+            musicContent = musicContent,
+            surpriseRequests = surpriseRequests,
+        )
+    }
 }
 
 @Composable

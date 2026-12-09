@@ -735,4 +735,5 @@
     <string name="detail_household_body_hint">Share what you thought (optional)</string>
     <string name="detail_household_save">Save</string>
     <string name="detail_household_cancel">Cancel</string>
+    <string name="detail_arr_downloading_percent">Downloading %1$d%%</string>
 </resources>

@@ -183,6 +183,15 @@ fun MediaDetailScreen(
     val uiState by remember(viewModel) {
         viewModel.uiState.map { it.withoutLateEnrichments() }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(DetailUiState())
+
+    // Import pickup (Wave 3.6): an arrival naming this title's successor
+    // redirects the open detail in place.
+    LaunchedEffect(uiState.arrSuccessorItemId) {
+        val successor = uiState.arrSuccessorItemId
+        if (successor != null && successor != itemId) {
+            onItemClick(successor)
+        }
+    }
     // Download-lifecycle slice, slim projection: the always-composed
     // root needs only the button spinner + picker + downloaded-ids +
     // cellular-warning fields (they flow into DetailContentState below), so

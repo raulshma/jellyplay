@@ -159,6 +159,7 @@ class JellyPlayFeatureGate(
             JellyPlayPluginFeatures.UserReviews,
             JellyPlayPluginFeatures.ActivityFeed,
             JellyPlayPluginFeatures.MaintenanceMode,
+            JellyPlayPluginFeatures.SeerrAutomations,
         )
     }
 }

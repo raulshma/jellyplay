@@ -46,6 +46,14 @@ sealed interface JellyPlayPluginEvent {
     /** Per-user playback reminder during an active window (refreshes the banner too). */
     data class MaintenanceReminder(val message: String, val endsAtMs: Long?) : JellyPlayPluginEvent
 
+    /** *arr import pickup (Wave 3.6): a download landed; [jellyfinItemId] is the successor when resolvable. */
+    data class ArrArrival(
+        val key: String,
+        val kind: String,
+        val jellyfinItemId: String?,
+        val ts: Long,
+    ) : JellyPlayPluginEvent
+
     /** Unrecognized event name — forward-compatible pass-through. */
     data class Unknown(val event: String, val data: String) : JellyPlayPluginEvent
 }
@@ -187,6 +195,15 @@ class JellyPlayEventsRepository(
                 } else {
                     JellyPlayPluginEvent.Maintenance(active, message, endsAt)
                 }
+            }
+            "arr-arrival" -> {
+                val payload = obj(sse.data) ?: return null
+                JellyPlayPluginEvent.ArrArrival(
+                    key = payload.text("key") ?: return null,
+                    kind = payload.text("kind").orEmpty(),
+                    jellyfinItemId = payload.text("jellyfinItemId"),
+                    ts = (payload["ts"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull ?: 0L,
+                )
             }
             "session-started", "playback-started", "user-locked-out" -> {
                 val payload = obj(sse.data) ?: return null

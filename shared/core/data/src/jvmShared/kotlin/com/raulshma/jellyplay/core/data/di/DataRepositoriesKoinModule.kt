@@ -39,6 +39,8 @@ import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepository
 import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.HiddenContentRepository
 import com.raulshma.jellyplay.core.data.repository.HiddenContentRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.ArrProgressStore
+import com.raulshma.jellyplay.core.data.repository.ArrProgressStoreImpl
 import com.raulshma.jellyplay.core.data.repository.MaintenanceRepository
 import com.raulshma.jellyplay.core.data.repository.MaintenanceRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SmartPlaylistRepository
@@ -263,6 +265,19 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<MaintenanceRepository> { get<MaintenanceRepositoryImpl>() }
+
+    // Arr progress + import pickup (Wave 3.6): the hoisted ring store over
+    // the arr-bridge routes; arrivals stream off the events repository.
+    single {
+        ArrProgressStoreImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            eventsRepository = getOrNull(),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<ArrProgressStore> { get<ArrProgressStoreImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

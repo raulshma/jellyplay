@@ -125,6 +125,12 @@ private data class HiddenContentUiState(
     val hideConfirmPending: Boolean = false,
 )
 
+/** The Arr progress combine group (Wave 3.6): live fraction + import successor. */
+private data class ArrProgressUiState(
+    val fraction: Float? = null,
+    val successorItemId: String? = null,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class DetailViewModel internal constructor(
     // Storage probe seam (StatFs/usable-space behind [getAvailableStorageBytes]);
@@ -275,6 +281,8 @@ class DetailViewModel internal constructor(
      * Nullable-with-default like the spoiler seam above.
      */
     private val hiddenContentRepository: com.raulshma.jellyplay.core.data.repository.HiddenContentRepository? = null,
+    /** Arr progress/import-pickup store (Wave 3.6); null (unwired tests) parks the ring hidden. */
+    private val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore? = null,
 ) : JellyPlayViewModel() {
 
     /** The disable-confirmation visibility slot (cleared before the write dispatches — the dialog rule). */
@@ -303,6 +311,23 @@ class DetailViewModel internal constructor(
      * time.
      */
     private val _session = MutableStateFlow<DetailSession?>(null)
+
+    init {
+        // Refresh the current item's download progress whenever the loaded
+        // detail changes (the fold below reads the map keyed by provider ids).
+        arrProgressStore?.let { store ->
+            launch {
+                _session.collect { session ->
+                    val detail = session?.detail ?: return@collect
+                    val key = com.raulshma.jellyplay.core.model.arrProgressKey(
+                        detail.providerIds["tmdb"],
+                        detail.providerIds["tvdb"],
+                    )
+                    if (key != null) store.refresh(listOf(key))
+                }
+            }
+        }
+    }
 
     /**
      * One-shot user-facing messages. Buffered so a message emitted before the
@@ -575,6 +600,25 @@ class DetailViewModel internal constructor(
                 )
             }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), HiddenContentUiState())
         } ?: MutableStateFlow(HiddenContentUiState())
+        // Group 8 — Arr progress/import pickup (Wave 3.6): the fraction for
+        // the current item + the successor redirect when an arrival lands.
+        val arrProgress = arrProgressStore?.let { store ->
+            combine(store.progress, store.arrivals, _session) { progress, arrival, session ->
+                val detail = session?.detail
+                val key = detail?.let {
+                    com.raulshma.jellyplay.core.model.arrProgressKey(
+                        it.providerIds["tmdb"],
+                        it.providerIds["tvdb"],
+                    )
+                }
+                ArrProgressUiState(
+                    fraction = key?.let { progress[it]?.fraction },
+                    successorItemId = arrival?.jellyfinItemId?.takeIf { successor ->
+                        key != null && arrival.key == key && successor != session?.itemId
+                    },
+                )
+            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), ArrProgressUiState())
+        } ?: MutableStateFlow(ArrProgressUiState())
 
         combine(core, seerrRequest, seerrFlags, themePlaying) { primary, request, flags, playing ->
             primary.copy(
@@ -586,7 +630,7 @@ class DetailViewModel internal constructor(
                 themeMusicPlaying = playing,
             )
         }.let { fourWay ->
-            combine(fourWay, titleIssues, spoilerGuard, hiddenContent) { primary, issues, spoiler, hiddenState ->
+            combine(fourWay, titleIssues, spoilerGuard, hiddenContent, arrProgress) { primary, issues, spoiler, hiddenState, arr ->
                 primary.copy(
                     seerrTitleIssues = issues,
                     spoilerGuardEnabled = spoiler.enabled,
@@ -595,6 +639,8 @@ class DetailViewModel internal constructor(
                     hiddenContentEnabled = hiddenState.enabled,
                     hiddenToggleAvailable = hiddenState.available,
                     hiddenHideConfirmPending = hiddenState.hideConfirmPending,
+                    arrProgressFraction = arr.fraction,
+                    arrSuccessorItemId = arr.successorItemId,
                 )
             }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DetailUiState())

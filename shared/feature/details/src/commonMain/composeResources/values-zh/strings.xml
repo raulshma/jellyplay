@@ -672,4 +672,5 @@
     <string name="detail_household_body_hint">分享你的想法（可选）</string>
     <string name="detail_household_save">保存</string>
     <string name="detail_household_cancel">取消</string>
+    <string name="detail_arr_downloading_percent">正在下载 %1$d%%</string>
 </resources>

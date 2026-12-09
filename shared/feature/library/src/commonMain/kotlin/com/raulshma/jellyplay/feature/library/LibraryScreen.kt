@@ -207,6 +207,24 @@ internal fun LibraryScreen(
         }
     }
 
+    // *arr download rings (Wave 3.6): one hoisted store read at the host;
+    // cards consume the map synchronously (zero per-card effects).
+    val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore = org.koin.compose.koinInject()
+    val arrProgress by arrProgressStore.progress.collectAsStateWithLifecycle()
+    LaunchedEffect(appendState) {
+        arrProgressStore.refresh(
+            pagedItems.itemSnapshotList.items.mapNotNull { item ->
+                com.raulshma.jellyplay.core.model.arrProgressKey(
+                    item.providerIds?.get("tmdb"),
+                    item.providerIds?.get("tvdb"),
+                )
+            }.take(48),
+        )
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.raulshma.jellyplay.core.ui.components.LocalArrProgress provides arrProgress,
+    ) {
+
     // Derives from the browser state (the single source of truth), not the
     // nav-arg parameter. The nav-arg still drives the
     // configureSection/clearSectionMode LaunchedEffect above.
@@ -367,4 +385,5 @@ internal fun LibraryScreen(
         resetDialogVisible = resetDialogVisible,
         openSheetState = openSheetState,
     )
+    }
 }

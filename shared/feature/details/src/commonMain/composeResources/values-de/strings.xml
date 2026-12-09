@@ -684,4 +684,5 @@
     <string name="detail_household_body_hint">Teile deine Gedanken (optional)</string>
     <string name="detail_household_save">Speichern</string>
     <string name="detail_household_cancel">Abbrechen</string>
+    <string name="detail_arr_downloading_percent">Wird heruntergeladen: %1$d%%</string>
 </resources>

@@ -72,6 +72,7 @@ object JellyPlayPluginFeatures {
     const val UserReviews = "user-reviews"
     const val ActivityFeed = "activity-feed"
     const val MaintenanceMode = "maintenance-mode"
+    const val SeerrAutomations = "seerr-automations"
 }
 
 /**

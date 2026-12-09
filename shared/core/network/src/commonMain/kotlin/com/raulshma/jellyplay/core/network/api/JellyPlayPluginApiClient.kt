@@ -40,7 +40,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayHiddenContentRoutes,
     JellyPlayVideoBookmarksRoutes,
     JellyPlaySocialRoutes,
-    JellyPlayMaintenanceRoutes
+    JellyPlayMaintenanceRoutes,
+    JellyPlaySeerrAutomationsRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -855,6 +856,48 @@ data class JellyPlayMaintenanceEntry(
 @Serializable
 data class JellyPlayMaintenanceResult(
     val state: JellyPlayMaintenanceEntry? = null,
+)
+
+/** One *arr queue progress row (`GET jellyplay/arr/progress`). */
+@Serializable
+data class JellyPlayArrProgressEntry(
+    val key: String,
+    val fraction: Float = 0f,
+    val state: String = "",
+    val kind: String = "",
+)
+
+@Serializable
+data class JellyPlayArrProgressResult(
+    val progress: List<JellyPlayArrProgressEntry> = emptyList(),
+)
+
+/** One Seerr permission-audit row (`GET jellyplay/seerrautomation/audit`). */
+@Serializable
+data class JellyPlaySeerrAuditEntry(
+    val jellyfinUserId: String,
+    val jellyfinUsername: String = "",
+    val jellyfinIsAdmin: Boolean = false,
+    val hasSeerrAccount: Boolean = false,
+    val seerrUsername: String? = null,
+    val seerrPermissions: Int? = null,
+    val mismatch: Boolean = false,
+)
+
+@Serializable
+data class JellyPlaySeerrAuditResult(
+    val audit: List<JellyPlaySeerrAuditEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlaySeerrImportResult(
+    val created: Int = 0,
+)
+
+@Serializable
+data class JellyPlaySeerrWatchlistSyncResult(
+    val added: Int = 0,
+    val removed: Int = 0,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
 import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.ArrItemProgress
 import com.raulshma.jellyplay.core.model.MaintenanceLockMode
 import com.raulshma.jellyplay.core.model.MaintenanceMode
 import com.raulshma.jellyplay.core.model.MaintenanceState
@@ -441,6 +442,13 @@ interface JellyPlayArrRoutes {
 
     /** Admin reachability probe for one bridge server; 403 for non-admins surfaces as a failed Result. */
     suspend fun probeArrServer(pluginServerId: String): Result<JellyPlayArrProbe>
+
+    /**
+     * Live queue progress for provider keys ("tmdb:{id}"/"tvdb:{id}");
+     * only keys currently downloading/importing appear. 404 (old plugin)
+     * degrades to an empty list — rings simply never render.
+     */
+    suspend fun getArrProgress(keys: List<String>): Result<List<ArrItemProgress>>
 }
 
 /**
@@ -632,4 +640,20 @@ interface JellyPlayMaintenanceRoutes {
 
     /** Admin clear: disables the window and restores journaled accounts. */
     suspend fun clearMaintenanceWindow(): Result<MaintenanceState>
+}
+
+/**
+ * The Seerr automations admin role — the `seerr-automations` contract area
+ * (`jellyplay/seerrautomation…`): permission audit + on-demand import/sync
+ * runs. Admin-only routes; failures surface as failed Results.
+ */
+interface JellyPlaySeerrAutomationsRoutes {
+    /** Per-user Jellyfin-vs-Seerr permission audit rows. */
+    suspend fun getSeerrPermissionAudit(): Result<List<JellyPlaySeerrAuditEntry>>
+
+    /** Runs the Jellyfin→Seerr user import now; returns the created count. */
+    suspend fun importSeerrUsers(): Result<Int>
+
+    /** Runs one bidirectional watchlist sync pass for every user; returns (added, removed). */
+    suspend fun syncSeerrWatchlist(): Result<Pair<Int, Int>>
 }

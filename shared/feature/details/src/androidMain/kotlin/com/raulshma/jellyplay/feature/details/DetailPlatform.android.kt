@@ -157,6 +157,8 @@ fun androidDetailsModule(context: Context): Module = module {
             spoilerGuardRepository = get(),
             // Hidden Content state (Wave 3.2) — the core:data single.
             hiddenContentRepository = get(),
+            // Arr progress/import pickup (Wave 3.6) — the core:data single.
+            arrProgressStore = get(),
         )
     }
     // #147 merge: Collection/Person VMs left commonMain when their closure

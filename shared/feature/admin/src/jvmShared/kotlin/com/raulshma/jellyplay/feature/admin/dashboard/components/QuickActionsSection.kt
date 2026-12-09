@@ -37,6 +37,7 @@ import com.composables.icons.tabler.outline.DeviceDesktop
 import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.Graph
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.composables.icons.tabler.outline.Puzzle
 import com.composables.icons.tabler.outline.Transform
 import com.composables.icons.tabler.outline.Users
 import com.composables.icons.tabler.outline.Trash
@@ -57,6 +58,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stale_medi
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_users_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_an_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_title
@@ -101,6 +103,9 @@ fun QuickActionsSection(
     /** The Maintenance Mode tile (Wave 3.5), gated on `maintenance-mode`. */
     showMaintenance: Boolean = false,
     onMaintenance: () -> Unit = {},
+    /** The Seerr automations tile (Wave 3.6), gated on `seerr-automations`. */
+    showSeerrAutomations: Boolean = false,
+    onSeerrAutomations: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -203,7 +208,7 @@ fun QuickActionsSection(
         // The JellyPlay companion-plugin tiles — each gated by its
         // own feature key, so the row composes only where the plugin exposes
         // at least one of them (a stock server never renders it).
-        if (showTranscodes || showBroadcast || showAnalytics || showHiddenContent || showMaintenance) {
+        if (showTranscodes || showBroadcast || showAnalytics || showHiddenContent || showMaintenance || showSeerrAutomations) {
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -256,6 +261,16 @@ fun QuickActionsSection(
                         iconBackgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = onMaintenance,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showSeerrAutomations) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Puzzle,
+                        label = stringResource(Res.string.admin_seerrautomation_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = onSeerrAutomations,
                         modifier = Modifier.weight(1f),
                     )
                 }

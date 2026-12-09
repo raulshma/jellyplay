@@ -685,4 +685,5 @@
     <string name="detail_household_body_hint">Compartilhe sua opinião (opcional)</string>
     <string name="detail_household_save">Salvar</string>
     <string name="detail_household_cancel">Cancelar</string>
+    <string name="detail_arr_downloading_percent">Baixando %1$d%%</string>
 </resources>

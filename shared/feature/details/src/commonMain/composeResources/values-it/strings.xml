@@ -685,4 +685,5 @@
     <string name="detail_household_body_hint">Condividi la tua opinione (facoltativo)</string>
     <string name="detail_household_save">Salva</string>
     <string name="detail_household_cancel">Annulla</string>
+    <string name="detail_arr_downloading_percent">Download %1$d%%</string>
 </resources>

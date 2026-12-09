@@ -501,4 +501,10 @@
     <string name="admin_maintenance_daily_end">Diário até (HH:MM)</string>
     <string name="admin_maintenance_save">Salvar janela</string>
     <string name="admin_maintenance_clear">Limpar e restaurar</string>
+    <string name="admin_seerrautomation_title">Automações do Seerr</string>
+    <string name="admin_seerrautomation_import_users">Importar usuários</string>
+    <string name="admin_seerrautomation_sync_watchlist">Sincronizar watchlists</string>
+    <string name="admin_seerrautomation_jellyfin_admin">Admin do Jellyfin</string>
+    <string name="admin_seerrautomation_no_account">Sem conta Seerr</string>
+    <string name="admin_seerrautomation_mismatch">Divergência de permissões</string>
 </resources>

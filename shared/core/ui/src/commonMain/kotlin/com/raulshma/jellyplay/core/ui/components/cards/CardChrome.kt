@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -209,6 +210,47 @@ fun MediaCardProgressOverlay(
  * the shape for its subtree only.
  */
 val LocalCardShape = staticCompositionLocalOf<Shape?> { null }
+
+/**
+ * The hoisted *arr progress map (Wave 3.6) — provided ONCE per screen host
+ * (home/library) so cards read their ring synchronously with zero per-card
+ * effects; the default empty map renders no rings anywhere unwired.
+ */
+val LocalArrProgress = staticCompositionLocalOf<Map<String, com.raulshma.jellyplay.core.model.ArrItemProgress>> {
+    emptyMap()
+}
+
+/**
+ * The download-progress ring (Wave 3.6): a 28dp arc sweeping the fraction
+ * in the primary color over a translucent track. Null progress renders
+ * nothing (and composes no Canvas).
+ */
+@Composable
+fun ArrProgressRing(
+    progress: com.raulshma.jellyplay.core.model.ArrItemProgress?,
+    modifier: Modifier = Modifier,
+) {
+    if (progress == null) return
+    val ringColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    androidx.compose.foundation.Canvas(modifier = modifier.size(28.dp)) {
+        val stroke = 3.dp.toPx()
+        drawArc(
+            color = trackColor,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+        )
+        drawArc(
+            color = ringColor,
+            startAngle = -90f,
+            sweepAngle = 360f * progress.fraction.coerceIn(0f, 1f),
+            useCenter = false,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+        )
+    }
+}
 
 /**
  * How a card renders its watch progress (the home screen's continue-watching

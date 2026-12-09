@@ -1260,6 +1260,7 @@ internal fun DetailOverviewSection(
                     DetailExternalLinksRow(
                         links = externalLinks,
                         arrangement = Arrangement.spacedBy(12.dp),
+                        downloadProgressFraction = state.core.arrProgressFraction,
                     )
                 }
             }

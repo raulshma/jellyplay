@@ -68,6 +68,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import coil3.compose.LocalPlatformContext
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.progressFor
 
 import com.raulshma.jellyplay.core.ui.animation.fastEffectsSpec
 import com.raulshma.jellyplay.core.ui.animation.pressScale
@@ -491,6 +492,18 @@ fun PosterCard(
                 }
                 QualityBadgeRow(badges = qualityBadges)
             }
+
+            // *arr download ring (Wave 3.6): reads the hoisted store map
+            // synchronously — no per-card effects; absent progress renders nothing.
+            ArrProgressRing(
+                progress = LocalArrProgress.current.progressFor(
+                    item.providerIds?.get("tmdb"),
+                    item.providerIds?.get("tvdb"),
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp, bottom = 6.dp),
+            )
 
             // Bottom-left season/episode chip for episode cards surfaced in
             // Latest Media rows; the series name is shown as the card title.
