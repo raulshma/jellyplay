@@ -236,6 +236,15 @@ internal fun DetailContent(
         isDownloadingPlaylist = state.downloads.isDownloadingPlaylist,
         onDownloadPlaylist = callbacks.download.onOpenPlaylistDownload,
         onDeletePlaylistDownloads = callbacks.download.onDeletePlaylistDownloads,
+        // The Seerr report-issue entry: pref-gated + connected, and the
+        // viewer must be able to view or create issues for it to exist at all.
+        canReportIssue = state.core.showSeerrReportButton && state.core.isSeerrConnected &&
+            state.core.capabilities.remoteDiscovery &&
+            (state.core.seerrTitleIssues.viewer?.canViewIssues == true ||
+                state.core.seerrTitleIssues.viewer?.canCreateIssues == true),
+        reportIssueBadge = if (state.core.showSeerrIssueIndicator) state.core.seerrTitleIssues.badge else null,
+        reportIssueAccent = state.core.showSeerrIssueIndicator && state.core.seerrTitleIssues.badge != null,
+        onReportIssue = callbacks.seerr.onReportIssue,
     )
 
     // ── promoted rail resolution ─────────────────────────────────────

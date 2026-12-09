@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
 import com.raulshma.jellyplay.core.model.arr.ArrCommandName
+import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
 import com.raulshma.jellyplay.core.model.arr.ArrHistoryItem
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
@@ -89,6 +90,9 @@ class RadarrApiClientImpl(
         eventType: Int?,
     ): Result<List<ArrHistoryItem>> =
         engine.getHistory(server, eventType, RadarrHistoryRecord.serializer(), RadarrHistoryRecord::toArrHistoryItem)
+
+    override suspend fun getDownloadHistory(server: ArrServerConfig): Result<List<ArrDownloadEvent>> =
+        engine.getDownloadHistory(server, RadarrHistoryRecord.serializer(), RadarrHistoryRecord::toArrDownloadEvent)
 
     override suspend fun getBlocklist(
         server: ArrServerConfig,

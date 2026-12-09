@@ -85,10 +85,8 @@ class RequestsViewModelPagingInterleaveTest {
         media = SeerrRequestMedia(id = id, tmdbId = id),
     )
 
-    private fun newViewModel(): RequestsViewModel = RequestsViewModel(
-        seerrRepository = seerrRepository,
-        arrRepository = arrRepository,
-    )
+    private fun newViewModel(): RequestsViewModel =
+        requestsViewModel(seerrRepository, arrRepository)
 
     @Test
     fun a_nextPage_tap_landing_mid_flight_is_suppressed_entirely() = runTest(mainDispatcherRule.testDispatcher) {

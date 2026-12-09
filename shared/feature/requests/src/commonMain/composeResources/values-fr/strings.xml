@@ -34,6 +34,7 @@
     <string name="requests_status_processing">En traitement</string>
     <string name="requests_status_partially_available">Partiellement disponible</string>
     <string name="requests_status_deleted">Supprimée</string>
+    <string name="requests_status_blocklisted">Bloquée</string>
     <string name="requests_status_unknown">Inconnu</string>
     <string name="requests_fallback_title">TMDB %1$d</string>
     <string name="requests_metadata_modified">modifiée %1$s</string>
@@ -85,5 +86,38 @@
     <string name="requests_arr_status_warning">Avertissement</string>
     <string name="requests_arr_status_imported">Importé</string>
     <string name="requests_arr_status_unknown">Inconnu</string>
+
+    <!-- Moderation sections -->
+    <string name="requests_section_coming_soon">À venir</string>
+    <string name="requests_section_issues">Problèmes</string>
+    <string name="requests_section_history">Historique</string>
+
+    <!-- Row notes -->
+    <string name="requests_note_orphaned">Orpheline</string>
+    <string name="requests_note_in_theaters">Au cinéma</string>
+    <string name="requests_note_releases">Sortie le %1$s</string>
+    <string name="requests_note_digital">Sortie numérique le %1$s</string>
+    <string name="requests_note_airs">Diffusion le %1$s</string>
+
+    <!-- Section empty states -->
+    <string name="requests_empty_coming_soon_title">Rien à venir</string>
+    <string name="requests_empty_coming_soon_subtitle">Les demandes approuvées qui ne sont pas encore sorties apparaîtront ici</string>
+    <string name="requests_empty_issues_open_title">Aucun problème ouvert</string>
+    <string name="requests_empty_issues_resolved_title">Aucun problème résolu</string>
+    <string name="requests_empty_issues_subtitle">Les problèmes signalés sur les titres de votre bibliothèque apparaîtront ici</string>
+    <string name="requests_empty_history_title">Aucun historique de téléchargement</string>
+    <string name="requests_empty_history_subtitle">Les importations et échecs récents de vos serveurs Radarr et Sonarr apparaîtront ici</string>
+
+    <!-- Issue rows -->
+    <string name="requests_issue_fallback_title">Problème #%1$d</string>
+    <string name="requests_issue_comment_count">%1$d commentaires</string>
+
+    <!-- History rows -->
+    <string name="requests_history_partial">Partiellement importé</string>
+    <string name="requests_history_import_failed">Échec de l’importation</string>
+    <string name="requests_history_episodes">%1$d / %2$d épisodes importés</string>
+
+    <!-- Approve with options -->
+    <string name="requests_approve_options_action">Approuver avec des options…</string>
 
 </resources>

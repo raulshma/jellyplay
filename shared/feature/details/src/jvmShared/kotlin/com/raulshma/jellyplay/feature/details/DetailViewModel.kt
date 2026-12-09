@@ -19,7 +19,12 @@ import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
 import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.UserDataContainer
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder
+import com.raulshma.jellyplay.core.data.seerr.SeerrTitleIssues
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssueTarget
+import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
+import com.raulshma.jellyplay.core.model.seerr.SeerrTitleIssuesState
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.DetailPreferences
@@ -350,7 +355,13 @@ class DetailViewModel internal constructor(
             else inputs.sonarrResolved
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
-    private val seerrRequestState = SeerrRequestStateHolder(scope, remoteDiscovery.seerrRequestDelegate)
+    private val seerrRequestState = SeerrRequestStateHolder(
+        scope,
+        remoteDiscovery.seerrRequestDelegate,
+        quotaReader = remoteDiscovery.seerrQuotaReader,
+        requestSupport = remoteDiscovery.seerrRequestSupport,
+        preferences = remoteDiscovery.seerrRepository.preferences,
+    )
 
     // The dialog half of the Seerr request lifecycle: which item the request
     // dialog is open for (frozen at open) plus the open/dismiss choreography.
@@ -360,6 +371,57 @@ class DetailViewModel internal constructor(
         prepare = seerrRequestState::prepare,
         clearRequestResult = seerrRequestState::clearRequestResult,
     )
+
+    /**
+     * The per-title issue surface (report button badge + report modal) — the
+     * [SeerrTitleIssues] template beside [seerrRequestState]. Null when no
+     * issue tracker rides the bundle (the direct-construction harnesses):
+     * the surface reads as permanently unavailable and the menu entry hides.
+     */
+    private val seerrTitleIssuesHolder: SeerrTitleIssues? =
+        remoteDiscovery.seerrIssueTracker?.let { tracker ->
+            SeerrTitleIssues(scope, tracker, remoteDiscovery.seerrRepository)
+        }
+
+    init {
+        // Bind the issue surface to the loaded title: identity ticks off the
+        // loader's content state, gated on the report pref + connection so
+        // an opted-out page never spends the global-window read. A season or
+        // episode page binds its parent series (Seerr tracks TV by series).
+        val holder = seerrTitleIssuesHolder
+        if (holder != null) {
+            scope.launch {
+                combine(
+                    loader.state.map { state ->
+                        state.detail?.let { detail ->
+                            IssueBindInputs(
+                                mediaType = detail.item.mediaType,
+                                tmdbId = resolveTmdbId(detail),
+                                seriesId = detail.item.seriesId,
+                            )
+                        }
+                    }.distinctUntilChanged(),
+                    remoteDiscovery.seerrRepository.preferences.map { prefs ->
+                        prefs.serverUrl.isNotBlank() && prefs.showReportButton
+                    }.distinctUntilChanged(),
+                ) { inputs, reportEnabled -> inputs to reportEnabled }
+                    .collect { (inputs, reportEnabled) ->
+                        if (!reportEnabled || inputs == null) {
+                            holder.bind(null)
+                            return@collect
+                        }
+                        val target = seerrIssueTargetFor(inputs.mediaType, inputs.tmdbId)
+                            ?: inputs.seriesId?.let { seriesId ->
+                                val parentTmdbId = runCatchingRethrowingCancellation {
+                                    detailFeed.getMediaDetail(seriesId, force = false).getOrNull()?.let { resolveTmdbId(it) }
+                                }.getOrNull()
+                                seerrIssueTargetFor(inputs.mediaType, parentTmdbId)
+                            }
+                        holder.bind(target)
+                    }
+            }
+        }
+    }
 
     /**
      * Aggregated detail-screen CONTENT state. Three upstream groups feed this
@@ -392,6 +454,8 @@ class DetailViewModel internal constructor(
                 SeerrConnectionFlags(
                     isConnected = prefs.serverUrl.isNotBlank(),
                     isRecommendationsEnabled = prefs.recommendationsEnabled,
+                    showReportButton = prefs.showReportButton,
+                    showIssueIndicator = prefs.showIssueIndicator,
                 )
             }
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SeerrConnectionFlags())
@@ -399,14 +463,24 @@ class DetailViewModel internal constructor(
         // top-bar mute chip exists only while audio is actually audible.
         val themePlaying = themeMusicPlayer.isPlaying
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
+        // Group 5 — the per-title issue surface (badge + modal), folded last
+        // so the four-way combine above stays the 4-flow shape.
+        val titleIssues = seerrTitleIssuesHolder?.stateIn(scope)
+            ?: MutableStateFlow(SeerrTitleIssuesState())
 
         combine(core, seerrRequest, seerrFlags, themePlaying) { primary, request, flags, playing ->
             primary.copy(
                 seerrRequest = request,
                 isSeerrConnected = flags.isConnected,
                 isSeerrRecommendationsEnabled = flags.isRecommendationsEnabled,
+                showSeerrReportButton = flags.showReportButton,
+                showSeerrIssueIndicator = flags.showIssueIndicator,
                 themeMusicPlaying = playing,
             )
+        }.let { fourWay ->
+            combine(fourWay, titleIssues) { primary, issues ->
+                primary.copy(seerrTitleIssues = issues)
+            }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
     }
 
@@ -448,6 +522,15 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.DeletePlaylist -> deletePlaylist()
             is DetailUiEvent.HideFranchiseRow -> hideFranchiseRow(event.collectionId)
             is DetailUiEvent.SetSeriesNotifications -> setSeriesNotifications(event.enabled)
+            is DetailUiEvent.OpenIssueReport -> seerrTitleIssuesHolder?.openModal()
+            is DetailUiEvent.DismissIssueReport -> seerrTitleIssuesHolder?.dismissModal()
+            is DetailUiEvent.SubmitIssueReport -> seerrTitleIssuesHolder?.report(
+                event.type, event.season, event.episode, event.message,
+            )
+            is DetailUiEvent.OpenIssueThread -> seerrTitleIssuesHolder?.issueThread?.open(event.issue)
+            is DetailUiEvent.CommentOnIssue -> seerrTitleIssuesHolder?.issueThread?.comment(event.text)
+            is DetailUiEvent.SetIssueOpen -> seerrTitleIssuesHolder?.issueThread?.setOpen(event.open, event.comment)
+            is DetailUiEvent.RetryIssueThread -> seerrTitleIssuesHolder?.issueThread?.retry()
         }
     }
 
@@ -1347,6 +1430,35 @@ class DetailViewModel internal constructor(
 private data class SeerrConnectionFlags(
     val isConnected: Boolean = false,
     val isRecommendationsEnabled: Boolean = false,
+    val showReportButton: Boolean = false,
+    val showIssueIndicator: Boolean = false,
+)
+
+/**
+ * The issue target for a loaded item when its own TMDB id is known: movies
+ * report as themselves, series/seasons/episodes as their parent series
+ * (Seerr tracks TV by series alone); every other kind — and a missing TMDB
+ * id — yields null (the caller then resolves the parent series).
+ */
+internal fun seerrIssueTargetFor(mediaType: MediaType, tmdbId: Int?): SeerrIssueTarget? =
+    when (mediaType) {
+        MediaType.MOVIE -> tmdbId?.let { SeerrIssueTarget(it, SeerrMediaKind.MOVIE) }
+        MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE ->
+            tmdbId?.let { SeerrIssueTarget(it, SeerrMediaKind.TV) }
+        else -> null
+    }
+
+/**
+ * The issue-surface bind inputs off one content emission: the loaded item's
+ * kind, its own TMDB id if the detail carries one, and its parent series id
+ * (the season/episode fallback source). Distinct-keyed so a favorite/played
+ * tick never re-binds.
+ */
+@Immutable
+private data class IssueBindInputs(
+    val mediaType: MediaType,
+    val tmdbId: Int?,
+    val seriesId: String?,
 )
 
 /**

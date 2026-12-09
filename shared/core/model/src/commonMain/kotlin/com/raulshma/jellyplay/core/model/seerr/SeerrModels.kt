@@ -165,6 +165,13 @@ data class SeerrTvDetails(
     val watchProviders: List<SeerrWatchProviderRegion> = emptyList(),
     /** The content ratings (the wire's `contentRatings.results` envelope folded). */
     val contentRatings: List<SeerrContentRating> = emptyList(),
+    /**
+     * Air date of the next episode to air (TMDB's `nextEpisodeToAir.airDate`),
+     * null once the series has no announced episode. The Coming Soon split
+     * reads it; Sonarr's own `nextAiring` overrides it where an instance tracks
+     * the series.
+     */
+    val nextAirDate: String? = null,
 ) {
     val posterUrl: String? by lazy { buildPosterUrl(posterPath) }
     val backdropUrl: String? by lazy { buildBackdropUrl(backdropPath) }
@@ -778,6 +785,22 @@ data class SeerrPreferences(
     val discoverUpcomingTv: Boolean = true,
     val streamingRegion: String = "US",
     val discoverRegion: String = "US",
+    /** Adds the report-issue button to eligible library detail pages. */
+    val showReportButton: Boolean = false,
+    /** Colors the report icon orange and badges its open-issue count; depends on the report button. */
+    val showIssueIndicator: Boolean = false,
+    /** The request dialog's movie/series quota chip. */
+    val showQuotaInfo: Boolean = true,
+    /** Removes Select All Seasons and limits each request to one season. */
+    val singleSeasonRequestOnly: Boolean = false,
+    /** Hides Seerr search results the library already holds. */
+    val searchExcludeLibraryItems: Boolean = false,
+    /** Hides Seerr search results whose media Seerr has blocklisted. */
+    val searchExcludeBlocklistedItems: Boolean = false,
+    /** Derives collection cards from the matching movies in Seerr search results. */
+    val searchShowCollections: Boolean = true,
+    /** An available result's poster links straight to the Jellyfin item. */
+    val availablePosterLinksToJellyfin: Boolean = false,
 )
 
 @Immutable
@@ -814,6 +837,29 @@ data class SeerrDiscoverParams(
     val releaseDateLte: String? = null,
 )
 
+/**
+ * The categorized discover routes — `/discover/{movies|tv}/{category}/{id}`.
+ * Genre, studio and keyword serve both kinds; network is TV only.
+ */
+@Immutable
+enum class SeerrDiscoverCategory(val wire: String) {
+    GENRE("genre"),
+    STUDIO("studio"),
+    NETWORK("network"),
+    KEYWORD("keyword"),
+}
+
+/**
+ * The Seerr media-availability vocabulary, interpreted at the client seam from
+ * the raw wire int; unmapped ints fold to [UNKNOWN].
+ *
+ * DECLARED FIX (Wave 2.1): the tail of this enum read one slot off —
+ * `DELETED` sat on 6, which is Jellyseerr's BLOCKLISTED, so a blocklisted
+ * title rendered as deleted and a deleted one (7) folded to UNKNOWN.
+ * Verified against Jellyseerr `server/constants/media.ts`
+ * (`AVAILABLE = 5, BLOCKLISTED, DELETED`) and the reference plugin's status
+ * rule (`6 = Blocklisted, 7 = Deleted`).
+ */
 @Immutable
 @Serializable
 enum class SeerrMediaStatus(val value: Int) {
@@ -822,7 +868,8 @@ enum class SeerrMediaStatus(val value: Int) {
     PROCESSING(3),
     PARTIALLY_AVAILABLE(4),
     AVAILABLE(5),
-    DELETED(6);
+    BLOCKLISTED(6),
+    DELETED(7);
 
     companion object {
         fun fromValue(value: Int): SeerrMediaStatus =
@@ -937,6 +984,10 @@ data class SeerrRequestItem(
     val profileName: String? = null,
     val rootFolder: String? = null,
     val seasons: List<SeerrRequestSeason> = emptyList(),
+    /** TV only — Sonarr's language profile the request asks for; absent on most servers. */
+    val languageProfileId: Int? = null,
+    /** The request's own tags; absent on most servers (tags usually ride the seasons). */
+    val tags: List<Int>? = null,
 )
 
 @Immutable
@@ -993,6 +1044,9 @@ data class SeerrCurrentUser(
     val canManageRequests: Boolean get() = isAdmin || (permissions and PERMISSION_MANAGE_REQUESTS) != 0L
     val canViewRequests: Boolean get() = isAdmin || (permissions and PERMISSION_REQUEST_VIEW) != 0L
     val canRequestAdvanced: Boolean get() = isAdmin || (permissions and PERMISSION_REQUEST_ADVANCED) != 0L
+    val canManageIssues: Boolean get() = isAdmin || (permissions and PERMISSION_MANAGE_ISSUES) != 0L
+    val canViewIssues: Boolean get() = canManageIssues || (permissions and PERMISSION_VIEW_ISSUES) != 0L
+    val canCreateIssues: Boolean get() = canManageIssues || (permissions and PERMISSION_CREATE_ISSUES) != 0L
     val isAdmin: Boolean get() = (permissions and PERMISSION_ADMIN) != 0L
 
     companion object {
@@ -1000,6 +1054,9 @@ data class SeerrCurrentUser(
         const val PERMISSION_MANAGE_REQUESTS = 16L
         const val PERMISSION_REQUEST_VIEW = 16384L
         const val PERMISSION_REQUEST_ADVANCED = 8192L
+        const val PERMISSION_MANAGE_ISSUES = 1_048_576L
+        const val PERMISSION_VIEW_ISSUES = 2_097_152L
+        const val PERMISSION_CREATE_ISSUES = 4_194_304L
     }
 }
 
@@ -1020,6 +1077,8 @@ data class SeerrRequestResult(
     val isLoading: Boolean = false,
     val success: Boolean? = null,
     val error: String? = null,
+    /** The request was refused because the user's Seerr quota is spent ([seerrIsQuotaExceeded]). */
+    val quotaExceeded: Boolean = false,
 )
 
 @Immutable
@@ -1040,4 +1099,8 @@ data class SeerrEditRequestPayload(
     val rootFolder: String? = null,
     val tags: List<Int>? = null,
     val seasons: List<Int>? = null,
+    /** TV only — Sonarr's language profile. */
+    val languageProfileId: Int? = null,
+    /** The request's owner; only a manager may move a request to another user. */
+    val userId: Int? = null,
 )

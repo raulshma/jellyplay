@@ -120,6 +120,61 @@ class SeerrPreferencesStoreTest {
     }
 
     @Test
+    fun `the moderation and search toggles persist, roam and reset`() = runTest {
+        // Defaults: the quota chip and the collection cards are on, the rest off.
+        val defaults = store.preferences.first()
+        assertFalse(defaults.showReportButton)
+        assertFalse(defaults.showIssueIndicator)
+        assertTrue(defaults.showQuotaInfo)
+        assertFalse(defaults.singleSeasonRequestOnly)
+        assertFalse(defaults.searchExcludeLibraryItems)
+        assertTrue(defaults.searchShowCollections)
+        assertFalse(defaults.availablePosterLinksToJellyfin)
+
+        store.setShowReportButton(true)
+        store.setShowIssueIndicator(true)
+        store.setShowQuotaInfo(false)
+        store.setSingleSeasonRequestOnly(true)
+        store.setSearchExcludeLibraryItems(true)
+        store.setSearchShowCollections(false)
+        store.setAvailablePosterLinksToJellyfin(true)
+
+        val changed = store.preferences.first()
+        assertTrue(changed.showReportButton)
+        assertTrue(changed.showIssueIndicator)
+        assertFalse(changed.showQuotaInfo)
+        assertTrue(changed.singleSeasonRequestOnly)
+        assertTrue(changed.searchExcludeLibraryItems)
+        assertFalse(changed.searchShowCollections)
+        assertTrue(changed.availablePosterLinksToJellyfin)
+
+        // Every toggle is on the sync allowlist — a value change roams.
+        val roam = listOf(
+            "seerr_show_report_button" to "true",
+            "seerr_show_issue_indicator" to "true",
+            "seerr_show_quota_info" to "false",
+            "seerr_single_season_request_only" to "true",
+            "seerr_search_exclude_library_items" to "true",
+            "seerr_search_show_collections" to "false",
+            "seerr_available_poster_links_to_jellyfin" to "true",
+        )
+        val snapshot = store.syncSnapshot()
+        roam.forEach { (key, value) ->
+            assertTrue(key in store.SyncKeys, "$key")
+            assertEquals(value, snapshot.getValue(key), key)
+        }
+        // A sync reset writes each default back.
+        roam.forEach { (key, _) -> store.syncApply(key, null) }
+        assertEquals(SeerrPreferences(), store.preferences.first())
+
+        // And a direct disconnect resets them with every other toggle.
+        store.setShowReportButton(true)
+        store.setSearchShowCollections(false)
+        store.disconnect()
+        assertEquals(SeerrPreferences(), store.preferences.first())
+    }
+
+    @Test
     fun `disconnect resets preferences and clears secure credentials`() = runTest {
         // Seed credentials in the secure store and connect the prefs.
         secureCredentialsStore.setApiKey("secret-key")

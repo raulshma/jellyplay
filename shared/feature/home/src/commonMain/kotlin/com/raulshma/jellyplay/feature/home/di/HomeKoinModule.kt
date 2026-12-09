@@ -150,6 +150,8 @@ val homeModule: Module = module {
             statsCardLoader = get(),
             genreRailCache = get(),
             presenceChipsController = get(),
+            quotaReader = get(),
+            requestSupport = get(),
         )
     }
     viewModel {

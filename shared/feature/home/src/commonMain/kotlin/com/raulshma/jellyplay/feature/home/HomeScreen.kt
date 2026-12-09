@@ -1356,8 +1356,8 @@ private fun HomeTailSheets(
         SeerrRequestDialog(
             item = item,
             snapshot = state.seerrRequestState.snapshot,
-            onConfirm = { (serverId, profileId, rootFolder, tags, seasons) ->
-                viewModel.onEvent(HomeUiEvent.RequestSeerrMedia(item, seasons, serverId, profileId, rootFolder, tags))
+            onConfirm = { (serverId, profileId, rootFolder, tags, seasons, tvdbId) ->
+                viewModel.onEvent(HomeUiEvent.RequestSeerrMedia(item, seasons, serverId, profileId, rootFolder, tags, tvdbId))
             },
             onDismiss = { dialogSession.dismissSeerrRequest() },
         )

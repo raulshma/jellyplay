@@ -102,6 +102,30 @@
     <string name="core_ui_seerr_episodes">%1$d エピソード</string>
     <string name="core_ui_seerr_loading_seasons">シーズンを読み込み中…</string>
     <string name="core_ui_seerr_request">リクエスト</string>
+    <string name="core_ui_seerr_issue_status_open">未解決</string>
+    <string name="core_ui_seerr_issue_status_resolved">解決済み</string>
+    <string name="core_ui_seerr_issue_status_unknown">不明</string>
+    <string name="core_ui_seerr_issue_type_video">映像</string>
+    <string name="core_ui_seerr_issue_type_audio">音声</string>
+    <string name="core_ui_seerr_issue_type_subtitles">字幕</string>
+    <string name="core_ui_seerr_issue_type_other">その他</string>
+    <string name="core_ui_seerr_issue_type_unknown">不明</string>
+    <string name="core_ui_seerr_issue_no_description">説明なし</string>
+    <string name="core_ui_seerr_issue_reported_by">%1$s さんが報告</string>
+    <string name="core_ui_seerr_issue_unknown_user">不明なユーザー</string>
+    <string name="core_ui_seerr_issue_comments">コメント</string>
+    <string name="core_ui_seerr_issue_no_comments">コメントはまだありません</string>
+    <string name="core_ui_seerr_issue_comment_hint">コメントを追加…</string>
+    <string name="core_ui_seerr_issue_comment_send">送信</string>
+    <string name="core_ui_seerr_issue_close">問題をクローズ</string>
+    <string name="core_ui_seerr_issue_reopen">問題を再開</string>
+    <string name="core_ui_seerr_issue_view_media">メディアを表示</string>
+
+    <!-- core/ui approve with options (Seerr edit-before-approve) -->
+    <string name="core_ui_seerr_approve_options_title">オプションを指定して承認</string>
+    <string name="core_ui_seerr_approve_request_as">リクエスト者</string>
+    <string name="core_ui_seerr_approve_keep_current">現在のまま</string>
+    <string name="core_ui_seerr_approve">承認</string>
 
     <!-- core/ui accent / color pickers -->
     <string name="core_ui_accent_color_title">アクセントカラー</string>
@@ -457,4 +481,31 @@
     <string name="core_input_key_7">7</string>
     <string name="core_input_key_8">8</string>
     <string name="core_input_key_9">9</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
+    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
+    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
+    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
+    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
+    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
+    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
+    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
+    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
+    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
+    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
+    <string name="core_ui_seerr_issue_season">Season</string>
+    <string name="core_ui_seerr_issue_episode">Episode</string>
+    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
+    <string name="core_ui_seerr_issue_submit">Report issue</string>
+    <string name="core_ui_seerr_issue_sending">Reporting…</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
+    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
+    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">Available</string>
+    <string name="core_ui_seerr_collection_status_pending">Pending</string>
+    <string name="core_ui_seerr_collection_status_processing">Processing</string>
 </resources>

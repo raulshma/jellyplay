@@ -39,6 +39,9 @@ import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -92,6 +95,8 @@ import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrMediaCard
+import com.raulshma.jellyplay.core.model.seerr.CollectionRequestSlot
+import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCollectionRequestSheet
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialog
 import com.raulshma.jellyplay.core.ui.components.rememberVideoClickHandler
 import com.raulshma.jellyplay.core.ui.components.seerr.seerrCardClickHandler
@@ -122,11 +127,15 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_request
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_cast
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_recommendations
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_similar
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_collection_quota_stopped
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_collection_request_missing
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_collection_requested
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_overview
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_pending
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_processing
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_requested
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_unknown_error
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -151,6 +160,21 @@ fun SeerrDetailScreen(
     val seerrDialogItem by viewModel.seerrDialogItem.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val seerrPrefs by viewModel.seerrPreferences.collectAsStateWithLifecycle()
+    val collectionSlot by viewModel.collectionSlot.collectAsStateWithLifecycle()
+    val collectionResult by viewModel.collectionResult.collectAsStateWithLifecycle()
+    val collectionSnackbarHostState = remember { SnackbarHostState() }
+
+    // The batch's outcome lands after the sheet closes — one snackbar per batch.
+    LaunchedEffect(collectionResult) {
+        val result = collectionResult ?: return@LaunchedEffect
+        val text = getString(
+            Res.string.detail_seerr_collection_requested,
+            result.requested,
+            result.attempted,
+        ) + if (result.quotaExceeded) getString(Res.string.detail_seerr_collection_quota_stopped) else ""
+        collectionSnackbarHostState.showSnackbar(text)
+        viewModel.clearCollectionResult()
+    }
 
     val selectedSeasonNumber = uiState.selectedSeasonNumber
     val episodesBySeason = uiState.episodesBySeason
@@ -237,6 +261,9 @@ fun SeerrDetailScreen(
                             onPlayYouTube = { key -> activeTrailerKey = key },
                         ),
                         preferences = preferences,
+                        onRequestMissingFromCollection = { collectionId ->
+                            viewModel.openCollectionRequests(collectionId)
+                        },
                     )
                 }
             }
@@ -248,12 +275,32 @@ fun SeerrDetailScreen(
                 SeerrRequestDialog(
                     item = item,
                     snapshot = seerrSnapshot,
-                    onConfirm = { (serverId, profileId, rootFolder, tags, seasons) ->
-                        viewModel.requestMedia(item, seasons, serverId, profileId, rootFolder, tags)
+                    onConfirm = { (serverId, profileId, rootFolder, tags, seasons, tvdbId) ->
+                        viewModel.requestMedia(item, seasons, serverId, profileId, rootFolder, tags, tvdbId)
                     },
                     onDismiss = { viewModel.dismissRequestDialog() }
                 )
             }
+
+            // Batch collection-request sheet + its result snackbar.
+            SeerrCollectionRequestSheet(
+                slot = collectionSlot,
+                onToggle = { tmdbId, picked -> viewModel.setCollectionPicked(tmdbId, picked) },
+                onToggleAll = { viewModel.setAllCollectionPicked(it) },
+                onRequest = { viewModel.requestPickedCollection() },
+                onDismiss = { viewModel.dismissCollectionRequests() },
+                onRetry = {
+                    (collectionSlot as? CollectionRequestSlot.Open)?.collectionId?.let { collectionId ->
+                        viewModel.openCollectionRequests(collectionId)
+                    }
+                },
+            )
+            SnackbarHost(
+                hostState = collectionSnackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 24.dp),
+            )
 
             activeTrailerKey?.let { key ->
                 InlineTrailerDialog(
@@ -289,6 +336,8 @@ private fun SeerrDetailContent(
     onSeasonClick: (Int) -> Unit = {},
     onVideoClick: (SeerrRelatedVideo) -> Unit,
     preferences: SeerrDetailPreferences,
+    /** Opens the batch collection-request sheet for a TMDB collection id. */
+    onRequestMissingFromCollection: (Int) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -498,6 +547,7 @@ private fun SeerrDetailContent(
                             isLoadingEpisodes = isLoadingEpisodes,
                             onSeasonClick = onSeasonClick,
                             onVideoClick = onVideoClick,
+                            onRequestMissingFromCollection = onRequestMissingFromCollection,
                         )
                     }
                     if (isExpanded && adaptiveInfo.isLandscape) {
@@ -894,6 +944,8 @@ private fun SeerrDetailBody(
     isLoadingEpisodes: Boolean = false,
     onSeasonClick: (Int) -> Unit = {},
     onVideoClick: (SeerrRelatedVideo) -> Unit,
+    /** Opens the batch collection-request sheet for a TMDB collection id. */
+    onRequestMissingFromCollection: (Int) -> Unit = {},
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isTv = LocalTvMode.current
@@ -957,6 +1009,26 @@ private fun SeerrDetailBody(
                 }
             }
 
+
+            // Collection batch request (movie leg): the TMDB collection this
+            // movie belongs to, with the missing members requestable in batch.
+            view.collection?.let { collection ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = collection.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    OutlinedButton(
+                        onClick = { onRequestMissingFromCollection(collection.id) },
+                        shape = ShapeCache.smooth12,
+                        modifier = Modifier.focusIndicator(),
+                    ) {
+                        Text(stringResource(Res.string.detail_seerr_collection_request_missing))
+                    }
+                }
+            }
 
             if (isExpanded) {
                 // Two column layout for Cast/Videos and Media Details

@@ -34,6 +34,7 @@
     <string name="requests_status_processing">处理中</string>
     <string name="requests_status_partially_available">部分可用</string>
     <string name="requests_status_deleted">已删除</string>
+    <string name="requests_status_blocklisted">已封锁</string>
     <string name="requests_status_unknown">未知</string>
     <string name="requests_fallback_title">TMDB %1$d</string>
     <string name="requests_metadata_modified">于 %1$s 修改</string>
@@ -85,5 +86,38 @@
     <string name="requests_arr_status_warning">警告</string>
     <string name="requests_arr_status_imported">已导入</string>
     <string name="requests_arr_status_unknown">未知</string>
+
+    <!-- Moderation sections -->
+    <string name="requests_section_coming_soon">即将上线</string>
+    <string name="requests_section_issues">问题</string>
+    <string name="requests_section_history">历史</string>
+
+    <!-- Row notes -->
+    <string name="requests_note_orphaned">孤立请求</string>
+    <string name="requests_note_in_theaters">影院上映中</string>
+    <string name="requests_note_releases">%1$s 上映</string>
+    <string name="requests_note_digital">%1$s 数字上线</string>
+    <string name="requests_note_airs">%1$s 播出</string>
+
+    <!-- Section empty states -->
+    <string name="requests_empty_coming_soon_title">暂无即将上线的请求</string>
+    <string name="requests_empty_coming_soon_subtitle">已批准但尚未上线的请求会显示在这里</string>
+    <string name="requests_empty_issues_open_title">没有未解决的问题</string>
+    <string name="requests_empty_issues_resolved_title">没有已解决的问题</string>
+    <string name="requests_empty_issues_subtitle">针对媒体库中标题报告的问题会显示在这里</string>
+    <string name="requests_empty_history_title">没有下载历史</string>
+    <string name="requests_empty_history_subtitle">Radarr 和 Sonarr 服务器近期的导入与失败记录会显示在这里</string>
+
+    <!-- Issue rows -->
+    <string name="requests_issue_fallback_title">问题 #%1$d</string>
+    <string name="requests_issue_comment_count">%1$d 条评论</string>
+
+    <!-- History rows -->
+    <string name="requests_history_partial">部分导入</string>
+    <string name="requests_history_import_failed">导入失败</string>
+    <string name="requests_history_episodes">已导入 %1$d / %2$d 集</string>
+
+    <!-- Approve with options -->
+    <string name="requests_approve_options_action">带选项批准…</string>
 
 </resources>

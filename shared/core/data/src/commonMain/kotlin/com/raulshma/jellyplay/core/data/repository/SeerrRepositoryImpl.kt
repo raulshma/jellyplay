@@ -83,12 +83,17 @@ class SeerrRepositoryImpl(
     private val featureGate: JellyPlayFeatureGate? = null,
 ) : SeerrRepository,
     // Family seams (the SonarrSeriesOperations over-the-impl pattern): the
-    // same single carries the service-directory, request-lifecycle and auth
-    // families alongside the union — [SeerrServiceDirectory] /
-    // [SeerrRequestLifecycle] / [SeerrAuthenticator].
+    // same single carries the service-directory, request-lifecycle, auth,
+    // issue, request-support and categorized-discover families alongside the
+    // union — [SeerrServiceDirectory] / [SeerrRequestLifecycle] /
+    // [SeerrAuthenticator] / [SeerrIssueTracker] / [SeerrRequestSupport] /
+    // [SeerrCategorizedDiscover].
     SeerrServiceDirectory,
     SeerrRequestLifecycle,
-    SeerrAuthenticator {
+    SeerrAuthenticator,
+    SeerrIssueTracker,
+    SeerrRequestSupport,
+    SeerrCategorizedDiscover {
 
     // Both fields carried @Volatile on the pre-15B JVM sources; the promotion
     // keeps it via kotlin.concurrent.Volatile (common;
@@ -321,10 +326,12 @@ class SeerrRepositoryImpl(
         profileId: Int?,
         rootFolder: String?,
         tags: List<Int>?,
+        tvdbId: Int?,
     ): Result<SeerrMediaRequest> =
         withSeerrSession { url, credentials ->
             seerrApiClient.requestMedia(
                 url, credentials, mediaType, tmdbId,
+                tvdbId = tvdbId,
                 seasons = seasons, serverId = serverId, profileId = profileId,
                 rootFolder = rootFolder, tags = tags,
             )
@@ -380,6 +387,26 @@ class SeerrRepositoryImpl(
                 .map { items -> backfillMediaType(items, "tv") }
         }
 
+    override suspend fun discoverByCategory(
+        mediaType: String,
+        category: com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverCategory,
+        id: Int,
+        page: Int,
+    ): Result<List<SeerrSearchItem>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.discoverByCategory(url, credentials, mediaType, category, id, page)
+                .map { items -> backfillMediaType(items, mediaType) }
+        }
+
+    override suspend fun getUpcomingDiscover(
+        mediaType: String,
+        page: Int,
+    ): Result<List<SeerrSearchItem>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getUpcoming(url, credentials, mediaType, page)
+                .map { items -> backfillMediaType(items, mediaType) }
+        }
+
     override suspend fun getRequests(
         take: Int,
         skip: Int,
@@ -433,9 +460,74 @@ class SeerrRepositoryImpl(
         rootFolder: String?,
         tags: List<Int>?,
         seasons: List<Int>?,
+        languageProfileId: Int?,
+        userId: Int?,
     ): Result<SeerrRequestItem> =
         withSeerrSession { url, credentials ->
-            seerrApiClient.editRequest(url, credentials, id, mediaType, mediaId, serverId, profileId, rootFolder, tags, seasons)
+            seerrApiClient.editRequest(
+                url, credentials, id, mediaType, mediaId, serverId, profileId, rootFolder, tags, seasons,
+                languageProfileId, userId,
+            )
+        }
+
+    // ── issues (SeerrIssueTracker) ───────────────────────────────────────────
+
+    override suspend fun getIssues(take: Int, skip: Int, filter: String, sort: String): Result<SeerrIssuePage> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getIssues(url, credentials, take, skip, filter, sort)
+        }
+
+    override suspend fun getIssue(id: Int): Result<SeerrIssue> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getIssue(url, credentials, id)
+        }
+
+    override suspend fun reportIssue(
+        mediaId: Int,
+        issueType: SeerrIssueType,
+        problemSeason: Int,
+        problemEpisode: Int,
+        message: String,
+    ): Result<SeerrIssue> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.reportIssue(url, credentials, mediaId, issueType, problemSeason, problemEpisode, message)
+        }
+
+    override suspend fun commentOnIssue(id: Int, message: String): Result<Unit> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.commentOnIssue(url, credentials, id, message)
+        }
+
+    override suspend fun setIssueStatus(id: Int, open: Boolean): Result<Unit> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.setIssueStatus(url, credentials, id, open)
+        }
+
+    // ── request support (SeerrRequestSupport) ────────────────────────────────
+
+    override suspend fun getUserQuota(userId: Int): Result<SeerrQuota> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getUserQuota(url, credentials, userId)
+        }
+
+    override suspend fun getRequestSettings(): Result<SeerrRequestSettings> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getRequestSettings(url, credentials)
+        }
+
+    override suspend fun getUsers(take: Int): Result<List<SeerrUser>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getUsers(url, credentials, take)
+        }
+
+    override suspend fun getCollection(collectionId: Int): Result<SeerrCollectionDetails> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getCollection(url, credentials, collectionId)
+        }
+
+    override suspend fun lookupSonarrByTmdb(tmdbId: Int): Result<List<SeerrTvdbCandidate>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.lookupSonarrByTmdb(url, credentials, tmdbId)
         }
 
     override suspend fun getRequestCount(): Result<SeerrRequestCount> =

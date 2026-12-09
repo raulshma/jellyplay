@@ -1,12 +1,15 @@
 package com.raulshma.jellyplay.core.network.arr
 
+import com.raulshma.jellyplay.core.model.arr.ARR_DOWNLOAD_HISTORY_WINDOW
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
+import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrHistoryItem
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.arrDownloadOutcomeOf
 import com.raulshma.jellyplay.core.network.api.ApiException
 import com.raulshma.jellyplay.core.network.seerr.SeerrApiClientImpl
 import kotlinx.serialization.KSerializer
@@ -215,6 +218,32 @@ internal class ArrV3Client(
         return parseEnvelope(getRequest(server, "/history", params), row)
             .map { page -> page.records.map(toModel) }
     }
+
+    /**
+     * `GET /history` for the Download History tab: the newest page of the
+     * merged window (the reference's 200 rows), date-descending, with the
+     * queue's identity params — Sonarr rows carry their `series` AND
+     * `episode` (the per-episode season-pack fold needs both), Radarr rows
+     * their `movie`. Only the event types the tab keeps survive here: every
+     * other record (grabs, renames, upgrades) is dropped at the seam.
+     */
+    suspend fun <W> getDownloadHistory(
+        server: ArrServerConfig,
+        row: KSerializer<W>,
+        toModel: (W) -> ArrDownloadEvent,
+    ): Result<List<ArrDownloadEvent>> =
+        parseEnvelope(
+            getRequest(
+                server,
+                "/history",
+                listOf(
+                    "pageSize" to ARR_DOWNLOAD_HISTORY_WINDOW.toString(),
+                    "sortKey" to "date",
+                    "sortDirection" to "descending",
+                ) + service.queueIncludeParams,
+            ),
+            row,
+        ).map { page -> page.records.map(toModel).filter { arrDownloadOutcomeOf(it.eventType) != null } }
 
     // ── blocklist ───────────────────────────────────────────────────────────
 

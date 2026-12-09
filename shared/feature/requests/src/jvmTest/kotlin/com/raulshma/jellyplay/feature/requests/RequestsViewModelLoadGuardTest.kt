@@ -89,10 +89,8 @@ class RequestsViewModelLoadGuardTest {
         media = SeerrRequestMedia(id = id, tmdbId = tmdbId),
     )
 
-    private fun newViewModel(): RequestsViewModel = RequestsViewModel(
-        seerrRepository = seerrRepository,
-        arrRepository = arrRepository,
-    )
+    private fun newViewModel(): RequestsViewModel =
+        requestsViewModel(seerrRepository, arrRepository)
 
     @Test
     fun loadRequests_whileALoadIsInFlight_isSkippedByTheLoadingGuard() = runTest(mainDispatcherRule.testDispatcher) {

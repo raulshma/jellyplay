@@ -26,7 +26,9 @@ import com.raulshma.jellyplay.core.data.repository.MediaRepositoryCacheInvalidat
 import com.raulshma.jellyplay.core.data.repository.MusicCatalogue
 import com.raulshma.jellyplay.core.data.repository.PhotoFolderReads
 import com.raulshma.jellyplay.core.data.repository.SeerrAuthenticator
+import com.raulshma.jellyplay.core.data.repository.SeerrIssueTracker
 import com.raulshma.jellyplay.core.data.repository.SeerrRequestLifecycle
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
 import com.raulshma.jellyplay.core.data.repository.SeerrServiceDirectory
 import com.raulshma.jellyplay.core.data.repository.UserDataWriteOperations
 import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
@@ -47,6 +49,10 @@ import com.raulshma.jellyplay.core.data.repository.CollectionOperations
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
 import com.raulshma.jellyplay.core.data.search.MediaSearchEngine
+import com.raulshma.jellyplay.core.data.seerr.ArrDownloadHistoryReader
+import com.raulshma.jellyplay.core.data.seerr.SeerrProcessingBoardLoader
+import com.raulshma.jellyplay.core.data.seerr.SeerrQuotaReader
+import com.raulshma.jellyplay.core.data.seerr.SeerrRequestApprover
 import com.raulshma.jellyplay.core.data.session.HomeSession
 import com.raulshma.jellyplay.core.data.session.SessionCacheRegistry
 import com.raulshma.jellyplay.core.data.syncplay.SyncPlayManager
@@ -228,6 +234,23 @@ class DataKoinModulesTest {
                 koin.get<SeerrAuthenticator>() === koin.get<SeerrRepository>(),
                 "SeerrAuthenticator must alias the SeerrRepositoryImpl single (one impl, two seams)",
             )
+            // The issue and request-support families — the same alias contract
+            // (the Issues tab, the quota chip and the batch collection request
+            // all ride the one repository single).
+            assertTrue(
+                koin.get<SeerrIssueTracker>() === koin.get<SeerrRepository>(),
+                "SeerrIssueTracker must alias the SeerrRepositoryImpl single (one impl, two seams)",
+            )
+            assertTrue(
+                koin.get<SeerrRequestSupport>() === koin.get<SeerrRepository>(),
+                "SeerrRequestSupport must alias the SeerrRepositoryImpl single (one impl, two seams)",
+            )
+            // The Processing split, the quota read, the merged *arr history and
+            // edit-before-approve resolve over that single + the *arr pair.
+            assertResolves<SeerrProcessingBoardLoader>(koin)
+            assertResolves<SeerrQuotaReader>(koin)
+            assertResolves<ArrDownloadHistoryReader>(koin)
+            assertResolves<SeerrRequestApprover>(koin)
             // The home cache-maintenance port resolves to the dedicated
             // HomeSectionsCachePortAdapter (the family split's small adapter
             // over the engine + fetcher) — the write/roll paths' verb seam,

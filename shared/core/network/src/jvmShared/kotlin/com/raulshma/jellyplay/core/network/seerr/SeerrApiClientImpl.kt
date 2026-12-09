@@ -12,7 +12,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.encodeToString
 import java.io.IOException
 import java.net.ConnectException
@@ -412,10 +416,11 @@ class SeerrApiClientImpl(
     override suspend fun editRequest(
         baseUrl: String, credentials: SeerrCredentials, id: Int, mediaType: String,
         mediaId: Int, serverId: Int?, profileId: Int?, rootFolder: String?, tags: List<Int>?, seasons: List<Int>?,
+        languageProfileId: Int?, userId: Int?,
     ): Result<SeerrRequestItem> = putAndParse<WireSeerrRequestItem, SeerrEditRequestPayload>(baseUrl, credentials, "/request/$id",
         SeerrEditRequestPayload(mediaType = mediaType, mediaId = mediaId,
             serverId = serverId, profileId = profileId, rootFolder = rootFolder,
-            tags = tags, seasons = seasons))
+            tags = tags, seasons = seasons, languageProfileId = languageProfileId, userId = userId))
         .map { it.toModel() }
 
     override suspend fun getRequestCount(baseUrl: String, credentials: SeerrCredentials): Result<SeerrRequestCount> =
@@ -423,6 +428,113 @@ class SeerrApiClientImpl(
 
     override suspend fun getCurrentUser(baseUrl: String, credentials: SeerrCredentials): Result<SeerrCurrentUser> =
         getAndParse(baseUrl, credentials, "/auth/me")
+
+    override suspend fun getIssues(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        take: Int,
+        skip: Int,
+        filter: String,
+        sort: String,
+    ): Result<SeerrIssuePage> {
+        val request = Request.Builder()
+            .url(buildUrl(baseUrl, seerrIssuesPath(take, skip, filter, sort)))
+            .withAuth(credentials)
+            .get()
+            .build()
+        return parseRequest<WireSeerrIssueListResponse>(request).map { it.toModel() }
+    }
+
+    override suspend fun getIssue(baseUrl: String, credentials: SeerrCredentials, id: Int): Result<SeerrIssue> =
+        getAndParse<WireSeerrIssue>(baseUrl, credentials, "/issue/$id").map { it.toModel() }
+
+    override suspend fun reportIssue(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        mediaId: Int,
+        issueType: SeerrIssueType,
+        problemSeason: Int,
+        problemEpisode: Int,
+        message: String,
+    ): Result<SeerrIssue> {
+        // Assembled field by field: Seerr's validator takes the season /
+        // episode / message columns verbatim, and a payload class encoded
+        // without defaults would drop the zero / empty ones the reference
+        // always sends.
+        val body = buildJsonObject {
+            put("mediaId", mediaId)
+            put("issueType", issueType.value)
+            put("problemSeason", problemSeason)
+            put("problemEpisode", problemEpisode)
+            put("message", message)
+        }
+        return postAndParse<WireSeerrIssue, JsonObject>(baseUrl, credentials, "/issue", body).map { it.toModel() }
+    }
+
+    override suspend fun commentOnIssue(baseUrl: String, credentials: SeerrCredentials, id: Int, message: String): Result<Unit> =
+        postForStatus(baseUrl, credentials, "/issue/$id/comment", buildJsonObject { put("message", message) })
+
+    override suspend fun setIssueStatus(baseUrl: String, credentials: SeerrCredentials, id: Int, open: Boolean): Result<Unit> =
+        postForStatus(baseUrl, credentials, "/issue/$id/${if (open) "open" else "resolved"}")
+
+    override suspend fun getUserQuota(baseUrl: String, credentials: SeerrCredentials, userId: Int): Result<SeerrQuota> =
+        getAndParse(baseUrl, credentials, "/user/$userId/quota")
+
+    override suspend fun getRequestSettings(baseUrl: String, credentials: SeerrCredentials): Result<SeerrRequestSettings> =
+        getAndParse(baseUrl, credentials, "/settings/main")
+
+    override suspend fun getUsers(baseUrl: String, credentials: SeerrCredentials, take: Int): Result<List<SeerrUser>> =
+        getAndParse<WireSeerrUserListResponse>(baseUrl, credentials, "/user?take=$take").map { it.results }
+
+    override suspend fun getCollection(baseUrl: String, credentials: SeerrCredentials, collectionId: Int): Result<SeerrCollectionDetails> =
+        getAndParse<WireSeerrCollection>(baseUrl, credentials, "/collection/$collectionId").map { it.toModel() }
+
+    override suspend fun lookupSonarrByTmdb(baseUrl: String, credentials: SeerrCredentials, tmdbId: Int): Result<List<SeerrTvdbCandidate>> =
+        getAndParse<JsonElement>(baseUrl, credentials, "/service/sonarr/lookup/$tmdbId").map(::seerrTvdbCandidatesFromLookup)
+
+    override suspend fun discoverByCategory(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        mediaType: String,
+        category: SeerrDiscoverCategory,
+        id: Int,
+        page: Int,
+    ): Result<List<SeerrSearchItem>> =
+        getAndParse<WireSeerrSearchResponse>(
+            baseUrl,
+            credentials,
+            seerrDiscoverCategoryPath(seerrDiscoverRouteType(mediaType), category, id, page),
+        ).map { it.toModels() }
+
+    override suspend fun getUpcoming(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        mediaType: String,
+        page: Int,
+    ): Result<List<SeerrSearchItem>> =
+        getAndParse<WireSeerrSearchResponse>(baseUrl, credentials, seerrDiscoverUpcomingPath(seerrDiscoverRouteType(mediaType), page))
+            .map { it.toModels() }
+
+    /**
+     * A POST whose only contract is the 2xx status (the issue comment and
+     * status routes return the mutated row, which callers discard). A null
+     * [body] sends the empty object, like the bodiless POST routes above.
+     */
+    private suspend fun postForStatus(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        path: String,
+        body: JsonObject? = null,
+    ): Result<Unit> {
+        val requestBody = (body?.let { json.encodeToString(JsonObject.serializer(), it) } ?: "{}")
+            .toRequestBody("application/json".toMediaType())
+        val request = Request.Builder()
+            .url(buildUrl(baseUrl, path))
+            .withAuth(credentials)
+            .post(requestBody)
+            .build()
+        return http.parseUnit(request)
+    }
 
     companion object {
         internal val lenientJson = Json {

@@ -1,11 +1,26 @@
 package com.raulshma.jellyplay.feature.details
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.AlertTriangle
 import com.composables.icons.tabler.outline.ArrowsJoin
 import com.composables.icons.tabler.outline.ArrowsSplit
 import com.composables.icons.tabler.outline.Bell
@@ -29,6 +44,8 @@ import com.composables.icons.tabler.outline.Trash
 import com.composables.icons.tabler.outline.Radio
 import com.composables.icons.tabler.outline.Users
 import com.composables.icons.tabler.outline.WaveSine
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.DownloadItem
 import com.raulshma.jellyplay.core.model.DownloadStatus
@@ -63,6 +80,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_manage_series
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_merge_versions
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_refresh_metadata
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_report_issue
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_start_radio
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_share
@@ -93,8 +111,64 @@ internal data class MediaOption(
     val label: String,
     val icon: ImageVector,
     val enabled: Boolean = true,
+    /** A count badge over the icon ("9+"); null renders no badge. */
+    val badge: String? = null,
+    /** Tints the icon with the pending (amber) accent — the open-issue indicator. */
+    val accentIcon: Boolean = false,
     val onClick: () -> Unit,
 )
+
+/**
+ * One option's glyph: its icon (amber when [MediaOption.accentIcon]) with the
+ * optional count badge riding the top corner. Shared by the dropdown, the TV
+ * sheet and the promoted rail so the three menus never drift.
+ */
+@Composable
+internal fun MediaOptionGlyph(
+    icon: ImageVector,
+    badge: String?,
+    accentIcon: Boolean,
+    iconSizeDp: androidx.compose.ui.unit.Dp = 24.dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (accentIcon) StatusColors.pending else LocalContentColor.current,
+            modifier = Modifier.size(iconSizeDp),
+        )
+        if (badge != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 6.dp, y = (-6).dp)
+                    .clip(ShapeCache.smooth8)
+                    .background(StatusColors.pending)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = badge,
+                    fontSize = 10.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = androidx.compose.ui.graphics.Color.White,
+                )
+            }
+        }
+    }
+}
+
+/** [MediaOptionGlyph] over a whole [MediaOption] — the renderers' one entry. */
+@Composable
+internal fun MediaOptionIcon(option: MediaOption, modifier: Modifier = Modifier) {
+    MediaOptionGlyph(
+        icon = option.icon,
+        badge = option.badge,
+        accentIcon = option.accentIcon,
+        modifier = modifier,
+    )
+}
 
 /**
  * The fixed option-id set the landscape/TV detail rail promotes out of the ⋮
@@ -293,6 +367,14 @@ internal fun rememberMediaOptions(
     onDownloadPlaylist: () -> Unit = {},
     /** Open the confirm for deleting the offline playlist copy's downloads. */
     onDeletePlaylistDownloads: () -> Unit = {},
+    /** The Seerr report-issue entry's gate: report button on, connected, and the viewer may view or create issues. */
+    canReportIssue: Boolean = false,
+    /** The open-issue count badge ("9+"); null renders none. */
+    reportIssueBadge: String? = null,
+    /** Tints the report icon amber when the issue indicator is on and reports are open. */
+    reportIssueAccent: Boolean = false,
+    /** Opens the report modal for the current title. */
+    onReportIssue: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
     // [LocalActiveDownloadFlow] and is collected HERE (this builder is the
@@ -371,6 +453,7 @@ internal fun rememberMediaOptions(
     val labelPlayWithPrerolls = stringResource(Res.string.detail_option_play_with_prerolls)
     val labelNotifyNewEpisodes = stringResource(Res.string.detail_option_notify_new_episodes)
     val labelStopNotifyingNewEpisodes = stringResource(Res.string.detail_option_stop_notify_new_episodes)
+    val labelReportIssue = stringResource(Res.string.detail_option_report_issue)
     val labelRenamePlaylist = stringResource(Res.string.detail_playlist_rename)
     val labelDeletePlaylist = stringResource(Res.string.detail_playlist_delete)
 
@@ -387,6 +470,7 @@ internal fun rememberMediaOptions(
         labelPlayNextInQueue, labelPlayLastInQueue, labelPlayWithPrerolls,
         seriesNotificationsEnabled, platformSupportsNotifications,
         labelNotifyNewEpisodes, labelStopNotifyingNewEpisodes,
+        canReportIssue, reportIssueBadge, reportIssueAccent, labelReportIssue,
         canRenamePlaylist, canDeletePlaylist, labelRenamePlaylist, labelDeletePlaylist) {
         buildList {
             if (canRenamePlaylist) {
@@ -677,6 +761,19 @@ internal fun rememberMediaOptions(
                 add(MediaOption("technical_info", labelTechnicalInfo, Tabler.Outline.InfoCircle) {
                     onClose(); onTechnicalInfo()
                 })
+            }
+            if (canReportIssue) {
+                add(
+                    MediaOption(
+                        id = "report_issue",
+                        label = labelReportIssue,
+                        icon = Tabler.Outline.AlertTriangle,
+                        badge = reportIssueBadge,
+                        accentIcon = reportIssueAccent,
+                    ) {
+                        onClose(); onReportIssue()
+                    }
+                )
             }
         }
     }

@@ -1,8 +1,14 @@
 package com.raulshma.jellyplay.core.network.seerr
 
 import com.raulshma.jellyplay.core.model.seerr.SeerrCredentials
+import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverCategory
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
+import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
+import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /**
@@ -203,5 +209,56 @@ private fun StringBuilder.appendSeerrDiscoverParams(
     params.sortBy?.let {
         append("&sortBy=")
         append(urlFormEncode(it))
+    }
+}
+
+/**
+ * `getIssues`' path, verbatim: take/skip/filter/sort embedded unencoded the
+ * way [seerrRequestsPath] does. `filter` is Seerr's `all` / `open` / `resolved`;
+ * `sort` its `added` / `modified`.
+ */
+internal fun seerrIssuesPath(take: Int, skip: Int, filter: String, sort: String): String =
+    "/issue?take=$take&skip=$skip&filter=$filter&sort=$sort"
+
+/**
+ * The discover routes' own plural: `movies` for the movie kind, `tv` for
+ * everything else — the routes' spelling, not the wire discriminator's.
+ */
+internal fun seerrDiscoverRouteType(mediaType: String): String =
+    if (SeerrMediaKind.fromWire(mediaType) == SeerrMediaKind.MOVIE) "movies" else "tv"
+
+/**
+ * The categorized discover routes — `/discover/{movies|tv}/{category}/{id}`
+ * (genre, studio, keyword on both kinds; network on TV only) — which share
+ * the plain discover envelope. [type] is the route's own plural (`movies`/`tv`).
+ */
+internal fun seerrDiscoverCategoryPath(
+    type: String,
+    category: SeerrDiscoverCategory,
+    id: Int,
+    page: Int,
+): String = "/discover/$type/${category.wire}/$id?page=$page"
+
+/** `/discover/{movies|tv}/upcoming`. */
+internal fun seerrDiscoverUpcomingPath(type: String, page: Int): String = "/discover/$type/upcoming?page=$page"
+
+/**
+ * `lookupSonarrByTmdb`'s decode: Sonarr's series lookup answers a bare array
+ * (the current Seerr shape); older builds wrapped the same rows in a `series`
+ * object — both read here, anything else is an empty list. Rows without a
+ * positive TVDB id carry nothing to match and are dropped (the reference's
+ * `tvdbId > 0` filter).
+ */
+internal fun seerrTvdbCandidatesFromLookup(payload: JsonElement): List<SeerrTvdbCandidate> {
+    val rows: List<JsonElement> = when (payload) {
+        is JsonArray -> payload
+        is JsonObject -> payload["series"] as? JsonArray ?: return emptyList()
+        else -> return emptyList()
+    }
+    return rows.mapNotNull { row ->
+        runCatching { arrSeerrWireJson.decodeFromJsonElement(WireSeerrSonarrSeries.serializer(), row) }
+            .getOrNull()
+            ?.toModel()
+            ?.takeIf { it.tvdbId > 0 }
     }
 }

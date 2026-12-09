@@ -169,6 +169,29 @@ class SeerrModelWireTest {
     }
 
     @Test
+    fun `tv details decode folds the next-episode air date and survives its absence`() {
+        // TMDB camelCases this one (`nextEpisodeToAir` / `airDate`); the stub's
+        // other fields are ignored and the read model keeps only the date the
+        // Coming Soon split reads.
+        val withNext = json.decodeFromString<WireSeerrTvDetails>(
+            """
+            {"id":1396,"name":"Breaking Bad","firstAirDate":"2008-01-20",
+             "nextEpisodeToAir":{"id":62133,"name":"Granite State","airDate":"2026-05-01","seasonNumber":6,"episodeNumber":1}}
+            """.trimIndent(),
+        ).toModel()
+        assertEquals("2026-05-01", withNext.nextAirDate)
+
+        // A finished series carries an explicit null; an older payload omits
+        // the field entirely — both read as "no next episode".
+        val finished = json.decodeFromString<WireSeerrTvDetails>(
+            """{"id":1396,"name":"Breaking Bad","nextEpisodeToAir":null}""",
+        ).toModel()
+        assertEquals(null, finished.nextAirDate)
+        val legacy = json.decodeFromString<WireSeerrTvDetails>("""{"id":1396,"name":"Breaking Bad"}""").toModel()
+        assertEquals(null, legacy.nextAirDate)
+    }
+
+    @Test
     fun `current user decodes permissions as a long bitmask`() {
         // 16386 = 2 (ADMIN) + 16384 (REQUEST_VIEW): isAdmin short-circuits
         // every can* branch to true.
@@ -227,6 +250,42 @@ class SeerrModelWireTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun `edit request body carries the approve-with-options fields in order`() {
+        // The edit-before-approve PUT: the merged server, profile, folder,
+        // tags and requester; a TV request adds its seasons and language
+        // profile. Nulls stay off the wire (Seerr's validator rejects them).
+        assertEquals(
+            """{"mediaType":"tv","mediaId":1396,"serverId":1,"profileId":2,"rootFolder":"/data","tags":[],"seasons":[1,2],"languageProfileId":3,"userId":7}""",
+            json.encodeToString(
+                SeerrEditRequestPayload(
+                    mediaType = "tv", mediaId = 1396, serverId = 1, profileId = 2, rootFolder = "/data",
+                    tags = emptyList(), seasons = listOf(1, 2), languageProfileId = 3, userId = 7,
+                ),
+            ),
+        )
+        assertEquals(
+            """{"mediaType":"movie","mediaId":550,"userId":4}""",
+            json.encodeToString(
+                SeerrEditRequestPayload(mediaType = "movie", mediaId = 550, tags = null, userId = 4),
+            ),
+        )
+    }
+
+    @Test
+    fun `a request row decodes the language profile and tags the edit merge falls back to`() {
+        val item = json.decodeFromString<WireSeerrRequestItem>(
+            """{"id":3,"type":"tv","languageProfileId":6,"tags":[1,2],"seasons":[{"id":9,"seasonNumber":1}]}""",
+        ).toModel()
+        assertEquals(6, item.languageProfileId)
+        assertEquals(listOf(1, 2), item.tags)
+
+        // Most servers send neither: both read as unset, never as 0 or [].
+        val bare = json.decodeFromString<WireSeerrRequestItem>("""{"id":4,"type":"movie"}""").toModel()
+        assertEquals(null, bare.languageProfileId)
+        assertEquals(null, bare.tags)
     }
 
     @Test

@@ -30,6 +30,8 @@ val searchModule: Module = module {
             mediaSearchEngine = get(),
             searchFiltersStore = get(),
             quickDownloadActions = get(),
+            quotaReader = get(),
+            requestSupport = get(),
         )
     }
 }

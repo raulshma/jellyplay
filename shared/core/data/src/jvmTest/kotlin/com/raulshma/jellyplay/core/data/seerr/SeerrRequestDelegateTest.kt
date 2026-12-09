@@ -9,8 +9,10 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrSeason
 import com.raulshma.jellyplay.core.model.seerr.SeerrServiceServer
 import com.raulshma.jellyplay.core.model.seerr.SeerrSonarrServiceDetail
 import com.raulshma.jellyplay.core.model.seerr.SeerrTvDetails
+import com.raulshma.jellyplay.core.network.api.ApiException
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
@@ -67,6 +69,72 @@ class SeerrRequestDelegateTest {
 
         assertTrue(result.isFailure)
         assertEquals("boom", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `requestMedia forwards a pinned tvdbId`() = runTest {
+        coEvery { repository.requestMedia(tmdbId = 123, mediaType = "tv", tvdbId = 81189) } returns
+            Result.success(SeerrMediaRequest(id = 7))
+
+        val result = delegate.requestMedia(mediaType = "tv", tmdbId = 123, tvdbId = 81189)
+
+        assertEquals(7, result.getOrThrow().id)
+    }
+    // endregion
+
+    // region requestCollection
+    @Test
+    fun `requestCollection requests every movie in order with default options`() = runTest {
+        coEvery { repository.requestMedia(tmdbId = 1, mediaType = "movie") } returns Result.success(SeerrMediaRequest(id = 1))
+        coEvery { repository.requestMedia(tmdbId = 2, mediaType = "movie") } returns
+            Result.failure(RuntimeException("already requested"))
+        coEvery { repository.requestMedia(tmdbId = 3, mediaType = "movie") } returns Result.success(SeerrMediaRequest(id = 3))
+
+        val result = delegate.requestCollection(listOf(1, 2, 3))
+
+        // A failed movie is counted and skipped; the batch carries on.
+        assertEquals(SeerrCollectionBatchResult(requested = 2, failed = 1), result)
+        assertEquals(3, result.attempted)
+        coVerifyOrder {
+            repository.requestMedia(tmdbId = 1, mediaType = "movie")
+            repository.requestMedia(tmdbId = 2, mediaType = "movie")
+            repository.requestMedia(tmdbId = 3, mediaType = "movie")
+        }
+    }
+
+    @Test
+    fun `requestCollection stops at a spent quota`() = runTest {
+        coEvery { repository.requestMedia(tmdbId = 1, mediaType = "movie") } returns Result.success(SeerrMediaRequest(id = 1))
+        coEvery { repository.requestMedia(tmdbId = 2, mediaType = "movie") } returns
+            Result.failure(ApiException.fromHttp(403, "HTTP 403: Movie Quota exceeded."))
+        coEvery { repository.requestMedia(tmdbId = 3, mediaType = "movie") } returns Result.success(SeerrMediaRequest(id = 3))
+
+        val result = delegate.requestCollection(listOf(1, 2, 3))
+
+        assertEquals(SeerrCollectionBatchResult(requested = 1, quotaExceeded = true), result)
+        // The quota refusal is not a failure of that movie, and nothing after it is asked.
+        assertEquals(1, result.attempted)
+        coVerify(exactly = 0) { repository.requestMedia(tmdbId = 3, mediaType = "movie") }
+    }
+
+    @Test
+    fun `a spent quota is one more failure while quota info is off`() = runTest {
+        coEvery { repository.requestMedia(tmdbId = 1, mediaType = "movie") } returns Result.success(SeerrMediaRequest(id = 1))
+        coEvery { repository.requestMedia(tmdbId = 2, mediaType = "movie") } returns
+            Result.failure(ApiException.fromHttp(403, "HTTP 403: Movie Quota exceeded."))
+        coEvery { repository.requestMedia(tmdbId = 3, mediaType = "movie") } returns Result.success(SeerrMediaRequest(id = 3))
+
+        // Unrecognized, the refusal does not end the batch.
+        val result = delegate.requestCollection(listOf(1, 2, 3), stopOnQuotaExceeded = false)
+
+        assertEquals(SeerrCollectionBatchResult(requested = 2, failed = 1), result)
+        coVerify(exactly = 1) { repository.requestMedia(tmdbId = 3, mediaType = "movie") }
+    }
+
+    @Test
+    fun `requestCollection of nothing requests nothing`() = runTest {
+        assertEquals(SeerrCollectionBatchResult(), delegate.requestCollection(emptyList()))
+        coVerify(exactly = 0) { repository.requestMedia(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
     // endregion
 

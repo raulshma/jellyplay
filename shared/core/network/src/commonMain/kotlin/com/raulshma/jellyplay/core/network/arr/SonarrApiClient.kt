@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
 import com.raulshma.jellyplay.core.model.arr.ArrCommandName
+import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
 import com.raulshma.jellyplay.core.model.arr.ArrHistoryItem
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
@@ -110,6 +111,17 @@ interface SonarrApiClient {
         server: ArrServerConfig,
         eventType: Int? = null,
     ): Result<List<ArrHistoryItem>>
+
+    /**
+     * `GET
+     * /api/v3/history?pageSize=200&sortKey=date&sortDirection=descending&includeSeries=true&includeEpisode=true`
+     * — the Download History tab's source page: at most
+     * [com.raulshma.jellyplay.core.model.arr.ARR_DOWNLOAD_HISTORY_WINDOW] of the
+     * newest rows, each carrying its series and episode. Only the two terminal
+     * events that tab keeps come back (library imports and download failures)
+     * — grabs, renames and upgrades are dropped here, at the client seam.
+     */
+    suspend fun getDownloadHistory(server: ArrServerConfig): Result<List<ArrDownloadEvent>>
 
     /** `GET /api/v3/blocklist` — paginated blocklist (rejected releases). */
     suspend fun getBlocklist(
@@ -300,6 +312,12 @@ data class SonarrSeriesInfo(
     val monitored: Boolean,
     /** On-disk root folder for the series (Sonarr `path`). Null when absent. */
     val path: String? = null,
+    /**
+     * Sonarr's own next-episode air time (ISO-8601, as Sonarr sends it) —
+     * null with none announced. A truer "next air" than TMDB's for a series
+     * an instance tracks, because Sonarr corrects it against its episode data.
+     */
+    val nextAiring: String? = null,
 )
 
 /**

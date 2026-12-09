@@ -60,6 +60,7 @@ class SeerrStatusDecisionsTest {
         assertFalse(SeerrMediaStatus.UNKNOWN.isAvailable)
         assertFalse(SeerrMediaStatus.PENDING.isAvailable)
         assertFalse(SeerrMediaStatus.PROCESSING.isAvailable)
+        assertFalse(SeerrMediaStatus.BLOCKLISTED.isAvailable)
         assertFalse(SeerrMediaStatus.DELETED.isAvailable)
     }
 
@@ -110,6 +111,8 @@ class SeerrStatusDecisionsTest {
             Triple(SeerrMediaStatus.UNKNOWN, 1, SeerrRequestButtonState.Requested.ExistingRequest),
             Triple(SeerrMediaStatus.DELETED, 0, SeerrRequestButtonState.NotRequested),
             Triple(SeerrMediaStatus.DELETED, 1, SeerrRequestButtonState.Requested.ExistingRequest),
+            Triple(SeerrMediaStatus.BLOCKLISTED, 0, SeerrRequestButtonState.NotRequested),
+            Triple(SeerrMediaStatus.BLOCKLISTED, 1, SeerrRequestButtonState.Requested.ExistingRequest),
             Triple(SeerrMediaStatus.PENDING, 0, SeerrRequestButtonState.Requested.Pending),
             Triple(SeerrMediaStatus.PENDING, 1, SeerrRequestButtonState.Requested.Pending),
             Triple(SeerrMediaStatus.PROCESSING, 0, SeerrRequestButtonState.Requested.Processing),

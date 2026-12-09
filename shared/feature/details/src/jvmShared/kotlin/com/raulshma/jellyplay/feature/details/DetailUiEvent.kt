@@ -2,6 +2,8 @@ package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssue
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssueType
 
 /**
  * Every user intent the media-detail screen can express (the home feature's
@@ -159,4 +161,32 @@ sealed interface DetailUiEvent {
      * it; the Android permission prompt fires at the screen seam, not here.
      */
     data class SetSeriesNotifications(val enabled: Boolean) : DetailUiEvent
+
+    // ── Seerr per-title issue surface (report modal + thread) ──────────────
+
+    /** Opens the report modal for the loaded title (and re-reads its reports). */
+    data object OpenIssueReport : DetailUiEvent
+
+    /** Dismisses the report modal (or steps back from a thread to the list). */
+    data object DismissIssueReport : DetailUiEvent
+
+    /** Files a report against the loaded title; season/episode 0 = the whole title. */
+    data class SubmitIssueReport(
+        val type: SeerrIssueType,
+        val season: Int,
+        val episode: Int,
+        val message: String,
+    ) : DetailUiEvent
+
+    /** Opens [issue]'s thread inside the report modal. */
+    data class OpenIssueThread(val issue: SeerrIssue) : DetailUiEvent
+
+    /** Posts [text] on the open thread; blank text posts nothing. */
+    data class CommentOnIssue(val text: String) : DetailUiEvent
+
+    /** Resolves/reopens the open thread — posting [comment] first when not blank. */
+    data class SetIssueOpen(val open: Boolean, val comment: String = "") : DetailUiEvent
+
+    /** Re-reads the open thread (the thread failure's retry). */
+    data object RetryIssueThread : DetailUiEvent
 }

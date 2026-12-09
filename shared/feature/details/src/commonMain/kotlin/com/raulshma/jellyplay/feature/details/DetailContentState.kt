@@ -410,6 +410,8 @@ internal data class SeerrCallbacks(
     val onSeerrRequest: (SeerrSearchItem) -> Unit = {},
     /** Click on a related video (trailer) card from the Seerr videos row. */
     val onVideoClick: (SeerrRelatedVideo) -> Unit = {},
+    /** Opens the per-title Seerr report modal (the ⋮ menu's Report issue entry). */
+    val onReportIssue: () -> Unit = {},
 )
 
 /**

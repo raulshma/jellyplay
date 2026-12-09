@@ -575,4 +575,11 @@
     <string name="detail_elsewhere_not_available">当前在 %1$s 暂无流媒体片源</string>
     <string name="detail_elsewhere_season_single">第%1$d季</string>
     <string name="detail_elsewhere_season_range">第%1$d–%2$d季</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_option_report_issue">Report issue</string>
+    <string name="detail_msg_issue_reported">Issue reported</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_seerr_collection_request_missing">Request missing movies</string>
+    <string name="detail_seerr_collection_requested">Requested %1$d of %2$d movies</string>
+    <string name="detail_seerr_collection_quota_stopped"> — stopped: quota reached</string>
 </resources>

@@ -44,7 +44,7 @@ import org.koin.dsl.module
 val detailsModule: Module = module {
     single<DetailStrings> { detailStrings() }
     single { DetailStores(get(), get(), get(), get(), get(), get()) }
-    single { RemoteDiscoveryClients(get(), get(), get(), get()) }
+    single { RemoteDiscoveryClients(get(), get(), get(), get(), get(), get(), get()) }
     single { PlaylistTargets.Factory(get(), get()) }
 
     // The #147 download quick-actions merge: the
@@ -92,6 +92,8 @@ val detailsModule: Module = module {
             projections = get(),
             seerrPreferencesStore = get(),
             libraryApiClient = get(),
+            quotaReader = get(),
+            requestSupport = get(),
         )
     }
 }

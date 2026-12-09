@@ -22,4 +22,14 @@ data class SeerrRequestSnapshot(
     val isLoadingServices: Boolean = false,
     val tvSeasons: List<SeerrSeason> = emptyList(),
     val tvIsAnime: Boolean = false,
+    /** The viewer's rolling-window request quota, with derived reset times; null until read (or when unreadable). */
+    val quota: SeerrQuota? = null,
+    /** Whether the dialog shows the quota chip (the `showQuotaInfo` preference). */
+    val showQuotaInfo: Boolean = true,
+    /** Whether partial TV requests are capped at one season (the `singleSeasonRequestOnly` preference). */
+    val singleSeasonRequestOnly: Boolean = false,
+    /** Sonarr's series candidates for a manual TVDB match; empty when none were offered. */
+    val tvdbCandidates: List<SeerrTvdbCandidate> = emptyList(),
+    /** Whether the opened TV item still needs a manual TVDB match (Seerr knows no TVDB id for it). */
+    val needsTvdbMatch: Boolean = false,
 )

@@ -38,6 +38,7 @@
     <string name="requests_status_processing">Processing</string>
     <string name="requests_status_partially_available">Partially Available</string>
     <string name="requests_status_deleted">Deleted</string>
+    <string name="requests_status_blocklisted">Blocklisted</string>
     <string name="requests_status_unknown">Unknown</string>
     <string name="requests_fallback_title">TMDB %1$d</string>
     <string name="requests_metadata_modified">modified %1$s</string>
@@ -94,6 +95,39 @@
     <string name="requests_arr_status_warning">Warning</string>
     <string name="requests_arr_status_imported">Imported</string>
     <string name="requests_arr_status_unknown">Unknown</string>
+
+    <!-- Moderation sections -->
+    <string name="requests_section_coming_soon">Coming Soon</string>
+    <string name="requests_section_issues">Issues</string>
+    <string name="requests_section_history">History</string>
+
+    <!-- Row notes -->
+    <string name="requests_note_orphaned">Orphaned</string>
+    <string name="requests_note_in_theaters">In theaters</string>
+    <string name="requests_note_releases">Releases %1$s</string>
+    <string name="requests_note_digital">Digital release on %1$s</string>
+    <string name="requests_note_airs">Airs %1$s</string>
+
+    <!-- Section empty states -->
+    <string name="requests_empty_coming_soon_title">Nothing coming soon</string>
+    <string name="requests_empty_coming_soon_subtitle">Approved requests that have not been released yet will show up here</string>
+    <string name="requests_empty_issues_open_title">No open issues</string>
+    <string name="requests_empty_issues_resolved_title">No resolved issues</string>
+    <string name="requests_empty_issues_subtitle">Issues reported on your library\'s titles will show up here</string>
+    <string name="requests_empty_history_title">No download history</string>
+    <string name="requests_empty_history_subtitle">Recent imports and failures from your Radarr and Sonarr servers will show up here</string>
+
+    <!-- Issue rows -->
+    <string name="requests_issue_fallback_title">Issue #%1$d</string>
+    <string name="requests_issue_comment_count">%1$d comments</string>
+
+    <!-- History rows -->
+    <string name="requests_history_partial">Partially imported</string>
+    <string name="requests_history_import_failed">Import failed</string>
+    <string name="requests_history_episodes">%1$d / %2$d episodes imported</string>
+
+    <!-- Approve with options -->
+    <string name="requests_approve_options_action">Approve with options…</string>
 
     <!-- Brand names (not translatable) -->
     <string name="requests_service_radarr" translatable="false">Radarr</string>

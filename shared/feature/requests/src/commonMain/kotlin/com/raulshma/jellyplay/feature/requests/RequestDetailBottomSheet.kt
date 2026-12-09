@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Adjustments
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.ExternalLink
 import com.composables.icons.tabler.outline.Refresh
@@ -62,6 +63,7 @@ import com.raulshma.jellyplay.feature.requests.generated.resources.requests_acti
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_remove_search
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_retry_request
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_view_media_details
+import com.raulshma.jellyplay.feature.requests.generated.resources.requests_approve_options_action
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_detail_row_download
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_detail_row_quality_profile
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_detail_row_request_id
@@ -107,6 +109,12 @@ fun RequestDetailBottomSheet(
      * release to the blocklist and whether to search for a replacement.
      */
     onRemoveFromQueue: ((blocklist: Boolean, searchAgain: Boolean) -> Unit)? = null,
+    /**
+     * Opens "Approve with options" under the Approve / Decline row (null hides
+     * it) — the edit-before-approve sheet, where a manager settles the server,
+     * profile, folder, tags and requester before the approve goes out.
+     */
+    onApproveWithOptions: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -356,6 +364,19 @@ fun RequestDetailBottomSheet(
                                 Icon(Tabler.Outline.X, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(Res.string.requests_action_decline), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                        if (onApproveWithOptions != null) {
+                            OutlinedButton(
+                                onClick = onApproveWithOptions,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusIndicator(),
+                                shape = ShapeCache.smooth12,
+                            ) {
+                                Icon(Tabler.Outline.Adjustments, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(Res.string.requests_approve_options_action), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }

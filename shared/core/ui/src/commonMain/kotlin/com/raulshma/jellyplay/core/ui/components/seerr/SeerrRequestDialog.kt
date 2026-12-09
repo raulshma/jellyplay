@@ -11,7 +11,18 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_loading_
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_loading_seasons
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quality_profile
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_request
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_exceeded_body
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_exceeded_title
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_remaining
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_reset_now
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_days
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_hours
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_minutes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_request_success
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_automatic
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_manual_hint
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_match_body
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_match_title
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_root_folder
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_season
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tags
@@ -25,6 +36,7 @@ import com.raulshma.jellyplay.core.ui.components.logUiDebug
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,7 +73,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Switch
@@ -82,13 +97,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.model.seerr.SeerrQuota
+import com.raulshma.jellyplay.core.model.seerr.SeerrQuotaReset
+import com.raulshma.jellyplay.core.model.seerr.SeerrQuotaSide
 import com.raulshma.jellyplay.core.model.seerr.SeerrRadarrServiceDetail
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestSnapshot
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.model.seerr.SeerrSeason
 import com.raulshma.jellyplay.core.model.seerr.SeerrSonarrServiceDetail
+import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
+import com.raulshma.jellyplay.core.model.seerr.seerrQuotaResetAt
+import kotlin.time.Clock
+import kotlin.time.Instant
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
@@ -116,6 +139,16 @@ data class SeerrRequestInputs(
     val sonarrServers: List<SeerrSonarrServiceDetail> = emptyList(),
     val seasons: List<SeerrSeason> = emptyList(),
     val tvIsAnime: Boolean = false,
+    /** The viewer's quota behind the chip; null hides it. */
+    val quota: SeerrQuota? = null,
+    /** Whether the quota chip shows at all (the `showQuotaInfo` preference). */
+    val showQuotaInfo: Boolean = true,
+    /** Caps partial TV requests at one season (the `singleSeasonRequestOnly` preference). */
+    val singleSeasonRequestOnly: Boolean = false,
+    /** Sonarr's candidates for the manual TVDB match. */
+    val tvdbCandidates: List<SeerrTvdbCandidate> = emptyList(),
+    /** Whether this TV item still needs a manual TVDB match. */
+    val needsTvdbMatch: Boolean = false,
 )
 
 /**
@@ -133,6 +166,8 @@ data class SeerrRequestSelection(
     val rootFolder: String? = null,
     val tags: List<Int>? = null,
     val seasons: List<Int>? = null,
+    /** Manual TVDB match (TV only): the id Seerr hands Sonarr; null lets Seerr resolve it. */
+    val tvdbId: Int? = null,
 )
 
 /**
@@ -161,6 +196,11 @@ fun SeerrRequestDialog(
         sonarrServers = snapshot.sonarrServers,
         seasons = snapshot.tvSeasons,
         tvIsAnime = snapshot.tvIsAnime,
+        quota = snapshot.quota,
+        showQuotaInfo = snapshot.showQuotaInfo,
+        singleSeasonRequestOnly = snapshot.singleSeasonRequestOnly,
+        tvdbCandidates = snapshot.tvdbCandidates,
+        needsTvdbMatch = snapshot.needsTvdbMatch,
     )
     val isRequesting = snapshot.requestResult?.isLoading == true
     val colorScheme = MaterialTheme.colorScheme
@@ -173,6 +213,7 @@ fun SeerrRequestDialog(
             isRequesting = isRequesting,
             requestSuccess = snapshot.requestResult?.success,
             requestError = snapshot.requestResult?.error,
+            quotaExceeded = snapshot.requestResult?.quotaExceeded == true,
             onConfirm = onConfirm,
             onDismiss = onDismiss,
         )
@@ -210,6 +251,7 @@ internal fun SeerrRequestPanel(
     requestError: String?,
     onConfirm: (SeerrRequestSelection) -> Unit,
     onDismiss: () -> Unit,
+    quotaExceeded: Boolean = false,
 ) {
     // Unpack the inputs once — the body below predates the [SeerrRequestInputs]
     // bundle and reads the same names it always has.
@@ -218,6 +260,7 @@ internal fun SeerrRequestPanel(
     val sonarrServers = inputs.sonarrServers
     val seasons = inputs.seasons
     val tvIsAnime = inputs.tvIsAnime
+    val singleSeasonOnly = inputs.singleSeasonRequestOnly
 
     // The media-type gates live HERE — the one place that owns item.mediaType —
     // so callers pass the raw seasons list and tvIsAnime flag undecorated.
@@ -232,6 +275,10 @@ internal fun SeerrRequestPanel(
     val selectedTags = remember(item.id) { mutableStateListOf<Int>() }
     var selectAllSeasons by remember(item.id) { mutableStateOf(true) }
     val selectedSeasonNumbers = remember(item.id) { mutableStateListOf<Int>() }
+    // Manual TVDB match (TV items Seerr could not match): the picked Sonarr
+    // candidate index (-1 = none) and the hand-typed TVDB id text.
+    var selectedTvdbIndex by remember(item.id) { mutableStateOf(-1) }
+    var manualTvdbId by remember(item.id) { mutableStateOf("") }
 
     // Current server details
     val currentRadarrServer = radarrServers.getOrNull(selectedServerIndex)
@@ -296,9 +343,12 @@ internal fun SeerrRequestPanel(
         )
     }
 
-    // Select all seasons by default when seasons become available
-    LaunchedEffect(effectiveSeasons) {
-        if (SeerrRequestDefaults.selectAllSeasonsByDefault(effectiveSeasons, selectedSeasonNumbers)) {
+    // Select all seasons by default when seasons become available — unless
+    // the single-season cap is on, which also forces the all-switch off.
+    LaunchedEffect(effectiveSeasons, singleSeasonOnly) {
+        if (singleSeasonOnly) {
+            selectAllSeasons = false
+        } else if (SeerrRequestDefaults.selectAllSeasonsByDefault(effectiveSeasons, selectedSeasonNumbers)) {
             selectAllSeasons = true
         }
     }
@@ -317,6 +367,12 @@ internal fun SeerrRequestPanel(
 
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+
+    // The quota side this request draws from (movie or TV); a limited side
+    // only — an unlimited/absent side hides the chip.
+    val quotaSide = if (isTv) inputs.quota?.tv else inputs.quota?.movie
+    val quotaSideLimited = quotaSide?.takeIf { it.limit > 0 }
+    val quotaNow = remember(quotaSideLimited?.nextResetAt) { Clock.System.now() }
 
     MaterialTheme(
         colorScheme = colorScheme,
@@ -359,6 +415,13 @@ internal fun SeerrRequestPanel(
                     }
                 }
 
+                // ── Quota chip ──
+                if (inputs.showQuotaInfo && quotaSideLimited != null && requestSuccess == null && requestError == null) {
+                    item {
+                        QuotaChipRow(side = quotaSideLimited, now = quotaNow)
+                    }
+                }
+
                 // ── Success state ──
                 item {
                     AnimatedVisibility(
@@ -393,22 +456,57 @@ internal fun SeerrRequestPanel(
                         enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
                         exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(
-                                Tabler.Outline.X,
-                                contentDescription = null,
-                                tint = colorScheme.error,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = requestError ?: "",
-                                style = typography.bodySmall,
-                                color = colorScheme.error,
-                            )
+                        if (quotaExceeded) {
+                            // A spent quota gets the quota panel, not the raw refusal.
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Tabler.Outline.Clock,
+                                        contentDescription = null,
+                                        tint = StatusColors.warning,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = stringResource(Res.string.core_ui_seerr_quota_exceeded_title),
+                                        style = typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StatusColors.warning,
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(Res.string.core_ui_seerr_quota_exceeded_body),
+                                    style = typography.bodySmall,
+                                    color = colorScheme.error,
+                                )
+                                quotaSideLimited?.let { side ->
+                                    seerrQuotaResetLabel(side.nextResetAt, quotaNow)?.let { reset ->
+                                        Text(
+                                            text = reset,
+                                            style = typography.bodySmall,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    Tabler.Outline.X,
+                                    contentDescription = null,
+                                    tint = colorScheme.error,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = requestError ?: "",
+                                    style = typography.bodySmall,
+                                    color = colorScheme.error,
+                                )
+                            }
                         }
                     }
                 }
@@ -538,6 +636,7 @@ internal fun SeerrRequestPanel(
                     // Season Selection (TV only)
                     if (isTv) {
                         if (effectiveSeasons.isNotEmpty()) {
+                            if (!singleSeasonOnly) {
                             item {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -576,6 +675,7 @@ internal fun SeerrRequestPanel(
                                     )
                                 }
                             }
+                            }
                             items(sortedSeasons, key = { it.seasonNumber }, contentType = { "season" }) { season ->
                                 val seasonNumber = season.seasonNumber
                                 val isSelected = selectAllSeasons || seasonNumber in selectedSeasonNumbers
@@ -586,26 +686,39 @@ internal fun SeerrRequestPanel(
                                         .focusIndicator()
                                         .clip(ShapeCache.smooth12)
                                         .clickable {
-                                            if (selectAllSeasons) {
-                                                selectAllSeasons = false
+                                            if (singleSeasonOnly) {
+                                                // The cap: a row tap is a radio pick — one season at a time.
                                                 selectedSeasonNumbers.clear()
-                                                selectedSeasonNumbers.addAll(availableSeasonNumbers)
+                                                selectedSeasonNumbers.add(seasonNumber)
+                                            } else {
+                                                if (selectAllSeasons) {
+                                                    selectAllSeasons = false
+                                                    selectedSeasonNumbers.clear()
+                                                    selectedSeasonNumbers.addAll(availableSeasonNumbers)
+                                                }
+                                                if (isSelected) selectedSeasonNumbers.remove(seasonNumber)
+                                                else selectedSeasonNumbers.add(seasonNumber)
                                             }
-                                            if (isSelected) selectedSeasonNumbers.remove(seasonNumber)
-                                            else selectedSeasonNumbers.add(seasonNumber)
                                         }
                                         .padding(vertical = 4.dp),
                                 ) {
                                     Checkbox(
                                         checked = isSelected,
                                         onCheckedChange = {
-                                            if (selectAllSeasons) {
-                                                selectAllSeasons = false
-                                                selectedSeasonNumbers.clear()
-                                                selectedSeasonNumbers.addAll(availableSeasonNumbers)
+                                            if (singleSeasonOnly) {
+                                                if (it == true) {
+                                                    selectedSeasonNumbers.clear()
+                                                    selectedSeasonNumbers.add(seasonNumber)
+                                                }
+                                            } else {
+                                                if (selectAllSeasons) {
+                                                    selectAllSeasons = false
+                                                    selectedSeasonNumbers.clear()
+                                                    selectedSeasonNumbers.addAll(availableSeasonNumbers)
+                                                }
+                                                if (it == true) selectedSeasonNumbers.add(seasonNumber)
+                                                else selectedSeasonNumbers.remove(seasonNumber)
                                             }
-                                            if (it == true) selectedSeasonNumbers.add(seasonNumber)
-                                            else selectedSeasonNumbers.remove(seasonNumber)
                                         },
                                         colors = CheckboxDefaults.colors(
                                             checkedColor = colorScheme.primary,
@@ -638,6 +751,56 @@ internal fun SeerrRequestPanel(
                                     text = stringResource(Res.string.core_ui_seerr_loading_seasons),
                                     style = typography.bodySmall,
                                     color = colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        // Manual TVDB match (TV items Seerr could not match to TheTVDB)
+                        if (inputs.needsTvdbMatch) {
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = stringResource(Res.string.core_ui_seerr_tvdb_match_title),
+                                        style = typography.labelLarge,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.core_ui_seerr_tvdb_match_body),
+                                        style = typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (inputs.tvdbCandidates.isNotEmpty()) {
+                                item {
+                                    LabeledDropdown(
+                                        label = stringResource(Res.string.core_ui_seerr_tvdb_match_title),
+                                        options = inputs.tvdbCandidates.map { candidate ->
+                                            candidate.year?.let { "${candidate.title} ($it)" } ?: candidate.title
+                                        },
+                                        selectedIndex = selectedTvdbIndex,
+                                        onSelected = { selectedTvdbIndex = it },
+                                        emptyLabel = stringResource(Res.string.core_ui_seerr_tvdb_automatic),
+                                    )
+                                }
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = manualTvdbId,
+                                    onValueChange = { text -> manualTvdbId = text.filter(Char::isDigit) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusIndicator(),
+                                    label = { Text(stringResource(Res.string.core_ui_seerr_tvdb_manual_hint)) },
+                                    singleLine = true,
+                                    enabled = !isRequesting,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    shape = ShapeCache.smooth12,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = colorScheme.primary,
+                                        unfocusedBorderColor = colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    ),
+                                    textStyle = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                         }
@@ -676,11 +839,20 @@ internal fun SeerrRequestPanel(
                                     val tags = selectedTags.toList().ifEmpty { null }
 
                                     val resolvedSeasons = if (isTv) {
-                                        if (selectAllSeasons) {
+                                        if (singleSeasonOnly) {
+                                            selectedSeasonNumbers.toList()
+                                        } else if (selectAllSeasons) {
                                             availableSeasonNumbers
                                         } else {
                                             selectedSeasonNumbers.toList()
                                         }
+                                    } else null
+
+                                    // Manual TVDB match: a hand-typed id wins over the picked
+                                    // Sonarr candidate; neither picked lets Seerr resolve it.
+                                    val tvdbId = if (isTv && inputs.needsTvdbMatch) {
+                                        manualTvdbId.toIntOrNull()
+                                            ?: inputs.tvdbCandidates.getOrNull(selectedTvdbIndex)?.tvdbId
                                     } else null
 
                                     onConfirm(
@@ -690,10 +862,11 @@ internal fun SeerrRequestPanel(
                                             rootFolder = rootFolder,
                                             tags = tags,
                                             seasons = resolvedSeasons,
+                                            tvdbId = tvdbId,
                                         ),
                                     )
                                 },
-                                enabled = !isRequesting && (!isTv || (effectiveSeasons.isNotEmpty() && (selectAllSeasons || selectedSeasonNumbers.isNotEmpty()))),
+                                enabled = !isRequesting && (!isTv || (effectiveSeasons.isNotEmpty() && (if (singleSeasonOnly) selectedSeasonNumbers.size == 1 else (selectAllSeasons || selectedSeasonNumbers.isNotEmpty())))),
                                 shape = ShapeCache.smooth12,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colorScheme.primary,
@@ -719,13 +892,20 @@ internal fun SeerrRequestPanel(
         }
     }
 
+/**
+ * The Seerr sheets' labelled picker: a caption over a chip that opens the
+ * [options] list, the [selectedIndex] entry highlighted. An index outside the
+ * list reads as nothing picked — [emptyLabel] where a sheet names that state
+ * ("Keep current"), else "Select…".
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LabeledDropdown(
+internal fun LabeledDropdown(
     label: String,
     options: List<String>,
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
+    emptyLabel: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -746,7 +926,7 @@ private fun LabeledDropdown(
                 onClick = { expanded = true },
                 label = {
                     Text(
-                        text = options.getOrNull(selectedIndex) ?: stringResource(Res.string.core_ui_select),
+                        text = options.getOrNull(selectedIndex) ?: emptyLabel ?: stringResource(Res.string.core_ui_select),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -786,3 +966,56 @@ private fun LabeledDropdown(
         }
     }
 }
+
+/**
+ * The request dialog's quota chip: how many requests of the rolling-window
+ * allowance remain, and when the next slot frees (the derived reset).
+ * A spent side reads in the warning accent; a null reset simply omits it.
+ */
+@Composable
+private fun QuotaChipRow(
+    side: SeerrQuotaSide,
+    now: Instant,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val spent = side.remaining <= 0
+    val reset = seerrQuotaResetLabel(side.nextResetAt, now)
+    val text = buildString {
+        append(stringResource(Res.string.core_ui_seerr_quota_remaining, side.remaining, side.limit))
+        if (reset != null) {
+            append(" · ")
+            append(reset)
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(ShapeCache.smooth12)
+            .background(colorScheme.onSurface.copy(alpha = 0.08f))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Icon(
+            Tabler.Outline.Clock,
+            contentDescription = null,
+            tint = if (spent) StatusColors.warning else colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (spent) StatusColors.warning else colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The quota reset copy for [resetAt] as seen [now]; null when no reset is known. */
+@Composable
+private fun seerrQuotaResetLabel(resetAt: String?, now: Instant): String? =
+    when (val reset = seerrQuotaResetAt(resetAt, now)) {
+        null -> null
+        SeerrQuotaReset.Now -> stringResource(Res.string.core_ui_seerr_quota_reset_now)
+        is SeerrQuotaReset.Minutes -> stringResource(Res.string.core_ui_seerr_quota_resets_in_minutes, reset.value)
+        is SeerrQuotaReset.Hours -> stringResource(Res.string.core_ui_seerr_quota_resets_in_hours, reset.value)
+        is SeerrQuotaReset.Days -> stringResource(Res.string.core_ui_seerr_quota_resets_in_days, reset.value)
+    }

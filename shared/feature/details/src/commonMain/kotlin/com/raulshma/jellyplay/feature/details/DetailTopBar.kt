@@ -188,7 +188,7 @@ internal fun DetailTopBar(
                                     onClick = { menuExpanded = false; option.onClick() },
                                     enabled = option.enabled,
                                     leadingIcon = {
-                                        Icon(option.icon, contentDescription = null)
+                                        MediaOptionIcon(option)
                                     },
                                 )
                             }
@@ -222,6 +222,8 @@ internal fun DetailTopBar(
                         icon = option.icon,
                         label = option.label,
                         enabled = option.enabled,
+                        badge = option.badge,
+                        accentIcon = option.accentIcon,
                         onClick = {
                             showTvOptionsMenu = false
                             option.onClick()
@@ -251,6 +253,8 @@ private fun TvOptionItem(
     icon: ImageVector,
     label: String,
     enabled: Boolean = true,
+    badge: String? = null,
+    accentIcon: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -273,11 +277,7 @@ private fun TvOptionItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
+            MediaOptionGlyph(icon = icon, badge = badge, accentIcon = accentIcon)
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,

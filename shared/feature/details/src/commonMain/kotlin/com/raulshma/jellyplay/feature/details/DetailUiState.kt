@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestSnapshot
+import com.raulshma.jellyplay.core.model.seerr.SeerrTitleIssuesState
 import com.raulshma.jellyplay.core.model.DetailAssets
 import com.raulshma.jellyplay.core.model.DetailCapabilities
 import com.raulshma.jellyplay.core.model.DetailContext
@@ -204,6 +205,12 @@ data class DetailUiState(
     val tmdbReviews: List<TmdbReview> = emptyList(),
     val isSeerrConnected: Boolean = false,
     val isSeerrRecommendationsEnabled: Boolean = false,
+    /** The report-issue menu entry's master switch (the `showReportButton` preference). */
+    val showSeerrReportButton: Boolean = false,
+    /** Badges/tints the report entry with its open-issue count (the `showIssueIndicator` preference). */
+    val showSeerrIssueIndicator: Boolean = false,
+    /** The per-title issue surface's snapshot (badge + report modal), folded from the VM's holder. */
+    val seerrTitleIssues: SeerrTitleIssuesState = SeerrTitleIssuesState(),
     // Seerr request flow (radarr/sonarr picker + result banner) — the holder's
     // single snapshot, folded in as-is so a new holder field never re-adds a
     // mirror here.
@@ -303,6 +310,9 @@ data class DetailUiState(
         loadState = if (keepDetail) DetailUiLoadState.Refreshing else DetailUiLoadState.Loading,
         isSeerrConnected = isSeerrConnected,
         isSeerrRecommendationsEnabled = isSeerrRecommendationsEnabled,
+        showSeerrReportButton = showSeerrReportButton,
+        showSeerrIssueIndicator = showSeerrIssueIndicator,
+        seerrTitleIssues = seerrTitleIssues,
         seerrRequest = seerrRequest,
         hiddenFranchiseCollections = hiddenFranchiseCollections,
     )

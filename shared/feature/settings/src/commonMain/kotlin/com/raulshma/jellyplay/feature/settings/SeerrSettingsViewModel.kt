@@ -431,6 +431,38 @@ class SeerrSettingsViewModel(
         launch { seerrPreferencesStore.setDiscoverUpcomingTv(enabled) }
     }
 
+    fun setShowReportButton(enabled: Boolean) {
+        launch { seerrPreferencesStore.setShowReportButton(enabled) }
+    }
+
+    fun setShowIssueIndicator(enabled: Boolean) {
+        launch { seerrPreferencesStore.setShowIssueIndicator(enabled) }
+    }
+
+    fun setShowQuotaInfo(enabled: Boolean) {
+        launch { seerrPreferencesStore.setShowQuotaInfo(enabled) }
+    }
+
+    fun setSingleSeasonRequestOnly(enabled: Boolean) {
+        launch { seerrPreferencesStore.setSingleSeasonRequestOnly(enabled) }
+    }
+
+    fun setSearchExcludeLibraryItems(enabled: Boolean) {
+        launch { seerrPreferencesStore.setSearchExcludeLibraryItems(enabled) }
+    }
+
+    fun setSearchExcludeBlocklistedItems(enabled: Boolean) {
+        launch { seerrPreferencesStore.setSearchExcludeBlocklistedItems(enabled) }
+    }
+
+    fun setSearchShowCollections(enabled: Boolean) {
+        launch { seerrPreferencesStore.setSearchShowCollections(enabled) }
+    }
+
+    fun setAvailablePosterLinksToJellyfin(enabled: Boolean) {
+        launch { seerrPreferencesStore.setAvailablePosterLinksToJellyfin(enabled) }
+    }
+
     fun setStreamingRegion(region: String) {
         launch { seerrPreferencesStore.setStreamingRegion(region) }
     }

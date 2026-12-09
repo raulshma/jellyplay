@@ -102,6 +102,30 @@
     <string name="core_ui_seerr_episodes">%1$d épisodes</string>
     <string name="core_ui_seerr_loading_seasons">Chargement des saisons…</string>
     <string name="core_ui_seerr_request">Demander</string>
+    <string name="core_ui_seerr_issue_status_open">Ouverte</string>
+    <string name="core_ui_seerr_issue_status_resolved">Résolue</string>
+    <string name="core_ui_seerr_issue_status_unknown">Inconnu</string>
+    <string name="core_ui_seerr_issue_type_video">Vidéo</string>
+    <string name="core_ui_seerr_issue_type_audio">Audio</string>
+    <string name="core_ui_seerr_issue_type_subtitles">Sous-titres</string>
+    <string name="core_ui_seerr_issue_type_other">Autre</string>
+    <string name="core_ui_seerr_issue_type_unknown">Inconnu</string>
+    <string name="core_ui_seerr_issue_no_description">Aucune description</string>
+    <string name="core_ui_seerr_issue_reported_by">Signalé par %1$s</string>
+    <string name="core_ui_seerr_issue_unknown_user">Utilisateur inconnu</string>
+    <string name="core_ui_seerr_issue_comments">Commentaires</string>
+    <string name="core_ui_seerr_issue_no_comments">Aucun commentaire pour l'instant</string>
+    <string name="core_ui_seerr_issue_comment_hint">Ajouter un commentaire…</string>
+    <string name="core_ui_seerr_issue_comment_send">Envoyer</string>
+    <string name="core_ui_seerr_issue_close">Fermer le problème</string>
+    <string name="core_ui_seerr_issue_reopen">Rouvrir le problème</string>
+    <string name="core_ui_seerr_issue_view_media">Voir le média</string>
+
+    <!-- core/ui approve with options (Seerr edit-before-approve) -->
+    <string name="core_ui_seerr_approve_options_title">Approuver avec des options</string>
+    <string name="core_ui_seerr_approve_request_as">Demander en tant que</string>
+    <string name="core_ui_seerr_approve_keep_current">Conserver l’actuel</string>
+    <string name="core_ui_seerr_approve">Approuver</string>
 
     <!-- core/ui accent / color pickers -->
     <string name="core_ui_accent_color_title">Couleur d'accent</string>
@@ -460,4 +484,31 @@
     <string name="core_input_key_7">7</string>
     <string name="core_input_key_8">8</string>
     <string name="core_input_key_9">9</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
+    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
+    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
+    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
+    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
+    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
+    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
+    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
+    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
+    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
+    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
+    <string name="core_ui_seerr_issue_season">Season</string>
+    <string name="core_ui_seerr_issue_episode">Episode</string>
+    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
+    <string name="core_ui_seerr_issue_submit">Report issue</string>
+    <string name="core_ui_seerr_issue_sending">Reporting…</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
+    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
+    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">Available</string>
+    <string name="core_ui_seerr_collection_status_pending">Pending</string>
+    <string name="core_ui_seerr_collection_status_processing">Processing</string>
 </resources>

@@ -2,7 +2,10 @@ package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
+import com.raulshma.jellyplay.core.data.repository.SeerrIssueTracker
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
+import com.raulshma.jellyplay.core.data.seerr.SeerrQuotaReader
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestDelegate
 
 /**
@@ -18,4 +21,14 @@ internal class RemoteDiscoveryClients constructor(
     val seerrRequestDelegate: SeerrRequestDelegate,
     val arrRepository: ArrRepository,
     val offlineModeManager: OfflineModeManager,
+    /**
+     * The request dialog's quota read and Sonarr's manual-TVDB candidates,
+     * plus the per-title issue tracker behind the report-issue surface —
+     * defaulted null so the direct-construction test harnesses keep
+     * compiling (the bundle precedent); production passes the singles and
+     * the VM degrades to silent absence when a seam is null.
+     */
+    val seerrQuotaReader: SeerrQuotaReader? = null,
+    val seerrRequestSupport: SeerrRequestSupport? = null,
+    val seerrIssueTracker: SeerrIssueTracker? = null,
 )

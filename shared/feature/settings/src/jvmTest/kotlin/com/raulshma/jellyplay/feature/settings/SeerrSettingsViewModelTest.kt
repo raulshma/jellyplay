@@ -256,6 +256,30 @@ class SeerrSettingsViewModelTest {
         assertEquals(ConnectionProbe.Status.Idle, viewModel.connectionStatus.value)
     }
 
+    @Test
+    fun `wave 2 toggles route to the store`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.setShowReportButton(true)
+        viewModel.setShowIssueIndicator(false)
+        viewModel.setShowQuotaInfo(false)
+        viewModel.setSingleSeasonRequestOnly(true)
+        viewModel.setSearchExcludeLibraryItems(true)
+        viewModel.setSearchExcludeBlocklistedItems(true)
+        viewModel.setSearchShowCollections(false)
+        viewModel.setAvailablePosterLinksToJellyfin(true)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { seerrPreferencesStore.setShowReportButton(true) }
+        coVerify(exactly = 1) { seerrPreferencesStore.setShowIssueIndicator(false) }
+        coVerify(exactly = 1) { seerrPreferencesStore.setShowQuotaInfo(false) }
+        coVerify(exactly = 1) { seerrPreferencesStore.setSingleSeasonRequestOnly(true) }
+        coVerify(exactly = 1) { seerrPreferencesStore.setSearchExcludeLibraryItems(true) }
+        coVerify(exactly = 1) { seerrPreferencesStore.setSearchExcludeBlocklistedItems(true) }
+        coVerify(exactly = 1) { seerrPreferencesStore.setSearchShowCollections(false) }
+        coVerify(exactly = 1) { seerrPreferencesStore.setAvailablePosterLinksToJellyfin(true) }
+    }
+
     // ── via-server bridge mode ──
 
     @Test

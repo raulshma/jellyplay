@@ -54,6 +54,9 @@ import com.raulshma.jellyplay.core.ui.components.toPagedRefreshPhase
 import com.raulshma.jellyplay.core.model.progressFraction
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -108,9 +111,14 @@ import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.rememberQuickActionIntake
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrMediaCard
+import com.raulshma.jellyplay.core.model.seerr.CollectionRequestSlot
+import com.raulshma.jellyplay.core.model.seerr.buildPosterUrl
+import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCollectionRequestSheet
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialog
 import com.raulshma.jellyplay.core.ui.components.seerr.rememberSeerrCardLoadingState
+import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
@@ -132,6 +140,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.flow.StateFlow
 import com.raulshma.jellyplay.feature.search.generated.resources.Res
@@ -152,6 +161,10 @@ import com.raulshma.jellyplay.feature.search.generated.resources.search_placehol
 import com.raulshma.jellyplay.feature.search.generated.resources.search_recent_searches
 import com.raulshma.jellyplay.feature.search.generated.resources.search_remove
 import com.raulshma.jellyplay.feature.search.generated.resources.search_request_via_seerr
+import com.raulshma.jellyplay.feature.search.generated.resources.search_seerr_collection_quota_stopped
+import com.raulshma.jellyplay.feature.search.generated.resources.search_seerr_collection_requested
+import com.raulshma.jellyplay.feature.search.generated.resources.search_seerr_collections
+import com.raulshma.jellyplay.feature.search.generated.resources.search_seerr_only
 import com.raulshma.jellyplay.feature.search.generated.resources.search_retry
 import com.raulshma.jellyplay.feature.search.generated.resources.search_result_count
 import com.raulshma.jellyplay.feature.search.generated.resources.search_search_your_library
@@ -235,7 +248,22 @@ internal fun SearchScreen(
 
     val seerrSnapshot by viewModel.seerrSnapshot.collectAsStateWithLifecycle()
     val seerrDialogItem by viewModel.seerrDialogItem.collectAsStateWithLifecycle()
+    val collectionSlot by viewModel.seerrExtras.collectionSlot.collectAsStateWithLifecycle()
+    val collectionResult by viewModel.seerrExtras.collectionResult.collectAsStateWithLifecycle()
+    val collectionSnackbarHostState = remember { SnackbarHostState() }
     val seerrLoadingState = rememberSeerrCardLoadingState()
+
+    // The batch's outcome lands after the sheet closes — one snackbar per batch.
+    LaunchedEffect(collectionResult) {
+        val result = collectionResult ?: return@LaunchedEffect
+        val text = getString(
+            Res.string.search_seerr_collection_requested,
+            result.requested,
+            result.attempted,
+        ) + if (result.quotaExceeded) getString(Res.string.search_seerr_collection_quota_stopped) else ""
+        collectionSnackbarHostState.showSnackbar(text)
+        viewModel.onEvent(SearchUiEvent.ClearCollectionResult)
+    }
 
     // The live query string is only read inside leaf composables (the search
     // bar, the empty-state suggestions); the body sees this rarely-flipping
@@ -556,6 +584,9 @@ internal fun SearchScreen(
                 val isSeerrConnected by viewModel.isSeerrConnected.collectAsStateWithLifecycle()
                 val isSeerrSearchEnabled by viewModel.isSeerrSearchEnabled.collectAsStateWithLifecycle()
                 val seerrSearchError by viewModel.seerrSearchError.collectAsStateWithLifecycle()
+                val seerrOnlyMode by viewModel.seerrExtras.onlyMode.collectAsStateWithLifecycle()
+                val seerrCollections by viewModel.seerrExtras.collections.collectAsStateWithLifecycle()
+                val seerrJellyfinIds by viewModel.seerrExtras.jellyfinIds.collectAsStateWithLifecycle()
                 val showSeerr = isSeerrConnected && isSeerrSearchEnabled && seerrResults.isNotEmpty()
                 val showSeerrError = isSeerrConnected && isSeerrSearchEnabled && seerrSearchError && !showSeerr
 
@@ -582,7 +613,7 @@ internal fun SearchScreen(
                 ) {
                     dedupeOfflineAgainstLibrary(offlineResults, pagedResults.itemSnapshotList)
                 }
-                val showOffline = dedupedOfflineResults.isNotEmpty() && queryHasText
+                val showOffline = dedupedOfflineResults.isNotEmpty() && queryHasText && !seerrOnlyMode
                 if (showOffline) {
                     OfflineSearchSection(
                         items = dedupedOfflineResults,
@@ -593,6 +624,26 @@ internal fun SearchScreen(
                             onItemClick(item.id, item.mediaType, item.seriesId, item.name)
                         },
                     )
+                }
+
+                // Seerr-only mode toggle — hides the on-device section above
+                // and the library grid below behind the Seerr pane.
+                if (isSeerrConnected && isSeerrSearchEnabled && queryHasText) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = contentPad, end = contentPad, top = 12.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        FilterChip(
+                            selected = seerrOnlyMode,
+                            onClick = {
+                                viewModel.onEvent(SearchUiEvent.SetSeerrOnlyMode(!seerrOnlyMode))
+                            },
+                            label = { Text(stringResource(Res.string.search_seerr_only)) },
+                            modifier = Modifier.focusIndicator(),
+                        )
+                    }
                 }
 
                 // Seerr results horizontal section (shown independently of library results)
@@ -616,15 +667,23 @@ internal fun SearchScreen(
                             horizontalArrangement = Arrangement.spacedBy(spacing),
                             contentPadding = PaddingValues(end = contentPad),
                         ) { _, seerrItem, itemModifier ->
-                            val onClick = remember(seerrItem.id, seerrItem.mediaType, onNavigate) {
+                            // An available result with a resolved Jellyfin id links
+                            // straight to the library item (the poster-link pref);
+                            // everything else opens the Seerr detail as before.
+                            val jellyfinItemId = seerrJellyfinIds[seerrItem.id]
+                            val onClick = remember(seerrItem.id, seerrItem.mediaType, jellyfinItemId, onNavigate) {
                                 {
-                                    seerrLoadingState.startLoading(seerrItem.id)
-                                    viewModel.onEvent(
-                                        SearchUiEvent.PrefetchSeerrDetails(seerrItem.id, seerrItem.mediaType) {
-                                            seerrLoadingState.stopLoading(seerrItem.id)
-                                            onNavigate(Route.SeerrDetail(seerrItem.id, seerrItem.mediaType))
-                                        }
-                                    )
+                                    if (jellyfinItemId != null) {
+                                        onNavigate(Route.MediaDetail(jellyfinItemId))
+                                    } else {
+                                        seerrLoadingState.startLoading(seerrItem.id)
+                                        viewModel.onEvent(
+                                            SearchUiEvent.PrefetchSeerrDetails(seerrItem.id, seerrItem.mediaType) {
+                                                seerrLoadingState.stopLoading(seerrItem.id)
+                                                onNavigate(Route.SeerrDetail(seerrItem.id, seerrItem.mediaType))
+                                            }
+                                        )
+                                    }
                                 }
                             }
                             // Keyed on the whole item, not just id: a refreshed
@@ -702,12 +761,80 @@ internal fun SearchScreen(
                     }
                 }
 
+                // Collections derived from the matching Seerr movies — tapping
+                // one opens the batch missing-movies request sheet.
+                if (seerrCollections.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = contentPad, end = contentPad, top = 12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.search_seerr_collections),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                        TvFocusableItemRow(
+                            items = seerrCollections,
+                            key = { it.id },
+                            horizontalArrangement = Arrangement.spacedBy(spacing),
+                            contentPadding = PaddingValues(end = contentPad),
+                        ) { _, collection, itemModifier ->
+                            val onClick = remember(collection.id) {
+                                {
+                                    viewModel.onEvent(
+                                        SearchUiEvent.OpenCollectionRequests(collection.id),
+                                    )
+                                }
+                            }
+                            Column(
+                                modifier = itemModifier
+                                    .width(seerrCardWidth)
+                                    .clip(ShapeCache.smooth12)
+                                    .focusIndicator()
+                                    .clickable(onClick = onClick),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(seerrCardWidth * 1.5f)
+                                        .clip(ShapeCache.smooth10)
+                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
+                                ) {
+                                    val posterUrl = remember(collection.posterPath) {
+                                        collection.posterPath?.let { buildPosterUrl(it) }
+                                    }
+                                    if (posterUrl != null) {
+                                        MediaImage(
+                                            url = posterUrl,
+                                            contentDescription = collection.name,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop,
+                                            size = rememberDpDecodeSize(seerrCardWidth, seerrCardWidth * 1.5f),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = collection.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Library content (grid, empty state, or initial state). The
                 // WHICH-surface decision is folded once (SearchSurface.kt,
                 // the HomeSurface precedent); this `when` is exhaustive and
                 // renders only.
                 val surface = computeSearchSurface(
-                    itemCount = pagedResults.itemCount,
+                    itemCount = if (seerrOnlyMode) 0 else pagedResults.itemCount,
                     queryHasText = queryHasText,
                     refreshPhase = refreshPhase,
                     showSeerr = showSeerr,
@@ -1053,6 +1180,14 @@ internal fun SearchScreen(
             } // close Column(Grid Content)
         } // close Column
         } // close CompositionLocalProvider
+
+        // Batch collection-request result snackbar (bottom-anchored in the root Box).
+        SnackbarHost(
+            hostState = collectionSnackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp),
+        )
     } // close Box
     // Quick-action sheet + remove-download confirm — the shared intake hosts
     // both (removal only ever deletes the local download; the server copy is
@@ -1065,16 +1200,32 @@ internal fun SearchScreen(
         SeerrRequestDialog(
             item = item,
             snapshot = seerrSnapshot,
-            onConfirm = { (serverId, profileId, rootFolder, tags, seasons) ->
+            onConfirm = { (serverId, profileId, rootFolder, tags, seasons, tvdbId) ->
                 viewModel.onEvent(
                     SearchUiEvent.RequestSeerrMedia(
-                        item, seasons, serverId, profileId, rootFolder, tags,
+                        item, seasons, serverId, profileId, rootFolder, tags, tvdbId,
                     )
                 )
             },
             onDismiss = { viewModel.onEvent(SearchUiEvent.DismissSeerrRequestDialog) },
         )
     }
+
+    // Batch collection-request sheet — gated on the holder's slot.
+    SeerrCollectionRequestSheet(
+        slot = collectionSlot,
+        onToggle = { tmdbId, picked ->
+            viewModel.onEvent(SearchUiEvent.SetCollectionPicked(tmdbId, picked))
+        },
+        onToggleAll = { viewModel.onEvent(SearchUiEvent.SetAllCollectionPicked(it)) },
+        onRequest = { viewModel.onEvent(SearchUiEvent.RequestPickedCollection) },
+        onDismiss = { viewModel.onEvent(SearchUiEvent.DismissCollectionRequests) },
+        onRetry = {
+            (collectionSlot as? CollectionRequestSlot.Open)?.collectionId?.let { collectionId ->
+                viewModel.onEvent(SearchUiEvent.OpenCollectionRequests(collectionId))
+            }
+        },
+    )
 
     if (showFilters) {
         SearchFilterSheet(

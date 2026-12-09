@@ -34,6 +34,7 @@
     <string name="requests_status_processing">処理中</string>
     <string name="requests_status_partially_available">一部利用可能</string>
     <string name="requests_status_deleted">削除済み</string>
+    <string name="requests_status_blocklisted">ブロックリスト済み</string>
     <string name="requests_status_unknown">不明</string>
     <string name="requests_fallback_title">TMDB %1$d</string>
     <string name="requests_metadata_modified">%1$s に変更</string>
@@ -85,5 +86,38 @@
     <string name="requests_arr_status_warning">警告</string>
     <string name="requests_arr_status_imported">インポート済み</string>
     <string name="requests_arr_status_unknown">不明</string>
+
+    <!-- Moderation sections -->
+    <string name="requests_section_coming_soon">近日公開</string>
+    <string name="requests_section_issues">問題報告</string>
+    <string name="requests_section_history">履歴</string>
+
+    <!-- Row notes -->
+    <string name="requests_note_orphaned">孤立</string>
+    <string name="requests_note_in_theaters">公開中</string>
+    <string name="requests_note_releases">%1$s 公開</string>
+    <string name="requests_note_digital">配信開始 %1$s</string>
+    <string name="requests_note_airs">放送日 %1$s</string>
+
+    <!-- Section empty states -->
+    <string name="requests_empty_coming_soon_title">近日公開はありません</string>
+    <string name="requests_empty_coming_soon_subtitle">承認済みでまだ公開されていないリクエストがここに表示されます</string>
+    <string name="requests_empty_issues_open_title">未解決の問題はありません</string>
+    <string name="requests_empty_issues_resolved_title">解決済みの問題はありません</string>
+    <string name="requests_empty_issues_subtitle">ライブラリのタイトルに報告された問題がここに表示されます</string>
+    <string name="requests_empty_history_title">ダウンロード履歴はありません</string>
+    <string name="requests_empty_history_subtitle">Radarr・Sonarr サーバーの最近の取り込みと失敗がここに表示されます</string>
+
+    <!-- Issue rows -->
+    <string name="requests_issue_fallback_title">問題 #%1$d</string>
+    <string name="requests_issue_comment_count">%1$d 件のコメント</string>
+
+    <!-- History rows -->
+    <string name="requests_history_partial">一部取り込み済み</string>
+    <string name="requests_history_import_failed">取り込み失敗</string>
+    <string name="requests_history_episodes">%2$d エピソード中 %1$d エピソードを取り込み済み</string>
+
+    <!-- Approve with options -->
+    <string name="requests_approve_options_action">オプションを指定して承認…</string>
 
 </resources>

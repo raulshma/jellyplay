@@ -145,6 +145,8 @@ internal data class RadarrMovieResource(
     val id: Int = 0,
     val title: String = "",
     val tmdbId: Int? = null,
+    /** Release year — a history row's subtitle. */
+    val year: Int? = null,
     val monitored: Boolean = false,
     val hasFile: Boolean = false,
     val movieFileId: Int = 0,
@@ -230,6 +232,8 @@ internal data class SonarrSeriesResource(
     val tmdbId: Int? = null,
     val monitored: Boolean = false,
     val path: String? = null,
+    /** Sonarr's own next-episode air time (ISO); null with none announced. */
+    val nextAiring: String? = null,
     val images: List<ArrMediaCover> = emptyList(),
 )
 
@@ -237,7 +241,7 @@ internal data class SonarrSeriesResource(
  * Sonarr's episode row — one shape serves three endpoints whose wire rows
  * are field-identical: `GET /calendar` (episode + parent series), `GET
  * /wanted/missing` (the former `SonarrWantedRecord` twin), and the `episode`
- * sub-object of a queue row.
+ * sub-object of a queue or history row.
  */
 @Serializable
 internal data class SonarrEpisodeResource(
@@ -248,18 +252,23 @@ internal data class SonarrEpisodeResource(
     val monitored: Boolean? = null,
     val seasonNumber: Int? = null,
     val episodeNumber: Int? = null,
+    /** The episode's own TVDB id — a history row's episode identity. */
+    val tvdbId: Int? = null,
     val overview: String? = null,
     val series: SonarrSeriesResource? = null,
 )
 
-/** A Sonarr history row (`GET /history` record): event + `series`. */
+/** A Sonarr history row (`GET /history` record): event + `series` + `episode`. */
 @Serializable
 internal data class SonarrHistoryRecord(
     val id: Int = 0,
     val eventType: String? = null,
     val date: String? = null,
     val data: Map<String, String> = emptyMap(),
+    /** The download-client guid every episode of one season-pack grab shares. */
+    val downloadId: String? = null,
     val series: SonarrSeriesResource? = null,
+    val episode: SonarrEpisodeResource? = null,
 )
 
 /** A Sonarr blocklist row: rejection metadata + `series`. */

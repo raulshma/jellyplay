@@ -36,6 +36,8 @@ import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.seerr.IssueModal
+import com.raulshma.jellyplay.core.ui.components.seerr.SeerrIssueReportSheet
 import com.raulshma.jellyplay.core.model.MediaQuickActionScope
 import com.raulshma.jellyplay.core.model.PendingConfirmation
 import com.raulshma.jellyplay.core.model.PlaylistEntry
@@ -80,6 +82,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_se
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_series_unwatched_confirm_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_series_watched_confirm_message
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_series_watched_confirm_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_issue_reported
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_no_episodes_queued
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_watch_party_started
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
@@ -400,6 +403,17 @@ fun MediaDetailScreen(
         snackbarHostState = snackbarHostState,
         resolve = { count -> pluralStringResource(Res.plurals.detail_episodes_queued, count, count) },
     )
+
+    // The report modal closes itself on an accepted report; the count bump
+    // is its confirmation cue (the holder cannot post a screen message).
+    var lastAcceptedReports by remember { mutableStateOf(0) }
+    LaunchedEffect(uiState.seerrTitleIssues.acceptedReports) {
+        val accepted = uiState.seerrTitleIssues.acceptedReports
+        if (accepted > lastAcceptedReports) {
+            lastAcceptedReports = accepted
+            snackbarHostState.showSnackbar(getString(Res.string.detail_msg_issue_reported))
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { message ->
@@ -932,6 +946,7 @@ fun MediaDetailScreen(
                             viewModel.seerrRequestDialog.open(item)
                         },
                         onVideoClick = onVideoClick,
+                        onReportIssue = { viewModel.onEvent(DetailUiEvent.OpenIssueReport) },
                     )
                 }
 
@@ -1106,10 +1121,38 @@ fun MediaDetailScreen(
                     SeerrRequestDialog(
                         item = item,
                         snapshot = seerrRequest,
-                        onConfirm = { (serverId, profileId, rootFolder, tags, seasons) ->
-                            viewModel.seerrRequests.requestMedia(item, seasons, serverId, profileId, rootFolder, tags)
+                        onConfirm = { (serverId, profileId, rootFolder, tags, seasons, tvdbId) ->
+                            viewModel.seerrRequests.requestMedia(item, seasons, serverId, profileId, rootFolder, tags, tvdbId)
                         },
                         onDismiss = { viewModel.seerrRequestDialog.dismiss() },
+                    )
+                }
+
+                // Seerr report-issue modal — hosted off the holder's single
+                // modal slot (reports/form, or one report's thread).
+                val titleIssues = uiState.seerrTitleIssues
+                if (titleIssues.modal != IssueModal.Closed) {
+                    val loadedItem = uiState.detail?.item
+                    SeerrIssueReportSheet(
+                        state = titleIssues,
+                        title = loadedItem?.name.orEmpty(),
+                        isTv = loadedItem?.mediaType == MediaType.SERIES ||
+                            loadedItem?.mediaType == MediaType.SEASON ||
+                            loadedItem?.mediaType == MediaType.EPISODE,
+                        onReport = { type, season, episode, message ->
+                            viewModel.onEvent(DetailUiEvent.SubmitIssueReport(type, season, episode, message))
+                        },
+                        onOpenIssue = { viewModel.onEvent(DetailUiEvent.OpenIssueThread(it)) },
+                        onComment = { viewModel.onEvent(DetailUiEvent.CommentOnIssue(it)) },
+                        onSetOpen = { viewModel.onEvent(DetailUiEvent.SetIssueOpen(it)) },
+                        onSetOpenWithComment = { open, comment ->
+                            viewModel.onEvent(DetailUiEvent.SetIssueOpen(open, comment))
+                        },
+                        onRetry = { viewModel.onEvent(DetailUiEvent.OpenIssueReport) },
+                        onRetryThread = { viewModel.onEvent(DetailUiEvent.RetryIssueThread) },
+                        onDismiss = { viewModel.onEvent(DetailUiEvent.DismissIssueReport) },
+                        defaultSeason = loadedItem?.seasonNumber ?: 0,
+                        defaultEpisode = loadedItem?.episodeNumber ?: 0,
                     )
                 }
             } // CompositionLocalProvider

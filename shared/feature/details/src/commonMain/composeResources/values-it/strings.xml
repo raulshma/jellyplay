@@ -588,4 +588,11 @@
     <string name="detail_elsewhere_not_available">Non disponibile in streaming in %1$s</string>
     <string name="detail_elsewhere_season_single">S%1$d</string>
     <string name="detail_elsewhere_season_range">S%1$d–S%2$d</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_option_report_issue">Report issue</string>
+    <string name="detail_msg_issue_reported">Issue reported</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_seerr_collection_request_missing">Request missing movies</string>
+    <string name="detail_seerr_collection_requested">Requested %1$d of %2$d movies</string>
+    <string name="detail_seerr_collection_quota_stopped"> — stopped: quota reached</string>
 </resources>

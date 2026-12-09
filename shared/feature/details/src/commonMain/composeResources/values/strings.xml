@@ -103,6 +103,7 @@
 
     <!-- ── Overflow / options menu ──────────────────────────────────────── -->
     <string name="detail_option_edit">Edit</string>
+    <string name="detail_option_report_issue">Report issue</string>
     <string name="detail_option_share">Share</string>
     <string name="detail_option_downloading">Downloading…</string>
     <string name="detail_option_downloading_percent">Downloading (%1$d%)</string>
@@ -302,6 +303,7 @@
     <string name="detail_msg_hidden_from_next_up">Hidden from Next Up</string>
     <string name="detail_msg_shown_in_next_up">Shown in Next Up</string>
     <string name="detail_msg_hidden_from_continue_watching">Hidden from Continue Watching</string>
+    <string name="detail_msg_issue_reported">Issue reported</string>
     <string name="detail_msg_shown_in_continue_watching">Shown in Continue Watching</string>
     <string name="detail_msg_series_notifications_on">New-episode notifications on</string>
     <string name="detail_msg_series_notifications_off">New-episode notifications off</string>
@@ -398,6 +400,9 @@
     <!-- Localized UI text extracted from SeerrDetailScreen -->
     <string name="detail_seerr_unknown_error">Unknown error</string>
     <string name="detail_seerr_overview">Overview</string>
+    <string name="detail_seerr_collection_request_missing">Request missing movies</string>
+    <string name="detail_seerr_collection_requested">Requested %1$d of %2$d movies</string>
+    <string name="detail_seerr_collection_quota_stopped"> — stopped: quota reached</string>
     <string name="detail_seerr_episodes_count">%1$d Episodes</string>
     <string name="detail_seerr_season_n">Season %1$d</string>
     <string name="detail_seerr_director_format">Director: %1$s</string>

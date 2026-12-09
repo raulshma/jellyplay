@@ -1,7 +1,9 @@
 package com.raulshma.jellyplay.core.network.seerr
 
 import com.raulshma.jellyplay.core.model.seerr.SeerrCredentials
+import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverCategory
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
+import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -232,5 +234,64 @@ class SeerrWireSupportTest {
         )
         // 2026-01-01 is later than 2000-01-01, so the explicit bound stands.
         assertEquals("/discover/tv?page=1&firstAirDateGte=2026-01-01", path)
+    }
+
+    // ── issues list path (getIssues) ─────────────────────────────────────────
+
+    @Test
+    fun `issues path embeds the paging and filter unencoded`() {
+        assertEquals("/issue?take=50&skip=20&filter=open&sort=added", seerrIssuesPath(take = 50, skip = 20, filter = "open", sort = "added"))
+        assertEquals("/issue?take=10&skip=0&filter=resolved&sort=modified", seerrIssuesPath(take = 10, skip = 0, filter = "resolved", sort = "modified"))
+    }
+
+    // ── categorized discover paths (discoverByCategory / getUpcoming) ────────
+
+    @Test
+    fun `discover route type is the plural for movies and tv otherwise`() {
+        assertEquals("movies", seerrDiscoverRouteType("movie"))
+        assertEquals("tv", seerrDiscoverRouteType("tv"))
+        // The kind parse is case-insensitive; anything else rides the tv route.
+        assertEquals("movies", seerrDiscoverRouteType("Movie"))
+        assertEquals("tv", seerrDiscoverRouteType(""))
+    }
+
+    @Test
+    fun `categorized discover path spells the route and page`() {
+        assertEquals("/discover/movies/genre/28?page=1", seerrDiscoverCategoryPath("movies", SeerrDiscoverCategory.GENRE, 28, 1))
+        assertEquals("/discover/tv/network/213?page=3", seerrDiscoverCategoryPath("tv", SeerrDiscoverCategory.NETWORK, 213, 3))
+        assertEquals("/discover/tv/upcoming?page=2", seerrDiscoverUpcomingPath("tv", 2))
+    }
+
+    // ── Sonarr lookup decode (lookupSonarrByTmdb) ────────────────────────────
+
+    private fun lookup(json: String): List<SeerrTvdbCandidate> =
+        seerrTvdbCandidatesFromLookup(arrSeerrWireJson.parseToJsonElement(json))
+
+    @Test
+    fun `sonarr lookup reads the bare array`() {
+        val candidates = lookup(
+            """
+            [
+              {"tvdbId": 81189, "title": "Breaking Bad", "year": 2008, "overview": "A chemistry teacher...", "remotePoster": "https://img/p.jpg"},
+              {"tvdbId": 0, "title": "No match", "year": 0}
+            ]
+            """.trimIndent(),
+        )
+        // The zero-tvdb row carries nothing to match and is dropped.
+        assertEquals(1, candidates.size)
+        assertEquals(SeerrTvdbCandidate(tvdbId = 81189, title = "Breaking Bad", year = 2008, overview = "A chemistry teacher...", posterUrl = "https://img/p.jpg"), candidates[0])
+    }
+
+    @Test
+    fun `sonarr lookup reads the legacy series wrapper`() {
+        val candidates = lookup("""{"series": [{"tvdbId": 42, "title": "Wrapped", "year": 0}]}""")
+        assertEquals(listOf(SeerrTvdbCandidate(tvdbId = 42, title = "Wrapped")), candidates)
+    }
+
+    @Test
+    fun `sonarr lookup degrades non-list payloads to empty`() {
+        assertEquals(emptyList(), lookup("""{"message": "not found"}"""))
+        assertEquals(emptyList(), lookup("404"))
+        assertEquals(emptyList(), lookup("""[{"title": "no ids"}, {"tvdbId": -3, "title": "negative"}]"""))
     }
 }

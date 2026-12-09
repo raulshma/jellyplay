@@ -3,7 +3,12 @@ package com.raulshma.jellyplay.feature.details
 import com.raulshma.jellyplay.core.data.log.Log
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
+import com.raulshma.jellyplay.core.data.seerr.SeerrCollectionRequests
+import com.raulshma.jellyplay.core.data.seerr.SeerrCollectionBatchResult
+import com.raulshma.jellyplay.core.data.seerr.SeerrQuotaReader
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestDelegate
+import com.raulshma.jellyplay.core.model.seerr.CollectionRequestSlot
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionFetches
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionLanding
@@ -47,6 +52,10 @@ class SeerrDetailViewModel constructor(
     private val projections: PreferenceProjections,
     private val seerrPreferencesStore: SeerrPreferencesStore,
     private val libraryApiClient: LibraryApiClient,
+    /** The request dialog's quota chip read; null (unwired tests) hides the chip. */
+    private val quotaReader: SeerrQuotaReader? = null,
+    /** Sonarr's manual-TVDB-match candidates; null leaves the match to manual entry. */
+    private val requestSupport: SeerrRequestSupport? = null,
 ) : JellyPlayViewModel() {
 
     /** Artwork theme + inline-trailer autoplay, projected centrally off the store slices. */
@@ -61,7 +70,13 @@ class SeerrDetailViewModel constructor(
     // snapshot.
     private val _uiState = MutableStateFlow(SeerrDetailUiState())
 
-    private val seerrRequestState = SeerrRequestStateHolder(scope, seerrRequestDelegate)
+    private val seerrRequestState = SeerrRequestStateHolder(
+        scope,
+        seerrRequestDelegate,
+        quotaReader = quotaReader,
+        requestSupport = requestSupport,
+        preferences = seerrPreferencesStore.preferences,
+    )
 
     /**
      * The TMDB-companion legs (secondary ratings, recommendations, similar) —
@@ -85,6 +100,49 @@ class SeerrDetailViewModel constructor(
         prepare = seerrRequestState::prepare,
         clearRequestResult = seerrRequestState::clearRequestResult,
     )
+
+    /**
+     * The batch collection request (the movie detail's collection entry) —
+     * null when no request-support seam rides the constructor (the
+     * direct-construction harnesses); the sheet then never opens.
+     */
+    private val collectionRequestsHolder = requestSupport?.let { support ->
+        SeerrCollectionRequests(scope, support, seerrRequestDelegate)
+    }
+
+    /** The collection sheet's slot (Closed = hidden) — the render gate. */
+    val collectionSlot: StateFlow<CollectionRequestSlot> =
+        collectionRequestsHolder?.slot ?: MutableStateFlow(CollectionRequestSlot.Closed)
+
+    /** How the last batch ended — the result snackbar's read; null once cleared. */
+    val collectionResult: StateFlow<SeerrCollectionBatchResult?> =
+        collectionRequestsHolder?.result ?: MutableStateFlow(null)
+
+    /** Opens the batch sheet for [collectionId] and reads its member movies. */
+    fun openCollectionRequests(collectionId: Int) = collectionRequestsHolder?.open(collectionId) ?: Unit
+
+    fun dismissCollectionRequests() {
+        collectionRequestsHolder?.dismiss()
+    }
+
+    fun setCollectionPicked(tmdbId: Int, picked: Boolean) {
+        collectionRequestsHolder?.setPicked(tmdbId, picked)
+    }
+
+    fun setAllCollectionPicked(picked: Boolean) {
+        collectionRequestsHolder?.setAllPicked(picked)
+    }
+
+    /** Requests the picked members; a spent quota stops the batch only while quota info is on. */
+    fun requestPickedCollection() {
+        collectionRequestsHolder?.requestPicked(
+            stopOnQuotaExceeded = seerrPreferencesStore.preferences.value.showQuotaInfo,
+        )
+    }
+
+    fun clearCollectionResult() {
+        collectionRequestsHolder?.clearResult()
+    }
 
     /** Atomic snapshot of the Seerr-detail screen content state. */
     val uiState: StateFlow<SeerrDetailUiState> = _uiState
@@ -303,6 +361,7 @@ class SeerrDetailViewModel constructor(
         profileId: Int? = null,
         rootFolder: String? = null,
         tags: List<Int>? = null,
+        tvdbId: Int? = null,
     ) {
         seerrRequestState.requestMedia(
             item = item,
@@ -311,6 +370,7 @@ class SeerrDetailViewModel constructor(
             profileId = profileId,
             rootFolder = rootFolder,
             tags = tags,
+            tvdbId = tvdbId,
             onSuccess = {
                 _uiState.update { state ->
                     state.copy(

@@ -116,6 +116,57 @@
     <string name="core_ui_seerr_episodes">%1$d episodes</string>
     <string name="core_ui_seerr_loading_seasons">Loading seasons…</string>
     <string name="core_ui_seerr_request">Request</string>
+    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
+    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
+    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
+    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
+    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
+    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
+    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
+    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
+    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
+    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
+    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">Available</string>
+    <string name="core_ui_seerr_collection_status_pending">Pending</string>
+    <string name="core_ui_seerr_collection_status_processing">Processing</string>
+
+    <!-- core/ui issue thread (Seerr issues) -->
+    <string name="core_ui_seerr_issue_status_open">Open</string>
+    <string name="core_ui_seerr_issue_status_resolved">Resolved</string>
+    <string name="core_ui_seerr_issue_status_unknown">Unknown</string>
+    <string name="core_ui_seerr_issue_type_video">Video</string>
+    <string name="core_ui_seerr_issue_type_audio">Audio</string>
+    <string name="core_ui_seerr_issue_type_subtitles">Subtitles</string>
+    <string name="core_ui_seerr_issue_type_other">Other</string>
+    <string name="core_ui_seerr_issue_type_unknown">Unknown</string>
+    <string name="core_ui_seerr_issue_no_description">No description</string>
+    <string name="core_ui_seerr_issue_reported_by">Reported by %1$s</string>
+    <string name="core_ui_seerr_issue_unknown_user">Unknown user</string>
+    <string name="core_ui_seerr_issue_comments">Comments</string>
+    <string name="core_ui_seerr_issue_no_comments">No comments yet</string>
+    <string name="core_ui_seerr_issue_comment_hint">Add a comment…</string>
+    <string name="core_ui_seerr_issue_comment_send">Send</string>
+    <string name="core_ui_seerr_issue_close">Close issue</string>
+    <string name="core_ui_seerr_issue_reopen">Reopen issue</string>
+    <string name="core_ui_seerr_issue_view_media">View media</string>
+    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
+    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
+    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
+    <string name="core_ui_seerr_issue_season">Season</string>
+    <string name="core_ui_seerr_issue_episode">Episode</string>
+    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
+    <string name="core_ui_seerr_issue_submit">Report issue</string>
+    <string name="core_ui_seerr_issue_sending">Reporting…</string>
+
+    <!-- core/ui approve with options (Seerr edit-before-approve) -->
+    <string name="core_ui_seerr_approve_options_title">Approve with options</string>
+    <string name="core_ui_seerr_approve_request_as">Request as</string>
+    <string name="core_ui_seerr_approve_keep_current">Keep current</string>
+    <string name="core_ui_seerr_approve">Approve</string>
 
     <!-- core/ui accent / color pickers -->
     <string name="core_ui_accent_color_title">Accent Color</string>

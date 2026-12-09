@@ -2,12 +2,19 @@ package com.raulshma.jellyplay.core.network.seerr
 
 import com.raulshma.jellyplay.core.model.seerr.SeerrAggregateCredits
 import com.raulshma.jellyplay.core.model.seerr.SeerrCollection
+import com.raulshma.jellyplay.core.model.seerr.SeerrCollectionDetails
 import com.raulshma.jellyplay.core.model.seerr.SeerrContentRating
 import com.raulshma.jellyplay.core.model.seerr.SeerrCredits
 import com.raulshma.jellyplay.core.model.seerr.SeerrCreator
 import com.raulshma.jellyplay.core.model.seerr.SeerrDownloadStatus
 import com.raulshma.jellyplay.core.model.seerr.SeerrExternalIds
 import com.raulshma.jellyplay.core.model.seerr.SeerrGenre
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssue
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssueComment
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssueMedia
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssuePage
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssueStatus
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssueType
 import com.raulshma.jellyplay.core.model.seerr.SeerrKeyword
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaInfo
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaRequest
@@ -29,11 +36,14 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.model.seerr.SeerrSeason
 import com.raulshma.jellyplay.core.model.seerr.SeerrSpokenLanguage
 import com.raulshma.jellyplay.core.model.seerr.SeerrTvDetails
+import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
 import com.raulshma.jellyplay.core.model.seerr.SeerrUser
 import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProvider
 import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderRegion
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /**
  * The internal wire-DTO set of the Seerr client — the TMDB/Overseerr shapes
@@ -203,6 +213,8 @@ internal data class WireSeerrRequestItem(
     val profileName: String? = null,
     val rootFolder: String? = null,
     val seasons: List<SeerrRequestSeason> = emptyList(),
+    val languageProfileId: Int? = null,
+    val tags: List<Int>? = null,
 ) {
     internal fun toModel(): SeerrRequestItem =
         SeerrRequestItem(
@@ -221,6 +233,8 @@ internal data class WireSeerrRequestItem(
             profileName = profileName,
             rootFolder = rootFolder,
             seasons = seasons,
+            languageProfileId = languageProfileId,
+            tags = tags,
         )
 }
 
@@ -370,6 +384,8 @@ internal data class WireSeerrTvDetails(
     val relatedVideos: List<SeerrRelatedVideo> = emptyList(),
     val watchProviders: List<WireSeerrWatchProviderRegion> = emptyList(),
     val contentRatings: WireSeerrContentRatingsResponse? = null,
+    /** TMDB's announced next episode; null once the series has none. */
+    val nextEpisodeToAir: WireSeerrTvNextEpisode? = null,
 ) {
     internal fun toModel(): SeerrTvDetails =
         SeerrTvDetails(
@@ -408,12 +424,19 @@ internal data class WireSeerrTvDetails(
             relatedVideos = relatedVideos,
             watchProviders = watchProviders.map { it.toModel() },
             contentRatings = contentRatings?.results ?: emptyList(),
+            nextAirDate = nextEpisodeToAir?.airDate,
         )
 }
 
 @Serializable
 internal data class WireSeerrContentRatingsResponse(
     val results: List<SeerrContentRating> = emptyList(),
+)
+
+/** The `nextEpisodeToAir` stub of a TV detail — the Coming Soon split reads only [airDate]. */
+@Serializable
+internal data class WireSeerrTvNextEpisode(
+    val airDate: String? = null,
 )
 
 // ── watch providers / release dates (the TMDB region families) ──────────────
@@ -472,3 +495,156 @@ internal data class WireSeerrReleaseDate(
 // The season detail carries no interpreting edge (no status ints, no
 // envelopes beyond its own list-typed fields) — the impl decodes
 // SeerrSeasonDetail straight through and this seam maps nothing for it.
+
+// ── issues / collection / TVDB lookup ────────────────────────────────────────
+
+@Serializable
+internal data class WireSeerrIssueListResponse(
+    val pageInfo: WireSeerrPageInfo = WireSeerrPageInfo(),
+    val results: List<WireSeerrIssue> = emptyList(),
+) {
+    /** The envelope fold, the same shape as the requests page. */
+    internal fun toModel(): SeerrIssuePage =
+        SeerrIssuePage(
+            items = results.map { it.toModel() },
+            totalResults = pageInfo.results,
+            totalPages = pageInfo.pages,
+        )
+}
+
+/** Issue comments carry no wire gap (the `user` object IS the `SeerrUser` shape) — the model type rides the wire here. */
+@Serializable
+internal data class WireSeerrIssue(
+    val id: Int = 0,
+    val issueType: Int = 0,
+    val status: Int = 0,
+    val media: WireSeerrIssueMedia? = null,
+    val createdBy: SeerrUser? = null,
+    val comments: List<SeerrIssueComment> = emptyList(),
+    val message: String? = null,
+    val problemSeason: Int = 0,
+    val problemEpisode: Int = 0,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+) {
+    internal fun toModel(): SeerrIssue =
+        SeerrIssue(
+            id = id,
+            issueType = SeerrIssueType.fromValue(issueType),
+            status = SeerrIssueStatus.fromValue(status),
+            media = media?.toModel(),
+            createdBy = createdBy,
+            comments = comments,
+            message = message,
+            problemSeason = problemSeason,
+            problemEpisode = problemEpisode,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+        )
+}
+
+@Serializable
+internal data class WireSeerrIssueMedia(
+    val id: Int = 0,
+    val tmdbId: Int = 0,
+    val tvdbId: Int? = null,
+    val mediaType: String = "",
+    val status: Int = 0,
+) {
+    internal fun toModel(): SeerrIssueMedia =
+        SeerrIssueMedia(
+            id = id,
+            tmdbId = tmdbId,
+            tvdbId = tvdbId,
+            mediaType = mediaType,
+            status = SeerrMediaStatus.fromValue(status),
+        )
+}
+
+/**
+ * A TMDB collection as Seerr passes it through — TMDB's own snake_case, with
+ * Seerr's camelCase accepted as an alternate so either spelling decodes.
+ */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class WireSeerrCollection(
+    val id: Int = 0,
+    val name: String = "",
+    val overview: String? = null,
+    @SerialName("poster_path")
+    @JsonNames("posterPath")
+    val posterPath: String? = null,
+    @SerialName("backdrop_path")
+    @JsonNames("backdropPath")
+    val backdropPath: String? = null,
+    val parts: List<WireSeerrCollectionPart> = emptyList(),
+) {
+    internal fun toModel(): SeerrCollectionDetails =
+        SeerrCollectionDetails(
+            id = id,
+            name = name,
+            overview = overview,
+            posterPath = posterPath,
+            backdropPath = backdropPath,
+            parts = parts.map { it.toModel() },
+        )
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class WireSeerrCollectionPart(
+    val id: Int = 0,
+    val title: String = "",
+    val overview: String? = null,
+    @SerialName("release_date")
+    @JsonNames("releaseDate")
+    val releaseDate: String? = null,
+    @SerialName("poster_path")
+    @JsonNames("posterPath")
+    val posterPath: String? = null,
+    @SerialName("backdrop_path")
+    @JsonNames("backdropPath")
+    val backdropPath: String? = null,
+    val adult: Boolean = false,
+    /** Absent on TMDB's own payload; read when a Seerr build stamps request state onto parts. */
+    val mediaInfo: WireSeerrMediaInfo? = null,
+) {
+    internal fun toModel(): SeerrSearchItem =
+        SeerrSearchItem(
+            id = id,
+            mediaType = "movie",
+            title = title,
+            overview = overview,
+            posterPath = posterPath,
+            backdropPath = backdropPath,
+            releaseDate = releaseDate,
+            adult = adult,
+            mediaInfo = mediaInfo?.toModel(),
+        )
+}
+
+/** One Sonarr series candidate (`GET /service/sonarr/lookup/{tmdbId}`). */
+@Serializable
+internal data class WireSeerrSonarrSeries(
+    val tvdbId: Int = 0,
+    val title: String = "",
+    val year: Int = 0,
+    val overview: String? = null,
+    val remotePoster: String? = null,
+) {
+    internal fun toModel(): SeerrTvdbCandidate =
+        SeerrTvdbCandidate(
+            tvdbId = tvdbId,
+            title = title,
+            year = year.takeIf { it > 0 },
+            overview = overview,
+            posterUrl = remotePoster,
+        )
+}
+
+/** `GET /user`'s page envelope; the rows ARE the `SeerrUser` shape. */
+@Serializable
+internal data class WireSeerrUserListResponse(
+    val pageInfo: WireSeerrPageInfo = WireSeerrPageInfo(),
+    val results: List<SeerrUser> = emptyList(),
+)

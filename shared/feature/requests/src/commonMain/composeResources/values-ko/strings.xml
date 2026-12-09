@@ -34,6 +34,7 @@
     <string name="requests_status_processing">처리 중</string>
     <string name="requests_status_partially_available">일부 사용 가능</string>
     <string name="requests_status_deleted">삭제됨</string>
+    <string name="requests_status_blocklisted">차단됨</string>
     <string name="requests_status_unknown">알 수 없음</string>
     <string name="requests_fallback_title">TMDB %1$d</string>
     <string name="requests_metadata_modified">%1$s에 수정됨</string>
@@ -85,5 +86,38 @@
     <string name="requests_arr_status_warning">경고</string>
     <string name="requests_arr_status_imported">가져옴</string>
     <string name="requests_arr_status_unknown">알 수 없음</string>
+
+    <!-- Moderation sections -->
+    <string name="requests_section_coming_soon">공개 예정</string>
+    <string name="requests_section_issues">문제</string>
+    <string name="requests_section_history">기록</string>
+
+    <!-- Row notes -->
+    <string name="requests_note_orphaned">고아 요청</string>
+    <string name="requests_note_in_theaters">개봉 중</string>
+    <string name="requests_note_releases">%1$s 개봉</string>
+    <string name="requests_note_digital">디지털 출시 %1$s</string>
+    <string name="requests_note_airs">%1$s 방영</string>
+
+    <!-- Section empty states -->
+    <string name="requests_empty_coming_soon_title">공개 예정 항목 없음</string>
+    <string name="requests_empty_coming_soon_subtitle">아직 공개되지 않은 승인 요청이 여기에 표시됩니다</string>
+    <string name="requests_empty_issues_open_title">열린 문제 없음</string>
+    <string name="requests_empty_issues_resolved_title">해결된 문제 없음</string>
+    <string name="requests_empty_issues_subtitle">라이브러리 제목에 보고된 문제가 여기에 표시됩니다</string>
+    <string name="requests_empty_history_title">다운로드 기록 없음</string>
+    <string name="requests_empty_history_subtitle">Radarr 및 Sonarr 서버의 최근 가져오기 및 실패 항목이 여기에 표시됩니다</string>
+
+    <!-- Issue rows -->
+    <string name="requests_issue_fallback_title">문제 #%1$d</string>
+    <string name="requests_issue_comment_count">댓글 %1$d개</string>
+
+    <!-- History rows -->
+    <string name="requests_history_partial">일부 가져옴</string>
+    <string name="requests_history_import_failed">가져오기 실패</string>
+    <string name="requests_history_episodes">에피소드 %2$d개 중 %1$d개 가져옴</string>
+
+    <!-- Approve with options -->
+    <string name="requests_approve_options_action">옵션 지정하여 승인…</string>
 
 </resources>

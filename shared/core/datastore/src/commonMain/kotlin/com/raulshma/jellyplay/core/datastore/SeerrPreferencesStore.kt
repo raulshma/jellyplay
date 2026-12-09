@@ -37,6 +37,14 @@ class SeerrPreferencesStore constructor(
         val DISCOVER_UPCOMING_TV = booleanPreferencesKey("seerr_discover_upcoming_tv")
         val STREAMING_REGION = stringPreferencesKey("seerr_streaming_region")
         val DISCOVER_REGION = stringPreferencesKey("seerr_discover_region")
+        val SHOW_REPORT_BUTTON = booleanPreferencesKey("seerr_show_report_button")
+        val SHOW_ISSUE_INDICATOR = booleanPreferencesKey("seerr_show_issue_indicator")
+        val SHOW_QUOTA_INFO = booleanPreferencesKey("seerr_show_quota_info")
+        val SINGLE_SEASON_REQUEST_ONLY = booleanPreferencesKey("seerr_single_season_request_only")
+        val SEARCH_EXCLUDE_LIBRARY_ITEMS = booleanPreferencesKey("seerr_search_exclude_library_items")
+        val SEARCH_EXCLUDE_BLOCKLISTED_ITEMS = booleanPreferencesKey("seerr_search_exclude_blocklisted_items")
+        val SEARCH_SHOW_COLLECTIONS = booleanPreferencesKey("seerr_search_show_collections")
+        val AVAILABLE_POSTER_LINKS_TO_JELLYFIN = booleanPreferencesKey("seerr_available_poster_links_to_jellyfin")
 
         /**
          * The Seerr settings-surface connection MODE (direct fields vs the
@@ -75,6 +83,14 @@ class SeerrPreferencesStore constructor(
         put(Keys.DISCOVER_POPULAR_TV, true)
         put(Keys.DISCOVER_UPCOMING_MOVIES, true)
         put(Keys.DISCOVER_UPCOMING_TV, true)
+        put(Keys.SHOW_REPORT_BUTTON, false)
+        put(Keys.SHOW_ISSUE_INDICATOR, false)
+        put(Keys.SHOW_QUOTA_INFO, true)
+        put(Keys.SINGLE_SEASON_REQUEST_ONLY, false)
+        put(Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS, false)
+        put(Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS, false)
+        put(Keys.SEARCH_SHOW_COLLECTIONS, true)
+        put(Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN, false)
     }
 
     private val STRING_DEFAULTS: Map<Preferences.Key<String>, String> = buildMap {
@@ -104,6 +120,14 @@ class SeerrPreferencesStore constructor(
         discoverUpcomingTv = prefs.booleanWithDefault(Keys.DISCOVER_UPCOMING_TV),
         streamingRegion = prefs.stringWithDefault(Keys.STREAMING_REGION),
         discoverRegion = prefs.stringWithDefault(Keys.DISCOVER_REGION),
+        showReportButton = prefs.booleanWithDefault(Keys.SHOW_REPORT_BUTTON),
+        showIssueIndicator = prefs.booleanWithDefault(Keys.SHOW_ISSUE_INDICATOR),
+        showQuotaInfo = prefs.booleanWithDefault(Keys.SHOW_QUOTA_INFO),
+        singleSeasonRequestOnly = prefs.booleanWithDefault(Keys.SINGLE_SEASON_REQUEST_ONLY),
+        searchExcludeLibraryItems = prefs.booleanWithDefault(Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS),
+        searchExcludeBlocklistedItems = prefs.booleanWithDefault(Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS),
+        searchShowCollections = prefs.booleanWithDefault(Keys.SEARCH_SHOW_COLLECTIONS),
+        availablePosterLinksToJellyfin = prefs.booleanWithDefault(Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN),
     )
 
     private fun Preferences.booleanWithDefault(key: Preferences.Key<Boolean>): Boolean =
@@ -183,6 +207,38 @@ class SeerrPreferencesStore constructor(
         dataStore.edit { it[Keys.DISCOVER_REGION] = region }
     }
 
+    suspend fun setShowReportButton(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_REPORT_BUTTON] = enabled }
+    }
+
+    suspend fun setShowIssueIndicator(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_ISSUE_INDICATOR] = enabled }
+    }
+
+    suspend fun setShowQuotaInfo(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_QUOTA_INFO] = enabled }
+    }
+
+    suspend fun setSingleSeasonRequestOnly(enabled: Boolean) {
+        dataStore.edit { it[Keys.SINGLE_SEASON_REQUEST_ONLY] = enabled }
+    }
+
+    suspend fun setSearchExcludeLibraryItems(enabled: Boolean) {
+        dataStore.edit { it[Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS] = enabled }
+    }
+
+    suspend fun setSearchExcludeBlocklistedItems(enabled: Boolean) {
+        dataStore.edit { it[Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS] = enabled }
+    }
+
+    suspend fun setSearchShowCollections(enabled: Boolean) {
+        dataStore.edit { it[Keys.SEARCH_SHOW_COLLECTIONS] = enabled }
+    }
+
+    suspend fun setAvailablePosterLinksToJellyfin(enabled: Boolean) {
+        dataStore.edit { it[Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN] = enabled }
+    }
+
     /**
      * Resets every direct-connection preference to its default and clears the
      * secure credentials. Every reset WRITES its default value instead of
@@ -255,6 +311,26 @@ class SeerrPreferencesStore constructor(
             "seerr_discover_upcoming_tv" to booleanEntry(Keys.DISCOVER_UPCOMING_TV, BOOLEAN_DEFAULTS.getValue(Keys.DISCOVER_UPCOMING_TV)),
             "seerr_streaming_region" to stringEntry(Keys.STREAMING_REGION, STRING_DEFAULTS.getValue(Keys.STREAMING_REGION)),
             "seerr_discover_region" to stringEntry(Keys.DISCOVER_REGION, STRING_DEFAULTS.getValue(Keys.DISCOVER_REGION)),
+            "seerr_show_report_button" to booleanEntry(Keys.SHOW_REPORT_BUTTON, BOOLEAN_DEFAULTS.getValue(Keys.SHOW_REPORT_BUTTON)),
+            "seerr_show_issue_indicator" to booleanEntry(Keys.SHOW_ISSUE_INDICATOR, BOOLEAN_DEFAULTS.getValue(Keys.SHOW_ISSUE_INDICATOR)),
+            "seerr_show_quota_info" to booleanEntry(Keys.SHOW_QUOTA_INFO, BOOLEAN_DEFAULTS.getValue(Keys.SHOW_QUOTA_INFO)),
+            "seerr_single_season_request_only" to booleanEntry(
+                Keys.SINGLE_SEASON_REQUEST_ONLY,
+                BOOLEAN_DEFAULTS.getValue(Keys.SINGLE_SEASON_REQUEST_ONLY),
+            ),
+            "seerr_search_exclude_library_items" to booleanEntry(
+                Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS,
+                BOOLEAN_DEFAULTS.getValue(Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS),
+            ),
+            "seerr_search_exclude_blocklisted_items" to booleanEntry(
+                Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS,
+                BOOLEAN_DEFAULTS.getValue(Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS),
+            ),
+            "seerr_search_show_collections" to booleanEntry(Keys.SEARCH_SHOW_COLLECTIONS, BOOLEAN_DEFAULTS.getValue(Keys.SEARCH_SHOW_COLLECTIONS)),
+            "seerr_available_poster_links_to_jellyfin" to booleanEntry(
+                Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN,
+                BOOLEAN_DEFAULTS.getValue(Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN),
+            ),
         ),
     )
 

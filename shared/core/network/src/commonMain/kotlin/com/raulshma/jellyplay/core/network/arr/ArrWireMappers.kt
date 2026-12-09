@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.network.arr
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
+import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrHistoryItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
@@ -124,6 +125,22 @@ internal fun RadarrHistoryRecord.toArrHistoryItem(): ArrHistoryItem = ArrHistory
 )
 
 /**
+ * The same history row as a Download History input: the movie's identity,
+ * year and poster walk the same fields [toCalendarItem] reads. The outcome
+ * filter is NOT here — the client seam drops the event types that tab does
+ * not keep (see [arrDownloadOutcomeOf]).
+ */
+internal fun RadarrHistoryRecord.toArrDownloadEvent(): ArrDownloadEvent = ArrDownloadEvent(
+    historyId = id,
+    eventType = eventType ?: "",
+    dateUtc = date,
+    tmdbId = movie?.tmdbId,
+    title = movie?.title ?: "Unknown",
+    year = movie?.year,
+    posterPath = movie?.images?.firstOrNull { it.coverType == "poster" }?.posterPreference(),
+)
+
+/**
  * The `/release` row mapper — SHARED by both services: the wire row shape is
  * field-identical across Radarr and Sonarr (one declaration decodes both, the
  * per-service extras ride along as defaults), so the wire→model step is one
@@ -242,6 +259,27 @@ internal fun SonarrHistoryRecord.toArrHistoryItem(): ArrHistoryItem = ArrHistory
     data = data,
 )
 
+/**
+ * The same history row as a Download History input: the series' identity and
+ * poster plus the episode sub-object's season/episode/title/tvdbId — the
+ * fields the per-episode season-pack fold reads — and the shared download
+ * guid it folds by. A blank episode title reads as absent.
+ */
+internal fun SonarrHistoryRecord.toArrDownloadEvent(): ArrDownloadEvent = ArrDownloadEvent(
+    historyId = id,
+    eventType = eventType ?: "",
+    dateUtc = date,
+    tmdbId = series?.tmdbId,
+    tvdbId = series?.tvdbId,
+    title = series?.title ?: "Unknown",
+    seasonNumber = episode?.seasonNumber,
+    episodeNumber = episode?.episodeNumber,
+    episodeTitle = episode?.title?.takeIf { it.isNotBlank() },
+    episodeTvdbId = episode?.tvdbId,
+    downloadId = downloadId,
+    posterPath = series?.images?.firstOrNull { it.coverType == "poster" }?.posterPreference(),
+)
+
 /** `SonarrApiClientImpl.SonarrBlocklistRecord.toModel`. */
 internal fun SonarrBlocklistRecord.toArrBlocklistItem(): ArrBlocklistItem = ArrBlocklistItem(
     id = id,
@@ -315,6 +353,7 @@ internal fun SonarrSeriesResource.toSonarrSeriesInfo(): SonarrSeriesInfo = Sonar
     tvdbId = tvdbId ?: 0,
     monitored = monitored,
     path = path,
+    nextAiring = nextAiring,
 )
 
 /**
