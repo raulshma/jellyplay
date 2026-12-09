@@ -385,6 +385,7 @@ class DetailViewModel internal constructor(
         publishedState = { uiState.value },
         playlistEntriesReader = playlistEntriesReader,
         offlinePlaylistEntries = offlinePlaylistEntries,
+        libraryStore = stores.libraryStore,
     )
 
     /**

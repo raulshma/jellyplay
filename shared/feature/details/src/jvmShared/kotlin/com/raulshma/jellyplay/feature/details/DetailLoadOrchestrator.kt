@@ -161,6 +161,8 @@ internal class DetailLoadOrchestrator(
     private val playlistEntriesReader: PlaylistEntriesReader? = null,
     /** A downloaded playlist's saved entry list (null in unwired direct-construction tests). */
     private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
+    /** The library slice store (DTDD tracked triggers read; null in unwired tests). */
+    private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore? = null,
 ) {
 
     /**
@@ -622,6 +624,18 @@ internal class DetailLoadOrchestrator(
 
         override suspend fun omdbAwards(imdbId: String): JellyPlayPluginOmdbAwards? =
             pluginArms.omdbAwards(imdbId)
+
+        override suspend fun dtddWarnings(
+            mediaType: String,
+            tmdbId: String,
+        ): com.raulshma.jellyplay.core.model.DtddWarnings? =
+            pluginArms.dtddWarnings(mediaType, tmdbId)
+
+        override suspend fun dtddCatalog(): List<com.raulshma.jellyplay.core.model.DtddCatalogTopic> =
+            pluginArms.dtddCatalog()
+
+        override fun dtddTrackedTriggers(): List<String> =
+            libraryStore?.library?.value?.dtddTrackedTriggers.orEmpty()
 
         override fun awardsBadgesEnabled(): Boolean =
             appearanceStore?.appearance?.value?.detailsAwardsBadgesEnabled == true

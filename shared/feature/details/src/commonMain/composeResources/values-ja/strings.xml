@@ -575,7 +575,6 @@
     <string name="detail_elsewhere_not_available">%1$s では現在配信されていません</string>
     <string name="detail_elsewhere_season_single">S%1$d</string>
     <string name="detail_elsewhere_season_range">S%1$d–S%2$d</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_report_issue">Report issue</string>
     <string name="detail_msg_issue_reported">Issue reported</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
@@ -673,4 +672,10 @@
     <string name="detail_household_save">保存</string>
     <string name="detail_household_cancel">キャンセル</string>
     <string name="detail_arr_downloading_percent">ダウンロード中 %1$d%%</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_content_warnings_title">コンテンツ警告</string>
+    <string name="detail_dtdd_track_triggers">トリガーを追跡</string>
+    <string name="detail_dtdd_not_reported">%1$s: 報告なし</string>
+    <string name="detail_dtdd_search_topics">トピックを検索</string>
+    <string name="detail_dtdd_done">完了</string>
 </resources>

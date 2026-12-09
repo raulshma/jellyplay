@@ -36,6 +36,10 @@ import kotlinx.coroutines.flow.StateFlow
 @Immutable
 data class DetailLateEnrichments(
     val pluginRatings: List<com.raulshma.jellyplay.core.model.JellyPlayPluginRating> = emptyList(),
+    /** DoesTheDogDie warnings for this title (Wave 4.3); null = section absent. */
+    val contentWarnings: com.raulshma.jellyplay.core.model.DtddWarnings? = null,
+    /** The user's tracked DTDD trigger names (Wave 4.3) for the green not-reported chips. */
+    val dtddTrackedTriggers: List<String> = emptyList(),
     val externalRatings: DetailExternalRatings = DetailExternalRatings(),
     val externalRatingsSuppressedByPlugin: Boolean = false,
     val relatedItems: List<MediaItem> = emptyList(),
@@ -74,6 +78,8 @@ data class DetailLateEnrichments(
 /** Projects the late-landing leaves off a content snapshot (the sub-flow's map). */
 fun DetailUiState.lateEnrichments(): DetailLateEnrichments = DetailLateEnrichments(
     pluginRatings = pluginRatings,
+    contentWarnings = contentWarnings,
+    dtddTrackedTriggers = dtddTrackedTriggers,
     externalRatings = externalRatings,
     externalRatingsSuppressedByPlugin = externalRatingsSuppressedByPlugin,
     relatedItems = relatedItems,
@@ -107,6 +113,8 @@ fun DetailUiState.lateEnrichments(): DetailLateEnrichments = DetailLateEnrichmen
  */
 fun DetailUiState.withoutLateEnrichments(): DetailUiState = copy(
     pluginRatings = emptyList(),
+    contentWarnings = null,
+    dtddTrackedTriggers = emptyList(),
     externalRatings = DetailExternalRatings(),
     externalRatingsSuppressedByPlugin = false,
     relatedItems = emptyList(),
@@ -135,6 +143,8 @@ fun DetailUiState.withoutLateEnrichments(): DetailUiState = copy(
 /** Re-applies the late leaves onto a [withoutLateEnrichments] projection — the body's merged view. */
 fun DetailUiState.mergedWith(late: DetailLateEnrichments): DetailUiState = copy(
     pluginRatings = late.pluginRatings,
+    contentWarnings = late.contentWarnings,
+    dtddTrackedTriggers = late.dtddTrackedTriggers,
     externalRatings = late.externalRatings,
     externalRatingsSuppressedByPlugin = late.externalRatingsSuppressedByPlugin,
     relatedItems = late.relatedItems,

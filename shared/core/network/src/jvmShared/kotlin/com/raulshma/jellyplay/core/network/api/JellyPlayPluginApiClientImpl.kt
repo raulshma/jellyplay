@@ -17,6 +17,8 @@ import com.raulshma.jellyplay.core.model.MaintenanceState
 import com.raulshma.jellyplay.core.model.normalizeServerAddress
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.CatchUpAction
+import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.MediaTagEntry
 import com.raulshma.jellyplay.core.model.TagCacheDelta
 import com.raulshma.jellyplay.core.model.TagLookOverride
@@ -997,6 +999,24 @@ class JellyPlayPluginApiClientImpl(
     override suspend fun getCatchUpSummary(): Result<com.raulshma.jellyplay.core.model.CatchUpSummary?> = runCatchingIO {
         val text = requester.getBodyText("/jellyplay/catchup/summary") ?: return@runCatchingIO null
         json.decodeFromString<JellyPlayCatchUpSummaryResult>(text).summary?.toModel()
+    }
+
+    // ------------------------------------------------------------------
+    // DoesTheDogDie content warnings
+    // ------------------------------------------------------------------
+
+    override suspend fun getDtddWarnings(mediaType: String, tmdbId: String): Result<DtddWarnings?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/dtdd/warnings?mediaType=" + java.net.URLEncoder.encode(mediaType, "UTF-8") +
+                "&tmdbId=" + java.net.URLEncoder.encode(tmdbId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayDtddWarningsResult>(text).warnings?.toModel()
+    }
+
+    override suspend fun getDtddCatalog(): Result<List<DtddCatalogTopic>> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/dtdd/catalog")
+            ?: throw Exception("JellyPlay DTDD catalog fetch failed")
+        json.decodeFromString<JellyPlayDtddCatalogResult>(text).topics.map { it.toModel() }
     }
 
     // ------------------------------------------------------------------

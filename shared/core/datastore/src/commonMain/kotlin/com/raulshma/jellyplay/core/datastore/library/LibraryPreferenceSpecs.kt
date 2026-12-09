@@ -41,6 +41,7 @@ private var cachedRandomPickerConfig: ParsedCache<RandomPickerConfig> = ParsedCa
 private var cachedElsewhereConfig: ParsedCache<ElsewhereConfig> = ParsedCache(null, ElsewhereConfig())
 private var cachedCalendarConfig: ParsedCache<CalendarConfig> = ParsedCache(null, CalendarConfig())
 private var cachedMediaTagConfig: ParsedCache<MediaTagConfig> = ParsedCache(null, MediaTagConfig())
+private var cachedDtddTrackedTriggers: ParsedCache<List<String>> = ParsedCache(null, emptyList())
 
 /**
  * The library-browsing domain's single preference declaration: one
@@ -599,6 +600,23 @@ object LibraryPreferenceSpecs {
             },
             encode = { PreferenceCodec.json.encodeToString(it) },
         ),
+        /** DoesTheDogDie tracked content-warning triggers (Wave 4.3): topic names the user tracks (JSON list). */
+        PreferenceSpec.derived(
+            keyName = "dtdd_tracked_triggers",
+            default = emptyList<String>(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedDtddTrackedTriggers,
+                    default = emptyList(),
+                    parse = { PreferenceCodec.json.decodeFromString<List<String>>(it) },
+                    cacheRef = { cachedDtddTrackedTriggers = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
         /** Poster & Media Tags studio config (Wave 4.1): layouts, group toggles, scales, rules/locks (JSON). */
         PreferenceSpec.derived(
             keyName = "media_tag_config",
@@ -785,6 +803,8 @@ object LibraryPreferenceSpecs {
     val CALENDAR_CONFIG: PreferenceSpec<CalendarConfig> get() = row("calendar_config")
 
     val MEDIA_TAG_CONFIG: PreferenceSpec<MediaTagConfig> get() = row("media_tag_config")
+
+    val DTDD_TRACKED_TRIGGERS: PreferenceSpec<List<String>> get() = row("dtdd_tracked_triggers")
 
     /** The rows keyed by wire name — the accessor lookup's memo (built once). */
     private val rowsByName: Map<String, PreferenceSpec<*>> by lazy { all.associateBy { it.keyName } }

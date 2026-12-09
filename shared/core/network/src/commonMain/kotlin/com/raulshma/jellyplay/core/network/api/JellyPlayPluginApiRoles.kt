@@ -18,6 +18,8 @@ import com.raulshma.jellyplay.core.model.UserReview
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.CatchUpEntry
 import com.raulshma.jellyplay.core.model.CatchUpSummary
+import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.MediaTagEntry
 import com.raulshma.jellyplay.core.model.TagCacheDelta
 import com.raulshma.jellyplay.core.model.TagLookOverride
@@ -729,4 +731,17 @@ interface JellyPlayCatchUpRoutes {
 
     /** Admin summary (per-user totals + top titles). */
     suspend fun getCatchUpSummary(): Result<CatchUpSummary?>
+}
+
+/**
+ * The DoesTheDogDie role — the `dtdd` contract area (`jellyplay/dtdd…`):
+ * cached per-title verdicts and the topic catalog. Returns core:model
+ * projections; null = old-plugin 404 degradation (silent absence).
+ */
+interface JellyPlayDtddRoutes {
+    /** Warnings for one title (mediaType "movie"|"tv", tmdb id). */
+    suspend fun getDtddWarnings(mediaType: String, tmdbId: String): Result<DtddWarnings?>
+
+    /** The topic catalog for the tracked-triggers picker. */
+    suspend fun getDtddCatalog(): Result<List<DtddCatalogTopic>>
 }

@@ -24,6 +24,9 @@ import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.CatchUpEntry
 import com.raulshma.jellyplay.core.model.CatchUpSummary
+import com.raulshma.jellyplay.core.model.ContentWarning
+import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.CatchUpTopTitle
 import com.raulshma.jellyplay.core.model.CatchUpUserSummary
 import com.raulshma.jellyplay.core.model.MediaTagEntry
@@ -279,6 +282,21 @@ fun JellyPlayCatchUpSummaryEntry.toModel(): CatchUpSummary =
         topDismissed = topDismissed.map { CatchUpTopTitle(it.itemId, it.title, it.count) },
         topWatchlisted = topWatchlisted.map { CatchUpTopTitle(it.itemId, it.title, it.count) },
     )
+
+/** [JellyPlayDtddWarningsEntry] → the warnings model. */
+fun JellyPlayDtddWarningsEntry.toModel(): DtddWarnings =
+    DtddWarnings(
+        mediaType = mediaType,
+        tmdbId = tmdbId,
+        found = found,
+        confirmed = confirmed,
+        name = name,
+        topics = topics.map { ContentWarning(it.id, it.name, it.yes, it.no) },
+    )
+
+/** [JellyPlayDtddCatalogTopicEntry] → the catalog topic model. */
+fun JellyPlayDtddCatalogTopicEntry.toModel(): DtddCatalogTopic =
+    DtddCatalogTopic(id, name, category, group)
 
 /** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */
 fun JellyPlayActivityEntry.toModel(): ActivityEntry? {

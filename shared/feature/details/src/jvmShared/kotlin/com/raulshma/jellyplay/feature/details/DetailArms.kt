@@ -17,6 +17,8 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
 import com.raulshma.jellyplay.core.model.BookFormat
+import com.raulshma.jellyplay.core.model.DtddWarnings
+import com.raulshma.jellyplay.core.network.api.JellyPlayDtddRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayMarkersRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayRatingsRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayRecommendationsRoutes
@@ -50,6 +52,7 @@ internal class DetailPluginArms(
     val statusStore: JellyPlayPluginStatusStore? = null,
     val featureGate: JellyPlayFeatureGate? = null,
     val ratingsApi: JellyPlayRatingsRoutes? = null,
+    val dtddApi: JellyPlayDtddRoutes? = null,
     val recommendationsApi: JellyPlayRecommendationsRoutes? = null,
     val markersApi: JellyPlayMarkersRoutes? = null,
 ) {
@@ -69,6 +72,14 @@ internal class DetailPluginArms(
      */
     suspend fun mdbListRatings(imdbId: String): Result<List<JellyPlayPluginRating>?>? =
         ratingsApi?.getMdbListRatings(imdbId)
+
+    /** The DoesTheDogDie warnings role, payload-unwrapped. Unwired/gated → null (silent absence). */
+    suspend fun dtddWarnings(mediaType: String, tmdbId: String): DtddWarnings? =
+        dtddApi?.getDtddWarnings(mediaType, tmdbId)?.getOrNull()
+
+    /** The DoesTheDogDie catalog role (picker topics). Unwired → empty. */
+    suspend fun dtddCatalog(): List<com.raulshma.jellyplay.core.model.DtddCatalogTopic> =
+        dtddApi?.getDtddCatalog()?.getOrNull().orEmpty()
 
     /** The OMDb awards role, payload-unwrapped. Unwired → no awards line. */
     suspend fun omdbAwards(imdbId: String): JellyPlayPluginOmdbAwards? =

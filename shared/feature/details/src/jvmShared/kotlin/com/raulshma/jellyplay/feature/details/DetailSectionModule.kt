@@ -219,6 +219,15 @@ internal interface DetailRatingsRoles {
     /** The OMDb awards read. Null when the plugin seam is unwired — silent absence. */
     suspend fun omdbAwards(imdbId: String): JellyPlayPluginOmdbAwards? = null
 
+    /** DoesTheDogDie warnings (Wave 4.3). Null when unwired — silent absence. */
+    suspend fun dtddWarnings(mediaType: String, tmdbId: String): com.raulshma.jellyplay.core.model.DtddWarnings? = null
+
+    /** DoesTheDogDie topic catalog (the tracked-triggers picker). Empty when unwired. */
+    suspend fun dtddCatalog(): List<com.raulshma.jellyplay.core.model.DtddCatalogTopic> = emptyList()
+
+    /** The user's tracked DTDD trigger names (library slice). Empty when unwired. */
+    fun dtddTrackedTriggers(): List<String> = emptyList()
+
     /** The appearance toggle for award badges — the externalRatings awards leg. */
     fun awardsBadgesEnabled(): Boolean = false
 

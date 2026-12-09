@@ -19,8 +19,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -28,14 +31,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -82,6 +91,7 @@ import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.dtddUnreportedTracked
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isAudioType
 import com.raulshma.jellyplay.core.model.isVideoType
@@ -114,6 +124,11 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_content_warnings_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_done
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_not_reported
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_search_topics
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_track_triggers
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_last
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_next
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_audio_language_format
@@ -955,6 +970,56 @@ internal fun DetailHeaderSection(
                         )
                     },
                 )
+            }
+
+            // DoesTheDogDie content warnings (Wave 4.3): severity chips for
+            // reported topics + green chips for tracked-but-unreported
+            // triggers; the header button opens the tracked-topic picker.
+            val contentWarnings = state.core.contentWarnings
+            if (contentWarnings != null && (contentWarnings.found || contentWarnings.confirmed)) {
+                var showDtddPicker by remember { mutableStateOf(false) }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.detail_content_warnings_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    TextButton(onClick = { showDtddPicker = true }) {
+                        Text(stringResource(Res.string.detail_dtdd_track_triggers))
+                    }
+                }
+                if (showDtddPicker) {
+                    DtddTrackedTriggersDialog(
+                        tracked = state.core.dtddTrackedTriggers,
+                        onDismiss = { showDtddPicker = false },
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    contentWarnings.topics.forEach { topic ->
+                        val (container, content) = dtddSeverityColors(topic.severity)
+                        TagChip(
+                            label = "${topic.name} ${topic.yesPercent}% · ${topic.totalVotes}",
+                            containerColor = container,
+                            contentColor = content,
+                            enabled = false,
+                        )
+                    }
+                    dtddUnreportedTracked(state.core.dtddTrackedTriggers, contentWarnings).forEach { name ->
+                        TagChip(
+                            label = stringResource(Res.string.detail_dtdd_not_reported, name),
+                            containerColor = Color(0xFF2E7D32).copy(alpha = 0.85f),
+                            contentColor = Color.White,
+                            enabled = false,
+                        )
+                    }
+                }
             }
 
             val audioLanguages = remember(detail, state.selectedVersionId) {
@@ -2682,4 +2747,93 @@ private fun ChapterTile(
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
         )
     }
+}
+
+/** DTDD severity chip colors (red ≥90%, orange 75–89%, yellow 50–74%, neutral below). */
+@Composable
+private fun dtddSeverityColors(severity: com.raulshma.jellyplay.core.model.DtddSeverity): Pair<Color, Color> = when (severity) {
+    com.raulshma.jellyplay.core.model.DtddSeverity.RED -> Color(0xFFB3261E).copy(alpha = 0.88f) to Color.White
+    com.raulshma.jellyplay.core.model.DtddSeverity.ORANGE -> Color(0xFFE65100).copy(alpha = 0.88f) to Color.White
+    com.raulshma.jellyplay.core.model.DtddSeverity.YELLOW -> Color(0xFFF9A825).copy(alpha = 0.88f) to Color.Black
+    com.raulshma.jellyplay.core.model.DtddSeverity.NEUTRAL ->
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f) to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f)
+}
+
+/**
+ * Tracked-triggers picker (Wave 4.3): searchable catalog multi-select
+ * persisting topic names to the library slice immediately on toggle.
+ */
+@Composable
+private fun DtddTrackedTriggersDialog(
+    tracked: List<String>,
+    onDismiss: () -> Unit,
+) {
+    val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore = koinInject()
+    val dtddRoutes: com.raulshma.jellyplay.core.network.api.JellyPlayDtddRoutes = koinInject()
+    val scope = rememberCoroutineScope()
+    var catalog by remember { mutableStateOf<List<com.raulshma.jellyplay.core.model.DtddCatalogTopic>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var selected by remember(tracked) { mutableStateOf(tracked.toSet()) }
+
+    LaunchedEffect(Unit) {
+        catalog = dtddRoutes.getDtddCatalog().getOrNull().orEmpty()
+    }
+
+    val filtered = remember(catalog, query) {
+        if (query.isBlank()) catalog else catalog.filter {
+            it.name.contains(query, ignoreCase = true) || it.category.contains(query, ignoreCase = true)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.detail_dtdd_track_triggers)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(Res.string.detail_dtdd_search_topics)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                LazyColumn(modifier = Modifier.height(320.dp).fillMaxWidth()) {
+                    items(filtered, key = { it.id }) { topic ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val next = if (topic.name in selected) {
+                                        selected - topic.name
+                                    } else {
+                                        selected + topic.name
+                                    }
+                                    selected = next
+                                    scope.launch { libraryStore.setDtddTrackedTriggers(next.sorted()) }
+                                }
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Checkbox(checked = topic.name in selected, onCheckedChange = null)
+                            Column {
+                                Text(topic.name, style = MaterialTheme.typography.bodyMedium)
+                                if (topic.category.isNotBlank()) {
+                                    Text(
+                                        text = topic.category,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.detail_dtdd_done))
+            }
+        },
+    )
 }

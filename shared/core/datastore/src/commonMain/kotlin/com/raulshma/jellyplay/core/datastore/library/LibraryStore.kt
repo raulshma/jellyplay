@@ -145,6 +145,7 @@ class LibraryStore constructor(
         val ELSEWHERE_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.ELSEWHERE_CONFIG.keyName)
         val CALENDAR_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.CALENDAR_CONFIG.keyName)
         val MEDIA_TAG_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.keyName)
+        val DTDD_TRACKED_TRIGGERS = stringPreferencesKey(LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.keyName)
     }
 
     val library: StateFlow<LibrarySlice> =
@@ -223,6 +224,7 @@ class LibraryStore constructor(
         elsewhereConfig = LibraryPreferenceSpecs.ELSEWHERE_CONFIG.readFrom(prefs),
         calendarConfig = LibraryPreferenceSpecs.CALENDAR_CONFIG.readFrom(prefs),
         mediaTagConfig = LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.readFrom(prefs),
+        dtddTrackedTriggers = LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.readFrom(prefs),
     )
 
     // ------------------------------------------------------------------
@@ -564,6 +566,10 @@ class LibraryStore constructor(
         dataStore.edit { LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.writeTo(it, config) }
     }
 
+    suspend fun setDtddTrackedTriggers(triggers: List<String>) {
+        dataStore.edit { LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.writeTo(it, triggers) }
+    }
+
     suspend fun setLibraryGroupBy(groupBy: GroupBy) {
         dataStore.edit { LibraryPreferenceSpecs.LIBRARY_GROUP_BY.writeTo(it, groupBy) }
     }
@@ -669,6 +675,7 @@ class LibraryStore constructor(
             LibraryPreferenceSpecs.ELSEWHERE_CONFIG.writeTo(prefs, slice.elsewhereConfig)
             LibraryPreferenceSpecs.CALENDAR_CONFIG.writeTo(prefs, slice.calendarConfig)
             LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.writeTo(prefs, slice.mediaTagConfig)
+            LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.writeTo(prefs, slice.dtddTrackedTriggers)
         }
     }
 }
@@ -843,4 +850,6 @@ data class LibrarySlice(
     val calendarConfig: CalendarConfig = LibraryPreferenceSpecs.CALENDAR_CONFIG.default,
     /** Persisted Poster & Media Tags studio config (Wave 4.1). */
     val mediaTagConfig: MediaTagConfig = LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.default,
+    /** Persisted DoesTheDogDie tracked trigger names (Wave 4.3). */
+    val dtddTrackedTriggers: List<String> = LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.default,
 )

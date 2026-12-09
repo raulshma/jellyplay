@@ -124,6 +124,7 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
                 statusStore = get(),
                 featureGate = get(),
                 ratingsApi = get(),
+                dtddApi = get(),
                 recommendationsApi = get(),
                 markersApi = get(),
             ),

@@ -588,7 +588,6 @@
     <string name="detail_elsewhere_not_available">Indisponible en streaming en %1$s</string>
     <string name="detail_elsewhere_season_single">S%1$d</string>
     <string name="detail_elsewhere_season_range">S%1$d–S%2$d</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_report_issue">Report issue</string>
     <string name="detail_msg_issue_reported">Issue reported</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
@@ -686,4 +685,10 @@
     <string name="detail_household_save">Enregistrer</string>
     <string name="detail_household_cancel">Annuler</string>
     <string name="detail_arr_downloading_percent">Téléchargement %1$d%%</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_content_warnings_title">Avertissements de contenu</string>
+    <string name="detail_dtdd_track_triggers">Suivre les déclencheurs</string>
+    <string name="detail_dtdd_not_reported">%1$s : non signalé</string>
+    <string name="detail_dtdd_search_topics">Rechercher des sujets</string>
+    <string name="detail_dtdd_done">Terminé</string>
 </resources>

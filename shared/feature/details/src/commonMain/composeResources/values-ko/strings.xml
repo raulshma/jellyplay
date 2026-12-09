@@ -575,7 +575,6 @@
     <string name="detail_elsewhere_not_available">%1$s에서 현재 스트리밍되지 않음</string>
     <string name="detail_elsewhere_season_single">S%1$d</string>
     <string name="detail_elsewhere_season_range">S%1$d–S%2$d</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_report_issue">Report issue</string>
     <string name="detail_msg_issue_reported">Issue reported</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
@@ -673,4 +672,10 @@
     <string name="detail_household_save">저장</string>
     <string name="detail_household_cancel">취소</string>
     <string name="detail_arr_downloading_percent">다운로드 중 %1$d%%</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_content_warnings_title">콘텐츠 경고</string>
+    <string name="detail_dtdd_track_triggers">트리거 추적</string>
+    <string name="detail_dtdd_not_reported">%1$s: 보고 없음</string>
+    <string name="detail_dtdd_search_topics">주제 검색</string>
+    <string name="detail_dtdd_done">완료</string>
 </resources>

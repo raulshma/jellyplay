@@ -82,7 +82,8 @@ internal object DetailEnrichmentRegistry {
             PluginSeasonRatingsEnrichmentModule.enrichments(host, pluginGate, ratings) +
             TrailersEnrichmentModule.enrichments(host, media) +
             ThemeVideoEnrichmentModule.enrichments(host, media) +
-            MovieReleaseDatesEnrichmentModule.enrichments(host, ratings)
+            MovieReleaseDatesEnrichmentModule.enrichments(host, ratings) +
+            DtddEnrichmentModule.enrichments(host, pluginGate, ratings)
 }
 
 /**
@@ -566,6 +567,38 @@ internal object MovieReleaseDatesEnrichmentModule {
             if (!dates.hasAny) return@DetailEnrichment
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState { it.copy(releaseDates = dates) }
+        },
+    )
+}
+
+/**
+ * DoesTheDogDie content warnings (Wave 4.3): fetches the cached verdicts
+ * for Movie/Series items behind the `dtdd` feature gate and lands them
+ * (plus the tracked-trigger names) as late leaves. Silent absence on any
+ * failure — the section simply doesn't render.
+ */
+internal object DtddEnrichmentModule {
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        pluginGate: DetailPluginGateRole,
+        ratings: DetailRatingsRoles,
+    ) = listOf(
+        DetailEnrichment(
+            name = "dtddWarnings",
+            gate = { it.remoteDiscoveryAllowed &&
+                (it.detail.item.mediaType == MediaType.MOVIE || it.detail.item.mediaType == MediaType.SERIES) },
+        ) { inputs ->
+            if (!pluginGate.pluginFeature(JellyPlayPluginFeatures.Dtdd, inputs.itemId)) return@DetailEnrichment
+            val tmdbId = resolveTmdbId(inputs.detail) ?: return@DetailEnrichment
+            val mediaType = if (inputs.detail.item.mediaType == MediaType.SERIES) "tv" else "movie"
+            val warnings = ratings.dtddWarnings(mediaType, tmdbId.toString()) ?: return@DetailEnrichment
+            if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+            host.updateState {
+                it.copy(
+                    contentWarnings = warnings,
+                    dtddTrackedTriggers = ratings.dtddTrackedTriggers(),
+                )
+            }
         },
     )
 }

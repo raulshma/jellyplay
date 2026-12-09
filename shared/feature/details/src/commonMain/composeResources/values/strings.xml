@@ -736,4 +736,9 @@
     <string name="detail_household_save">Save</string>
     <string name="detail_household_cancel">Cancel</string>
     <string name="detail_arr_downloading_percent">Downloading %1$d%%</string>
+    <string name="detail_content_warnings_title">Content warnings</string>
+    <string name="detail_dtdd_track_triggers">Track triggers</string>
+    <string name="detail_dtdd_not_reported">%1$s: not reported</string>
+    <string name="detail_dtdd_search_topics">Search topics</string>
+    <string name="detail_dtdd_done">Done</string>
 </resources>

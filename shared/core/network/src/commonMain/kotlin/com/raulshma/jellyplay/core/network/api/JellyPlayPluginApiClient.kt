@@ -43,7 +43,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayMaintenanceRoutes,
     JellyPlaySeerrAutomationsRoutes,
     JellyPlayMediaTagsRoutes,
-    JellyPlayCatchUpRoutes
+    JellyPlayCatchUpRoutes,
+    JellyPlayDtddRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -1082,6 +1083,43 @@ data class JellyPlayCatchUpSummaryEntry(
 @Serializable
 data class JellyPlayCatchUpSummaryResult(
     val summary: JellyPlayCatchUpSummaryEntry? = null,
+)
+
+/** One DoesTheDogDie topic verdict (`GET jellyplay/dtdd/warnings`). */
+@Serializable
+data class JellyPlayDtddTopic(
+    val id: Int,
+    val name: String = "",
+    val yes: Int = 0,
+    val no: Int = 0,
+)
+
+@Serializable
+data class JellyPlayDtddWarningsEntry(
+    val mediaType: String = "movie",
+    val tmdbId: String = "",
+    val found: Boolean = false,
+    val confirmed: Boolean = false,
+    val name: String? = null,
+    val topics: List<JellyPlayDtddTopic> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayDtddWarningsResult(
+    val warnings: JellyPlayDtddWarningsEntry? = null,
+)
+
+@Serializable
+data class JellyPlayDtddCatalogTopicEntry(
+    val id: Int,
+    val name: String = "",
+    val category: String = "",
+    val group: String = "",
+)
+
+@Serializable
+data class JellyPlayDtddCatalogResult(
+    val topics: List<JellyPlayDtddCatalogTopicEntry> = emptyList(),
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

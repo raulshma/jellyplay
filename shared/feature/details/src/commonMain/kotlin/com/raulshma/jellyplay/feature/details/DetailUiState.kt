@@ -122,6 +122,10 @@ data class DetailUiState(
     /** Aggregated external ratings (mdblist) for the item's IMDb id, as the
      *  server sent them (source + score entries). Empty = section absent. */
     val pluginRatings: List<com.raulshma.jellyplay.core.model.JellyPlayPluginRating> = emptyList(),
+    /** DoesTheDogDie warnings for this title (Wave 4.3); null = section absent. */
+    val contentWarnings: com.raulshma.jellyplay.core.model.DtddWarnings? = null,
+    /** The user's tracked DTDD trigger names (Wave 4.3). */
+    val dtddTrackedTriggers: List<String> = emptyList(),
     /** Server-scored "More like this" ([JellyPlayPluginFeatures.Recommendations]),
      *  hydrated into displayable items the shared poster row renders. Empty =
      *  section absent; the stock relatedItems row stays in place beside it. */
