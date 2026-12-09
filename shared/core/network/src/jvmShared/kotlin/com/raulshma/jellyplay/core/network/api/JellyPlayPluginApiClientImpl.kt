@@ -10,6 +10,10 @@ import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
 import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.MaintenanceLockMode
+import com.raulshma.jellyplay.core.model.MaintenanceMode
+import com.raulshma.jellyplay.core.model.MaintenanceState
+import com.raulshma.jellyplay.core.model.normalizeServerAddress
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.UserReview
 import com.raulshma.jellyplay.core.model.VideoBookmark
@@ -851,6 +855,78 @@ class JellyPlayPluginApiClientImpl(
         val text = requester.getBodyText("/jellyplay/activity?" + params.joinToString("&"))
             ?: return@runCatchingIO null
         json.decodeFromString<JellyPlayActivityResult>(text).activity.mapNotNull { it.toModel() }
+    }
+
+    // ------------------------------------------------------------------
+    // maintenance mode
+    // ------------------------------------------------------------------
+
+    override suspend fun getPublicMaintenance(serverAddress: String?): Result<MaintenanceState?> = runCatchingIO {
+        // With a session the authed transport serves the anonymous route;
+        // pre-login (no session) the address is asked token-free instead.
+        val text = (if (engine.session.value != null) {
+            requester.getBodyText("/jellyplay/maintenance/public")
+        } else if (serverAddress != null) {
+            anonymousGetText(normalizeServerAddress(serverAddress) + "/jellyplay/maintenance/public")
+        } else {
+            null
+        }) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayMaintenanceEntry>(text).toModel()
+    }
+
+    override suspend fun getMaintenance(): Result<MaintenanceState?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/maintenance") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayMaintenanceResult>(text).state?.toModel()
+    }
+
+    override suspend fun setMaintenanceWindow(
+        enabled: Boolean,
+        mode: MaintenanceMode,
+        message: String?,
+        endsAtMs: Long?,
+        dailyStartMinute: Int?,
+        dailyEndMinute: Int?,
+        lockMode: MaintenanceLockMode?,
+        userIds: List<String>,
+    ): Result<MaintenanceState> = runCatchingIO {
+        val body = buildJsonObject {
+            put("enabled", enabled)
+            put("mode", mode.wireKey)
+            message?.let { put("message", it) }
+            endsAtMs?.let { put("endsAt", it) }
+            dailyStartMinute?.let { put("dailyStartMinute", it) }
+            dailyEndMinute?.let { put("dailyEndMinute", it) }
+            lockMode?.let { put("lockMode", it.wireKey) }
+            put(
+                "userIds",
+                kotlinx.serialization.json.JsonArray(userIds.map { kotlinx.serialization.json.JsonPrimitive(it) }),
+            )
+        }
+        val text = requester.postForText(
+            "/jellyplay/maintenance",
+            body.toString(),
+            "JellyPlay maintenance save failed",
+        )
+        json.decodeFromString<JellyPlayMaintenanceResult>(text).state?.toModel()
+            ?: throw Exception("JellyPlay maintenance save failed: missing state")
+    }
+
+    override suspend fun clearMaintenanceWindow(): Result<MaintenanceState> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/maintenance/clear",
+            "{}",
+            "JellyPlay maintenance clear failed",
+        )
+        json.decodeFromString<JellyPlayMaintenanceResult>(text).state?.toModel()
+            ?: throw Exception("JellyPlay maintenance clear failed: missing state")
+    }
+
+    /** Token-free GET for the login screen's pre-session probe (blocking — always inside [runCatchingIO]). */
+    private fun anonymousGetText(url: String): String? {
+        val request = Request.Builder().url(url).get().build()
+        return engine.okHttpClient.newCall(request).execute().useResponse { response ->
+            if (response.isSuccessful) response.body?.string() else null
+        }
     }
 
     // ------------------------------------------------------------------

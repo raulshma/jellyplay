@@ -483,4 +483,22 @@
     <string name="admin_hidden_scope_continuewatching">이어 보기만</string>
     <string name="admin_hidden_scope_nextup">다음 에피소드만</string>
     <string name="admin_hidden_scope_home">홈만</string>
+    <string name="admin_maintenance_title">유지 관리</string>
+    <string name="admin_maintenance_active">유지 관리 중</string>
+    <string name="admin_maintenance_inactive">활성 유지 관리 기간 없음</string>
+    <string name="admin_maintenance_locked_count">계정 %1$d개 잠금</string>
+    <string name="admin_maintenance_mode_manual">수동</string>
+    <string name="admin_maintenance_mode_daily">일일</string>
+    <string name="admin_maintenance_lock_accounts">계정만</string>
+    <string name="admin_maintenance_lock_remote">원격 액세스만</string>
+    <string name="admin_maintenance_lock_both">계정 + 원격</string>
+    <string name="admin_maintenance_message_hint">메시지 ({countdown} 및 {ends_at} 지원)</string>
+    <string name="admin_maintenance_duration_30m">30분</string>
+    <string name="admin_maintenance_duration_1h">1시간</string>
+    <string name="admin_maintenance_duration_2h">2시간</string>
+    <string name="admin_maintenance_duration_open">무제한</string>
+    <string name="admin_maintenance_daily_start">일일 시작 (HH:MM)</string>
+    <string name="admin_maintenance_daily_end">일일 종료 (HH:MM)</string>
+    <string name="admin_maintenance_save">기간 저장</string>
+    <string name="admin_maintenance_clear">지우고 복원</string>
 </resources>

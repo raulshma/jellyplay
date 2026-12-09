@@ -239,6 +239,12 @@ class JellyPlayEventsSessionController(
                 Log.d(TAG, "Playback started: ${event.username}")
             is JellyPlayPluginEvent.UserLockedOut ->
                 Log.d(TAG, "User locked out: ${event.username}")
+            // Maintenance transitions/reminders refresh via MaintenanceRepository's
+            // own collection of this stream — no session surface here.
+            is JellyPlayPluginEvent.Maintenance ->
+                Log.d(TAG, "Maintenance active=${event.active}")
+            is JellyPlayPluginEvent.MaintenanceReminder ->
+                Log.d(TAG, "Maintenance reminder received")
             is JellyPlayPluginEvent.Unknown ->
                 Log.d(TAG, "Unknown plugin event: ${event.event}")
         }

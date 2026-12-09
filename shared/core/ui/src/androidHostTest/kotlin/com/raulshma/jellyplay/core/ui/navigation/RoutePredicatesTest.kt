@@ -187,6 +187,7 @@ class RoutePredicatesTest {
         Route.ActivityFeed,
         Route.VideoBookmarks,
         Route.AdminHiddenContent,
+        Route.AdminMaintenance,
         Route.SeerrDiscover(),
         Route.ArrQueue,
         Route.UpcomingCalendar,

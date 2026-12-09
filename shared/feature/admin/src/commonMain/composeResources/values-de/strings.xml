@@ -483,4 +483,22 @@
     <string name="admin_hidden_scope_continuewatching">Nur „Weiter schauen“</string>
     <string name="admin_hidden_scope_nextup">Nur „Als Nächstes“</string>
     <string name="admin_hidden_scope_home">Nur Startseite</string>
+    <string name="admin_maintenance_title">Wartung</string>
+    <string name="admin_maintenance_active">Wartung aktiv</string>
+    <string name="admin_maintenance_inactive">Kein Wartungsfenster aktiv</string>
+    <string name="admin_maintenance_locked_count">%1$d Konten gesperrt</string>
+    <string name="admin_maintenance_mode_manual">Manuell</string>
+    <string name="admin_maintenance_mode_daily">Täglich</string>
+    <string name="admin_maintenance_lock_accounts">Nur Konten</string>
+    <string name="admin_maintenance_lock_remote">Nur Fernzugriff</string>
+    <string name="admin_maintenance_lock_both">Konten + Fernzugriff</string>
+    <string name="admin_maintenance_message_hint">Nachricht (unterstützt {countdown} und {ends_at})</string>
+    <string name="admin_maintenance_duration_30m">30 Min.</string>
+    <string name="admin_maintenance_duration_1h">1 Stunde</string>
+    <string name="admin_maintenance_duration_2h">2 Stunden</string>
+    <string name="admin_maintenance_duration_open">Unbegrenzt</string>
+    <string name="admin_maintenance_daily_start">Täglich ab (HH:MM)</string>
+    <string name="admin_maintenance_daily_end">Täglich bis (HH:MM)</string>
+    <string name="admin_maintenance_save">Fenster speichern</string>
+    <string name="admin_maintenance_clear">Beenden &amp;amp; wiederherstellen</string>
 </resources>

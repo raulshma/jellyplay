@@ -483,4 +483,22 @@
     <string name="admin_hidden_scope_continuewatching">Solo Continua a guardare</string>
     <string name="admin_hidden_scope_nextup">Solo Prossimo</string>
     <string name="admin_hidden_scope_home">Solo Home</string>
+    <string name="admin_maintenance_title">Manutenzione</string>
+    <string name="admin_maintenance_active">Manutenzione attiva</string>
+    <string name="admin_maintenance_inactive">Nessuna finestra di manutenzione attiva</string>
+    <string name="admin_maintenance_locked_count">%1$d account bloccati</string>
+    <string name="admin_maintenance_mode_manual">Manuale</string>
+    <string name="admin_maintenance_mode_daily">Giornaliera</string>
+    <string name="admin_maintenance_lock_accounts">Solo account</string>
+    <string name="admin_maintenance_lock_remote">Solo accesso remoto</string>
+    <string name="admin_maintenance_lock_both">Account + remoto</string>
+    <string name="admin_maintenance_message_hint">Messaggio (supporta {countdown} e {ends_at})</string>
+    <string name="admin_maintenance_duration_30m">30 min</string>
+    <string name="admin_maintenance_duration_1h">1 ora</string>
+    <string name="admin_maintenance_duration_2h">2 ore</string>
+    <string name="admin_maintenance_duration_open">Senza fine</string>
+    <string name="admin_maintenance_daily_start">Giornaliero dalle (HH:MM)</string>
+    <string name="admin_maintenance_daily_end">Giornaliero fino alle (HH:MM)</string>
+    <string name="admin_maintenance_save">Salva finestra</string>
+    <string name="admin_maintenance_clear">Cancella e ripristina</string>
 </resources>

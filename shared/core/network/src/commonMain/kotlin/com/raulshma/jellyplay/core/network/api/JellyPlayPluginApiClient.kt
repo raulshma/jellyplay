@@ -39,7 +39,8 @@ interface JellyPlayPluginApiClient :
     JellyPlaySpoilerGuardRoutes,
     JellyPlayHiddenContentRoutes,
     JellyPlayVideoBookmarksRoutes,
-    JellyPlaySocialRoutes
+    JellyPlaySocialRoutes,
+    JellyPlayMaintenanceRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -836,6 +837,24 @@ data class JellyPlayActivityEntry(
 @Serializable
 data class JellyPlayActivityResult(
     val activity: List<JellyPlayActivityEntry> = emptyList(),
+)
+
+/** The evaluated maintenance state (`GET jellyplay/maintenance[/public]`). */
+@Serializable
+data class JellyPlayMaintenanceEntry(
+    val active: Boolean = false,
+    val mode: String = "manual",
+    val message: String = "",
+    val endsAt: Long? = null,
+    val dailyStartMinute: Int? = null,
+    val dailyEndMinute: Int? = null,
+    val lockMode: String? = null,
+    val lockedCount: Int = 0,
+)
+
+@Serializable
+data class JellyPlayMaintenanceResult(
+    val state: JellyPlayMaintenanceEntry? = null,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

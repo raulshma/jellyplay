@@ -153,6 +153,7 @@ val homeModule: Module = module {
             presenceChipsController = get(),
             quotaReader = get(),
             requestSupport = get(),
+            maintenanceRepository = get(),
         )
     }
     viewModel {

@@ -142,6 +142,13 @@ class AdminDashboardViewModel(
         pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.HiddenContent)
 
     /**
+     * Whether the dashboard may offer the Maintenance Mode tile: the
+     * hidden-content tile's gate shape over the `maintenance-mode` key.
+     */
+    val jellyPlayMaintenanceEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.MaintenanceMode)
+
+    /**
      * The plugin's own version from the last decoded probe (null before it) —
      * the dashboard's contract-mismatch line names it.
      */

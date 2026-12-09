@@ -108,6 +108,13 @@ sealed interface PublicUsersPhase {
     data object Unavailable : PublicUsersPhase
 }
 
+/** The login screen's maintenance probe phase (Wave 3.5) — decoration, never a gate. */
+sealed interface MaintenancePhase {
+    data object Loading : MaintenancePhase
+    data class Ready(val state: com.raulshma.jellyplay.core.model.MaintenanceState) : MaintenancePhase
+    data object Unavailable : MaintenancePhase
+}
+
 class AuthViewModel(
     private val authRepository: AuthRepository,
     // The auth-cluster narrow seam (AuthRepositorySurfaceTest's escape
@@ -115,6 +122,8 @@ class AuthViewModel(
     // strip. Pre-login by definition, so it is not — cannot be — an
     // AuthRepository member.
     private val publicUserDirectory: PublicUserDirectory,
+    /** Maintenance public-state seam (Wave 3.5); null (unwired tests) hides the banner. */
+    private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
 ) : JellyPlayViewModel() {
 
     /**
@@ -150,6 +159,33 @@ class AuthViewModel(
 
     /** The address [publicUsersPhase] describes — another address re-loads. */
     private var publicUsersAddress: String? = null
+
+    private val _maintenancePhase = stateFlow<MaintenancePhase?>(null)
+    val maintenancePhase = _maintenancePhase.flow
+
+    private var maintenanceAddress: String? = null
+
+    /** Anonymous maintenance probe for the banner (same one-round-trip guard as [loadPublicUsers]). */
+    fun loadMaintenance(serverAddress: String) {
+        if (maintenanceAddress == serverAddress && _maintenancePhase.value !is MaintenancePhase.Unavailable) {
+            return
+        }
+        maintenanceAddress = serverAddress
+        _maintenancePhase.set(MaintenancePhase.Loading)
+        launch {
+            val repo = maintenanceRepository
+            val result = if (repo == null) {
+                null
+            } else {
+                runCatchingRethrowingCancellation { repo.refreshPublic(serverAddress) }
+                    .getOrElse { null }
+            }
+            if (maintenanceAddress != serverAddress) return@launch
+            _maintenancePhase.set(
+                result?.let { MaintenancePhase.Ready(it) } ?: MaintenancePhase.Unavailable,
+            )
+        }
+    }
 
     fun loadPublicUsers(serverAddress: String) {
         // Re-entry guard: one round-trip per address. A Ready answer is final

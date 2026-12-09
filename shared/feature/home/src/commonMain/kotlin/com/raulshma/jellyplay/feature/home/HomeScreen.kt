@@ -1053,7 +1053,8 @@ private fun HomeSurfaceContent(
                             .filter { it.enabled && it.source == DiscoverRowSource.JELLYFIN && it.filters.sortBy == SortOption.RANDOM }
                             .mapTo(mutableSetOf()) { it.id }
                     },
-                    statusBanner = implicitOfflineBanner,
+                    // Maintenance outranks the implicit-offline notice (Wave 3.5).
+                    statusBanner = state.maintenanceBannerText ?: implicitOfflineBanner,
                 ),
                 callbacks = HomeContentCallbacks(
                     onRetrySectionLoad = remember(viewModel) { { viewModel.onEvent(HomeUiEvent.Refresh) } },

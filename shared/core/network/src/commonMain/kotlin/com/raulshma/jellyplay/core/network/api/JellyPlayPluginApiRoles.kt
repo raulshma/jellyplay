@@ -9,6 +9,9 @@ import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
 import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.MaintenanceLockMode
+import com.raulshma.jellyplay.core.model.MaintenanceMode
+import com.raulshma.jellyplay.core.model.MaintenanceState
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.UserReview
 import com.raulshma.jellyplay.core.model.VideoBookmark
@@ -598,4 +601,35 @@ interface JellyPlaySocialRoutes {
 
     /** The viewer-filtered activity feed, newest first. null = old-plugin 404 degradation. */
     suspend fun getActivity(limit: Int = 50, since: Long? = null): Result<List<ActivityEntry>?>
+}
+
+/**
+ * The Maintenance Mode role — the `maintenance-mode` contract area
+ * (`jellyplay/maintenance…`): the anonymous public state for the login
+ * screen, the authenticated full state, and the admin window writes.
+ */
+interface JellyPlayMaintenanceRoutes {
+    /**
+     * Anonymous state for [serverAddress] (the login screen, pre-session):
+     * with a session the authed transport answers instead. null = unreachable.
+     */
+    suspend fun getPublicMaintenance(serverAddress: String? = null): Result<MaintenanceState?>
+
+    /** Authenticated full state; null = gated off / old plugin. */
+    suspend fun getMaintenance(): Result<MaintenanceState?>
+
+    /** Admin window write; returns the applied state. */
+    suspend fun setMaintenanceWindow(
+        enabled: Boolean,
+        mode: MaintenanceMode,
+        message: String?,
+        endsAtMs: Long?,
+        dailyStartMinute: Int?,
+        dailyEndMinute: Int?,
+        lockMode: MaintenanceLockMode?,
+        userIds: List<String>,
+    ): Result<MaintenanceState>
+
+    /** Admin clear: disables the window and restores journaled accounts. */
+    suspend fun clearMaintenanceWindow(): Result<MaintenanceState>
 }

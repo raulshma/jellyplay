@@ -26,6 +26,7 @@ val authModule: Module = module {
         AuthViewModel(
             authRepository = get(),
             publicUserDirectory = get(),
+            maintenanceRepository = get(),
         )
     }
     viewModel {

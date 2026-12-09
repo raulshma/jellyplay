@@ -39,6 +39,8 @@ import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepository
 import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.HiddenContentRepository
 import com.raulshma.jellyplay.core.data.repository.HiddenContentRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.MaintenanceRepository
+import com.raulshma.jellyplay.core.data.repository.MaintenanceRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SmartPlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.SocialRepository
 import com.raulshma.jellyplay.core.data.repository.SocialRepositoryImpl
@@ -247,6 +249,20 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<SocialRepository> { get<SocialRepositoryImpl>() }
+
+    // Maintenance Mode (Wave 3.5): window state mirror refreshed by SSE
+    // transitions + a 60s countdown tick (events face from the profile-sync
+    // module graph — same instance the session coordinator starts).
+    single {
+        MaintenanceRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            eventsRepository = getOrNull(),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<MaintenanceRepository> { get<MaintenanceRepositoryImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

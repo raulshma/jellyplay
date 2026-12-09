@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Typed SSE event pushed by the plugin's events stream.
@@ -37,6 +39,12 @@ sealed interface JellyPlayPluginEvent {
     data class PlaybackStarted(val username: String) : JellyPlayPluginEvent
 
     data class UserLockedOut(val username: String) : JellyPlayPluginEvent
+
+    /** Maintenance window transition (Wave 3.5) — consumers re-pull the state. */
+    data class Maintenance(val active: Boolean, val message: String, val endsAtMs: Long?) : JellyPlayPluginEvent
+
+    /** Per-user playback reminder during an active window (refreshes the banner too). */
+    data class MaintenanceReminder(val message: String, val endsAtMs: Long?) : JellyPlayPluginEvent
 
     /** Unrecognized event name — forward-compatible pass-through. */
     data class Unknown(val event: String, val data: String) : JellyPlayPluginEvent
@@ -168,6 +176,17 @@ class JellyPlayEventsRepository(
                     body = payload.text("body").orEmpty(),
                     url = payload.text("url"),
                 )
+            }
+            "maintenance", "maintenance-reminder" -> {
+                val payload = obj(sse.data) ?: return null
+                val active = (payload["active"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull ?: true
+                val message = payload.text("message").orEmpty()
+                val endsAt = (payload["endsAt"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull
+                if (sse.event == "maintenance-reminder") {
+                    JellyPlayPluginEvent.MaintenanceReminder(message, endsAt)
+                } else {
+                    JellyPlayPluginEvent.Maintenance(active, message, endsAt)
+                }
             }
             "session-started", "playback-started", "user-locked-out" -> {
                 val payload = obj(sse.data) ?: return null

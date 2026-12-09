@@ -205,6 +205,8 @@ data class HomeUiState(
     val showSettingsInHomeSearch: Boolean = true,
     val seerrRequestState: SeerrRequestState = SeerrRequestState(),
     val newsletterBannerVisible: Boolean = false,
+    /** Rendered maintenance message while a window is active (Wave 3.5); null hides the banner. */
+    val maintenanceBannerText: String? = null,
     val experimentalCardClippingEnabled: Boolean = false,
     /** Direct *arr "Recently Grabbed / Coming Soon" calendar row; empty when no *arr is configured. */
     val recentlyGrabbed: List<SeerrSearchItem> = emptyList(),

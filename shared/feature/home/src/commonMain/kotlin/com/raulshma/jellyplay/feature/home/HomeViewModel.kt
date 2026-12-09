@@ -194,6 +194,8 @@ internal class HomeViewModel(
     private val quotaReader: SeerrQuotaReader? = null,
     /** Sonarr's manual-TVDB-match candidates; null leaves the match to manual entry. */
     private val requestSupport: SeerrRequestSupport? = null,
+    /** Maintenance Mode state (Wave 3.5); null (unwired tests) hides the banner. */
+    private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
 ) : JellyPlayViewModel() {
 
     private val _uiState = stateFlow(HomeUiState())
@@ -662,6 +664,18 @@ internal class HomeViewModel(
             // identity changes moved to the HomeSession collector below.
             authRepository.currentUser.collect { user ->
                 _uiState.update { it.copy(currentUser = user) }
+            }
+        }
+
+        // Maintenance Mode mirror (Wave 3.5): the banner message folds off
+        // the repository state; the repository refreshes on SSE transitions.
+        maintenanceRepository?.let { maintenance ->
+            launch { maintenance.refresh() }
+            launch {
+                maintenance.state.collect { state ->
+                    val message = state.message.takeIf { state.active && it.isNotBlank() }
+                    _uiState.update { it.copy(maintenanceBannerText = message) }
+                }
             }
         }
 

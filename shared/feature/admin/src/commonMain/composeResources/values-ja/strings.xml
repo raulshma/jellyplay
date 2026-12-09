@@ -483,4 +483,22 @@
     <string name="admin_hidden_scope_continuewatching">続きから再生のみ</string>
     <string name="admin_hidden_scope_nextup">次へ進む のみ</string>
     <string name="admin_hidden_scope_home">ホームのみ</string>
+    <string name="admin_maintenance_title">メンテナンス</string>
+    <string name="admin_maintenance_active">メンテナンス中</string>
+    <string name="admin_maintenance_inactive">アクティブなメンテナンスウィンドウはありません</string>
+    <string name="admin_maintenance_locked_count">%1$d アカウントをロック中</string>
+    <string name="admin_maintenance_mode_manual">手動</string>
+    <string name="admin_maintenance_mode_daily">毎日</string>
+    <string name="admin_maintenance_lock_accounts">アカウントのみ</string>
+    <string name="admin_maintenance_lock_remote">リモートアクセスのみ</string>
+    <string name="admin_maintenance_lock_both">アカウント＋リモート</string>
+    <string name="admin_maintenance_message_hint">メッセージ（{countdown} と {ends_at} に対応）</string>
+    <string name="admin_maintenance_duration_30m">30分</string>
+    <string name="admin_maintenance_duration_1h">1時間</string>
+    <string name="admin_maintenance_duration_2h">2時間</string>
+    <string name="admin_maintenance_duration_open">無期限</string>
+    <string name="admin_maintenance_daily_start">毎日開始（HH:MM）</string>
+    <string name="admin_maintenance_daily_end">毎日終了（HH:MM）</string>
+    <string name="admin_maintenance_save">ウィンドウを保存</string>
+    <string name="admin_maintenance_clear">クリアして復元</string>
 </resources>

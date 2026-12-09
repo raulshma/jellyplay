@@ -483,4 +483,22 @@
     <string name="admin_hidden_scope_continuewatching">Reprendre uniquement</string>
     <string name="admin_hidden_scope_nextup">À suivre uniquement</string>
     <string name="admin_hidden_scope_home">Accueil uniquement</string>
+    <string name="admin_maintenance_title">Maintenance</string>
+    <string name="admin_maintenance_active">Maintenance en cours</string>
+    <string name="admin_maintenance_inactive">Aucune fenêtre de maintenance n’est active</string>
+    <string name="admin_maintenance_locked_count">%1$d comptes verrouillés</string>
+    <string name="admin_maintenance_mode_manual">Manuelle</string>
+    <string name="admin_maintenance_mode_daily">Quotidienne</string>
+    <string name="admin_maintenance_lock_accounts">Comptes uniquement</string>
+    <string name="admin_maintenance_lock_remote">Accès distant uniquement</string>
+    <string name="admin_maintenance_lock_both">Comptes + distant</string>
+    <string name="admin_maintenance_message_hint">Message (prend en charge {countdown} et {ends_at})</string>
+    <string name="admin_maintenance_duration_30m">30 min</string>
+    <string name="admin_maintenance_duration_1h">1 heure</string>
+    <string name="admin_maintenance_duration_2h">2 heures</string>
+    <string name="admin_maintenance_duration_open">Sans fin</string>
+    <string name="admin_maintenance_daily_start">Quotidien dès (HH:MM)</string>
+    <string name="admin_maintenance_daily_end">Quotidien jusqu’à (HH:MM)</string>
+    <string name="admin_maintenance_save">Enregistrer la fenêtre</string>
+    <string name="admin_maintenance_clear">Effacer et restaurer</string>
 </resources>

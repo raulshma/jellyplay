@@ -98,6 +98,8 @@ fun AdminDashboardScreen(
     onAnalytics: () -> Unit = {},
     /** Gated on the companion plugin's `hidden-content` feature; off = no tile. */
     onHiddenContent: () -> Unit = {},
+    /** Gated on the companion plugin's `maintenance-mode` feature; off = no tile. */
+    onMaintenance: () -> Unit = {},
     viewModel: AdminDashboardViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +107,7 @@ fun AdminDashboardScreen(
     val broadcastEnabled by viewModel.jellyPlayBroadcastEnabled.collectAsStateWithLifecycle()
     val analyticsEnabled by viewModel.jellyPlayAnalyticsEnabled.collectAsStateWithLifecycle()
     val hiddenContentEnabled by viewModel.jellyPlayHiddenContentEnabled.collectAsStateWithLifecycle()
+    val maintenanceEnabled by viewModel.jellyPlayMaintenanceEnabled.collectAsStateWithLifecycle()
     val contractMismatch by viewModel.jellyPlayContractMismatch.collectAsStateWithLifecycle()
     val pluginVersion by viewModel.jellyPlayPluginVersion.collectAsStateWithLifecycle()
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -289,6 +292,8 @@ fun AdminDashboardScreen(
                     showAnalytics = analyticsEnabled,
                     onHiddenContent = onHiddenContent,
                     showHiddenContent = hiddenContentEnabled,
+                    onMaintenance = onMaintenance,
+                    showMaintenance = maintenanceEnabled,
                     contractMismatch = contractMismatch,
                     pluginVersion = pluginVersion,
                     onStopSession = { viewModel.showStopSessionDialog(it) },
@@ -328,7 +333,10 @@ private fun DashboardContent(
     showAnalytics: Boolean = false,
     /** Gated on the companion plugin's `hidden-content` feature; off = no tile. */
     onHiddenContent: () -> Unit = {},
+    /** Gated on the companion plugin's `maintenance-mode` feature; off = no tile. */
+    onMaintenance: () -> Unit = {},
     showHiddenContent: Boolean = false,
+    showMaintenance: Boolean = false,
     /** Non-null when the probe decoded a payload this client's contract gate refuses — the one-line drift hint (the plugin tiles gate closed). */
     contractMismatch: JellyPlayContractMismatch? = null,
     /** The plugin's served version from the last decoded probe (names the server's build in the hint). */
@@ -468,6 +476,8 @@ private fun DashboardContent(
                 onAnalytics = onAnalytics,
                 showHiddenContent = showHiddenContent,
                 onHiddenContent = onHiddenContent,
+                showMaintenance = showMaintenance,
+                onMaintenance = onMaintenance,
             )
         }
     }

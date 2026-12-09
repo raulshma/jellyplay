@@ -869,6 +869,11 @@ sealed class Route : NavKey {
         override val isModal = true
     }
 
+    /** Admin Maintenance Mode controls (Wave 3.5, `maintenance-mode` feature). */
+    @Serializable data object AdminMaintenance : Route() {
+        override val isModal = true
+    }
+
     @Serializable data object UserStatistics : Route()
 
     @Serializable data class UserStatisticsDetail(val userId: String) : Route() {

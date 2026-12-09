@@ -5,6 +5,9 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
 import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.MaintenanceLockMode
+import com.raulshma.jellyplay.core.model.MaintenanceMode
+import com.raulshma.jellyplay.core.model.MaintenanceState
 import com.raulshma.jellyplay.core.model.ActivityKind
 import com.raulshma.jellyplay.core.model.HiddenContentEntry
 import com.raulshma.jellyplay.core.model.HouseholdReviews
@@ -160,6 +163,19 @@ fun JellyPlayReviewsResult.toModel(): HouseholdReviews =
     HouseholdReviews(
         reviews = reviews.map { it.toModel() },
         householdAverage = householdAverage,
+    )
+
+/** [JellyPlayMaintenanceEntry] → the maintenance model (enum spellings fold leniently). */
+fun JellyPlayMaintenanceEntry.toModel(): MaintenanceState =
+    MaintenanceState(
+        active = active,
+        mode = MaintenanceMode.fromWireKey(mode),
+        message = message,
+        endsAtMs = endsAt,
+        dailyStartMinute = dailyStartMinute,
+        dailyEndMinute = dailyEndMinute,
+        lockMode = lockMode?.let { MaintenanceLockMode.fromWireKey(it) },
+        lockedCount = lockedCount,
     )
 
 /** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */

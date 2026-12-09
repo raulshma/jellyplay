@@ -71,6 +71,7 @@ object JellyPlayPluginFeatures {
     const val VideoBookmarks = "video-bookmarks"
     const val UserReviews = "user-reviews"
     const val ActivityFeed = "activity-feed"
+    const val MaintenanceMode = "maintenance-mode"
 }
 
 /**

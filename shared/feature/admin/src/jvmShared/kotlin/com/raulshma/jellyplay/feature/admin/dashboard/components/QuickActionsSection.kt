@@ -56,6 +56,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_quick_acce
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stale_media_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_users_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_an_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_title
@@ -97,6 +98,9 @@ fun QuickActionsSection(
     /** The cross-user Hidden Content editor tile (Wave 3.2), gated on `hidden-content`. */
     showHiddenContent: Boolean = false,
     onHiddenContent: () -> Unit = {},
+    /** The Maintenance Mode tile (Wave 3.5), gated on `maintenance-mode`. */
+    showMaintenance: Boolean = false,
+    onMaintenance: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -199,7 +203,7 @@ fun QuickActionsSection(
         // The JellyPlay companion-plugin tiles — each gated by its
         // own feature key, so the row composes only where the plugin exposes
         // at least one of them (a stock server never renders it).
-        if (showTranscodes || showBroadcast || showAnalytics || showHiddenContent) {
+        if (showTranscodes || showBroadcast || showAnalytics || showHiddenContent || showMaintenance) {
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -242,6 +246,16 @@ fun QuickActionsSection(
                         iconBackgroundColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = onHiddenContent,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showMaintenance) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Tool,
+                        label = stringResource(Res.string.admin_maintenance_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = onMaintenance,
                         modifier = Modifier.weight(1f),
                     )
                 }

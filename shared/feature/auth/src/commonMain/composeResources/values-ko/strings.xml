@@ -96,4 +96,5 @@
     <string name="server_health_healthy">온라인</string>
     <string name="server_health_unreachable">오프라인</string>
     <string name="server_health_checking">확인 중…</string>
+    <string name="auth_maintenance_heading">유지 관리 중</string>
 </resources>

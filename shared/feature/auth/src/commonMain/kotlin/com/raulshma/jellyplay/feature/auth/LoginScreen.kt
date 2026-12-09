@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.auth.generated.resources.Res
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_error_username_required
+import com.raulshma.jellyplay.feature.auth.generated.resources.auth_maintenance_heading
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_password
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_quick_connect
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_sign_in
@@ -98,6 +100,8 @@ fun LoginScreen(
     // matched profile picture. Decoration, never a gate: before it lands, and
     // whenever the server hides or refuses it, the form renders as it did.
     val publicUsersPhase by viewModel.publicUsersPhase.collectAsStateWithLifecycle()
+    val maintenancePhase by viewModel.maintenancePhase.collectAsStateWithLifecycle()
+    val maintenanceState = (maintenancePhase as? MaintenancePhase.Ready)?.state
     val publicUsers = (publicUsersPhase as? PublicUsersPhase.Ready)?.users.orEmpty()
     val matchedUser = matchedPublicUser(username, publicUsers)
     var contentVisible by rememberSaveable { mutableStateOf(false) }
@@ -123,6 +127,7 @@ fun LoginScreen(
 
         LaunchedEffect(serverAddress) {
             viewModel.loadPublicUsers(serverAddress)
+            viewModel.loadMaintenance(serverAddress)
         }
 
         /**
@@ -213,6 +218,43 @@ fun LoginScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            // Maintenance banner (Wave 3.5): the anonymous public state —
+            // decoration, never a gate (the form stays fully usable).
+            AnimatedVisibility(
+                visible = maintenanceState?.active == true,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(
+                    expandFrom = Alignment.Top,
+                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                ),
+            ) {
+                Surface(
+                    shape = ShapeCache.smooth16,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Icon(Tabler.Outline.Tool, contentDescription = null)
+                        Column(modifier = Modifier.padding(start = 12.dp)) {
+                            Text(
+                                text = stringResource(Res.string.auth_maintenance_heading),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = maintenanceState?.message.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
                 }
             }
 
