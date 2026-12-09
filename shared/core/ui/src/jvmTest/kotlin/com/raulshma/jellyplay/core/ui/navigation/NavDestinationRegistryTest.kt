@@ -154,6 +154,8 @@ class NavDestinationRegistryTest {
             Route.SeerrDiscover() to railOnly,
             Route.Settings to railOnly,
             Route.AdminDashboard to railOnly,
+            Route.CatchUp to railOnly,
+            Route.LeavingSoon to railOnly,
         )
         NAV_DESTINATIONS.forEach { row ->
             assertEquals(

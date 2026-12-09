@@ -505,6 +505,7 @@ class HomeDiscoveryStoreTest {
                 HomeSectionType.RECENTLY_ADDED,
                 HomeSectionType.RECOMMENDATIONS,
                 HomeSectionType.DISCOVER,
+                HomeSectionType.LEAVING_SOON,
             ),
             slice().homeSectionOrder,
         )
@@ -531,6 +532,7 @@ class HomeDiscoveryStoreTest {
                 HomeSectionType.LATEST_MEDIA,
                 HomeSectionType.RECENTLY_ADDED,
                 HomeSectionType.DISCOVER,
+                HomeSectionType.LEAVING_SOON,
             ),
             slice().homeSectionOrder,
         )
@@ -1002,6 +1004,7 @@ class HomeDiscoveryStoreTest {
                 HomeSectionType.RECENTLY_ADDED,
                 HomeSectionType.RECOMMENDATIONS,
                 HomeSectionType.DISCOVER,
+                HomeSectionType.LEAVING_SOON,
             ),
             aSlice.homeSectionOrder,
         )
