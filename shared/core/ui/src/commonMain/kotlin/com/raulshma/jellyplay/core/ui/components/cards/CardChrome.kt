@@ -221,6 +221,39 @@ val LocalArrProgress = staticCompositionLocalOf<Map<String, com.raulshma.jellypl
 }
 
 /**
+ * The hoisted media-tags snapshot (Wave 4.1) — provided ONCE per screen host
+ * (home/library, the [LocalArrProgress] precedent) so cards resolve their
+ * server tag entry and config synchronously with zero per-card effects; the
+ * default empty snapshot renders locally derived tags (or nothing when the
+ * user's config disables them).
+ */
+@androidx.compose.runtime.Immutable
+data class MediaTagHostState(
+    val entriesById: Map<String, com.raulshma.jellyplay.core.model.MediaTagEntry> = emptyMap(),
+    val entriesByProvider: Map<String, com.raulshma.jellyplay.core.model.MediaTagEntry> = emptyMap(),
+    val config: com.raulshma.jellyplay.core.model.MediaTagConfig =
+        com.raulshma.jellyplay.core.model.MediaTagConfig(),
+    val transcodeVerdicts: Map<String, Boolean> = emptyMap(),
+) {
+    /** Server entry for [item] by id, then provider ids (`tmdb`/`tvdb`); null = local fallback. */
+    fun entryFor(item: com.raulshma.jellyplay.core.model.MediaItem): com.raulshma.jellyplay.core.model.MediaTagEntry? {
+        entriesById[com.raulshma.jellyplay.core.model.mediaTagKey(item.id)]?.let { return it }
+        val providers = item.providerIds
+        if (providers != null) {
+            providers["tmdb"]?.let { entriesByProvider["tmdb:${it.lowercase()}"] }?.let { return it }
+            providers["tvdb"]?.let { entriesByProvider["tvdb:${it.lowercase()}"] }?.let { return it }
+        }
+        return null
+    }
+
+    /** Server entry for a person/item id (cast cards). */
+    fun entryForId(itemId: String): com.raulshma.jellyplay.core.model.MediaTagEntry? =
+        entriesById[com.raulshma.jellyplay.core.model.mediaTagKey(itemId)]
+}
+
+val LocalMediaTags = staticCompositionLocalOf { MediaTagHostState() }
+
+/**
  * The download-progress ring (Wave 3.6): a 28dp arc sweeping the fraction
  * in the primary color over a translucent track. Null progress renders
  * nothing (and composes no Canvas).

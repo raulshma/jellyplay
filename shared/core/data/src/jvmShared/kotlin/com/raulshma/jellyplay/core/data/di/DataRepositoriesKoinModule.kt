@@ -13,6 +13,8 @@ import com.raulshma.jellyplay.core.data.repository.ClientCertificateRepositoryIm
 import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceRepository
 import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepository
+import com.raulshma.jellyplay.core.data.repository.MediaTagStore
+import com.raulshma.jellyplay.core.data.repository.MediaTagStoreImpl
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.MoodPlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
@@ -278,6 +280,23 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<ArrProgressStore> { get<ArrProgressStoreImpl>() }
+
+    // Extended media tags (Wave 4.1): the hoisted tag-cache store over the
+    // tag-cache routes; config rides the library slice, identity comes from
+    // the server-identity store, and deltas mirror into user preferences.
+    single {
+        MediaTagStoreImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            identityStore = get(),
+            libraryStore = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+            playbackClient = get(),
+        )
+    }
+    single<MediaTagStore> { get<MediaTagStoreImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

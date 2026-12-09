@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.settings.di
 import com.raulshma.jellyplay.feature.settings.AboutViewModel
 import com.raulshma.jellyplay.feature.settings.AdvancedSettingsGate
 import com.raulshma.jellyplay.feature.settings.AppearanceSettingsViewModel
+import com.raulshma.jellyplay.feature.settings.MediaTagSettingsViewModel
 import com.raulshma.jellyplay.feature.settings.HomeSettingsViewModel
 import com.raulshma.jellyplay.feature.settings.ArrSettingsViewModel
 import com.raulshma.jellyplay.feature.settings.AudioSettingsViewModel
@@ -137,6 +138,15 @@ val settingsModule: Module = module {
     }
 
     viewModelOf(::AppearanceSettingsViewModel)
+
+    // Poster & Media Tags studio (Wave 4.1): config writes ride the library
+    // slice; admin faces ride the hoisted media-tag store.
+    viewModel {
+        MediaTagSettingsViewModel(
+            libraryStore = get(),
+            mediaTagStore = get(),
+        )
+    }
 
     // The Performance hub (the master level dial + the granular overrides +
     // the ExoPlayer buffer quartet). Reads the appearance + playback stores

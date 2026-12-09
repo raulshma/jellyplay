@@ -15,6 +15,7 @@ import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryViewMode
+import com.raulshma.jellyplay.core.model.MediaTagConfig
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.RandomPickerConfig
@@ -39,6 +40,7 @@ private var cachedDetailHiddenFranchiseIds: ParsedCache<Set<String>> = ParsedCac
 private var cachedRandomPickerConfig: ParsedCache<RandomPickerConfig> = ParsedCache(null, RandomPickerConfig())
 private var cachedElsewhereConfig: ParsedCache<ElsewhereConfig> = ParsedCache(null, ElsewhereConfig())
 private var cachedCalendarConfig: ParsedCache<CalendarConfig> = ParsedCache(null, CalendarConfig())
+private var cachedMediaTagConfig: ParsedCache<MediaTagConfig> = ParsedCache(null, MediaTagConfig())
 
 /**
  * The library-browsing domain's single preference declaration: one
@@ -597,6 +599,23 @@ object LibraryPreferenceSpecs {
             },
             encode = { PreferenceCodec.json.encodeToString(it) },
         ),
+        /** Poster & Media Tags studio config (Wave 4.1): layouts, group toggles, scales, rules/locks (JSON). */
+        PreferenceSpec.derived(
+            keyName = "media_tag_config",
+            default = MediaTagConfig(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedMediaTagConfig,
+                    default = MediaTagConfig(),
+                    parse = { PreferenceCodec.json.decodeFromString<MediaTagConfig>(it) },
+                    cacheRef = { cachedMediaTagConfig = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
     )
 
     /**
@@ -764,6 +783,8 @@ object LibraryPreferenceSpecs {
     val ELSEWHERE_CONFIG: PreferenceSpec<ElsewhereConfig> get() = row("elsewhere_config")
 
     val CALENDAR_CONFIG: PreferenceSpec<CalendarConfig> get() = row("calendar_config")
+
+    val MEDIA_TAG_CONFIG: PreferenceSpec<MediaTagConfig> get() = row("media_tag_config")
 
     /** The rows keyed by wire name — the accessor lookup's memo (built once). */
     private val rowsByName: Map<String, PreferenceSpec<*>> by lazy { all.associateBy { it.keyName } }

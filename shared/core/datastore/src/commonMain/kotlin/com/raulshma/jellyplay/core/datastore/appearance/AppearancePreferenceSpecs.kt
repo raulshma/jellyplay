@@ -89,6 +89,12 @@ object AppearancePreferenceSpecs {
     const val ROUTE_DETAIL_DISPLAY_SETTINGS = "detail_display_settings"
 
     /**
+     * Route kind of the Poster & Media Tags studio rows (Wave 4.1): the
+     * plain id the feature layer maps to `Route.MediaTagSettings()`.
+     */
+    const val ROUTE_MEDIA_TAG_SETTINGS = "media_tag_settings"
+
+    /**
      * Route kind of the navigation/global-chrome rows (ADR-0017): the plain
      * id the feature layer maps to `Route.NavigationDisplaySettings()`.
      */

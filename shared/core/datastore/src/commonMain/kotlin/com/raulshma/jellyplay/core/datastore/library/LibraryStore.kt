@@ -19,6 +19,7 @@ import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryViewMode
+import com.raulshma.jellyplay.core.model.MediaTagConfig
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.RandomPickerConfig
@@ -143,6 +144,7 @@ class LibraryStore constructor(
         val RANDOM_PICKER_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.keyName)
         val ELSEWHERE_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.ELSEWHERE_CONFIG.keyName)
         val CALENDAR_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.CALENDAR_CONFIG.keyName)
+        val MEDIA_TAG_CONFIG = stringPreferencesKey(LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.keyName)
     }
 
     val library: StateFlow<LibrarySlice> =
@@ -220,6 +222,7 @@ class LibraryStore constructor(
         randomPickerConfig = LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.readFrom(prefs),
         elsewhereConfig = LibraryPreferenceSpecs.ELSEWHERE_CONFIG.readFrom(prefs),
         calendarConfig = LibraryPreferenceSpecs.CALENDAR_CONFIG.readFrom(prefs),
+        mediaTagConfig = LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.readFrom(prefs),
     )
 
     // ------------------------------------------------------------------
@@ -557,6 +560,10 @@ class LibraryStore constructor(
         dataStore.edit { LibraryPreferenceSpecs.CALENDAR_CONFIG.writeTo(it, config) }
     }
 
+    suspend fun setMediaTagConfig(config: MediaTagConfig) {
+        dataStore.edit { LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.writeTo(it, config) }
+    }
+
     suspend fun setLibraryGroupBy(groupBy: GroupBy) {
         dataStore.edit { LibraryPreferenceSpecs.LIBRARY_GROUP_BY.writeTo(it, groupBy) }
     }
@@ -661,6 +668,7 @@ class LibraryStore constructor(
             LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.writeTo(prefs, slice.randomPickerConfig)
             LibraryPreferenceSpecs.ELSEWHERE_CONFIG.writeTo(prefs, slice.elsewhereConfig)
             LibraryPreferenceSpecs.CALENDAR_CONFIG.writeTo(prefs, slice.calendarConfig)
+            LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.writeTo(prefs, slice.mediaTagConfig)
         }
     }
 }
@@ -833,4 +841,6 @@ data class LibrarySlice(
     val elsewhereConfig: ElsewhereConfig = LibraryPreferenceSpecs.ELSEWHERE_CONFIG.default,
     /** Persisted Upcoming Calendar view, presentation, first day & time config. */
     val calendarConfig: CalendarConfig = LibraryPreferenceSpecs.CALENDAR_CONFIG.default,
+    /** Persisted Poster & Media Tags studio config (Wave 4.1). */
+    val mediaTagConfig: MediaTagConfig = LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.default,
 )

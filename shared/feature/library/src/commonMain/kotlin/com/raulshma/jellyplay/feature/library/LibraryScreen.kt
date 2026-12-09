@@ -221,8 +221,36 @@ internal fun LibraryScreen(
             }.take(48),
         )
     }
+    // Extended media tags (Wave 4.1): one hoisted store read at the host.
+    val mediaTagStore: com.raulshma.jellyplay.core.data.repository.MediaTagStore = org.koin.compose.koinInject()
+    val mediaTagEntries by mediaTagStore.entries.collectAsStateWithLifecycle()
+    val mediaTagEntriesByProvider by mediaTagStore.entriesByProvider.collectAsStateWithLifecycle()
+    val mediaTagConfig by mediaTagStore.config.collectAsStateWithLifecycle()
+    val mediaTagVerdicts by mediaTagStore.transcodeVerdicts.collectAsStateWithLifecycle()
+    LaunchedEffect(appendState) {
+        mediaTagStore.refresh()
+    }
+    // Tier-7 transcode probe (Wave 4.1, opt-in): once the page settles,
+    // PlaybackInfo-checks a bounded batch of visible ids off the idle path.
+    LaunchedEffect(appendState, mediaTagConfig.transcodeProbeEnabled) {
+        if (mediaTagConfig.transcodeProbeEnabled) {
+            kotlinx.coroutines.delay(1_500)
+            mediaTagStore.probeTranscodeVerdicts(pagedItems.itemSnapshotList.items.map { it.id })
+        }
+    }
+    val mediaTagHostState = androidx.compose.runtime.remember(
+        mediaTagEntries, mediaTagEntriesByProvider, mediaTagConfig, mediaTagVerdicts,
+    ) {
+        com.raulshma.jellyplay.core.ui.components.MediaTagHostState(
+            entriesById = mediaTagEntries,
+            entriesByProvider = mediaTagEntriesByProvider,
+            config = mediaTagConfig,
+            transcodeVerdicts = mediaTagVerdicts,
+        )
+    }
     androidx.compose.runtime.CompositionLocalProvider(
         com.raulshma.jellyplay.core.ui.components.LocalArrProgress provides arrProgress,
+        com.raulshma.jellyplay.core.ui.components.LocalMediaTags provides mediaTagHostState,
     ) {
 
     // Derives from the browser state (the single source of truth), not the

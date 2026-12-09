@@ -16,6 +16,9 @@ import com.raulshma.jellyplay.core.model.MaintenanceMode
 import com.raulshma.jellyplay.core.model.MaintenanceState
 import com.raulshma.jellyplay.core.model.normalizeServerAddress
 import com.raulshma.jellyplay.core.model.HouseholdReviews
+import com.raulshma.jellyplay.core.model.MediaTagEntry
+import com.raulshma.jellyplay.core.model.TagCacheDelta
+import com.raulshma.jellyplay.core.model.TagLookOverride
 import com.raulshma.jellyplay.core.model.UserReview
 import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
@@ -866,6 +869,81 @@ class JellyPlayPluginApiClientImpl(
         val text = requester.getBodyText("/jellyplay/activity?" + params.joinToString("&"))
             ?: return@runCatchingIO null
         json.decodeFromString<JellyPlayActivityResult>(text).activity.mapNotNull { it.toModel() }
+    }
+
+    // ------------------------------------------------------------------
+    // extended media tags (tag-cache)
+    // ------------------------------------------------------------------
+
+    override suspend fun getTagCache(
+        userId: String,
+        since: Long,
+        filterRevision: String?,
+        knownStrip: String?,
+        facets: Boolean,
+        limit: Int,
+    ): Result<TagCacheDelta?> = runCatchingIO {
+        val params = buildList {
+            add("since=$since")
+            add("limit=$limit")
+            filterRevision?.let { add("filterRevision=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            knownStrip?.let { add("knownStrip=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            if (facets) add("facets=true")
+        }
+        val text = requester.getBodyText(
+            "/jellyplay/tag-cache/" + java.net.URLEncoder.encode(userId, "UTF-8") + "?" + params.joinToString("&"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayTagCacheDeltaResult>(text).toModel()
+    }
+
+    override suspend fun getTagCacheItem(itemId: String): Result<MediaTagEntry?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/tag-cache/item/" + java.net.URLEncoder.encode(itemId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayTagCacheItemResult>(text).entry?.toModel()
+    }
+
+    override suspend fun getTagLookOverrides(): Result<List<TagLookOverride>> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/tag-cache/look-overrides")
+            ?: throw Exception("JellyPlay tag look overrides fetch failed")
+        json.decodeFromString<JellyPlayTagLookOverridesResult>(text).overrides.map { it.toModel() }
+    }
+
+    override suspend fun putTagLookOverride(
+        itemId: String,
+        scope: String,
+        lookJson: String,
+    ): Result<TagLookOverride> = runCatchingIO {
+        val body = buildJsonObject {
+            put("itemId", itemId)
+            put("scope", scope)
+            put("lookJson", lookJson)
+        }
+        val text = requester.putForText(
+            "/jellyplay/tag-cache/look-overrides",
+            body.toString(),
+            "JellyPlay tag look override save failed",
+        )
+        json.decodeFromString<JellyPlayTagLookOverrideResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay tag look override save failed: missing entry")
+    }
+
+    override suspend fun deleteTagLookOverride(itemId: String, scope: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/tag-cache/look-overrides/" +
+                java.net.URLEncoder.encode(itemId, "UTF-8") +
+                "?scope=" + java.net.URLEncoder.encode(scope, "UTF-8"),
+            "JellyPlay tag look override delete failed",
+        )
+    }
+
+    override suspend fun rebuildTagCache(): Result<Int> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/tag-cache/rebuild",
+            "{}",
+            "JellyPlay tag cache rebuild failed",
+        )
+        json.decodeFromString<JellyPlayTagCacheRebuildResult>(text).built
     }
 
     // ------------------------------------------------------------------

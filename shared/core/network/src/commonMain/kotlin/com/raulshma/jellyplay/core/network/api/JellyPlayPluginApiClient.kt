@@ -41,7 +41,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayVideoBookmarksRoutes,
     JellyPlaySocialRoutes,
     JellyPlayMaintenanceRoutes,
-    JellyPlaySeerrAutomationsRoutes
+    JellyPlaySeerrAutomationsRoutes,
+    JellyPlayMediaTagsRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -898,6 +899,137 @@ data class JellyPlaySeerrImportResult(
 data class JellyPlaySeerrWatchlistSyncResult(
     val added: Int = 0,
     val removed: Int = 0,
+)
+
+/** One named-rating fact (`tag-cache` entries). */
+@Serializable
+data class JellyPlayTagNamedRating(
+    val source: String,
+    val value: Double = 0.0,
+    val scaleMax: Int = 10,
+    val votes: Int? = null,
+)
+
+/** One logo fact (`tag-cache` entries). */
+@Serializable
+data class JellyPlayTagLogo(
+    val label: String = "",
+    val kind: String = "",
+)
+
+/** Quality-group stream facts (`tag-cache` entries). */
+@Serializable
+data class JellyPlayTagStreamFacts(
+    val resolution: String? = null,
+    val interlaced: Boolean = false,
+    val source: String? = null,
+    val edition: String? = null,
+    val versions: Int = 1,
+    val videoCodecs: List<String> = emptyList(),
+    val hdrFormats: List<String> = emptyList(),
+    val audioCodecs: List<String> = emptyList(),
+    val runtimeTicks: Long? = null,
+    val aspectRatio: String? = null,
+    val frameRate: Double? = null,
+    val bitrateBps: Long? = null,
+    val is3D: Boolean = false,
+    val mixedQuality: Boolean = false,
+)
+
+/** People-tag facts (`tag-cache` person entries). */
+@Serializable
+data class JellyPlayTagPeople(
+    val age: Int? = null,
+    val deathDate: Long? = null,
+    val birthPlace: String? = null,
+    val ageAtRelease: Int? = null,
+)
+
+/** Leaving-soon fact (`tag-cache` entries). */
+@Serializable
+data class JellyPlayTagLeaving(
+    val leavesAt: Long = 0,
+    val providerKey: String = "",
+)
+
+/** One precomputed tag entry (`GET jellyplay/tag-cache…`). */
+@Serializable
+data class JellyPlayTagCacheEntry(
+    val itemId: String,
+    val type: String = "",
+    val tmdbId: String? = null,
+    val seriesTmdbId: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val seriesId: String? = null,
+    val libraryId: String? = null,
+    val genres: List<String> = emptyList(),
+    val communityRating: Double? = null,
+    val criticRating: Double? = null,
+    val officialRating: String? = null,
+    val namedRatings: List<JellyPlayTagNamedRating> = emptyList(),
+    val awards: List<String> = emptyList(),
+    val logos: List<JellyPlayTagLogo> = emptyList(),
+    val audioLanguages: List<String> = emptyList(),
+    val partialAudioLanguages: List<String> = emptyList(),
+    val subtitleLanguages: List<String> = emptyList(),
+    val sdhSubtitleLanguages: List<String> = emptyList(),
+    val stream: JellyPlayTagStreamFacts? = null,
+    val status: String? = null,
+    val dateCreated: Long? = null,
+    val premiereDate: Long? = null,
+    val latestEpisodeAdded: Long? = null,
+    val latestEpisodeAired: Long? = null,
+    val nextEpisodePremiere: Long? = null,
+    val seasonPremiereSeason: Int? = null,
+    val seasonPremiereAired: Long? = null,
+    val episodeIsLast: Boolean? = null,
+    val customTags: List<String> = emptyList(),
+    val people: JellyPlayTagPeople? = null,
+    val leaving: JellyPlayTagLeaving? = null,
+    val lookJson: String? = null,
+    val revision: Long = 0,
+)
+
+@Serializable
+data class JellyPlayTagCacheItemResult(
+    val entry: JellyPlayTagCacheEntry? = null,
+)
+
+@Serializable
+data class JellyPlayTagCacheDeltaResult(
+    val entries: List<JellyPlayTagCacheEntry> = emptyList(),
+    val filterRevision: String = "",
+    val stripDigest: String = "",
+    val knownStripMatches: Boolean = false,
+    val full: Boolean = false,
+    val headRevision: Long = 0,
+    val facets: Map<String, Map<String, Int>>? = null,
+)
+
+/** One admin look override (`jellyplay/tag-cache/look-overrides`). */
+@Serializable
+data class JellyPlayTagLookOverrideEntry(
+    val itemId: String,
+    val scope: String = "item",
+    val lookJson: String = "",
+    val updatedAt: Long = 0,
+    val updatedBy: String = "",
+)
+
+@Serializable
+data class JellyPlayTagLookOverridesResult(
+    val overrides: List<JellyPlayTagLookOverrideEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayTagLookOverrideResult(
+    val entry: JellyPlayTagLookOverrideEntry? = null,
+)
+
+@Serializable
+data class JellyPlayTagCacheRebuildResult(
+    val built: Int = 0,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

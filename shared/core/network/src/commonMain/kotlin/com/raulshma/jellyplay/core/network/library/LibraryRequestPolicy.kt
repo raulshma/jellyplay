@@ -42,7 +42,7 @@ internal val DETAIL_PROJECTION_FIELDS: List<String> = listOf(
  * at their call sites.
  */
 internal val LIST_PROJECTION_FIELDS: List<String> = listOf(
-    "Overview", "PrimaryImageAspectRatio",
+    "Overview", "PrimaryImageAspectRatio", "ProviderIds",
 )
 
 /**
@@ -58,7 +58,7 @@ internal val LIST_PROJECTION_FIELDS: List<String> = listOf(
  * listings, … keep the two-field minimum).
  */
 internal val HOME_ROW_PROJECTION_FIELDS: List<String> = LIST_PROJECTION_FIELDS + listOf(
-    "MediaStreams", "DateCreated", "Trickplay",
+    "MediaStreams", "DateCreated", "Trickplay", "Genres",
 )
 
 /**

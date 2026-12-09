@@ -26,6 +26,13 @@ import androidx.compose.ui.unit.dp
 import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaCardSurface
+import com.raulshma.jellyplay.core.model.MediaTagAnchor
+import com.raulshma.jellyplay.core.model.MediaTagLayout
+import com.raulshma.jellyplay.core.model.effectiveFor
+import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
+import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
 import com.raulshma.jellyplay.core.ui.components.LocalMediaQuickActionController
 import com.raulshma.jellyplay.core.ui.components.clickModifier
 import com.raulshma.jellyplay.core.ui.components.displayTitle
@@ -150,6 +157,38 @@ fun ThumbCard(
                             maxLines = 1,
                         )
                     }
+                }
+                // Extended media tags (Wave 4.1): thumbs take the episode
+                // shape override via [mediaTagLayoutFor]; anchors map onto
+                // the box the same way PosterCard does.
+                val mediaTagHost = LocalMediaTags.current
+                val mediaTagEntry = remember(item.id, mediaTagHost.entriesById, mediaTagHost.entriesByProvider) {
+                    mediaTagHost.entryFor(item)
+                }
+                val mediaTagConfig = mediaTagHost.config.effectiveFor(mediaTagEntry, item)
+                if (mediaTagConfig.enabled) {
+                    val mediaTagLayout = mediaTagLayoutFor(mediaTagConfig, item, MediaCardSurface.GRID)
+                    val anchorAlignment = when (mediaTagConfig.anchor) {
+                        MediaTagAnchor.TOP_START -> Alignment.TopStart
+                        MediaTagAnchor.TOP_CENTER -> Alignment.TopCenter
+                        MediaTagAnchor.TOP_END -> Alignment.TopEnd
+                        MediaTagAnchor.CENTER_START -> Alignment.CenterStart
+                        MediaTagAnchor.CENTER -> Alignment.Center
+                        MediaTagAnchor.CENTER_END -> Alignment.CenterEnd
+                        MediaTagAnchor.BOTTOM_START -> Alignment.BottomStart
+                        MediaTagAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
+                        MediaTagAnchor.BOTTOM_END -> Alignment.BottomEnd
+                    }
+                    MediaTagOverlay(
+                        item = item,
+                        surface = MediaCardSurface.GRID,
+                        imageUrl = imageUrl,
+                        modifier = when (mediaTagLayout) {
+                            MediaTagLayout.BANDS -> Modifier.matchParentSize()
+                            MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
+                            else -> Modifier.align(anchorAlignment).padding(6.dp)
+                        },
+                    )
                 }
                 if (showProgress) {
                     LinearProgressIndicator(

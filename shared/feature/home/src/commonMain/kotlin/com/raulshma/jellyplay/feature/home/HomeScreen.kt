@@ -271,8 +271,30 @@ internal fun HomeScreen(
         arrProgressStore.refresh(keys)
     }
 
+    // Extended media tags (Wave 4.1): one hoisted store read at the host;
+    // cards resolve entries synchronously (zero per-card effects).
+    val mediaTagStore: com.raulshma.jellyplay.core.data.repository.MediaTagStore = org.koin.compose.koinInject()
+    val mediaTagEntries by mediaTagStore.entries.collectAsStateWithLifecycle()
+    val mediaTagEntriesByProvider by mediaTagStore.entriesByProvider.collectAsStateWithLifecycle()
+    val mediaTagConfig by mediaTagStore.config.collectAsStateWithLifecycle()
+    val mediaTagVerdicts by mediaTagStore.transcodeVerdicts.collectAsStateWithLifecycle()
+    LaunchedEffect(state.sections) {
+        mediaTagStore.refresh()
+    }
+    val mediaTagHostState = androidx.compose.runtime.remember(
+        mediaTagEntries, mediaTagEntriesByProvider, mediaTagConfig, mediaTagVerdicts,
+    ) {
+        com.raulshma.jellyplay.core.ui.components.MediaTagHostState(
+            entriesById = mediaTagEntries,
+            entriesByProvider = mediaTagEntriesByProvider,
+            config = mediaTagConfig,
+            transcodeVerdicts = mediaTagVerdicts,
+        )
+    }
+
     androidx.compose.runtime.CompositionLocalProvider(
         com.raulshma.jellyplay.core.ui.components.LocalArrProgress provides arrProgress,
+        com.raulshma.jellyplay.core.ui.components.LocalMediaTags provides mediaTagHostState,
     ) {
         MainHomeContent(
             state = state,

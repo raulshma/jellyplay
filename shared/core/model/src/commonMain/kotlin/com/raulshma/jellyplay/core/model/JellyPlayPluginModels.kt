@@ -73,6 +73,7 @@ object JellyPlayPluginFeatures {
     const val ActivityFeed = "activity-feed"
     const val MaintenanceMode = "maintenance-mode"
     const val SeerrAutomations = "seerr-automations"
+    const val TagCache = "tag-cache"
 }
 
 /**

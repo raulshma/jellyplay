@@ -205,7 +205,7 @@ class LibraryApiHandMappersTest {
         val query = api.queries.single()
         assertEquals("0", queryParam(query, "startIndex"))
         assertEquals("200", queryParam(query, "limit"))
-        assertEquals("Overview,PrimaryImageAspectRatio", queryParam(query, "fields"))
+        assertEquals("Overview,PrimaryImageAspectRatio,ProviderIds", queryParam(query, "fields"))
         assertEquals(null, query["parentId"])
         assertEquals(12, page.totalRecordCount)
         assertEquals(2, page.entries.size)

@@ -55,7 +55,7 @@ class LibraryItemsQuerySpecTest {
         assertNull(spec.tags)
         assertNull(spec.studioIds)
         // The library grid renders genres → the genres-extended projection.
-        assertEquals(listOf("Overview", "PrimaryImageAspectRatio", "Genres"), spec.fields)
+        assertEquals(listOf("Overview", "PrimaryImageAspectRatio", "ProviderIds", "Genres"), spec.fields)
     }
 
     @Test
@@ -255,7 +255,7 @@ class LibraryItemsQuerySpecTest {
         assertEquals(12, spec.limit)
         assertEquals(0, spec.startIndex)
         assertEquals(true, spec.recursive)
-        assertEquals(listOf("Overview", "PrimaryImageAspectRatio"), spec.fields)
+        assertEquals(listOf("Overview", "PrimaryImageAspectRatio", "ProviderIds"), spec.fields)
         assertNull(spec.parentId)
         assertNull(spec.itemFilters)
 
@@ -279,7 +279,7 @@ class LibraryItemsQuerySpecTest {
         assertEquals(30, spec.limit)
         assertEquals(60, spec.startIndex)
         assertEquals(true, spec.recursive)
-        assertEquals(listOf("Overview", "PrimaryImageAspectRatio"), spec.fields)
+        assertEquals(listOf("Overview", "PrimaryImageAspectRatio", "ProviderIds"), spec.fields)
         assertNull(buildFavoritesQuerySpec(null, 30, 0).includeKinds)
     }
 
@@ -312,7 +312,7 @@ class LibraryItemsQuerySpecTest {
         assertNull(spec.includeKinds)
         assertEquals(1, spec.startIndex)
         assertEquals(2, spec.limit)
-        assertEquals(listOf("Overview", "PrimaryImageAspectRatio"), spec.fields)
+        assertEquals(listOf("Overview", "PrimaryImageAspectRatio", "ProviderIds"), spec.fields)
     }
 
     // ── the resume rows (getContinueWatching / getContinueReading / NextUp) ──

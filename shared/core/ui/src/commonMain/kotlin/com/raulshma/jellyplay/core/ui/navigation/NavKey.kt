@@ -333,6 +333,18 @@ sealed class Route : NavKey {
     }
 
     /**
+     * Poster & Media Tags studio (Wave 4.1) — the appearance sub-hub leaf
+     * holding the whole `media_tag_config` surface: layouts, group toggles,
+     * scales, distinct modes, language priority, hidden values/text
+     * overrides, conditional rules, item locks, presets and JSON
+     * export/import.
+     */
+    @Serializable data class MediaTagSettings(val highlightSettingId: String? = null) : Route(),
+        HighlightableRoute {
+        override fun withHighlightSettingId(id: String) = copy(highlightSettingId = id)
+    }
+
+    /**
      * Detail screen — the media-detail presentation leaf (ADR-0017): every
      * `detail_*` row (chips, rails, limits, section order + its reorderable
      * editor) plus the filmography pair. Deep-linked by the rows whose specs

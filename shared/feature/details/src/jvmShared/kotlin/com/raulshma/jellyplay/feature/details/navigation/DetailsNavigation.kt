@@ -14,6 +14,9 @@ import com.raulshma.jellyplay.feature.details.PersonDetailScreen
 import com.raulshma.jellyplay.feature.details.ReviewsScreen
 import com.raulshma.jellyplay.feature.details.VideoBookmarksScreen
 import com.raulshma.jellyplay.feature.details.SeerrDetailScreen
+import com.raulshma.jellyplay.feature.details.rememberMediaTagHostState
+import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
+import androidx.compose.runtime.CompositionLocalProvider
 
 fun EntryProviderScope<NavKey>.detailsSection(
     navigator: Navigator,
@@ -28,6 +31,7 @@ fun EntryProviderScope<NavKey>.detailsSection(
     }
 
     entry<Route.MediaDetail> { key ->
+        CompositionLocalProvider(LocalMediaTags provides rememberMediaTagHostState()) {
         MediaDetailScreen(
             itemId = key.itemId,
             onPlayClick = { itemId, mediaSourceId, startPosition, subtitleStreamIndex, audioStreamIndex ->
@@ -57,6 +61,7 @@ fun EntryProviderScope<NavKey>.detailsSection(
             openDownloadSheetOnEntry = key.openDownloadSheet,
             onBack = { navigator.goBack() },
         )
+        }
     }
 
     entry<Route.ManageSeries> { key ->
@@ -81,6 +86,7 @@ fun EntryProviderScope<NavKey>.detailsSection(
     }
 
     entry<Route.PersonDetail> { key ->
+        CompositionLocalProvider(LocalMediaTags provides rememberMediaTagHostState()) {
         PersonDetailScreen(
             personId = key.personId,
             onItemClick = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
@@ -92,14 +98,17 @@ fun EntryProviderScope<NavKey>.detailsSection(
             },
             onOpenDiscover = { route -> navigator.navigate(route) },
         )
+        }
     }
 
     entry<Route.CastAndCrew> { key ->
+        CompositionLocalProvider(LocalMediaTags provides rememberMediaTagHostState()) {
         CastAndCrewScreen(
             itemId = key.itemId,
             onPersonClick = { personId -> navigator.navigate(Route.PersonDetail(personId)) },
             onBack = { navigator.goBack() },
         )
+        }
     }
 
     entry<Route.Reviews> { key ->

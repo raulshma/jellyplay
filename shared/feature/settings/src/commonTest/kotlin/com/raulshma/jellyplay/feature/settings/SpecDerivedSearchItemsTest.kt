@@ -456,13 +456,14 @@ class SpecDerivedSearchItemsTest {
     }
 
     @Test
-    fun `the appearance hub list is the four entrance rows in leaf order`() {
+    fun `the appearance hub list is the five entrance rows in leaf order`() {
         val items = AppearanceHubSearchItems
-        assertEquals(4, items.size)
+        assertEquals(5, items.size)
         assertEquals(
             listOf(
                 AppearanceRows.ThemeEntrance.id,
                 AppearanceRows.LibraryViewsEntrance.id,
+                AppearanceRows.MediaTagsEntrance.id,
                 AppearanceRows.DetailDisplayEntrance.id,
                 AppearanceRows.NavigationEntrance.id,
             ),
@@ -473,6 +474,7 @@ class SpecDerivedSearchItemsTest {
         listOf(
             AppearanceRows.ThemeEntrance.id to Route.ThemeSettings(),
             AppearanceRows.LibraryViewsEntrance.id to Route.LibraryDisplaySettings(),
+            AppearanceRows.MediaTagsEntrance.id to Route.MediaTagSettings(),
             AppearanceRows.DetailDisplayEntrance.id to Route.DetailDisplaySettings(),
             AppearanceRows.NavigationEntrance.id to Route.NavigationDisplaySettings(),
         ).forEach { (id, route) ->

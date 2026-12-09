@@ -398,6 +398,9 @@ fun PersonDetailScreen(
         viewModel.loadPerson(personId)
     }
 
+    // People tags (Wave 4.1): prefetch this person's + co-stars' tag entries.
+    MediaTagPersonPrefetch(listOf(personId))
+
     DeferredRefreshEffect(viewModel.deferredRefresher)
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()

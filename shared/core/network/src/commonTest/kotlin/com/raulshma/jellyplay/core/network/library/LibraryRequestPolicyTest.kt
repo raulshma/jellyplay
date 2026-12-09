@@ -18,14 +18,16 @@ import kotlin.test.assertEquals
 class LibraryRequestPolicyTest {
 
     @Test
-    fun `list projection is the overview and aspect ratio pair in wire order`() {
-        assertEquals(listOf("Overview", "PrimaryImageAspectRatio"), LIST_PROJECTION_FIELDS)
+    fun `list projection is the overview aspect ratio and provider ids in wire order`() {
+        // ProviderIds rides every list (Wave 4.1): cards key their server
+        // tag entries by tmdb/tvdb when the Jellyfin id is not in the cache.
+        assertEquals(listOf("Overview", "PrimaryImageAspectRatio", "ProviderIds"), LIST_PROJECTION_FIELDS)
     }
 
     @Test
     fun `genres variant appends Genres after the base projection`() {
         assertEquals(
-            listOf("Overview", "PrimaryImageAspectRatio", "Genres"),
+            listOf("Overview", "PrimaryImageAspectRatio", "ProviderIds", "Genres"),
             LIST_PROJECTION_FIELDS + "Genres",
         )
     }
@@ -33,7 +35,7 @@ class LibraryRequestPolicyTest {
     @Test
     fun `playlists variant appends CanDelete and DateCreated after the base projection`() {
         assertEquals(
-            listOf("Overview", "PrimaryImageAspectRatio", "CanDelete", "DateCreated"),
+            listOf("Overview", "PrimaryImageAspectRatio", "ProviderIds", "CanDelete", "DateCreated"),
             LIST_PROJECTION_FIELDS + listOf("CanDelete", "DateCreated"),
         )
     }
@@ -62,7 +64,10 @@ class LibraryRequestPolicyTest {
         // folded into LIST_PROJECTION_FIELDS itself (search hints, collection
         // and playlist listings keep the small payload).
         assertEquals(
-            listOf("Overview", "PrimaryImageAspectRatio", "MediaStreams", "DateCreated", "Trickplay"),
+            listOf(
+                "Overview", "PrimaryImageAspectRatio", "ProviderIds",
+                "MediaStreams", "DateCreated", "Trickplay", "Genres",
+            ),
             HOME_ROW_PROJECTION_FIELDS,
         )
     }

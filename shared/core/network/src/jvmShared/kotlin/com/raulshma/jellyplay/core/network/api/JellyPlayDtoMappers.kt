@@ -21,6 +21,14 @@ import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrideState
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
 import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
+import com.raulshma.jellyplay.core.model.MediaTagEntry
+import com.raulshma.jellyplay.core.model.TagCacheDelta
+import com.raulshma.jellyplay.core.model.TagLeaving
+import com.raulshma.jellyplay.core.model.TagLogo
+import com.raulshma.jellyplay.core.model.TagLookOverride
+import com.raulshma.jellyplay.core.model.TagNamedRating
+import com.raulshma.jellyplay.core.model.TagPeople
+import com.raulshma.jellyplay.core.model.TagStreamFacts
 import com.raulshma.jellyplay.core.model.SpoilerProtectionKind
 
 /**
@@ -177,6 +185,80 @@ fun JellyPlayMaintenanceEntry.toModel(): MaintenanceState =
         lockMode = lockMode?.let { MaintenanceLockMode.fromWireKey(it) },
         lockedCount = lockedCount,
     )
+
+/** [JellyPlayTagCacheEntry] → the tag-cache entry model (field-for-field; the plugin owns normalization). */
+fun JellyPlayTagCacheEntry.toModel(): MediaTagEntry =
+    MediaTagEntry(
+        itemId = itemId,
+        type = type,
+        tmdbId = tmdbId,
+        seriesTmdbId = seriesTmdbId,
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        seriesId = seriesId,
+        libraryId = libraryId,
+        genres = genres,
+        communityRating = communityRating,
+        criticRating = criticRating,
+        officialRating = officialRating,
+        namedRatings = namedRatings.map { rating ->
+            TagNamedRating(rating.source, rating.value, rating.scaleMax, rating.votes)
+        },
+        awards = awards,
+        logos = logos.map { TagLogo(it.label, it.kind) },
+        audioLanguages = audioLanguages,
+        partialAudioLanguages = partialAudioLanguages,
+        subtitleLanguages = subtitleLanguages,
+        sdhSubtitleLanguages = sdhSubtitleLanguages,
+        stream = stream?.let { facts ->
+            TagStreamFacts(
+                resolution = facts.resolution,
+                interlaced = facts.interlaced,
+                source = facts.source,
+                edition = facts.edition,
+                versions = facts.versions,
+                videoCodecs = facts.videoCodecs,
+                hdrFormats = facts.hdrFormats,
+                audioCodecs = facts.audioCodecs,
+                runtimeTicks = facts.runtimeTicks,
+                aspectRatio = facts.aspectRatio,
+                frameRate = facts.frameRate,
+                bitrateBps = facts.bitrateBps,
+                is3D = facts.is3D,
+                mixedQuality = facts.mixedQuality,
+            )
+        },
+        status = status,
+        dateCreatedMs = dateCreated,
+        premiereDateMs = premiereDate,
+        latestEpisodeAddedMs = latestEpisodeAdded,
+        latestEpisodeAiredMs = latestEpisodeAired,
+        nextEpisodePremiereMs = nextEpisodePremiere,
+        seasonPremiereSeason = seasonPremiereSeason,
+        seasonPremiereAiredMs = seasonPremiereAired,
+        episodeIsLast = episodeIsLast,
+        customTags = customTags,
+        people = people?.let { TagPeople(it.age, it.deathDate, it.birthPlace, it.ageAtRelease) },
+        leaving = leaving?.let { TagLeaving(it.leavesAt, it.providerKey) },
+        lookJson = lookJson,
+        revision = revision,
+    )
+
+/** [JellyPlayTagCacheDeltaResult] → the delta model. */
+fun JellyPlayTagCacheDeltaResult.toModel(): TagCacheDelta =
+    TagCacheDelta(
+        entries = entries.map { it.toModel() },
+        filterRevision = filterRevision,
+        stripDigest = stripDigest,
+        knownStripMatches = knownStripMatches,
+        full = full,
+        headRevision = headRevision,
+        facets = facets,
+    )
+
+/** [JellyPlayTagLookOverrideEntry] → the override model. */
+fun JellyPlayTagLookOverrideEntry.toModel(): TagLookOverride =
+    TagLookOverride(itemId, scope, lookJson, updatedAt, updatedBy)
 
 /** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */
 fun JellyPlayActivityEntry.toModel(): ActivityEntry? {

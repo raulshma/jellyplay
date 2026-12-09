@@ -2273,6 +2273,7 @@ internal fun DetailCastSection(
                     //    the on-disk cast portrait (assets.castImages[id])
                     //    preferred over the server URL fallback, NO click.
                     val personNavEnabled = state.core.capabilities.personNavigation
+                    MediaTagPersonPrefetch(detail.people.map { it.id })
                     TvFocusableItemRow(
                         items = detail.people,
                         key = { "person_${it.id}" },

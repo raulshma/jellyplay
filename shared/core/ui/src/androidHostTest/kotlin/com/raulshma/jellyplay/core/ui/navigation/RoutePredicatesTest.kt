@@ -83,6 +83,7 @@ class RoutePredicatesTest {
         // navigation & haptics)
         Route.ThemeSettings(),
         Route.LibraryDisplaySettings(),
+        Route.MediaTagSettings(),
         Route.DetailDisplaySettings(),
         Route.NavigationDisplaySettings(),
         Route.HomeSettings(),
@@ -272,7 +273,7 @@ class RoutePredicatesTest {
                 "ExperimentalSettings", "FactoryReset",
                 // ADR-0017 leaf screens & root-leak entrances — settings
                 // sub-screens like their hubs, deliberately unclassified
-                "ThemeSettings", "LibraryDisplaySettings", "DetailDisplaySettings",
+                "ThemeSettings", "LibraryDisplaySettings", "MediaTagSettings", "DetailDisplaySettings",
                 "NavigationDisplaySettings",
                 "HomeDisplaySettings", "HomeRowsSettings", "HomeCardsSettings",
                 "PlaybackBasics", "PlaybackControls", "PlayerChromeSettings",

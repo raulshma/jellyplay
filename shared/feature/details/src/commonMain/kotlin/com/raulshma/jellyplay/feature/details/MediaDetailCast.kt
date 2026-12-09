@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -22,9 +23,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.size.Size as CoilSize
+import com.raulshma.jellyplay.core.data.repository.MediaTagStore
 import com.raulshma.jellyplay.core.model.DetailDensity
+import com.raulshma.jellyplay.core.model.MediaTagGroup
 import com.raulshma.jellyplay.core.model.OfflinePersonInfo
 import com.raulshma.jellyplay.core.model.PersonInfo
+import com.raulshma.jellyplay.core.model.mediaTagChips
+import com.raulshma.jellyplay.core.model.wallNowMillis
+import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
+import com.raulshma.jellyplay.core.ui.components.MediaTagHostState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.koinInject
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -139,5 +148,59 @@ internal fun PersonItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        // People tags (Wave 4.1): age / death / birthplace from the hoisted
+        // tag-cache entry for this person (hosts prefetch via
+        // [MediaTagPersonPrefetch]); absent entries render nothing.
+        val mediaTagHost = LocalMediaTags.current
+        val peopleEntry = mediaTagHost.entryForId(person.id)
+        val peopleChips = remember(peopleEntry?.revision, mediaTagHost.config) {
+            mediaTagChips(
+                entry = peopleEntry,
+                item = null,
+                config = mediaTagHost.config,
+                nowMs = wallNowMillis(),
+            ).filter { it.group == MediaTagGroup.PEOPLE }
+        }
+        if (peopleChips.isNotEmpty()) {
+            Text(
+                text = peopleChips.joinToString(" · ") { it.label },
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Host-side person-entry prefetch for cast rails (Wave 4.1): fills the
+ * hoisted [MediaTagStore] with the visible people's tag entries so
+ * [PersonItem] chips resolve synchronously. Bounded (first 40 distinct).
+ */
+/**
+ * The details-host [MediaTagHostState] (Wave 4.1): collects the hoisted
+ * store once and kicks one delta refresh, for the navigation entries that
+ * host cast rails / person screens outside the home/library provides.
+ */
+@Composable
+internal fun rememberMediaTagHostState(): MediaTagHostState {
+    val store: MediaTagStore = koinInject()
+    val entries by store.entries.collectAsStateWithLifecycle()
+    val entriesByProvider by store.entriesByProvider.collectAsStateWithLifecycle()
+    val config by store.config.collectAsStateWithLifecycle()
+    val verdicts by store.transcodeVerdicts.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { store.refresh() }
+    return remember(entries, entriesByProvider, config, verdicts) {
+        MediaTagHostState(entries, entriesByProvider, config, verdicts)
+    }
+}
+
+@Composable
+internal fun MediaTagPersonPrefetch(personIds: List<String>) {
+    val store: MediaTagStore = koinInject()
+    val ids = remember(personIds) { personIds.distinct().take(40) }
+    LaunchedEffect(ids) {
+        ids.forEach { id -> store.ensureEntry(id) }
     }
 }

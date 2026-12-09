@@ -23,6 +23,8 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appe
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_detail
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_detail_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_library_views
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_media_tags
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_media_tags_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_library_views_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_navigation
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_navigation_subtitle
@@ -1491,6 +1493,17 @@ internal object AppearanceRows {
         route = Route.LibraryDisplaySettings(),
     )
 
+    /** Poster & Media Tags — the extended poster-tags studio leaf ([Route.MediaTagSettings], Wave 4.1). */
+    val MediaTagsEntrance = SettingsRow(
+        id = "appearance_media_tags",
+        icon = Tabler.Outline.Tag,
+        titleRes = Res.string.settings_appearance_entry_media_tags,
+        subtitleRes = Res.string.settings_appearance_entry_media_tags_subtitle,
+        searchSubtitleRes = Res.string.settings_appearance_entry_media_tags_subtitle,
+        keywords = listOf("appearance", "tags", "badges", "poster", "quality", "ratings", "media tags", "overlays"),
+        route = Route.MediaTagSettings(),
+    )
+
     /** Detail screen — the media-detail presentation leaf ([Route.DetailDisplaySettings]). */
     val DetailDisplayEntrance = SettingsRow(
         id = "appearance_detail_screen",
@@ -1547,6 +1560,7 @@ internal object AppearanceRows {
 private val searchRoutes: Map<String, Route> = mapOf(
     AppearancePreferenceSpecs.ROUTE_THEME_SETTINGS to Route.ThemeSettings(),
     AppearancePreferenceSpecs.ROUTE_LIBRARY_DISPLAY_SETTINGS to Route.LibraryDisplaySettings(),
+    AppearancePreferenceSpecs.ROUTE_MEDIA_TAG_SETTINGS to Route.MediaTagSettings(),
     AppearancePreferenceSpecs.ROUTE_DETAIL_DISPLAY_SETTINGS to Route.DetailDisplaySettings(),
     AppearancePreferenceSpecs.ROUTE_NAVIGATION_DISPLAY_SETTINGS to Route.NavigationDisplaySettings(),
 )
@@ -1565,6 +1579,7 @@ private val appearanceCategory = CoreUiRes.string.ss_cat_appearance
 internal val AppearanceHubRows: List<SettingsRow> = listOf(
     AppearanceRows.ThemeEntrance,
     AppearanceRows.LibraryViewsEntrance,
+    AppearanceRows.MediaTagsEntrance,
     AppearanceRows.DetailDisplayEntrance,
     AppearanceRows.NavigationEntrance,
 )
@@ -1943,6 +1958,11 @@ internal fun appearanceThemeSummaryParts(preferences: AppearanceScreenPreference
  * Library views — the card-badge deviations off the shipped on-state; at the
  * defaults the entrance's static subtitle carries.
  */
+/** Media tags — the static subtitle carries (the config lives on the leaf's own slice). */
+internal fun appearanceMediaTagsSummaryParts(): List<SettingsSummaryPart> = listOf(
+    SettingsSummaryPart.Token(Res.string.settings_appearance_entry_media_tags_subtitle),
+)
+
 internal fun appearanceLibraryViewsSummaryParts(preferences: AppearanceScreenPreferences): List<SettingsSummaryPart> = buildList {
     if (!preferences.showQualityBadges) {
         add(SettingsSummaryPart.Token(Res.string.settings_sum_quality_badges_off))

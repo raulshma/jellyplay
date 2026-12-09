@@ -160,6 +160,7 @@ class JellyPlayFeatureGate(
             JellyPlayPluginFeatures.ActivityFeed,
             JellyPlayPluginFeatures.MaintenanceMode,
             JellyPlayPluginFeatures.SeerrAutomations,
+            JellyPlayPluginFeatures.TagCache,
         )
     }
 }

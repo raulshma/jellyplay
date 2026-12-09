@@ -15,6 +15,9 @@ import com.raulshma.jellyplay.core.model.MaintenanceMode
 import com.raulshma.jellyplay.core.model.MaintenanceState
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.UserReview
+import com.raulshma.jellyplay.core.model.MediaTagEntry
+import com.raulshma.jellyplay.core.model.TagCacheDelta
+import com.raulshma.jellyplay.core.model.TagLookOverride
 import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
@@ -656,4 +659,42 @@ interface JellyPlaySeerrAutomationsRoutes {
 
     /** Runs one bidirectional watchlist sync pass for every user; returns (added, removed). */
     suspend fun syncSeerrWatchlist(): Result<Pair<Int, Int>>
+}
+
+/**
+ * The extended-media-tags role — the `tag-cache` contract area
+ * (`jellyplay/tag-cache…`): the incremental per-user delta feed, on-demand
+ * single-item entries (person items included), and the admin look
+ * overrides. Returns core:model projections; reads degrade to null on the
+ * old-plugin 404.
+ */
+interface JellyPlayMediaTagsRoutes {
+    /**
+     * One delta page for [userId] (the caller, or an admin viewing for
+     * someone): entries after [since], full snapshot when [filterRevision]
+     * moved. null = old-plugin 404 degradation.
+     */
+    suspend fun getTagCache(
+        userId: String,
+        since: Long = 0,
+        filterRevision: String? = null,
+        knownStrip: String? = null,
+        facets: Boolean = false,
+        limit: Int = 5000,
+    ): Result<TagCacheDelta?>
+
+    /** One item's entry, built on demand server-side; null = unknown item / old plugin. */
+    suspend fun getTagCacheItem(itemId: String): Result<MediaTagEntry?>
+
+    /** Every admin look override (admin only). */
+    suspend fun getTagLookOverrides(): Result<List<TagLookOverride>>
+
+    /** Sets one admin look override (item|series scope); returns the stored row. */
+    suspend fun putTagLookOverride(itemId: String, scope: String, lookJson: String): Result<TagLookOverride>
+
+    /** Deletes one admin look override. */
+    suspend fun deleteTagLookOverride(itemId: String, scope: String): Result<Unit>
+
+    /** On-demand full rebuild (admin only); returns the built entry count. */
+    suspend fun rebuildTagCache(): Result<Int>
 }
