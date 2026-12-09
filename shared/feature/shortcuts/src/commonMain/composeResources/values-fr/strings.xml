@@ -107,4 +107,6 @@
     <string name="shortcuts_action_random_pick_title">Sélection aléatoire</string>
     <string name="shortcuts_item_seerr_discover_title">Découvrir</string>
     <string name="shortcuts_item_seerr_discover_description">Parcourez les tendances, les populaires ou les prochaines sorties à demander.</string>
+    <string name="shortcuts_item_activity_feed_title">Fil d’activité</string>
+    <string name="shortcuts_item_activity_feed_description">Activité du foyer : titres regardés, favoris et critiqués</string>
 </resources>

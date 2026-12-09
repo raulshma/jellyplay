@@ -663,4 +663,13 @@
     <string name="video_bookmarks_select_cd">ブックマークを選択</string>
     <string name="video_bookmarks_save">保存</string>
     <string name="video_bookmarks_cancel">キャンセル</string>
+    <string name="detail_household_title">世帯レビュー</string>
+    <string name="detail_household_average">世帯平均: %1$s/10</string>
+    <string name="detail_household_write_review">レビューを書く</string>
+    <string name="detail_household_edit_review">自分のレビューを編集</string>
+    <string name="detail_household_delete_cd">自分のレビューを削除</string>
+    <string name="detail_household_rating">★ %1$s</string>
+    <string name="detail_household_body_hint">感想を共有（任意）</string>
+    <string name="detail_household_save">保存</string>
+    <string name="detail_household_cancel">キャンセル</string>
 </resources>

@@ -12,12 +12,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,8 +38,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Pencil
+import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.model.USER_REVIEW_RATING_STEPS
+import com.raulshma.jellyplay.core.model.UserReview
 import com.raulshma.jellyplay.core.model.seerr.TmdbImageUrls
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import com.raulshma.jellyplay.core.model.formatFixed
@@ -46,6 +63,15 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_average
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_body_hint
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_cancel
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_delete_cd
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_edit_review
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_rating
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_save
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_household_write_review
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_review_rating
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_reviews
 import org.jetbrains.compose.resources.stringResource
@@ -67,6 +93,7 @@ fun ReviewsScreen(
     LaunchedEffect(itemId) { viewModel.load(itemId) }
 
     val state = viewModel.uiState.collectAsStateWithLifecycle()
+    var writeDialogOpen by remember { mutableStateOf(false) }
 
     // TV focus-on-launch: the cards are the screen's only content, so grab the
     // list once reviews land. On TV the cards are focus targets too — without
@@ -108,6 +135,58 @@ fun ReviewsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // Household reviews (Wave 3.4) ahead of the TMDB list.
+                    current.household?.let { household ->
+                        item(key = "household-header") {
+                            Column {
+                                Text(
+                                    text = stringResource(Res.string.detail_household_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                household.householdAverage?.let { average ->
+                                    Text(
+                                        text = stringResource(
+                                            Res.string.detail_household_average,
+                                            formatFixed(average, 1),
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
+                                val mine = household.reviews.firstOrNull { it.mine }
+                                TextButton(onClick = { writeDialogOpen = true }) {
+                                    Icon(Tabler.Outline.Pencil, contentDescription = null)
+                                    Text(
+                                        text = stringResource(
+                                            if (mine != null) {
+                                                Res.string.detail_household_edit_review
+                                            } else {
+                                                Res.string.detail_household_write_review
+                                            },
+                                        ),
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                        items(
+                            items = household.reviews,
+                            key = { review -> "household-${review.id}" },
+                            contentType = { "householdReview" },
+                        ) { review ->
+                            HouseholdReviewCard(
+                                review = review,
+                                onDelete = if (review.mine) {
+                                    { viewModel.deleteHouseholdReview(review.id) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
                     items(
                         count = current.reviews.size,
                         key = { index -> current.reviews[index].id.ifEmpty { "review_$index" } },
@@ -129,6 +208,142 @@ fun ReviewsScreen(
                             },
                         )
                     }
+                }
+            }
+        }
+    }
+
+    // Household write/edit dialog (Wave 3.4) — prefilled from the caller's
+    // existing review when one is visible.
+    val householdState = (state.value as? ReviewsUiState.Success)?.household
+    if (writeDialogOpen && householdState != null) {
+        HouseholdReviewWriteDialog(
+            mine = householdState.reviews.firstOrNull { it.mine },
+            onDismiss = { writeDialogOpen = false },
+            onSave = { rating, body ->
+                viewModel.saveHouseholdReview(rating, body)
+                writeDialogOpen = false
+            },
+        )
+    }
+}
+
+/** One household review card — the TMDB card's vocabulary with a star rating and own-delete. */
+@Composable
+private fun HouseholdReviewCard(
+    review: UserReview,
+    onDelete: (() -> Unit)?,
+) {
+    val authorName = review.userName.takeIf { it.isNotBlank() } ?: review.userId
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ShapeCache.smooth16)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = authorName.take(1).uppercase().ifBlank { "?" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = authorName,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                review.rating?.let { rating ->
+                    Text(
+                        text = stringResource(Res.string.detail_household_rating, formatFixed(rating, 1)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Tabler.Outline.Trash,
+                        contentDescription = stringResource(Res.string.detail_household_delete_cd),
+                    )
+                }
+            }
+        }
+        if (review.body.isNotBlank()) {
+            Text(
+                text = review.body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
+        }
+    }
+}
+
+/** Write/edit dialog: rating chips (1.0–5.0 by 0.5) + body; at least one present saves. */
+@Composable
+private fun HouseholdReviewWriteDialog(
+    mine: UserReview?,
+    onDismiss: () -> Unit,
+    onSave: (rating: Double?, body: String) -> Unit,
+) {
+    var rating by remember(mine?.id) { mutableStateOf(mine?.rating) }
+    var body by remember(mine?.id) { mutableStateOf(mine?.body.orEmpty()) }
+    var invalid by remember(mine?.id) { mutableStateOf(false) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(Res.string.detail_household_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            LazyRow(modifier = Modifier.padding(top = 12.dp)) {
+                items(USER_REVIEW_RATING_STEPS) { step ->
+                    FilterChip(
+                        selected = rating == step,
+                        onClick = { rating = if (rating == step) null else step; invalid = false },
+                        label = { Text(formatFixed(step, 1)) },
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = body,
+                onValueChange = { body = it; invalid = false },
+                placeholder = { Text(stringResource(Res.string.detail_household_body_hint)) },
+                isError = invalid,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+            Row(modifier = Modifier.padding(top = 16.dp)) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(Res.string.detail_household_cancel))
+                }
+                Button(
+                    onClick = {
+                        if (rating == null && body.isBlank()) {
+                            invalid = true
+                        } else {
+                            onSave(rating, body.trim())
+                        }
+                    },
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    Text(stringResource(Res.string.detail_household_save))
                 }
             }
         }

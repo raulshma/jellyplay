@@ -9,6 +9,9 @@ import com.raulshma.jellyplay.core.model.HiddenContentEntry
 import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.HouseholdReviews
+import com.raulshma.jellyplay.core.model.UserReview
 import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
@@ -798,6 +801,56 @@ class JellyPlayPluginApiClientImpl(
         )
         json.decodeFromString<JellyPlayVideoBookmarkEntryResult>(text).entry?.toModel()
             ?: throw Exception("JellyPlay video bookmark relink failed: missing entry")
+    }
+
+    // ------------------------------------------------------------------
+    // household social (reviews + activity feed)
+    // ------------------------------------------------------------------
+
+    override suspend fun getReviews(itemId: String): Result<HouseholdReviews?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/reviews?itemId=" + java.net.URLEncoder.encode(itemId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayReviewsResult>(text).toModel()
+    }
+
+    override suspend fun upsertReview(itemId: String, rating: Double?, body: String?): Result<UserReview> = runCatchingIO {
+        val requestBody = buildJsonObject {
+            put("itemId", itemId)
+            rating?.let { put("rating", it) }
+            body?.let { put("body", it) }
+        }
+        val text = requester.postForText(
+            "/jellyplay/reviews",
+            requestBody.toString(),
+            "JellyPlay review save failed",
+        )
+        json.decodeFromString<JellyPlayUserReviewEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay review save failed: missing entry")
+    }
+
+    override suspend fun deleteReview(id: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/reviews/" + java.net.URLEncoder.encode(id, "UTF-8"),
+            "JellyPlay review delete failed",
+        )
+    }
+
+    override suspend fun adminDeleteReview(id: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/reviews/admin/" + java.net.URLEncoder.encode(id, "UTF-8"),
+            "JellyPlay review admin delete failed",
+        )
+    }
+
+    override suspend fun getActivity(limit: Int, since: Long?): Result<List<ActivityEntry>?> = runCatchingIO {
+        val params = buildList {
+            add("limit=$limit")
+            since?.let { add("since=$it") }
+        }
+        val text = requester.getBodyText("/jellyplay/activity?" + params.joinToString("&"))
+            ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayActivityResult>(text).activity.mapNotNull { it.toModel() }
     }
 
     // ------------------------------------------------------------------

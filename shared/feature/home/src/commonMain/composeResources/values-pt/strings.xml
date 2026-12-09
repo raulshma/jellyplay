@@ -170,4 +170,12 @@
     <string name="hidden_content_hidden_message">%1$s oculto</string>
     <string name="hidden_content_undo">Desfazer</string>
     <string name="hidden_content_unknown">Título desconhecido</string>
+    <string name="activity_title">Atividade</string>
+    <string name="activity_empty">Nenhuma atividade da casa ainda. Títulos assistidos, favoritados e avaliados aparecerão aqui.</string>
+    <string name="activity_day_today">Hoje</string>
+    <string name="activity_day_yesterday">Ontem</string>
+    <string name="activity_day_earlier">Antes</string>
+    <string name="activity_watched_message">%1$s assistiu a %2$s</string>
+    <string name="activity_favorited_message">%1$s favoritou %2$s</string>
+    <string name="activity_reviewed_message">%1$s avaliou %2$s</string>
 </resources>

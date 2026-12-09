@@ -676,4 +676,13 @@
     <string name="video_bookmarks_select_cd">Seleziona segnalibro</string>
     <string name="video_bookmarks_save">Salva</string>
     <string name="video_bookmarks_cancel">Annulla</string>
+    <string name="detail_household_title">Recensioni della casa</string>
+    <string name="detail_household_average">Media della casa: %1$s/10</string>
+    <string name="detail_household_write_review">Scrivi una recensione</string>
+    <string name="detail_household_edit_review">Modifica la tua recensione</string>
+    <string name="detail_household_delete_cd">Elimina la tua recensione</string>
+    <string name="detail_household_rating">★ %1$s</string>
+    <string name="detail_household_body_hint">Condividi la tua opinione (facoltativo)</string>
+    <string name="detail_household_save">Salva</string>
+    <string name="detail_household_cancel">Annulla</string>
 </resources>

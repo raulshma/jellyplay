@@ -170,4 +170,12 @@
     <string name="hidden_content_hidden_message">%1$s nascosto</string>
     <string name="hidden_content_undo">Annulla</string>
     <string name="hidden_content_unknown">Titolo sconosciuto</string>
+    <string name="activity_title">Attività</string>
+    <string name="activity_empty">Nessuna attività della casa al momento. Titoli guardati, preferiti e recensiti appariranno qui.</string>
+    <string name="activity_day_today">Oggi</string>
+    <string name="activity_day_yesterday">Ieri</string>
+    <string name="activity_day_earlier">Prima</string>
+    <string name="activity_watched_message">%1$s ha guardato %2$s</string>
+    <string name="activity_favorited_message">%1$s ha aggiunto %2$s ai preferiti</string>
+    <string name="activity_reviewed_message">%1$s ha recensito %2$s</string>
 </resources>

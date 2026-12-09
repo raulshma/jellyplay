@@ -663,4 +663,13 @@
     <string name="video_bookmarks_select_cd">选择书签</string>
     <string name="video_bookmarks_save">保存</string>
     <string name="video_bookmarks_cancel">取消</string>
+    <string name="detail_household_title">家庭评价</string>
+    <string name="detail_household_average">家庭平均：%1$s/10</string>
+    <string name="detail_household_write_review">写评价</string>
+    <string name="detail_household_edit_review">编辑你的评价</string>
+    <string name="detail_household_delete_cd">删除你的评价</string>
+    <string name="detail_household_rating">★ %1$s</string>
+    <string name="detail_household_body_hint">分享你的想法（可选）</string>
+    <string name="detail_household_save">保存</string>
+    <string name="detail_household_cancel">取消</string>
 </resources>

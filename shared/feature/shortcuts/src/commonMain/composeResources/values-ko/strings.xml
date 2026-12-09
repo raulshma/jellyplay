@@ -107,4 +107,6 @@
     <string name="shortcuts_action_random_pick_title">무작위 선택</string>
     <string name="shortcuts_item_seerr_discover_title">둘러보기</string>
     <string name="shortcuts_item_seerr_discover_description">요청할 실시간 인기, 인기작, 곧 공개될 작품을 둘러봅니다.</string>
+    <string name="shortcuts_item_activity_feed_title">활동 피드</string>
+    <string name="shortcuts_item_activity_feed_description">하우스 활동: 시청, 즐겨찾기, 리뷰한 제목</string>
 </resources>

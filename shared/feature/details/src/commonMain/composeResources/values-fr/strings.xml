@@ -676,4 +676,13 @@
     <string name="video_bookmarks_select_cd">Sélectionner le marque-page</string>
     <string name="video_bookmarks_save">Enregistrer</string>
     <string name="video_bookmarks_cancel">Annuler</string>
+    <string name="detail_household_title">Avis du foyer</string>
+    <string name="detail_household_average">Moyenne du foyer : %1$s/10</string>
+    <string name="detail_household_write_review">Écrire un avis</string>
+    <string name="detail_household_edit_review">Modifier votre avis</string>
+    <string name="detail_household_delete_cd">Supprimer votre avis</string>
+    <string name="detail_household_rating">★ %1$s</string>
+    <string name="detail_household_body_hint">Partagez votre avis (facultatif)</string>
+    <string name="detail_household_save">Enregistrer</string>
+    <string name="detail_household_cancel">Annuler</string>
 </resources>

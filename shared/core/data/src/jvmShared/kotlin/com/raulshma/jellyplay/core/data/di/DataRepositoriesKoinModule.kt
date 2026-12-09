@@ -40,6 +40,8 @@ import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.HiddenContentRepository
 import com.raulshma.jellyplay.core.data.repository.HiddenContentRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SmartPlaylistRepository
+import com.raulshma.jellyplay.core.data.repository.SocialRepository
+import com.raulshma.jellyplay.core.data.repository.SocialRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.VideoBookmarksRepository
 import com.raulshma.jellyplay.core.data.repository.VideoBookmarksRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository
@@ -234,6 +236,17 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<VideoBookmarksRepository> { get<VideoBookmarksRepositoryImpl>() }
+
+    // Household social (Wave 3.4): reviews + activity feed over the plugin
+    // routes, gated per feature (user-reviews / activity-feed).
+    single {
+        SocialRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+        )
+    }
+    single<SocialRepository> { get<SocialRepositoryImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

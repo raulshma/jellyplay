@@ -38,7 +38,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayArrRoutes,
     JellyPlaySpoilerGuardRoutes,
     JellyPlayHiddenContentRoutes,
-    JellyPlayVideoBookmarksRoutes
+    JellyPlayVideoBookmarksRoutes,
+    JellyPlaySocialRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -792,6 +793,49 @@ data class JellyPlayVideoBookmarksResult(
 @Serializable
 data class JellyPlayVideoBookmarkEntryResult(
     val entry: JellyPlayVideoBookmarkEntry? = null,
+)
+
+/** One household review row (`GET jellyplay/reviews`). */
+@Serializable
+data class JellyPlayUserReviewEntry(
+    val id: String,
+    val userId: String,
+    val userName: String = "",
+    val itemId: String,
+    val rating: Double? = null,
+    val body: String = "",
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+    val mine: Boolean = false,
+)
+
+@Serializable
+data class JellyPlayReviewsResult(
+    val reviews: List<JellyPlayUserReviewEntry> = emptyList(),
+    val householdAverage: Double? = null,
+)
+
+@Serializable
+data class JellyPlayUserReviewEntryResult(
+    val entry: JellyPlayUserReviewEntry? = null,
+)
+
+/** One activity-feed sighting (`GET jellyplay/activity`). */
+@Serializable
+data class JellyPlayActivityEntry(
+    val id: Long,
+    val userId: String,
+    val userName: String = "",
+    val itemId: String,
+    val itemName: String = "",
+    val kind: String,
+    val detail: String? = null,
+    val ts: Long = 0,
+)
+
+@Serializable
+data class JellyPlayActivityResult(
+    val activity: List<JellyPlayActivityEntry> = emptyList(),
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

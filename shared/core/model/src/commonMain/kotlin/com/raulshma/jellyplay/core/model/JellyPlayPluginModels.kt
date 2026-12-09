@@ -69,6 +69,8 @@ object JellyPlayPluginFeatures {
     const val SpoilerGuard = "spoiler-guard"
     const val HiddenContent = "hidden-content"
     const val VideoBookmarks = "video-bookmarks"
+    const val UserReviews = "user-reviews"
+    const val ActivityFeed = "activity-feed"
 }
 
 /**

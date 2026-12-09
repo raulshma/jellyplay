@@ -675,4 +675,13 @@
     <string name="video_bookmarks_select_cd">Lesezeichen auswählen</string>
     <string name="video_bookmarks_save">Speichern</string>
     <string name="video_bookmarks_cancel">Abbrechen</string>
+    <string name="detail_household_title">Haushaltsbewertungen</string>
+    <string name="detail_household_average">Haushaltsdurchschnitt: %1$s/10</string>
+    <string name="detail_household_write_review">Bewertung schreiben</string>
+    <string name="detail_household_edit_review">Deine Bewertung bearbeiten</string>
+    <string name="detail_household_delete_cd">Deine Bewertung löschen</string>
+    <string name="detail_household_rating">★ %1$s</string>
+    <string name="detail_household_body_hint">Teile deine Gedanken (optional)</string>
+    <string name="detail_household_save">Speichern</string>
+    <string name="detail_household_cancel">Abbrechen</string>
 </resources>

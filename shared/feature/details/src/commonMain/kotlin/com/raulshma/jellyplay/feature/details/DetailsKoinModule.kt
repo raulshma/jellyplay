@@ -85,6 +85,8 @@ val detailsModule: Module = module {
         ReviewsViewModel(
             detailFeed = get(),
             seerrRepository = get(),
+            // Household reviews (Wave 3.4) — the core:data single.
+            socialRepository = get(),
         )
     }
     viewModel {

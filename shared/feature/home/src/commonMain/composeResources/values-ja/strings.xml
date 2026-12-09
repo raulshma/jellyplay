@@ -170,4 +170,12 @@
     <string name="hidden_content_hidden_message">%1$s を非表示にしました</string>
     <string name="hidden_content_undo">元に戻す</string>
     <string name="hidden_content_unknown">不明なタイトル</string>
+    <string name="activity_title">アクティビティ</string>
+    <string name="activity_empty">世帯のアクティビティはまだありません。視聴・お気に入り・レビューしたタイトルがここに表示されます。</string>
+    <string name="activity_day_today">今日</string>
+    <string name="activity_day_yesterday">昨日</string>
+    <string name="activity_day_earlier">以前</string>
+    <string name="activity_watched_message">%1$s が %2$s を視聴</string>
+    <string name="activity_favorited_message">%1$s が %2$s をお気に入り登録</string>
+    <string name="activity_reviewed_message">%1$s が %2$s をレビュー</string>
 </resources>

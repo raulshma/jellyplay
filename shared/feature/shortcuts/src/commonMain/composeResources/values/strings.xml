@@ -119,4 +119,6 @@
     <string name="shortcuts_customize_action_badge">Action</string>
     <string name="shortcuts_customize_cancel">Cancel</string>
     <string name="shortcuts_action_random_pick_title">Random Pick</string>
+    <string name="shortcuts_item_activity_feed_title">Activity Feed</string>
+    <string name="shortcuts_item_activity_feed_description">Household watched, favorited and reviewed activity</string>
 </resources>

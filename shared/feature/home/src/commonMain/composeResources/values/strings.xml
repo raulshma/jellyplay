@@ -180,4 +180,12 @@
     <string name="hidden_content_hidden_message">%1$s hidden</string>
     <string name="hidden_content_undo">Undo</string>
     <string name="hidden_content_unknown">Unknown title</string>
+    <string name="activity_title">Activity</string>
+    <string name="activity_empty">No household activity yet. Watched, favorited and reviewed titles will appear here.</string>
+    <string name="activity_day_today">Today</string>
+    <string name="activity_day_yesterday">Yesterday</string>
+    <string name="activity_day_earlier">Earlier</string>
+    <string name="activity_watched_message">%1$s watched %2$s</string>
+    <string name="activity_favorited_message">%1$s favorited %2$s</string>
+    <string name="activity_reviewed_message">%1$s reviewed %2$s</string>
 </resources>

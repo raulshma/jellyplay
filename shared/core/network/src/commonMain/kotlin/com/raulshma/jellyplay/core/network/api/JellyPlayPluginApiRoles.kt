@@ -8,6 +8,9 @@ import com.raulshma.jellyplay.core.model.HiddenContentEntry
 import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.HouseholdReviews
+import com.raulshma.jellyplay.core.model.UserReview
 import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
@@ -572,4 +575,27 @@ interface JellyPlayVideoBookmarksRoutes {
         tmdbId: String? = null,
         tvdbId: String? = null,
     ): Result<VideoBookmark>
+}
+
+/**
+ * The household-social role — the `user-reviews` + `activity-feed` contract
+ * areas (`jellyplay/reviews…`, `jellyplay/activity`): shared reviews with
+ * the visible household average, and the viewer-filtered activity feed.
+ * Returns core:model projections; reads degrade to null on the old-plugin 404.
+ */
+interface JellyPlaySocialRoutes {
+    /** null = old-plugin 404 degradation (or feature gated off server-side). */
+    suspend fun getReviews(itemId: String): Result<HouseholdReviews?>
+
+    /** Upserts the caller's review (rating 1.0–5.0 by 0.5 and/or body); the returned entry is the server row. */
+    suspend fun upsertReview(itemId: String, rating: Double?, body: String?): Result<UserReview>
+
+    /** Deletes the caller's own review. */
+    suspend fun deleteReview(id: String): Result<Unit>
+
+    /** Admin delete: removes any author's review. */
+    suspend fun adminDeleteReview(id: String): Result<Unit>
+
+    /** The viewer-filtered activity feed, newest first. null = old-plugin 404 degradation. */
+    suspend fun getActivity(limit: Int = 50, since: Long? = null): Result<List<ActivityEntry>?>
 }

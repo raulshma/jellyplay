@@ -51,6 +51,8 @@ import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_it
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_requests_description
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_requests_title
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_seerr_discover_description
+import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_activity_feed_description
+import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_activity_feed_title
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_seerr_discover_title
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_search_description
 import com.raulshma.jellyplay.feature.shortcuts.generated.resources.shortcuts_item_search_title
@@ -215,6 +217,12 @@ class DefaultShortcutCatalog : ShortcutCatalog {
             route = Route.SeerrDiscover(),
             labelRes = Res.string.shortcuts_item_seerr_discover_title,
             descriptionRes = Res.string.shortcuts_item_seerr_discover_description,
+            category = ShortcutCategory.SERVICES,
+        ),
+        registeredScreenItem(
+            route = Route.ActivityFeed,
+            labelRes = Res.string.shortcuts_item_activity_feed_title,
+            descriptionRes = Res.string.shortcuts_item_activity_feed_description,
             category = ShortcutCategory.SERVICES,
         ),
         registeredScreenItem(

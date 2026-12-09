@@ -169,4 +169,12 @@
     <string name="hidden_content_hidden_message">%1$s ausgeblendet</string>
     <string name="hidden_content_undo">Rückgängig</string>
     <string name="hidden_content_unknown">Unbekannter Titel</string>
+    <string name="activity_title">Aktivität</string>
+    <string name="activity_empty">Noch keine Haushaltsaktivität. Gesehene, favorisierte und bewertete Titel erscheinen hier.</string>
+    <string name="activity_day_today">Heute</string>
+    <string name="activity_day_yesterday">Gestern</string>
+    <string name="activity_day_earlier">Früher</string>
+    <string name="activity_watched_message">%1$s hat %2$s gesehen</string>
+    <string name="activity_favorited_message">%1$s hat %2$s favorisiert</string>
+    <string name="activity_reviewed_message">%1$s hat %2$s bewertet</string>
 </resources>

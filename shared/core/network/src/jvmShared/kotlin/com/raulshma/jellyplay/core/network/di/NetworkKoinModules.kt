@@ -40,6 +40,7 @@ import com.raulshma.jellyplay.core.network.api.JellyPlayPluginApiClient
 import com.raulshma.jellyplay.core.network.api.JellyPlayAnalyticsRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayArrRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayHiddenContentRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlaySocialRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayVideoBookmarksRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlaySpoilerGuardRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayCapabilitiesRoutes
@@ -249,6 +250,7 @@ val networkJvmModule: Module = module {
     single<JellyPlaySpoilerGuardRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single<JellyPlayHiddenContentRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single<JellyPlayVideoBookmarksRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlaySocialRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single { PluginApiClientImpl(get()) }
     single<PluginApiClient> { get<PluginApiClientImpl>() }
 

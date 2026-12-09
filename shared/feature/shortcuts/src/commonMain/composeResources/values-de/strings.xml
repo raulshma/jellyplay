@@ -108,4 +108,6 @@
     <string name="shortcuts_action_random_pick_title">Zufallswahl</string>
     <string name="shortcuts_item_seerr_discover_title">Entdecken</string>
     <string name="shortcuts_item_seerr_discover_description">Durchstöbere Trendendes, Beliebtes oder Demnächstes zum Anfragen.</string>
+    <string name="shortcuts_item_activity_feed_title">Aktivitätsfeed</string>
+    <string name="shortcuts_item_activity_feed_description">Haushaltsaktivität: gesehene, favorisierte und bewertete Titel</string>
 </resources>

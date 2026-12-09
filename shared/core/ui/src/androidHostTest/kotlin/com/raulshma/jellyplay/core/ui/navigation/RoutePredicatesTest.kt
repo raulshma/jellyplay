@@ -184,6 +184,9 @@ class RoutePredicatesTest {
         Route.Licenses,
         Route.WatchProgressHeatmap,
         Route.Requests,
+        Route.ActivityFeed,
+        Route.VideoBookmarks,
+        Route.AdminHiddenContent,
         Route.SeerrDiscover(),
         Route.ArrQueue,
         Route.UpcomingCalendar,
@@ -285,7 +288,7 @@ class RoutePredicatesTest {
                 "UserStatistics", "StaleMedia", "WatchedMediaCleanup",
                 "Plugins", "PluginDetail", "PluginConfig",
                 // misc
-                "Newsletter", "Favorites", "PhotoAlbum", "About", "WhatsNew",
+                "Newsletter", "ActivityFeed", "Favorites", "PhotoAlbum", "About", "WhatsNew",
                 "Licenses",
                 "WatchProgressHeatmap", "SubtitleTester",
                 // home

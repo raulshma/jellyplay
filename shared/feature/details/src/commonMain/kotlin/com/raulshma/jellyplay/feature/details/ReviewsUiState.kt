@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 
 /**
@@ -14,6 +15,8 @@ sealed interface ReviewsUiState {
     data class Success(
         val title: String,
         val reviews: List<TmdbReview>,
+        /** Household reviews (Wave 3.4) ahead of the TMDB list; null = feature unavailable. */
+        val household: HouseholdReviews? = null,
     ) : ReviewsUiState
     data class Error(val message: String) : ReviewsUiState
 }

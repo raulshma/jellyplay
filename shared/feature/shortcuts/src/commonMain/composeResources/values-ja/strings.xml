@@ -107,4 +107,6 @@
     <string name="shortcuts_action_random_pick_title">ランダム選択</string>
     <string name="shortcuts_item_seerr_discover_title">発見</string>
     <string name="shortcuts_item_seerr_discover_description">リクエスト候補の急上昇・人気・近日公開を閲覧します。</string>
+    <string name="shortcuts_item_activity_feed_title">アクティビティフィード</string>
+    <string name="shortcuts_item_activity_feed_description">世帯のアクティビティ：視聴・お気に入り・レビューしたタイトル</string>
 </resources>

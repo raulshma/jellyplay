@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.core.model.isPhotoType
 import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.navigatePhotoAware
+import com.raulshma.jellyplay.feature.home.ActivityFeedScreen
 import com.raulshma.jellyplay.feature.home.HomeCallbacks
 import com.raulshma.jellyplay.feature.home.HomeScreen
 import com.raulshma.jellyplay.feature.home.MyMediaHiddenScreen
@@ -56,6 +57,13 @@ fun EntryProviderScope<NavKey>.homeSection(
 
     entry<Route.MyMediaHidden> {
         MyMediaHiddenScreen(onBack = { navigator.goBack() })
+    }
+
+    entry<Route.ActivityFeed> {
+        ActivityFeedScreen(
+            onBack = { navigator.goBack() },
+            onOpenItem = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
+        )
     }
 }
 

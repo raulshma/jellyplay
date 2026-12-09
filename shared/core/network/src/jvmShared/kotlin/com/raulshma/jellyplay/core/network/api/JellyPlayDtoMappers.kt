@@ -4,7 +4,11 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.ActivityKind
 import com.raulshma.jellyplay.core.model.HiddenContentEntry
+import com.raulshma.jellyplay.core.model.HouseholdReviews
+import com.raulshma.jellyplay.core.model.UserReview
 import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.VideoBookmarkMatchKind
 import com.raulshma.jellyplay.core.model.HiddenScope
@@ -136,3 +140,39 @@ fun JellyPlayVideoBookmarkEntry.toModel(): VideoBookmark =
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
+
+/** [JellyPlayUserReviewEntry] → the review model (verbatim). */
+fun JellyPlayUserReviewEntry.toModel(): UserReview =
+    UserReview(
+        id = id,
+        userId = userId,
+        userName = userName,
+        itemId = itemId,
+        rating = rating,
+        body = body,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        mine = mine,
+    )
+
+/** [JellyPlayReviewsResult] → the reviews face (verbatim per entry; average rides as served). */
+fun JellyPlayReviewsResult.toModel(): HouseholdReviews =
+    HouseholdReviews(
+        reviews = reviews.map { it.toModel() },
+        householdAverage = householdAverage,
+    )
+
+/** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */
+fun JellyPlayActivityEntry.toModel(): ActivityEntry? {
+    val parsed = ActivityKind.fromWireKey(kind) ?: return null
+    return ActivityEntry(
+        id = id,
+        userId = userId,
+        userName = userName,
+        itemId = itemId,
+        itemName = itemName,
+        kind = parsed,
+        detail = detail,
+        ts = ts,
+    )
+}

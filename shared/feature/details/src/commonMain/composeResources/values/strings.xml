@@ -726,4 +726,13 @@
     <string name="video_bookmarks_select_cd">Select bookmark</string>
     <string name="video_bookmarks_save">Save</string>
     <string name="video_bookmarks_cancel">Cancel</string>
+    <string name="detail_household_title">Household reviews</string>
+    <string name="detail_household_average">Household average: %1$s/10</string>
+    <string name="detail_household_write_review">Write a review</string>
+    <string name="detail_household_edit_review">Edit your review</string>
+    <string name="detail_household_delete_cd">Delete your review</string>
+    <string name="detail_household_rating">★ %1$s</string>
+    <string name="detail_household_body_hint">Share what you thought (optional)</string>
+    <string name="detail_household_save">Save</string>
+    <string name="detail_household_cancel">Cancel</string>
 </resources>

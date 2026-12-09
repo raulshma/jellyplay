@@ -126,6 +126,9 @@ sealed class Route : NavKey {
 
     @Serializable data object Search : Route()
 
+    /** Household activity feed (Wave 3.4): watched/favorited/reviewed sightings across the household. */
+    @Serializable data object ActivityFeed : Route()
+
     // ───────────────────────── Details ─────────────────────────
 
     /**

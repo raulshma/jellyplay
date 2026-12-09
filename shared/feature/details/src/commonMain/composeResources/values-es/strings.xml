@@ -677,4 +677,13 @@
     <string name="video_bookmarks_select_cd">Seleccionar marcador</string>
     <string name="video_bookmarks_save">Guardar</string>
     <string name="video_bookmarks_cancel">Cancelar</string>
+    <string name="detail_household_title">Reseñas del hogar</string>
+    <string name="detail_household_average">Media del hogar: %1$s/10</string>
+    <string name="detail_household_write_review">Escribir una reseña</string>
+    <string name="detail_household_edit_review">Editar tu reseña</string>
+    <string name="detail_household_delete_cd">Eliminar tu reseña</string>
+    <string name="detail_household_rating">★ %1$s</string>
+    <string name="detail_household_body_hint">Comparte tu opinión (opcional)</string>
+    <string name="detail_household_save">Guardar</string>
+    <string name="detail_household_cancel">Cancelar</string>
 </resources>

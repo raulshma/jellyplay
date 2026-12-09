@@ -663,4 +663,13 @@
     <string name="video_bookmarks_select_cd">북마크 선택</string>
     <string name="video_bookmarks_save">저장</string>
     <string name="video_bookmarks_cancel">취소</string>
+    <string name="detail_household_title">하우스 리뷰</string>
+    <string name="detail_household_average">하우스 평균: %1$s/10</string>
+    <string name="detail_household_write_review">리뷰 작성</string>
+    <string name="detail_household_edit_review">내 리뷰 편집</string>
+    <string name="detail_household_delete_cd">내 리뷰 삭제</string>
+    <string name="detail_household_rating">★ %1$s</string>
+    <string name="detail_household_body_hint">생각을 공유하세요 (선택 사항)</string>
+    <string name="detail_household_save">저장</string>
+    <string name="detail_household_cancel">취소</string>
 </resources>

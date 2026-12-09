@@ -170,4 +170,12 @@
     <string name="hidden_content_hidden_message">已隐藏 %1$s</string>
     <string name="hidden_content_undo">撤消</string>
     <string name="hidden_content_unknown">未知标题</string>
+    <string name="activity_title">活动</string>
+    <string name="activity_empty">暂无家庭活动。已观看、已收藏和已评价的标题会显示在这里。</string>
+    <string name="activity_day_today">今天</string>
+    <string name="activity_day_yesterday">昨天</string>
+    <string name="activity_day_earlier">更早</string>
+    <string name="activity_watched_message">%1$s 观看了 %2$s</string>
+    <string name="activity_favorited_message">%1$s 收藏了 %2$s</string>
+    <string name="activity_reviewed_message">%1$s 评价了 %2$s</string>
 </resources>
