@@ -104,6 +104,10 @@ fun AdminDashboardScreen(
     onSeerrAutomations: () -> Unit = {},
     /** Gated on the companion plugin's `catch-up` feature; off = no tile. */
     onCatchUp: () -> Unit = {},
+    /** What's New tile (Wave 4.4), gated on plugin presence. */
+    onWhatsNew: () -> Unit = {},
+    /** Usage Stats tile (Wave 4.4), gated on `usage-stats`. */
+    onUsageStats: () -> Unit = {},
     viewModel: AdminDashboardViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -114,6 +118,8 @@ fun AdminDashboardScreen(
     val maintenanceEnabled by viewModel.jellyPlayMaintenanceEnabled.collectAsStateWithLifecycle()
     val seerrAutomationsEnabled by viewModel.jellyPlaySeerrAutomationsEnabled.collectAsStateWithLifecycle()
     val catchUpEnabled by viewModel.jellyPlayCatchUpEnabled.collectAsStateWithLifecycle()
+    val whatsNewEnabled by viewModel.jellyPlayWhatsNewEnabled.collectAsStateWithLifecycle()
+    val usageStatsEnabled by viewModel.jellyPlayUsageStatsEnabled.collectAsStateWithLifecycle()
     val contractMismatch by viewModel.jellyPlayContractMismatch.collectAsStateWithLifecycle()
     val pluginVersion by viewModel.jellyPlayPluginVersion.collectAsStateWithLifecycle()
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -304,6 +310,10 @@ fun AdminDashboardScreen(
                     showSeerrAutomations = seerrAutomationsEnabled,
                     onCatchUp = onCatchUp,
                     showCatchUp = catchUpEnabled,
+                    onWhatsNew = onWhatsNew,
+                    showWhatsNew = whatsNewEnabled,
+                    onUsageStats = onUsageStats,
+                    showUsageStats = usageStatsEnabled,
                     contractMismatch = contractMismatch,
                     pluginVersion = pluginVersion,
                     onStopSession = { viewModel.showStopSessionDialog(it) },
@@ -353,6 +363,12 @@ private fun DashboardContent(
     /** Gated on the companion plugin's `catch-up` feature; off = no tile. */
     onCatchUp: () -> Unit = {},
     showCatchUp: Boolean = false,
+    /** What's New tile (Wave 4.4), gated on plugin presence. */
+    onWhatsNew: () -> Unit = {},
+    showWhatsNew: Boolean = false,
+    /** Usage Stats tile (Wave 4.4), gated on `usage-stats`. */
+    onUsageStats: () -> Unit = {},
+    showUsageStats: Boolean = false,
     /** Non-null when the probe decoded a payload this client's contract gate refuses — the one-line drift hint (the plugin tiles gate closed). */
     contractMismatch: JellyPlayContractMismatch? = null,
     /** The plugin's served version from the last decoded probe (names the server's build in the hint). */
@@ -498,6 +514,10 @@ private fun DashboardContent(
                 onSeerrAutomations = onSeerrAutomations,
                 showCatchUp = showCatchUp,
                 onCatchUp = onCatchUp,
+                showWhatsNew = showWhatsNew,
+                onWhatsNew = onWhatsNew,
+                showUsageStats = showUsageStats,
+                onUsageStats = onUsageStats,
             )
         }
     }

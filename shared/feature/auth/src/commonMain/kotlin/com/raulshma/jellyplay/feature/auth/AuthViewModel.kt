@@ -108,6 +108,13 @@ sealed interface PublicUsersPhase {
     data object Unavailable : PublicUsersPhase
 }
 
+/** The login screen's branding probe phase (Wave 4.4) — decoration, never a gate. */
+sealed interface BrandingPhase {
+    data object Loading : BrandingPhase
+    data class Ready(val branding: com.raulshma.jellyplay.core.model.Branding) : BrandingPhase
+    data object Unavailable : BrandingPhase
+}
+
 /** The login screen's maintenance probe phase (Wave 3.5) — decoration, never a gate. */
 sealed interface MaintenancePhase {
     data object Loading : MaintenancePhase
@@ -124,6 +131,8 @@ class AuthViewModel(
     private val publicUserDirectory: PublicUserDirectory,
     /** Maintenance public-state seam (Wave 3.5); null (unwired tests) hides the banner. */
     private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
+    /** Branding public-state seam (Wave 4.4); null (unwired tests) hides the branding. */
+    private val brandingRepository: com.raulshma.jellyplay.core.data.repository.BrandingRepository? = null,
 ) : JellyPlayViewModel() {
 
     /**
@@ -164,6 +173,33 @@ class AuthViewModel(
     val maintenancePhase = _maintenancePhase.flow
 
     private var maintenanceAddress: String? = null
+
+    private val _brandingPhase = stateFlow<BrandingPhase?>(null)
+    val brandingPhase = _brandingPhase.flow
+
+    private var brandingAddress: String? = null
+
+    /** Anonymous branding probe for the login branding (same one-round-trip guard as [loadMaintenance]). */
+    fun loadBranding(serverAddress: String) {
+        if (brandingAddress == serverAddress && _brandingPhase.value !is BrandingPhase.Unavailable) {
+            return
+        }
+        brandingAddress = serverAddress
+        _brandingPhase.set(BrandingPhase.Loading)
+        launch {
+            val repo = brandingRepository
+            val result = if (repo == null) {
+                null
+            } else {
+                runCatchingRethrowingCancellation { repo.refreshPublic(serverAddress) }
+                    .getOrElse { null }
+            }
+            if (brandingAddress != serverAddress) return@launch
+            _brandingPhase.set(
+                result?.let { BrandingPhase.Ready(it) } ?: BrandingPhase.Unavailable,
+            )
+        }
+    }
 
     /** Anonymous maintenance probe for the banner (same one-round-trip guard as [loadPublicUsers]). */
     fun loadMaintenance(serverAddress: String) {

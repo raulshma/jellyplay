@@ -15,8 +15,15 @@ import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceReposit
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepository
 import com.raulshma.jellyplay.core.data.repository.CatchUpRepository
 import com.raulshma.jellyplay.core.data.repository.CatchUpRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.ActiveStreamsRepository
+import com.raulshma.jellyplay.core.data.repository.ActiveStreamsRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.BrandingRepository
+import com.raulshma.jellyplay.core.data.repository.BrandingRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.CacheInvalidationCoordinator
 import com.raulshma.jellyplay.core.data.repository.LeavingSoonRepository
 import com.raulshma.jellyplay.core.data.repository.LeavingSoonRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.OpsRepository
+import com.raulshma.jellyplay.core.data.repository.OpsRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.MediaTagStore
 import com.raulshma.jellyplay.core.data.repository.MediaTagStoreImpl
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepositoryImpl
@@ -324,6 +331,32 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<LeavingSoonRepository> { get<LeavingSoonRepositoryImpl>() }
+
+    // Server ops (Wave 4.4): branding mirror, active-streams reads, admin ops.
+    single {
+        BrandingRepositoryImpl(routes = get(), statusStore = get(), featureGate = get())
+    }
+    single<BrandingRepository> { get<BrandingRepositoryImpl>() }
+    single {
+        ActiveStreamsRepositoryImpl(routes = get(), statusStore = get(), featureGate = get())
+    }
+    single<ActiveStreamsRepository> { get<ActiveStreamsRepositoryImpl>() }
+    single {
+        OpsRepositoryImpl(routes = get(), statusStore = get(), featureGate = get())
+    }
+    single<OpsRepository> { get<OpsRepositoryImpl>() }
+
+    // Cache wipe coordinator (Wave 4.4): epoch compare at start + live
+    // broadcasts; started by construction on the application scope.
+    single {
+        CacheInvalidationCoordinator(
+            opsRepository = get(),
+            invalidator = get(),
+            events = getOrNull<com.raulshma.jellyplay.core.data.repository.JellyPlayEventsRepository>()?.events,
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

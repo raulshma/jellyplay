@@ -520,4 +520,7 @@
     <string name="admin_catchup_top_watchlisted">加入片单最多</string>
     <string name="admin_catchup_counts">%1$s · 已观看 %2$d · 已忽略 %3$d · 已加入片单 %4$d</string>
     <string name="admin_catchup_empty">暂无补看记录。</string>
+    <string name="admin_ops_whatsnew_title">更新内容</string>
+    <string name="admin_ops_usage_title">使用统计</string>
+    <string name="admin_ops_usage_send">立即发送</string>
 </resources>

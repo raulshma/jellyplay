@@ -520,4 +520,7 @@
     <string name="admin_catchup_top_watchlisted">最もウォッチリスト入り</string>
     <string name="admin_catchup_counts">%1$s · 視聴済み %2$d · 除外 %3$d · ウォッチリスト %4$d</string>
     <string name="admin_catchup_empty">キャッチアップ履歴はまだありません。</string>
+    <string name="admin_ops_whatsnew_title">新機能</string>
+    <string name="admin_ops_usage_title">利用統計</string>
+    <string name="admin_ops_usage_send">今すぐ送信</string>
 </resources>

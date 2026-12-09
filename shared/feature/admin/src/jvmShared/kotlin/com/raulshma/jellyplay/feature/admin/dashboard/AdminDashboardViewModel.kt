@@ -162,6 +162,14 @@ class AdminDashboardViewModel(
     val jellyPlayCatchUpEnabled: StateFlow<Boolean> =
         pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.CatchUp)
 
+    /** What's New tile (Wave 4.4): rides plugin presence via the settings-sync meta key. */
+    val jellyPlayWhatsNewEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.SettingsSync)
+
+    /** Usage Stats tile (Wave 4.4): the `usage-stats` opt-in gate. */
+    val jellyPlayUsageStatsEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.UsageStats)
+
     /**
      * The plugin's own version from the last decoded probe (null before it) —
      * the dashboard's contract-mismatch line names it.

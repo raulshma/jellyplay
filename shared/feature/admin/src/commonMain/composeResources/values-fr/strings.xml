@@ -520,4 +520,7 @@
     <string name="admin_catchup_top_watchlisted">Les plus ajoutés à la liste</string>
     <string name="admin_catchup_counts">%1$s · vus %2$d · ignorés %3$d · en liste %4$d</string>
     <string name="admin_catchup_empty">Aucune activité de rattrapage pour le moment.</string>
+    <string name="admin_ops_whatsnew_title">Nouveautés</string>
+    <string name="admin_ops_usage_title">Statistiques d'utilisation</string>
+    <string name="admin_ops_usage_send">Envoyer</string>
 </resources>

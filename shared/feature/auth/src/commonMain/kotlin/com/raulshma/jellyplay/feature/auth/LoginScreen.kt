@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -102,6 +103,9 @@ fun LoginScreen(
     val publicUsersPhase by viewModel.publicUsersPhase.collectAsStateWithLifecycle()
     val maintenancePhase by viewModel.maintenancePhase.collectAsStateWithLifecycle()
     val maintenanceState = (maintenancePhase as? MaintenancePhase.Ready)?.state
+    // Server branding (Wave 4.4): anonymous probe — decoration, never a gate.
+    val brandingPhase by viewModel.brandingPhase.collectAsStateWithLifecycle()
+    val branding = (brandingPhase as? BrandingPhase.Ready)?.branding?.takeIf { it.enabled }
     val publicUsers = (publicUsersPhase as? PublicUsersPhase.Ready)?.users.orEmpty()
     val matchedUser = matchedPublicUser(username, publicUsers)
     var contentVisible by rememberSaveable { mutableStateOf(false) }
@@ -128,6 +132,7 @@ fun LoginScreen(
         LaunchedEffect(serverAddress) {
             viewModel.loadPublicUsers(serverAddress)
             viewModel.loadMaintenance(serverAddress)
+            viewModel.loadBranding(serverAddress)
         }
 
         /**
@@ -180,6 +185,20 @@ fun LoginScreen(
                 ),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Branding splash (Wave 4.4): the configured splash image
+                    // crowns the form when the server enables branding.
+                    branding?.splashUrl?.let { splashUrl ->
+                        com.raulshma.jellyplay.core.ui.image.MediaImage(
+                            url = splashUrl,
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(120.dp)
+                                .clip(ShapeCache.smooth16),
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                     // The 72 dp header slot: the profile picture of the public
                     // user the typed username names, else the generic icon
                     // (no match, or the match has no picture).
@@ -204,6 +223,15 @@ fun LoginScreen(
                             textStyle = MaterialTheme.typography.displaySmall,
                             modifier = Modifier.semantics { contentDescription = matchedUser.name },
                         )
+                    } else if (branding?.logoUrl != null) {
+                        // Branding logo (Wave 4.4) takes the header slot when set.
+                        val logoUrl = branding.logoUrl.orEmpty()
+                        com.raulshma.jellyplay.core.ui.image.MediaImage(
+                            url = logoUrl,
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.size(72.dp),
+                        )
                     } else {
                         Icon(
                             Tabler.Outline.User,
@@ -214,7 +242,7 @@ fun LoginScreen(
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        serverAddress,
+                        branding?.serverName ?: serverAddress,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

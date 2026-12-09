@@ -167,6 +167,8 @@ class JellyPlayFeatureGate(
             JellyPlayPluginFeatures.AniListReviews,
             JellyPlayPluginFeatures.Translation,
             JellyPlayPluginFeatures.LeavingSoon,
+            JellyPlayPluginFeatures.Branding,
+            JellyPlayPluginFeatures.UsageStats,
         )
     }
 }

@@ -37,6 +37,7 @@ import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.DeviceDesktop
 import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.Graph
+import com.composables.icons.tabler.outline.Sparkles
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Puzzle
 import com.composables.icons.tabler.outline.Transform
@@ -61,6 +62,8 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_tit
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_ops_usage_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_ops_whatsnew_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_an_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_title
@@ -111,6 +114,12 @@ fun QuickActionsSection(
     /** The Catch Up admin tile (Wave 4.3), gated on `catch-up`. */
     showCatchUp: Boolean = false,
     onCatchUp: () -> Unit = {},
+    /** What's New tile (Wave 4.4), gated on plugin presence. */
+    showWhatsNew: Boolean = false,
+    onWhatsNew: () -> Unit = {},
+    /** Usage Stats tile (Wave 4.4), gated on `usage-stats`. */
+    showUsageStats: Boolean = false,
+    onUsageStats: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -213,7 +222,7 @@ fun QuickActionsSection(
         // The JellyPlay companion-plugin tiles — each gated by its
         // own feature key, so the row composes only where the plugin exposes
         // at least one of them (a stock server never renders it).
-        if (showTranscodes || showBroadcast || showAnalytics || showHiddenContent || showMaintenance || showSeerrAutomations || showCatchUp) {
+        if (showTranscodes || showBroadcast || showAnalytics || showHiddenContent || showMaintenance || showSeerrAutomations || showCatchUp || showWhatsNew || showUsageStats) {
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -286,6 +295,26 @@ fun QuickActionsSection(
                         iconBackgroundColor = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = onCatchUp,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showWhatsNew) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Sparkles,
+                        label = stringResource(Res.string.admin_ops_whatsnew_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = onWhatsNew,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showUsageStats) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Graph,
+                        label = stringResource(Res.string.admin_ops_usage_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = onUsageStats,
                         modifier = Modifier.weight(1f),
                     )
                 }

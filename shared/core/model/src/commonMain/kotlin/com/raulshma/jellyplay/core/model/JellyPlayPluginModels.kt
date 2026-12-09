@@ -80,6 +80,8 @@ object JellyPlayPluginFeatures {
     const val AniListReviews = "anilist-reviews"
     const val Translation = "translation"
     const val LeavingSoon = "leaving-soon"
+    const val Branding = "branding"
+    const val UsageStats = "usage-stats"
 }
 
 /**

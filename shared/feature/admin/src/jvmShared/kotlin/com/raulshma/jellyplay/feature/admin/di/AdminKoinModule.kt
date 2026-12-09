@@ -12,6 +12,8 @@ import com.raulshma.jellyplay.feature.admin.devices.DevicesViewModel
 import com.raulshma.jellyplay.feature.admin.hiddencontent.AdminHiddenContentViewModel
 import com.raulshma.jellyplay.feature.admin.maintenance.AdminMaintenanceViewModel
 import com.raulshma.jellyplay.feature.admin.catchup.AdminCatchUpViewModel
+import com.raulshma.jellyplay.feature.admin.ops.AdminUsageStatsViewModel
+import com.raulshma.jellyplay.feature.admin.ops.AdminWhatsNewViewModel
 import com.raulshma.jellyplay.feature.admin.seerrautomation.AdminSeerrAutomationsViewModel
 import com.raulshma.jellyplay.feature.admin.logs.LogsViewModel
 import com.raulshma.jellyplay.feature.admin.plugins.PluginDetailViewModel
@@ -153,5 +155,11 @@ val adminModule: Module = module {
         AdminCatchUpViewModel(
             catchUpRepository = get(),
         )
+    }
+    viewModel {
+        AdminWhatsNewViewModel(opsRepository = get())
+    }
+    viewModel {
+        AdminUsageStatsViewModel(opsRepository = get())
     }
 }

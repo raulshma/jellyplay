@@ -157,6 +157,8 @@ val homeModule: Module = module {
             requestSupport = get(),
             maintenanceRepository = get(),
             libraryStore = get(),
+            activeStreamsRepository = get(),
+            cacheInvalidationCoordinator = get(),
         )
     }
     viewModel {

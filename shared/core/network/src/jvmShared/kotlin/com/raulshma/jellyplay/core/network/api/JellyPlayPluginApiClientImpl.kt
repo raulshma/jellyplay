@@ -18,7 +18,11 @@ import com.raulshma.jellyplay.core.model.normalizeServerAddress
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.LiveSession
 import com.raulshma.jellyplay.core.model.AniListReviews
+import com.raulshma.jellyplay.core.model.Branding
+import com.raulshma.jellyplay.core.model.UsagePreview
+import com.raulshma.jellyplay.core.model.AdminWhatsNewEntry
 import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
 import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
@@ -1125,6 +1129,83 @@ class JellyPlayPluginApiClientImpl(
     private fun leavingSoonBody(jellyfinItemId: String) = buildJsonObject {
         put("jellyfinItemId", jellyfinItemId)
     }.toString()
+
+    // ------------------------------------------------------------------
+    // server ops (branding / sessions / cache epoch / whatsnew / usage)
+    // ------------------------------------------------------------------
+
+    override suspend fun getBranding(): Result<Branding?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/branding") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayBrandingResult>(text).branding?.toModel()
+    }
+
+    override suspend fun getPublicBranding(serverAddress: String?): Result<Branding?> = runCatchingIO {
+        // With a session the authed transport serves the anonymous route;
+        // pre-login (no session) the address is asked token-free instead —
+        // the getPublicMaintenance precedent.
+        val text = (if (engine.session.value != null) {
+            requester.getBodyText("/jellyplay/branding/public")
+        } else if (serverAddress != null) {
+            anonymousGetText(normalizeServerAddress(serverAddress) + "/jellyplay/branding/public")
+        } else {
+            null
+        }) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayBrandingResult>(text).branding?.toModel()
+    }
+
+    override suspend fun setBranding(branding: Branding): Result<Branding> = runCatchingIO {
+        val body = buildJsonObject {
+            put("enabled", branding.enabled)
+            branding.logoUrl?.let { put("logoUrl", it) }
+            branding.splashUrl?.let { put("splashUrl", it) }
+            branding.bannerUrl?.let { put("bannerUrl", it) }
+            branding.serverName?.let { put("serverName", it) }
+        }
+        val text = requester.putForText("/jellyplay/branding", body.toString(), "JellyPlay branding save failed")
+        json.decodeFromString<JellyPlayBrandingResult>(text).branding?.toModel()
+            ?: throw Exception("JellyPlay branding save failed: missing branding")
+    }
+
+    override suspend fun getLiveSessions(): Result<List<LiveSession>?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/sessions/active") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayActiveSessionsResult>(text).sessions.map { it.toModel() }
+    }
+
+    override suspend fun getCacheEpoch(): Result<Long?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/cache/epoch") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayCacheEpochResult>(text).epoch
+    }
+
+    override suspend fun invalidateCache(): Result<Long> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/admin/cache/invalidate",
+            "{}",
+            "JellyPlay cache invalidate failed",
+        )
+        json.decodeFromString<JellyPlayCacheEpochResult>(text).epoch
+    }
+
+    override suspend fun getWhatsNew(): Result<List<AdminWhatsNewEntry>> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/admin/whatsnew")
+            ?: throw Exception("JellyPlay What's New fetch failed")
+        json.decodeFromString<JellyPlayWhatsNewResult>(text).entries.map { it.toModel() }
+    }
+
+    override suspend fun getUsagePreview(): Result<UsagePreview?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/admin/usage/preview") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayUsagePreviewResult>(text).preview?.toModel()
+    }
+
+    override suspend fun sendUsage(): Result<Boolean> = runCatchingIO {
+        val text = requester.postForText("/jellyplay/admin/usage/send", "{}", "JellyPlay usage send failed")
+        json.decodeFromString<JellyPlayUsageSendResult>(text).sent
+    }
+
+    override suspend fun recordUsageEvent(name: String): Result<Unit> = runCatchingIO {
+        val body = buildJsonObject { put("name", name) }
+        requester.postForTextOrNull("/jellyplay/usage/event", body.toString())
+        Unit
+    }
 
     // ------------------------------------------------------------------
     // maintenance mode

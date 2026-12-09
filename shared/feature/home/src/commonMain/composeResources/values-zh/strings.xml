@@ -199,4 +199,7 @@
     <string name="leavingsoon_postpone">延期 30 天</string>
     <string name="leavingsoon_request_removal">申请移除</string>
     <string name="leavingsoon_refresh_cd">刷新</string>
+    <string name="home_active_streams_title">%1$d 个实时流</string>
+    <string name="home_active_stream_line">%1$s · %2$s</string>
+    <string name="home_active_streams_close">关闭</string>
 </resources>

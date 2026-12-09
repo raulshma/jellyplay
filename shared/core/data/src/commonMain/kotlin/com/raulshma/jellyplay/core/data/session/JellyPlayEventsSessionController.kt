@@ -248,6 +248,9 @@ class JellyPlayEventsSessionController(
             // Import pickup refreshes via ArrProgressStore's own collection.
             is JellyPlayPluginEvent.ArrArrival ->
                 Log.d(TAG, "Arr arrival: ${event.key} -> ${event.jellyfinItemId}")
+            // Cache wipes via CacheInvalidationCoordinator's own collection.
+            is JellyPlayPluginEvent.CacheInvalidated ->
+                Log.d(TAG, "Cache invalidated at epoch ${event.epoch}")
             is JellyPlayPluginEvent.Unknown ->
                 Log.d(TAG, "Unknown plugin event: ${event.event}")
         }

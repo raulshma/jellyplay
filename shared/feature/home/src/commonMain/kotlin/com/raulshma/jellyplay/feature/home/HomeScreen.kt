@@ -1168,6 +1168,7 @@ private fun HomeSurfaceContent(
                 // collected at the chip row inside the content list, never
                 // mirrored through the whole uiState.
                 presenceChips = viewModel.presenceChips,
+                activeStreams = viewModel.activeStreams,
             )
         }
     }

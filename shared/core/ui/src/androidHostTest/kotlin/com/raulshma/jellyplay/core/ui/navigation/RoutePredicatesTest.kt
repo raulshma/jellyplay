@@ -192,6 +192,8 @@ class RoutePredicatesTest {
         Route.AdminHiddenContent,
         Route.AdminMaintenance,
         Route.AdminCatchUp,
+        Route.AdminWhatsNew,
+        Route.AdminUsageStats,
         Route.AdminSeerrAutomations,
         Route.SeerrDiscover(),
         Route.ArrQueue,

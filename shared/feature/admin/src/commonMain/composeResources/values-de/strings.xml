@@ -520,4 +520,7 @@
     <string name="admin_catchup_top_watchlisted">Am häufigsten auf Merkliste</string>
     <string name="admin_catchup_counts">%1$s · gesehen %2$d · verworfen %3$d · Merkliste %4$d</string>
     <string name="admin_catchup_empty">Noch keine Catch-Up-Aktivität.</string>
+    <string name="admin_ops_whatsnew_title">Neuheiten</string>
+    <string name="admin_ops_usage_title">Nutzungsstatistik</string>
+    <string name="admin_ops_usage_send">Jetzt senden</string>
 </resources>

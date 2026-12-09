@@ -27,7 +27,12 @@ import com.raulshma.jellyplay.core.model.CatchUpSummary
 import com.raulshma.jellyplay.core.model.ContentWarning
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
 import com.raulshma.jellyplay.core.model.AniListReview
+import com.raulshma.jellyplay.core.model.LiveSession
 import com.raulshma.jellyplay.core.model.AniListReviews
+import com.raulshma.jellyplay.core.model.Branding
+import com.raulshma.jellyplay.core.model.UsageCounter
+import com.raulshma.jellyplay.core.model.UsagePreview
+import com.raulshma.jellyplay.core.model.AdminWhatsNewEntry
 import com.raulshma.jellyplay.core.model.LeavingSoonEntry
 import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
 import com.raulshma.jellyplay.core.model.AwardRibbons
@@ -343,6 +348,29 @@ fun JellyPlayLeavingSoonResult.toModel(): LeavingSoonSnapshot =
             LeavingSoonEntry(entry.itemKey, entry.jellyfinItemId, entry.title, entry.leavesAt, entry.providerKey, entry.sizeBytes)
         },
         totalReclaimableBytes = totalReclaimableBytes,
+    )
+
+/** [JellyPlayBrandingEntry] → the branding model. */
+fun JellyPlayBrandingEntry.toModel(): Branding =
+    Branding(enabled, logoUrl, splashUrl, bannerUrl, serverName)
+
+/** [JellyPlayActiveSessionEntry] → the live-session model. */
+fun JellyPlayActiveSessionEntry.toModel(): LiveSession =
+    LiveSession(
+        userId, userName, deviceName, clientName, itemId, itemName, mediaType,
+        playMethod, transcodeReasons, progressPercent, isPaused, remoteEndPoint,
+    )
+
+/** [JellyPlayWhatsNewEntry] → the What's New model. */
+fun JellyPlayWhatsNewEntry.toModel(): AdminWhatsNewEntry =
+    AdminWhatsNewEntry(id, title, settingKey, routeKind, version)
+
+/** [JellyPlayUsagePreviewEntry] → the usage preview model. */
+fun JellyPlayUsagePreviewEntry.toModel(): UsagePreview =
+    UsagePreview(
+        events = events.map { UsageCounter(it.eventName, it.day, it.count) },
+        generatedAt = generatedAt,
+        payloadJson = payloadJson,
     )
 
 /** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */

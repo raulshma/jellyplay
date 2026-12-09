@@ -54,6 +54,9 @@ sealed interface JellyPlayPluginEvent {
         val ts: Long,
     ) : JellyPlayPluginEvent
 
+    /** Server cache invalidation (Wave 4.4): wipe local caches at this epoch. */
+    data class CacheInvalidated(val epoch: Long) : JellyPlayPluginEvent
+
     /** Unrecognized event name — forward-compatible pass-through. */
     data class Unknown(val event: String, val data: String) : JellyPlayPluginEvent
 }
@@ -195,6 +198,12 @@ class JellyPlayEventsRepository(
                 } else {
                     JellyPlayPluginEvent.Maintenance(active, message, endsAt)
                 }
+            }
+            "cache-invalidated" -> {
+                val payload = obj(sse.data) ?: return null
+                JellyPlayPluginEvent.CacheInvalidated(
+                    epoch = (payload["epoch"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull ?: 0L,
+                )
             }
             "arr-arrival" -> {
                 val payload = obj(sse.data) ?: return null

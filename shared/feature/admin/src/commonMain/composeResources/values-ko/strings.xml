@@ -520,4 +520,7 @@
     <string name="admin_catchup_top_watchlisted">가장 많이 찜함</string>
     <string name="admin_catchup_counts">%1$s · 시청함 %2$d · 제외 %3$d · 찜함 %4$d</string>
     <string name="admin_catchup_empty">아직 따라잡기 활동이 없습니다.</string>
+    <string name="admin_ops_whatsnew_title">새 소식</string>
+    <string name="admin_ops_usage_title">사용 통계</string>
+    <string name="admin_ops_usage_send">지금 보내기</string>
 </resources>

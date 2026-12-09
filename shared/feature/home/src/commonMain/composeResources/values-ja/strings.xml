@@ -199,4 +199,7 @@
     <string name="leavingsoon_postpone">30日延期</string>
     <string name="leavingsoon_request_removal">削除をリクエスト</string>
     <string name="leavingsoon_refresh_cd">更新</string>
+    <string name="home_active_streams_title">%1$d件のアクティブストリーム</string>
+    <string name="home_active_stream_line">%1$s · %2$s</string>
+    <string name="home_active_streams_close">閉じる</string>
 </resources>

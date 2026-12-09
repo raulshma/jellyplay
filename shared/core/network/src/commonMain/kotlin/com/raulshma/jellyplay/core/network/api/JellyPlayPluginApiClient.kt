@@ -47,7 +47,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayDtddRoutes,
     JellyPlayWikidataRoutes,
     JellyPlayReviewsRoutes,
-    JellyPlayLeavingSoonRoutes
+    JellyPlayLeavingSoonRoutes,
+    JellyPlayOpsRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -1219,6 +1220,86 @@ data class JellyPlayLeavingSoonResult(
 @Serializable
 data class JellyPlayLeavingSoonRefreshResult(
     val count: Int = 0,
+)
+
+/** Server branding face (`jellyplay/branding`). */
+@Serializable
+data class JellyPlayBrandingEntry(
+    val enabled: Boolean = false,
+    val logoUrl: String? = null,
+    val splashUrl: String? = null,
+    val bannerUrl: String? = null,
+    val serverName: String? = null,
+)
+
+@Serializable
+data class JellyPlayBrandingResult(
+    val branding: JellyPlayBrandingEntry? = null,
+)
+
+/** One live session (`GET jellyplay/sessions/active`). */
+@Serializable
+data class JellyPlayActiveSessionEntry(
+    val userId: String? = null,
+    val userName: String? = null,
+    val deviceName: String? = null,
+    val clientName: String? = null,
+    val itemId: String? = null,
+    val itemName: String? = null,
+    val mediaType: String? = null,
+    val playMethod: String? = null,
+    val transcodeReasons: List<String> = emptyList(),
+    val progressPercent: Int? = null,
+    val isPaused: Boolean = false,
+    val remoteEndPoint: String? = null,
+)
+
+@Serializable
+data class JellyPlayActiveSessionsResult(
+    val sessions: List<JellyPlayActiveSessionEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayCacheEpochResult(
+    val epoch: Long = 0,
+)
+
+@Serializable
+data class JellyPlayWhatsNewEntry(
+    val id: String,
+    val title: String = "",
+    val settingKey: String? = null,
+    val routeKind: String = "",
+    val version: String = "",
+)
+
+@Serializable
+data class JellyPlayWhatsNewResult(
+    val entries: List<JellyPlayWhatsNewEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayUsageCounterEntry(
+    val eventName: String,
+    val day: String = "",
+    val count: Long = 0,
+)
+
+@Serializable
+data class JellyPlayUsagePreviewEntry(
+    val events: List<JellyPlayUsageCounterEntry> = emptyList(),
+    val generatedAt: Long = 0,
+    val payloadJson: String = "",
+)
+
+@Serializable
+data class JellyPlayUsagePreviewResult(
+    val preview: JellyPlayUsagePreviewEntry? = null,
+)
+
+@Serializable
+data class JellyPlayUsageSendResult(
+    val sent: Boolean = false,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

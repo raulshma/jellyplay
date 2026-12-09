@@ -199,4 +199,7 @@
     <string name="leavingsoon_postpone">Adiar 30 dias</string>
     <string name="leavingsoon_request_removal">Solicitar remoção</string>
     <string name="leavingsoon_refresh_cd">Atualizar</string>
+    <string name="home_active_streams_title">%1$d transmissões ativas</string>
+    <string name="home_active_stream_line">%1$s · %2$s</string>
+    <string name="home_active_streams_close">Fechar</string>
 </resources>

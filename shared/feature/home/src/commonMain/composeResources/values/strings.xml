@@ -209,4 +209,7 @@
     <string name="leavingsoon_postpone">Postpone 30 days</string>
     <string name="leavingsoon_request_removal">Request removal</string>
     <string name="leavingsoon_refresh_cd">Refresh</string>
+    <string name="home_active_streams_title">%1$d active streams</string>
+    <string name="home_active_stream_line">%1$s · %2$s</string>
+    <string name="home_active_streams_close">Close</string>
 </resources>

@@ -199,4 +199,7 @@
     <string name="leavingsoon_postpone">Reporter de 30 jours</string>
     <string name="leavingsoon_request_removal">Demander la suppression</string>
     <string name="leavingsoon_refresh_cd">Actualiser</string>
+    <string name="home_active_streams_title">%1$d flux actifs</string>
+    <string name="home_active_stream_line">%1$s · %2$s</string>
+    <string name="home_active_streams_close">Fermer</string>
 </resources>

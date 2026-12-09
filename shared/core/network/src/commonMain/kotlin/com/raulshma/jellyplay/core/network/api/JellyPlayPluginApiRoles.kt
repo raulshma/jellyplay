@@ -19,7 +19,11 @@ import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.CatchUpEntry
 import com.raulshma.jellyplay.core.model.CatchUpSummary
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.LiveSession
 import com.raulshma.jellyplay.core.model.AniListReviews
+import com.raulshma.jellyplay.core.model.Branding
+import com.raulshma.jellyplay.core.model.UsagePreview
+import com.raulshma.jellyplay.core.model.AdminWhatsNewEntry
 import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
 import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
@@ -807,4 +811,42 @@ interface JellyPlayLeavingSoonRoutes {
 
     /** Request removal in Reclaimerr as the current user. */
     suspend fun requestLeavingSoonRemoval(jellyfinItemId: String, reason: String?): Result<Unit>
+}
+
+/**
+ * The server-ops role — branding, live sessions, cache epoch, Admin
+ * What's New, and usage counters (`jellyplay/branding…`, `jellyplay/sessions…`,
+ * `jellyplay/cache…`, `jellyplay/admin/…`, `jellyplay/usage…`).
+ * Returns core:model projections; null = old-plugin 404 degradation.
+ */
+interface JellyPlayOpsRoutes {
+    /** Authenticated branding face. */
+    suspend fun getBranding(): Result<Branding?>
+
+    /** Anonymous branding face for the login screen ([serverAddress] pre-session). */
+    suspend fun getPublicBranding(serverAddress: String?): Result<Branding?>
+
+    /** Saves the branding singleton (admin). */
+    suspend fun setBranding(branding: Branding): Result<Branding>
+
+    /** Live sessions for the header widget (IPs redacted server-side for non-admins). */
+    suspend fun getLiveSessions(): Result<List<LiveSession>?>
+
+    /** The current cache-invalidation epoch. */
+    suspend fun getCacheEpoch(): Result<Long?>
+
+    /** Bumps the epoch + broadcasts the wipe signal (admin). */
+    suspend fun invalidateCache(): Result<Long>
+
+    /** Admin What's New jump entries (admin). */
+    suspend fun getWhatsNew(): Result<List<AdminWhatsNewEntry>>
+
+    /** Local usage preview (admin). */
+    suspend fun getUsagePreview(): Result<UsagePreview?>
+
+    /** Sends the usage payload to the configured endpoint now (admin). */
+    suspend fun sendUsage(): Result<Boolean>
+
+    /** Records one opt-in usage event (no-op server-side while disabled). */
+    suspend fun recordUsageEvent(name: String): Result<Unit>
 }

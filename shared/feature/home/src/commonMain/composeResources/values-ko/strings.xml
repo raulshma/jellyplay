@@ -199,4 +199,7 @@
     <string name="leavingsoon_postpone">30일 연기</string>
     <string name="leavingsoon_request_removal">삭제 요청</string>
     <string name="leavingsoon_refresh_cd">새로고침</string>
+    <string name="home_active_streams_title">활성 스트림 %1$d개</string>
+    <string name="home_active_stream_line">%1$s · %2$s</string>
+    <string name="home_active_streams_close">닫기</string>
 </resources>

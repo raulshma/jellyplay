@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -198,6 +199,14 @@ internal class HomeViewModel(
     private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
     /** Library slice store — the Leaving Soon hide-watched flag rides the home query (Wave 4.3). */
     private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore? = null,
+    /** Active-streams reads (Wave 4.4); null (unwired tests) parks the header pill hidden. */
+    private val activeStreamsRepository: com.raulshma.jellyplay.core.data.repository.ActiveStreamsRepository? = null,
+    /**
+     * Resolved for its construction side effect (Wave 4.4): the cache-wipe
+     * coordinator starts collecting the events stream + epoch compare on
+     * init, so the home VM's construction is its start trigger.
+     */
+    @Suppress("unused") private val cacheInvalidationCoordinator: com.raulshma.jellyplay.core.data.repository.CacheInvalidationCoordinator? = null,
 ) : JellyPlayViewModel() {
 
     private val _uiState = stateFlow(HomeUiState())
@@ -218,6 +227,10 @@ internal class HomeViewModel(
 
     /** The presence chips' source of truth — collected at the chip row (see the KDoc for why this is not [HomeUiState]). */
     val presenceChips: StateFlow<List<HomePresenceChip>> get() = _presenceChips.flow
+
+    /** Live sessions for the header Active Streams pill (Wave 4.4) — own flow, presence precedent. */
+    private val _activeStreams = stateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>>(emptyList())
+    val activeStreams: StateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>> get() = _activeStreams.flow
 
     /**
      * The header fold's memoized
@@ -1075,6 +1088,46 @@ internal class HomeViewModel(
             // The chips' own flow (see [presenceChips]) — never a
             // whole-[HomeUiState] write per cadence tick.
             _presenceChips.set(chips)
+        }
+
+        // Active Streams pill poll (Wave 4.4): probe-once hide-forever per
+        // user (a null first read means the endpoint/plugin is absent), then
+        // a 30s cadence while online + foreground + signed in.
+        activeStreamsRepository?.let { streamsRepo ->
+            launch {
+                var probedForUserId: String? = null
+                var probedAvailable = false
+                combine(
+                    authRepository.currentUser.map { it?.id }.distinctUntilChanged(),
+                    offlineModeManager.offlineMode.map { it == OfflineMode.ONLINE }.distinctUntilChanged(),
+                    _homeForeground.flow,
+                ) { userId, online, foreground -> Triple(userId, online, foreground) }
+                    .collectLatest { (userId, online, foreground) ->
+                        if (userId == null || !online || !foreground) {
+                            _activeStreams.set(emptyList())
+                            return@collectLatest
+                        }
+                        if (probedForUserId != userId) {
+                            probedForUserId = userId
+                            probedAvailable = false
+                        }
+                        while (isActive) {
+                            if (probedForUserId == userId && !probedAvailable && _activeStreams.value.isEmpty()) {
+                                val first = streamsRepo.refresh()
+                                if (first == null) {
+                                    // Endpoint absent this session — hide forever for this user.
+                                    // (probedForUserId stays set; later ticks short-circuit below.)
+                                    break
+                                }
+                                probedAvailable = true
+                                _activeStreams.set(first)
+                            } else {
+                                streamsRepo.refresh()?.let { _activeStreams.set(it) }
+                            }
+                            kotlinx.coroutines.delay(30_000)
+                        }
+                    }
+            }
         }
 
         // Fold the search holder's one UI-shaped slice into HomeUiState (same

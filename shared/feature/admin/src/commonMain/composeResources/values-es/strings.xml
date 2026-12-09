@@ -520,4 +520,7 @@
     <string name="admin_catchup_top_watchlisted">Más en la lista</string>
     <string name="admin_catchup_counts">%1$s · vistos %2$d · descartados %3$d · en la lista %4$d</string>
     <string name="admin_catchup_empty">Aún no hay actividad de ponerse al día.</string>
+    <string name="admin_ops_whatsnew_title">Novedades</string>
+    <string name="admin_ops_usage_title">Estadísticas de uso</string>
+    <string name="admin_ops_usage_send">Enviar ahora</string>
 </resources>

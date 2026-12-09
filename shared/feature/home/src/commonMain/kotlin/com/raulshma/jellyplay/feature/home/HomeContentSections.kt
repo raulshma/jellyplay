@@ -1,7 +1,9 @@
 package com.raulshma.jellyplay.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,8 +47,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
+import com.raulshma.jellyplay.feature.home.generated.resources.home_active_stream_line
+import com.raulshma.jellyplay.feature.home.generated.resources.home_active_streams_close
+import com.raulshma.jellyplay.feature.home.generated.resources.home_active_streams_title
 import com.raulshma.jellyplay.feature.home.generated.resources.home_because_you_watched
 import com.raulshma.jellyplay.feature.home.generated.resources.home_coming_soon
 import com.raulshma.jellyplay.feature.home.generated.resources.home_details
@@ -392,6 +398,12 @@ internal fun HomeContentList(
      * whole-[HomeUiState] object.
      */
     presenceChips: StateFlow<List<HomePresenceChip>>,
+    /**
+     * Live sessions for the header Active Streams pill (Wave 4.4) — same
+     * dedicated-flow precedent as [presenceChips].
+     */
+    activeStreams: StateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>> =
+        kotlinx.coroutines.flow.MutableStateFlow(emptyList()),
 ) {
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -656,6 +668,16 @@ internal fun HomeContentList(
                         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                     )
                 }
+            }
+            // Active Streams pill (Wave 4.4): plugin live sessions, IP-redacted
+            // for non-admins server-side; tap opens the session list.
+            item(key = "active_streams_pill") {
+                HomeActiveStreamsLeaf(
+                    activeStreams = activeStreams,
+                    onOpenItem = callbacks.onItemClick,
+                    contentPad = state.contentPad,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                )
             }
 
             // ── the user-ordered pre-section trio (stats card / genre rail /
@@ -962,6 +984,93 @@ internal fun HomeContentList(
                 )
                 askContinueItem = null
                 renderInputs.mediaOnItemClick(askItem)
+            },
+        )
+    }
+}
+
+/**
+ * Active Streams pill leaf (Wave 4.4): the plugin live-sessions count pill;
+ * tap opens the session list dialog (user · device · title · progress).
+ * Renders nothing while the endpoint is unavailable or nobody is playing.
+ */
+@Composable
+private fun HomeActiveStreamsLeaf(
+    activeStreams: StateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>>,
+    onOpenItem: (String) -> Unit,
+    contentPad: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val sessions by activeStreams.collectAsStateWithLifecycle()
+    if (sessions.isEmpty()) return
+    var dialogOpen by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .padding(horizontal = contentPad)
+            .clip(ShapeCache.smooth16)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable { dialogOpen = true }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Icon(
+            Tabler.Outline.PlayerPlay,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = stringResource(Res.string.home_active_streams_title, sessions.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+    if (dialogOpen) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { dialogOpen = false },
+            title = { Text(stringResource(Res.string.home_active_streams_title, sessions.size)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sessions.forEach { session ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = session.itemId != null) {
+                                    dialogOpen = false
+                                    session.itemId?.let(onOpenItem)
+                                }
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    Res.string.home_active_stream_line,
+                                    session.userName.orEmpty(),
+                                    session.itemName.orEmpty(),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            val detail = listOfNotNull(
+                                session.deviceName?.takeIf { it.isNotBlank() },
+                                session.progressPercent?.let { "$it%" },
+                                session.playMethod,
+                                session.remoteEndPoint,
+                            ).joinToString(" · ")
+                            if (detail.isNotBlank()) {
+                                Text(
+                                    text = detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { dialogOpen = false }) {
+                    Text(stringResource(Res.string.home_active_streams_close))
+                }
             },
         )
     }

@@ -902,6 +902,16 @@ sealed class Route : NavKey {
         override val isModal = true
     }
 
+    /** Admin What's New jump list (Wave 4.4). */
+    @Serializable data object AdminWhatsNew : Route() {
+        override val isModal = true
+    }
+
+    /** Admin usage-statistics preview (Wave 4.4, `usage-stats` feature). */
+    @Serializable data object AdminUsageStats : Route() {
+        override val isModal = true
+    }
+
     @Serializable data object UserStatistics : Route()
 
     @Serializable data class UserStatisticsDetail(val userId: String) : Route() {

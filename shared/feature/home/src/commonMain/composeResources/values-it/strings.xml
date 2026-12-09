@@ -199,4 +199,7 @@
     <string name="leavingsoon_postpone">Rimanda di 30 giorni</string>
     <string name="leavingsoon_request_removal">Richiedi rimozione</string>
     <string name="leavingsoon_refresh_cd">Aggiorna</string>
+    <string name="home_active_streams_title">%1$d stream attivi</string>
+    <string name="home_active_stream_line">%1$s · %2$s</string>
+    <string name="home_active_streams_close">Chiudi</string>
 </resources>

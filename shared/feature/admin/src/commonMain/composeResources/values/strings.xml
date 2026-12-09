@@ -530,4 +530,7 @@
     <string name="admin_catchup_top_watchlisted">Most watchlisted</string>
     <string name="admin_catchup_counts">%1$s · watched %2$d · dismissed %3$d · watchlisted %4$d</string>
     <string name="admin_catchup_empty">No Catch Up activity yet.</string>
+    <string name="admin_ops_whatsnew_title">What's New</string>
+    <string name="admin_ops_usage_title">Usage Statistics</string>
+    <string name="admin_ops_usage_send">Send now</string>
 </resources>
