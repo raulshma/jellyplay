@@ -143,7 +143,9 @@ internal fun AppearanceDetailGroup(
     viewModel: AppearanceSettingsViewModel,
     activePicker: MutableState<PickerState<*>?>,
 ) {
-    var showElsewhereDialog by remember { mutableStateOf(false) }
+    // The Elsewhere dialog's ONE open slot: the config it was opened with, or
+    // null while closed — the open state carries its own payload.
+    var elsewhereOpenFor by remember { mutableStateOf<ElsewhereConfig?>(null) }
     SettingsGroup(
         icon = Tabler.Outline.Photo,
         title = stringResource(Res.string.settings_appearance_entry_detail),
@@ -351,7 +353,7 @@ internal fun AppearanceDetailGroup(
             subtitle = rowSubtitle(AppearanceRows.Elsewhere),
             trailingText = if (!elsewhereConfig.enabled) "Off" else elsewhereConfig.preferredRegion,
             highlighted = highlightSettingId == AppearanceRows.Elsewhere.id,
-            onClick = { showElsewhereDialog = true },
+            onClick = { elsewhereOpenFor = elsewhereConfig },
         )
 
         // ── Detail Section Order: the declared header row + the reorderable
@@ -420,13 +422,13 @@ internal fun AppearanceDetailGroup(
         }
     }
 
-    if (showElsewhereDialog) {
+    elsewhereOpenFor?.let { initial ->
         ElsewhereConfigDialog(
-            initial = elsewhereConfig,
-            onDismiss = { showElsewhereDialog = false },
+            initial = initial,
+            onDismiss = { elsewhereOpenFor = null },
             onSave = { updated ->
                 viewModel.edit { scope -> scope.library.setElsewhereConfig(updated) }
-                showElsewhereDialog = false
+                elsewhereOpenFor = null
             },
         )
     }

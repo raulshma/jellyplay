@@ -180,8 +180,9 @@ fun UpcomingCalendarScreen(
     )
 
     var showDatePicker by remember { mutableStateOf(false) }
-    var showModeMenu by remember { mutableStateOf(false) }
-    var showPrefsMenu by remember { mutableStateOf(false) }
+    // ONE open slot for the top-bar dropdowns: the mode and prefs menus can
+    // never be open at once, and no render site re-derives which one wins.
+    var openMenu by remember { mutableStateOf<CalendarTopBarMenu?>(null) }
     var pendingScrollDate by remember { mutableStateOf<LocalDate?>(null) }
 
     LaunchedEffect(pendingScrollDate, state.items, state.viewMode) {
@@ -211,12 +212,12 @@ fun UpcomingCalendarScreen(
                     CalendarPresentationMode.BACKDROP -> Tabler.Outline.Photo
                     CalendarPresentationMode.CARDS -> Tabler.Outline.LayoutGrid
                 }
-                IconButton(onClick = { showModeMenu = true }) {
+                IconButton(onClick = { openMenu = CalendarTopBarMenu.MODE }) {
                     Icon(modeIcon, contentDescription = null)
                 }
                 DropdownMenu(
-                    expanded = showModeMenu,
-                    onDismissRequest = { showModeMenu = false },
+                    expanded = openMenu == CalendarTopBarMenu.MODE,
+                    onDismissRequest = { openMenu = null },
                 ) {
                     PresentationMenuItem(
                         label = stringResource(Res.string.calendar_mode_list),
@@ -224,7 +225,7 @@ fun UpcomingCalendarScreen(
                         icon = Tabler.Outline.LayoutList,
                         onClick = {
                             viewModel.setPresentationMode(CalendarPresentationMode.LIST)
-                            showModeMenu = false
+                            openMenu = null
                         },
                     )
                     PresentationMenuItem(
@@ -233,7 +234,7 @@ fun UpcomingCalendarScreen(
                         icon = Tabler.Outline.Photo,
                         onClick = {
                             viewModel.setPresentationMode(CalendarPresentationMode.BACKDROP)
-                            showModeMenu = false
+                            openMenu = null
                         },
                     )
                     PresentationMenuItem(
@@ -242,24 +243,24 @@ fun UpcomingCalendarScreen(
                         icon = Tabler.Outline.LayoutGrid,
                         onClick = {
                             viewModel.setPresentationMode(CalendarPresentationMode.CARDS)
-                            showModeMenu = false
+                            openMenu = null
                         },
                     )
                 }
             }
             Box {
-                IconButton(onClick = { showPrefsMenu = true }) {
+                IconButton(onClick = { openMenu = CalendarTopBarMenu.PREFS }) {
                     Icon(
                         Tabler.Outline.AdjustmentsHorizontal,
                         contentDescription = stringResource(Res.string.calendar_prefs_cd),
                     )
                 }
                 CalendarPrefsDropdown(
-                    expanded = showPrefsMenu,
+                    expanded = openMenu == CalendarTopBarMenu.PREFS,
                     firstDayOfWeek = state.firstDayOfWeek,
                     use24hTime = state.use24hTime,
                     includeUnmonitored = state.includeUnmonitored,
-                    onDismiss = { showPrefsMenu = false },
+                    onDismiss = { openMenu = null },
                     onSelectFirstDay = viewModel::setFirstDayOfWeek,
                     onSelectTimeFormat = viewModel::setUse24hTime,
                     onToggleUnmonitored = viewModel::setIncludeUnmonitored,
@@ -660,6 +661,9 @@ private fun CalendarItemHost(
         )
     }
 }
+
+/** The top bar's dropdown menus — the vocabulary of the screen's one open menu slot. */
+private enum class CalendarTopBarMenu { MODE, PREFS }
 
 @Composable
 private fun PresentationMenuItem(
