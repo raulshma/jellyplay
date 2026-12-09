@@ -187,6 +187,7 @@ class RoutePredicatesTest {
         Route.Requests,
         Route.ActivityFeed,
         Route.CatchUp,
+        Route.LeavingSoon,
         Route.VideoBookmarks,
         Route.AdminHiddenContent,
         Route.AdminMaintenance,
@@ -293,7 +294,7 @@ class RoutePredicatesTest {
                 "UserStatistics", "StaleMedia", "WatchedMediaCleanup",
                 "Plugins", "PluginDetail", "PluginConfig",
                 // misc
-                "Newsletter", "ActivityFeed", "CatchUp", "Favorites", "PhotoAlbum", "About", "WhatsNew",
+                "Newsletter", "ActivityFeed", "CatchUp", "LeavingSoon", "Favorites", "PhotoAlbum", "About", "WhatsNew",
                 "Licenses",
                 "WatchProgressHeatmap", "SubtitleTester",
                 // home

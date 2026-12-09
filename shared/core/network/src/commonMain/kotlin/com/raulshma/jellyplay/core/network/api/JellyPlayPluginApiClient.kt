@@ -46,7 +46,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayCatchUpRoutes,
     JellyPlayDtddRoutes,
     JellyPlayWikidataRoutes,
-    JellyPlayReviewsRoutes
+    JellyPlayReviewsRoutes,
+    JellyPlayLeavingSoonRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -1196,6 +1197,28 @@ data class JellyPlayTranslationResult(
 @Serializable
 data class JellyPlayTranslationLanguagesResult(
     val languages: List<String> = emptyList(),
+)
+
+/** One dated removal (`GET jellyplay/leaving-soon`). */
+@Serializable
+data class JellyPlayLeavingSoonEntry(
+    val itemKey: String,
+    val jellyfinItemId: String? = null,
+    val title: String = "",
+    val leavesAt: Long = 0,
+    val providerKey: String = "",
+    val sizeBytes: Long = 0,
+)
+
+@Serializable
+data class JellyPlayLeavingSoonResult(
+    val entries: List<JellyPlayLeavingSoonEntry> = emptyList(),
+    val totalReclaimableBytes: Long = 0,
+)
+
+@Serializable
+data class JellyPlayLeavingSoonRefreshResult(
+    val count: Int = 0,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

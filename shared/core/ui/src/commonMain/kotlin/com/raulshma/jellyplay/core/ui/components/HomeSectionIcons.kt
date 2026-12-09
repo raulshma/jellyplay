@@ -12,6 +12,7 @@ import com.composables.icons.tabler.outline.Compass
 import com.composables.icons.tabler.outline.DeviceTv
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Folders
+import com.composables.icons.tabler.outline.Hourglass
 import com.composables.icons.tabler.outline.LayersLinked
 import com.composables.icons.tabler.outline.Pinned
 import com.composables.icons.tabler.outline.PlayerPlay
@@ -49,4 +50,5 @@ fun homeSectionIcon(type: HomeSectionType): ImageVector = when (type) {
     HomeSectionType.PINNED -> Tabler.Outline.Pinned
     HomeSectionType.DISCOVER -> Tabler.Outline.Compass
     HomeSectionType.PLUGIN_ROW -> Tabler.Outline.Sparkles
+    HomeSectionType.LEAVING_SOON -> Tabler.Outline.Hourglass
 }

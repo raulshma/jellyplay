@@ -237,6 +237,8 @@ data class MediaTagConfig(
     val mdblistShowPercent: Boolean = false,
     val mdblistScaleOnPosters: Boolean = true,
     val transcodeProbeEnabled: Boolean = false,
+    /** Leaving Soon home row: hide already-watched entries (Wave 4.3). */
+    val leavingSoonHideWatched: Boolean = false,
     val maxNamedRatings: Int = 3,
     val maxGenreTags: Int = 3,
     val maxLogos: Int = 2,

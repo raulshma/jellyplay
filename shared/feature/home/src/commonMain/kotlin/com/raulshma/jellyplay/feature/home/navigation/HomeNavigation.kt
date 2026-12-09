@@ -72,6 +72,13 @@ fun EntryProviderScope<NavKey>.homeSection(
             onOpenItem = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
         )
     }
+
+    entry<Route.LeavingSoon> {
+        com.raulshma.jellyplay.feature.home.LeavingSoonScreen(
+            onBack = { navigator.goBack() },
+            onOpenItem = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
+        )
+    }
 }
 
 /**

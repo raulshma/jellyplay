@@ -20,6 +20,7 @@ import com.raulshma.jellyplay.core.model.CatchUpEntry
 import com.raulshma.jellyplay.core.model.CatchUpSummary
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
 import com.raulshma.jellyplay.core.model.AniListReviews
+import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
 import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.WikidataAwards
@@ -780,4 +781,30 @@ interface JellyPlayReviewsRoutes {
 
     /** Target language codes the configured instance accepts from English. */
     suspend fun getTranslationLanguages(): Result<List<String>>
+}
+
+/**
+ * The Leaving Soon role — the `leaving-soon` contract area
+ * (`jellyplay/leaving-soon…`): the dated-removal snapshot and
+ * keep/postpone/mark/request-removal actions. Returns core:model
+ * projections; null = old-plugin 404 degradation.
+ */
+interface JellyPlayLeavingSoonRoutes {
+    /** The snapshot (soonest first) with the total reclaimable size. */
+    suspend fun getLeavingSoon(): Result<LeavingSoonSnapshot?>
+
+    /** Forces a snapshot refresh; returns the row count. */
+    suspend fun refreshLeavingSoon(): Result<Int>
+
+    /** Keep: remove from the removal collection / protect the candidate. */
+    suspend fun keepLeavingSoon(jellyfinItemId: String): Result<Unit>
+
+    /** Postpone the removal by [days] (null resets the Maintainerr timer). */
+    suspend fun postponeLeavingSoon(jellyfinItemId: String, days: Int?): Result<Unit>
+
+    /** Mark for removal (Maintainerr manual collection). */
+    suspend fun markLeavingSoon(jellyfinItemId: String): Result<Unit>
+
+    /** Request removal in Reclaimerr as the current user. */
+    suspend fun requestLeavingSoonRemoval(jellyfinItemId: String, reason: String?): Result<Unit>
 }

@@ -1390,7 +1390,6 @@
     <string name="settings_seerr_search_collections_subtitle">Derive collection cards from matching Seerr movies</string>
     <string name="settings_seerr_available_poster_links">Available Posters Open in Jellyfin</string>
     <string name="settings_seerr_available_poster_links_subtitle">Link available Seerr results straight to the library item</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_appearance_entry_media_tags">Tag poster e media</string>
     <string name="settings_appearance_entry_media_tags_subtitle">Layout, gruppi di tag, scale, regole e preset</string>
     <string name="settings_mediatags_enabled">Tag media attivati</string>
@@ -1497,4 +1496,6 @@
     <string name="settings_mediatags_apply_import">Applica importazione</string>
     <string name="settings_mediatags_import_invalid">Quel JSON non è una configurazione tag valida.</string>
     <string name="settings_mediatags_diff_none">Nessuna modifica.</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="settings_mediatags_leaving_hide_watched">In scadenza: nascondi quelli visti</string>
 </resources>

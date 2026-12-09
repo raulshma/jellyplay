@@ -26,6 +26,8 @@ import com.composables.icons.tabler.outline.ArrowsSplit
 import com.composables.icons.tabler.outline.Bell
 import com.composables.icons.tabler.outline.BellOff
 import com.composables.icons.tabler.outline.Bookmark
+import com.composables.icons.tabler.outline.Clock
+import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Eye
 
@@ -78,6 +80,10 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_everywhere
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_keep
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_mark
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_postpone
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_request_removal
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_video_bookmarks
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_unhide_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
@@ -409,6 +415,13 @@ internal fun rememberMediaOptions(
     hiddenContentEnabled: Boolean = false,
     canToggleHiddenContent: Boolean = false,
     onToggleHiddenContent: () -> Unit = {},
+    // ── Leaving Soon (Wave 4.3): Keep/Postpone when leaving; Mark/Request otherwise. ──
+    leavingSoonEntry: com.raulshma.jellyplay.core.model.TagLeaving? = null,
+    leavingSoonActionsAvailable: Boolean = false,
+    onKeepLeavingSoon: () -> Unit = {},
+    onPostponeLeavingSoon: () -> Unit = {},
+    onMarkLeavingSoon: () -> Unit = {},
+    onRequestLeavingSoonRemoval: () -> Unit = {},
     // ── Video Bookmarks library entry (Wave 3.3). ──
     onOpenVideoBookmarks: () -> Unit = {},
 ): List<MediaOption> {
@@ -470,6 +483,10 @@ internal fun rememberMediaOptions(
     val labelEnableSpoilerGuard = stringResource(Res.string.detail_option_enable_spoiler_guard)
     val labelDisableSpoilerGuard = stringResource(Res.string.detail_option_disable_spoiler_guard)
     val labelHideEverywhere = stringResource(Res.string.detail_option_hide_everywhere)
+    val labelLeavingKeep = stringResource(Res.string.detail_option_leaving_keep)
+    val labelLeavingPostpone = stringResource(Res.string.detail_option_leaving_postpone)
+    val labelLeavingMark = stringResource(Res.string.detail_option_leaving_mark)
+    val labelLeavingRequestRemoval = stringResource(Res.string.detail_option_leaving_request_removal)
     val labelVideoBookmarks = stringResource(Res.string.detail_option_video_bookmarks)
     val labelUnhideEverywhere = stringResource(Res.string.detail_option_unhide_everywhere)
     val labelShowInNextUp = stringResource(Res.string.detail_option_show_in_next_up)
@@ -518,6 +535,8 @@ internal fun rememberMediaOptions(
         canReportIssue, reportIssueBadge, reportIssueAccent, labelReportIssue,
         canManageMovie, canAddToRadarr, canAddToSonarr, canSearchReleases,
         labelManageMovie, labelAddToRadarr, labelAddToSonarr, labelSearchReleases,
+        leavingSoonEntry, leavingSoonActionsAvailable,
+        labelLeavingKeep, labelLeavingPostpone, labelLeavingMark, labelLeavingRequestRemoval,
         canRenamePlaylist, canDeletePlaylist, labelRenamePlaylist, labelDeletePlaylist) {
         buildList {
             if (canRenamePlaylist) {
@@ -820,6 +839,50 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         onToggleHiddenContent()
+                    }
+                )
+            }
+            // Leaving Soon (Wave 4.3): Keep/Postpone while leaving; Mark/Request otherwise.
+            if (!isPlaylist && leavingSoonEntry != null) {
+                add(
+                    MediaOption(
+                        id = "leaving_soon_keep",
+                        label = labelLeavingKeep,
+                        icon = Tabler.Outline.Heart,
+                    ) {
+                        onClose()
+                        onKeepLeavingSoon()
+                    }
+                )
+                add(
+                    MediaOption(
+                        id = "leaving_soon_postpone",
+                        label = labelLeavingPostpone,
+                        icon = Tabler.Outline.Clock,
+                    ) {
+                        onClose()
+                        onPostponeLeavingSoon()
+                    }
+                )
+            } else if (!isPlaylist && leavingSoonActionsAvailable) {
+                add(
+                    MediaOption(
+                        id = "leaving_soon_mark",
+                        label = labelLeavingMark,
+                        icon = Tabler.Outline.Clock,
+                    ) {
+                        onClose()
+                        onMarkLeavingSoon()
+                    }
+                )
+                add(
+                    MediaOption(
+                        id = "leaving_soon_request_removal",
+                        label = labelLeavingRequestRemoval,
+                        icon = Tabler.Outline.Trash,
+                    ) {
+                        onClose()
+                        onRequestLeavingSoonRemoval()
                     }
                 )
             }

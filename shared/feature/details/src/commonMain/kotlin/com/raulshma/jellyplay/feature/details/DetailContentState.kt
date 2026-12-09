@@ -415,6 +415,17 @@ internal data class UserDataCallbacks(
     val hiddenContentEnabled: Boolean = false,
     val canToggleHiddenContent: Boolean = false,
     val onToggleHiddenContent: () -> Unit = {},
+    /**
+     * Leaving Soon ⋮ actions (Wave 4.3): [leavingSoonEntry] non-null means
+     * this title is leaving (Keep/Postpone render); Mark/Request render
+     * for Movie/Series when [leavingSoonActionsAvailable].
+     */
+    val leavingSoonEntry: com.raulshma.jellyplay.core.model.TagLeaving? = null,
+    val leavingSoonActionsAvailable: Boolean = false,
+    val onKeepLeavingSoon: () -> Unit = {},
+    val onPostponeLeavingSoon: () -> Unit = {},
+    val onMarkLeavingSoon: () -> Unit = {},
+    val onRequestLeavingSoonRemoval: () -> Unit = {},
 )
 
 /**

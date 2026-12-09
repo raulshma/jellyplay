@@ -192,4 +192,11 @@
     <string name="catchup_season_picker_title">标记已看到第几季</string>
     <string name="catchup_season_option">第 %1$d 季及更早</string>
     <string name="catchup_season_cancel">取消</string>
+    <string name="leavingsoon_title">即将下架</string>
+    <string name="leavingsoon_empty">暂无即将下架的内容。</string>
+    <string name="leavingsoon_total_reclaimable">移除后可释放 %1$s</string>
+    <string name="leavingsoon_keep">保留</string>
+    <string name="leavingsoon_postpone">延期 30 天</string>
+    <string name="leavingsoon_request_removal">申请移除</string>
+    <string name="leavingsoon_refresh_cd">刷新</string>
 </resources>

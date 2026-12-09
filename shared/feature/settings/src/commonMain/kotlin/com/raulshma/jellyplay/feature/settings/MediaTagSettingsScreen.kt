@@ -154,6 +154,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_medi
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_spacing_tight
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_strict_language
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_text_overrides
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_leaving_hide_watched
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_transcode_probe
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_transcode_probe_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_user_rating_dash
@@ -554,6 +555,13 @@ fun MediaTagSettingsScreen(
                 subtitle = stringResource(Res.string.settings_mediatags_transcode_probe_subtitle),
                 checked = config.transcodeProbeEnabled,
                 onCheckedChange = { checked -> viewModel.update { it.copy(transcodeProbeEnabled = checked) } },
+            )
+            SettingToggleItem(
+                icon = Tabler.Outline.Tag,
+                title = stringResource(Res.string.settings_mediatags_leaving_hide_watched),
+                subtitle = null,
+                checked = config.leavingSoonHideWatched,
+                onCheckedChange = { checked -> viewModel.update { it.copy(leavingSoonHideWatched = checked) } },
             )
 
             MediaTagSectionTitle(stringResource(Res.string.settings_mediatags_section_admin))

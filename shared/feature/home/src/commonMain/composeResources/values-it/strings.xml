@@ -192,4 +192,11 @@
     <string name="catchup_season_picker_title">Segna come visto fino alla stagione</string>
     <string name="catchup_season_option">Stagione %1$d e precedenti</string>
     <string name="catchup_season_cancel">Annulla</string>
+    <string name="leavingsoon_title">In scadenza</string>
+    <string name="leavingsoon_empty">Nulla è in scadenza a breve.</string>
+    <string name="leavingsoon_total_reclaimable">Libera %1$s alla rimozione</string>
+    <string name="leavingsoon_keep">Tieni</string>
+    <string name="leavingsoon_postpone">Rimanda di 30 giorni</string>
+    <string name="leavingsoon_request_removal">Richiedi rimozione</string>
+    <string name="leavingsoon_refresh_cd">Aggiorna</string>
 </resources>

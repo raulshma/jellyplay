@@ -113,6 +113,7 @@ descriptor.idFor("COLLECTION_7"),
                 HomeSectionType.RECENTLY_ADDED,
                 HomeSectionType.RECOMMENDATIONS,
                 HomeSectionType.DISCOVER,
+                HomeSectionType.LEAVING_SOON,
             ),
             HomeSectionType.CONFIGURABLE,
         )

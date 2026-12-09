@@ -676,7 +676,6 @@
     <string name="detail_dtdd_not_reported">%1$s：未报告</string>
     <string name="detail_dtdd_search_topics">搜索主题</string>
     <string name="detail_dtdd_done">完成</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_wikidata_awards_title">奖项</string>
     <string name="detail_ribbon_certified_fresh">RT 新鲜认证</string>
     <string name="detail_ribbon_letterboxd">Letterboxd 前 250 #%1$d</string>
@@ -685,4 +684,9 @@
     <string name="detail_anilist_reviews_title">AniList 评论</string>
     <string name="detail_reviews_translate">翻译</string>
     <string name="detail_reviews_show_original">显示原文</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_option_leaving_keep">保留（取消移除）</string>
+    <string name="detail_option_leaving_postpone">移除延期 30 天</string>
+    <string name="detail_option_leaving_mark">标记为待移除</string>
+    <string name="detail_option_leaving_request_removal">申请移除</string>
 </resources>

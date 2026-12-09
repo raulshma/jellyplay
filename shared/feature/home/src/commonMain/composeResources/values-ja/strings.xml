@@ -192,4 +192,11 @@
     <string name="catchup_season_picker_title">シーズンまで視聴済みにする</string>
     <string name="catchup_season_option">シーズン%1$d まで</string>
     <string name="catchup_season_cancel">キャンセル</string>
+    <string name="leavingsoon_title">まもなく終了</string>
+    <string name="leavingsoon_empty">まもなく終了するものはありません。</string>
+    <string name="leavingsoon_total_reclaimable">削除すると %1$s を解放</string>
+    <string name="leavingsoon_keep">保持</string>
+    <string name="leavingsoon_postpone">30日延期</string>
+    <string name="leavingsoon_request_removal">削除をリクエスト</string>
+    <string name="leavingsoon_refresh_cd">更新</string>
 </resources>

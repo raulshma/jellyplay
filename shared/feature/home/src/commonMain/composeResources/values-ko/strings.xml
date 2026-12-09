@@ -192,4 +192,11 @@
     <string name="catchup_season_picker_title">시즌까지 시청함으로 표시</string>
     <string name="catchup_season_option">시즌 %1$d 및 이전</string>
     <string name="catchup_season_cancel">취소</string>
+    <string name="leavingsoon_title">곧 종료 예정</string>
+    <string name="leavingsoon_empty">곧 종료되는 항목이 없습니다.</string>
+    <string name="leavingsoon_total_reclaimable">제거 시 %1$s 확보</string>
+    <string name="leavingsoon_keep">유지</string>
+    <string name="leavingsoon_postpone">30일 연기</string>
+    <string name="leavingsoon_request_removal">삭제 요청</string>
+    <string name="leavingsoon_refresh_cd">새로고침</string>
 </resources>

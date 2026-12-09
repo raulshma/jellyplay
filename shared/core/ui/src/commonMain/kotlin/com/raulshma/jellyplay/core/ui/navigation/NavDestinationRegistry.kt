@@ -11,6 +11,7 @@ import com.composables.icons.tabler.outline.Disc
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Flame
 import com.composables.icons.tabler.outline.Home
+import com.composables.icons.tabler.outline.Hourglass
 import com.composables.icons.tabler.outline.Library
 import com.composables.icons.tabler.outline.ListDetails
 import com.composables.icons.tabler.outline.Mail
@@ -213,6 +214,7 @@ val NAV_DESTINATIONS: List<NavDestination> = listOf(
     NavDestination(Route.ArrQueue, "ArrQueue", Tabler.Outline.Stack, "Arr Queue", NavDestinationGroup.Tools, railOrder = 11),
     NavDestination(Route.ActivityFeed, "ActivityFeed", Tabler.Outline.ListDetails, "Activity", NavDestinationGroup.Tools, railOrder = 12),
     NavDestination(Route.CatchUp, "CatchUp", Tabler.Outline.Clock, "Catch Up", NavDestinationGroup.Tools, railOrder = 17),
+    NavDestination(Route.LeavingSoon, "LeavingSoon", Tabler.Outline.Hourglass, "Leaving Soon", NavDestinationGroup.Tools, railOrder = 18),
     NavDestination(Route.SeerrDiscover(), "SeerrDiscover", Tabler.Outline.Compass, "Discover", NavDestinationGroup.Tools, railOrder = 13),
     NavDestination(Route.Settings, "Settings", Tabler.Outline.Settings, "Settings", NavDestinationGroup.System, railOrder = 15),
     NavDestination(Route.AdminDashboard, "AdminDashboard", Tabler.Outline.Shield, "Admin", NavDestinationGroup.System, railOrder = 16),

@@ -1386,7 +1386,6 @@
     <string name="settings_seerr_search_collections_subtitle">Derive collection cards from matching Seerr movies</string>
     <string name="settings_seerr_available_poster_links">Available Posters Open in Jellyfin</string>
     <string name="settings_seerr_available_poster_links_subtitle">Link available Seerr results straight to the library item</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_appearance_entry_media_tags">포스터 및 미디어 태그</string>
     <string name="settings_appearance_entry_media_tags_subtitle">레이아웃, 태그 그룹, 배율, 규칙 및 프리셋</string>
     <string name="settings_mediatags_enabled">미디어 태그 사용</string>
@@ -1493,4 +1492,6 @@
     <string name="settings_mediatags_apply_import">가져오기 적용</string>
     <string name="settings_mediatags_import_invalid">해당 JSON은 유효한 미디어 태그 설정이 아닙니다.</string>
     <string name="settings_mediatags_diff_none">변경 사항 없음.</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="settings_mediatags_leaving_hide_watched">곧 종료: 시청함 숨기기</string>
 </resources>

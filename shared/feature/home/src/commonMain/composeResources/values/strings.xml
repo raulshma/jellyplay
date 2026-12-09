@@ -202,4 +202,11 @@
     <string name="catchup_season_picker_title">Mark watched up to season</string>
     <string name="catchup_season_option">Season %1$d and earlier</string>
     <string name="catchup_season_cancel">Cancel</string>
+    <string name="leavingsoon_title">Leaving Soon</string>
+    <string name="leavingsoon_empty">Nothing is leaving soon.</string>
+    <string name="leavingsoon_total_reclaimable">Reclaims %1$s when removed</string>
+    <string name="leavingsoon_keep">Keep</string>
+    <string name="leavingsoon_postpone">Postpone 30 days</string>
+    <string name="leavingsoon_request_removal">Request removal</string>
+    <string name="leavingsoon_refresh_cd">Refresh</string>
 </resources>

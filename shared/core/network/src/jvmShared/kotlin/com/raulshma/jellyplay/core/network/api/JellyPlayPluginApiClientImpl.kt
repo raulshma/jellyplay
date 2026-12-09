@@ -19,6 +19,7 @@ import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
 import com.raulshma.jellyplay.core.model.AniListReviews
+import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
 import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.WikidataAwards
@@ -1078,6 +1079,52 @@ class JellyPlayPluginApiClientImpl(
             ?: throw Exception("JellyPlay translation languages fetch failed")
         json.decodeFromString<JellyPlayTranslationLanguagesResult>(text).languages
     }
+
+    // ------------------------------------------------------------------
+    // Leaving Soon (Maintainerr / Reclaimerr)
+    // ------------------------------------------------------------------
+
+    override suspend fun getLeavingSoon(): Result<LeavingSoonSnapshot?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/leaving-soon") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayLeavingSoonResult>(text).toModel()
+    }
+
+    override suspend fun refreshLeavingSoon(): Result<Int> = runCatchingIO {
+        val text = requester.postForText("/jellyplay/leaving-soon/refresh", "{}", "JellyPlay leaving-soon refresh failed")
+        json.decodeFromString<JellyPlayLeavingSoonRefreshResult>(text).count
+    }
+
+    override suspend fun keepLeavingSoon(jellyfinItemId: String): Result<Unit> = runCatchingIO {
+        requester.postForText("/jellyplay/leaving-soon/keep", leavingSoonBody(jellyfinItemId), "JellyPlay leaving-soon keep failed")
+        Unit
+    }
+
+    override suspend fun postponeLeavingSoon(jellyfinItemId: String, days: Int?): Result<Unit> = runCatchingIO {
+        val body = buildJsonObject {
+            put("jellyfinItemId", jellyfinItemId)
+            days?.let { put("days", it) }
+        }
+        requester.postForText("/jellyplay/leaving-soon/postpone", body.toString(), "JellyPlay leaving-soon postpone failed")
+        Unit
+    }
+
+    override suspend fun markLeavingSoon(jellyfinItemId: String): Result<Unit> = runCatchingIO {
+        requester.postForText("/jellyplay/leaving-soon/mark", leavingSoonBody(jellyfinItemId), "JellyPlay leaving-soon mark failed")
+        Unit
+    }
+
+    override suspend fun requestLeavingSoonRemoval(jellyfinItemId: String, reason: String?): Result<Unit> = runCatchingIO {
+        val body = buildJsonObject {
+            put("jellyfinItemId", jellyfinItemId)
+            reason?.let { put("reason", it) }
+        }
+        requester.postForText("/jellyplay/leaving-soon/request-removal", body.toString(), "JellyPlay leaving-soon request removal failed")
+        Unit
+    }
+
+    private fun leavingSoonBody(jellyfinItemId: String) = buildJsonObject {
+        put("jellyfinItemId", jellyfinItemId)
+    }.toString()
 
     // ------------------------------------------------------------------
     // maintenance mode

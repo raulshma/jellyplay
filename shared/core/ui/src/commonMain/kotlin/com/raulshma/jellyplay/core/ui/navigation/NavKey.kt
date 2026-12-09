@@ -132,6 +132,9 @@ sealed class Route : NavKey {
     /** Catch Up triage deck (Wave 4.3): swipe/keyboard unwatched-media deck. */
     @Serializable data object CatchUp : Route()
 
+    /** Leaving Soon (Wave 4.3): dated removals from Maintainerr/Reclaimerr. */
+    @Serializable data object LeavingSoon : Route()
+
     // ───────────────────────── Details ─────────────────────────
 
     /**

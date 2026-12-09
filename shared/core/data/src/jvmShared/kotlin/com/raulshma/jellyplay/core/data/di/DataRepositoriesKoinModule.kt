@@ -15,6 +15,8 @@ import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceReposit
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepository
 import com.raulshma.jellyplay.core.data.repository.CatchUpRepository
 import com.raulshma.jellyplay.core.data.repository.CatchUpRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.LeavingSoonRepository
+import com.raulshma.jellyplay.core.data.repository.LeavingSoonRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.MediaTagStore
 import com.raulshma.jellyplay.core.data.repository.MediaTagStoreImpl
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepositoryImpl
@@ -312,6 +314,16 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<CatchUpRepository> { get<CatchUpRepositoryImpl>() }
+
+    // Leaving Soon (Wave 4.3): snapshot + provider actions over the plugin routes.
+    single {
+        LeavingSoonRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+        )
+    }
+    single<LeavingSoonRepository> { get<LeavingSoonRepositoryImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

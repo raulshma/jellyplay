@@ -366,4 +366,5 @@
     <string name="settings_mediatags_apply_import">Apply import</string>
     <string name="settings_mediatags_import_invalid">That JSON is not a valid media-tag config.</string>
     <string name="settings_mediatags_diff_none">No changes.</string>
+    <string name="settings_mediatags_leaving_hide_watched">Leaving soon: hide watched entries</string>
 </resources>

@@ -84,6 +84,7 @@ internal val dataProfileSyncModule: Module = module {
             statusStore = get(),
             featureGate = get(),
             libraryClient = { koin.get() },
+            leavingSoonApi = get(),
         )
     }
 

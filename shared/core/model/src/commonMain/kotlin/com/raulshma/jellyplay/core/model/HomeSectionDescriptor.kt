@@ -194,6 +194,13 @@ private val homeSectionDescriptors: Map<HomeSectionType, HomeSectionDescriptor> 
                 isConfigurable = true,
                 dynamicIdPrefix = "discover_",
             )
+            HomeSectionType.LEAVING_SOON -> HomeSectionDescriptor(
+                type = type,
+                id = "leaving_soon",
+                displayName = "Leaving Soon",
+                description = "Titles scheduled for removal by Maintainerr or Reclaimerr",
+                isConfigurable = true,
+            )
             HomeSectionType.PLUGIN_ROW -> HomeSectionDescriptor(
                 type = type,
                 id = null,

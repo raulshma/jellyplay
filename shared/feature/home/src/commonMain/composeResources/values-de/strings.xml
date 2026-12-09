@@ -191,4 +191,11 @@
     <string name="catchup_season_picker_title">Bis Staffel als gesehen markieren</string>
     <string name="catchup_season_option">Staffel %1$d und früher</string>
     <string name="catchup_season_cancel">Abbrechen</string>
+    <string name="leavingsoon_title">Bald nicht mehr verfügbar</string>
+    <string name="leavingsoon_empty">Nichts geht bald.</string>
+    <string name="leavingsoon_total_reclaimable">Gibt %1$s frei, wenn entfernt</string>
+    <string name="leavingsoon_keep">Behalten</string>
+    <string name="leavingsoon_postpone">30 Tage aufschieben</string>
+    <string name="leavingsoon_request_removal">Entfernung beantragen</string>
+    <string name="leavingsoon_refresh_cd">Aktualisieren</string>
 </resources>

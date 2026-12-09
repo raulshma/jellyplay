@@ -127,6 +127,12 @@ sealed interface DetailUiEvent {
     /** Toggles the global Hidden Content suppression for the current item (Wave 3.2). */
     data object ToggleHiddenContent : DetailUiEvent
 
+    /** Leaving Soon ⋮ actions (Wave 4.3). */
+    data object KeepLeavingSoon : DetailUiEvent
+    data object PostponeLeavingSoon : DetailUiEvent
+    data object MarkLeavingSoon : DetailUiEvent
+    data object RequestLeavingSoonRemoval : DetailUiEvent
+
     /** Confirms hiding the current item everywhere; [snooze] arms the 15-minute prompt snooze. */
     data class ConfirmHiddenHide(val snooze: Boolean) : DetailUiEvent
 

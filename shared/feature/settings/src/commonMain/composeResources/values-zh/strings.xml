@@ -1388,7 +1388,6 @@
     <string name="settings_seerr_search_collections_subtitle">Derive collection cards from matching Seerr movies</string>
     <string name="settings_seerr_available_poster_links">Available Posters Open in Jellyfin</string>
     <string name="settings_seerr_available_poster_links_subtitle">Link available Seerr results straight to the library item</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_appearance_entry_media_tags">海报与媒体标签</string>
     <string name="settings_appearance_entry_media_tags_subtitle">布局、标签组、刻度、规则与预设</string>
     <string name="settings_mediatags_enabled">已启用媒体标签</string>
@@ -1495,4 +1494,6 @@
     <string name="settings_mediatags_apply_import">应用导入</string>
     <string name="settings_mediatags_import_invalid">该 JSON 不是有效的媒体标签配置。</string>
     <string name="settings_mediatags_diff_none">无更改。</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="settings_mediatags_leaving_hide_watched">即将下架：隐藏已观看</string>
 </resources>

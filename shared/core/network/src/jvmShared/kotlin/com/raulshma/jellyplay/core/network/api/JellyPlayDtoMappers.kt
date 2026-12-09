@@ -28,6 +28,8 @@ import com.raulshma.jellyplay.core.model.ContentWarning
 import com.raulshma.jellyplay.core.model.DtddCatalogTopic
 import com.raulshma.jellyplay.core.model.AniListReview
 import com.raulshma.jellyplay.core.model.AniListReviews
+import com.raulshma.jellyplay.core.model.LeavingSoonEntry
+import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
 import com.raulshma.jellyplay.core.model.AwardRibbons
 import com.raulshma.jellyplay.core.model.DtddWarnings
 import com.raulshma.jellyplay.core.model.WikidataAward
@@ -332,6 +334,15 @@ fun JellyPlayAniListReviewsEntry.toModel(): AniListReviews =
                 url = review.url,
             )
         },
+    )
+
+/** [JellyPlayLeavingSoonResult] → the snapshot model (soonest-first re-sorted client-side). */
+fun JellyPlayLeavingSoonResult.toModel(): LeavingSoonSnapshot =
+    LeavingSoonSnapshot(
+        entries = entries.map { entry ->
+            LeavingSoonEntry(entry.itemKey, entry.jellyfinItemId, entry.title, entry.leavesAt, entry.providerKey, entry.sizeBytes)
+        },
+        totalReclaimableBytes = totalReclaimableBytes,
     )
 
 /** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */

@@ -97,6 +97,8 @@ class DesktopRailRegistryContractTest {
                 Route.Shortcuts,
                 Route.Settings,
                 Route.AdminDashboard,
+                Route.CatchUp,
+                Route.LeavingSoon,
             ),
             DESKTOP_RAIL_ROUTES,
             "the desktop rail order changed — a deliberate desktop product decision must re-record this sequence",

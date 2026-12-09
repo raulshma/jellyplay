@@ -196,6 +196,8 @@ internal class HomeViewModel(
     private val requestSupport: SeerrRequestSupport? = null,
     /** Maintenance Mode state (Wave 3.5); null (unwired tests) hides the banner. */
     private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
+    /** Library slice store — the Leaving Soon hide-watched flag rides the home query (Wave 4.3). */
+    private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore? = null,
 ) : JellyPlayViewModel() {
 
     private val _uiState = stateFlow(HomeUiState())
@@ -762,6 +764,24 @@ internal class HomeViewModel(
             // coroutine from completing while the child collector runs.
         }
 
+        // Leaving Soon hide-watched flips re-stamp the query flag and refetch
+        // (Wave 4.3); the main collector applies the same flag on its reads.
+        libraryStore?.let { store ->
+            launch {
+                store.library
+                    .map { it.mediaTagConfig.leavingSoonHideWatched }
+                    .distinctUntilChanged()
+                    .collect { hideWatched ->
+                        if (sectionPrefs.query.leavingSoonHideWatched != hideWatched) {
+                            sectionPrefs = sectionPrefs.copy(
+                                query = sectionPrefs.query.copy(leavingSoonHideWatched = hideWatched),
+                            )
+                            refresh()
+                        }
+                    }
+            }
+        }
+
         launch {
             var hasSeenHomePreferences = false
             var lastNewBadgeDays: Int? = null
@@ -799,7 +819,14 @@ internal class HomeViewModel(
             }.collect { prefs ->
                 // The shared slice→prefs mapping (the store's commands read
                 // through the same function) — no hand-copied field list here.
-                val newSectionPrefs = prefs.home.toSectionPrefs()
+                val baseSectionPrefs = prefs.home.toSectionPrefs()
+                val newSectionPrefs = libraryStore?.let { store ->
+                    baseSectionPrefs.copy(
+                        query = baseSectionPrefs.query.copy(
+                            leavingSoonHideWatched = store.library.value.mediaTagConfig.leavingSoonHideWatched,
+                        ),
+                    )
+                } ?: baseSectionPrefs
                 val homeSectionPrefsChanged = hasSeenHomePreferences && newSectionPrefs != sectionPrefs
 
                 hasSeenHomePreferences = true

@@ -59,6 +59,12 @@ data class HomeSectionQuery(
      * [cacheKey] so a flip re-fetches (the SWR snapshot re-assembles too).
      */
     val myMediaHiddenLibraryIds: Set<String> = emptySet(),
+    /**
+     * Leaving Soon home row: drop already-watched entries client-side
+     * (the `leavingSoonHideWatched` media-tag config, Wave 4.3). Rides
+     * [cacheKey] so a flip re-fetches.
+     */
+    val leavingSoonHideWatched: Boolean = false,
 ) {
     /**
      * Structural fingerprint of the query params, used as the `cacheKey` for both
@@ -72,6 +78,6 @@ data class HomeSectionQuery(
     fun cacheKey(): String = cachedKey
 
     private val cachedKey by lazy {
-        "${enabledSections.sortedBy { it.name }}|$libraryHomeSectionOverrides|$nextUpRewatching|$nextUpMaxDays|$nextUpExcludedSeriesIds|$hiddenCwItemIds|$pinnedSections|$discoverRows|$classicRows|$excludeActiveSessions|$myMediaHiddenLibraryIds"
+        "${enabledSections.sortedBy { it.name }}|$libraryHomeSectionOverrides|$nextUpRewatching|$nextUpMaxDays|$nextUpExcludedSeriesIds|$hiddenCwItemIds|$pinnedSections|$discoverRows|$classicRows|$excludeActiveSessions|$myMediaHiddenLibraryIds|$leavingSoonHideWatched"
     }
 }

@@ -962,6 +962,12 @@ fun MediaDetailScreen(
                     )
                 }
 
+                // Leaving Soon ⋮ state (Wave 4.3): the hoisted tag entry's
+                // Leaving fact gates Keep/Postpone; Mark/Request ride the
+                // repository gate (silent no-op when unconfigured).
+                val leavingSoonEntry = uiState.detail?.item?.let { currentItem ->
+                    com.raulshma.jellyplay.core.ui.components.LocalMediaTags.current.entryFor(currentItem)?.leaving
+                }
                 val userDataCallbacks = remember(
                     viewModel,
                     dispatchMarkPlayedAction,
@@ -969,6 +975,7 @@ fun MediaDetailScreen(
                     uiState.spoilerGuardToggleAvailable,
                     uiState.hiddenContentEnabled,
                     uiState.hiddenToggleAvailable,
+                    leavingSoonEntry,
                 ) {
                     UserDataCallbacks(
                         onToggleFavorite = { viewModel.onEvent(DetailUiEvent.ToggleFavorite) },
@@ -985,6 +992,13 @@ fun MediaDetailScreen(
                         hiddenContentEnabled = uiState.hiddenContentEnabled,
                         canToggleHiddenContent = uiState.hiddenToggleAvailable,
                         onToggleHiddenContent = { viewModel.onEvent(DetailUiEvent.ToggleHiddenContent) },
+                        leavingSoonEntry = leavingSoonEntry,
+                        leavingSoonActionsAvailable = uiState.detail?.item?.mediaType == com.raulshma.jellyplay.core.model.MediaType.MOVIE ||
+                            uiState.detail?.item?.mediaType == com.raulshma.jellyplay.core.model.MediaType.SERIES,
+                        onKeepLeavingSoon = { viewModel.onEvent(DetailUiEvent.KeepLeavingSoon) },
+                        onPostponeLeavingSoon = { viewModel.onEvent(DetailUiEvent.PostponeLeavingSoon) },
+                        onMarkLeavingSoon = { viewModel.onEvent(DetailUiEvent.MarkLeavingSoon) },
+                        onRequestLeavingSoonRemoval = { viewModel.onEvent(DetailUiEvent.RequestLeavingSoonRemoval) },
                         onShowDetailUpNext = { viewModel.onEvent(DetailUiEvent.SetShowDetailUpNext(enabled = true)) },
                         onHideDetailUpNext = { viewModel.onEvent(DetailUiEvent.SetShowDetailUpNext(enabled = false)) },
                         onHideFranchiseRow = { collectionId ->

@@ -172,6 +172,17 @@ public interface JellyPlayHomeSectionSources {
      * fallback tiles, never a dropped row.
      */
     suspend fun getItemsByIds(ids: List<String>): Result<List<MediaItem>>
+
+    /** Capability gate for the Leaving Soon row (probe + `leaving-soon` feature). Default off — test doubles predate the wave. */
+    suspend fun leavingSoonEnabled(): Boolean = false
+
+    /**
+     * The Leaving Soon row's items: the plugin snapshot's Jellyfin ids
+     * resolved to full [MediaItem]s in snapshot (soonest-first) order,
+     * capped at [limit]. Empty when gated off / unconfigured / cold.
+     * Default empty — doubles predate the wave.
+     */
+    suspend fun getLeavingSoonItems(limit: Int): Result<List<MediaItem>> = Result.success(emptyList())
 }
 
 /**
@@ -291,6 +302,9 @@ public class HomeSectionsFetcher(
 
     /** Per-folder latest-media row size — shared by the batch fetch and [refreshSection]. */
     private val latestRowLimit = 16
+
+    /** Leaving Soon row size (snapshot cap, Wave 4.3). */
+    private val LEAVING_SOON_ROW_LIMIT = 20
 
     /**
      * The write guard for the Jellyfin discover-row memo reads
@@ -474,6 +488,17 @@ public class HomeSectionsFetcher(
             }
         }
 
+        // Leaving Soon (Wave 4.3): user-configurable but plugin-gated like
+        // PLUGIN_ROW — launched only when the layout enables it AND the
+        // capability gate reads open; otherwise resolves locally empty.
+        val leavingSoonDeferred = async {
+            if (HomeSectionType.LEAVING_SOON in enabledSections) {
+                fetchLeavingSoonItems(query)
+            } else {
+                Result.success(emptyList())
+            }
+        }
+
         // Plugin rows (the seasonal row today): fetched ALWAYS regardless of
         // enabledSections (PLUGIN_ROW is not user-configurable — the
         // capability registry is its gate), concurrently with everything
@@ -563,6 +588,7 @@ public class HomeSectionsFetcher(
                 continueReadingResult = continueReadingResult,
                 nextUpResult = nextUpResult,
                 upcomingResult = upcomingResult,
+                leavingSoonResult = leavingSoonDeferred.await(),
                 foldersResult = foldersResult,
                 latestPerFolder = latestPerFolder,
                 recommendationsResult = recommendationsResult,
@@ -644,6 +670,7 @@ public class HomeSectionsFetcher(
                 fetchPluginCustomRow = { title, rowForce -> fetchPluginCustomRow(title, rowForce, identity) },
                 fetchSeasonalPluginRow = { rowForce -> fetchSeasonalPluginRow(force = rowForce, identity = identity) },
                 pinnedSectionItems = { pinned -> getPinnedSectionItems(pinned) },
+                fetchLeavingSoonItems = { limit -> fetchLeavingSoonItems(query, limit) },
             ),
             section = section,
         )
@@ -844,6 +871,26 @@ public class HomeSectionsFetcher(
     // module's shape). These delegates keep every existing call site — the
     // batch schedule below, the single-row refresh arms' context lambdas and
     // the leaf-test suite — on the fetcher surface.
+
+    /**
+     * The Leaving Soon row's items (Wave 4.3): plugin snapshot → hydrated
+     * library items in soonest-first order, capped at the row limit, with
+     * the hide-watched query flag applied client-side. Gate closed (no
+     * transport / feature off) resolves empty with no port calls.
+     */
+    private suspend fun fetchLeavingSoonItems(query: HomeSectionQuery, limit: Int = LEAVING_SOON_ROW_LIMIT): Result<List<MediaItem>> {
+        val plugin = jellyPlaySources ?: return Result.success(emptyList())
+        if (!plugin.leavingSoonEnabled()) {
+            return Result.success(emptyList())
+        }
+        return plugin.getLeavingSoonItems(limit = limit).map { items ->
+            if (query.leavingSoonHideWatched) {
+                items.filterNot { it.isPlayed }
+            } else {
+                items
+            }
+        }
+    }
 
     /** The seasonal row for the batch home fetch — [PluginHomeContent.fetchSeasonalPluginRow]. */
     private suspend fun fetchSeasonalPluginRow(force: Boolean, identity: CacheIdentity): List<HomeSection> =

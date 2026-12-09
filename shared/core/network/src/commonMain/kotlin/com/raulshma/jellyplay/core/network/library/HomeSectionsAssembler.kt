@@ -37,6 +37,8 @@ internal class HomeSectionsAssemblyInputs(
     val nextUpResult: Result<List<MediaItem>> = Result.success(emptyList()),
     /** The unaired-episodes sub-call result (empty when disabled/empty). */
     val upcomingResult: Result<List<MediaItem>> = Result.success(emptyList()),
+    /** The Leaving Soon snapshot items (Wave 4.3; empty when disabled/gated off). */
+    val leavingSoonResult: Result<List<MediaItem>> = Result.success(emptyList()),
     val foldersResult: Result<List<LibraryFolder>> = Result.success(emptyList()),
     /** Latest-media sub-results in folder order (music folders already filtered out by the caller). */
     val latestPerFolder: List<Pair<LibraryFolder, Result<List<MediaItem>>>> = emptyList(),
@@ -218,6 +220,23 @@ internal object HomeRowAssembleArms {
                     .onFailure {
                         ctx.recordFailure(it)
                         ctx.failedTypes.add(HomeSectionType.UPCOMING)
+                    }
+            }
+        },
+
+        // Leaving Soon (Wave 4.3): the plugin snapshot verbatim (soonest-first,
+        // already hide-watched-filtered by the fetcher when the query asks).
+        HomeSectionType.LEAVING_SOON to HomeRowAssembleArm { ctx ->
+            if (HomeSectionType.LEAVING_SOON in ctx.query.enabledSections) {
+                ctx.input.leavingSoonResult
+                    .onSuccess { list ->
+                        if (list.isNotEmpty()) {
+                            ctx.sections.add(HomeSectionType.LEAVING_SOON.descriptor.section(list))
+                        }
+                    }
+                    .onFailure {
+                        ctx.recordFailure(it)
+                        ctx.failedTypes.add(HomeSectionType.LEAVING_SOON)
                     }
             }
         },

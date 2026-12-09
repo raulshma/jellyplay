@@ -283,6 +283,8 @@ class DetailViewModel internal constructor(
     private val hiddenContentRepository: com.raulshma.jellyplay.core.data.repository.HiddenContentRepository? = null,
     /** Arr progress/import-pickup store (Wave 3.6); null (unwired tests) parks the ring hidden. */
     private val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore? = null,
+    /** Leaving Soon actions (Wave 4.3); null (unwired tests) parks the ⋮ entries hidden. */
+    private val leavingSoonRepository: com.raulshma.jellyplay.core.data.repository.LeavingSoonRepository? = null,
 ) : JellyPlayViewModel() {
 
     /** The disable-confirmation visibility slot (cleared before the write dispatches — the dialog rule). */
@@ -685,6 +687,10 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.ConfirmSpoilerDisable -> confirmSpoilerDisable(event.snooze)
             is DetailUiEvent.DismissSpoilerDisable -> spoilerDisablePending.value = false
             is DetailUiEvent.ToggleHiddenContent -> toggleHiddenContent()
+            is DetailUiEvent.KeepLeavingSoon -> keepLeavingSoon()
+            is DetailUiEvent.PostponeLeavingSoon -> postponeLeavingSoon()
+            is DetailUiEvent.MarkLeavingSoon -> markLeavingSoon()
+            is DetailUiEvent.RequestLeavingSoonRemoval -> requestLeavingSoonRemoval()
             is DetailUiEvent.ConfirmHiddenHide -> confirmHiddenHide(event.snooze)
             is DetailUiEvent.DismissHiddenHide -> hiddenHidePending.value = false
             is DetailUiEvent.SetLastViewedSeason -> setLastViewedSeason(event.seriesId, event.seasonId)
@@ -1402,6 +1408,32 @@ class DetailViewModel internal constructor(
                 _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_spoiler_guard_enabled)))
             }
         }
+    }
+
+    // ── Leaving Soon actions (Wave 4.3): ⋮ Keep/Postpone/Mark/Request ──
+
+    private fun keepLeavingSoon() {
+        val repo = leavingSoonRepository ?: return
+        val itemId = _session.value?.itemId ?: return
+        scope.launch { repo.keep(itemId) }
+    }
+
+    private fun postponeLeavingSoon() {
+        val repo = leavingSoonRepository ?: return
+        val itemId = _session.value?.itemId ?: return
+        scope.launch { repo.postpone(itemId, days = 30) }
+    }
+
+    private fun markLeavingSoon() {
+        val repo = leavingSoonRepository ?: return
+        val itemId = _session.value?.itemId ?: return
+        scope.launch { repo.markForRemoval(itemId) }
+    }
+
+    private fun requestLeavingSoonRemoval() {
+        val repo = leavingSoonRepository ?: return
+        val itemId = _session.value?.itemId ?: return
+        scope.launch { repo.requestRemoval(itemId, reason = null) }
     }
 
     private fun confirmSpoilerDisable(snooze: Boolean) {
