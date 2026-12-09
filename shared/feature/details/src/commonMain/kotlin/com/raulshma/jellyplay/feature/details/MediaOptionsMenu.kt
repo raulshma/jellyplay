@@ -76,6 +76,8 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_everywhere
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_unhide_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_continue_watching
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_next_up
@@ -401,6 +403,10 @@ internal fun rememberMediaOptions(
     spoilerGuardEnabled: Boolean = false,
     canToggleSpoilerGuard: Boolean = false,
     onToggleSpoilerGuard: () -> Unit = {},
+    // ── Hidden Content (Wave 3.2): mirrors the spoiler toggle's shape. ──
+    hiddenContentEnabled: Boolean = false,
+    canToggleHiddenContent: Boolean = false,
+    onToggleHiddenContent: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
     // [LocalActiveDownloadFlow] and is collected HERE (this builder is the
@@ -459,6 +465,8 @@ internal fun rememberMediaOptions(
     val labelHideFromContinueWatching = stringResource(Res.string.detail_option_hide_from_continue_watching)
     val labelEnableSpoilerGuard = stringResource(Res.string.detail_option_enable_spoiler_guard)
     val labelDisableSpoilerGuard = stringResource(Res.string.detail_option_disable_spoiler_guard)
+    val labelHideEverywhere = stringResource(Res.string.detail_option_hide_everywhere)
+    val labelUnhideEverywhere = stringResource(Res.string.detail_option_unhide_everywhere)
     val labelShowInNextUp = stringResource(Res.string.detail_option_show_in_next_up)
     val labelShowInContinueWatching = stringResource(Res.string.detail_option_show_in_continue_watching)
     val labelHideDetailUpNext = stringResource(Res.string.detail_option_hide_detail_up_next)
@@ -795,6 +803,18 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         onToggleSpoilerGuard()
+                    }
+                )
+            }
+            if (canToggleHiddenContent && !isPlaylist) {
+                add(
+                    MediaOption(
+                        id = "hidden_content_toggle",
+                        label = if (hiddenContentEnabled) labelUnhideEverywhere else labelHideEverywhere,
+                        icon = if (hiddenContentEnabled) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
+                    ) {
+                        onClose()
+                        onToggleHiddenContent()
                     }
                 )
             }

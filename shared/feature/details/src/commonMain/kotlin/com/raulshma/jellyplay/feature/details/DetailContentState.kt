@@ -408,6 +408,13 @@ internal data class UserDataCallbacks(
     val spoilerGuardEnabled: Boolean = false,
     val canToggleSpoilerGuard: Boolean = false,
     val onToggleSpoilerGuard: () -> Unit = {},
+    /**
+     * Hidden Content (Wave 3.2): the global-hide verdict + seam gate and the
+     * toggle intent (the VM owns the snooze-confirm state machine).
+     */
+    val hiddenContentEnabled: Boolean = false,
+    val canToggleHiddenContent: Boolean = false,
+    val onToggleHiddenContent: () -> Unit = {},
 )
 
 /**

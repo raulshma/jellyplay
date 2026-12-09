@@ -468,4 +468,19 @@
     <string name="jellyplay_an_section_sessions">最近会话</string>
     <string name="jellyplay_an_sessions_empty">没有最近的会话</string>
     <string name="jellyplay_an_filter_all">所有用户</string>
+    <string name="admin_hidden_title">隐藏的内容</string>
+    <string name="admin_hidden_pick_user">选择用户</string>
+    <string name="admin_hidden_edit">编辑</string>
+    <string name="admin_hidden_read_only">只读 — 解锁编辑以修改此列表。</string>
+    <string name="admin_hidden_empty">此用户没有隐藏任何内容。</string>
+    <string name="admin_hidden_search_hint">搜索媒体库以便为此用户隐藏标题</string>
+    <string name="admin_hidden_hide_cd">为此用户隐藏 %1$s</string>
+    <string name="admin_hidden_unhide_cd">显示 %1$s</string>
+    <string name="admin_hidden_clear_all">清空隐藏列表</string>
+    <string name="admin_hidden_clear_confirm_title">清空此用户的隐藏列表？</string>
+    <string name="admin_hidden_clear_confirm_message">每个隐藏项目都将对此用户再次可见。</string>
+    <string name="admin_hidden_scope_global">所有位置</string>
+    <string name="admin_hidden_scope_continuewatching">仅继续观看</string>
+    <string name="admin_hidden_scope_nextup">仅接下来观看</string>
+    <string name="admin_hidden_scope_home">仅主页</string>
 </resources>

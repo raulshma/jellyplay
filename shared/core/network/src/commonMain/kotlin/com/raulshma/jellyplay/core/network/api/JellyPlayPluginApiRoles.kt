@@ -4,6 +4,9 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.HiddenContentEntry
+import com.raulshma.jellyplay.core.model.HiddenScope
+import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
@@ -475,4 +478,47 @@ interface JellyPlaySpoilerGuardRoutes {
 
     /** Reveals/conceals one category; returns the refreshed overrides face. */
     suspend fun setSpoilerOverride(category: SpoilerOverrideCategory, reveal: Boolean): Result<SpoilerOverrides>
+}
+
+/**
+ * The Hidden Content role — the `hidden-content` contract area
+ * (`jellyplay/hidden…`): the caller's global/scoped suppressions plus the
+ * admin cross-user faces. Returns core:model projections; reads degrade
+ * to null on the old-plugin 404.
+ */
+interface JellyPlayHiddenContentRoutes {
+    /** null = the server's plugin predates the hidden-content wave (404). [scope] null = every scope. */
+    suspend fun getHiddenContent(scope: HiddenScope? = null): Result<List<HiddenContentEntry>?>
+
+    /** Records one suppression for the caller; the returned entry is the server row. */
+    suspend fun hideContent(
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope = HiddenScope.GLOBAL,
+        seriesId: String? = null,
+    ): Result<HiddenContentEntry>
+
+    /** Lifts a suppression (all scopes, or one when [scope] is set); 404 surfaces as a failed Result. */
+    suspend fun unhideContent(itemId: String, scope: HiddenScope? = null): Result<Unit>
+
+    /** Clears the caller's suppressions (one scope, or everything when [scope] is null); returns the count. */
+    suspend fun clearHiddenContent(scope: HiddenScope? = null): Result<Int>
+
+    /** Admin cross-user list; a 403 (non-admin) degrades to null exactly like a 404. */
+    suspend fun adminGetHiddenContent(userId: String, scope: HiddenScope? = null): Result<List<HiddenContentEntry>?>
+
+    /** Admin cross-user hide. */
+    suspend fun adminHideContent(
+        userId: String,
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope = HiddenScope.GLOBAL,
+        seriesId: String? = null,
+    ): Result<HiddenContentEntry>
+
+    /** Admin cross-user unhide. */
+    suspend fun adminUnhideContent(userId: String, itemId: String, scope: HiddenScope? = null): Result<Unit>
+
+    /** Admin cross-user clear; returns the count. */
+    suspend fun adminClearHiddenContent(userId: String, scope: HiddenScope? = null): Result<Int>
 }

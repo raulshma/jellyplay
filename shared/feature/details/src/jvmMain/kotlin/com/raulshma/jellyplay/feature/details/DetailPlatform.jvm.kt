@@ -138,6 +138,8 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
             playlistRepository = get(),
             // Spoiler Guard state (Wave 3.1) — the core:data single.
             spoilerGuardRepository = get(),
+            // Hidden Content state (Wave 3.2) — the core:data single.
+            hiddenContentRepository = get(),
         )
     }
     // #147 merge: Collection/Person VMs left commonMain when their closure

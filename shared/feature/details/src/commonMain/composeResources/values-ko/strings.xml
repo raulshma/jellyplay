@@ -632,4 +632,11 @@
     <string name="detail_spoiler_guard_disable_message">이 제목의 스포일러가 다시 표시됩니다.</string>
     <string name="detail_spoiler_guard_disable_snooze">15분 동안 다시 묻지 않기</string>
     <string name="detail_option_spoiler_guard_pending">스포일러 가드 (대기 중)</string>
+    <string name="detail_option_hide_everywhere">모든 곳에서 숨기기</string>
+    <string name="detail_option_unhide_everywhere">모든 곳에서 표시</string>
+    <string name="detail_msg_hidden_everywhere">모든 곳에서 숨김</string>
+    <string name="detail_msg_unhidden_everywhere">다시 표시됨</string>
+    <string name="detail_hidden_confirm_title">이 제목을 숨기시겠습니까?</string>
+    <string name="detail_hidden_confirm_message">다시 표시할 때까지 라이브러리, 검색, 추천 및 홈에서 사라집니다.</string>
+    <string name="detail_hidden_confirm_snooze">15분 동안 다시 묻지 않기</string>
 </resources>

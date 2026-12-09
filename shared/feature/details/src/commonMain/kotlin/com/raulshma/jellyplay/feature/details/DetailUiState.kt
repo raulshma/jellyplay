@@ -180,6 +180,14 @@ data class DetailUiState(
     val spoilerGuardToggleAvailable: Boolean = false,
     /** The disable-confirmation dialog is up (cleared before the write dispatches). */
     val spoilerDisableConfirmPending: Boolean = false,
+    // Hidden Content (Wave 3.2): the global-hide verdict for the current
+    // item, folded from the hidden repository snapshot like the spoiler leaf.
+    /** Whether the current item is hidden everywhere for this user. */
+    val hiddenContentEnabled: Boolean = false,
+    /** Whether the hidden seam is wired (the ⋮ entry's gate). */
+    val hiddenToggleAvailable: Boolean = false,
+    /** The hide-confirmation dialog is up (cleared before the write dispatches). */
+    val hiddenHideConfirmPending: Boolean = false,
     /** The franchise rows the user eye-hid, keyed per detail item
      *  (itemId → the hidden collection ids). Session memory: it survives
      *  navigation and pull-to-refresh (a surviving leaf of [clearedForReload])

@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.feature.admin.analytics.JellyPlayAnalyticsViewMode
 import com.raulshma.jellyplay.feature.admin.backups.AdminBackupsViewModel
 import com.raulshma.jellyplay.feature.admin.dashboard.AdminDashboardViewModel
 import com.raulshma.jellyplay.feature.admin.devices.DevicesViewModel
+import com.raulshma.jellyplay.feature.admin.hiddencontent.AdminHiddenContentViewModel
 import com.raulshma.jellyplay.feature.admin.logs.LogsViewModel
 import com.raulshma.jellyplay.feature.admin.plugins.PluginDetailViewModel
 import com.raulshma.jellyplay.feature.admin.plugins.PluginsViewModel
@@ -125,6 +126,14 @@ val adminModule: Module = module {
     viewModel {
         UserDetailViewModel(
             adminRepository = get<AdminRepository>(),
+        )
+    }
+    viewModel {
+        AdminHiddenContentViewModel(
+            adminRepository = get<AdminRepository>(),
+            hiddenRepository = get(),
+            detailFeed = get(),
+            libraryFeed = get(),
         )
     }
 }

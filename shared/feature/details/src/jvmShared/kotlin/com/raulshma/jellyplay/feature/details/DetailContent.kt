@@ -213,6 +213,9 @@ internal fun DetailContent(
         spoilerGuardEnabled = callbacks.userData.spoilerGuardEnabled,
         canToggleSpoilerGuard = callbacks.userData.canToggleSpoilerGuard,
         onToggleSpoilerGuard = callbacks.userData.onToggleSpoilerGuard,
+        hiddenContentEnabled = callbacks.userData.hiddenContentEnabled,
+        canToggleHiddenContent = callbacks.userData.canToggleHiddenContent,
+        onToggleHiddenContent = callbacks.userData.onToggleHiddenContent,
         onHideDetailUpNext = callbacks.userData.onHideDetailUpNext,
         onShowDetailUpNext = callbacks.userData.onShowDetailUpNext,
         // The per-series notify entry rides the platform seam — desktop

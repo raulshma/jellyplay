@@ -856,6 +856,11 @@ sealed class Route : NavKey {
         override val isModal = true
     }
 
+    /** Admin cross-user Hidden Content editor (Wave 3.2, `hidden-content` feature). */
+    @Serializable data object AdminHiddenContent : Route() {
+        override val isModal = true
+    }
+
     @Serializable data object UserStatistics : Route()
 
     @Serializable data class UserStatisticsDetail(val userId: String) : Route() {

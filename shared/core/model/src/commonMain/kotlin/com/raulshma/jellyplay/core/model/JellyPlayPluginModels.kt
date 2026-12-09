@@ -67,6 +67,7 @@ object JellyPlayPluginFeatures {
     const val ArrBridge = "arr-bridge"
     const val Shoko = "shoko"
     const val SpoilerGuard = "spoiler-guard"
+    const val HiddenContent = "hidden-content"
 }
 
 /**

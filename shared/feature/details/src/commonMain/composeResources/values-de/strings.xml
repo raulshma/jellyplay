@@ -644,4 +644,11 @@
     <string name="detail_spoiler_guard_disable_message">Spoiler zu diesem Titel werden wieder sichtbar.</string>
     <string name="detail_spoiler_guard_disable_snooze">15 Minuten nicht mehr fragen</string>
     <string name="detail_option_spoiler_guard_pending">Spoiler-Schutz (ausstehend)</string>
+    <string name="detail_option_hide_everywhere">Überall ausblenden</string>
+    <string name="detail_option_unhide_everywhere">Überall einblenden</string>
+    <string name="detail_msg_hidden_everywhere">Überall ausgeblendet</string>
+    <string name="detail_msg_unhidden_everywhere">Wieder sichtbar</string>
+    <string name="detail_hidden_confirm_title">Diesen Titel ausblenden?</string>
+    <string name="detail_hidden_confirm_message">Er verschwindet aus Bibliothek, Suche, Empfehlungen und Startseite, bis du ihn wieder einblendest.</string>
+    <string name="detail_hidden_confirm_snooze">15 Minuten nicht mehr fragen</string>
 </resources>

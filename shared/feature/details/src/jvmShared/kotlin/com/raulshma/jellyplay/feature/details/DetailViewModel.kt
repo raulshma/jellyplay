@@ -78,8 +78,10 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_hid
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_series_notifications_off
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_series_notifications_on
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_shown_in_continue_watching
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_hidden_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_spoiler_guard_disabled
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_spoiler_guard_enabled
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_unhidden_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_shown_in_next_up
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_remove_failed
@@ -114,6 +116,13 @@ private data class SpoilerGuardUiState(
     val enabled: Boolean = false,
     val available: Boolean = false,
     val disableConfirmPending: Boolean = false,
+)
+
+/** The Hidden Content combine group (Wave 3.2): global-hide verdict + confirm visibility. */
+private data class HiddenContentUiState(
+    val enabled: Boolean = false,
+    val available: Boolean = false,
+    val hideConfirmPending: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -260,10 +269,19 @@ class DetailViewModel internal constructor(
      * the core:data single.
      */
     private val spoilerGuardRepository: com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository? = null,
+    /**
+     * Hidden Content state (Wave 3.2, `hidden-content` feature): the ⋮
+     * global-hide toggle's write seam + the snapshot its verdict folds.
+     * Nullable-with-default like the spoiler seam above.
+     */
+    private val hiddenContentRepository: com.raulshma.jellyplay.core.data.repository.HiddenContentRepository? = null,
 ) : JellyPlayViewModel() {
 
     /** The disable-confirmation visibility slot (cleared before the write dispatches — the dialog rule). */
     private val spoilerDisablePending = MutableStateFlow(false)
+
+    /** The hide-confirmation visibility slot (same dialog rule). */
+    private val hiddenHidePending = MutableStateFlow(false)
 
     /** Media-detail preference fields, projected centrally off the store slices. */
     val preferences: StateFlow<DetailPreferences> = stores.projections.detailPreferences
@@ -541,6 +559,22 @@ class DetailViewModel internal constructor(
                 SpoilerGuardUiState(enabled = enabled, available = true, disableConfirmPending = pending)
             }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), SpoilerGuardUiState())
         } ?: MutableStateFlow(SpoilerGuardUiState())
+        // Group 7 — Hidden Content (Wave 3.2): the global-hide verdict folds
+        // the hidden snapshot over the current session's item.
+        val hiddenContent = hiddenContentRepository?.let { repo ->
+            combine(repo.snapshot, _session, hiddenHidePending) { snapshot, session, pending ->
+                val item = session?.detail?.item
+                HiddenContentUiState(
+                    enabled = item != null && snapshot.isHidden(
+                        itemId = item.id,
+                        seriesId = item.seriesId,
+                        scope = com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL,
+                    ),
+                    available = true,
+                    hideConfirmPending = pending,
+                )
+            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), HiddenContentUiState())
+        } ?: MutableStateFlow(HiddenContentUiState())
 
         combine(core, seerrRequest, seerrFlags, themePlaying) { primary, request, flags, playing ->
             primary.copy(
@@ -552,12 +586,15 @@ class DetailViewModel internal constructor(
                 themeMusicPlaying = playing,
             )
         }.let { fourWay ->
-            combine(fourWay, titleIssues, spoilerGuard) { primary, issues, spoiler ->
+            combine(fourWay, titleIssues, spoilerGuard, hiddenContent) { primary, issues, spoiler, hiddenState ->
                 primary.copy(
                     seerrTitleIssues = issues,
                     spoilerGuardEnabled = spoiler.enabled,
                     spoilerGuardToggleAvailable = spoiler.available,
                     spoilerDisableConfirmPending = spoiler.disableConfirmPending,
+                    hiddenContentEnabled = hiddenState.enabled,
+                    hiddenToggleAvailable = hiddenState.available,
+                    hiddenHideConfirmPending = hiddenState.hideConfirmPending,
                 )
             }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
@@ -571,6 +608,8 @@ class DetailViewModel internal constructor(
                 // Spoiler Guard mirror refresh (Wave 3.1): a gated pull per
                 // open item; silent no-op without the plugin/feature.
                 spoilerGuardRepository?.let { repo -> scope.launch { repo.refresh() } }
+                // Hidden Content mirror refresh (Wave 3.2): same cadence.
+                hiddenContentRepository?.let { repo -> scope.launch { repo.refresh() } }
             }
             is DetailUiEvent.ForceRefresh -> forceRefresh()
             is DetailUiEvent.SetThemeMusicMuted -> setThemeMusicMuted(event.muted)
@@ -598,6 +637,9 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.ToggleSpoilerGuard -> toggleSpoilerGuard()
             is DetailUiEvent.ConfirmSpoilerDisable -> confirmSpoilerDisable(event.snooze)
             is DetailUiEvent.DismissSpoilerDisable -> spoilerDisablePending.value = false
+            is DetailUiEvent.ToggleHiddenContent -> toggleHiddenContent()
+            is DetailUiEvent.ConfirmHiddenHide -> confirmHiddenHide(event.snooze)
+            is DetailUiEvent.DismissHiddenHide -> hiddenHidePending.value = false
             is DetailUiEvent.SetLastViewedSeason -> setLastViewedSeason(event.seriesId, event.seasonId)
             is DetailUiEvent.SetShowDetailUpNext -> setShowDetailUpNext(event.enabled)
             is DetailUiEvent.RetryPlaylistEntries -> loader.retryPlaylistEntries()
@@ -1324,6 +1366,55 @@ class DetailViewModel internal constructor(
             if (snooze) repo.snoozeDisablePrompt(com.raulshma.jellyplay.core.model.wallNowMillis())
             repo.setEnabled(targetId, enabled = false)
             _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_spoiler_guard_disabled)))
+        }
+    }
+
+    /** The current item's global-hide target (type + parent series), or null when not hideable. */
+    private fun hiddenTarget(): Triple<String, com.raulshma.jellyplay.core.model.HiddenTargetType, String?>? {
+        val item = _session.value?.detail?.item ?: return null
+        val type = com.raulshma.jellyplay.core.model.hiddenTargetTypeFor(item.mediaType) ?: return null
+        val seriesId = if (item.mediaType == com.raulshma.jellyplay.core.model.MediaType.SEASON ||
+            item.mediaType == com.raulshma.jellyplay.core.model.MediaType.EPISODE
+        ) {
+            item.seriesId
+        } else {
+            null
+        }
+        return Triple(item.id, type, seriesId)
+    }
+
+    private fun toggleHiddenContent() {
+        val repo = hiddenContentRepository ?: return
+        val (itemId, type, seriesId) = hiddenTarget() ?: return
+        val hidden = repo.snapshot.value.isHidden(
+            itemId = itemId,
+            seriesId = seriesId,
+            scope = com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL,
+        )
+        if (hidden) {
+            scope.launch {
+                repo.unhide(itemId, com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL)
+                _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_unhidden_everywhere)))
+            }
+        } else if (repo.isHidePromptSnoozed(com.raulshma.jellyplay.core.model.wallNowMillis())) {
+            scope.launch {
+                repo.hide(itemId, type, com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL, seriesId)
+                _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_hidden_everywhere)))
+            }
+        } else {
+            hiddenHidePending.value = true
+        }
+    }
+
+    private fun confirmHiddenHide(snooze: Boolean) {
+        // The visibility slot clears BEFORE the write dispatches (the dialog rule).
+        hiddenHidePending.value = false
+        val repo = hiddenContentRepository ?: return
+        val (itemId, type, seriesId) = hiddenTarget() ?: return
+        scope.launch {
+            if (snooze) repo.snoozeHidePrompt(com.raulshma.jellyplay.core.model.wallNowMillis())
+            repo.hide(itemId, type, com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL, seriesId)
+            _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_hidden_everywhere)))
         }
     }
 

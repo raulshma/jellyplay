@@ -55,6 +55,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_qa_watched
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_quick_access
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stale_media_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_users_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_an_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_title
@@ -93,6 +94,9 @@ fun QuickActionsSection(
      */
     showAnalytics: Boolean = false,
     onAnalytics: () -> Unit = {},
+    /** The cross-user Hidden Content editor tile (Wave 3.2), gated on `hidden-content`. */
+    showHiddenContent: Boolean = false,
+    onHiddenContent: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -195,7 +199,7 @@ fun QuickActionsSection(
         // The JellyPlay companion-plugin tiles — each gated by its
         // own feature key, so the row composes only where the plugin exposes
         // at least one of them (a stock server never renders it).
-        if (showTranscodes || showBroadcast || showAnalytics) {
+        if (showTranscodes || showBroadcast || showAnalytics || showHiddenContent) {
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -228,6 +232,16 @@ fun QuickActionsSection(
                         iconBackgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = onAnalytics,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showHiddenContent) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.EyeOff,
+                        label = stringResource(Res.string.admin_hidden_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = onHiddenContent,
                         modifier = Modifier.weight(1f),
                     )
                 }

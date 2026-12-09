@@ -695,4 +695,11 @@
     <string name="detail_spoiler_guard_disable_message">Spoilers for this title will be visible again.</string>
     <string name="detail_spoiler_guard_disable_snooze">Don\\'t ask again for 15 minutes</string>
     <string name="detail_option_spoiler_guard_pending">Spoiler Guard (pending)</string>
+    <string name="detail_option_hide_everywhere">Hide everywhere</string>
+    <string name="detail_option_unhide_everywhere">Unhide everywhere</string>
+    <string name="detail_msg_hidden_everywhere">Hidden everywhere</string>
+    <string name="detail_msg_unhidden_everywhere">Visible again</string>
+    <string name="detail_hidden_confirm_title">Hide this title?</string>
+    <string name="detail_hidden_confirm_message">It will disappear from your library, search, recommendations and home until you unhide it.</string>
+    <string name="detail_hidden_confirm_snooze">Don\'t ask again for 15 minutes</string>
 </resources>

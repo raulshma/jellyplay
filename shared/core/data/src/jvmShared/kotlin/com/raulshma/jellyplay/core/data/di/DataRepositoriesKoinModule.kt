@@ -37,6 +37,8 @@ import com.raulshma.jellyplay.core.data.repository.SelfSignedTrustRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.ServerBackupMetadataStore
 import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepository
 import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.HiddenContentRepository
+import com.raulshma.jellyplay.core.data.repository.HiddenContentRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SmartPlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository
 import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepositoryImpl
@@ -201,6 +203,22 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<SpoilerGuardRepository> { get<SpoilerGuardRepositoryImpl>() }
+
+    // Hidden Content state (Wave 3.2, `hidden-content` feature): server-owned
+    // suppressions mirrored into the shared preferences DataStore, with the
+    // one-time legacy migration off the home-discovery store.
+    single {
+        HiddenContentRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+            homeDiscoveryStore = get(),
+            preferencesEditor = get(),
+        )
+    }
+    single<HiddenContentRepository> { get<HiddenContentRepositoryImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

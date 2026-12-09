@@ -468,4 +468,19 @@
     <string name="jellyplay_an_section_sessions">Sessions récentes</string>
     <string name="jellyplay_an_sessions_empty">Aucune session récente</string>
     <string name="jellyplay_an_filter_all">Tous les utilisateurs</string>
+    <string name="admin_hidden_title">Contenu masqué</string>
+    <string name="admin_hidden_pick_user">Choisir un utilisateur</string>
+    <string name="admin_hidden_edit">Modifier</string>
+    <string name="admin_hidden_read_only">Lecture seule — déverrouillez Modifier pour changer cette liste.</string>
+    <string name="admin_hidden_empty">Cet utilisateur n’a rien masqué.</string>
+    <string name="admin_hidden_search_hint">Rechercher dans la bibliothèque pour masquer un titre à cet utilisateur</string>
+    <string name="admin_hidden_hide_cd">Masquer %1$s pour cet utilisateur</string>
+    <string name="admin_hidden_unhide_cd">Réafficher %1$s</string>
+    <string name="admin_hidden_clear_all">Vider la liste masquée</string>
+    <string name="admin_hidden_clear_confirm_title">Vider la liste masquée de cet utilisateur ?</string>
+    <string name="admin_hidden_clear_confirm_message">Chaque élément masqué redeviendra visible pour cet utilisateur.</string>
+    <string name="admin_hidden_scope_global">Partout</string>
+    <string name="admin_hidden_scope_continuewatching">Reprendre uniquement</string>
+    <string name="admin_hidden_scope_nextup">À suivre uniquement</string>
+    <string name="admin_hidden_scope_home">Accueil uniquement</string>
 </resources>

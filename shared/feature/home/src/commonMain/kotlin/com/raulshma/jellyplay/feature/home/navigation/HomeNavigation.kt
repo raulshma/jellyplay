@@ -14,7 +14,7 @@ import com.raulshma.jellyplay.core.ui.navigation.navigatePhotoAware
 import com.raulshma.jellyplay.feature.home.HomeCallbacks
 import com.raulshma.jellyplay.feature.home.HomeScreen
 import com.raulshma.jellyplay.feature.home.MyMediaHiddenScreen
-import com.raulshma.jellyplay.feature.home.NextUpExcludedScreen
+import com.raulshma.jellyplay.feature.home.HiddenContentScreen
 
 fun EntryProviderScope<NavKey>.homeSection(
     navigator: Navigator,
@@ -48,8 +48,10 @@ fun EntryProviderScope<NavKey>.homeSection(
         )
     }
 
+    // The route keeps its persisted NextUpExcluded name (back-stack compat);
+    // the unified Hidden Content screen absorbs the former Next-Up manager.
     entry<Route.NextUpExcluded> {
-        NextUpExcludedScreen(onBack = { navigator.goBack() })
+        HiddenContentScreen(onBack = { navigator.goBack() })
     }
 
     entry<Route.MyMediaHidden> {

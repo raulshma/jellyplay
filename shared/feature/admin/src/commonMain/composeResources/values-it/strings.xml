@@ -468,4 +468,19 @@
     <string name="jellyplay_an_section_sessions">Sessioni recenti</string>
     <string name="jellyplay_an_sessions_empty">Nessuna sessione recente</string>
     <string name="jellyplay_an_filter_all">Tutti gli utenti</string>
+    <string name="admin_hidden_title">Contenuti nascosti</string>
+    <string name="admin_hidden_pick_user">Seleziona un utente</string>
+    <string name="admin_hidden_edit">Modifica</string>
+    <string name="admin_hidden_read_only">Sola lettura — sblocca Modifica per modificare questo elenco.</string>
+    <string name="admin_hidden_empty">Questo utente non ha niente di nascosto.</string>
+    <string name="admin_hidden_search_hint">Cerca nella libreria per nascondere un titolo a questo utente</string>
+    <string name="admin_hidden_hide_cd">Nascondi %1$s per questo utente</string>
+    <string name="admin_hidden_unhide_cd">Mostra %1$s</string>
+    <string name="admin_hidden_clear_all">Svuota elenco nascosto</string>
+    <string name="admin_hidden_clear_confirm_title">Svuotare l’elenco nascosto di questo utente?</string>
+    <string name="admin_hidden_clear_confirm_message">Ogni elemento nascosto tornerà visibile per questo utente.</string>
+    <string name="admin_hidden_scope_global">Ovunque</string>
+    <string name="admin_hidden_scope_continuewatching">Solo Continua a guardare</string>
+    <string name="admin_hidden_scope_nextup">Solo Prossimo</string>
+    <string name="admin_hidden_scope_home">Solo Home</string>
 </resources>

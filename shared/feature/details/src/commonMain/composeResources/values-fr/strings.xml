@@ -645,4 +645,11 @@
     <string name="detail_spoiler_guard_disable_message">Les spoilers de ce titre seront à nouveau visibles.</string>
     <string name="detail_spoiler_guard_disable_snooze">Ne plus demander pendant 15 minutes</string>
     <string name="detail_option_spoiler_guard_pending">Protection anti-spoiler (en attente)</string>
+    <string name="detail_option_hide_everywhere">Masquer partout</string>
+    <string name="detail_option_unhide_everywhere">Réafficher partout</string>
+    <string name="detail_msg_hidden_everywhere">Masqué partout</string>
+    <string name="detail_msg_unhidden_everywhere">À nouveau visible</string>
+    <string name="detail_hidden_confirm_title">Masquer ce titre ?</string>
+    <string name="detail_hidden_confirm_message">Il disparaîtra de votre bibliothèque, de la recherche, des recommandations et de l’accueil jusqu’à ce que vous le réaffichiez.</string>
+    <string name="detail_hidden_confirm_snooze">Ne plus demander pendant 15 minutes</string>
 </resources>

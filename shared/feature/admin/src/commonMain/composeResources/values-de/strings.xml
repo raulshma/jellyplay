@@ -468,4 +468,19 @@
     <string name="jellyplay_an_section_sessions">Letzte Sitzungen</string>
     <string name="jellyplay_an_sessions_empty">Keine letzten Sitzungen</string>
     <string name="jellyplay_an_filter_all">Alle Nutzer</string>
+    <string name="admin_hidden_title">Ausgeblendete Inhalte</string>
+    <string name="admin_hidden_pick_user">Benutzer auswählen</string>
+    <string name="admin_hidden_edit">Bearbeiten</string>
+    <string name="admin_hidden_read_only">Schreibgeschützt — entsperre „Bearbeiten“, um diese Liste zu ändern.</string>
+    <string name="admin_hidden_empty">Dieser Benutzer hat nichts ausgeblendet.</string>
+    <string name="admin_hidden_search_hint">In der Bibliothek suchen, um einen Titel für diesen Benutzer auszublenden</string>
+    <string name="admin_hidden_hide_cd">%1$s für diesen Benutzer ausblenden</string>
+    <string name="admin_hidden_unhide_cd">%1$s einblenden</string>
+    <string name="admin_hidden_clear_all">Ausgeblendete Liste leeren</string>
+    <string name="admin_hidden_clear_confirm_title">Ausgeblendete Liste dieses Benutzers leeren?</string>
+    <string name="admin_hidden_clear_confirm_message">Jeder ausgeblendete Inhalt wird für diesen Benutzer wieder sichtbar.</string>
+    <string name="admin_hidden_scope_global">Überall</string>
+    <string name="admin_hidden_scope_continuewatching">Nur „Weiter schauen“</string>
+    <string name="admin_hidden_scope_nextup">Nur „Als Nächstes“</string>
+    <string name="admin_hidden_scope_home">Nur Startseite</string>
 </resources>

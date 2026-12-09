@@ -468,4 +468,19 @@
     <string name="jellyplay_an_section_sessions">Sessões recentes</string>
     <string name="jellyplay_an_sessions_empty">Sem sessões recentes</string>
     <string name="jellyplay_an_filter_all">Todos os utilizadores</string>
+    <string name="admin_hidden_title">Conteúdo oculto</string>
+    <string name="admin_hidden_pick_user">Selecionar um usuário</string>
+    <string name="admin_hidden_edit">Editar</string>
+    <string name="admin_hidden_read_only">Somente leitura — desbloqueie Editar para alterar esta lista.</string>
+    <string name="admin_hidden_empty">Este usuário não ocultou nada.</string>
+    <string name="admin_hidden_search_hint">Pesquisar na biblioteca para ocultar um título para este usuário</string>
+    <string name="admin_hidden_hide_cd">Ocultar %1$s para este usuário</string>
+    <string name="admin_hidden_unhide_cd">Mostrar %1$s</string>
+    <string name="admin_hidden_clear_all">Limpar lista oculta</string>
+    <string name="admin_hidden_clear_confirm_title">Limpar a lista oculta deste usuário?</string>
+    <string name="admin_hidden_clear_confirm_message">Cada item oculto voltará a ficar visível para este usuário.</string>
+    <string name="admin_hidden_scope_global">Em todos os lugares</string>
+    <string name="admin_hidden_scope_continuewatching">Somente Continuar assistindo</string>
+    <string name="admin_hidden_scope_nextup">Somente A seguir</string>
+    <string name="admin_hidden_scope_home">Somente Início</string>
 </resources>

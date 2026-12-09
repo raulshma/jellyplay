@@ -10,7 +10,7 @@ import com.raulshma.jellyplay.feature.home.HomeRefresherFactory
 import com.raulshma.jellyplay.feature.home.HomeSheetsFactory
 import com.raulshma.jellyplay.feature.home.HomeViewModel
 import com.raulshma.jellyplay.feature.home.MyMediaHiddenViewModel
-import com.raulshma.jellyplay.feature.home.NextUpExcludedViewModel
+import com.raulshma.jellyplay.feature.home.HiddenContentViewModel
 import org.koin.compose.viewmodel.dsl.viewModel
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -155,9 +155,8 @@ val homeModule: Module = module {
         )
     }
     viewModel {
-        NextUpExcludedViewModel(
-            homeDiscoveryStore = get(),
-            editor = get(),
+        HiddenContentViewModel(
+            hiddenRepository = get(),
             detailFeed = get(),
             artworkUrls = get(),
         )

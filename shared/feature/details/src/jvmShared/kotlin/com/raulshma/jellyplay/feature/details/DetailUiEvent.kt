@@ -124,6 +124,15 @@ sealed interface DetailUiEvent {
     /** Dismisses the Spoiler Guard disable confirmation without writing. */
     data object DismissSpoilerDisable : DetailUiEvent
 
+    /** Toggles the global Hidden Content suppression for the current item (Wave 3.2). */
+    data object ToggleHiddenContent : DetailUiEvent
+
+    /** Confirms hiding the current item everywhere; [snooze] arms the 15-minute prompt snooze. */
+    data class ConfirmHiddenHide(val snooze: Boolean) : DetailUiEvent
+
+    /** Dismisses the Hidden Content hide confirmation without writing. */
+    data object DismissHiddenHide : DetailUiEvent
+
     /** Silently pins the last-viewed season tab for a series so re-entry reopens on it. */
     data class SetLastViewedSeason(val seriesId: String, val seasonId: String) : DetailUiEvent
 

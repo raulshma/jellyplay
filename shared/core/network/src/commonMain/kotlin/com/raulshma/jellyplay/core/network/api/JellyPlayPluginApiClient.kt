@@ -36,7 +36,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayTranscodesRoutes,
     JellyPlayAnalyticsRoutes,
     JellyPlayArrRoutes,
-    JellyPlaySpoilerGuardRoutes
+    JellyPlaySpoilerGuardRoutes,
+    JellyPlayHiddenContentRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -739,6 +740,31 @@ data class JellyPlaySpoilerOverrideEntry(
 data class JellyPlaySpoilerOverridesResult(
     val overrides: List<JellyPlaySpoilerOverrideEntry> = emptyList(),
     val advancedMode: Boolean = false,
+)
+
+/** One hidden-content row (`GET jellyplay/hidden`). */
+@Serializable
+data class JellyPlayHiddenEntry(
+    val itemId: String,
+    val targetType: String,
+    val scope: String,
+    val seriesId: String? = null,
+    val createdAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlayHiddenResult(
+    val hidden: List<JellyPlayHiddenEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayHiddenEntryResult(
+    val entry: JellyPlayHiddenEntry? = null,
+)
+
+@Serializable
+data class JellyPlayHiddenClearedResult(
+    val cleared: Int = 0,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

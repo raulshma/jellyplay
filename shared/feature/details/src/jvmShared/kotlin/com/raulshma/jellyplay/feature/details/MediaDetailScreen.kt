@@ -88,7 +88,11 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_se
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_issue_reported
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_no_episodes_queued
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_watch_party_started
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hidden_confirm_message
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hidden_confirm_snooze
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hidden_confirm_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_message
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_snooze
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_title
@@ -151,6 +155,8 @@ fun MediaDetailScreen(
     // Spoiler Guard disable-confirm snooze opt-in (Wave 3.1) — cleared on
     // both confirm and dismiss so a stale check never rides the next ask.
     var spoilerSnoozeChecked by remember { mutableStateOf(false) }
+    // Hidden Content hide-confirm snooze opt-in (Wave 3.2) — same clearing rule.
+    var hiddenSnoozeChecked by remember { mutableStateOf(false) }
 
     // The POST_NOTIFICATIONS runtime-flow seam (Android actual fires the
     // Android 13+ system dialog when not granted; desktop is a no-op). The
@@ -952,6 +958,8 @@ fun MediaDetailScreen(
                     dispatchMarkPlayedAction,
                     uiState.spoilerGuardEnabled,
                     uiState.spoilerGuardToggleAvailable,
+                    uiState.hiddenContentEnabled,
+                    uiState.hiddenToggleAvailable,
                 ) {
                     UserDataCallbacks(
                         onToggleFavorite = { viewModel.onEvent(DetailUiEvent.ToggleFavorite) },
@@ -965,6 +973,9 @@ fun MediaDetailScreen(
                         spoilerGuardEnabled = uiState.spoilerGuardEnabled,
                         canToggleSpoilerGuard = uiState.spoilerGuardToggleAvailable,
                         onToggleSpoilerGuard = { viewModel.onEvent(DetailUiEvent.ToggleSpoilerGuard) },
+                        hiddenContentEnabled = uiState.hiddenContentEnabled,
+                        canToggleHiddenContent = uiState.hiddenToggleAvailable,
+                        onToggleHiddenContent = { viewModel.onEvent(DetailUiEvent.ToggleHiddenContent) },
                         onShowDetailUpNext = { viewModel.onEvent(DetailUiEvent.SetShowDetailUpNext(enabled = true)) },
                         onHideDetailUpNext = { viewModel.onEvent(DetailUiEvent.SetShowDetailUpNext(enabled = false)) },
                         onHideFranchiseRow = { collectionId ->
@@ -1484,6 +1495,38 @@ fun MediaDetailScreen(
                         )
                         Text(
                             text = stringResource(Res.string.detail_spoiler_guard_disable_snooze),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                },
+            )
+        }
+
+        // ── Hidden Content hide confirm (Wave 3.2): hiding everywhere asks
+        // first, with the 15-minute snooze opt-in beside the copy. ──
+        if (uiState.hiddenHideConfirmPending) {
+            ConfirmDialog(
+                title = stringResource(Res.string.detail_hidden_confirm_title),
+                message = stringResource(Res.string.detail_hidden_confirm_message),
+                confirmText = stringResource(Res.string.detail_option_hide_everywhere),
+                dismissText = stringResource(CoreUiRes.string.core_cancel),
+                onConfirm = {
+                    val snooze = hiddenSnoozeChecked
+                    hiddenSnoozeChecked = false
+                    viewModel.onEvent(DetailUiEvent.ConfirmHiddenHide(snooze = snooze))
+                },
+                onDismiss = {
+                    hiddenSnoozeChecked = false
+                    viewModel.onEvent(DetailUiEvent.DismissHiddenHide)
+                },
+                content = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = hiddenSnoozeChecked,
+                            onCheckedChange = { hiddenSnoozeChecked = it },
+                        )
+                        Text(
+                            text = stringResource(Res.string.detail_hidden_confirm_snooze),
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }

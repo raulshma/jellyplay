@@ -478,4 +478,19 @@
     <string name="jellyplay_an_section_sessions">Recent sessions</string>
     <string name="jellyplay_an_sessions_empty">No recent sessions</string>
     <string name="jellyplay_an_filter_all">All users</string>
+    <string name="admin_hidden_title">Hidden Content</string>
+    <string name="admin_hidden_pick_user">Select a user</string>
+    <string name="admin_hidden_edit">Edit</string>
+    <string name="admin_hidden_read_only">Read-only — unlock Edit to change this list.</string>
+    <string name="admin_hidden_empty">This user has nothing hidden.</string>
+    <string name="admin_hidden_search_hint">Search the library to hide a title for this user</string>
+    <string name="admin_hidden_hide_cd">Hide %1$s for this user</string>
+    <string name="admin_hidden_unhide_cd">Unhide %1$s</string>
+    <string name="admin_hidden_clear_all">Clear hidden list</string>
+    <string name="admin_hidden_clear_confirm_title">Clear this user\'s hidden list?</string>
+    <string name="admin_hidden_clear_confirm_message">Every hidden item will become visible again for this user.</string>
+    <string name="admin_hidden_scope_global">Everywhere</string>
+    <string name="admin_hidden_scope_continuewatching">Continue Watching only</string>
+    <string name="admin_hidden_scope_nextup">Next Up only</string>
+    <string name="admin_hidden_scope_home">Home only</string>
 </resources>

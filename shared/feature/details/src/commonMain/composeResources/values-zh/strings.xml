@@ -632,4 +632,11 @@
     <string name="detail_spoiler_guard_disable_message">该标题的剧透将再次可见。</string>
     <string name="detail_spoiler_guard_disable_snooze">15 分钟内不再询问</string>
     <string name="detail_option_spoiler_guard_pending">防剧透保护（待处理）</string>
+    <string name="detail_option_hide_everywhere">随处隐藏</string>
+    <string name="detail_option_unhide_everywhere">随处显示</string>
+    <string name="detail_msg_hidden_everywhere">已随处隐藏</string>
+    <string name="detail_msg_unhidden_everywhere">已再次可见</string>
+    <string name="detail_hidden_confirm_title">隐藏此标题？</string>
+    <string name="detail_hidden_confirm_message">在您取消隐藏之前，它将从媒体库、搜索、推荐和主页消失。</string>
+    <string name="detail_hidden_confirm_snooze">15 分钟内不再询问</string>
 </resources>

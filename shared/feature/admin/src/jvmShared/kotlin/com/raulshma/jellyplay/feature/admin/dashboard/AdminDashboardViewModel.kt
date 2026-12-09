@@ -135,6 +135,13 @@ class AdminDashboardViewModel(
         pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.Analytics)
 
     /**
+     * Whether the dashboard may offer the cross-user Hidden Content editor
+     * tile: the analytics tile's gate shape over the `hidden-content` key.
+     */
+    val jellyPlayHiddenContentEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.HiddenContent)
+
+    /**
      * The plugin's own version from the last decoded probe (null before it) —
      * the dashboard's contract-mismatch line names it.
      */

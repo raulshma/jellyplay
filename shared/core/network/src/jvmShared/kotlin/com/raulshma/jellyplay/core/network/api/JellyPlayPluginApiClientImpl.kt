@@ -5,6 +5,9 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.HiddenContentEntry
+import com.raulshma.jellyplay.core.model.HiddenScope
+import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
@@ -592,6 +595,100 @@ class JellyPlayPluginApiClientImpl(
         }
         val text = requester.postForText("/jellyplay/spoiler/overrides", body.toString(), "JellyPlay spoiler override save failed")
         json.decodeFromString<JellyPlaySpoilerOverridesResult>(text).toModel()
+    }
+
+    // ------------------------------------------------------------------
+    // hidden content
+    // ------------------------------------------------------------------
+
+    override suspend fun getHiddenContent(scope: HiddenScope?): Result<List<HiddenContentEntry>?> = runCatchingIO {
+        val suffix = scope?.let { "?scope=" + it.wireKey } ?: ""
+        val text = requester.getBodyText("/jellyplay/hidden$suffix") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayHiddenResult>(text).hidden.mapNotNull { it.toModel() }
+    }
+
+    override suspend fun hideContent(
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope,
+        seriesId: String?,
+    ): Result<HiddenContentEntry> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/hidden",
+            hiddenRequestBody(itemId, targetType, scope, seriesId).toString(),
+            "JellyPlay hidden save failed",
+        )
+        json.decodeFromString<JellyPlayHiddenEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay hidden save failed: missing entry")
+    }
+
+    override suspend fun unhideContent(itemId: String, scope: HiddenScope?): Result<Unit> = runCatchingIO {
+        val suffix = scope?.let { "?scope=" + it.wireKey } ?: ""
+        requester.deleteStatusOnly(
+            "/jellyplay/hidden/" + java.net.URLEncoder.encode(itemId, "UTF-8") + suffix,
+            "JellyPlay hidden delete failed",
+        )
+    }
+
+    override suspend fun clearHiddenContent(scope: HiddenScope?): Result<Int> = runCatchingIO {
+        val body = buildJsonObject { scope?.let { put("scope", it.wireKey) } }
+        val text = requester.postForText("/jellyplay/hidden/clear", body.toString(), "JellyPlay hidden clear failed")
+        json.decodeFromString<JellyPlayHiddenClearedResult>(text).cleared
+    }
+
+    override suspend fun adminGetHiddenContent(userId: String, scope: HiddenScope?): Result<List<HiddenContentEntry>?> = runCatchingIO {
+        val suffix = scope?.let { "?scope=" + it.wireKey } ?: ""
+        val text = requester.getBodyText(
+            "/jellyplay/hidden/admin/" + java.net.URLEncoder.encode(userId, "UTF-8") + suffix,
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayHiddenResult>(text).hidden.mapNotNull { it.toModel() }
+    }
+
+    override suspend fun adminHideContent(
+        userId: String,
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope,
+        seriesId: String?,
+    ): Result<HiddenContentEntry> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/hidden/admin/" + java.net.URLEncoder.encode(userId, "UTF-8"),
+            hiddenRequestBody(itemId, targetType, scope, seriesId).toString(),
+            "JellyPlay hidden admin save failed",
+        )
+        json.decodeFromString<JellyPlayHiddenEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay hidden admin save failed: missing entry")
+    }
+
+    override suspend fun adminUnhideContent(userId: String, itemId: String, scope: HiddenScope?): Result<Unit> = runCatchingIO {
+        val suffix = scope?.let { "?scope=" + it.wireKey } ?: ""
+        requester.deleteStatusOnly(
+            "/jellyplay/hidden/admin/" + java.net.URLEncoder.encode(userId, "UTF-8") +
+                "/" + java.net.URLEncoder.encode(itemId, "UTF-8") + suffix,
+            "JellyPlay hidden admin delete failed",
+        )
+    }
+
+    override suspend fun adminClearHiddenContent(userId: String, scope: HiddenScope?): Result<Int> = runCatchingIO {
+        val body = buildJsonObject { scope?.let { put("scope", it.wireKey) } }
+        val text = requester.postForText(
+            "/jellyplay/hidden/admin/" + java.net.URLEncoder.encode(userId, "UTF-8") + "/clear",
+            body.toString(),
+            "JellyPlay hidden admin clear failed",
+        )
+        json.decodeFromString<JellyPlayHiddenClearedResult>(text).cleared
+    }
+
+    private fun hiddenRequestBody(
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope,
+        seriesId: String?,
+    ) = buildJsonObject {
+        put("itemId", itemId)
+        put("targetType", targetType.wireKey)
+        put("scope", scope.wireKey)
+        seriesId?.let { put("seriesId", it) }
     }
 
     // ------------------------------------------------------------------

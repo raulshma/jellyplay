@@ -4,6 +4,9 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.HiddenContentEntry
+import com.raulshma.jellyplay.core.model.HiddenScope
+import com.raulshma.jellyplay.core.model.HiddenTargetType
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
 import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrideState
@@ -102,3 +105,16 @@ fun JellyPlaySpoilerOverridesResult.toModel(): SpoilerOverrides =
         overrides = overrides.mapNotNull { it.toModel() },
         advancedMode = advancedMode,
     )
+
+/** [JellyPlayHiddenEntry] → the hidden model; null when type/scope spellings are unknown to this client. */
+fun JellyPlayHiddenEntry.toModel(): HiddenContentEntry? {
+    val type = HiddenTargetType.fromWireKey(targetType) ?: return null
+    val scope = HiddenScope.fromWireKey(scope) ?: return null
+    return HiddenContentEntry(
+        itemId = itemId,
+        targetType = type,
+        scope = scope,
+        seriesId = seriesId,
+        createdAt = createdAt,
+    )
+}

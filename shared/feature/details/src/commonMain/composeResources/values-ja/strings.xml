@@ -632,4 +632,11 @@
     <string name="detail_spoiler_guard_disable_message">このタイトルのスポイラーが再び表示されます。</string>
     <string name="detail_spoiler_guard_disable_snooze">15分間再表示しない</string>
     <string name="detail_option_spoiler_guard_pending">スポイラーガード（保留中）</string>
+    <string name="detail_option_hide_everywhere">すべての場所で非表示</string>
+    <string name="detail_option_unhide_everywhere">すべての場所で表示</string>
+    <string name="detail_msg_hidden_everywhere">すべての場所で非表示になりました</string>
+    <string name="detail_msg_unhidden_everywhere">再び表示されます</string>
+    <string name="detail_hidden_confirm_title">このタイトルを非表示にしますか？</string>
+    <string name="detail_hidden_confirm_message">再表示するまで、ライブラリ・検索・おすすめ・ホームから消えます。</string>
+    <string name="detail_hidden_confirm_snooze">15分間再表示しない</string>
 </resources>
