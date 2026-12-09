@@ -161,6 +161,12 @@ class JellyPlayFeatureGate(
             JellyPlayPluginFeatures.MaintenanceMode,
             JellyPlayPluginFeatures.SeerrAutomations,
             JellyPlayPluginFeatures.TagCache,
+            JellyPlayPluginFeatures.CatchUp,
+            JellyPlayPluginFeatures.Dtdd,
+            JellyPlayPluginFeatures.WikidataAwards,
+            JellyPlayPluginFeatures.AniListReviews,
+            JellyPlayPluginFeatures.Translation,
+            JellyPlayPluginFeatures.LeavingSoon,
         )
     }
 }

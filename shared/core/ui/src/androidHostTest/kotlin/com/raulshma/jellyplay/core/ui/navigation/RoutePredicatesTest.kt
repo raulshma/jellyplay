@@ -186,9 +186,11 @@ class RoutePredicatesTest {
         Route.WatchProgressHeatmap,
         Route.Requests,
         Route.ActivityFeed,
+        Route.CatchUp,
         Route.VideoBookmarks,
         Route.AdminHiddenContent,
         Route.AdminMaintenance,
+        Route.AdminCatchUp,
         Route.AdminSeerrAutomations,
         Route.SeerrDiscover(),
         Route.ArrQueue,
@@ -291,7 +293,7 @@ class RoutePredicatesTest {
                 "UserStatistics", "StaleMedia", "WatchedMediaCleanup",
                 "Plugins", "PluginDetail", "PluginConfig",
                 // misc
-                "Newsletter", "ActivityFeed", "Favorites", "PhotoAlbum", "About", "WhatsNew",
+                "Newsletter", "ActivityFeed", "CatchUp", "Favorites", "PhotoAlbum", "About", "WhatsNew",
                 "Licenses",
                 "WatchProgressHeatmap", "SubtitleTester",
                 // home

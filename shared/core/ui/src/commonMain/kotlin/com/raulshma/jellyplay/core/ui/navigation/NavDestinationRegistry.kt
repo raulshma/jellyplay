@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bolt
 import com.composables.icons.tabler.outline.Calendar
+import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Compass
 import com.composables.icons.tabler.outline.DeviceTv
 import com.composables.icons.tabler.outline.Disc
@@ -165,7 +166,7 @@ val NAV_DESTINATIONS: List<NavDestination> = listOf(
     // railOrder = the recorded desktop rail display order (see the field's
     // KDoc): Home, Search, Library, LiveTv, MusicBrowse, Downloads,
     // Newsletter, Insights, SyncPlay, Requests, Calendar, Arr Queue,
-    // Activity, Discover, Shortcuts, Settings, Admin — deliberately not the
+    // Activity, Discover, Shortcuts, Settings, Admin, Catch Up — deliberately not the
     // registry order below.
     NavDestination(
         Route.Home, "Home", Tabler.Outline.Home, "Home", NavDestinationGroup.Browsing,
@@ -211,6 +212,7 @@ val NAV_DESTINATIONS: List<NavDestination> = listOf(
     NavDestination(Route.UpcomingCalendar, "UpcomingCalendar", Tabler.Outline.Calendar, "Calendar", NavDestinationGroup.Tools, railOrder = 10),
     NavDestination(Route.ArrQueue, "ArrQueue", Tabler.Outline.Stack, "Arr Queue", NavDestinationGroup.Tools, railOrder = 11),
     NavDestination(Route.ActivityFeed, "ActivityFeed", Tabler.Outline.ListDetails, "Activity", NavDestinationGroup.Tools, railOrder = 12),
+    NavDestination(Route.CatchUp, "CatchUp", Tabler.Outline.Clock, "Catch Up", NavDestinationGroup.Tools, railOrder = 17),
     NavDestination(Route.SeerrDiscover(), "SeerrDiscover", Tabler.Outline.Compass, "Discover", NavDestinationGroup.Tools, railOrder = 13),
     NavDestination(Route.Settings, "Settings", Tabler.Outline.Settings, "Settings", NavDestinationGroup.System, railOrder = 15),
     NavDestination(Route.AdminDashboard, "AdminDashboard", Tabler.Outline.Shield, "Admin", NavDestinationGroup.System, railOrder = 16),

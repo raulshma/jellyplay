@@ -178,4 +178,18 @@
     <string name="activity_watched_message">%1$s 观看了 %2$s</string>
     <string name="activity_favorited_message">%1$s 收藏了 %2$s</string>
     <string name="activity_reviewed_message">%1$s 评价了 %2$s</string>
+    <string name="catchup_title">补看</string>
+    <string name="catchup_empty">你已全部补完。准备好后可加载新一批。</string>
+    <string name="catchup_reload">加载新一批</string>
+    <string name="catchup_watched">已观看</string>
+    <string name="catchup_dismiss">忽略</string>
+    <string name="catchup_watchlist">加入片单</string>
+    <string name="catchup_details">详情</string>
+    <string name="catchup_undo">撤销</string>
+    <string name="catchup_filter_movies">电影</string>
+    <string name="catchup_filter_shows">剧集</string>
+    <string name="catchup_filter_unwatched">仅未观看</string>
+    <string name="catchup_season_picker_title">标记已看到第几季</string>
+    <string name="catchup_season_option">第 %1$d 季及更早</string>
+    <string name="catchup_season_cancel">取消</string>
 </resources>

@@ -16,6 +16,7 @@ import com.raulshma.jellyplay.core.model.MaintenanceMode
 import com.raulshma.jellyplay.core.model.MaintenanceState
 import com.raulshma.jellyplay.core.model.normalizeServerAddress
 import com.raulshma.jellyplay.core.model.HouseholdReviews
+import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.MediaTagEntry
 import com.raulshma.jellyplay.core.model.TagCacheDelta
 import com.raulshma.jellyplay.core.model.TagLookOverride
@@ -944,6 +945,58 @@ class JellyPlayPluginApiClientImpl(
             "JellyPlay tag cache rebuild failed",
         )
         json.decodeFromString<JellyPlayTagCacheRebuildResult>(text).built
+    }
+
+    // ------------------------------------------------------------------
+    // catch up (triage deck)
+    // ------------------------------------------------------------------
+
+    override suspend fun recordCatchUp(
+        itemId: String,
+        action: CatchUpAction,
+        itemName: String?,
+    ): Result<Unit> = runCatchingIO {
+        val body = buildJsonObject {
+            put("itemId", itemId)
+            put("action", action.wireKey)
+            itemName?.let { put("itemName", it) }
+        }
+        requester.postForText("/jellyplay/catchup", body.toString(), "JellyPlay catch-up record failed")
+        Unit
+    }
+
+    override suspend fun undoCatchUp(): Result<Unit> = runCatchingIO {
+        requester.postForText("/jellyplay/catchup/undo", "{}", "JellyPlay catch-up undo failed")
+        Unit
+    }
+
+    override suspend fun getCatchUpDismissed(): Result<List<String>?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/catchup/dismissed") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayCatchUpDismissedResult>(text).itemIds
+    }
+
+    override suspend fun getCatchUpFeed(
+        userId: String?,
+        action: CatchUpAction?,
+        search: String?,
+        since: Long?,
+        limit: Int,
+    ): Result<List<com.raulshma.jellyplay.core.model.CatchUpEntry>?> = runCatchingIO {
+        val params = buildList {
+            add("limit=$limit")
+            userId?.let { add("userId=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            action?.let { add("action=" + it.wireKey) }
+            search?.let { add("search=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            since?.let { add("since=$it") }
+        }
+        val text = requester.getBodyText("/jellyplay/catchup/feed?" + params.joinToString("&"))
+            ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayCatchUpFeedResult>(text).entries.mapNotNull { it.toModel() }
+    }
+
+    override suspend fun getCatchUpSummary(): Result<com.raulshma.jellyplay.core.model.CatchUpSummary?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/catchup/summary") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayCatchUpSummaryResult>(text).summary?.toModel()
     }
 
     // ------------------------------------------------------------------

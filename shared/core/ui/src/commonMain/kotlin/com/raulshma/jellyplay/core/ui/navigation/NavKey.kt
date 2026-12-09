@@ -129,6 +129,9 @@ sealed class Route : NavKey {
     /** Household activity feed (Wave 3.4): watched/favorited/reviewed sightings across the household. */
     @Serializable data object ActivityFeed : Route()
 
+    /** Catch Up triage deck (Wave 4.3): swipe/keyboard unwatched-media deck. */
+    @Serializable data object CatchUp : Route()
+
     // ───────────────────────── Details ─────────────────────────
 
     /**
@@ -888,6 +891,11 @@ sealed class Route : NavKey {
 
     /** Admin Seerr automations (Wave 3.6, `seerr-automations` feature): permission audit + import/sync runs. */
     @Serializable data object AdminSeerrAutomations : Route() {
+        override val isModal = true
+    }
+
+    /** Admin Catch Up feed + summary (Wave 4.3, `catch-up` feature). */
+    @Serializable data object AdminCatchUp : Route() {
         override val isModal = true
     }
 

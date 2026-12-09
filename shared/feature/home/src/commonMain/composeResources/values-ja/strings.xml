@@ -178,4 +178,18 @@
     <string name="activity_watched_message">%1$s が %2$s を視聴</string>
     <string name="activity_favorited_message">%1$s が %2$s をお気に入り登録</string>
     <string name="activity_reviewed_message">%1$s が %2$s をレビュー</string>
+    <string name="catchup_title">キャッチアップ</string>
+    <string name="catchup_empty">すべて視聴済みです。準備ができたら新しいバッチを表示します。</string>
+    <string name="catchup_reload">新しいバッチを表示</string>
+    <string name="catchup_watched">視聴済み</string>
+    <string name="catchup_dismiss">除外</string>
+    <string name="catchup_watchlist">ウォッチリスト</string>
+    <string name="catchup_details">詳細</string>
+    <string name="catchup_undo">元に戻す</string>
+    <string name="catchup_filter_movies">映画</string>
+    <string name="catchup_filter_shows">ドラマ</string>
+    <string name="catchup_filter_unwatched">未視聴のみ</string>
+    <string name="catchup_season_picker_title">シーズンまで視聴済みにする</string>
+    <string name="catchup_season_option">シーズン%1$d まで</string>
+    <string name="catchup_season_cancel">キャンセル</string>
 </resources>

@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.feature.home.HomeSheetsFactory
 import com.raulshma.jellyplay.feature.home.HomeViewModel
 import com.raulshma.jellyplay.feature.home.MyMediaHiddenViewModel
 import com.raulshma.jellyplay.feature.home.ActivityFeedViewModel
+import com.raulshma.jellyplay.feature.home.CatchUpViewModel
 import com.raulshma.jellyplay.feature.home.HiddenContentViewModel
 import org.koin.compose.viewmodel.dsl.viewModel
 import org.koin.core.module.Module
@@ -166,6 +167,12 @@ val homeModule: Module = module {
     viewModel {
         ActivityFeedViewModel(
             socialRepository = get(),
+        )
+    }
+    viewModel {
+        CatchUpViewModel(
+            catchUpRepository = get(),
+            userDataMutator = get(),
         )
     }
     viewModel {

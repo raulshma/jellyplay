@@ -177,4 +177,18 @@
     <string name="activity_watched_message">%1$s hat %2$s gesehen</string>
     <string name="activity_favorited_message">%1$s hat %2$s favorisiert</string>
     <string name="activity_reviewed_message">%1$s hat %2$s bewertet</string>
+    <string name="catchup_title">Aufholen</string>
+    <string name="catchup_empty">Du bist auf dem neuesten Stand. Lade eine neue Auswahl, wenn du bereit bist.</string>
+    <string name="catchup_reload">Neue Auswahl laden</string>
+    <string name="catchup_watched">Gesehen</string>
+    <string name="catchup_dismiss">Verwerfen</string>
+    <string name="catchup_watchlist">Merkliste</string>
+    <string name="catchup_details">Details</string>
+    <string name="catchup_undo">Rückgängig</string>
+    <string name="catchup_filter_movies">Filme</string>
+    <string name="catchup_filter_shows">Serien</string>
+    <string name="catchup_filter_unwatched">Nur Ungesehenes</string>
+    <string name="catchup_season_picker_title">Bis Staffel als gesehen markieren</string>
+    <string name="catchup_season_option">Staffel %1$d und früher</string>
+    <string name="catchup_season_cancel">Abbrechen</string>
 </resources>

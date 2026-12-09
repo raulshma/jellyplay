@@ -42,7 +42,8 @@ interface JellyPlayPluginApiClient :
     JellyPlaySocialRoutes,
     JellyPlayMaintenanceRoutes,
     JellyPlaySeerrAutomationsRoutes,
-    JellyPlayMediaTagsRoutes
+    JellyPlayMediaTagsRoutes,
+    JellyPlayCatchUpRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -1030,6 +1031,57 @@ data class JellyPlayTagLookOverrideResult(
 @Serializable
 data class JellyPlayTagCacheRebuildResult(
     val built: Int = 0,
+)
+
+/** One Catch Up deck-action sighting (`GET jellyplay/catchup/feed`). */
+@Serializable
+data class JellyPlayCatchUpEntry(
+    val id: Long,
+    val userId: String,
+    val userName: String = "",
+    val itemId: String,
+    val itemName: String = "",
+    val action: String = "",
+    val ts: Long = 0,
+)
+
+@Serializable
+data class JellyPlayCatchUpFeedResult(
+    val entries: List<JellyPlayCatchUpEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayCatchUpDismissedResult(
+    val itemIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayCatchUpUserSummary(
+    val userId: String,
+    val userName: String = "",
+    val watched: Int = 0,
+    val dismissed: Int = 0,
+    val watchlisted: Int = 0,
+)
+
+@Serializable
+data class JellyPlayCatchUpTopTitle(
+    val itemId: String,
+    val title: String = "",
+    val count: Int = 0,
+)
+
+@Serializable
+data class JellyPlayCatchUpSummaryEntry(
+    val users: List<JellyPlayCatchUpUserSummary> = emptyList(),
+    val topWatched: List<JellyPlayCatchUpTopTitle> = emptyList(),
+    val topDismissed: List<JellyPlayCatchUpTopTitle> = emptyList(),
+    val topWatchlisted: List<JellyPlayCatchUpTopTitle> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayCatchUpSummaryResult(
+    val summary: JellyPlayCatchUpSummaryEntry? = null,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

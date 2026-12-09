@@ -178,4 +178,18 @@
     <string name="activity_watched_message">%1$s ha guardato %2$s</string>
     <string name="activity_favorited_message">%1$s ha aggiunto %2$s ai preferiti</string>
     <string name="activity_reviewed_message">%1$s ha recensito %2$s</string>
+    <string name="catchup_title">Metti in pari</string>
+    <string name="catchup_empty">Sei in pari. Carica un nuovo lotto quando vuoi.</string>
+    <string name="catchup_reload">Carica nuovo lotto</string>
+    <string name="catchup_watched">Visto</string>
+    <string name="catchup_dismiss">Ignora</string>
+    <string name="catchup_watchlist">Da vedere</string>
+    <string name="catchup_details">Dettagli</string>
+    <string name="catchup_undo">Annulla</string>
+    <string name="catchup_filter_movies">Film</string>
+    <string name="catchup_filter_shows">Serie</string>
+    <string name="catchup_filter_unwatched">Solo non visti</string>
+    <string name="catchup_season_picker_title">Segna come visto fino alla stagione</string>
+    <string name="catchup_season_option">Stagione %1$d e precedenti</string>
+    <string name="catchup_season_cancel">Annulla</string>
 </resources>

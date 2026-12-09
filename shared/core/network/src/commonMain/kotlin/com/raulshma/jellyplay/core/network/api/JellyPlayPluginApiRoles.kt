@@ -15,6 +15,9 @@ import com.raulshma.jellyplay.core.model.MaintenanceMode
 import com.raulshma.jellyplay.core.model.MaintenanceState
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.UserReview
+import com.raulshma.jellyplay.core.model.CatchUpAction
+import com.raulshma.jellyplay.core.model.CatchUpEntry
+import com.raulshma.jellyplay.core.model.CatchUpSummary
 import com.raulshma.jellyplay.core.model.MediaTagEntry
 import com.raulshma.jellyplay.core.model.TagCacheDelta
 import com.raulshma.jellyplay.core.model.TagLookOverride
@@ -697,4 +700,33 @@ interface JellyPlayMediaTagsRoutes {
 
     /** On-demand full rebuild (admin only); returns the built entry count. */
     suspend fun rebuildTagCache(): Result<Int>
+}
+
+/**
+ * The Catch Up role — the `catch-up` contract area (`jellyplay/catchup…`):
+ * deck-action recording + undo, the caller's dismissed set, and the
+ * admin feed/summary. Returns core:model projections; reads degrade to
+ * null on the old-plugin 404.
+ */
+interface JellyPlayCatchUpRoutes {
+    /** Records one deck action for the caller. */
+    suspend fun recordCatchUp(itemId: String, action: CatchUpAction, itemName: String?): Result<Unit>
+
+    /** Undo: deletes the caller's newest deck action. */
+    suspend fun undoCatchUp(): Result<Unit>
+
+    /** The caller's dismissed item ids. null = old-plugin 404 degradation. */
+    suspend fun getCatchUpDismissed(): Result<List<String>?>
+
+    /** The feed as this viewer may see it (admins: filtered; others: own rows). */
+    suspend fun getCatchUpFeed(
+        userId: String? = null,
+        action: CatchUpAction? = null,
+        search: String? = null,
+        since: Long? = null,
+        limit: Int = 50,
+    ): Result<List<CatchUpEntry>?>
+
+    /** Admin summary (per-user totals + top titles). */
+    suspend fun getCatchUpSummary(): Result<CatchUpSummary?>
 }

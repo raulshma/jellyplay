@@ -507,4 +507,17 @@
     <string name="admin_seerrautomation_jellyfin_admin">Admin do Jellyfin</string>
     <string name="admin_seerrautomation_no_account">Sem conta Seerr</string>
     <string name="admin_seerrautomation_mismatch">Divergência de permissões</string>
+    <string name="admin_catchup_title">Atividade de colocar em dia</string>
+    <string name="admin_catchup_feed">Feed de atividade</string>
+    <string name="admin_catchup_summary">Resumo</string>
+    <string name="admin_catchup_search_hint">Pesquisar títulos</string>
+    <string name="admin_catchup_filter_all">Tudo</string>
+    <string name="admin_catchup_filter_watched">Assistidos</string>
+    <string name="admin_catchup_filter_dismissed">Dispensados</string>
+    <string name="admin_catchup_filter_watchlisted">Na lista</string>
+    <string name="admin_catchup_top_watched">Mais assistidos</string>
+    <string name="admin_catchup_top_dismissed">Mais dispensados</string>
+    <string name="admin_catchup_top_watchlisted">Mais na lista</string>
+    <string name="admin_catchup_counts">%1$s · assistidos %2$d · dispensados %3$d · na lista %4$d</string>
+    <string name="admin_catchup_empty">Nenhuma atividade de colocar em dia ainda.</string>
 </resources>

@@ -156,6 +156,13 @@ class AdminDashboardViewModel(
         pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.SeerrAutomations)
 
     /**
+     * Whether the dashboard may offer the Catch Up admin tile: the
+     * seerr-automations tile's gate shape over the `catch-up` key.
+     */
+    val jellyPlayCatchUpEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.CatchUp)
+
+    /**
      * The plugin's own version from the last decoded probe (null before it) —
      * the dashboard's contract-mismatch line names it.
      */

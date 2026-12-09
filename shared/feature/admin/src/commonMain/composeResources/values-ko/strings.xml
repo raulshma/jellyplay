@@ -507,4 +507,17 @@
     <string name="admin_seerrautomation_jellyfin_admin">Jellyfin 관리자</string>
     <string name="admin_seerrautomation_no_account">Seerr 계정 없음</string>
     <string name="admin_seerrautomation_mismatch">권한 불일치</string>
+    <string name="admin_catchup_title">따라잡기 활동</string>
+    <string name="admin_catchup_feed">활동 피드</string>
+    <string name="admin_catchup_summary">요약</string>
+    <string name="admin_catchup_search_hint">제목 검색</string>
+    <string name="admin_catchup_filter_all">전체</string>
+    <string name="admin_catchup_filter_watched">시청함</string>
+    <string name="admin_catchup_filter_dismissed">제외됨</string>
+    <string name="admin_catchup_filter_watchlisted">찜함</string>
+    <string name="admin_catchup_top_watched">가장 많이 시청</string>
+    <string name="admin_catchup_top_dismissed">가장 많이 제외</string>
+    <string name="admin_catchup_top_watchlisted">가장 많이 찜함</string>
+    <string name="admin_catchup_counts">%1$s · 시청함 %2$d · 제외 %3$d · 찜함 %4$d</string>
+    <string name="admin_catchup_empty">아직 따라잡기 활동이 없습니다.</string>
 </resources>

@@ -21,6 +21,11 @@ import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
 import com.raulshma.jellyplay.core.model.SpoilerOverrideState
 import com.raulshma.jellyplay.core.model.SpoilerOverrides
 import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
+import com.raulshma.jellyplay.core.model.CatchUpAction
+import com.raulshma.jellyplay.core.model.CatchUpEntry
+import com.raulshma.jellyplay.core.model.CatchUpSummary
+import com.raulshma.jellyplay.core.model.CatchUpTopTitle
+import com.raulshma.jellyplay.core.model.CatchUpUserSummary
 import com.raulshma.jellyplay.core.model.MediaTagEntry
 import com.raulshma.jellyplay.core.model.TagCacheDelta
 import com.raulshma.jellyplay.core.model.TagLeaving
@@ -259,6 +264,21 @@ fun JellyPlayTagCacheDeltaResult.toModel(): TagCacheDelta =
 /** [JellyPlayTagLookOverrideEntry] → the override model. */
 fun JellyPlayTagLookOverrideEntry.toModel(): TagLookOverride =
     TagLookOverride(itemId, scope, lookJson, updatedAt, updatedBy)
+
+/** [JellyPlayCatchUpEntry] → the deck-action model; null when the action spelling is unknown. */
+fun JellyPlayCatchUpEntry.toModel(): CatchUpEntry? {
+    val parsed = CatchUpAction.fromWireKey(action) ?: return null
+    return CatchUpEntry(id, userId, userName, itemId, itemName, parsed, ts)
+}
+
+/** [JellyPlayCatchUpSummaryEntry] → the summary model. */
+fun JellyPlayCatchUpSummaryEntry.toModel(): CatchUpSummary =
+    CatchUpSummary(
+        users = users.map { CatchUpUserSummary(it.userId, it.userName, it.watched, it.dismissed, it.watchlisted) },
+        topWatched = topWatched.map { CatchUpTopTitle(it.itemId, it.title, it.count) },
+        topDismissed = topDismissed.map { CatchUpTopTitle(it.itemId, it.title, it.count) },
+        topWatchlisted = topWatchlisted.map { CatchUpTopTitle(it.itemId, it.title, it.count) },
+    )
 
 /** [JellyPlayActivityEntry] → the sighting model; null when the kind spelling is unknown. */
 fun JellyPlayActivityEntry.toModel(): ActivityEntry? {

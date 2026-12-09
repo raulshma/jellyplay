@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.feature.admin.dashboard.AdminDashboardScreen
 import com.raulshma.jellyplay.feature.admin.devices.DevicesScreen
 import com.raulshma.jellyplay.feature.admin.hiddencontent.AdminHiddenContentScreen
 import com.raulshma.jellyplay.feature.admin.maintenance.AdminMaintenanceScreen
+import com.raulshma.jellyplay.feature.admin.catchup.AdminCatchUpScreen
 import com.raulshma.jellyplay.feature.admin.seerrautomation.AdminSeerrAutomationsScreen
 import com.raulshma.jellyplay.feature.admin.logs.LogsScreen
 import com.raulshma.jellyplay.feature.admin.plugins.PluginConfigHost
@@ -56,6 +57,7 @@ fun EntryProviderScope<NavKey>.adminSection(
                 onHiddenContent = { navigator.navigate(Route.AdminHiddenContent) },
                 onMaintenance = { navigator.navigate(Route.AdminMaintenance) },
                 onSeerrAutomations = { navigator.navigate(Route.AdminSeerrAutomations) },
+                onCatchUp = { navigator.navigate(Route.AdminCatchUp) },
             )
         }
     }
@@ -127,6 +129,14 @@ fun EntryProviderScope<NavKey>.adminSection(
     entry<Route.AdminSeerrAutomations> {
         AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
             AdminSeerrAutomationsScreen(
+                onBack = { navigator.goBack() },
+            )
+        }
+    }
+
+    entry<Route.AdminCatchUp> {
+        AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
+            AdminCatchUpScreen(
                 onBack = { navigator.goBack() },
             )
         }

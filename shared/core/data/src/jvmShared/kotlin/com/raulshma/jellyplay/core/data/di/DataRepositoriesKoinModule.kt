@@ -13,6 +13,8 @@ import com.raulshma.jellyplay.core.data.repository.ClientCertificateRepositoryIm
 import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceRepository
 import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepository
+import com.raulshma.jellyplay.core.data.repository.CatchUpRepository
+import com.raulshma.jellyplay.core.data.repository.CatchUpRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.MediaTagStore
 import com.raulshma.jellyplay.core.data.repository.MediaTagStoreImpl
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepositoryImpl
@@ -297,6 +299,19 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<MediaTagStore> { get<MediaTagStoreImpl>() }
+
+    // Catch Up triage (Wave 4.3): deck-action log + dismissed mirror + sampling.
+    single {
+        CatchUpRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            libraryApiClient = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<CatchUpRepository> { get<CatchUpRepositoryImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

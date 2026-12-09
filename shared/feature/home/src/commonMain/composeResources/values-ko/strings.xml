@@ -178,4 +178,18 @@
     <string name="activity_watched_message">%1$s 님이 %2$s 시청</string>
     <string name="activity_favorited_message">%1$s 님이 %2$s 즐겨찾기에 추가</string>
     <string name="activity_reviewed_message">%1$s 님이 %2$s 리뷰</string>
+    <string name="catchup_title">따라잡기</string>
+    <string name="catchup_empty">모두 따라잡았습니다. 준비되면 새 배치를 불러오세요.</string>
+    <string name="catchup_reload">새 배치 불러오기</string>
+    <string name="catchup_watched">시청함</string>
+    <string name="catchup_dismiss">제외</string>
+    <string name="catchup_watchlist">찜하기</string>
+    <string name="catchup_details">상세 정보</string>
+    <string name="catchup_undo">실행 취소</string>
+    <string name="catchup_filter_movies">영화</string>
+    <string name="catchup_filter_shows">시리즈</string>
+    <string name="catchup_filter_unwatched">미시청만</string>
+    <string name="catchup_season_picker_title">시즌까지 시청함으로 표시</string>
+    <string name="catchup_season_option">시즌 %1$d 및 이전</string>
+    <string name="catchup_season_cancel">취소</string>
 </resources>

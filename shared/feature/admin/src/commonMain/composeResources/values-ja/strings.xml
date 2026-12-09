@@ -507,4 +507,17 @@
     <string name="admin_seerrautomation_jellyfin_admin">Jellyfin 管理者</string>
     <string name="admin_seerrautomation_no_account">Seerr アカウントなし</string>
     <string name="admin_seerrautomation_mismatch">権限の不一致</string>
+    <string name="admin_catchup_title">キャッチアップ履歴</string>
+    <string name="admin_catchup_feed">アクティビティフィード</string>
+    <string name="admin_catchup_summary">サマリー</string>
+    <string name="admin_catchup_search_hint">タイトルを検索</string>
+    <string name="admin_catchup_filter_all">すべて</string>
+    <string name="admin_catchup_filter_watched">視聴済み</string>
+    <string name="admin_catchup_filter_dismissed">除外済み</string>
+    <string name="admin_catchup_filter_watchlisted">ウォッチリスト</string>
+    <string name="admin_catchup_top_watched">最も視聴済み</string>
+    <string name="admin_catchup_top_dismissed">最も除外</string>
+    <string name="admin_catchup_top_watchlisted">最もウォッチリスト入り</string>
+    <string name="admin_catchup_counts">%1$s · 視聴済み %2$d · 除外 %3$d · ウォッチリスト %4$d</string>
+    <string name="admin_catchup_empty">キャッチアップ履歴はまだありません。</string>
 </resources>

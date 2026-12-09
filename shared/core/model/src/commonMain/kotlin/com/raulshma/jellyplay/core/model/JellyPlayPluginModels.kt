@@ -74,6 +74,12 @@ object JellyPlayPluginFeatures {
     const val MaintenanceMode = "maintenance-mode"
     const val SeerrAutomations = "seerr-automations"
     const val TagCache = "tag-cache"
+    const val CatchUp = "catch-up"
+    const val Dtdd = "dtdd"
+    const val WikidataAwards = "wikidata-awards"
+    const val AniListReviews = "anilist-reviews"
+    const val Translation = "translation"
+    const val LeavingSoon = "leaving-soon"
 }
 
 /**

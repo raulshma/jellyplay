@@ -517,4 +517,17 @@
     <string name="admin_seerrautomation_jellyfin_admin">Jellyfin admin</string>
     <string name="admin_seerrautomation_no_account">No Seerr account</string>
     <string name="admin_seerrautomation_mismatch">Permission mismatch</string>
+    <string name="admin_catchup_title">Catch Up Activity</string>
+    <string name="admin_catchup_feed">Activity feed</string>
+    <string name="admin_catchup_summary">Summary</string>
+    <string name="admin_catchup_search_hint">Search titles</string>
+    <string name="admin_catchup_filter_all">All</string>
+    <string name="admin_catchup_filter_watched">Watched</string>
+    <string name="admin_catchup_filter_dismissed">Dismissed</string>
+    <string name="admin_catchup_filter_watchlisted">Watchlisted</string>
+    <string name="admin_catchup_top_watched">Most watched</string>
+    <string name="admin_catchup_top_dismissed">Most dismissed</string>
+    <string name="admin_catchup_top_watchlisted">Most watchlisted</string>
+    <string name="admin_catchup_counts">%1$s · watched %2$d · dismissed %3$d · watchlisted %4$d</string>
+    <string name="admin_catchup_empty">No Catch Up activity yet.</string>
 </resources>

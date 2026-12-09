@@ -65,6 +65,13 @@ fun EntryProviderScope<NavKey>.homeSection(
             onOpenItem = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
         )
     }
+
+    entry<Route.CatchUp> {
+        com.raulshma.jellyplay.feature.home.CatchUpScreen(
+            onBack = { navigator.goBack() },
+            onOpenItem = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
+        )
+    }
 }
 
 /**

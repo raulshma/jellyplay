@@ -507,4 +507,17 @@
     <string name="admin_seerrautomation_jellyfin_admin">Jellyfin-Admin</string>
     <string name="admin_seerrautomation_no_account">Kein Seerr-Konto</string>
     <string name="admin_seerrautomation_mismatch">Berechtigungsabweichung</string>
+    <string name="admin_catchup_title">Catch-Up-Aktivität</string>
+    <string name="admin_catchup_feed">Aktivitätsfeed</string>
+    <string name="admin_catchup_summary">Zusammenfassung</string>
+    <string name="admin_catchup_search_hint">Titel suchen</string>
+    <string name="admin_catchup_filter_all">Alle</string>
+    <string name="admin_catchup_filter_watched">Gesehen</string>
+    <string name="admin_catchup_filter_dismissed">Verworfen</string>
+    <string name="admin_catchup_filter_watchlisted">Merkliste</string>
+    <string name="admin_catchup_top_watched">Meistgesehen</string>
+    <string name="admin_catchup_top_dismissed">Meist verworfen</string>
+    <string name="admin_catchup_top_watchlisted">Am häufigsten auf Merkliste</string>
+    <string name="admin_catchup_counts">%1$s · gesehen %2$d · verworfen %3$d · Merkliste %4$d</string>
+    <string name="admin_catchup_empty">Noch keine Catch-Up-Aktivität.</string>
 </resources>

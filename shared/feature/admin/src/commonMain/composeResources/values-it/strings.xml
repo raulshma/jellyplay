@@ -507,4 +507,17 @@
     <string name="admin_seerrautomation_jellyfin_admin">Admin Jellyfin</string>
     <string name="admin_seerrautomation_no_account">Nessun account Seerr</string>
     <string name="admin_seerrautomation_mismatch">Divergenza permessi</string>
+    <string name="admin_catchup_title">Attività di recupero</string>
+    <string name="admin_catchup_feed">Feed attività</string>
+    <string name="admin_catchup_summary">Riepilogo</string>
+    <string name="admin_catchup_search_hint">Cerca titoli</string>
+    <string name="admin_catchup_filter_all">Tutto</string>
+    <string name="admin_catchup_filter_watched">Visti</string>
+    <string name="admin_catchup_filter_dismissed">Ignorati</string>
+    <string name="admin_catchup_filter_watchlisted">Da vedere</string>
+    <string name="admin_catchup_top_watched">Più visti</string>
+    <string name="admin_catchup_top_dismissed">Più ignorati</string>
+    <string name="admin_catchup_top_watchlisted">Più in lista</string>
+    <string name="admin_catchup_counts">%1$s · visti %2$d · ignorati %3$d · in lista %4$d</string>
+    <string name="admin_catchup_empty">Nessuna attività di recupero al momento.</string>
 </resources>

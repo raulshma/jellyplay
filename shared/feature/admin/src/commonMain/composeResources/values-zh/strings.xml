@@ -507,4 +507,17 @@
     <string name="admin_seerrautomation_jellyfin_admin">Jellyfin 管理员</string>
     <string name="admin_seerrautomation_no_account">无 Seerr 账户</string>
     <string name="admin_seerrautomation_mismatch">权限不一致</string>
+    <string name="admin_catchup_title">补看记录</string>
+    <string name="admin_catchup_feed">动态订阅源</string>
+    <string name="admin_catchup_summary">汇总</string>
+    <string name="admin_catchup_search_hint">搜索片名</string>
+    <string name="admin_catchup_filter_all">全部</string>
+    <string name="admin_catchup_filter_watched">已观看</string>
+    <string name="admin_catchup_filter_dismissed">已忽略</string>
+    <string name="admin_catchup_filter_watchlisted">已加入片单</string>
+    <string name="admin_catchup_top_watched">观看最多</string>
+    <string name="admin_catchup_top_dismissed">忽略最多</string>
+    <string name="admin_catchup_top_watchlisted">加入片单最多</string>
+    <string name="admin_catchup_counts">%1$s · 已观看 %2$d · 已忽略 %3$d · 已加入片单 %4$d</string>
+    <string name="admin_catchup_empty">暂无补看记录。</string>
 </resources>
