@@ -49,7 +49,7 @@ class LibraryRequestPolicyTest {
             listOf(
                 "People", "Chapters", "MediaSources", "Trickplay", "ExternalUrls",
                 "OriginalTitle", "ProductionLocations", "Studios", "Genres", "Overview",
-                "ProviderIds", "PrimaryImageAspectRatio", "Path", "Taglines",
+                "ProviderIds", "PrimaryImageAspectRatio", "Path", "Taglines", "Tags",
             ),
             DETAIL_PROJECTION_FIELDS,
         )

@@ -39,6 +39,10 @@ import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
 import com.raulshma.jellyplay.core.model.MediaDetail
+import com.raulshma.jellyplay.core.model.TagNamedRating
+import com.raulshma.jellyplay.core.model.formatNamedRating
+import com.raulshma.jellyplay.core.model.mdbListScaleMax
+import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSegment
 import com.raulshma.jellyplay.core.model.MediaType
@@ -447,10 +451,18 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        // MDBList multi-scale (Wave 4.2): the studio's scale
+                        // preferences format every plugin chip (native scales
+                        // pass through; Roger Ebert renders x/4 natively).
+                        val mediaTagConfig = LocalMediaTags.current.config
                         ratings.forEach { entry ->
                             val score = entry.score ?: return@forEach
+                            val scaled = formatNamedRating(
+                                TagNamedRating(entry.source, score, mdbListScaleMax(entry.source)),
+                                mediaTagConfig,
+                            )
                             TagChip(
-                                label = "${entry.source} ${formatPluginScore(score)}",
+                                label = "${entry.source} $scaled",
                                 containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
                                 contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
                                 enabled = false,

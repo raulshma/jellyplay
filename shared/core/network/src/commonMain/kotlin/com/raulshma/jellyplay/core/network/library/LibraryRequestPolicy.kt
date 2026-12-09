@@ -25,7 +25,7 @@ package com.raulshma.jellyplay.core.network.library
 internal val DETAIL_PROJECTION_FIELDS: List<String> = listOf(
     "People", "Chapters", "MediaSources", "Trickplay", "ExternalUrls",
     "OriginalTitle", "ProductionLocations", "Studios", "Genres", "Overview",
-    "ProviderIds", "PrimaryImageAspectRatio", "Path", "Taglines",
+    "ProviderIds", "PrimaryImageAspectRatio", "Path", "Taglines", "Tags",
 )
 
 /**

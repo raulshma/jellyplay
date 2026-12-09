@@ -581,6 +581,13 @@ fun formatNamedRating(rating: TagNamedRating, config: MediaTagConfig): String {
     return body
 }
 
+/** Native MDBList scale per source (Roger Ebert /4, RT & Metacritic /100, the rest /10) — mirrors the plugin fold. */
+fun mdbListScaleMax(source: String?): Int = when (source?.lowercase()) {
+    "rogerebert", "ebert" -> 4
+    "rottentomatoes", "rtcritics", "rtaudience", "metacritic" -> 100
+    else -> 10
+}
+
 private fun trimScore(value: Double): String {
     val rounded = kotlin.math.round(value * 10) / 10.0
     return if (rounded == rounded.toLong().toDouble()) rounded.toLong().toString() else rounded.toString()
