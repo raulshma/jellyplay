@@ -120,4 +120,45 @@
     <!-- Approve with options -->
     <string name="requests_approve_options_action">带选项批准…</string>
 
+    <string name="requests_discover_title">发现</string>
+    <string name="requests_discover_cd_filters">筛选</string>
+    <string name="requests_discover_cd_saved">已保存的筛选</string>
+    <string name="requests_discover_feed_trending">热门趋势</string>
+    <string name="requests_discover_feed_popular">热门</string>
+    <string name="requests_discover_feed_upcoming">即将上映</string>
+    <string name="requests_discover_empty_title">这里什么都没有</string>
+    <string name="requests_discover_empty_subtitle">试着调整筛选条件</string>
+    <string name="requests_discover_title_filters">筛选</string>
+    <string name="requests_discover_sort">排序方式</string>
+    <string name="requests_discover_sort_popularity">热度</string>
+    <string name="requests_discover_sort_rating">评分</string>
+    <string name="requests_discover_sort_newest">最新</string>
+    <string name="requests_discover_year">发行年份</string>
+    <string name="requests_discover_score">评分</string>
+    <string name="requests_discover_votes">投票数</string>
+    <string name="requests_discover_runtime">时长（分钟）</string>
+    <string name="requests_discover_from">从</string>
+    <string name="requests_discover_to">至</string>
+    <string name="requests_discover_min">最小</string>
+    <string name="requests_discover_max">最大</string>
+    <string name="requests_discover_genres">类型</string>
+    <string name="requests_discover_without_genres">排除类型</string>
+    <string name="requests_discover_languages">原始语言</string>
+    <string name="requests_discover_without_languages">排除语言</string>
+    <string name="requests_discover_search_languages_hint">搜索语言</string>
+    <string name="requests_discover_certifications">分级</string>
+    <string name="requests_discover_providers">流媒体服务</string>
+    <string name="requests_discover_keywords">关键词</string>
+    <string name="requests_discover_without_keywords">排除关键词</string>
+    <string name="requests_discover_keywords_search_hint">搜索关键词</string>
+    <string name="requests_discover_roles">幕后角色</string>
+    <string name="requests_discover_acting">出演</string>
+    <string name="requests_discover_clear">全部清除</string>
+    <string name="requests_discover_apply">应用</string>
+    <string name="requests_discover_saved_title">已保存的筛选</string>
+    <string name="requests_discover_saved_name_hint">为此筛选组合命名</string>
+    <string name="requests_discover_saved_save">保存</string>
+    <string name="requests_discover_saved_empty">尚无已保存的筛选。调整筛选后在此保存组合。</string>
+    <string name="requests_discover_saved_cap">已保存筛选数量已达上限（30）。删除一个后才能保存新的。</string>
+    <string name="requests_discover_saved_delete_cd">删除已保存的筛选</string>
 </resources>

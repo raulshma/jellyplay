@@ -150,6 +150,7 @@ class NavDestinationRegistryTest {
             Route.Requests to railOnly,
             Route.UpcomingCalendar to railOnly,
             Route.ArrQueue to railOnly,
+            Route.SeerrDiscover() to railOnly,
             Route.Settings to railOnly,
             Route.AdminDashboard to railOnly,
         )

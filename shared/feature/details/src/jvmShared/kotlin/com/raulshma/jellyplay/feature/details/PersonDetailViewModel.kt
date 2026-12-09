@@ -2,7 +2,11 @@ package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.data.download.MediaDownloadActions
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
+import com.raulshma.jellyplay.core.data.repository.SeerrCategorizedDiscover
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
+import com.raulshma.jellyplay.core.data.seerr.SeerrMoreFromStrip
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
+import com.raulshma.jellyplay.core.network.api.TmdbApiClient
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.UserDataContainer
@@ -14,6 +18,8 @@ import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.model.PersonRef
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromFeed
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredFetchCoordinator
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredFetchState
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredUserDataRefresher
@@ -49,7 +55,23 @@ class PersonDetailViewModel constructor(
     private val mediaDownloadActions: MediaDownloadActions,
     /** Preference projections — the filmography gates (SeerrDetailViewModel's smallest pattern). */
     private val projections: PreferenceProjections,
+    /** The categorized-discover family seam — the "More from…" strip's reads (Wave 2.2). */
+    private val discover: SeerrCategorizedDiscover,
+    /** The request-support seam — the strip holder's collection leg (unused by the person feed, one holder shape). */
+    private val requestSupport: SeerrRequestSupport,
+    /** TMDB name search — the strip's person-id fallback when the page carries no provider id. */
+    private val tmdbApiClient: TmdbApiClient,
 ) : JellyPlayViewModel() {
+
+    /**
+     * The "More from this person" strip (Wave 2.2): bound per successful
+     * fetch (TMDB id from the detail's provider ids, name search fallback),
+     * rendered by the screen below the filmography header. Degrades hidden.
+     */
+    private val moreFrom = SeerrMoreFromStrip(scope, discover, requestSupport, tmdbApiClient)
+
+    /** The strip state the screen renders (cold until collected). */
+    val moreFromState: StateFlow<SeerrMoreFromState> = moreFrom.state
 
     /**
      * The filmography gates ([DetailPreferences.showFilmographyRoles] /
@@ -158,6 +180,17 @@ class PersonDetailViewModel constructor(
             } else {
                 emptyList()
             }
+
+            // The Seerr strip binds off the landed detail (its TMDB id rides
+            // the provider ids when the server fetched them; the holder
+            // falls back to a name search). Fire-and-forget by design — the
+            // strip's own state machine owns loading/hidden.
+            moreFrom.bind(
+                SeerrMoreFromFeed.Person(
+                    tmdbId = resolveTmdbId(detail),
+                    name = detail.item.name,
+                ),
+            )
 
             PersonDetailContent(
                 name = detail.item.name,

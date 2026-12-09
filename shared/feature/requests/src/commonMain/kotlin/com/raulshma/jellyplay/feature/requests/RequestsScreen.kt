@@ -42,6 +42,7 @@ import com.composables.icons.tabler.outline.AlertTriangle
 import com.composables.icons.tabler.outline.ChevronLeft
 import com.composables.icons.tabler.outline.ChevronRight
 import com.composables.icons.tabler.outline.Clock
+import com.composables.icons.tabler.outline.Compass
 import com.composables.icons.tabler.outline.History
 import com.composables.icons.tabler.outline.Inbox
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -60,6 +61,7 @@ import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.requests.generated.resources.Res
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_approve
+import com.raulshma.jellyplay.feature.requests.generated.resources.requests_discover_title
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_action_decline
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_error_unknown
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_fallback_title
@@ -137,6 +139,7 @@ private fun emptyIcon(source: RequestsSource): ImageVector = when (source) {
 fun RequestsScreen(
     onBack: () -> Unit,
     onNavigateToDetail: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
+    onNavigateToDiscover: () -> Unit = {},
     viewModel: RequestsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state
@@ -188,6 +191,14 @@ fun RequestsScreen(
     JellyPlayScreenScaffold(
         title = stringResource(Res.string.requests_title),
         onBack = onBack,
+        actions = {
+            androidx.compose.material3.IconButton(onClick = onNavigateToDiscover) {
+                androidx.compose.material3.Icon(
+                    Tabler.Outline.Compass,
+                    contentDescription = stringResource(Res.string.requests_discover_title),
+                )
+            }
+        },
     ) { paddingValues ->
         val bottomPadding = paddingValues.calculateBottomPadding()
 

@@ -407,6 +407,37 @@ class SeerrRepositoryImpl(
                 .map { items -> backfillMediaType(items, mediaType) }
         }
 
+    override suspend fun getPersonCredits(personId: Int): Result<List<SeerrPersonCredit>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getPersonCombinedCredits(url, credentials, personId)
+        }
+
+    override suspend fun getCertifications(
+        mediaType: String,
+        country: String,
+    ): Result<List<SeerrCertificationOption>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getCertifications(url, credentials, mediaType, country)
+        }
+
+    override suspend fun getWatchProviderOptions(
+        mediaType: String,
+        region: String,
+    ): Result<List<SeerrWatchProviderOption>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getWatchProviderOptions(url, credentials, mediaType, region)
+        }
+
+    override suspend fun getDiscoverLanguages(): Result<List<SeerrLanguageOption>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.getDiscoverLanguages(url, credentials)
+        }
+
+    override suspend fun searchKeywords(query: String): Result<List<SeerrKeywordRef>> =
+        withSeerrSession { url, credentials ->
+            seerrApiClient.searchKeywords(url, credentials, query)
+        }
+
     override suspend fun getRequests(
         take: Int,
         skip: Int,

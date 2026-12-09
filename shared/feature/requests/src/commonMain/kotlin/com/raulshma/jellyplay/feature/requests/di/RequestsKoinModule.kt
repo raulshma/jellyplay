@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.requests.di
 
 import com.raulshma.jellyplay.feature.requests.RequestsViewModel
+import com.raulshma.jellyplay.feature.requests.SeerrDiscoverViewModel
 import org.koin.compose.viewmodel.dsl.viewModelOf
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -24,4 +25,5 @@ import org.koin.dsl.module
  */
 val requestsModule: Module = module {
     viewModelOf(::RequestsViewModel)
+    viewModelOf(::SeerrDiscoverViewModel)
 }

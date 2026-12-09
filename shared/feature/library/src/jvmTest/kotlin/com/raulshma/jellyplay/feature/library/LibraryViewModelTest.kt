@@ -167,6 +167,9 @@ class LibraryViewModelTest {
         photoFolderPrefetcher = photoFolderPrefetcher,
         libraryStore = libraryStore,
         computeDispatcher = mainDispatcherRule.testDispatcher,
+        discover = mockk(relaxed = true),
+        requestSupport = mockk(relaxed = true),
+        tmdbApiClient = mockk(relaxed = true),
     )
 
     /** Browser-state snapshot, the single source of truth post-refactor. */

@@ -38,6 +38,12 @@ private fun LibraryEntry(
     sectionContext: LibrarySectionContext? = null,
     onOpenRandomPicker: () -> Unit = {},
 ) {
+    val onSeerrItemClick: (Int, String) -> Unit = remember(navigator) {
+        { tmdbId, mediaType -> navigator.navigate(Route.SeerrDetail(tmdbId, mediaType)) }
+    }
+    val onOpenDiscover: (Route.SeerrDiscover) -> Unit = remember(navigator) {
+        { route -> navigator.navigate(route) }
+    }
     val callbacks = remember(navigator) {
         LibraryEntryCallbacks(
             onItemClick = { itemId, mediaType, parentId, itemName ->
@@ -61,6 +67,8 @@ private fun LibraryEntry(
         sectionContext = sectionContext,
         onBack = callbacks.onBack.takeIf { sectionContext != null },
         onOpenRandomPicker = onOpenRandomPicker,
+        onSeerrItemClick = onSeerrItemClick,
+        onOpenDiscover = onOpenDiscover,
     )
 }
 
@@ -115,6 +123,10 @@ fun EntryProviderScope<NavKey>.librarySection(
                 navigator.navigate(Route.MediaDetail(itemId))
             },
             onBack = { navigator.goBack() },
+            onSeerrItemClick = { tmdbId, mediaType ->
+                navigator.navigate(Route.SeerrDetail(tmdbId, mediaType))
+            },
+            onOpenDiscover = { route -> navigator.navigate(route) },
         )
     }
 }

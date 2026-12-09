@@ -1,10 +1,12 @@
 package com.raulshma.jellyplay.core.network.seerr
 
+import com.raulshma.jellyplay.core.model.seerr.SeerrCertificationOption
 import com.raulshma.jellyplay.core.model.seerr.SeerrCredentials
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverCategory
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
+import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderOption
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -206,9 +208,49 @@ private fun StringBuilder.appendSeerrDiscoverParams(
     if (params.minVoteAverage > 0f) {
         append("&voteAverageGte=").append(params.minVoteAverage)
     }
+    if (params.maxVoteAverage > 0f) {
+        append("&voteAverageLte=").append(params.maxVoteAverage)
+    }
     params.sortBy?.let {
         append("&sortBy=")
         append(urlFormEncode(it))
+    }
+    // Wave 2.2 hub dimensions, in a fixed order (the request path is also
+    // the cache key). Joins follow Seerr's convention: comma = all-of
+    // (genres above, keywords), bar = any-of (languages, certifications,
+    // watch providers). The client-side fields (withoutGenreIds,
+    // withoutOriginalLanguages, crewRoles) deliberately never append.
+    params.minVoteCount?.let { append("&voteCountGte=").append(it) }
+    params.maxVoteCount?.let { append("&voteCountLte=").append(it) }
+    params.minRuntimeMinutes?.let { append("&withRuntimeGte=").append(it) }
+    params.maxRuntimeMinutes?.let { append("&withRuntimeLte=").append(it) }
+    if (params.originalLanguages.isNotEmpty()) {
+        append("&language=")
+        append(urlFormEncode(params.originalLanguages.joinToString("|")))
+    }
+    if (params.certifications.isNotEmpty()) {
+        append("&certification=")
+        append(urlFormEncode(params.certifications.joinToString("|")))
+        params.certificationCountry?.let {
+            append("&certificationCountry=")
+            append(urlFormEncode(it))
+        }
+    }
+    if (params.watchProviderIds.isNotEmpty()) {
+        append("&watchProviders=")
+        append(urlFormEncode(params.watchProviderIds.joinToString("|")))
+        params.watchRegion?.let {
+            append("&watchRegion=")
+            append(urlFormEncode(it))
+        }
+    }
+    if (params.keywordRefs.isNotEmpty()) {
+        append("&keywords=")
+        append(urlFormEncode(params.keywordRefs.joinToString(",") { it.id.toString() }))
+    }
+    if (params.withoutKeywordRefs.isNotEmpty()) {
+        append("&excludeKeywords=")
+        append(urlFormEncode(params.withoutKeywordRefs.joinToString(",") { it.id.toString() }))
     }
 }
 
@@ -241,6 +283,70 @@ internal fun seerrDiscoverCategoryPath(
 
 /** `/discover/{movies|tv}/upcoming`. */
 internal fun seerrDiscoverUpcomingPath(type: String, page: Int): String = "/discover/$type/upcoming?page=$page"
+
+/** `/person/{tmdbId}/combined_credits` — the person-feed read. */
+internal fun seerrPersonCreditsPath(personId: Int): String = "/person/$personId/combined_credits"
+
+/**
+ * `/certifications/{movie|tv}` — the path's kind is the wire discriminator
+ * (`movie`/`tv`), NOT the discover route plural.
+ */
+internal fun seerrCertificationsPath(mediaType: String): String =
+    "/certifications/${seerrDiscoverKind(mediaType)}"
+
+/** `/watchproviders/{movies|tv}?watchRegion={region}` — route-plural kind, region form-encoded. */
+internal fun seerrWatchProvidersPath(mediaType: String, region: String): String =
+    "/watchproviders/${seerrDiscoverRouteType(mediaType)}?watchRegion=${urlFormEncode(region)}"
+
+/** `/languages` — the original-language option list. */
+internal fun seerrLanguagesPath(): String = "/languages"
+
+/** `/search/keyword?query=` — TMDB keyword typeahead through Seerr. */
+internal fun seerrKeywordSearchPath(query: String): String =
+    "/search/keyword?query=${urlFormEncode(query)}"
+
+/** The certifications route's kind spelling: `movie` for the movie kind, `tv` otherwise. */
+private fun seerrDiscoverKind(mediaType: String): String =
+    if (SeerrMediaKind.fromWire(mediaType) == SeerrMediaKind.MOVIE) "movie" else "tv"
+
+/**
+ * `getCertifications`' decode: the payload is a country → certifications
+ * map; the seam picks [country]'s list (missing country = empty), in server
+ * order. Malformed rows are skipped, never thrown — option lists degrade to
+ * "no chips" instead of failing the hub.
+ */
+internal fun seerrCertificationsFromPayload(
+    payload: JsonElement,
+    country: String,
+): List<SeerrCertificationOption> {
+    val rows = (payload as? JsonObject)?.get(country) as? JsonArray ?: return emptyList()
+    return rows.mapNotNull { row ->
+        runCatching { arrSeerrWireJson.decodeFromJsonElement(WireSeerrCertificationOption.serializer(), row) }
+            .getOrNull()
+            ?.toModel()
+            ?.takeIf { it.certification.isNotBlank() }
+    }
+}
+
+/**
+ * `getWatchProvidersList`'s decode: groups by country; the seam picks
+ * [region]'s flatrate list (Seerr answers every region in one payload when
+ * asked without one, or just the asked one — either reads here).
+ */
+internal fun seerrWatchProvidersFromPayload(
+    payload: JsonElement,
+    region: String,
+): List<SeerrWatchProviderOption> {
+    val groups = runCatching {
+        arrSeerrWireJson.decodeFromJsonElement(WireSeerrWatchProvidersResponse.serializer(), payload)
+    }.getOrNull() ?: return emptyList()
+    val group = groups.watchProviders.firstOrNull { it.iso31661.equals(region, ignoreCase = true) }
+        ?: groups.watchProviders.singleOrNull()
+        ?: return emptyList()
+    return group.flatrate
+        .map { SeerrWatchProviderOption(id = it.id, name = it.name, logoPath = it.logoPath) }
+        .filter { it.id > 0 && it.name.isNotBlank() }
+}
 
 /**
  * `lookupSonarrByTmdb`'s decode: Sonarr's series lookup answers a bare array

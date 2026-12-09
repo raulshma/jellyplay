@@ -141,6 +141,10 @@ internal fun LibraryScreen(
     onBack: (() -> Unit)? = null,
     /** Opens the Library-Wide Random Picker sheet (the shell-rooted host). */
     onOpenRandomPicker: () -> Unit = {},
+    /** Seerr strip card tap (Wave 2.2) — opens the Seerr detail. */
+    onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
+    /** Seerr strip "See all" (Wave 2.2) — opens the discover hub preset. */
+    onOpenDiscover: (com.raulshma.jellyplay.core.ui.navigation.Route.SeerrDiscover) -> Unit = {},
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val folders by viewModel.folders.collectAsStateWithLifecycle()
@@ -164,6 +168,7 @@ internal fun LibraryScreen(
     // single source of truth (not the nav-arg). The nav-arg still drives the
     // LaunchedEffect below.
     val browser by viewModel.browserState.collectAsStateWithLifecycle()
+    val moreFromState by viewModel.moreFromState.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val showFilters by viewModel.showFilters.collectAsStateWithLifecycle()
@@ -313,6 +318,16 @@ internal fun LibraryScreen(
                             onBack = onBack,
                             openSheetState = openSheetState,
                             onOpenRandomPicker = onOpenRandomPicker,
+                        )
+
+                        // The genre/tag "More from…" Seerr strip (Wave 2.2) —
+                        // section mode only, under the header. Renders
+                        // nothing while hidden/loading, so non-genre/tag
+                        // sections are untouched.
+                        com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
+                            state = moreFromState,
+                            onItemClick = onSeerrItemClick,
+                            onSeeAll = onOpenDiscover,
                         )
 
                         LibraryContentSection(

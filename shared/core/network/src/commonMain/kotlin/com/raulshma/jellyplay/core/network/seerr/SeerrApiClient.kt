@@ -373,4 +373,42 @@ interface SeerrApiClient {
         mediaType: String,
         page: Int = 1,
     ): Result<List<SeerrSearchItem>>
+
+    // ── person credits + discover filter options (Wave 2.2) ─────────────────
+
+    /** `/person/{tmdbId}/combined_credits` — cast then crew, each in server order. */
+    suspend fun getPersonCombinedCredits(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        personId: Int,
+    ): Result<List<SeerrPersonCredit>>
+
+    /** `/certifications/{movie|tv}` — [country]'s certifications, in server order. */
+    suspend fun getCertifications(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        mediaType: String,
+        country: String,
+    ): Result<List<SeerrCertificationOption>>
+
+    /** `/watchproviders/{movies|tv}?watchRegion=` — [region]'s flatrate providers. */
+    suspend fun getWatchProviderOptions(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        mediaType: String,
+        region: String,
+    ): Result<List<SeerrWatchProviderOption>>
+
+    /** `/languages` — the original-language option list. */
+    suspend fun getDiscoverLanguages(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+    ): Result<List<SeerrLanguageOption>>
+
+    /** `/search/keyword?query=` — TMDB keyword typeahead through Seerr. */
+    suspend fun searchKeywords(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        query: String,
+    ): Result<List<SeerrKeywordRef>>
 }

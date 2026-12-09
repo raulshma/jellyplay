@@ -120,4 +120,45 @@
     <!-- Approve with options -->
     <string name="requests_approve_options_action">옵션 지정하여 승인…</string>
 
+    <string name="requests_discover_title">둘러보기</string>
+    <string name="requests_discover_cd_filters">필터</string>
+    <string name="requests_discover_cd_saved">저장된 필터</string>
+    <string name="requests_discover_feed_trending">실시간 인기</string>
+    <string name="requests_discover_feed_popular">인기</string>
+    <string name="requests_discover_feed_upcoming">곧 공개</string>
+    <string name="requests_discover_empty_title">여기에는 아무것도 없습니다</string>
+    <string name="requests_discover_empty_subtitle">필터를 조정해 보세요</string>
+    <string name="requests_discover_title_filters">필터</string>
+    <string name="requests_discover_sort">정렬 기준</string>
+    <string name="requests_discover_sort_popularity">인기순</string>
+    <string name="requests_discover_sort_rating">평점순</string>
+    <string name="requests_discover_sort_newest">최신순</string>
+    <string name="requests_discover_year">개봉 연도</string>
+    <string name="requests_discover_score">점수</string>
+    <string name="requests_discover_votes">투표수</string>
+    <string name="requests_discover_runtime">상영 시간(분)</string>
+    <string name="requests_discover_from">시작</string>
+    <string name="requests_discover_to">종료</string>
+    <string name="requests_discover_min">최소</string>
+    <string name="requests_discover_max">최대</string>
+    <string name="requests_discover_genres">장르</string>
+    <string name="requests_discover_without_genres">제외 장르</string>
+    <string name="requests_discover_languages">원어</string>
+    <string name="requests_discover_without_languages">제외 언어</string>
+    <string name="requests_discover_search_languages_hint">언어 검색</string>
+    <string name="requests_discover_certifications">연령 등급</string>
+    <string name="requests_discover_providers">스트리밍 서비스</string>
+    <string name="requests_discover_keywords">키워드</string>
+    <string name="requests_discover_without_keywords">키워드 제외</string>
+    <string name="requests_discover_keywords_search_hint">키워드 검색</string>
+    <string name="requests_discover_roles">제작진 역할</string>
+    <string name="requests_discover_acting">연기</string>
+    <string name="requests_discover_clear">모두 지우기</string>
+    <string name="requests_discover_apply">적용</string>
+    <string name="requests_discover_saved_title">저장된 필터</string>
+    <string name="requests_discover_saved_name_hint">이 필터 세트 이름 정하기</string>
+    <string name="requests_discover_saved_save">저장</string>
+    <string name="requests_discover_saved_empty">저장된 필터가 아직 없습니다. 필터를 조정한 뒤 여기서 세트를 저장하세요.</string>
+    <string name="requests_discover_saved_cap">저장된 필터 한도(30개)에 도달했습니다. 하나를 삭제하면 다른 하나를 저장할 수 있습니다.</string>
+    <string name="requests_discover_saved_delete_cd">저장된 필터 삭제</string>
 </resources>

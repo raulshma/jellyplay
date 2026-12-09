@@ -183,6 +183,7 @@ class RoutePredicatesTest {
         Route.Licenses,
         Route.WatchProgressHeatmap,
         Route.Requests,
+        Route.SeerrDiscover(),
         Route.ArrQueue,
         Route.UpcomingCalendar,
         Route.Shortcuts,

@@ -133,4 +133,47 @@
     <string name="requests_service_radarr" translatable="false">Radarr</string>
     <string name="requests_service_sonarr" translatable="false">Sonarr</string>
 
+    <!-- Seerr discover hub (Wave 2.2) -->
+    <string name="requests_discover_title">Discover</string>
+    <string name="requests_discover_cd_filters">Filters</string>
+    <string name="requests_discover_cd_saved">Saved filters</string>
+    <string name="requests_discover_feed_trending">Trending</string>
+    <string name="requests_discover_feed_popular">Popular</string>
+    <string name="requests_discover_feed_upcoming">Upcoming</string>
+    <string name="requests_discover_empty_title">Nothing here</string>
+    <string name="requests_discover_empty_subtitle">Try adjusting your filters</string>
+    <string name="requests_discover_title_filters">Filters</string>
+    <string name="requests_discover_sort">Sort by</string>
+    <string name="requests_discover_sort_popularity">Popularity</string>
+    <string name="requests_discover_sort_rating">Rating</string>
+    <string name="requests_discover_sort_newest">Newest</string>
+    <string name="requests_discover_year">Release year</string>
+    <string name="requests_discover_score">Score</string>
+    <string name="requests_discover_votes">Votes</string>
+    <string name="requests_discover_runtime">Runtime (minutes)</string>
+    <string name="requests_discover_from">From</string>
+    <string name="requests_discover_to">To</string>
+    <string name="requests_discover_min">Min</string>
+    <string name="requests_discover_max">Max</string>
+    <string name="requests_discover_genres">Genres</string>
+    <string name="requests_discover_without_genres">Without genres</string>
+    <string name="requests_discover_languages">Original language</string>
+    <string name="requests_discover_without_languages">Without language</string>
+    <string name="requests_discover_search_languages_hint">Search languages</string>
+    <string name="requests_discover_certifications">Content rating</string>
+    <string name="requests_discover_providers">Streaming services</string>
+    <string name="requests_discover_keywords">Keywords</string>
+    <string name="requests_discover_without_keywords">Exclude keywords</string>
+    <string name="requests_discover_keywords_search_hint">Search keywords</string>
+    <string name="requests_discover_roles">Crew role</string>
+    <string name="requests_discover_acting">Acting</string>
+    <string name="requests_discover_clear">Clear all</string>
+    <string name="requests_discover_apply">Apply</string>
+    <string name="requests_discover_saved_title">Saved filters</string>
+    <string name="requests_discover_saved_name_hint">Name this filter set</string>
+    <string name="requests_discover_saved_save">Save</string>
+    <string name="requests_discover_saved_empty">No saved filters yet. Tune the filters, then save the set here.</string>
+    <string name="requests_discover_saved_cap">Saved-filter limit reached (30). Delete one to save another.</string>
+    <string name="requests_discover_saved_delete_cd">Delete saved filter</string>
+
 </resources>

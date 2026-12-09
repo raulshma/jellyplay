@@ -40,6 +40,8 @@
     <string name="shortcuts_item_syncplay_description">Watch together with synchronized playback.</string>
     <string name="shortcuts_item_requests_title">Requests</string>
     <string name="shortcuts_item_requests_description">Request movies and TV shows.</string>
+    <string name="shortcuts_item_seerr_discover_title">Discover</string>
+    <string name="shortcuts_item_seerr_discover_description">Browse and filter what is trending, popular, or upcoming to request.</string>
     <string name="shortcuts_item_newsletters_title">Newsletters</string>
     <string name="shortcuts_item_newsletters_description">Latest newsletters and updates.</string>
     <string name="shortcuts_item_seerr_title" translatable="false">Seerr</string>

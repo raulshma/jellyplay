@@ -134,6 +134,11 @@ private fun PersonFilmography(
     spacing: androidx.compose.ui.unit.Dp,
     topInset: androidx.compose.ui.unit.Dp,
     bottomInset: androidx.compose.ui.unit.Dp,
+    /** The Seerr "More from this person" strip state (Wave 2.2); Hidden renders nothing. */
+    seerrMoreFrom: com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState =
+        com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState.Hidden,
+    onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
+    onOpenDiscover: (com.raulshma.jellyplay.core.ui.navigation.Route.SeerrDiscover) -> Unit = {},
 ) {
     var filter by remember { mutableStateOf(PersonFilmographyFilter.ALL) }
     var roleFilter by remember { mutableStateOf(PersonFilmographyRoleFilter.ALL) }
@@ -202,6 +207,15 @@ private fun PersonFilmography(
                     onRoleFilterChange = { roleFilter = it },
                     showRoleGroups = showRoleGroups,
                     contentPad = contentPad,
+                )
+            }
+            // The Seerr "More from this person" strip (Wave 2.2) — full-span,
+            // under the header; renders nothing while hidden/loading.
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
+                    state = seerrMoreFrom,
+                    onItemClick = onSeerrItemClick,
+                    onSeeAll = onOpenDiscover,
                 )
             }
             // an empty filmography (no titles, or a Movies/TV or role-group
@@ -376,6 +390,8 @@ fun PersonDetailScreen(
     onItemClick: (String) -> Unit,
     onPersonClick: (String) -> Unit,
     onBack: () -> Unit,
+    onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
+    onOpenDiscover: (com.raulshma.jellyplay.core.ui.navigation.Route.SeerrDiscover) -> Unit = {},
     viewModel: PersonDetailViewModel = koinViewModel(),
 ) {
     LaunchedEffect(personId) {
@@ -385,6 +401,7 @@ fun PersonDetailScreen(
     DeferredRefreshEffect(viewModel.deferredRefresher)
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val moreFromState by viewModel.moreFromState.collectAsStateWithLifecycle()
     val title = (state as? PersonDetailUiState.Success)?.name ?: ""
     val isLoading = state is PersonDetailUiState.Loading
     // The filmography gates — read through the VM's eagerly-shared projection so
@@ -506,6 +523,9 @@ fun PersonDetailScreen(
                 getImageUrl = viewModel::getImageUrl,
                 onItemClick = onItemClick,
                 onPersonClick = onPersonClick,
+                seerrMoreFrom = moreFromState,
+                onSeerrItemClick = onSeerrItemClick,
+                onOpenDiscover = onOpenDiscover,
                 onFocusedMediaItem = { item -> quickActionIntake.tvFocusedItem = item },
                 contentPad = contentPad,
                 gridMin = gridMin,

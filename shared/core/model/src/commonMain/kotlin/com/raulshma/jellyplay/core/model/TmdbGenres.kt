@@ -1,5 +1,20 @@
 package com.raulshma.jellyplay.core.model
 
+import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
+
+/**
+ * One TMDB name-search hit (company / network / person): the numeric TMDB
+ * id the categorized discover routes take, plus the display name. Resolved
+ * by name because Jellyfin pages (studio, person) carry names, not TMDB ids.
+ */
+@Immutable
+@Serializable
+data class TmdbNamedRef(
+    val id: Int,
+    val name: String,
+)
+
 /**
  * The static TMDB genre id → name tables for Seerr discover rows. TMDB genre
  * ids are global, stable constants (unchanged for over a decade), so a

@@ -508,4 +508,10 @@
     <string name="core_ui_seerr_collection_status_available">Available</string>
     <string name="core_ui_seerr_collection_status_pending">Pending</string>
     <string name="core_ui_seerr_collection_status_processing">Processing</string>
+
+    <string name="core_ui_see_all">查看全部</string>
+    <string name="core_ui_seerr_discover_movies">电影</string>
+    <string name="core_ui_seerr_discover_tv">电视剧</string>
+    <string name="core_ui_seerr_more_from_name">更多%1$s</string>
+    <string name="core_ui_seerr_more_from_collection">此合集中缺失</string>
 </resources>

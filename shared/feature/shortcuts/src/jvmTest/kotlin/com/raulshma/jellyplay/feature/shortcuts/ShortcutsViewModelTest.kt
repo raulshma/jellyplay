@@ -26,7 +26,7 @@ import org.junit.Rule
  * (null/non-admin/admin), category grouping with declaration-order keys and
  * per-group ordering, the WhileSubscribed(5_000) upstream lifecycle (empty
  * until subscribed, silent after the grace period lapses, recomputes on
- * resubscribe), and 22-screen catalog integrity (every Route type resolvable
+ * resubscribe), and 23-screen catalog integrity (every Route type resolvable
  * against shared/core:ui NavKey, one distinct route per item).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -73,7 +73,7 @@ class ShortcutsViewModelTest {
         val states = mutableListOf<ShortcutsUiState>()
         val job = launch { viewModel.uiState.toList(states) }
         advanceUntilIdle()
-        assertEquals(19, states.last().categories.values.sumOf { it.size })
+        assertEquals(20, states.last().categories.values.sumOf { it.size })
 
         // Detach and let the 5_000 ms grace period lapse; an admin emission
         // in that window must NOT recompute the state value (upstream gone).
@@ -81,13 +81,13 @@ class ShortcutsViewModelTest {
         advanceTimeBy(5_001)
         currentUser.value = user(isAdmin = true)
         advanceUntilIdle()
-        assertEquals(19, viewModel.uiState.value.categories.values.sumOf { it.size })
+        assertEquals(20, viewModel.uiState.value.categories.values.sumOf { it.size })
 
         // A fresh subscriber restarts the upstream against the CURRENT user.
         val states2 = mutableListOf<ShortcutsUiState>()
         val job2 = launch { viewModel.uiState.toList(states2) }
         advanceUntilIdle()
-        assertEquals(22, states2.last().categories.values.sumOf { it.size })
+        assertEquals(23, states2.last().categories.values.sumOf { it.size })
         job2.cancel()
     }
 
@@ -101,7 +101,7 @@ class ShortcutsViewModelTest {
         advanceUntilIdle()
 
         val items = states.last().categories.values.flatten()
-        assertEquals(19, items.size)
+        assertEquals(20, items.size)
         assertFalse(items.any { it.requiresAdmin })
         job.cancel()
     }
@@ -114,13 +114,13 @@ class ShortcutsViewModelTest {
         val job = launch { viewModel.uiState.toList(states) }
         advanceUntilIdle()
 
-        assertEquals(19, states.last().categories.values.sumOf { it.size })
+        assertEquals(20, states.last().categories.values.sumOf { it.size })
         assertFalse(states.last().categories.values.flatten().any { it.requiresAdmin })
         job.cancel()
     }
 
     @Test
-    fun `admin user sees all 22 screens including the three admin ones`() = runTest {
+    fun `admin user sees all 23 screens including the three admin ones`() = runTest {
         currentUser.value = user(isAdmin = true)
         val viewModel = ShortcutsViewModel(authRepository, DefaultShortcutCatalog())
         val states = mutableListOf<ShortcutsUiState>()
@@ -128,7 +128,7 @@ class ShortcutsViewModelTest {
         advanceUntilIdle()
 
         val items = states.last().categories.values.flatten()
-        assertEquals(22, items.size)
+        assertEquals(23, items.size)
         val adminRoutes = items.filter { it.requiresAdmin }.map { it.route::class }
         assertEquals(
             listOf(Route.ServerManagement()::class, Route.UserManagement()::class, Route.AdminDashboard::class),
@@ -143,15 +143,15 @@ class ShortcutsViewModelTest {
         val states = mutableListOf<ShortcutsUiState>()
         val job = launch { viewModel.uiState.toList(states) }
         advanceUntilIdle()
-        assertEquals(19, states.last().categories.values.sumOf { it.size })
+        assertEquals(20, states.last().categories.values.sumOf { it.size })
 
         currentUser.value = user(isAdmin = true)
         advanceUntilIdle()
-        assertEquals(22, states.last().categories.values.sumOf { it.size })
+        assertEquals(23, states.last().categories.values.sumOf { it.size })
 
         currentUser.value = null
         advanceUntilIdle()
-        assertEquals(19, states.last().categories.values.sumOf { it.size })
+        assertEquals(20, states.last().categories.values.sumOf { it.size })
         job.cancel()
     }
 
@@ -202,6 +202,7 @@ class ShortcutsViewModelTest {
             listOf(
                 Route.SyncPlay::class,
                 Route.Requests::class,
+                Route.SeerrDiscover()::class,
                 Route.Newsletter::class,
                 Route.SeerrSettings()::class,
                 Route.ArrQueue::class,
@@ -228,7 +229,7 @@ class ShortcutsViewModelTest {
     // ── Catalog integrity ───────────────────────────────────────────────────
 
     @Test
-    fun `catalog holds 22 screens with distinct routes and distinct labels`() = runTest {
+    fun `catalog holds 23 screens with distinct routes and distinct labels`() = runTest {
         currentUser.value = user(isAdmin = true)
         val viewModel = ShortcutsViewModel(authRepository, DefaultShortcutCatalog())
         val states = mutableListOf<ShortcutsUiState>()
@@ -236,21 +237,21 @@ class ShortcutsViewModelTest {
         advanceUntilIdle()
 
         val items = states.last().categories.values.flatten()
-        assertEquals(22, items.size)
+        assertEquals(23, items.size)
         // One distinct route per item — no duplicated destination (Route is a
         // NavKey; identity for objects, structural for the data-class ones).
-        assertEquals(22, items.map { it.route::class }.distinct().size)
+        assertEquals(23, items.map { it.route::class }.distinct().size)
         // Every item carries its own title/description resource pair.
-        assertEquals(22, items.map { it.titleRes }.distinct().size)
-        assertEquals(22, items.map { it.descriptionRes }.distinct().size)
+        assertEquals(23, items.map { it.titleRes }.distinct().size)
+        assertEquals(23, items.map { it.descriptionRes }.distinct().size)
 
-        // All 21 route classes resolve against shared/core:ui's NavKey Route
+        // All 23 route classes resolve against shared/core:ui's NavKey Route
         // (expressed as the expected set).
         val expected: List<KClass<out Route>> = listOf(
             Route.Downloads::class, Route.Favorites::class, Route.WatchProgressHeatmap::class,
             Route.LiveTv::class, Route.Playlists::class, Route.Library::class,
             Route.Search::class, Route.MusicBrowse::class, Route.SyncPlay::class,
-            Route.Requests::class, Route.Newsletter::class, Route.SeerrSettings()::class,
+            Route.Requests::class, Route.SeerrDiscover()::class, Route.Newsletter::class, Route.SeerrSettings()::class,
             Route.ArrQueue::class, Route.UpcomingCalendar::class, Route.ArrSettings()::class,
             Route.Settings::class, Route.Shortcuts::class, Route.ServerManagement()::class,
             Route.UserManagement()::class, Route.AdminDashboard::class, Route.Onboarding::class,

@@ -4,8 +4,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.raulshma.jellyplay.core.model.seerr.SEERR_SAVED_FILTERS_MAX
 import com.raulshma.jellyplay.core.model.seerr.SeerrAuthMethod
+import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
 import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
+import com.raulshma.jellyplay.core.model.seerr.SeerrSavedFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -219,5 +222,55 @@ class SeerrPreferencesStoreTest {
 
         store.setUseServerBridge(false)
         assertFalse(store.preferences.first().useServerBridge)
+    }
+
+    private fun savedFilter(id: String) = SeerrSavedFilter(
+        id = id,
+        name = "Profile $id",
+        mediaType = "tv",
+        params = SeerrDiscoverParams(genreIds = listOf(18), minVoteAverage = 7.5f),
+    )
+
+    @Test
+    fun `saved discover filters round-trip as derived JSON`() = runTest {
+        assertEquals(emptyList(), store.savedDiscoverFilters.first())
+
+        store.setSavedDiscoverFilters(listOf(savedFilter("a"), savedFilter("b")))
+
+        val read = store.savedDiscoverFilters.first()
+        assertEquals(listOf("a", "b"), read.map { it.id })
+        assertEquals(listOf(18), read.first().params.genreIds)
+        assertEquals(7.5f, read.first().params.minVoteAverage)
+        assertEquals("tv", read.first().mediaType)
+    }
+
+    @Test
+    fun `saved discover filters write clamps at the cap`() = runTest {
+        val over = (1..SEERR_SAVED_FILTERS_MAX + 5).map { savedFilter("f$it") }
+        store.setSavedDiscoverFilters(over)
+        assertEquals(SEERR_SAVED_FILTERS_MAX, store.savedDiscoverFilters.first().size)
+    }
+
+    @Test
+    fun `corrupt saved filters blob reads empty`() = runTest {
+        dataStore.edit { it[stringPreferencesKey("seerr_discover_saved_filters")] = "{not json" }
+        assertEquals(emptyList(), store.savedDiscoverFilters.first())
+    }
+
+    @Test
+    fun `saved filters ride the sync allowlist and survive disconnect`() = runTest {
+        store.setSavedDiscoverFilters(listOf(savedFilter("a")))
+
+        val snapshot = store.syncSnapshot()
+        assertTrue(snapshot["seerr_discover_saved_filters"]?.contains("Profile a") == true)
+
+        // Disconnect resets the connection pane, not the user's profiles.
+        store.disconnect()
+        assertEquals(listOf("a"), store.savedDiscoverFilters.first().map { it.id })
+
+        // A sync reset writes the empty-list default (value-presence reset).
+        store.syncApply("seerr_discover_saved_filters", null)
+        assertEquals(emptyList(), store.savedDiscoverFilters.first())
+        assertTrue("seerr_discover_saved_filters" in store.SyncKeys)
     }
 }

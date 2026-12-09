@@ -65,6 +65,9 @@ class PersonDetailViewModelTest {
             artworkUrls = ArtworkUrls.EMPTY,
             mediaDownloadActions = mockk<com.raulshma.jellyplay.core.data.download.MediaDownloadActions>(relaxed = true),
             projections = projections,
+            discover = mockk(relaxed = true),
+            requestSupport = mockk(relaxed = true),
+            tmdbApiClient = mockk(relaxed = true),
         )
     }
 

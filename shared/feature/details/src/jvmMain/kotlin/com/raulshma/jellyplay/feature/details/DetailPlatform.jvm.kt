@@ -150,6 +150,9 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
             imageUrlProvider = get(),
             artworkUrls = get(),
             mediaDownloadActions = get(),
+            discover = get(),
+            requestSupport = get(),
+            tmdbApiClient = get(),
         )
     }
     viewModel {
@@ -162,6 +165,9 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
             artworkUrls = get(),
             mediaDownloadActions = get(),
             projections = get(),
+            discover = get(),
+            requestSupport = get(),
+            tmdbApiClient = get(),
         )
     }
 }

@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.feature.requests.ProvidePlatformLocalsFallback
 import com.raulshma.jellyplay.feature.requests.RequestsScreen
+import com.raulshma.jellyplay.feature.requests.SeerrDiscoverScreen
 
 fun EntryProviderScope<NavKey>.requestsSection(
     navigator: Navigator,
@@ -20,6 +21,24 @@ fun EntryProviderScope<NavKey>.requestsSection(
         // (tests, embedded previews) only.
         ProvidePlatformLocalsFallback {
             RequestsScreen(
+                onBack = { navigator.goBack() },
+                onNavigateToDetail = { tmdbId, mediaType ->
+                    navigator.navigate(Route.SeerrDetail(tmdbId, mediaType))
+                },
+                onNavigateToDiscover = {
+                    navigator.navigate(Route.SeerrDiscover())
+                },
+            )
+        }
+    }
+
+    entry<Route.SeerrDiscover> { key ->
+        ProvidePlatformLocalsFallback {
+            SeerrDiscoverScreen(
+                mediaType = key.mediaType,
+                category = key.category,
+                categoryId = key.categoryId,
+                title = key.title,
                 onBack = { navigator.goBack() },
                 onNavigateToDetail = { tmdbId, mediaType ->
                     navigator.navigate(Route.SeerrDetail(tmdbId, mediaType))

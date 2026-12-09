@@ -357,4 +357,25 @@ interface SeerrCategorizedDiscover {
         mediaType: String,
         page: Int,
     ): Result<List<SeerrSearchItem>>
+
+    /**
+     * A person's combined credits — the person feed's read (cast then crew).
+     * [personId] is the TMDB person id.
+     */
+    suspend fun getPersonCredits(personId: Int): Result<List<SeerrPersonCredit>>
+
+    /** [country]'s content certifications for the hub's rating filter (`/certifications/{kind}`). */
+    suspend fun getCertifications(mediaType: String, country: String): Result<List<SeerrCertificationOption>>
+
+    /** [region]'s flatrate watch providers for the hub's services filter. */
+    suspend fun getWatchProviderOptions(
+        mediaType: String,
+        region: String,
+    ): Result<List<SeerrWatchProviderOption>>
+
+    /** The original-language option list for the hub's language filters. */
+    suspend fun getDiscoverLanguages(): Result<List<SeerrLanguageOption>>
+
+    /** TMDB keyword typeahead through Seerr (`/search/keyword`) for the hub's keyword picks. */
+    suspend fun searchKeywords(query: String): Result<List<SeerrKeywordRef>>
 }

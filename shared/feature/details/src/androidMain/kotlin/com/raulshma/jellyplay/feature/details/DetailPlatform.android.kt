@@ -167,6 +167,9 @@ fun androidDetailsModule(context: Context): Module = module {
             imageUrlProvider = get(),
             artworkUrls = get(),
             mediaDownloadActions = get(),
+            discover = get(),
+            requestSupport = get(),
+            tmdbApiClient = get(),
         )
     }
     viewModel {
@@ -179,6 +182,9 @@ fun androidDetailsModule(context: Context): Module = module {
             artworkUrls = get(),
             mediaDownloadActions = get(),
             projections = get(),
+            discover = get(),
+            requestSupport = get(),
+            tmdbApiClient = get(),
         )
     }
 }

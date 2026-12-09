@@ -920,6 +920,24 @@ sealed class Route : NavKey {
         override val isModal = true
     }
 
+    /**
+     * The standalone Seerr discover hub (Wave 2.2): trending / popular /
+     * upcoming feeds, categorized feeds (genre / studio / network / keyword)
+     * and the person feed, with saved-filter profiles. The preset fields
+     * carry a "More from…" strip's see-all: [category] is a
+     * `SeerrDiscoverCategory` wire value, `"person"`, or null for the plain
+     * hub; [categoryId] is its TMDB id; [title] is its display name (the hub
+     * re-resolves genre ids per media tab from it).
+     */
+    @Serializable data class SeerrDiscover(
+        val mediaType: String = "movie",
+        val category: String? = null,
+        val categoryId: Int = 0,
+        val title: String = "",
+    ) : Route() {
+        override val isModal = true
+    }
+
     @Serializable data object ArrQueue : Route() {
         override val isModal = true
     }

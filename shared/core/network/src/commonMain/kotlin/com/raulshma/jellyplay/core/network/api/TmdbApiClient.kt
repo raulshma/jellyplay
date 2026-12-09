@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.network.api
 
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.TmdbNamedRef
 import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderRegion
@@ -48,4 +49,19 @@ interface TmdbApiClient {
         tmdbId: Int,
         preferredRegion: String = "US",
     ): Result<TmdbReleaseDates> = Result.success(TmdbReleaseDates(region = preferredRegion))
+
+    /**
+     * TMDB name searches (`/3/search/{company|network|person}`) — resolve a
+     * Jellyfin page's display name to the numeric TMDB id the categorized
+     * discover routes take. Default empty: name resolution is best-effort
+     * garnish on the "More from…" strips, never a hard dependency.
+     */
+    suspend fun searchCompanies(query: String): Result<List<TmdbNamedRef>> =
+        Result.success(emptyList())
+
+    suspend fun searchNetworks(query: String): Result<List<TmdbNamedRef>> =
+        Result.success(emptyList())
+
+    suspend fun searchPeople(query: String): Result<List<TmdbNamedRef>> =
+        Result.success(emptyList())
 }

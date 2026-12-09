@@ -120,4 +120,45 @@
     <!-- Approve with options -->
     <string name="requests_approve_options_action">Approva con opzioni…</string>
 
+    <string name="requests_discover_title">Scopri</string>
+    <string name="requests_discover_cd_filters">Filtri</string>
+    <string name="requests_discover_cd_saved">Filtri salvati</string>
+    <string name="requests_discover_feed_trending">Di tendenza</string>
+    <string name="requests_discover_feed_popular">Popolari</string>
+    <string name="requests_discover_feed_upcoming">Prossimamente</string>
+    <string name="requests_discover_empty_title">Niente qui</string>
+    <string name="requests_discover_empty_subtitle">Prova a modificare i filtri</string>
+    <string name="requests_discover_title_filters">Filtri</string>
+    <string name="requests_discover_sort">Ordina per</string>
+    <string name="requests_discover_sort_popularity">Popolarità</string>
+    <string name="requests_discover_sort_rating">Valutazione</string>
+    <string name="requests_discover_sort_newest">Più recenti</string>
+    <string name="requests_discover_year">Anno di uscita</string>
+    <string name="requests_discover_score">Punteggio</string>
+    <string name="requests_discover_votes">Voti</string>
+    <string name="requests_discover_runtime">Durata (minuti)</string>
+    <string name="requests_discover_from">Da</string>
+    <string name="requests_discover_to">A</string>
+    <string name="requests_discover_min">Min</string>
+    <string name="requests_discover_max">Max</string>
+    <string name="requests_discover_genres">Generi</string>
+    <string name="requests_discover_without_genres">Senza generi</string>
+    <string name="requests_discover_languages">Lingua originale</string>
+    <string name="requests_discover_without_languages">Senza lingua</string>
+    <string name="requests_discover_search_languages_hint">Cerca lingue</string>
+    <string name="requests_discover_certifications">Classificazione per età</string>
+    <string name="requests_discover_providers">Servizi di streaming</string>
+    <string name="requests_discover_keywords">Parole chiave</string>
+    <string name="requests_discover_without_keywords">Escludi parole chiave</string>
+    <string name="requests_discover_keywords_search_hint">Cerca parole chiave</string>
+    <string name="requests_discover_roles">Ruolo della troupe</string>
+    <string name="requests_discover_acting">Recitazione</string>
+    <string name="requests_discover_clear">Cancella tutto</string>
+    <string name="requests_discover_apply">Applica</string>
+    <string name="requests_discover_saved_title">Filtri salvati</string>
+    <string name="requests_discover_saved_name_hint">Dai un nome a questo insieme di filtri</string>
+    <string name="requests_discover_saved_save">Salva</string>
+    <string name="requests_discover_saved_empty">Nessun filtro salvato. Imposta i filtri e salva l'insieme qui.</string>
+    <string name="requests_discover_saved_cap">Limite dei filtri salvati raggiunto (30). Eliminane uno per salvarne un altro.</string>
+    <string name="requests_discover_saved_delete_cd">Elimina filtro salvato</string>
 </resources>

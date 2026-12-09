@@ -511,4 +511,10 @@
     <string name="core_ui_seerr_collection_status_available">Available</string>
     <string name="core_ui_seerr_collection_status_pending">Pending</string>
     <string name="core_ui_seerr_collection_status_processing">Processing</string>
+
+    <string name="core_ui_see_all">Tout voir</string>
+    <string name="core_ui_seerr_discover_movies">Films</string>
+    <string name="core_ui_seerr_discover_tv">Séries</string>
+    <string name="core_ui_seerr_more_from_name">Plus de %1$s</string>
+    <string name="core_ui_seerr_more_from_collection">Manquant dans cette collection</string>
 </resources>

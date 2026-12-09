@@ -73,6 +73,9 @@ class StudioDetailViewModelTest {
             imageUrlProvider = imageUrlProvider,
             artworkUrls = ArtworkUrls.EMPTY,
             quickDownloadActions = quickDownloadActions,
+            discover = mockk(relaxed = true),
+            requestSupport = mockk(relaxed = true),
+            tmdbApiClient = mockk(relaxed = true),
         )
     }
 

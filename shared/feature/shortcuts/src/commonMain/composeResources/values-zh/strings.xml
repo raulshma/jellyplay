@@ -105,4 +105,6 @@
     <string name="shortcuts_customize_header_empty_title">没有顶栏快捷方式</string>
     <string name="shortcuts_customize_header_empty_message">最多可将 %1$d 个快捷方式固定到主页顶部的胶囊栏。</string>
     <string name="shortcuts_action_random_pick_title">随机选择</string>
+    <string name="shortcuts_item_seerr_discover_title">发现</string>
+    <string name="shortcuts_item_seerr_discover_description">浏览热门趋势、热门或即将上映的内容以便请求。</string>
 </resources>

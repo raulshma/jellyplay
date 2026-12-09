@@ -4,13 +4,19 @@ import com.raulshma.jellyplay.core.data.download.MediaDownloadActions
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.CollectionOperations
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
+import com.raulshma.jellyplay.core.data.repository.SeerrCategorizedDiscover
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.UserDataContainer
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
+import com.raulshma.jellyplay.core.data.seerr.SeerrMoreFromStrip
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromFeed
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState
+import com.raulshma.jellyplay.core.network.api.TmdbApiClient
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredFetchCoordinator
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredFetchState
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredUserDataRefresher
@@ -40,7 +46,23 @@ class CollectionDetailViewModel constructor(
     private val imageUrlProvider: ImageUrlProvider,
     private val artworkUrls: ArtworkUrls,
     private val mediaDownloadActions: MediaDownloadActions,
+    /** The categorized-discover family seam — the "Missing from this collection" strip's reads (Wave 2.2). */
+    private val discover: SeerrCategorizedDiscover,
+    /** The request-support seam — the strip's TMDB collection read. */
+    private val requestSupport: SeerrRequestSupport,
+    /** TMDB name search — the strip holder's name-resolution leg (unused by the collection feed, one holder shape). */
+    private val tmdbApiClient: TmdbApiClient,
 ) : JellyPlayViewModel() {
+
+    /**
+     * The "Missing from this collection" strip (Wave 2.2): bound per
+     * successful fetch off the collection's TMDB id (provider ids) and the
+     * library items' own TMDB ids when they carry them. Degrades hidden.
+     */
+    private val moreFrom = SeerrMoreFromStrip(scope, discover, requestSupport, tmdbApiClient)
+
+    /** The strip state the screen renders (cold until collected). */
+    val moreFromState: StateFlow<SeerrMoreFromState> = moreFrom.state
 
     private val fetchCoordinator = DeferredFetchCoordinator<String, CollectionDetailContent>(
         userDataChanges = userDataChanges.userDataChanges,
@@ -114,10 +136,18 @@ class CollectionDetailViewModel constructor(
             // detail error wins when both fail), keeping whatever pair is
             // on screen whole instead of mixing fresh and stale halves.
             (detailResult.exceptionOrNull() ?: itemsResult.exceptionOrNull())?.let { throw it }
-            CollectionDetailContent(
-                detail = detailResult.getOrThrow(),
-                items = itemsResult.getOrThrow().items,
+            val detail = detailResult.getOrThrow()
+            val items = itemsResult.getOrThrow().items
+            // The missing-parts strip binds off the landed pair: the
+            // collection's TMDB id from its provider ids, and the items'
+            // TMDB ids where their reads projected them.
+            moreFrom.bind(
+                SeerrMoreFromFeed.Collection(
+                    tmdbCollectionId = resolveTmdbId(detail),
+                    libraryTmdbIds = items.mapNotNull { it.tmdbIdOrNull() }.toSet(),
+                ),
             )
+            CollectionDetailContent(detail = detail, items = items)
         }
     }
 
@@ -181,4 +211,14 @@ class CollectionDetailViewModel constructor(
     fun removeItemDownload(item: MediaItem) {
         mediaDownloadActions.removeDownload(item)
     }
+}
+
+/**
+ * The item's TMDB id from its provider ids (the `resolveTmdbId` keys), when
+ * the read that produced it projected them — the missing-parts strip's
+ * library-side set. Null when unprojected.
+ */
+private fun MediaItem.tmdbIdOrNull(): Int? {
+    val ids = providerIds ?: return null
+    return ids["tmdb"]?.toIntOrNull() ?: ids["tmdbid"]?.toIntOrNull()
 }

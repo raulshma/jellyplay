@@ -92,6 +92,7 @@ class DesktopRailRegistryContractTest {
                 Route.Requests,
                 Route.UpcomingCalendar,
                 Route.ArrQueue,
+                Route.SeerrDiscover(),
                 Route.Shortcuts,
                 Route.Settings,
                 Route.AdminDashboard,

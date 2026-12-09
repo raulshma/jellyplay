@@ -515,6 +515,47 @@ class SeerrApiClientImpl(
         getAndParse<WireSeerrSearchResponse>(baseUrl, credentials, seerrDiscoverUpcomingPath(seerrDiscoverRouteType(mediaType), page))
             .map { it.toModels() }
 
+    override suspend fun getPersonCombinedCredits(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        personId: Int,
+    ): Result<List<SeerrPersonCredit>> =
+        getAndParse<WireSeerrPersonCredits>(baseUrl, credentials, seerrPersonCreditsPath(personId))
+            .map { it.toModel() }
+
+    override suspend fun getCertifications(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        mediaType: String,
+        country: String,
+    ): Result<List<SeerrCertificationOption>> =
+        getAndParse<JsonElement>(baseUrl, credentials, seerrCertificationsPath(mediaType))
+            .map { seerrCertificationsFromPayload(it, country) }
+
+    override suspend fun getWatchProviderOptions(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        mediaType: String,
+        region: String,
+    ): Result<List<SeerrWatchProviderOption>> =
+        getAndParse<JsonElement>(baseUrl, credentials, seerrWatchProvidersPath(mediaType, region))
+            .map { seerrWatchProvidersFromPayload(it, region) }
+
+    override suspend fun getDiscoverLanguages(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+    ): Result<List<SeerrLanguageOption>> =
+        getAndParse<List<WireSeerrLanguage>>(baseUrl, credentials, seerrLanguagesPath())
+            .map { rows -> rows.map { it.toModel() }.filter { it.iso.isNotBlank() } }
+
+    override suspend fun searchKeywords(
+        baseUrl: String,
+        credentials: SeerrCredentials,
+        query: String,
+    ): Result<List<SeerrKeywordRef>> =
+        getAndParse<WireSeerrKeywordSearchResponse>(baseUrl, credentials, seerrKeywordSearchPath(query))
+            .map { response -> response.results.map { it.toModel() }.filter { it.id > 0 } }
+
     /**
      * A POST whose only contract is the 2xx status (the issue comment and
      * status routes return the mutated row, which callers discard). A null

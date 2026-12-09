@@ -77,6 +77,10 @@ fun EntryProviderScope<NavKey>.detailsSection(
             // Co-star tap-through: same person jump the detail cast row takes.
             onPersonClick = { personId -> navigator.navigate(Route.PersonDetail(personId)) },
             onBack = { navigator.goBack() },
+            onSeerrItemClick = { tmdbId, mediaType ->
+                navigator.navigate(Route.SeerrDetail(tmdbId, mediaType))
+            },
+            onOpenDiscover = { route -> navigator.navigate(route) },
         )
     }
 
@@ -100,6 +104,9 @@ fun EntryProviderScope<NavKey>.detailsSection(
             collectionId = key.collectionId,
             onItemClick = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
             onBack = { navigator.goBack() },
+            onSeerrItemClick = { tmdbId, mediaType ->
+                navigator.navigate(Route.SeerrDetail(tmdbId, mediaType))
+            },
         )
     }
 }

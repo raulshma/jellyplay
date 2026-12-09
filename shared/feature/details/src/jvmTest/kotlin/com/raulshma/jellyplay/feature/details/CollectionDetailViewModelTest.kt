@@ -62,6 +62,9 @@ class CollectionDetailViewModelTest {
             imageUrlProvider,
             artworkUrls = ArtworkUrls.EMPTY,
             mediaDownloadActions = mockk<com.raulshma.jellyplay.core.data.download.MediaDownloadActions>(relaxed = true),
+            discover = mockk(relaxed = true),
+            requestSupport = mockk(relaxed = true),
+            tmdbApiClient = mockk(relaxed = true),
         )
     }
 
@@ -399,5 +402,8 @@ class CollectionDetailViewModelTest {
         imageUrlProvider,
         artworkUrls = ArtworkUrls.EMPTY,
         mediaDownloadActions = mockk<com.raulshma.jellyplay.core.data.download.MediaDownloadActions>(relaxed = true),
+        discover = mockk(relaxed = true),
+        requestSupport = mockk(relaxed = true),
+        tmdbApiClient = mockk(relaxed = true),
     )
 }

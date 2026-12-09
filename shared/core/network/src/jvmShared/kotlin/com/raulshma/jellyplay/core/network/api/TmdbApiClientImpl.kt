@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.network.api
 
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.TmdbNamedRef
 import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProvider
@@ -28,6 +29,27 @@ private data class TmdbReviewsResponse(
 /** Parses a TMDB `/reviews` response body. Top-level so parsing is unit-testable. */
 internal fun parseTmdbReviews(json: Json, text: String): List<TmdbReview> =
     json.decodeFromString<TmdbReviewsResponse>(text).results
+
+@Serializable
+private data class TmdbNamedSearchResponse(
+    val results: List<TmdbNamedSearchItem> = emptyList()
+)
+
+@Serializable
+private data class TmdbNamedSearchItem(
+    val id: Int = 0,
+    val name: String = "",
+)
+
+/**
+ * Parses a TMDB `/search/{company|network|person}` body: rows with a
+ * positive id and a name, in server order (relevance). Top-level so parsing
+ * is unit-testable.
+ */
+internal fun parseTmdbNamedSearch(json: Json, text: String): List<TmdbNamedRef> =
+    json.decodeFromString<TmdbNamedSearchResponse>(text).results
+        .filter { it.id > 0 && it.name.isNotBlank() }
+        .map { TmdbNamedRef(id = it.id, name = it.name) }
 
 @Serializable
 private data class TmdbDetailsResponse(
@@ -241,6 +263,46 @@ class TmdbApiClientImpl(
         tmdbFetch(tmdbId, MediaType.MOVIE, endpoint = "release_dates") {
             parseTmdbMovieReleaseDates(json, it, preferredRegion)
         }
+
+    override suspend fun searchCompanies(query: String): Result<List<TmdbNamedRef>> =
+        tmdbSearchFetch("company", query)
+
+    override suspend fun searchNetworks(query: String): Result<List<TmdbNamedRef>> =
+        tmdbSearchFetch("network", query)
+
+    override suspend fun searchPeople(query: String): Result<List<TmdbNamedRef>> =
+        tmdbSearchFetch("person", query)
+
+    /**
+     * Shared GET `/3/search/{kind}?query=` plumbing — the [tmdbFetch] chassis
+     * over a query URL instead of an id path (same retry + failure texts).
+     */
+    private suspend fun tmdbSearchFetch(kind: String, query: String): Result<List<TmdbNamedRef>> {
+        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+        val url = "https://api.themoviedb.org/3/search/$kind?query=$encoded&api_key=$apiKey"
+        val request = Request.Builder().url(url).get().build()
+        return RetryPolicy.executeWithRetry(maxRetries = HttpExecutor.MAX_RETRIES) {
+            try {
+                withContext(Dispatchers.IO) {
+                    Result.success(parseTmdbNamedSearch(json, http.executeForBodyText(request)))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                Result.failure(e)
+            } catch (e: IOException) {
+                Result.failure(ApiException.fromNetwork(e, "TMDB network error: ${e.message ?: ""}"))
+            } catch (e: Exception) {
+                Result.failure(
+                    ApiException(
+                        isRetryable = false,
+                        message = "TMDB parse error: ${e.message ?: ""}",
+                        cause = e,
+                    ),
+                )
+            }
+        }
+    }
 
     /**
      * Shared GET `/3/{movie|tv}/{id}/{endpoint}` plumbing: builds the URL and

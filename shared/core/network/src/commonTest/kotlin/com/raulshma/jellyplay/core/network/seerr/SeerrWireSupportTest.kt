@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.network.seerr
 import com.raulshma.jellyplay.core.model.seerr.SeerrCredentials
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverCategory
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
+import com.raulshma.jellyplay.core.model.seerr.SeerrKeywordRef
 import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -223,6 +224,94 @@ class SeerrWireSupportTest {
             params = SeerrDiscoverParams(yearFrom = 1990, yearTo = 1999),
         )
         assertEquals("/discover/movies?page=1&primaryReleaseDateGte=1990-01-01&primaryReleaseDateLte=1999-12-31", path)
+    }
+
+    @Test
+    fun `discover path carries the hub dimensions in fixed order`() {
+        val path = seerrDiscoverTvPath(
+            page = 1,
+            firstAirDateGte = null,
+            params = SeerrDiscoverParams(
+                maxVoteAverage = 8.5f,
+                minVoteCount = 100,
+                maxVoteCount = 5000,
+                minRuntimeMinutes = 30,
+                maxRuntimeMinutes = 120,
+                originalLanguages = listOf("fr", "ja"),
+                certifications = listOf("TV-PG", "TV-14"),
+                certificationCountry = "US",
+                watchProviderIds = listOf(8, 337),
+                watchRegion = "GB",
+                keywordRefs = listOf(SeerrKeywordRef(818, "space"), SeerrKeywordRef(1, "cult")),
+                withoutKeywordRefs = listOf(SeerrKeywordRef(9715, "noir")),
+                // Client-side only — never on the wire.
+                withoutGenreIds = listOf(27),
+                withoutOriginalLanguages = listOf("en"),
+                crewRoles = listOf("cast"),
+            ),
+        )
+        assertEquals(
+            "/discover/tv?page=1&voteAverageLte=8.5&voteCountGte=100&voteCountLte=5000" +
+                "&withRuntimeGte=30&withRuntimeLte=120&language=fr%7Cja" +
+                "&certification=TV-PG%7CTV-14&certificationCountry=US" +
+                "&watchProviders=8%7C337&watchRegion=GB&keywords=818%2C1&excludeKeywords=9715",
+            path,
+        )
+    }
+
+    @Test
+    fun `certifications and providers omit their scope when unscoped`() {
+        val path = seerrDiscoverMoviesPath(
+            page = 1,
+            primaryReleaseDateGte = null,
+            params = SeerrDiscoverParams(
+                certifications = listOf("PG"),
+                watchProviderIds = listOf(8),
+            ),
+        )
+        assertEquals("/discover/movies?page=1&certification=PG&watchProviders=8", path)
+    }
+
+    @Test
+    fun `hub option paths spell kind region and query`() {
+        assertEquals("/person/287/combined_credits", seerrPersonCreditsPath(287))
+        assertEquals("/certifications/movie", seerrCertificationsPath("movie"))
+        assertEquals("/certifications/tv", seerrCertificationsPath("tv"))
+        assertEquals("/certifications/tv", seerrCertificationsPath(""))
+        assertEquals(
+            "/watchproviders/movies?watchRegion=GB",
+            seerrWatchProvidersPath("movie", "GB"),
+        )
+        assertEquals(
+            "/watchproviders/tv?watchRegion=US",
+            seerrWatchProvidersPath("tv", "US"),
+        )
+        assertEquals("/languages", seerrLanguagesPath())
+        assertEquals("/search/keyword?query=space+opera", seerrKeywordSearchPath("space opera"))
+    }
+
+    @Test
+    fun `certifications decode picks the country list`() {
+        val payload = arrSeerrWireJson.parseToJsonElement(
+            """{"US":[{"certification":"PG","meaning":"Parental guidance","order":2},{"certification":"G","order":1}],"GB":[{"certification":"15","order":4}]}""",
+        )
+        assertEquals(
+            listOf("PG", "G"),
+            seerrCertificationsFromPayload(payload, "US").map { it.certification },
+        )
+        assertEquals(emptyList(), seerrCertificationsFromPayload(payload, "DE"))
+        assertEquals(emptyList(), seerrCertificationsFromPayload(arrSeerrWireJson.parseToJsonElement("[]"), "US"))
+    }
+
+    @Test
+    fun `watch provider decode picks the region flatrate list`() {
+        val payload = arrSeerrWireJson.parseToJsonElement(
+            """{"watchProviders":[{"iso_3166_1":"AU","flatrate":[{"id":1,"name":"Other"}]},{"iso_3166_1":"GB","flatrate":[{"id":8,"name":"Netflix","logoPath":"/n.png"},{"id":0,"name":"Dropped"}]}]}""",
+        )
+        val options = seerrWatchProvidersFromPayload(payload, "GB")
+        assertEquals(listOf(8), options.map { it.id })
+        assertEquals("/n.png", options.single().logoPath)
+        assertEquals(emptyList(), seerrWatchProvidersFromPayload(payload, "DE"))
     }
 
     @Test

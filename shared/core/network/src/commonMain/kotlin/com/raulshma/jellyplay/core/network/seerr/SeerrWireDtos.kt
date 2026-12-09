@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrAggregateCredits
 import com.raulshma.jellyplay.core.model.seerr.SeerrCollection
 import com.raulshma.jellyplay.core.model.seerr.SeerrCollectionDetails
 import com.raulshma.jellyplay.core.model.seerr.SeerrContentRating
+import com.raulshma.jellyplay.core.model.seerr.SeerrCertificationOption
 import com.raulshma.jellyplay.core.model.seerr.SeerrCredits
 import com.raulshma.jellyplay.core.model.seerr.SeerrCreator
 import com.raulshma.jellyplay.core.model.seerr.SeerrDownloadStatus
@@ -16,10 +17,13 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrIssuePage
 import com.raulshma.jellyplay.core.model.seerr.SeerrIssueStatus
 import com.raulshma.jellyplay.core.model.seerr.SeerrIssueType
 import com.raulshma.jellyplay.core.model.seerr.SeerrKeyword
+import com.raulshma.jellyplay.core.model.seerr.SeerrKeywordRef
+import com.raulshma.jellyplay.core.model.seerr.SeerrLanguageOption
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaInfo
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaRequest
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaStatus
 import com.raulshma.jellyplay.core.model.seerr.SeerrMovieDetails
+import com.raulshma.jellyplay.core.model.seerr.SeerrPersonCredit
 import com.raulshma.jellyplay.core.model.seerr.SeerrProductionCompany
 import com.raulshma.jellyplay.core.model.seerr.SeerrProductionCountry
 import com.raulshma.jellyplay.core.model.seerr.SeerrRatings
@@ -39,6 +43,7 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrTvDetails
 import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
 import com.raulshma.jellyplay.core.model.seerr.SeerrUser
 import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProvider
+import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderOption
 import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderRegion
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -51,7 +56,7 @@ import kotlinx.serialization.json.JsonNames
  * here: the search/request page envelopes, the raw `status: Int` columns and
  * TMDB release-date `type` ints (interpreted via [SeerrMediaStatus]/
  * [SeerrRequestStatus]/[SeerrReleaseDateType] at the mapper tail), the
- * TMDB-only `genreIds`, the wire-named watch-provider/release-date region
+ * TMDB `genreIds`, the wire-named watch-provider/release-date region
  * families (`iso_3166_1`, `flatrate`, `release_dates`), and the nested
  * payload envelopes (`contentRatings.results`, `releases.results`). Nested
  * types with no wire gap reuse the core/model types directly, so only the
@@ -87,7 +92,7 @@ internal data class WireSeerrSearchItem(
     val backdropPath: String? = null,
     val voteAverage: Float? = null,
     val voteCount: Int? = null,
-    /** TMDB genre ids — the wire's discover-filter vocabulary; no read-side consumer, so it does not cross the seam. */
+    /** TMDB genre ids — the wire's discover-filter vocabulary; crosses the seam since Wave 2.2 (the hub's client-side without-genres check). */
     val genreIds: List<Int> = emptyList(),
     val popularity: Float? = null,
     val originalLanguage: String? = null,
@@ -109,6 +114,7 @@ internal data class WireSeerrSearchItem(
             backdropPath = backdropPath,
             voteAverage = voteAverage,
             voteCount = voteCount,
+            genreIds = genreIds,
             popularity = popularity,
             originalLanguage = originalLanguage,
             originalTitle = originalTitle,
@@ -648,3 +654,135 @@ internal data class WireSeerrUserListResponse(
     val pageInfo: WireSeerrPageInfo = WireSeerrPageInfo(),
     val results: List<SeerrUser> = emptyList(),
 )
+
+// ── person credits + discover filter options (Wave 2.2) ─────────────────────
+
+/**
+ * `GET /person/{id}/combined_credits` — TMDB's cast/crew lists. Both
+ * spellings decode (TMDB snake_case, Seerr camelCase) per field; the credit
+ * fields (`character`/`job`/`department`) spell the same either way.
+ */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class WireSeerrPersonCredits(
+    val id: Int = 0,
+    val cast: List<WireSeerrPersonCredit> = emptyList(),
+    val crew: List<WireSeerrPersonCredit> = emptyList(),
+) {
+    /** Cast first, then crew — each in server order. */
+    internal fun toModel(): List<SeerrPersonCredit> =
+        cast.map { it.toModel(isCast = true) } + crew.map { it.toModel(isCast = false) }
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class WireSeerrPersonCredit(
+    val id: Int = 0,
+    @SerialName("media_type")
+    @JsonNames("mediaType")
+    val mediaType: String = "",
+    val title: String? = null,
+    val name: String? = null,
+    val overview: String? = null,
+    @SerialName("poster_path")
+    @JsonNames("posterPath")
+    val posterPath: String? = null,
+    @SerialName("backdrop_path")
+    @JsonNames("backdropPath")
+    val backdropPath: String? = null,
+    @SerialName("vote_average")
+    @JsonNames("voteAverage")
+    val voteAverage: Float? = null,
+    @SerialName("vote_count")
+    @JsonNames("voteCount")
+    val voteCount: Int? = null,
+    @SerialName("genre_ids")
+    @JsonNames("genreIds")
+    val genreIds: List<Int> = emptyList(),
+    @SerialName("original_language")
+    @JsonNames("originalLanguage")
+    val originalLanguage: String? = null,
+    @SerialName("release_date")
+    @JsonNames("releaseDate")
+    val releaseDate: String? = null,
+    @SerialName("first_air_date")
+    @JsonNames("firstAirDate")
+    val firstAirDate: String? = null,
+    val character: String? = null,
+    val job: String? = null,
+    val department: String? = null,
+) {
+    internal fun toModel(isCast: Boolean): SeerrPersonCredit = SeerrPersonCredit(
+        item = SeerrSearchItem(
+            id = id,
+            mediaType = mediaType,
+            title = title,
+            name = name,
+            overview = overview,
+            posterPath = posterPath,
+            backdropPath = backdropPath,
+            voteAverage = voteAverage,
+            voteCount = voteCount,
+            genreIds = genreIds,
+            originalLanguage = originalLanguage,
+            releaseDate = releaseDate,
+            firstAirDate = firstAirDate,
+        ),
+        isCast = isCast,
+        character = character?.takeIf { it.isNotBlank() },
+        job = job,
+        department = department,
+    )
+}
+
+/** One `GET /languages` row (TMDB's language table shape). */
+@Serializable
+internal data class WireSeerrLanguage(
+    @SerialName("iso_639_1")
+    val iso6391: String = "",
+    @SerialName("english_name")
+    val englishName: String = "",
+    val name: String = "",
+) {
+    internal fun toModel(): SeerrLanguageOption =
+        SeerrLanguageOption(iso = iso6391, name = englishName.ifBlank { name })
+}
+
+/**
+ * `GET /certifications/{movie|tv}` — a country → certifications map; the
+ * client seam picks ONE country (the hub's certification country) and
+ * returns its list in server order.
+ */
+@Serializable
+internal data class WireSeerrCertificationOption(
+    val certification: String = "",
+    val meaning: String = "",
+    val order: Int = 0,
+) {
+    internal fun toModel(): SeerrCertificationOption =
+        SeerrCertificationOption(certification = certification, order = order)
+}
+
+/**
+ * `GET /watchproviders/{movies|tv}?watchRegion=` — per-country provider
+ * groups over the shared [WireSeerrWatchProviderRegion] (its `flatrate`
+ * rows are the model [SeerrWatchProvider]s the seam maps to options).
+ */
+@Serializable
+internal data class WireSeerrWatchProvidersResponse(
+    val watchProviders: List<WireSeerrWatchProviderRegion> = emptyList(),
+)
+
+/** `GET /search/keyword` — TMDB keyword search envelope (results only). */
+@Serializable
+internal data class WireSeerrKeywordSearchResponse(
+    val results: List<WireSeerrKeyword> = emptyList(),
+)
+
+@Serializable
+internal data class WireSeerrKeyword(
+    val id: Int = 0,
+    val name: String = "",
+) {
+    internal fun toModel(): SeerrKeywordRef = SeerrKeywordRef(id = id, name = name)
+}

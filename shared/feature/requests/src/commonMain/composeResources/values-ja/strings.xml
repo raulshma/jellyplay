@@ -120,4 +120,45 @@
     <!-- Approve with options -->
     <string name="requests_approve_options_action">オプションを指定して承認…</string>
 
+    <string name="requests_discover_title">発見</string>
+    <string name="requests_discover_cd_filters">フィルター</string>
+    <string name="requests_discover_cd_saved">保存済みフィルター</string>
+    <string name="requests_discover_feed_trending">急上昇</string>
+    <string name="requests_discover_feed_popular">人気</string>
+    <string name="requests_discover_feed_upcoming">近日公開</string>
+    <string name="requests_discover_empty_title">ここには何もありません</string>
+    <string name="requests_discover_empty_subtitle">フィルターを調整してみてください</string>
+    <string name="requests_discover_title_filters">フィルター</string>
+    <string name="requests_discover_sort">並び替え</string>
+    <string name="requests_discover_sort_popularity">人気順</string>
+    <string name="requests_discover_sort_rating">評価順</string>
+    <string name="requests_discover_sort_newest">新しい順</string>
+    <string name="requests_discover_year">公開年</string>
+    <string name="requests_discover_score">スコア</string>
+    <string name="requests_discover_votes">投票数</string>
+    <string name="requests_discover_runtime">上映時間（分）</string>
+    <string name="requests_discover_from">開始</string>
+    <string name="requests_discover_to">終了</string>
+    <string name="requests_discover_min">最小</string>
+    <string name="requests_discover_max">最大</string>
+    <string name="requests_discover_genres">ジャンル</string>
+    <string name="requests_discover_without_genres">除外ジャンル</string>
+    <string name="requests_discover_languages">オリジナル言語</string>
+    <string name="requests_discover_without_languages">除外言語</string>
+    <string name="requests_discover_search_languages_hint">言語を検索</string>
+    <string name="requests_discover_certifications">年齢制限</string>
+    <string name="requests_discover_providers">配信サービス</string>
+    <string name="requests_discover_keywords">キーワード</string>
+    <string name="requests_discover_without_keywords">除外キーワード</string>
+    <string name="requests_discover_keywords_search_hint">キーワードを検索</string>
+    <string name="requests_discover_roles">クルーの役職</string>
+    <string name="requests_discover_acting">出演</string>
+    <string name="requests_discover_clear">すべてクリア</string>
+    <string name="requests_discover_apply">適用</string>
+    <string name="requests_discover_saved_title">保存済みフィルター</string>
+    <string name="requests_discover_saved_name_hint">このフィルターセットに名前を付ける</string>
+    <string name="requests_discover_saved_save">保存</string>
+    <string name="requests_discover_saved_empty">保存済みフィルターはまだありません。フィルターを設定して、ここでセットを保存してください。</string>
+    <string name="requests_discover_saved_cap">保存済みフィルターの上限（30件）に達しました。もう1件保存するには1件削除してください。</string>
+    <string name="requests_discover_saved_delete_cd">保存済みフィルターを削除</string>
 </resources>

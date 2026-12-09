@@ -47,6 +47,9 @@ val libraryModule: Module = module {
             artworkUrls = get(),
             photoFolderPrefetcher = get(),
             libraryStore = get(),
+            discover = get(),
+            requestSupport = get(),
+            tmdbApiClient = get(),
         )
     }
     viewModel {
@@ -71,6 +74,9 @@ val libraryModule: Module = module {
             imageUrlProvider = get(),
             artworkUrls = get(),
             quickDownloadActions = get(),
+            discover = get(),
+            requestSupport = get(),
+            tmdbApiClient = get(),
         )
     }
 }

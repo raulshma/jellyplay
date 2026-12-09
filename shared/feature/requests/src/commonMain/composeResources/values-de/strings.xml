@@ -120,4 +120,45 @@
     <!-- Approve with options -->
     <string name="requests_approve_options_action">Mit Optionen genehmigen…</string>
 
+    <string name="requests_discover_title">Entdecken</string>
+    <string name="requests_discover_cd_filters">Filter</string>
+    <string name="requests_discover_cd_saved">Gespeicherte Filter</string>
+    <string name="requests_discover_feed_trending">Trendend</string>
+    <string name="requests_discover_feed_popular">Beliebt</string>
+    <string name="requests_discover_feed_upcoming">Demnächst</string>
+    <string name="requests_discover_empty_title">Nichts hier</string>
+    <string name="requests_discover_empty_subtitle">Passe deine Filter an</string>
+    <string name="requests_discover_title_filters">Filter</string>
+    <string name="requests_discover_sort">Sortieren nach</string>
+    <string name="requests_discover_sort_popularity">Beliebtheit</string>
+    <string name="requests_discover_sort_rating">Bewertung</string>
+    <string name="requests_discover_sort_newest">Neueste</string>
+    <string name="requests_discover_year">Erscheinungsjahr</string>
+    <string name="requests_discover_score">Bewertung</string>
+    <string name="requests_discover_votes">Stimmen</string>
+    <string name="requests_discover_runtime">Laufzeit (Minuten)</string>
+    <string name="requests_discover_from">Von</string>
+    <string name="requests_discover_to">Bis</string>
+    <string name="requests_discover_min">Min</string>
+    <string name="requests_discover_max">Max</string>
+    <string name="requests_discover_genres">Genres</string>
+    <string name="requests_discover_without_genres">Ohne Genres</string>
+    <string name="requests_discover_languages">Originalsprache</string>
+    <string name="requests_discover_without_languages">Ohne Sprache</string>
+    <string name="requests_discover_search_languages_hint">Sprachen suchen</string>
+    <string name="requests_discover_certifications">Altersfreigabe</string>
+    <string name="requests_discover_providers">Streamingdienste</string>
+    <string name="requests_discover_keywords">Schlagwörter</string>
+    <string name="requests_discover_without_keywords">Schlagwörter ausschließen</string>
+    <string name="requests_discover_keywords_search_hint">Schlagwörter suchen</string>
+    <string name="requests_discover_roles">Crewrolle</string>
+    <string name="requests_discover_acting">Schauspiel</string>
+    <string name="requests_discover_clear">Alle zurücksetzen</string>
+    <string name="requests_discover_apply">Anwenden</string>
+    <string name="requests_discover_saved_title">Gespeicherte Filter</string>
+    <string name="requests_discover_saved_name_hint">Dieser Filtermenge einen Namen geben</string>
+    <string name="requests_discover_saved_save">Speichern</string>
+    <string name="requests_discover_saved_empty">Noch keine gespeicherten Filter. Stelle die Filter ein und speichere die Menge hier.</string>
+    <string name="requests_discover_saved_cap">Limit für gespeicherte Filter erreicht (30). Lösche einen, um einen weiteren zu speichern.</string>
+    <string name="requests_discover_saved_delete_cd">Gespeicherten Filter löschen</string>
 </resources>

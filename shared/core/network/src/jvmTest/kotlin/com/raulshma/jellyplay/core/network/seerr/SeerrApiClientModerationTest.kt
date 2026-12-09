@@ -16,6 +16,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -378,5 +379,61 @@ class SeerrApiClientModerationTest {
         apiClient.getUpcoming(baseUrl, credentials, "movie", page = 3)
 
         assertEquals("/api/v1/discover/movies/upcoming?page=3", takeRequest().path)
+    }
+
+    // ── person credits + filter options (Wave 2.2) ───────────────────────────
+
+    @Test
+    fun `person credits hit the combined credits route and map cast then crew`() = runBlocking {
+        enqueue(
+            """
+            {
+              "id": 287,
+              "cast": [
+                {"id": 550, "mediaType": "movie", "title": "Fight Club", "character": "Tyler", "genreIds": [18], "voteAverage": 8.4}
+              ],
+              "crew": [
+                {"id": 551, "media_type": "tv", "name": "Some Show", "job": "Writer", "department": "Writing", "first_air_date": "2020-01-01"}
+              ]
+            }
+            """,
+        )
+
+        val credits = apiClient.getPersonCombinedCredits(baseUrl, credentials, personId = 287).getOrThrow()
+
+        assertEquals("/api/v1/person/287/combined_credits", takeRequest().path)
+        assertEquals(2, credits.size)
+        assertTrue(credits[0].isCast)
+        assertEquals("Tyler", credits[0].character)
+        assertEquals(listOf(18), credits[0].item.genreIds)
+        assertFalse(credits[1].isCast)
+        assertEquals("Writing", credits[1].department)
+        assertEquals("tv", credits[1].item.mediaType)
+        assertEquals("2020-01-01", credits[1].item.firstAirDate)
+    }
+
+    @Test
+    fun `filter option reads hit their routes and pick the scoped lists`() = runBlocking {
+        enqueue("""{"US":[{"certification":"PG","order":2},{"certification":"G","order":1}]}""")
+        enqueue("""{"watchProviders":[{"iso_3166_1":"GB","flatrate":[{"id":8,"name":"Netflix","logoPath":"/n.png"}]}]}""")
+        enqueue("""[{"iso_639_1":"en","english_name":"English"},{"iso_639_1":"ja","english_name":"Japanese"}]""")
+        enqueue("""{"results":[{"id":818,"name":"space opera"}]}""")
+
+        val certifications = apiClient.getCertifications(baseUrl, credentials, "movie", "US").getOrThrow()
+        assertEquals("/api/v1/certifications/movie", takeRequest().path)
+        assertEquals(listOf("PG", "G"), certifications.map { it.certification })
+
+        val providers = apiClient.getWatchProviderOptions(baseUrl, credentials, "tv", "GB").getOrThrow()
+        assertEquals("/api/v1/watchproviders/tv?watchRegion=GB", takeRequest().path)
+        assertEquals(listOf(8), providers.map { it.id })
+
+        val languages = apiClient.getDiscoverLanguages(baseUrl, credentials).getOrThrow()
+        assertEquals("/api/v1/languages", takeRequest().path)
+        assertEquals(listOf("en", "ja"), languages.map { it.iso })
+        assertEquals("Japanese", languages[1].name)
+
+        val keywords = apiClient.searchKeywords(baseUrl, credentials, "space opera").getOrThrow()
+        assertEquals("/api/v1/search/keyword?query=space+opera", takeRequest().path)
+        assertEquals(listOf(818), keywords.map { it.id })
     }
 }

@@ -65,6 +65,7 @@ class RouteClassificationTest {
             Route.ArrQueue,
             Route.UpcomingCalendar,
             Route.Shortcuts,
+            Route.SeerrDiscover(),
         )
         modal.forEach { route ->
             assertTrue(route.isModal, "$route must be modal")
