@@ -153,6 +153,7 @@ class JellyPlayFeatureGate(
             JellyPlayPluginFeatures.Transcodes,
             JellyPlayPluginFeatures.Push,
             JellyPlayPluginFeatures.Analytics,
+            JellyPlayPluginFeatures.SpoilerGuard,
         )
     }
 }

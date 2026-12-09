@@ -1,8 +1,11 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -85,6 +88,10 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_se
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_issue_reported
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_no_episodes_queued
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_watch_party_started
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_message
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_snooze
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_confirm
@@ -141,6 +148,9 @@ fun MediaDetailScreen(
     // can be merged into it (was previously a separate LaunchedEffect(itemId)).
     var activeTrailerKey by remember { mutableStateOf<String?>(null) }
     var activePlaylistDialog by remember { mutableStateOf<PlaylistDialogKind?>(null) }
+    // Spoiler Guard disable-confirm snooze opt-in (Wave 3.1) — cleared on
+    // both confirm and dismiss so a stale check never rides the next ask.
+    var spoilerSnoozeChecked by remember { mutableStateOf(false) }
 
     // The POST_NOTIFICATIONS runtime-flow seam (Android actual fires the
     // Android 13+ system dialog when not granted; desktop is a no-op). The
@@ -937,7 +947,12 @@ fun MediaDetailScreen(
                     )
                 }
 
-                val userDataCallbacks = remember(viewModel, dispatchMarkPlayedAction) {
+                val userDataCallbacks = remember(
+                    viewModel,
+                    dispatchMarkPlayedAction,
+                    uiState.spoilerGuardEnabled,
+                    uiState.spoilerGuardToggleAvailable,
+                ) {
                     UserDataCallbacks(
                         onToggleFavorite = { viewModel.onEvent(DetailUiEvent.ToggleFavorite) },
                         // dispatchMarkPlayedAction(isSeasonAction, toWatched, seasonId)
@@ -947,6 +962,9 @@ fun MediaDetailScreen(
                         onShowFromNextUp = { viewModel.onEvent(DetailUiEvent.ShowFromNextUp) },
                         onHideFromContinueWatching = { viewModel.onEvent(DetailUiEvent.HideFromContinueWatching) },
                         onShowFromContinueWatching = { viewModel.onEvent(DetailUiEvent.ShowFromContinueWatching) },
+                        spoilerGuardEnabled = uiState.spoilerGuardEnabled,
+                        canToggleSpoilerGuard = uiState.spoilerGuardToggleAvailable,
+                        onToggleSpoilerGuard = { viewModel.onEvent(DetailUiEvent.ToggleSpoilerGuard) },
                         onShowDetailUpNext = { viewModel.onEvent(DetailUiEvent.SetShowDetailUpNext(enabled = true)) },
                         onHideDetailUpNext = { viewModel.onEvent(DetailUiEvent.SetShowDetailUpNext(enabled = false)) },
                         onHideFranchiseRow = { collectionId ->
@@ -1439,6 +1457,38 @@ fun MediaDetailScreen(
             if (viewModel.metadataAdmin.mutationCount.value > 0) {
                 viewModel.onEvent(DetailUiEvent.ForceRefresh)
             }
+        }
+
+        // ── Spoiler Guard disable confirm (Wave 3.1): turning protection off
+        // asks first, with the 15-minute snooze opt-in beside the copy. ──
+        if (uiState.spoilerDisableConfirmPending) {
+            ConfirmDialog(
+                title = stringResource(Res.string.detail_spoiler_guard_disable_title),
+                message = stringResource(Res.string.detail_spoiler_guard_disable_message),
+                confirmText = stringResource(Res.string.detail_option_disable_spoiler_guard),
+                dismissText = stringResource(CoreUiRes.string.core_cancel),
+                onConfirm = {
+                    val snooze = spoilerSnoozeChecked
+                    spoilerSnoozeChecked = false
+                    viewModel.onEvent(DetailUiEvent.ConfirmSpoilerDisable(snooze = snooze))
+                },
+                onDismiss = {
+                    spoilerSnoozeChecked = false
+                    viewModel.onEvent(DetailUiEvent.DismissSpoilerDisable)
+                },
+                content = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = spoilerSnoozeChecked,
+                            onCheckedChange = { spoilerSnoozeChecked = it },
+                        )
+                        Text(
+                            text = stringResource(Res.string.detail_spoiler_guard_disable_snooze),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                },
+            )
         }
 
         // ── Split versions confirm (⋮ menu, admin). Splitting dissolves the

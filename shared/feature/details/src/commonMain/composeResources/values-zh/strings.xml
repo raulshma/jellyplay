@@ -624,4 +624,12 @@
     <string name="detail_arr_type_standard">标准</string>
     <string name="detail_arr_type_daily">每日</string>
     <string name="detail_arr_type_anime">动画</string>
+    <string name="detail_option_enable_spoiler_guard">启用防剧透保护</string>
+    <string name="detail_option_disable_spoiler_guard">停用防剧透保护</string>
+    <string name="detail_msg_spoiler_guard_enabled">已启用防剧透保护</string>
+    <string name="detail_msg_spoiler_guard_disabled">已停用防剧透保护</string>
+    <string name="detail_spoiler_guard_disable_title">关闭防剧透保护？</string>
+    <string name="detail_spoiler_guard_disable_message">该标题的剧透将再次可见。</string>
+    <string name="detail_spoiler_guard_disable_snooze">15 分钟内不再询问</string>
+    <string name="detail_option_spoiler_guard_pending">防剧透保护（待处理）</string>
 </resources>

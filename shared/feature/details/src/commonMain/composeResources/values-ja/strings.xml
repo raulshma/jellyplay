@@ -624,4 +624,12 @@
     <string name="detail_arr_type_standard">スタンダード</string>
     <string name="detail_arr_type_daily">デイリー</string>
     <string name="detail_arr_type_anime">アニメ</string>
+    <string name="detail_option_enable_spoiler_guard">スポイラーガードを有効化</string>
+    <string name="detail_option_disable_spoiler_guard">スポイラーガードを無効化</string>
+    <string name="detail_msg_spoiler_guard_enabled">スポイラーガードを有効にしました</string>
+    <string name="detail_msg_spoiler_guard_disabled">スポイラーガードを無効にしました</string>
+    <string name="detail_spoiler_guard_disable_title">スポイラーガードをオフにしますか？</string>
+    <string name="detail_spoiler_guard_disable_message">このタイトルのスポイラーが再び表示されます。</string>
+    <string name="detail_spoiler_guard_disable_snooze">15分間再表示しない</string>
+    <string name="detail_option_spoiler_guard_pending">スポイラーガード（保留中）</string>
 </resources>

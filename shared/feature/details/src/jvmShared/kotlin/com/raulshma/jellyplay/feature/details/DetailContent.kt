@@ -210,6 +210,9 @@ internal fun DetailContent(
         onShowFromNextUp = callbacks.userData.onShowFromNextUp,
         onHideFromContinueWatching = callbacks.userData.onHideFromContinueWatching,
         onShowFromContinueWatching = callbacks.userData.onShowFromContinueWatching,
+        spoilerGuardEnabled = callbacks.userData.spoilerGuardEnabled,
+        canToggleSpoilerGuard = callbacks.userData.canToggleSpoilerGuard,
+        onToggleSpoilerGuard = callbacks.userData.onToggleSpoilerGuard,
         onHideDetailUpNext = callbacks.userData.onHideDetailUpNext,
         onShowDetailUpNext = callbacks.userData.onShowDetailUpNext,
         // The per-series notify entry rides the platform seam — desktop

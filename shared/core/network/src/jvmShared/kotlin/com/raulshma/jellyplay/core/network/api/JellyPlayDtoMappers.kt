@@ -4,6 +4,12 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
+import com.raulshma.jellyplay.core.model.SpoilerOverrideState
+import com.raulshma.jellyplay.core.model.SpoilerOverrides
+import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
+import com.raulshma.jellyplay.core.model.SpoilerProtectionKind
 
 /**
  * Wire → model mappers for the JellyPlay plugin's detail-screen faces (the
@@ -56,3 +62,43 @@ fun JellyPlayAnimeMarker.toModel(): JellyPlayEpisodeMarker =
 /** [JellyPlaySeriesMarkers] → the markers role's badge models (verbatim per marker). */
 fun JellyPlaySeriesMarkers.toModel(): List<JellyPlayEpisodeMarker> =
     markers.map { it.toModel() }
+
+/** [JellyPlaySpoilerGuardEntry] → the guard model; null when the kind spelling is unknown to this client. */
+fun JellyPlaySpoilerGuardEntry.toModel(): SpoilerGuardEntry? {
+    val kind = SpoilerProtectionKind.fromWireKey(kind) ?: return null
+    return SpoilerGuardEntry(
+        itemId = itemId,
+        kind = kind,
+        tmdbId = tmdbId,
+        tvdbId = tvdbId,
+        enabled = enabled,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+    )
+}
+
+/** [JellyPlaySpoilerPendingEntry] → the pending model (verbatim). */
+fun JellyPlaySpoilerPendingEntry.toModel(): SpoilerPendingEntry =
+    SpoilerPendingEntry(
+        providerKey = providerKey,
+        mediaType = mediaType,
+        title = title,
+        createdAt = createdAt,
+    )
+
+/** [JellyPlaySpoilerOverrideEntry] → the override model; null when the category spelling is unknown. */
+fun JellyPlaySpoilerOverrideEntry.toModel(): SpoilerOverrideState? {
+    val parsed = SpoilerOverrideCategory.fromWireKey(category) ?: return null
+    return SpoilerOverrideState(
+        category = parsed,
+        reveal = reveal,
+        updatedAt = updatedAt,
+    )
+}
+
+/** [JellyPlaySpoilerOverridesResult] → the overrides face (unknown categories drop at the seam). */
+fun JellyPlaySpoilerOverridesResult.toModel(): SpoilerOverrides =
+    SpoilerOverrides(
+        overrides = overrides.mapNotNull { it.toModel() },
+        advancedMode = advancedMode,
+    )

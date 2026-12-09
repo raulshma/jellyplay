@@ -153,6 +153,8 @@ fun androidDetailsModule(context: Context): Module = module {
             playlistEntriesReader = get(),
             offlinePlaylistEntries = get(),
             playlistRepository = get(),
+            // Spoiler Guard state (Wave 3.1) — the core:data single.
+            spoilerGuardRepository = get(),
         )
     }
     // #147 merge: Collection/Person VMs left commonMain when their closure

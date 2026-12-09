@@ -56,6 +56,8 @@ class SeerrDetailViewModel constructor(
     private val quotaReader: SeerrQuotaReader? = null,
     /** Sonarr's manual-TVDB-match candidates; null leaves the match to manual entry. */
     private val requestSupport: SeerrRequestSupport? = null,
+    /** Spoiler Guard pending pre-arms (Wave 3.1); null (unwired tests) parks the arm entry hidden. */
+    private val spoilerGuardRepository: com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository? = null,
 ) : JellyPlayViewModel() {
 
     /** Artwork theme + inline-trailer autoplay, projected centrally off the store slices. */
@@ -162,6 +164,9 @@ class SeerrDetailViewModel constructor(
 
     fun loadDetails(tmdbId: Int, mediaType: String) {
         launch {
+            // Spoiler Guard mirror refresh (Wave 3.1): gated pull so the
+            // pending-armed fold below reads fresh server state.
+            spoilerGuardRepository?.refresh()
             // The kind folds through the model's SeerrMediaKind — one
             // case-insensitive parse (callers may pass "movie", "Movie", "tv",
             // "TV", …); the fetch fork is the model's pick (UNKNOWN rides the
@@ -242,7 +247,45 @@ class SeerrDetailViewModel constructor(
                 Log.w(TAG, "Failed to fetch Seerr details: ${e.message}")
             }
 
-            _uiState.update { it.copy(isLoading = false) }
+            _uiState.update { state ->
+                val repo = spoilerGuardRepository
+                val tvdbId = (state.movieDetails?.externalIds?.tvdbId ?: state.tvDetails?.externalIds?.tvdbId)?.toString()
+                state.copy(
+                    isLoading = false,
+                    spoilerGuardAvailable = repo != null,
+                    spoilerPendingArmed = repo?.snapshot?.value?.isPending(tmdbId.toString(), tvdbId) ?: false,
+                )
+            }
+        }
+    }
+
+    /**
+     * Toggles this title's Spoiler Guard pending pre-arm (Wave 3.1): arms a
+     * provider-keyed intent that auto-promotes when the item arrives in
+     * Jellyfin; disarms by removing it. No-op without the seam.
+     */
+    fun toggleSpoilerPending() {
+        val repo = spoilerGuardRepository ?: return
+        val state = _uiState.value
+        val movie = state.movieDetails
+        val tv = state.tvDetails
+        val tmdbId = (movie?.id ?: tv?.id)?.toString() ?: return
+        val tvdbId = (movie?.externalIds?.tvdbId ?: tv?.externalIds?.tvdbId)?.toString()
+        val mediaType = if (movie != null) "movie" else "tv"
+        launch {
+            if (state.spoilerPendingArmed) {
+                val snapshot = repo.snapshot.value
+                val key = when {
+                    snapshot.isPending(tmdbId, null) -> "tmdb:$tmdbId"
+                    tvdbId != null && snapshot.isPending(null, tvdbId) -> "tvdb:$tvdbId"
+                    else -> null
+                }
+                if (key != null) repo.removePending(key)
+                _uiState.update { it.copy(spoilerPendingArmed = false) }
+            } else {
+                repo.addPending(mediaType, tmdbId, tvdbId)
+                _uiState.update { it.copy(spoilerPendingArmed = true) }
+            }
         }
     }
 

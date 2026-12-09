@@ -113,11 +113,15 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowRight
 import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.Eye
+import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Hourglass
 import com.composables.icons.tabler.outline.Plus
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_available
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_spoiler_guard_pending
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_imdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_letterboxd
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_simkl
@@ -244,6 +248,9 @@ fun SeerrDetailScreen(
                         },
                         onNavigate = onNavigate,
                         jellyfinItemId = jellyfinItemId,
+                        spoilerPendingArmed = uiState.spoilerPendingArmed,
+                        spoilerGuardAvailable = uiState.spoilerGuardAvailable,
+                        onToggleSpoilerPending = { viewModel.toggleSpoilerPending() },
                         onBack = onBack,
                         streamingRegion = seerrPrefs.streamingRegion,
                         discoverRegion = seerrPrefs.discoverRegion,
@@ -326,6 +333,10 @@ private fun SeerrDetailContent(
     onRequestClick: () -> Unit,
     onNavigate: (com.raulshma.jellyplay.core.ui.navigation.Route) -> Unit,
     jellyfinItemId: String?,
+    /** Spoiler Guard pending pre-arm (Wave 3.1): armed state + seam gate + intent. */
+    spoilerPendingArmed: Boolean = false,
+    spoilerGuardAvailable: Boolean = false,
+    onToggleSpoilerPending: () -> Unit = {},
     onBack: () -> Unit,
     streamingRegion: String = "US",
     discoverRegion: String = "US",
@@ -597,6 +608,9 @@ private fun SeerrDetailContent(
                                     onOpenInLibrary = { id ->
                                         onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.MediaDetail(id))
                                     },
+                                    spoilerPendingArmed = spoilerPendingArmed,
+                                    spoilerGuardAvailable = spoilerGuardAvailable,
+                                    onToggleSpoilerPending = onToggleSpoilerPending,
                                     modifier = Modifier.fillMaxWidth(),
                                     contentFocusRequester = contentFocusRequester,
                                 )
@@ -729,6 +743,9 @@ private fun SeerrDetailContent(
                                 onOpenInLibrary = { id ->
                                     onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.MediaDetail(id))
                                 },
+                                spoilerPendingArmed = spoilerPendingArmed,
+                                spoilerGuardAvailable = spoilerGuardAvailable,
+                                onToggleSpoilerPending = onToggleSpoilerPending,
                                 modifier = Modifier.fillMaxWidth(),
                                 contentFocusRequester = contentFocusRequester,
                             )
@@ -820,6 +837,10 @@ private fun SeerrActionButtons(
     onOpenInLibrary: (String) -> Unit,
     modifier: Modifier = Modifier,
     contentFocusRequester: FocusRequester? = null,
+    /** Spoiler Guard pending pre-arm (Wave 3.1): armed state + seam gate + intent. */
+    spoilerPendingArmed: Boolean = false,
+    spoilerGuardAvailable: Boolean = false,
+    onToggleSpoilerPending: () -> Unit = {},
 ) {
     // The screen fold, passed down: only the mediaInfo the button state
     // reads — the movie/tv precedence is SeerrDetailView.of's, not this
@@ -832,6 +853,7 @@ private fun SeerrActionButtons(
     // screen's (label, icon, color) chrome below.
     val buttonState = remember(mediaInfo) { seerrRequestButtonState(mediaInfo) }
     val buttonFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val spoilerFocusState = rememberTvFocusState(focusedScale = 1.05f)
 
     Row(
         modifier = modifier,
@@ -922,6 +944,39 @@ private fun SeerrActionButtons(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.detail_request), fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+        // Spoiler Guard pending pre-arm (Wave 3.1): arms protection for this
+        // title before it arrives in the library; the plugin auto-promotes.
+        if (spoilerGuardAvailable) {
+            Button(
+                onClick = onToggleSpoilerPending,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(spoilerFocusState.focusModifier)
+                    .then(Modifier.tvFocusIndicator(spoilerFocusState, ShapeCache.smooth12)),
+                shape = ShapeCache.smooth12,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                contentPadding = PaddingValues(vertical = 12.dp)
+            ) {
+                Icon(
+                    if (spoilerPendingArmed) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
+                    contentDescription = null,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(
+                        if (spoilerPendingArmed) {
+                            Res.string.detail_option_spoiler_guard_pending
+                        } else {
+                            Res.string.detail_option_enable_spoiler_guard
+                        }
+                    ),
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }

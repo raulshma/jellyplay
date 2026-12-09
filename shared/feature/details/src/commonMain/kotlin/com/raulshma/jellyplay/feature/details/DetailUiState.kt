@@ -171,6 +171,15 @@ data class DetailUiState(
      *  mute chip's visibility gate (folded from the theme-music seam's
      *  playing flow). False on desktop (the no-op seam never plays). */
     val themeMusicPlaying: Boolean = false,
+    // Spoiler Guard (Wave 3.1): folded from the repository snapshot + the
+    // current session by the VM's combine (the themeMusicPlaying precedent).
+    // The toggle entry renders only when [spoilerGuardToggleAvailable].
+    /** Whether the current item (or its series) is spoiler-protected for this user. */
+    val spoilerGuardEnabled: Boolean = false,
+    /** Whether the repository seam is wired (unwired tests park the entry hidden). */
+    val spoilerGuardToggleAvailable: Boolean = false,
+    /** The disable-confirmation dialog is up (cleared before the write dispatches). */
+    val spoilerDisableConfirmPending: Boolean = false,
     /** The franchise rows the user eye-hid, keyed per detail item
      *  (itemId → the hidden collection ids). Session memory: it survives
      *  navigation and pull-to-refresh (a surviving leaf of [clearedForReload])

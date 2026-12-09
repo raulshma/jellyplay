@@ -636,4 +636,12 @@
     <string name="detail_arr_type_standard">Standard</string>
     <string name="detail_arr_type_daily">Täglich</string>
     <string name="detail_arr_type_anime">Anime</string>
+    <string name="detail_option_enable_spoiler_guard">Spoiler-Schutz aktivieren</string>
+    <string name="detail_option_disable_spoiler_guard">Spoiler-Schutz deaktivieren</string>
+    <string name="detail_msg_spoiler_guard_enabled">Spoiler-Schutz aktiviert</string>
+    <string name="detail_msg_spoiler_guard_disabled">Spoiler-Schutz deaktiviert</string>
+    <string name="detail_spoiler_guard_disable_title">Spoiler-Schutz deaktivieren?</string>
+    <string name="detail_spoiler_guard_disable_message">Spoiler zu diesem Titel werden wieder sichtbar.</string>
+    <string name="detail_spoiler_guard_disable_snooze">15 Minuten nicht mehr fragen</string>
+    <string name="detail_option_spoiler_guard_pending">Spoiler-Schutz (ausstehend)</string>
 </resources>

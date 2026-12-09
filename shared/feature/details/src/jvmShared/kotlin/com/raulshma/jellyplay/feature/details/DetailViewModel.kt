@@ -78,6 +78,8 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_hid
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_series_notifications_off
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_series_notifications_on
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_shown_in_continue_watching
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_spoiler_guard_disabled
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_spoiler_guard_enabled
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_shown_in_next_up
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_remove_failed
@@ -107,6 +109,13 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlis
  * extracted modules the screen drives directly, which would only gain
  * shallow pass-through events.
  */
+/** The Spoiler Guard combine group (Wave 3.1): enabled verdict + confirm visibility. */
+private data class SpoilerGuardUiState(
+    val enabled: Boolean = false,
+    val available: Boolean = false,
+    val disableConfirmPending: Boolean = false,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class DetailViewModel internal constructor(
     // Storage probe seam (StatFs/usable-space behind [getAvailableStorageBytes]);
@@ -243,7 +252,18 @@ class DetailViewModel internal constructor(
     private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
     /** Playlist mutations (move/remove/restore/rename/delete) on `MediaType.PLAYLIST` detail pages. */
     private val playlistRepository: PlaylistRepository? = null,
+    /**
+     * Spoiler Guard state (Wave 3.1, `spoiler-guard` feature): the ⋮ toggle's
+     * write seam + the snapshot the enabled fold reads. Nullable-with-default
+     * like the bundles above — unwired constructions park the entry hidden
+     * ([DetailUiState.spoilerGuardToggleAvailable] false); production passes
+     * the core:data single.
+     */
+    private val spoilerGuardRepository: com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository? = null,
 ) : JellyPlayViewModel() {
+
+    /** The disable-confirmation visibility slot (cleared before the write dispatches — the dialog rule). */
+    private val spoilerDisablePending = MutableStateFlow(false)
 
     /** Media-detail preference fields, projected centrally off the store slices. */
     val preferences: StateFlow<DetailPreferences> = stores.projections.detailPreferences
@@ -501,6 +521,26 @@ class DetailViewModel internal constructor(
         // so the four-way combine above stays the 4-flow shape.
         val titleIssues = seerrTitleIssuesHolder?.stateIn(scope)
             ?: MutableStateFlow(SeerrTitleIssuesState())
+        // Group 6 — Spoiler Guard (Wave 3.1): the enabled verdict folds the
+        // repository snapshot over the current session (target resolution is
+        // core:model's one fold); the confirm slot is VM-owned UI state.
+        val spoilerGuard = spoilerGuardRepository?.let { repo ->
+            combine(repo.snapshot, _session, spoilerDisablePending) { snapshot, session, pending ->
+                val detail = session?.detail
+                val target = detail?.let {
+                    com.raulshma.jellyplay.core.model.spoilerTargetFor(
+                        it.item.mediaType, it.item.id, it.item.seriesId,
+                    )
+                }
+                val enabled = detail != null && target != null && snapshot.isProtected(
+                    itemId = target.first,
+                    seriesId = detail.item.seriesId,
+                    tmdbId = detail.providerIds["tmdb"],
+                    tvdbId = detail.providerIds["tvdb"],
+                )
+                SpoilerGuardUiState(enabled = enabled, available = true, disableConfirmPending = pending)
+            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), SpoilerGuardUiState())
+        } ?: MutableStateFlow(SpoilerGuardUiState())
 
         combine(core, seerrRequest, seerrFlags, themePlaying) { primary, request, flags, playing ->
             primary.copy(
@@ -512,8 +552,13 @@ class DetailViewModel internal constructor(
                 themeMusicPlaying = playing,
             )
         }.let { fourWay ->
-            combine(fourWay, titleIssues) { primary, issues ->
-                primary.copy(seerrTitleIssues = issues)
+            combine(fourWay, titleIssues, spoilerGuard) { primary, issues, spoiler ->
+                primary.copy(
+                    seerrTitleIssues = issues,
+                    spoilerGuardEnabled = spoiler.enabled,
+                    spoilerGuardToggleAvailable = spoiler.available,
+                    spoilerDisableConfirmPending = spoiler.disableConfirmPending,
+                )
             }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
     }
@@ -521,7 +566,12 @@ class DetailViewModel internal constructor(
     /** The single command funnel — routes each intent to its private handler (the load intents land on the loader). */
     fun onEvent(event: DetailUiEvent) {
         when (event) {
-            is DetailUiEvent.LoadItem -> loader.load(event.itemId, refresh = false)
+            is DetailUiEvent.LoadItem -> {
+                loader.load(event.itemId, refresh = false)
+                // Spoiler Guard mirror refresh (Wave 3.1): a gated pull per
+                // open item; silent no-op without the plugin/feature.
+                spoilerGuardRepository?.let { repo -> scope.launch { repo.refresh() } }
+            }
             is DetailUiEvent.ForceRefresh -> forceRefresh()
             is DetailUiEvent.SetThemeMusicMuted -> setThemeMusicMuted(event.muted)
             is DetailUiEvent.LoadEpisodesForSeason -> loadEpisodesForSeason(event.seriesId, event.seasonId)
@@ -545,6 +595,9 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.ShowFromNextUp -> showFromNextUp()
             is DetailUiEvent.HideFromContinueWatching -> hideFromContinueWatching()
             is DetailUiEvent.ShowFromContinueWatching -> showFromContinueWatching()
+            is DetailUiEvent.ToggleSpoilerGuard -> toggleSpoilerGuard()
+            is DetailUiEvent.ConfirmSpoilerDisable -> confirmSpoilerDisable(event.snooze)
+            is DetailUiEvent.DismissSpoilerDisable -> spoilerDisablePending.value = false
             is DetailUiEvent.SetLastViewedSeason -> setLastViewedSeason(event.seriesId, event.seasonId)
             is DetailUiEvent.SetShowDetailUpNext -> setShowDetailUpNext(event.enabled)
             is DetailUiEvent.RetryPlaylistEntries -> loader.retryPlaylistEntries()
@@ -1220,6 +1273,59 @@ class DetailViewModel internal constructor(
         write = stores.homeDiscoveryStore::unhideCwItem,
         message = { DetailMessage.Text(strings.get(Res.string.detail_msg_shown_in_continue_watching)) },
     )
+
+    /** The current session's spoiler target (null = not protectable / nothing loaded). */
+    private fun spoilerTarget(): Pair<String, com.raulshma.jellyplay.core.model.SpoilerProtectionKind>? {
+        val detail = _session.value?.detail ?: return null
+        return com.raulshma.jellyplay.core.model.spoilerTargetFor(
+            detail.item.mediaType, detail.item.id, detail.item.seriesId,
+        )
+    }
+
+    private fun toggleSpoilerGuard() {
+        val repo = spoilerGuardRepository ?: return
+        val (targetId, kind) = spoilerTarget() ?: return
+        val detail = _session.value?.detail ?: return
+        val enabled = repo.snapshot.value.isProtected(
+            itemId = targetId,
+            seriesId = detail.item.seriesId,
+            tmdbId = detail.providerIds["tmdb"],
+            tvdbId = detail.providerIds["tvdb"],
+        )
+        if (enabled) {
+            // Turning protection OFF confirms first unless snoozed (15-min window).
+            if (repo.isDisablePromptSnoozed(com.raulshma.jellyplay.core.model.wallNowMillis())) {
+                scope.launch {
+                    repo.setEnabled(targetId, enabled = false)
+                    _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_spoiler_guard_disabled)))
+                }
+            } else {
+                spoilerDisablePending.value = true
+            }
+        } else {
+            scope.launch {
+                repo.protect(
+                    itemId = targetId,
+                    kind = kind,
+                    tmdbId = detail.providerIds["tmdb"],
+                    tvdbId = detail.providerIds["tvdb"],
+                )
+                _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_spoiler_guard_enabled)))
+            }
+        }
+    }
+
+    private fun confirmSpoilerDisable(snooze: Boolean) {
+        // The visibility slot clears BEFORE the write dispatches (the dialog rule).
+        spoilerDisablePending.value = false
+        val repo = spoilerGuardRepository ?: return
+        val (targetId, _) = spoilerTarget() ?: return
+        scope.launch {
+            if (snooze) repo.snoozeDisablePrompt(com.raulshma.jellyplay.core.model.wallNowMillis())
+            repo.setEnabled(targetId, enabled = false)
+            _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_spoiler_guard_disabled)))
+        }
+    }
 
     /**
      * Silently pins the last-viewed season for [seriesId] so the series detail

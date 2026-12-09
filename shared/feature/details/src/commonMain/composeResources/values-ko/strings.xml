@@ -624,4 +624,12 @@
     <string name="detail_arr_type_standard">표준</string>
     <string name="detail_arr_type_daily">일간</string>
     <string name="detail_arr_type_anime">애니메이션</string>
+    <string name="detail_option_enable_spoiler_guard">스포일러 가드 활성화</string>
+    <string name="detail_option_disable_spoiler_guard">스포일러 가드 비활성화</string>
+    <string name="detail_msg_spoiler_guard_enabled">스포일러 가드가 활성화되었습니다</string>
+    <string name="detail_msg_spoiler_guard_disabled">스포일러 가드가 비활성화되었습니다</string>
+    <string name="detail_spoiler_guard_disable_title">스포일러 가드를 끄시겠습니까?</string>
+    <string name="detail_spoiler_guard_disable_message">이 제목의 스포일러가 다시 표시됩니다.</string>
+    <string name="detail_spoiler_guard_disable_snooze">15분 동안 다시 묻지 않기</string>
+    <string name="detail_option_spoiler_guard_pending">스포일러 가드 (대기 중)</string>
 </resources>

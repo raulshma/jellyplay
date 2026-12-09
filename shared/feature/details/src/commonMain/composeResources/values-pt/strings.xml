@@ -637,4 +637,12 @@
     <string name="detail_arr_type_standard">Padrão</string>
     <string name="detail_arr_type_daily">Diário</string>
     <string name="detail_arr_type_anime">Anime</string>
+    <string name="detail_option_enable_spoiler_guard">Ativar proteção contra spoilers</string>
+    <string name="detail_option_disable_spoiler_guard">Desativar proteção contra spoilers</string>
+    <string name="detail_msg_spoiler_guard_enabled">Proteção contra spoilers ativada</string>
+    <string name="detail_msg_spoiler_guard_disabled">Proteção contra spoilers desativada</string>
+    <string name="detail_spoiler_guard_disable_title">Desativar a proteção contra spoilers?</string>
+    <string name="detail_spoiler_guard_disable_message">Os spoilers deste título voltarão a ficar visíveis.</string>
+    <string name="detail_spoiler_guard_disable_snooze">Não perguntar novamente por 15 minutos</string>
+    <string name="detail_option_spoiler_guard_pending">Proteção contra spoilers (pendente)</string>
 </resources>

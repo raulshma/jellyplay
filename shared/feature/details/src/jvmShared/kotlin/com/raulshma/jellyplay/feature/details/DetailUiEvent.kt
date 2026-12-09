@@ -115,6 +115,15 @@ sealed interface DetailUiEvent {
     /** Re-includes the current item in the home Continue Watching row (snackbar confirms). */
     data object ShowFromContinueWatching : DetailUiEvent
 
+    /** Toggles Spoiler Guard protection for the current item / its series (Wave 3.1). */
+    data object ToggleSpoilerGuard : DetailUiEvent
+
+    /** Confirms turning Spoiler Guard off; [snooze] arms the 15-minute prompt snooze. */
+    data class ConfirmSpoilerDisable(val snooze: Boolean) : DetailUiEvent
+
+    /** Dismisses the Spoiler Guard disable confirmation without writing. */
+    data object DismissSpoilerDisable : DetailUiEvent
+
     /** Silently pins the last-viewed season tab for a series so re-entry reopens on it. */
     data class SetLastViewedSeason(val seriesId: String, val seasonId: String) : DetailUiEvent
 

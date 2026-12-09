@@ -75,6 +75,8 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_play_with_prerolls
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_continue_watching
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_next_up
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_instant_mix
@@ -393,6 +395,12 @@ internal fun rememberMediaOptions(
     /** Tracked movie / resolvable episode → item-menu release sheet. */
     canSearchReleases: Boolean = false,
     onSearchReleases: () -> Unit = {},
+    // ── Spoiler Guard (Wave 3.1): the current item (or its series) is
+    // protected for this user; the toggle intent routes through the VM's
+    // snooze-confirm state machine. ──
+    spoilerGuardEnabled: Boolean = false,
+    canToggleSpoilerGuard: Boolean = false,
+    onToggleSpoilerGuard: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
     // [LocalActiveDownloadFlow] and is collected HERE (this builder is the
@@ -449,6 +457,8 @@ internal fun rememberMediaOptions(
     val labelDownloadSeries = stringResource(Res.string.detail_option_download_series)
     val labelHideFromNextUp = stringResource(Res.string.detail_option_hide_from_next_up)
     val labelHideFromContinueWatching = stringResource(Res.string.detail_option_hide_from_continue_watching)
+    val labelEnableSpoilerGuard = stringResource(Res.string.detail_option_enable_spoiler_guard)
+    val labelDisableSpoilerGuard = stringResource(Res.string.detail_option_disable_spoiler_guard)
     val labelShowInNextUp = stringResource(Res.string.detail_option_show_in_next_up)
     val labelShowInContinueWatching = stringResource(Res.string.detail_option_show_in_continue_watching)
     val labelHideDetailUpNext = stringResource(Res.string.detail_option_hide_detail_up_next)
@@ -773,6 +783,18 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         if (isHiddenFromCw) onShowFromContinueWatching() else onHideFromContinueWatching()
+                    }
+                )
+            }
+            if (canToggleSpoilerGuard && !isPlaylist) {
+                add(
+                    MediaOption(
+                        id = "spoiler_guard_toggle",
+                        label = if (spoilerGuardEnabled) labelDisableSpoilerGuard else labelEnableSpoilerGuard,
+                        icon = if (spoilerGuardEnabled) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
+                    ) {
+                        onClose()
+                        onToggleSpoilerGuard()
                     }
                 )
             }

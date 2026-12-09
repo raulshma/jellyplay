@@ -5,6 +5,11 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
+import com.raulshma.jellyplay.core.model.SpoilerOverrides
+import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
+import com.raulshma.jellyplay.core.model.SpoilerProtectionKind
 import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
 import com.raulshma.jellyplay.core.model.arr.ArrPathMapping
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
@@ -510,6 +515,83 @@ class JellyPlayPluginApiClientImpl(
         val text = requester.getBodyText("/jellyplay/analytics/me?days=$days")
             ?: return@runCatchingIO null
         json.decodeFromString<JellyPlayMyAnalytics>(text)
+    }
+
+    // ------------------------------------------------------------------
+    // spoiler guard
+    // ------------------------------------------------------------------
+
+    override suspend fun getSpoilerGuard(): Result<List<SpoilerGuardEntry>?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/spoiler/guard") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlaySpoilerGuardResult>(text).guard.mapNotNull { it.toModel() }
+    }
+
+    override suspend fun protectSpoilerGuard(
+        itemId: String,
+        kind: SpoilerProtectionKind,
+        tmdbId: String?,
+        tvdbId: String?,
+        enabled: Boolean?,
+    ): Result<SpoilerGuardEntry> = runCatchingIO {
+        val body = buildJsonObject {
+            put("itemId", itemId)
+            put("kind", kind.wireKey)
+            tmdbId?.let { put("tmdbId", it) }
+            tvdbId?.let { put("tvdbId", it) }
+            enabled?.let { put("enabled", it) }
+        }
+        val text = requester.postForText("/jellyplay/spoiler/guard", body.toString(), "JellyPlay spoiler guard save failed")
+        json.decodeFromString<JellyPlaySpoilerEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay spoiler guard save failed: missing entry")
+    }
+
+    override suspend fun unprotectSpoilerGuard(itemId: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/spoiler/guard/" + java.net.URLEncoder.encode(itemId, "UTF-8"),
+            "JellyPlay spoiler guard delete failed",
+        )
+    }
+
+    override suspend fun getSpoilerPending(): Result<List<SpoilerPendingEntry>?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/spoiler/pending") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlaySpoilerPendingResult>(text).pending.map { it.toModel() }
+    }
+
+    override suspend fun addSpoilerPending(
+        mediaType: String,
+        tmdbId: String?,
+        tvdbId: String?,
+        title: String?,
+    ): Result<List<SpoilerPendingEntry>> = runCatchingIO {
+        val body = buildJsonObject {
+            put("mediaType", mediaType)
+            tmdbId?.let { put("tmdbId", it) }
+            tvdbId?.let { put("tvdbId", it) }
+            title?.let { put("title", it) }
+        }
+        val text = requester.postForText("/jellyplay/spoiler/pending", body.toString(), "JellyPlay spoiler pending save failed")
+        json.decodeFromString<JellyPlaySpoilerPendingResult>(text).pending.map { it.toModel() }
+    }
+
+    override suspend fun removeSpoilerPending(providerKey: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/spoiler/pending/" + java.net.URLEncoder.encode(providerKey, "UTF-8"),
+            "JellyPlay spoiler pending delete failed",
+        )
+    }
+
+    override suspend fun getSpoilerOverrides(): Result<SpoilerOverrides?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/spoiler/overrides") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlaySpoilerOverridesResult>(text).toModel()
+    }
+
+    override suspend fun setSpoilerOverride(category: SpoilerOverrideCategory, reveal: Boolean): Result<SpoilerOverrides> = runCatchingIO {
+        val body = buildJsonObject {
+            put("category", category.wireKey)
+            put("reveal", reveal)
+        }
+        val text = requester.postForText("/jellyplay/spoiler/overrides", body.toString(), "JellyPlay spoiler override save failed")
+        json.decodeFromString<JellyPlaySpoilerOverridesResult>(text).toModel()
     }
 
     // ------------------------------------------------------------------

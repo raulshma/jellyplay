@@ -121,6 +121,8 @@ val detailsModule: Module = module {
             libraryApiClient = get(),
             quotaReader = get(),
             requestSupport = get(),
+            // Spoiler Guard pending pre-arms (Wave 3.1) — the core:data single.
+            spoilerGuardRepository = get(),
         )
     }
 }

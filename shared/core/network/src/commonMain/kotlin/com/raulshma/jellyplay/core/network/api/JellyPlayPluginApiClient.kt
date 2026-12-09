@@ -35,7 +35,8 @@ interface JellyPlayPluginApiClient :
     JellyPlayUserDataRoutes,
     JellyPlayTranscodesRoutes,
     JellyPlayAnalyticsRoutes,
-    JellyPlayArrRoutes
+    JellyPlayArrRoutes,
+    JellyPlaySpoilerGuardRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -688,6 +689,56 @@ data class JellyPlayShokoEpisodeEntry(
     val title: String? = null,
     val name: String? = null,
     val seriesTitle: String? = null,
+)
+
+/** One Spoiler Guard protection row (`GET jellyplay/spoiler/guard`). */
+@Serializable
+data class JellyPlaySpoilerGuardEntry(
+    val itemId: String,
+    val kind: String,
+    val tmdbId: String? = null,
+    val tvdbId: String? = null,
+    val enabled: Boolean = true,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlaySpoilerGuardResult(
+    val guard: List<JellyPlaySpoilerGuardEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlaySpoilerEntryResult(
+    val entry: JellyPlaySpoilerGuardEntry? = null,
+)
+
+/** One pending Seerr pre-arm row (`GET jellyplay/spoiler/pending`). */
+@Serializable
+data class JellyPlaySpoilerPendingEntry(
+    val providerKey: String,
+    val mediaType: String,
+    val title: String? = null,
+    val createdAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlaySpoilerPendingResult(
+    val pending: List<JellyPlaySpoilerPendingEntry> = emptyList(),
+)
+
+/** One category override row (`GET jellyplay/spoiler/overrides`). */
+@Serializable
+data class JellyPlaySpoilerOverrideEntry(
+    val category: String,
+    val reveal: Boolean,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlaySpoilerOverridesResult(
+    val overrides: List<JellyPlaySpoilerOverrideEntry> = emptyList(),
+    val advancedMode: Boolean = false,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

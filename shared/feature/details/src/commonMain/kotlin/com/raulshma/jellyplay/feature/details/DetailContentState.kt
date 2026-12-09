@@ -400,6 +400,14 @@ internal data class UserDataCallbacks(
      * POST_NOTIFICATIONS prompt beside the write).
      */
     val onToggleSeriesNotifications: (enabled: Boolean) -> Unit = {},
+    /**
+     * Spoiler Guard (Wave 3.1): whether the current item (or its series) is
+     * protected + whether the seam is wired (the ⋮ entry's gate/label), and
+     * the toggle intent (the VM owns the snooze-confirm state machine).
+     */
+    val spoilerGuardEnabled: Boolean = false,
+    val canToggleSpoilerGuard: Boolean = false,
+    val onToggleSpoilerGuard: () -> Unit = {},
 )
 
 /**

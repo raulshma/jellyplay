@@ -38,6 +38,8 @@ import com.raulshma.jellyplay.core.data.repository.ServerBackupMetadataStore
 import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepository
 import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SmartPlaylistRepository
+import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository
+import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.StoragePolicy
 import com.raulshma.jellyplay.core.data.repository.WatchHistoryRepository
 import com.raulshma.jellyplay.core.data.repository.WatchHistoryRepositoryImpl
@@ -185,6 +187,20 @@ internal val dataRepositoriesModule: Module = module {
         )
     }
     single<BookmarksSyncRepository> { get<BookmarksSyncRepositoryImpl>() }
+
+    // Spoiler Guard state (Wave 3.1, `spoiler-guard` feature): server-owned
+    // protections/pending/overrides mirrored into the shared user-preferences
+    // DataStore (offline fallback) — the JellyPushRepository precedent.
+    single {
+        SpoilerGuardRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<SpoilerGuardRepository> { get<SpoilerGuardRepositoryImpl>() }
 
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }

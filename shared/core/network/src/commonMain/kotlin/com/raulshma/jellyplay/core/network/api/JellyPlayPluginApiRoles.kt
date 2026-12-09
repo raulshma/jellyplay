@@ -4,6 +4,11 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
+import com.raulshma.jellyplay.core.model.SpoilerOverrides
+import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
+import com.raulshma.jellyplay.core.model.SpoilerProtectionKind
 import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
 import com.raulshma.jellyplay.core.model.arr.ArrPathMapping
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
@@ -426,4 +431,48 @@ interface JellyPlayArrRoutes {
 
     /** Admin reachability probe for one bridge server; 403 for non-admins surfaces as a failed Result. */
     suspend fun probeArrServer(pluginServerId: String): Result<JellyPlayArrProbe>
+}
+
+/**
+ * The Spoiler Guard role — the `spoiler-guard` contract area
+ * (`jellyplay/spoiler/…`): the caller's protections, pending Seerr
+ * pre-arms, and category overrides. Returns the core:model projections —
+ * wire DTOs stop at the impl. Reads degrade to null on the old-plugin 404
+ * (hide the surface); writes surface failures as failed Results.
+ */
+interface JellyPlaySpoilerGuardRoutes {
+    /** null = the server's plugin predates the spoiler-guard wave (404) — callers degrade quietly. */
+    suspend fun getSpoilerGuard(): Result<List<SpoilerGuardEntry>?>
+
+    /** Protects (or re-enables) one item; the returned entry is the server row. */
+    suspend fun protectSpoilerGuard(
+        itemId: String,
+        kind: SpoilerProtectionKind,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+        enabled: Boolean? = null,
+    ): Result<SpoilerGuardEntry>
+
+    /** Removes one protection outright; 404 surfaces as a failed Result. */
+    suspend fun unprotectSpoilerGuard(itemId: String): Result<Unit>
+
+    /** null = old-plugin 404 degradation, same contract as [getSpoilerGuard]. */
+    suspend fun getSpoilerPending(): Result<List<SpoilerPendingEntry>?>
+
+    /** Records one Seerr-side pre-arm; returns the refreshed pending list. */
+    suspend fun addSpoilerPending(
+        mediaType: String,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+        title: String? = null,
+    ): Result<List<SpoilerPendingEntry>>
+
+    /** Drops one pending pre-arm by provider key ("tmdb:123"). */
+    suspend fun removeSpoilerPending(providerKey: String): Result<Unit>
+
+    /** null = old-plugin 404 degradation, same contract as [getSpoilerGuard]. */
+    suspend fun getSpoilerOverrides(): Result<SpoilerOverrides?>
+
+    /** Reveals/conceals one category; returns the refreshed overrides face. */
+    suspend fun setSpoilerOverride(category: SpoilerOverrideCategory, reveal: Boolean): Result<SpoilerOverrides>
 }

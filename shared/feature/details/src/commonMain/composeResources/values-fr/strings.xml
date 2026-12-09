@@ -637,4 +637,12 @@
     <string name="detail_arr_type_standard">Standard</string>
     <string name="detail_arr_type_daily">Quotidien</string>
     <string name="detail_arr_type_anime">Anime</string>
+    <string name="detail_option_enable_spoiler_guard">Activer la protection anti-spoiler</string>
+    <string name="detail_option_disable_spoiler_guard">Désactiver la protection anti-spoiler</string>
+    <string name="detail_msg_spoiler_guard_enabled">Protection anti-spoiler activée</string>
+    <string name="detail_msg_spoiler_guard_disabled">Protection anti-spoiler désactivée</string>
+    <string name="detail_spoiler_guard_disable_title">Désactiver la protection anti-spoiler ?</string>
+    <string name="detail_spoiler_guard_disable_message">Les spoilers de ce titre seront à nouveau visibles.</string>
+    <string name="detail_spoiler_guard_disable_snooze">Ne plus demander pendant 15 minutes</string>
+    <string name="detail_option_spoiler_guard_pending">Protection anti-spoiler (en attente)</string>
 </resources>
