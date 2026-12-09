@@ -242,6 +242,9 @@ class DataKoinModulesTest {
             // The auth-cluster narrow seam the Server Management screen's
             // trust toggle resolves (stateless impl single — no ctor graph).
             assertResolves<SelfSignedTrustRepository>(koin)
+            // The login avatar strip's anonymous public-user directory — the
+            // same narrow-collaborator route, over AuthApiClient.
+            assertResolves<com.raulshma.jellyplay.core.data.repository.PublicUserDirectory>(koin)
             // The certificate half of the same screen: delegates to the
             // ClientCertificateFacade single the desktop network module binds.
             assertResolves<com.raulshma.jellyplay.core.data.repository.ClientCertificateRepository>(koin)

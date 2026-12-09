@@ -679,4 +679,13 @@
     <string name="ss_pause_details_tap_to_resume_subtitle">Tocca i dettagli in pausa per riprendere la riproduzione</string>
     <string name="ss_player_osd_ratings_enabled_subtitle">Mostra classificazione e valutazioni nell’intestazione del player</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">Avviso di classificazione di 5 secondi all’avvio</string>
+
+    <!-- Rifiniture del tema (parità JE): badge di classificazione colorati, rotazione giornaliera del tema, stile delle icone -->
+    <string name="ss_colored_ratings_title">Badge di classificazione colorati</string>
+    <string name="ss_colored_ratings_subtitle">Colora i badge di età in base alla classificazione su dettagli e lettore</string>
+    <string name="ss_daily_theme_rotation_title">Rotazione giornaliera del tema</string>
+    <string name="ss_daily_theme_rotation_subtitle">Uno stile di tema diverso ogni giorno</string>
+    <string name="ss_daily_theme_rotation_today">Attiva — tema di oggi: %1$s</string>
+    <string name="ss_icon_style_title">Stile delle icone</string>
+    <string name="ss_icon_style_subtitle">Set di glifi per tag, badge, chip di dettaglio e icone di attività</string>
 </resources>

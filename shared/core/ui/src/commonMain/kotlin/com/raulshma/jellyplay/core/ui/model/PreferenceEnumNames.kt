@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import com.raulshma.jellyplay.core.model.CheckFrequency
 import com.raulshma.jellyplay.core.model.GestureIndicatorSide
 import com.raulshma.jellyplay.core.model.GestureMode
+import com.raulshma.jellyplay.core.model.IconStyle
 import com.raulshma.jellyplay.core.model.OrientationMode
 import com.raulshma.jellyplay.core.model.PerformanceLevel
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
@@ -20,6 +21,9 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_gesture_indicator
 import com.raulshma.jellyplay.core.ui.generated.resources.core_gesture_mode_all
 import com.raulshma.jellyplay.core.ui.generated.resources.core_gesture_mode_none
 import com.raulshma.jellyplay.core.ui.generated.resources.core_gesture_mode_tap_only
+import com.raulshma.jellyplay.core.ui.generated.resources.core_icon_style_emoji
+import com.raulshma.jellyplay.core.ui.generated.resources.core_icon_style_lucide
+import com.raulshma.jellyplay.core.ui.generated.resources.core_icon_style_material
 import com.raulshma.jellyplay.core.ui.generated.resources.core_orientation_locked_landscape
 import com.raulshma.jellyplay.core.ui.generated.resources.core_orientation_locked_portrait
 import com.raulshma.jellyplay.core.ui.generated.resources.core_orientation_sensor
@@ -125,6 +129,25 @@ fun PerformanceLevel.localizedDisplayName(): String = stringResource(labelResour
 
 // endregion
 
+// region IconStyle
+
+/**
+ * The localized label resource for the scoped icon style. The style names
+ * are product names kept verbatim (Lucide / Material); the parenthetical
+ * says which glyph set each renders so the picker reads without a preview.
+ */
+fun IconStyle.labelResource(): StringResource = when (this) {
+    IconStyle.LUCIDE -> Res.string.core_icon_style_lucide
+    IconStyle.MATERIAL -> Res.string.core_icon_style_material
+    IconStyle.EMOJI -> Res.string.core_icon_style_emoji
+}
+
+/** Localized display name for the scoped icon style. */
+@Composable
+fun IconStyle.localizedDisplayName(): String = stringResource(labelResource())
+
+// endregion
+
 /**
  * Every enum-value label resource the seam can emit — the extra workload the
  * diff label table must pre-resolve beside its row labels (see
@@ -136,4 +159,5 @@ val preferenceEnumLabelResources: List<StringResource> =
         OrientationMode.entries.map(OrientationMode::labelResource) +
         GestureIndicatorSide.entries.map(GestureIndicatorSide::labelResource) +
         CheckFrequency.entries.map(CheckFrequency::labelResource) +
-        PerformanceLevel.entries.map(PerformanceLevel::labelResource)
+        PerformanceLevel.entries.map(PerformanceLevel::labelResource) +
+        IconStyle.entries.map(IconStyle::labelResource)

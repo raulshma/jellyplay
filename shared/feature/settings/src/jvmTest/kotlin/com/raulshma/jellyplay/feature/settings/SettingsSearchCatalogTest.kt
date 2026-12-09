@@ -94,7 +94,7 @@ class SettingsSearchCatalogTest {
         // limits" 13 — the phase-5 reclassification), and the Theme leaf's
         // expert groups.
         assertEquals(4, SettingsScreenGroups.appearanceHub.items.size)
-        assertEquals(21, SettingsScreenGroups.appearanceTheme.items.size)
+        assertEquals(24, SettingsScreenGroups.appearanceTheme.items.size)
         assertEquals(13, SettingsScreenGroups.appearanceNavigation.items.size)
         assertEquals(22, SettingsScreenGroups.appearanceLibraryViews.items.size)
         assertEquals(18, SettingsScreenGroups.appearanceDetail.items.size)

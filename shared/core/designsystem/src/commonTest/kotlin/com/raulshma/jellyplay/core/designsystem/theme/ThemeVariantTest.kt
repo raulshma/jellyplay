@@ -174,4 +174,33 @@ class ThemeVariantTest {
         assertTrue(HeatmapPalette.dark.first() != HeatmapPalette.dark.last())
         assertTrue(HeatmapPalette.light.first() != HeatmapPalette.light.last())
     }
+
+    // ── dailyThemeVariant ────────────────────────────────────────────────────
+
+    @Test
+    fun `rotation off serves the stored variant untouched`() {
+        for (stored in ThemeVariant.entries) {
+            for (day in listOf(0L, 20_000L, 20_795L, 100_000L)) {
+                assertEquals(stored, dailyThemeVariant(rotationEnabled = false, stored = stored, epochDay = day))
+            }
+        }
+    }
+
+    @Test
+    fun `rotation on is deterministic per day and always lands on a variant`() {
+        val first = dailyThemeVariant(rotationEnabled = true, stored = ThemeVariant.SOOTHING, epochDay = 20_795L)
+        assertEquals(
+            first,
+            dailyThemeVariant(rotationEnabled = true, stored = ThemeVariant.MONOCHROME, epochDay = 20_795L),
+            "the stored variant must not leak into the pick",
+        )
+        assertEquals(first, dailyThemeVariant(rotationEnabled = true, stored = first, epochDay = 20_795L))
+        assertTrue(first in ThemeVariant.entries)
+    }
+
+    @Test
+    fun `rotation covers every variant within a month`() {
+        val picks = (0L until 30L).map { dailyThemeVariant(true, ThemeVariant.STANDARD, 20_795L + it) }
+        assertEquals(ThemeVariant.entries.toSet(), picks.toSet())
+    }
 }

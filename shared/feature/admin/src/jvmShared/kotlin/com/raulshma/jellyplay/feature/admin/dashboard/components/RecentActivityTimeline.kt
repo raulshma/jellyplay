@@ -29,11 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
+import com.raulshma.jellyplay.core.ui.components.ActivityEventIcon
+import com.raulshma.jellyplay.core.ui.components.activityEventColor
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.model.ActivityLogEntry
-import com.raulshma.jellyplay.core.model.ActivityLogSeverity
+import com.raulshma.jellyplay.core.model.eventKind
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_view_all
 
@@ -86,17 +87,9 @@ private fun TimelineEntry(
     entry: ActivityLogEntry,
     isLast: Boolean,
 ) {
-    val severityColor = when (entry.severity) {
-        ActivityLogSeverity.ERROR,
-        ActivityLogSeverity.FATAL -> MaterialTheme.colorScheme.error
-
-        ActivityLogSeverity.WARNING -> StatusColors.warning
-
-        ActivityLogSeverity.DEBUG,
-        ActivityLogSeverity.TRACE -> MaterialTheme.colorScheme.outline
-
-        else -> MaterialTheme.colorScheme.primary
-    }
+    // The glyph's colour family: the entry's event kind, with a WARNING /
+    // ERROR / FATAL severity outranking it — the severity the old dot carried.
+    val eventColor = activityEventColor(entry.eventKind(), entry.severity)
 
     val lineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
 
@@ -112,11 +105,14 @@ private fun TimelineEntry(
         ) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
-                    .padding(top = 6.dp)
+                    .padding(top = 1.dp)
+                    .size(22.dp)
                     .clip(CircleShape)
-                    .background(severityColor),
-            )
+                    .background(eventColor.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                ActivityEventIcon(entry, modifier = Modifier.size(13.dp))
+            }
             if (!isLast) {
                 Box(
                     modifier = Modifier

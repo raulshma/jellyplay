@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.LocalDateTime
@@ -21,6 +22,15 @@ internal actual fun hourOfDayAt(epochMillis: Long?): Int {
     val calendar = Calendar.getInstance()
     if (epochMillis != null && epochMillis > 0) calendar.timeInMillis = epochMillis
     return calendar.get(Calendar.HOUR_OF_DAY)
+}
+
+internal actual fun epochDayAt(epochMillis: Long?): Long {
+    val date = if (epochMillis != null && epochMillis > 0) {
+        Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    } else {
+        LocalDate.now()
+    }
+    return date.toEpochDay()
 }
 
 internal actual fun isoDateIsAfterToday(dateStr: String): Boolean {

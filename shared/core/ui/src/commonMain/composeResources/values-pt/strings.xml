@@ -316,6 +316,9 @@
     <string name="core_performance_level_standard">Padrão</string>
     <string name="core_performance_level_balanced">Otimizado</string>
     <string name="core_performance_level_performance">Essencial</string>
+    <string name="core_icon_style_lucide">Lucide (contorno)</string>
+    <string name="core_icon_style_material">Material (preenchido)</string>
+    <string name="core_icon_style_emoji">Emoji</string>
     <string name="core_input_action_toggle_play_pause">Reproduzir / pausar</string>
     <string name="core_input_action_play">Reproduzir</string>
     <string name="core_input_action_pause">Pausar</string>

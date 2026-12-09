@@ -679,4 +679,13 @@
     <string name="ss_pause_details_tap_to_resume_subtitle">Tocar el panel de detalles en pausa para reanudar</string>
     <string name="ss_player_osd_ratings_enabled_subtitle">Mostrar clasificación y notas en la barra del reproductor</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">Aviso de clasificación de 5 segundos al iniciar la reproducción</string>
+
+    <!-- Pulido del tema (paridad JE): insignias de clasificación coloreadas, rotación diaria de tema, estilo de iconos -->
+    <string name="ss_colored_ratings_title">Insignias de clasificación coloradas</string>
+    <string name="ss_colored_ratings_subtitle">Colorea las insignias de edad según su clasificación en los detalles y el reproductor</string>
+    <string name="ss_daily_theme_rotation_title">Rotación diaria de tema</string>
+    <string name="ss_daily_theme_rotation_subtitle">Un estilo de tema distinto cada día</string>
+    <string name="ss_daily_theme_rotation_today">Activado: hoy toca %1$s</string>
+    <string name="ss_icon_style_title">Estilo de iconos</string>
+    <string name="ss_icon_style_subtitle">Juego de glifos para etiquetas, insignias, chips de detalle e iconos de actividad</string>
 </resources>

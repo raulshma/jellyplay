@@ -4,7 +4,10 @@ import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
 import com.raulshma.jellyplay.core.concurrency.PollSpec
 import com.raulshma.jellyplay.core.concurrency.boundedPoll
 import com.raulshma.jellyplay.core.concurrency.mapConcurrent
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
+import com.raulshma.jellyplay.core.data.repository.PublicUserDirectory
+import com.raulshma.jellyplay.core.model.PublicUser
 import com.raulshma.jellyplay.core.model.QuickConnectState
 import com.raulshma.jellyplay.core.model.ServerHealth
 import com.raulshma.jellyplay.core.model.ServerInfo
@@ -84,8 +87,34 @@ sealed interface LoginPhase {
  */
 data class LoginError(val field: LoginFieldError, val message: UiMessage)
 
+/**
+ * The public-user directory load behind [LoginScreen]'s avatar strip — a
+ * sealed phase, never a list-plus-flag pair:
+ *
+ *  - [Loading] — the anonymous `GET /Users/Public` round-trip is in flight.
+ *  - [Ready] — the server answered; `users` may be empty (every user hidden),
+ *    which is final for that address — no re-fetch on re-entry.
+ *  - [Unavailable] — the call failed or the server refused it; the strip
+ *    stays hidden and the NEXT [AuthViewModel.loadPublicUsers] for the same
+ *    address re-attempts.
+ *
+ * The phase is decoration for the form, never a gate: in every non-Ready
+ * phase the login form renders exactly as it did before the directory
+ * existed.
+ */
+sealed interface PublicUsersPhase {
+    data object Loading : PublicUsersPhase
+    data class Ready(val users: List<PublicUser>) : PublicUsersPhase
+    data object Unavailable : PublicUsersPhase
+}
+
 class AuthViewModel(
     private val authRepository: AuthRepository,
+    // The auth-cluster narrow seam (AuthRepositorySurfaceTest's escape
+    // hatch): the anonymous public-user directory behind the login avatar
+    // strip. Pre-login by definition, so it is not — cannot be — an
+    // AuthRepository member.
+    private val publicUserDirectory: PublicUserDirectory,
 ) : JellyPlayViewModel() {
 
     /**
@@ -111,6 +140,43 @@ class AuthViewModel(
 
     private val _loginError = stateFlow<LoginError?>(null)
     val loginError = _loginError.flow
+
+    /**
+     * `null` ONLY until the screen asks for an address (the [servers] null
+     * precedent): a directory nothing has requested yet.
+     */
+    private val _publicUsersPhase = stateFlow<PublicUsersPhase?>(null)
+    val publicUsersPhase = _publicUsersPhase.flow
+
+    /** The address [publicUsersPhase] describes — another address re-loads. */
+    private var publicUsersAddress: String? = null
+
+    fun loadPublicUsers(serverAddress: String) {
+        // Re-entry guard: one round-trip per address. A Ready answer is final
+        // (re-entering the screen must not re-fetch the same directory); only
+        // an Unavailable one is worth asking again.
+        if (publicUsersAddress == serverAddress && _publicUsersPhase.value !is PublicUsersPhase.Unavailable) {
+            return
+        }
+        publicUsersAddress = serverAddress
+        _publicUsersPhase.set(PublicUsersPhase.Loading)
+        launch {
+            // A call that throws instead of returning a failed Result
+            // degrades the same way; cancellation still propagates.
+            val result: Result<List<PublicUser>> =
+                runCatchingRethrowingCancellation { publicUserDirectory.getPublicUsers(serverAddress) }
+                    .getOrElse { Result.failure(it) }
+            // The screen moved to another address mid-flight: the stale
+            // answer is dropped, the newer round-trip owns the phase.
+            if (publicUsersAddress != serverAddress) return@launch
+            _publicUsersPhase.set(
+                result.fold(
+                    onSuccess = { PublicUsersPhase.Ready(it) },
+                    onFailure = { PublicUsersPhase.Unavailable },
+                ),
+            )
+        }
+    }
 
     private val _quickConnectState = stateFlow<QuickConnectUiState>(QuickConnectUiState.Idle)
     val quickConnectState = _quickConnectState.flow

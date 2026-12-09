@@ -679,4 +679,13 @@
     <string name="ss_pause_details_tap_to_resume_subtitle">Auf das Pausendetail-Overlay tippen um fortzusetzen</string>
     <string name="ss_player_osd_ratings_enabled_subtitle">Altersfreigabe und Bewertungen in der Player-Kopfleiste</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">5-Sekunden-Hinweis zu Altersfreigabe und Inhalten beim Start</string>
+
+    <!-- Theme-Politur (JE-Parität): farbige Altersfreigaben, täglicher Themenwechsel, Symbolstil -->
+    <string name="ss_colored_ratings_title">Farbige Altersfreigaben</string>
+    <string name="ss_colored_ratings_subtitle">Färbt Altersfreigabe-Pills auf Detailseiten und im Player nach Klassifizierungsstelle</string>
+    <string name="ss_daily_theme_rotation_title">Täglicher Themenwechsel</string>
+    <string name="ss_daily_theme_rotation_subtitle">Jeden Tag eine andere Themenvariante</string>
+    <string name="ss_daily_theme_rotation_today">An – heute: %1$s</string>
+    <string name="ss_icon_style_title">Symbolstil</string>
+    <string name="ss_icon_style_subtitle">Zeichensatz für Schlagwörter, Badges, Detail-Chips und Aktivitätssymbole</string>
 </resources>

@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.raulshma.jellyplay.core.designsystem.theme.JellyPlayTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.dailyThemeVariant
 import com.raulshma.jellyplay.core.model.MainPreferences
 import com.raulshma.jellyplay.core.model.PerformanceConfigResolver
 import com.raulshma.jellyplay.core.model.performanceOverrides
@@ -25,6 +26,35 @@ import com.raulshma.jellyplay.core.model.ThemeMode
 import com.raulshma.jellyplay.core.model.TvUiScale
 import com.raulshma.jellyplay.core.model.wallNowMillis
 import kotlinx.coroutines.delay
+
+/**
+ * The theme variant the theme root paints: the stored one, or — while the
+ * daily rotation pref is on — the deterministic day pick ([dailyThemeVariant]).
+ * Re-evaluates on a 60 s tick while the rotation is on (the SCHEDULED theme
+ * precedent) so a session left open across midnight re-rolls without a
+ * relaunch; the derived state notifies readers only when the PICK changes,
+ * so the minute tick never rebuilds the theme. Both halves of the theme
+ * root — [rememberPreferenceDarkTheme] and [JellyPlayPreferenceTheme] — read
+ * this one fold, so the dark-locked derivation and the scheme pick cannot
+ * disagree about which variant is active.
+ */
+@Composable
+fun rememberEffectiveThemeVariant(preferences: MainPreferences): ThemeVariant {
+    val stored = ThemeVariant.fromId(preferences.themeVariant)
+    val rotation = preferences.dailyThemeRotationEnabled
+    var dayTick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(rotation) {
+        if (rotation) {
+            while (true) {
+                dayTick = wallNowMillis()
+                delay(60_000L)
+            }
+        }
+    }
+    return remember(stored, rotation) {
+        derivedStateOf { dailyThemeVariant(rotation, stored, epochDayAt(if (dayTick > 0) dayTick else null)) }
+    }.value
+}
 
 /**
  * Derives the effective dark-theme flag from [preferences] honouring the user's
@@ -41,6 +71,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun rememberPreferenceDarkTheme(preferences: MainPreferences): Boolean {
     val isSystemDark = isSystemInDarkTheme()
+    val themeVariant = rememberEffectiveThemeVariant(preferences)
     var themeClockTick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(preferences.themeMode) {
         if (preferences.themeMode == ThemeMode.SCHEDULED) {
@@ -50,12 +81,12 @@ fun rememberPreferenceDarkTheme(preferences: MainPreferences): Boolean {
             }
         }
     }
-    return remember(preferences, isSystemDark) {
+    return remember(preferences, isSystemDark, themeVariant) {
         derivedStateOf {
             // Dark-locked variants (synthwave, aurora) only read against dark tones.
-            // Parse through ThemeVariant.fromId so a non-canonical casing stored
-            // by an old build still resolves the same way JellyPlayTheme does.
-            ThemeVariant.fromId(preferences.themeVariant).isDarkLocked || when (preferences.themeMode) {
+            // The effective variant — the stored one or the daily rotation's
+            // pick — is the one the theme root paints this frame.
+            themeVariant.isDarkLocked || when (preferences.themeMode) {
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
                 ThemeMode.SYSTEM -> isSystemDark
@@ -117,11 +148,13 @@ fun JellyPlayPreferenceTheme(
     // re-run the fold.
     // The global-chrome locals ride the same channel (backdrop dim, haptic
     // strength, image quality, list density, data saver, press effect, flat
-    // cards, overscroll) — all defaulting to the shipped behavior, so a shell
-    // that skips this provider changes nothing. The press effect overrides
-    // LocalIndication only when the user left the Material ripple.
+    // cards, overscroll, colored rating pills, the scoped icon style) — all
+    // defaulting to the shipped behavior, so a shell that skips this provider
+    // changes nothing. The press effect overrides LocalIndication only when
+    // the user left the Material ripple.
     val pressIndication = pressEffectIndication(preferences.appPressEffect)
     val overscrollDisabled = preferences.appOverscrollStyle == OverscrollStyle.NONE
+    val themeVariant = rememberEffectiveThemeVariant(preferences)
     val perfConfig = remember(
         preferences.performanceLevel,
         preferences.perfAnimations,
@@ -172,6 +205,8 @@ fun JellyPlayPreferenceTheme(
         LocalImagesDataSaver provides preferences.dataSaverEnabled,
         LocalFlatCards provides preferences.appFlatCards,
         LocalPressEffectStyle provides preferences.appPressEffect,
+        LocalColoredRatingsEnabled provides preferences.coloredRatingsEnabled,
+        LocalIconStyle provides preferences.iconStyle,
     ) {
         CompositionLocalProvider(
             *(if (pressIndication != null) arrayOf(LocalIndication provides pressIndication) else emptyArray()),
@@ -185,7 +220,10 @@ fun JellyPlayPreferenceTheme(
             isTv = isTv,
             accentColorSwatch = preferences.theme.accentColorSwatch,
             colorStyle = preferences.theme.colorStyle,
-            themeVariant = preferences.themeVariant,
+            // The effective variant — the stored one, or the daily rotation's
+            // day pick — so the scheme, the dark-lock and every LocalThemeVariant
+            // reader agree on one variant this frame.
+            themeVariant = themeVariant.name.lowercase(),
             synthwaveAccent = preferences.synthwaveAccent,
             soothingAccent = preferences.soothingAccent,
             vividAccent = preferences.vividAccent,

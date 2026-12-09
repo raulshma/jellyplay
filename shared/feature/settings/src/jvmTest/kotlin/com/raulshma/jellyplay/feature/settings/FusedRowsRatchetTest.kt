@@ -452,26 +452,28 @@ class FusedRowsRatchetTest {
     @Test
     fun `the hidden-settings hint counts derive from the row declarations`() {
         // Appearance (ADR-0017's split): the Theme & display leaf's three
-        // groups — the theme group's nine advanced rows (the NotTv-forked
-        // layout row included off-TV) + 1 performance (the master level row
-        // moved to the hub; Reduce Motion is the group's only declared row) +
-        // 2 eye-care; on TV the fork drops one. The hub's hint is exactly the
-        // newsletter trio (the declared hub exception). The library-views
-        // leaf carries no advanced rows (every row declares Always); the
-        // Detail leaf's hint is exactly the advanced "Density & limits"
-        // thirteen (the phase-5 reclassification).
+        // groups — the theme group's twelve advanced rows (the nine of the
+        // split plus the JE-parity theme-polish trio: colored ratings, daily
+        // theme rotation, icon style; the NotTv-forked layout row included
+        // off-TV) + 1 performance (the master level row moved to the hub;
+        // Reduce Motion is the group's only declared row) + 2 eye-care; on TV
+        // the fork drops one. The hub's hint is exactly the newsletter trio
+        // (the declared hub exception). The library-views leaf carries no
+        // advanced rows (every row declares Always); the Detail leaf's hint
+        // is exactly the advanced "Density & limits" thirteen (the phase-5
+        // reclassification).
         val themeLeafGroups = listOf(
             SettingsScreenGroups.appearanceTheme,
             SettingsScreenGroups.appearancePerformance,
             SettingsScreenGroups.appearanceEyeCare,
         )
         assertEquals(
-            12,
+            15,
             hiddenRowsFor(themeLeafGroups, RowAdmissionFlags(showAdvanced = false, isTv = false)),
             "appearance theme-leaf phone hint drifted",
         )
         assertEquals(
-            11,
+            14,
             hiddenRowsFor(themeLeafGroups, RowAdmissionFlags(showAdvanced = false, isTv = true)),
             "appearance theme-leaf tv hint drifted",
         )

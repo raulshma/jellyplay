@@ -52,7 +52,10 @@ class AuthViewModelTest {
         authRepository = mockk()
         every { authRepository.servers } returns MutableStateFlow(emptyList())
         every { authRepository.currentServerUsers } returns MutableStateFlow(emptyList())
-        viewModel = AuthViewModel(authRepository)
+        viewModel = AuthViewModel(
+            authRepository = authRepository,
+            publicUserDirectory = mockk(relaxed = true),
+        )
     }
 
     @Test

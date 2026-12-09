@@ -176,12 +176,16 @@ object ParentalRatingPalette {
 
 /**
  * Compact parental-rating pill that renders either board-aware semantic colors
- * (when [colored] is true) or a quiet neutral chrome pill (when [colored] is false).
+ * (when [colored] is true) or a quiet neutral chrome pill (when [colored] is
+ * false). [colored] defaults to the `colored_ratings_enabled` pref
+ * ([LocalColoredRatingsEnabled], provided at the theme root), so every pill
+ * site — detail header, player OSD, pause details, advisory card — follows
+ * the one setting; only a site with its own reason passes the flag.
  */
 @Composable
 fun ParentalRatingPill(
     rating: String,
-    colored: Boolean = true,
+    colored: Boolean = LocalColoredRatingsEnabled.current,
     modifier: Modifier = Modifier,
 ) {
     val trimmed = rating.trim()

@@ -23,6 +23,8 @@ import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.PublicUserDirectory
+import com.raulshma.jellyplay.core.data.repository.PublicUserDirectoryImpl
 import com.raulshma.jellyplay.core.data.repository.RealtimeConnection
 import com.raulshma.jellyplay.core.data.repository.ReaderAnnotationsRepository
 import com.raulshma.jellyplay.core.data.repository.ReaderAnnotationsRepositoryImpl
@@ -101,6 +103,13 @@ internal val dataRepositoriesModule: Module = module {
     // granted set arrives per call — so the impl single takes no deps.
     single { SelfSignedTrustRepositoryImpl() }
     single<SelfSignedTrustRepository> { get<SelfSignedTrustRepositoryImpl>() }
+
+    // Another auth-cluster narrow seam (the same ratchet escape hatch): the
+    // anonymous public-user directory behind the login screen's avatar strip.
+    // One delegate over AuthApiClient's token-less client — the anonymous
+    // client rule is the network client's to keep — and no own state.
+    single { PublicUserDirectoryImpl(authApiClient = get()) }
+    single<PublicUserDirectory> { get<PublicUserDirectoryImpl>() }
 
     // The client-certificate half of the same Server Management screen: the
     // feature-visible seam over core:network's ClientCertificateManager (the

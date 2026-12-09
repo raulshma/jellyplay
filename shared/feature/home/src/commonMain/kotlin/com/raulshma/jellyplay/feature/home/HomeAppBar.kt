@@ -67,6 +67,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Surface
 import com.raulshma.jellyplay.core.model.UserInfo
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
+import com.raulshma.jellyplay.core.ui.components.UserAvatar
+import com.raulshma.jellyplay.core.ui.components.avatarColorPair
+import com.raulshma.jellyplay.core.ui.components.avatarColorsFor
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus

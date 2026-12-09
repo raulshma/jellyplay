@@ -679,4 +679,13 @@
     <string name="ss_pause_details_tap_to_resume_subtitle">Tocar no painel de detalhes na pausa para retomar</string>
     <string name="ss_player_osd_ratings_enabled_subtitle">Exibir classificação e notas no cabeçalho do player</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">Aviso de classificação de 5 segundos ao iniciar</string>
+
+    <!-- Acabamento do tema (paridade JE): selos de classificação coloridos, rotação diária de tema, estilo dos ícones -->
+    <string name="ss_colored_ratings_title">Selos de classificação coloridos</string>
+    <string name="ss_colored_ratings_subtitle">Colore os selos de idade por classificação nos detalhes e no player</string>
+    <string name="ss_daily_theme_rotation_title">Rotação diária de tema</string>
+    <string name="ss_daily_theme_rotation_subtitle">Um estilo de tema diferente a cada dia</string>
+    <string name="ss_daily_theme_rotation_today">Ativado — tema de hoje: %1$s</string>
+    <string name="ss_icon_style_title">Estilo dos ícones</string>
+    <string name="ss_icon_style_subtitle">Conjunto de glifos para etiquetas, selos, chips de detalhe e ícones de atividade</string>
 </resources>

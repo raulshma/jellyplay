@@ -293,6 +293,13 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.ss_app_flat_c
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_app_flat_cards_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_app_overscroll_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_app_overscroll_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_colored_ratings_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_colored_ratings_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_daily_theme_rotation_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_daily_theme_rotation_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_daily_theme_rotation_today
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_icon_style_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_icon_style_subtitle
 
 /**
  * The appearance domain's fused row declarations — the feature-side single
@@ -434,6 +441,38 @@ internal object AppearanceRows {
         searchTitleRes = Res.string.ss_oled_mode_title,
         searchSubtitleRes = Res.string.ss_oled_mode_subtitle,
         gate = RowAdmission.ContentGated,
+    )
+
+    /**
+     * The Theme & display leaf's theme-polish trio (JE parity): colored rating
+     * pills, the daily theme rotation and the scoped icon style. All three are
+     * spec-backed rows of the one-key family — the screen face IS the `ss_*`
+     * search face (one string for the row, the catalog and the plugin
+     * dashboard), and the spec's `isAdvanced` tags gate them behind the one
+     * power-user toggle, so the emission sits in the screen's advanced block.
+     */
+    val ColoredRatings = SettingsRow(
+        id = "colored_ratings",
+        icon = Tabler.Outline.Ticket,
+        titleRes = Res.string.ss_colored_ratings_title,
+        subtitleRes = Res.string.ss_colored_ratings_subtitle,
+        searchSubtitleRes = Res.string.ss_colored_ratings_subtitle,
+    )
+
+    val DailyThemeRotation = SettingsRow(
+        id = "daily_theme_rotation",
+        icon = Tabler.Outline.CalendarEvent,
+        titleRes = Res.string.ss_daily_theme_rotation_title,
+        subtitleRes = Res.string.ss_daily_theme_rotation_subtitle,
+        searchSubtitleRes = Res.string.ss_daily_theme_rotation_subtitle,
+    )
+
+    val IconStyle = SettingsRow(
+        id = "icon_style",
+        icon = Tabler.Outline.MoodSmile,
+        titleRes = Res.string.ss_icon_style_title,
+        subtitleRes = Res.string.ss_icon_style_subtitle,
+        searchSubtitleRes = Res.string.ss_icon_style_subtitle,
     )
 
     val Contrast = SettingsRow(
@@ -1530,7 +1569,7 @@ internal val AppearanceHubRows: List<SettingsRow> = listOf(
     AppearanceRows.NavigationEntrance,
 )
 
-/** The theme group's 21 rows, in catalog order (= the spec declarations' order). */
+/** The theme group's 24 rows, in catalog order (= the spec declarations' order). */
 internal val AppearanceThemeRows: List<SettingsRow> = listOf(
     AppearanceRows.DateFormat,
     AppearanceRows.FontScale,
@@ -1542,6 +1581,9 @@ internal val AppearanceThemeRows: List<SettingsRow> = listOf(
     AppearanceRows.StyleAccent,
     AppearanceRows.DynamicTheming,
     AppearanceRows.OledMode,
+    AppearanceRows.ColoredRatings,
+    AppearanceRows.DailyThemeRotation,
+    AppearanceRows.IconStyle,
     AppearanceRows.Contrast,
     AppearanceRows.LibraryViewMode,
     AppearanceRows.LayoutMode,

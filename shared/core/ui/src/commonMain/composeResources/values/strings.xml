@@ -342,6 +342,9 @@
     <string name="core_performance_level_standard">Standard</string>
     <string name="core_performance_level_balanced">Streamlined</string>
     <string name="core_performance_level_performance">Essential</string>
+    <string name="core_icon_style_lucide">Lucide (outline)</string>
+    <string name="core_icon_style_material">Material (filled)</string>
+    <string name="core_icon_style_emoji">Emoji</string>
 
     <!-- SubtitleFreeFormColorPickerDialog -->
     <string name="core_ui_color_picker_title">Pick a color</string>

@@ -679,4 +679,13 @@
     <string name="ss_pause_details_tap_to_resume_subtitle">Toucher l’écran de pause pour reprendre la lecture</string>
     <string name="ss_player_osd_ratings_enabled_subtitle">Afficher classification et notes dans l’en-tête du lecteur</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">Bannière d’avertissement de 5 secondes au démarrage</string>
+
+    <!-- Finitions du thème (parité JE) : pastilles de classification colorées, rotation quotidienne du thème, style d’icônes -->
+    <string name="ss_colored_ratings_title">Pastilles de classification colorées</string>
+    <string name="ss_colored_ratings_subtitle">Colore les pastilles d’âge selon leur classification sur les détails et le lecteur</string>
+    <string name="ss_daily_theme_rotation_title">Rotation quotidienne du thème</string>
+    <string name="ss_daily_theme_rotation_subtitle">Un style de thème différent chaque jour</string>
+    <string name="ss_daily_theme_rotation_today">Activé — thème du jour : %1$s</string>
+    <string name="ss_icon_style_title">Style d’icônes</string>
+    <string name="ss_icon_style_subtitle">Jeu de glyphes pour les étiquettes, badges, puces de détail et icônes d’activité</string>
 </resources>

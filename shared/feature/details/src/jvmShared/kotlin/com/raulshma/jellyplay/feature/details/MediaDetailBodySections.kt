@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,15 +57,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.filled.BuildingBroadcastTower
+import com.composables.icons.tabler.filled.Category
+import com.composables.icons.tabler.filled.DeviceSpeaker
+import com.composables.icons.tabler.filled.Tag
 import com.composables.icons.tabler.outline.ArrowDown
 import com.composables.icons.tabler.outline.ArrowUp
+import com.composables.icons.tabler.outline.BuildingBroadcastTower
+import com.composables.icons.tabler.outline.Category
 import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.DeviceSpeaker
 import com.composables.icons.tabler.outline.DotsVertical
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.GripVertical
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Star
+import com.composables.icons.tabler.outline.Tag
 import com.composables.icons.tabler.outline.Trash
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -91,6 +100,8 @@ import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
 import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
 import com.raulshma.jellyplay.core.ui.components.OfflinePersonItem
+import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
+import com.raulshma.jellyplay.core.ui.components.ScopedIcon
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_downloaded
@@ -189,6 +200,11 @@ import org.jetbrains.compose.resources.stringResource
  * [enabled] renders the chip as a non-clickable label (used for genres on a
  * LOCAL origin that can't fulfil a drill-in) — focus + click are attached only
  * when navigable, matching the previous per-branch gating.
+ *
+ * [leadingIcon] is the chip's optional scoped glyph (a [ScopedIcon] in the
+ * user's `icon_style`), drawn ahead of the label in the chip's content colour;
+ * null keeps the text-only pill. The label stays the chip's only accessible
+ * name — the glyph is decoration.
  */
 @Composable
 internal fun TagChip(
@@ -197,10 +213,12 @@ internal fun TagChip(
     contentColor: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit = {},
 ) {
     val focusState = rememberTvFocusState(focusedScale = 1.05f)
-    Box(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .clip(ShapeCache.smooth16)
             .background(containerColor)
@@ -209,6 +227,10 @@ internal fun TagChip(
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
+        if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(Modifier.width(6.dp))
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
@@ -224,6 +246,10 @@ internal fun TagChip(
  * studio row additionally re-open-coded the [TagChip] chain inline — every chip
  * now renders through [TagChip] (identical clip → background → focus → click →
  * padding chain and `focusedScale = 1.05f`).
+ *
+ * [lucide] / [material] / [emoji] name the row's glyph together (the three
+ * IconStyle faces of one concept — see [ScopedIcon]); every chip of the row
+ * leads with it.
  */
 @Composable
 private fun <T> DetailChipRow(
@@ -233,6 +259,9 @@ private fun <T> DetailChipRow(
     containerColor: Color,
     contentColor: Color,
     navigable: Boolean,
+    lucide: ImageVector,
+    material: ImageVector,
+    emoji: String,
     onClick: (T) -> Unit,
     contentType: String? = null,
 ) {
@@ -248,6 +277,15 @@ private fun <T> DetailChipRow(
                     containerColor = containerColor,
                     contentColor = contentColor,
                     enabled = navigable,
+                    leadingIcon = {
+                        ScopedIcon(
+                            lucide = lucide,
+                            material = material,
+                            emoji = emoji,
+                            modifier = Modifier.size(16.dp),
+                            tint = contentColor,
+                        )
+                    },
                     onClick = { onClick(chip) },
                 )
             }
@@ -573,20 +611,9 @@ internal fun DetailHeaderSection(
                             )
                         }
                     }
-                    item.officialRating?.let {
-                        Box(
-                            modifier = Modifier
-                                .clip(ShapeCache.smooth4)
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
+                    // The details page's rating box: board-aware colours when
+                    // `colored_ratings_enabled` is on, the neutral pill off.
+                    item.officialRating?.let { ParentalRatingPill(rating = it) }
                     item.communityRating?.let { rating ->
                         // The "%.1f" route (core/ui's formatOneDecimal): the
                         // exact String.format("%.1f", …) rendering this site
@@ -886,6 +913,9 @@ internal fun DetailHeaderSection(
                     navigable = genreNavEnabled,
                     containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                     contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
+                    lucide = Tabler.Outline.Category,
+                    material = Tabler.Filled.Category,
+                    emoji = "🎭",
                     label = { it },
                     onClick = { genre ->
                         callbacks.navigation.onNavigate(
@@ -912,6 +942,9 @@ internal fun DetailHeaderSection(
                     navigable = true,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.95f),
+                    lucide = Tabler.Outline.Tag,
+                    material = Tabler.Filled.Tag,
+                    emoji = "🔖",
                     label = { it.name },
                     onClick = { tag ->
                         callbacks.navigation.onNavigate(
@@ -940,6 +973,9 @@ internal fun DetailHeaderSection(
                     navigable = audioTagNavEnabled,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.95f),
+                    lucide = Tabler.Outline.DeviceSpeaker,
+                    material = Tabler.Filled.DeviceSpeaker,
+                    emoji = "🔊",
                     label = { it.second },
                     onClick = { (chip, _) ->
                         callbacks.navigation.onNavigate(
@@ -966,6 +1002,9 @@ internal fun DetailHeaderSection(
                     navigable = studioNavEnabled,
                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.95f),
+                    lucide = Tabler.Outline.BuildingBroadcastTower,
+                    material = Tabler.Filled.BuildingBroadcastTower,
+                    emoji = "🏢",
                     label = { it.name },
                     onClick = { studio ->
                         callbacks.navigation.onNavigate(

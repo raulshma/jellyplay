@@ -315,6 +315,9 @@
     <string name="core_performance_level_standard">标准</string>
     <string name="core_performance_level_balanced">精简</string>
     <string name="core_performance_level_performance">极简</string>
+    <string name="core_icon_style_lucide">Lucide（线条）</string>
+    <string name="core_icon_style_material">Material（填充）</string>
+    <string name="core_icon_style_emoji">表情符号</string>
     <string name="core_input_action_toggle_play_pause">播放 / 暂停</string>
     <string name="core_input_action_play">播放</string>
     <string name="core_input_action_pause">暂停</string>

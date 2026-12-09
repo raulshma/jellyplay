@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +21,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.filled.Star
+import com.composables.icons.tabler.outline.Star
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.CollectionOperations
@@ -47,6 +51,7 @@ import com.raulshma.jellyplay.core.model.seerr.TmdbDetails
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.components.ScopedIcon
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -439,6 +444,15 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                                 containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
                                 contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
                                 enabled = false,
+                                leadingIcon = {
+                                    ScopedIcon(
+                                        lucide = Tabler.Outline.Star,
+                                        material = Tabler.Filled.Star,
+                                        emoji = "⭐",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
+                                    )
+                                },
                             )
                         }
                         // The external-ratings chips, after the plugin sources (the merge

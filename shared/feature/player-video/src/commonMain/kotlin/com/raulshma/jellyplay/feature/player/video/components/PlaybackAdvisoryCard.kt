@@ -25,6 +25,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPalette
+import com.raulshma.jellyplay.core.ui.components.LocalColoredRatingsEnabled
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_advisory_rated
@@ -49,8 +50,13 @@ internal fun PlaybackAdvisoryCard(
     }
     if (rating == null && descriptorLine.isEmpty()) return
 
-    val accentColor = remember(rating) {
-        ParentalRatingPalette.colorsFor(rating).border
+    // The accent bar and the pill follow the colored-ratings pref together
+    // (the pill's `colored` default); off, the bar falls back to the
+    // on-scrim ink so the card reads as one neutral piece.
+    val coloredRatings = LocalColoredRatingsEnabled.current
+    val onScrim = playerOnScrim()
+    val accentColor = remember(rating, coloredRatings, onScrim) {
+        if (coloredRatings) ParentalRatingPalette.colorsFor(rating).border else onScrim.copy(alpha = 0.6f)
     }
 
     Surface(
@@ -76,7 +82,7 @@ internal fun PlaybackAdvisoryCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ParentalRatingPill(rating = rating, colored = true)
+                        ParentalRatingPill(rating = rating)
                         Text(
                             text = stringResource(Res.string.player_advisory_rated, rating),
                             style = MaterialTheme.typography.labelLarge,

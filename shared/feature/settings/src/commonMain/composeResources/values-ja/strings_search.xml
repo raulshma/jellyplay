@@ -679,4 +679,13 @@
     <string name="ss_pause_details_tap_to_resume_subtitle">一時停止詳細のタップで再生を再開</string>
     <string name="ss_player_osd_ratings_enabled_subtitle">動画プレーヤーヘッダーに年齢制限とスコアを表示</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">再生開始時の5秒間コンテンツ警告バナー</string>
+
+    <!-- テーマの装飾（JE 互換）: 色付き年齢制限バッジ、毎日のテーマローテーション、アイコンスタイル -->
+    <string name="ss_colored_ratings_title">色付き年齢制限バッジ</string>
+    <string name="ss_colored_ratings_subtitle">詳細画面とプレーヤーで年齢制限を区分ごとに色分けします</string>
+    <string name="ss_daily_theme_rotation_title">毎日のテーマローテーション</string>
+    <string name="ss_daily_theme_rotation_subtitle">毎日違うテーマスタイルに切り替えます</string>
+    <string name="ss_daily_theme_rotation_today">オン — 今日のテーマ: %1$s</string>
+    <string name="ss_icon_style_title">アイコンスタイル</string>
+    <string name="ss_icon_style_subtitle">タグ・バッジ・詳細チップ・アクティビティアイコンのグリフセット</string>
 </resources>

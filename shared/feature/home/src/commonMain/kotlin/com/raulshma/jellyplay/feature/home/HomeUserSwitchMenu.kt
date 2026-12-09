@@ -1,39 +1,29 @@
 package com.raulshma.jellyplay.feature.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.UserInfo
 import com.raulshma.jellyplay.core.model.buildUserImageUrl
+import com.raulshma.jellyplay.core.ui.components.UserAvatar
+import com.raulshma.jellyplay.core.ui.components.avatarColorPair
+import com.raulshma.jellyplay.core.ui.components.avatarColorsFor
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 
 /** Decode cap for the tiny avatar circle (20–28 dp; 96 px covers ~3.4x density). */
@@ -100,53 +90,6 @@ internal fun rememberUserSwitchOptions(
                 onClick = {
                     onClose()
                     onUserSwitch(user.id)
-                },
-            )
-        }
-    }
-}
-
-/**
- * Renders the user avatar — a colored circle with the first initial — used by
- * both the dock chip and each menu row. When [imageUrl] is usable it is drawn
- * over the circle (Coil fetches the bearer-less `/Users/{id}/Images/Primary`
- * URL); the initials stay composed underneath as the loading state and
- * reappear whenever the URL is null or the fetch errors, matching the
- * initials-avatar convention from `ActiveSessionsSection` / `ActiveDevicesRow`.
- */
-@Composable
-internal fun UserAvatar(
-    name: String,
-    size: Dp,
-    avatarColor: Color,
-    onAvatarColor: Color,
-    modifier: Modifier = Modifier,
-    imageUrl: String? = null,
-) {
-    val initial = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-    var imageFailed by remember(imageUrl) { mutableStateOf(false) }
-    val showImage = imageUrl != null && !imageFailed
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(avatarColor),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = initial,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = onAvatarColor,
-        )
-        if (showImage) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(size),
-                onState = { state ->
-                    if (state is AsyncImagePainter.State.Error) imageFailed = true
                 },
             )
         }
@@ -227,35 +170,4 @@ internal fun UserSwitchTvRow(option: UserSwitchOption) {
             }
         }
     }
-}
-
-/**
- * THE avatar palette helpers — the single home of this logic (shared with
- * HomeAppBar's chip avatar). Internal so both surfaces share one
- * implementation.
- */
-
-/** Picks the container/on-container pair for [name]'s initials avatar. */
-internal fun avatarColorsFor(
-    name: String,
-    containerTriplet: List<Color>,
-    onContainerTriplet: List<Color>,
-): Pair<Color, Color> {
-    val index = name.hashCode().mod(containerTriplet.size)
-    return containerTriplet[index] to onContainerTriplet[index]
-}
-
-/** Reads the M3 container color triplet + matching "on" colors once. */
-internal fun avatarColorPair(cs: ColorScheme): Pair<List<Color>, List<Color>> {
-    val containers = listOf(
-        cs.primaryContainer,
-        cs.secondaryContainer,
-        cs.tertiaryContainer,
-    )
-    val onContainers = listOf(
-        cs.onPrimaryContainer,
-        cs.onSecondaryContainer,
-        cs.onTertiaryContainer,
-    )
-    return containers to onContainers
 }

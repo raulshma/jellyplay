@@ -770,4 +770,13 @@
     <string name="ss_pause_details_tap_to_resume_subtitle">Tap the pause details overlay to resume playback</string>
     <string name="ss_player_osd_ratings_enabled_subtitle">Show age rating and scores in the video player header</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">5-second parental rating and content advisory banner on start</string>
+
+    <!-- Theme polish (JE parity): colored rating pills, daily theme rotation, scoped icon style -->
+    <string name="ss_colored_ratings_title">Colored Rating Pills</string>
+    <string name="ss_colored_ratings_subtitle">Color age-rating pills by their classification board on details and in the player</string>
+    <string name="ss_daily_theme_rotation_title">Daily Theme Rotation</string>
+    <string name="ss_daily_theme_rotation_subtitle">Switch to a different theme style every day</string>
+    <string name="ss_daily_theme_rotation_today">On — today’s theme: %1$s</string>
+    <string name="ss_icon_style_title">Icon Style</string>
+    <string name="ss_icon_style_subtitle">Glyph set for tags, badges, detail chips and activity icons</string>
 </resources>

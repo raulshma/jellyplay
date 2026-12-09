@@ -254,9 +254,9 @@ class SpecDerivedSearchItemsTest {
     // ── Appearance ──────────────────────────────────────────────────────
 
     @Test
-    fun `appearance theme list keeps its 21-row order with the two residuals in place`() {
+    fun `appearance theme list keeps its 24-row order with the two residuals in place`() {
         val items = AppearanceThemeSearchItems
-        assertEquals(21, items.size)
+        assertEquals(24, items.size)
         assertEquals(AppearanceRows.DateFormat.id, items.first().id)
         assertEquals(AppearanceRows.ScheduledEnd.id, items.last().id)
         assertEquals(

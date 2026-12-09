@@ -315,6 +315,9 @@
     <string name="core_performance_level_standard">Standard</string>
     <string name="core_performance_level_balanced">Optimiert</string>
     <string name="core_performance_level_performance">Essenziell</string>
+    <string name="core_icon_style_lucide">Lucide (Umriss)</string>
+    <string name="core_icon_style_material">Material (gefüllt)</string>
+    <string name="core_icon_style_emoji">Emoji</string>
 
     <!-- Player input mapping (issue #171 generalized): action / pattern / key labels -->
     <string name="core_input_action_toggle_play_pause">Wiedergabe/Pause</string>

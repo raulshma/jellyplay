@@ -199,7 +199,7 @@ internal fun PauseDetailsOverlay(
                     modifier = Modifier.padding(top = 10.dp),
                 ) {
                     if (!officialRating.isNullOrBlank()) {
-                        ParentalRatingPill(rating = officialRating, colored = true)
+                        ParentalRatingPill(rating = officialRating)
                     }
                     if (productionYear != null && productionYear > 0) {
                         Text(

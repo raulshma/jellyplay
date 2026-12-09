@@ -21,6 +21,7 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 import com.raulshma.jellyplay.core.model.BackdropDimLevel
+import com.raulshma.jellyplay.core.model.IconStyle
 import com.raulshma.jellyplay.core.model.ListDensity
 import com.raulshma.jellyplay.core.model.PressEffectStyle
 
@@ -67,6 +68,24 @@ val LocalListDensity: ProvidableCompositionLocal<ListDensity> =
 /** Flat cards: the card shells drop their elevation/shadow. */
 val LocalFlatCards: ProvidableCompositionLocal<Boolean> =
     compositionLocalOf { false }
+
+/**
+ * Board-aware colored parental-rating pills (the `colored_ratings_enabled`
+ * pref). Read by [ParentalRatingPill]'s `colored` default so every pill —
+ * detail header, player OSD, pause details, advisory card — follows the one
+ * pref without threading it per call site; off, the pill renders its quiet
+ * neutral chrome. Default on (the shipped look).
+ */
+val LocalColoredRatingsEnabled: ProvidableCompositionLocal<Boolean> =
+    compositionLocalOf { true }
+
+/**
+ * The scoped icon style (`icon_style`) for tags / badges / detail chips /
+ * activity icons — the one channel [ScopedIcon] reads. Chrome and navigation
+ * icons deliberately never follow it. Default LUCIDE (the shipped outline set).
+ */
+val LocalIconStyle: ProvidableCompositionLocal<IconStyle> =
+    compositionLocalOf { IconStyle.LUCIDE }
 
 /** The press-feedback style for clickable surfaces. */
 val LocalPressEffectStyle: ProvidableCompositionLocal<PressEffectStyle> =

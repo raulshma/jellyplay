@@ -23,8 +23,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.filled.Brightness
+import com.composables.icons.tabler.filled.DeviceSpeaker
+import com.composables.icons.tabler.filled.Eye
 import com.composables.icons.tabler.filled.Star
+import com.composables.icons.tabler.filled.Video
+import com.composables.icons.tabler.outline.Brightness
 import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.DeviceSpeaker
+import com.composables.icons.tabler.outline.Eye
+import com.composables.icons.tabler.outline.Video
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
@@ -282,10 +290,12 @@ private fun ItemQualityBadge.renderLabel(): String = when (this) {
 /**
  * The cards' compact resolution/audio quality chips: a trailing Row of
  * glass badges — "4K" / "DV" / "HDR" / "Atmos" — ordered, capped
- * ([QUALITY_BADGE_CAP]) and admitted by [qualityBadgesToRender]. Renders
- * nothing for the "not fetched" null, the HD/SD-only sets, and callers that
- * already suppressed the feature (the shells pass null then), so the
- * overlay stack stays empty rather than reserving a gap.
+ * ([QUALITY_BADGE_CAP]) and admitted by [qualityBadgesToRender], each led
+ * by its scoped glyph ([ScopedIcon]: outline / filled / emoji per the
+ * `icon_style` pref). Renders nothing for the "not fetched" null, the
+ * HD/SD-only sets, and callers that already suppressed the feature (the
+ * shells pass null then), so the overlay stack stays empty rather than
+ * reserving a gap.
  */
 @Composable
 fun QualityBadgeRow(
@@ -301,6 +311,38 @@ fun QualityBadgeRow(
     ) {
         renderBadges.forEach { badge ->
             GlassBadge {
+                when (badge) {
+                    ItemQualityBadge.FOUR_K -> ScopedIcon(
+                        lucide = Tabler.Outline.Video,
+                        material = Tabler.Filled.Video,
+                        emoji = "📺",
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    ItemQualityBadge.DOLBY_VISION -> ScopedIcon(
+                        lucide = Tabler.Outline.Eye,
+                        material = Tabler.Filled.Eye,
+                        emoji = "👁",
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    ItemQualityBadge.HDR -> ScopedIcon(
+                        lucide = Tabler.Outline.Brightness,
+                        material = Tabler.Filled.Brightness,
+                        emoji = "✨",
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    ItemQualityBadge.ATMOS -> ScopedIcon(
+                        lucide = Tabler.Outline.DeviceSpeaker,
+                        material = Tabler.Filled.DeviceSpeaker,
+                        emoji = "🔊",
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    // Never rendered (see [qualityBadgeRenderOrder]); the arm keeps the when exhaustive.
+                    ItemQualityBadge.HD, ItemQualityBadge.SD -> Unit
+                }
                 Text(
                     text = badge.renderLabel(),
                     style = MaterialTheme.typography.labelSmall,

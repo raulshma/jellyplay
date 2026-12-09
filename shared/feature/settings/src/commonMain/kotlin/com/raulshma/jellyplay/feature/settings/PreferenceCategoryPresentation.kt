@@ -58,6 +58,7 @@ import com.raulshma.jellyplay.core.model.EqualizerSettings
 import com.raulshma.jellyplay.core.model.GestureIndicatorSide
 import com.raulshma.jellyplay.core.model.GestureMode
 import com.raulshma.jellyplay.core.model.HasDisplayName
+import com.raulshma.jellyplay.core.model.IconStyle
 import com.raulshma.jellyplay.core.model.OrientationMode
 import com.raulshma.jellyplay.core.model.PerformanceLevel
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
@@ -489,6 +490,12 @@ private val appearanceDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_app_press_effect_title", { it.appearance.appPressEffect }, { v -> v.enumDisplay() })
     spec("ss_app_flat_cards_title", { it.appearance.appFlatCards }, Boolean::onOff)
     spec("ss_app_overscroll_title", { it.appearance.appOverscrollStyle }, { v -> v.enumDisplay() })
+    // The Theme & display leaf's theme-polish trio: the colored rating pills
+    // and daily rotation toggles, and the scoped icon style (its face resolves
+    // through the PreferenceEnumNames seam, the picker's own words).
+    spec("ss_colored_ratings_title", { it.appearance.coloredRatingsEnabled }, Boolean::onOff)
+    spec("ss_daily_theme_rotation_title", { it.appearance.dailyThemeRotationEnabled }, Boolean::onOff)
+    spec("ss_icon_style_title", { it.appearance.iconStyle }, enumLabel = IconStyle::labelResource)
 }
 
 private val playbackDiffFields: List<DiffField<*>> = diffRows(

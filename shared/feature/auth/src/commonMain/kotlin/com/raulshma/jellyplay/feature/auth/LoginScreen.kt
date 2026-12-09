@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.auth
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -61,7 +63,11 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.model.PublicUser
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.UserAvatar
+import com.raulshma.jellyplay.core.ui.components.avatarColorPair
+import com.raulshma.jellyplay.core.ui.components.avatarColorsFor
 import com.raulshma.jellyplay.core.ui.message.UiMessage
 import com.raulshma.jellyplay.core.ui.message.asText
 import com.composables.icons.tabler.Tabler
@@ -88,6 +94,12 @@ fun LoginScreen(
     val loginPhase by viewModel.loginPhase.collectAsStateWithLifecycle()
     val isLoggingIn = loginPhase is LoginPhase.Submitting
     val error by viewModel.loginError.collectAsStateWithLifecycle()
+    // The server's public-user directory — the avatar strip and the header's
+    // matched profile picture. Decoration, never a gate: before it lands, and
+    // whenever the server hides or refuses it, the form renders as it did.
+    val publicUsersPhase by viewModel.publicUsersPhase.collectAsStateWithLifecycle()
+    val publicUsers = (publicUsersPhase as? PublicUsersPhase.Ready)?.users.orEmpty()
+    val matchedUser = matchedPublicUser(username, publicUsers)
     var contentVisible by rememberSaveable { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -103,9 +115,29 @@ fun LoginScreen(
         val isTv = LocalTvMode.current
         val contentPad = adaptiveInfo.contentPadding(isTv)
         val usernameFocusRequester = remember { FocusRequester() }
+        val passwordFocusRequester = remember { FocusRequester() }
 
         LaunchedEffect(Unit) {
             if (isTv) usernameFocusRequester.tryRequestFocus("login_username")
+        }
+
+        LaunchedEffect(serverAddress) {
+            viewModel.loadPublicUsers(serverAddress)
+        }
+
+        /**
+         * A tap on a public-user avatar names that user on the form. A tap on
+         * ANOTHER account drops the typed password (it was the previous
+         * account's); re-picking the same one keeps it. An account WITH a
+         * password lands focus on the password field — the next thing to
+         * type; one without leaves focus where it is (Sign in submits it with
+         * an empty password).
+         */
+        fun selectPublicUser(user: PublicUser) {
+            if (!username.equals(user.name, ignoreCase = true)) password = ""
+            username = user.name
+            viewModel.clearLoginError()
+            if (user.hasPassword) passwordFocusRequester.tryRequestFocus("login_password")
         }
 
         fun submit() {
@@ -143,12 +175,38 @@ fun LoginScreen(
                 ),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Tabler.Outline.User,
-                        contentDescription = null,
-                        modifier = Modifier.size(72.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                    // The 72 dp header slot: the profile picture of the public
+                    // user the typed username names, else the generic icon
+                    // (no match, or the match has no picture).
+                    val matchedAvatarUrl = remember(matchedUser, serverAddress) {
+                        matchedUser?.let { publicUserAvatarUrl(serverAddress, it) }
+                    }
+                    if (matchedUser != null && matchedAvatarUrl != null) {
+                        val colorScheme = MaterialTheme.colorScheme
+                        val (containerTriplet, onContainerTriplet) = remember(colorScheme) {
+                            avatarColorPair(colorScheme)
+                        }
+                        val (avatarColor, onAvatarColor) =
+                            remember(matchedUser.name, containerTriplet, onContainerTriplet) {
+                                avatarColorsFor(matchedUser.name, containerTriplet, onContainerTriplet)
+                            }
+                        UserAvatar(
+                            name = matchedUser.name,
+                            size = 72.dp,
+                            avatarColor = avatarColor,
+                            onAvatarColor = onAvatarColor,
+                            imageUrl = matchedAvatarUrl,
+                            textStyle = MaterialTheme.typography.displaySmall,
+                            modifier = Modifier.semantics { contentDescription = matchedUser.name },
+                        )
+                    } else {
+                        Icon(
+                            Tabler.Outline.User,
+                            contentDescription = null,
+                            modifier = Modifier.size(72.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         serverAddress,
@@ -158,7 +216,22 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            AnimatedVisibility(
+                visible = publicUsers.isNotEmpty(),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(
+                    expandFrom = Alignment.Top,
+                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                ),
+            ) {
+                PublicUserStrip(
+                    serverAddress = serverAddress,
+                    users = publicUsers,
+                    selectedUser = matchedUser,
+                    onSelect = { user -> selectPublicUser(user) },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(if (publicUsers.isEmpty()) 32.dp else 16.dp))
 
             AnimatedVisibility(
                 visible = contentVisible,
@@ -200,7 +273,9 @@ fun LoginScreen(
                         viewModel.clearLoginError()
                     },
                     label = { Text(stringResource(Res.string.auth_password)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(passwordFocusRequester),
                     isError = error?.field == LoginFieldError.PASSWORD,
                     imeAction = ImeAction.Done,
                     keyboardActions = KeyboardActions(onDone = { submit(); keyboardController?.hide() }),

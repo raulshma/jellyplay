@@ -21,6 +21,7 @@ import com.raulshma.jellyplay.core.model.ExternalPlayerApp
 import com.raulshma.jellyplay.core.model.HandMode
 import com.raulshma.jellyplay.core.model.HapticsIntensity
 import com.raulshma.jellyplay.core.model.ImageQualityPreset
+import com.raulshma.jellyplay.core.model.IconStyle
 import com.raulshma.jellyplay.core.model.ListDensity
 import com.raulshma.jellyplay.core.model.HdrFormatPreference
 import com.raulshma.jellyplay.core.model.LanguageRuleSet
@@ -158,6 +159,9 @@ class SliceCategoryMergersTest {
         appPressEffect = PressEffectStyle.SUBTLE,
         appFlatCards = true,
         appOverscrollStyle = OverscrollStyle.NONE,
+        coloredRatingsEnabled = false,
+        dailyThemeRotationEnabled = true,
+        iconStyle = IconStyle.EMOJI,
     )
 
     @Test

@@ -411,6 +411,12 @@ data class MainPreferences(
     val onboardingCompleted: Boolean = false,
     val enabledExperimentalFeatures: Set<ExperimentalFeature> = emptySet(),
     val appLanguage: String? = null,
+    /** Board-aware colored parental-rating pills on details and player overlays. Default on. */
+    val coloredRatingsEnabled: Boolean = true,
+    /** Opt-in deterministic daily theme rotation over the theme variants. Default off. */
+    val dailyThemeRotationEnabled: Boolean = false,
+    /** The scoped icon style for tags / badges / detail chips / activity icons. */
+    val iconStyle: IconStyle = IconStyle.LUCIDE,
 ) : PerformancePosture
 
 /** Convenience helper mirroring the legacy `UserPreferences.isExperimentalEnabled`. */

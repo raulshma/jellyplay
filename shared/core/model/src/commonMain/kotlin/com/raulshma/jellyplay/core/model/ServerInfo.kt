@@ -30,3 +30,18 @@ data class UserInfo(
     val primaryImageTag: String? = null,
     val enabledFolderIds: List<String> = emptyList(),
 )
+
+/**
+ * One entry of a server's public user directory (`GET /Users/Public`): the
+ * anonymous, unauthenticated listing Jellyfin serves for the pre-login user
+ * picker. Carries no credential — the avatar URL the login screen builds from
+ * it (`buildUserImageUrl`) is served anonymously too.
+ */
+@Immutable
+@Serializable
+data class PublicUser(
+    val id: String,
+    val name: String,
+    val primaryImageTag: String? = null,
+    val hasPassword: Boolean = false,
+)

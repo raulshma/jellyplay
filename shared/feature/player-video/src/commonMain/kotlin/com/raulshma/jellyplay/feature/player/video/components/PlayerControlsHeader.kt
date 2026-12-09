@@ -190,7 +190,7 @@ internal fun OsdRatingsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (rating != null) {
-            ParentalRatingPill(rating = rating, colored = true)
+            ParentalRatingPill(rating = rating)
         }
         if (hasCommunity) {
             Row(

@@ -14,17 +14,20 @@ import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import org.koin.compose.viewmodel.koinViewModel
 import com.raulshma.jellyplay.core.model.AppearanceScreenPreferences
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.accentOptions
 import com.raulshma.jellyplay.core.model.ContrastLevel
 import com.raulshma.jellyplay.core.model.DateFormatPreference
 import com.raulshma.jellyplay.core.model.AppFontScale
+import com.raulshma.jellyplay.core.model.IconStyle
 import com.raulshma.jellyplay.core.model.ThemeMode
 import com.raulshma.jellyplay.core.model.LayoutMode
 import com.raulshma.jellyplay.core.model.LibraryViewMode
 import com.raulshma.jellyplay.core.model.TvOverscan
 import com.raulshma.jellyplay.core.model.TvUiScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.ui.model.localizedDisplayName
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
@@ -47,6 +50,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_cont
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_contrast_medium
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_accent_suffix
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_contrast_standard
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_daily_theme_rotation_today
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_date_format
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_dynamic_theming
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_font_size_app
@@ -527,6 +531,50 @@ internal fun AppearanceThemeGroup(
                             ContrastLevel.HIGH -> ContrastLevel.DEFAULT
                         }
                         viewModel.edit { it.appearance.setContrastLevel(next) }
+                    },
+                )
+                // The theme-polish trio (JE parity): spec-advanced rows, so
+                // they ride the advanced block beside the variant cluster.
+                SettingToggleItem(
+                    icon = rowIcon(AppearanceRows.ColoredRatings),
+                    title = rowTitle(AppearanceRows.ColoredRatings),
+                    subtitle = rowSubtitle(AppearanceRows.ColoredRatings),
+                    checked = preferences.coloredRatingsEnabled,
+                    highlighted = highlightSettingId == AppearanceRows.ColoredRatings.id,
+                    onCheckedChange = { viewModel.edit { scope -> scope.appearance.setColoredRatingsEnabled(it) } },
+                )
+                SettingToggleItem(
+                    icon = rowIcon(AppearanceRows.DailyThemeRotation),
+                    title = rowTitle(AppearanceRows.DailyThemeRotation),
+                    // While the rotation is on, the style row above still
+                    // shows the STORED variant — so the row names the pick the
+                    // theme paints today ([LocalThemeVariant], the theme
+                    // root's effective variant), never a second clock fold.
+                    subtitle = if (preferences.dailyThemeRotationEnabled) {
+                        stringResource(Res.string.ss_daily_theme_rotation_today, LocalThemeVariant.current.displayName)
+                    } else {
+                        rowSubtitle(AppearanceRows.DailyThemeRotation)
+                    },
+                    checked = preferences.dailyThemeRotationEnabled,
+                    highlighted = highlightSettingId == AppearanceRows.DailyThemeRotation.id,
+                    onCheckedChange = { viewModel.edit { scope -> scope.appearance.setDailyThemeRotationEnabled(it) } },
+                )
+                val iconStyleTitle = rowTitle(AppearanceRows.IconStyle)
+                val iconStyleLabels = IconStyle.entries.associateWith { it.localizedDisplayName() }
+                SettingListItem(
+                    icon = rowIcon(AppearanceRows.IconStyle),
+                    title = iconStyleTitle,
+                    subtitle = rowSubtitle(AppearanceRows.IconStyle),
+                    trailingText = preferences.iconStyle.localizedDisplayName(),
+                    highlighted = highlightSettingId == AppearanceRows.IconStyle.id,
+                    onClick = {
+                        activePicker.value = PickerState.List(
+                            title = iconStyleTitle,
+                            items = IconStyle.entries,
+                            label = { iconStyleLabels[it] ?: it.name },
+                            isSelected = { it == preferences.iconStyle },
+                            onSelect = { viewModel.edit { scope -> scope.appearance.setIconStyle(it) } },
+                        )
                     },
                 )
                 SettingListItem(

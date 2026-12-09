@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.network.api
 
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.model.ActiveSession
+import com.raulshma.jellyplay.core.model.PublicUser
 import com.raulshma.jellyplay.core.model.QuickConnectInfo
 import com.raulshma.jellyplay.core.model.QuickConnectState
 import com.raulshma.jellyplay.core.model.ServerInfo
@@ -153,6 +154,16 @@ class AuthApiClientImpl(
             withContext(Dispatchers.IO) { probeServerInfo(normalizedAddress) }
         }
     }
+
+    override suspend fun getPublicUsers(serverAddress: String): Result<List<PublicUser>> =
+        engine.apiResultWithRetry {
+            // Never the cached Quick Connect client: that one prefers
+            // `engine.api`, which is a signed-in session's client when the
+            // login screen opens behind one (Add Server) — the directory must
+            // be asked of THIS address, anonymously.
+            val client = engine.createApiClient(normalizeServerAddress(serverAddress), accessToken = null)
+            client.userApi.getPublicUsers().content.map { it.toPublicUser() }
+        }
 
     /**
      * Re-runs endpoint selection for the active server: probes the primary
@@ -322,6 +333,18 @@ class AuthApiClientImpl(
             } else emptyList(),
         )
     }
+
+    /**
+     * Maps a `GET /Users/Public` row to the model [PublicUser]. No credential
+     * rides along — the listing is anonymous, and so is the avatar URL the
+     * login screen builds from it.
+     */
+    private fun org.jellyfin.sdk.model.api.UserDto.toPublicUser(): PublicUser = PublicUser(
+        id = id.toString(),
+        name = name.orEmpty(),
+        primaryImageTag = primaryImageTag,
+        hasPassword = hasPassword,
+    )
 
     override suspend fun postCapabilities(): Result<Unit> = engine.withApi { api ->
         api.sessionApi.postFullCapabilities(data = engine.cachedCapabilities)
