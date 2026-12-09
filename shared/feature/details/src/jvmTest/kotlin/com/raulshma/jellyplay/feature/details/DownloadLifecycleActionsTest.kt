@@ -25,6 +25,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,6 +41,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
+import kotlin.math.abs
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_armed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_details_not_loaded
@@ -48,6 +50,9 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_n
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_not_a_series
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_error_queue_failed
 import org.junit.Rule
+
+/** How far a storage-probe reading may sit from a second live `usableSpace` read (see the test's helper). */
+private const val USABLE_SPACE_DRIFT_MARGIN_BYTES = 256L * 1024 * 1024
 
 /**
  * Unit tests for [DownloadLifecycleActions]. The helper owns no schedulers of
@@ -634,17 +639,34 @@ class DownloadLifecycleActionsTest {
             val videoMissing = probe.probeVolume(isAudio = false)
 
             assertTrue(audioMissing.availableBytes > 0L, "audio probe should not return 0 when downloads dir is missing")
-            assertEquals(tempRoot.toFile().usableSpace, audioMissing.availableBytes)
+            assertReadsUsableSpaceOf(tempRoot.toFile(), audioMissing.availableBytes)
             assertEquals(audioMissing.volumeId, videoMissing.volumeId)
 
             val audioDir = tempRoot.resolve("downloads/music").toFile()
             assertTrue(audioDir.mkdirs())
             val audioExisting = probe.probeVolume(isAudio = true)
-            assertEquals(audioDir.usableSpace, audioExisting.availableBytes)
+            assertReadsUsableSpaceOf(audioDir, audioExisting.availableBytes)
             assertEquals(audioMissing.volumeId, audioExisting.volumeId)
         } finally {
             tempRoot.toFile().deleteRecursively()
         }
+    }
+
+    /**
+     * `usableSpace` is a LIVE reading: anything else writing to the volume
+     * between the probe's statfs and this second one moves it (tens of KB per
+     * second on a busy host, which made the byte-for-byte pin flaky). What the
+     * pin protects is that the probe reports the ANCESTOR's usable space — 0,
+     * another volume's figure, or the unprivileged `freeSpace` (ext4's
+     * reserved blocks) all sit far outside the margin.
+     */
+    private fun assertReadsUsableSpaceOf(directory: File, reading: Long) {
+        val live = directory.usableSpace
+        assertTrue(
+            abs(reading - live) <= USABLE_SPACE_DRIFT_MARGIN_BYTES,
+            "probe read $reading usable bytes but $directory now reports $live " +
+                "(drift margin $USABLE_SPACE_DRIFT_MARGIN_BYTES)",
+        )
     }
 
     @Test
