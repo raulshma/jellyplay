@@ -189,7 +189,6 @@ internal fun MediaInfoSection(
             .padding(horizontal = horizontalPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val chipBackgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
         var picker by remember { mutableStateOf<StreamPickerType?>(null) }
 
         val defaultAudio = audioStreams.firstOrNull { it.isDefault } ?: audioStreams.firstOrNull()
@@ -291,18 +290,18 @@ internal fun MediaInfoSection(
             val audioLabel = remember(selectedAudio, audioChannelsFormat) {
                 mediaAudioLabel(selectedAudio, audioChannelsFormat)
             }
+            val audioOnClick: (() -> Unit)? =
+                if (canPickAudio) {
+                    { picker = StreamPickerType.AUDIO }
+                } else {
+                    null
+                }
 
             FadingItem(modifier = Modifier.weight(1f)) {
                 QuickInfoPill(
                     icon = Tabler.Outline.WaveSine,
                     text = audioLabel,
-                    showTrailingIndicator = canPickAudio,
-                    onClick = if (canPickAudio) {
-                        { picker = StreamPickerType.AUDIO }
-                    } else {
-                        null
-                    },
-                    containerColor = if (canPickAudio) chipBackgroundColor else restingPillContainerColor(),
+                    onClick = audioOnClick,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -316,17 +315,18 @@ internal fun MediaInfoSection(
                     ?: subtitleOff
             }
 
+            val subtitleOnClick: (() -> Unit)? =
+                if (canPickSubtitle) {
+                    { picker = StreamPickerType.SUBTITLE }
+                } else {
+                    null
+                }
+
             FadingItem(modifier = Modifier.weight(1f)) {
                 QuickInfoPill(
                     icon = Tabler.Outline.Subtitles,
                     text = subtitleLabel,
-                    showTrailingIndicator = canPickSubtitle,
-                    onClick = if (canPickSubtitle) {
-                        { picker = StreamPickerType.SUBTITLE }
-                    } else {
-                        null
-                    },
-                    containerColor = if (canPickSubtitle) chipBackgroundColor else restingPillContainerColor(),
+                    onClick = subtitleOnClick,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -565,12 +565,12 @@ internal fun LocalMediaInfoSection(
                 QuickInfoPill(
                     icon = Tabler.Outline.Subtitles,
                     text = subtitleLabel,
-                    showTrailingIndicator = subtitles.isNotEmpty(),
                     onClick = if (subtitles.isNotEmpty()) {
                         { subtitleSheetOpen = true }
                     } else {
                         null
                     },
+                    containerColor = restingPillContainerColor(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -760,27 +760,41 @@ internal fun buildDetailStreamPickerOptions(
 
 /**
  * Resting tint of an info pill that only reports a value — the look of the
- * read-only quality pill, and [QuickInfoPill]'s default.
+ * read-only quality pill. The tint [QuickInfoPill] takes when it has no
+ * [QuickInfoPill.onClick]; call sites that keep an interactive pill quiet
+ * (the offline rows) pass it as `containerColor`.
  */
 @Composable
 internal fun restingPillContainerColor(): Color =
     MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
 
+/** Tint of an info pill that opens a picker. */
+@Composable
+private fun actionablePillContainerColor(): Color =
+    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+
+/**
+ * Media-info pill. An actionable pill ([onClick] set) draws the chevron and
+ * takes the vivid tint; a static one takes the resting tint. The two are never
+ * set independently, so a pill cannot advertise a picker it lacks.
+ * [containerColor] overrides the tint only.
+ */
 @Composable
 internal fun QuickInfoPill(
     icon: ImageVector,
     text: String,
     modifier: Modifier = Modifier,
-    showTrailingIndicator: Boolean = false,
-    containerColor: Color = restingPillContainerColor(),
     onClick: (() -> Unit)? = null,
+    containerColor: Color? = null,
 ) {
     val pillFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val resolvedContainerColor = containerColor
+        ?: if (onClick != null) actionablePillContainerColor() else restingPillContainerColor()
 
     Row(
         modifier = modifier
             .clip(ShapeCache.smooth14)
-            .background(containerColor)
+            .background(resolvedContainerColor)
             .then(
                 if (onClick != null) {
                     Modifier
@@ -807,7 +821,7 @@ internal fun QuickInfoPill(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (showTrailingIndicator) {
+        if (onClick != null) {
             Icon(
                 imageVector = Tabler.Outline.ChevronDown,
                 contentDescription = null,
