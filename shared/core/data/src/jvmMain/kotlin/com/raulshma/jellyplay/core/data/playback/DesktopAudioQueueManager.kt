@@ -85,7 +85,7 @@ import kotlinx.coroutines.launch
  * | toggleShuffle ON | current item moves to head, rest reshuffled, index=0, player playlist rebuilt at current position | identical list/index behavior; NO engine reload needed (the current item keeps playing — the playlist rebuild is playlist plumbing, not an observable playback change). Like Android (`val player = exoPlayer ?: return` right after the flag flip), the REORDER is gated on a live engine: toggling shuffle before anything ever played flips only [shuffleMode] |
  * | toggleShuffle OFF | original order restored, index jumps to the current item's original slot, playlist rebuilt at current position | identical (state-only, same reasoning + same engine gate) |
  * | setShuffleMode(b) | no-op when unchanged, else toggleShuffle | identical |
- * | cycleRepeatMode / setRepeatMode | (mode+1)%3 / coerce 0..2, player.repeatMode mapped (0=OFF, 1=ALL, 2=ONE) | identical values; the repeat behavior is applied at track end (below) instead of via a player property |
+ * | cycleRepeatMode / setRepeatMode | [AudioRepeatMode.next] cycle / direct enum set, player.repeatMode mapped from the enum | identical values; the repeat behavior is applied at track end (below) instead of via a player property |
  * | Auto-advance at track end | ExoPlayer advances mid-queue under OFF; wraps under ALL; replays under ONE; `onMediaItemTransition` reconciles index/metadata and reports stop(prev)+start(next) | engine ENDED → core [AudioQueueStateCore.onEngineEnded]: [AudioQueuePolicy.nextIndex] advance/wrap (or engine replay under ONE); the core's transition performs the same reconciliation and reporting |
  * | A→B loop markers | [AudioQueuePolicy] transitions: cycle nothing→A→B→clear; set-A clears an at/before B; set-B needs strictly-later pos | identical ([AudioQueuePolicy.cycleAbLoop]; the ticker's enforcement is the shared [AudioQueuePolicy.positionTickPlan]) |
  * | End of queue under RepeatNone | STATE_ENDED: isPlaying=false, index stays, sleep-timer end-of-episode hook fires; metadata kept | identical (core [AudioQueueStateCore] exhaustion hook → the sleep timer) |
@@ -370,7 +370,7 @@ class DesktopAudioQueueManager(
 
     override val shuffleMode: StateFlow<Boolean> get() = state.shuffleMode
 
-    override val repeatMode: StateFlow<Int> get() = state.repeatMode
+    override val repeatMode: StateFlow<AudioRepeatMode> get() = state.repeatMode
 
     // ── AudioPlayerEngine state ────────────────────────────────────────────
     // The now-playing metadata six re-expose the chassis tracker's flows BY
@@ -418,7 +418,6 @@ class DesktopAudioQueueManager(
     // ── Playback plumbing that stays manager-side ──────────────────────────
 
     private var gaplessEnabled = true
-    private var _isLoadingItemFlag = false
     private var positionJob: Job? = null
 
     /** App-lifetime kickoff, the desktop twin of Android's `manager.start()`. */
@@ -679,7 +678,6 @@ class DesktopAudioQueueManager(
             // next-item prefetch scheduled for the previous context is stale.
             clearPrefetch()
         },
-        onLoadingItemChanged = { loading -> _isLoadingItemFlag = loading },
         acquireEngine = { getOrCreateEngine() },
         publishDetail = { track ->
             // Detail publish shape: the ONE site that knows the artist id
@@ -750,7 +748,7 @@ class DesktopAudioQueueManager(
         // desktop cast seam is never connected.
 
         if (state.currentItemId == itemId) {
-            if (_isLoadingItemFlag) return
+            if (state.isLoadingItem.value) return
             val engineState = engine?.playbackState?.value
             if (engineState != null &&
                 engineState != EnginePlaybackState.ENDED &&
@@ -815,7 +813,7 @@ class DesktopAudioQueueManager(
         state.cycleRepeatMode()
     }
 
-    override fun setRepeatMode(mode: Int) {
+    override fun setRepeatMode(mode: AudioRepeatMode) {
         assertMainThread("setRepeatMode")
         state.setRepeatMode(mode)
     }

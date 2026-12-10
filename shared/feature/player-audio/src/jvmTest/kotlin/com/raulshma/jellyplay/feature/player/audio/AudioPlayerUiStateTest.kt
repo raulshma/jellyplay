@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.player.audio
 
 import com.raulshma.jellyplay.core.data.playback.AudioLyricsManager
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
+import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.model.AudioNormalizationMode
 import com.raulshma.jellyplay.core.model.EffectStrength
 import com.raulshma.jellyplay.core.model.EqualizerPreset
@@ -144,7 +145,7 @@ class AudioPlayerUiStateTest {
         assertTrue(queue.queue.isEmpty())
         assertEquals(-1, queue.currentIndex)
         assertFalse(queue.shuffleMode)
-        assertEquals(0, queue.repeatMode)
+        assertEquals(AudioRepeatMode.OFF, queue.repeatMode)
     }
 
     @Test
@@ -161,7 +162,7 @@ class AudioPlayerUiStateTest {
         assertEquals(listOf(item), queue.queue)
         assertEquals(0, queue.currentIndex)
         assertTrue(queue.shuffleMode)
-        assertEquals(0, queue.repeatMode, "repeat keeps its default unless set")
+        assertEquals(AudioRepeatMode.OFF, queue.repeatMode, "repeat keeps its default unless set")
     }
 
     // ── nested-block identity (atomic update contract) ─────────────────

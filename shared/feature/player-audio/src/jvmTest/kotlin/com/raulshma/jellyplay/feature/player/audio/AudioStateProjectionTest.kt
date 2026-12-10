@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.data.playback.AudioEffectsManager
 import com.raulshma.jellyplay.core.data.playback.AudioPlayerEngine
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
 import com.raulshma.jellyplay.core.data.playback.AudioQueueManager
+import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.data.playback.SleepCountdown
 import com.raulshma.jellyplay.core.datastore.audio.AudioSlice
 import com.raulshma.jellyplay.core.datastore.audio.AudioStore
@@ -77,7 +78,7 @@ class AudioStateProjectionTest {
         every { queueManager.queue } returns MutableStateFlow(emptyList())
         every { queueManager.currentIndex } returns MutableStateFlow(-1)
         every { queueManager.shuffleMode } returns MutableStateFlow(false)
-        every { queueManager.repeatMode } returns MutableStateFlow(0)
+        every { queueManager.repeatMode } returns MutableStateFlow(AudioRepeatMode.OFF)
 
         every { sleepCountdown.sleepTimerRemainingMs } returns MutableStateFlow(0L)
         every { sleepCountdown.isSleepTimerActive } returns MutableStateFlow(false)
@@ -122,7 +123,7 @@ class AudioStateProjectionTest {
         every { queueManager.queue } returns MutableStateFlow(listOf(AudioQueueItem(id = "t1", name = "T1", artist = "A", album = null, imageUrl = null, mediaSourceId = null)))
         every { queueManager.currentIndex } returns MutableStateFlow(0)
         every { queueManager.shuffleMode } returns MutableStateFlow(true)
-        every { queueManager.repeatMode } returns MutableStateFlow(1)
+        every { queueManager.repeatMode } returns MutableStateFlow(AudioRepeatMode.ALL)
 
         val projection = newProjection()
         advanceUntilIdle()
@@ -144,7 +145,7 @@ class AudioStateProjectionTest {
                 queue = listOf(AudioQueueItem(id = "t1", name = "T1", artist = "A", album = null, imageUrl = null, mediaSourceId = null)),
                 currentIndex = 0,
                 shuffleMode = true,
-                repeatMode = 1,
+                repeatMode = AudioRepeatMode.ALL,
             ),
             p.queue,
         )
@@ -209,7 +210,7 @@ class AudioStateProjectionTest {
             duration = 5L,
             speed = 2.0f,
             crossfadeDurationMs = 7L,
-            queue = QueueState(queue = emptyList(), currentIndex = 3, shuffleMode = true, repeatMode = 2),
+            queue = QueueState(queue = emptyList(), currentIndex = 3, shuffleMode = true, repeatMode = AudioRepeatMode.ONE),
             lyrics = ProjectionLyrics(lyricsOffsetMs = -100L),
             sleepTimerActive = true,
             sleepTimerEndOfEpisode = false,
@@ -236,7 +237,7 @@ class AudioStateProjectionTest {
         assertEquals(5L, applied.duration)
         assertEquals(2.0f, applied.speed)
         assertEquals(7L, applied.crossfadeDurationMs)
-        assertEquals(QueueState(queue = emptyList(), currentIndex = 3, shuffleMode = true, repeatMode = 2), applied.queue)
+        assertEquals(QueueState(queue = emptyList(), currentIndex = 3, shuffleMode = true, repeatMode = AudioRepeatMode.ONE), applied.queue)
         assertEquals(-100L, applied.lyrics.lyricsOffsetMs)
         assertEquals(true, applied.sleepTimer.active)
         assertEquals(false, applied.sleepTimer.endOfEpisode)

@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.remote
 
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
 import com.raulshma.jellyplay.core.data.playback.AudioRemoteControlSurface
+import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -347,9 +348,9 @@ class AudioRemoteControlDispatcherTest {
         dispatcher().handleGeneral(GeneralCommand.SetRepeatMode(mode = "RepeatNone"))
 
         verifySequence {
-            audioPlaybackManager.setRepeatMode(2)
-            audioPlaybackManager.setRepeatMode(1)
-            audioPlaybackManager.setRepeatMode(0)
+            audioPlaybackManager.setRepeatMode(AudioRepeatMode.ONE)
+            audioPlaybackManager.setRepeatMode(AudioRepeatMode.ALL)
+            audioPlaybackManager.setRepeatMode(AudioRepeatMode.OFF)
         }
     }
 

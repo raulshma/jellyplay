@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.player.audio
 
 import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
+import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.model.AudioNormalizationMode
 import com.raulshma.jellyplay.core.model.EffectStrength
 import com.raulshma.jellyplay.core.model.EqualizerPreset
@@ -144,5 +145,5 @@ data class QueueState(
     val queue: List<AudioQueueItem> = emptyList(),
     val currentIndex: Int = -1,
     val shuffleMode: Boolean = false,
-    val repeatMode: Int = 0,
+    val repeatMode: AudioRepeatMode = AudioRepeatMode.OFF,
 )

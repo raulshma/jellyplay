@@ -22,7 +22,7 @@ interface AudioQueueManager {
     val currentIndex: StateFlow<Int>
     val currentPlayingItemId: StateFlow<String?>
     val shuffleMode: StateFlow<Boolean>
-    val repeatMode: StateFlow<Int>
+    val repeatMode: StateFlow<AudioRepeatMode>
 
     fun playQueue(items: List<AudioQueueItem>, startIndex: Int = 0)
     fun addToQueue(item: AudioQueueItem)
@@ -41,6 +41,6 @@ interface AudioQueueManager {
     fun skipToPrevious()
     fun toggleShuffle()
     fun cycleRepeatMode()
-    fun setRepeatMode(mode: Int)
+    fun setRepeatMode(mode: AudioRepeatMode)
     fun setShuffleMode(enabled: Boolean)
 }

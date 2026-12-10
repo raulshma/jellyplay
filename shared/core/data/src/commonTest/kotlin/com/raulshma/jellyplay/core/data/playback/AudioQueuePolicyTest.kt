@@ -46,23 +46,23 @@ class AudioQueuePolicyTest {
 
     @Test
     fun `nextIndex advances mid-queue under every repeat mode`() {
-        for (mode in 0..2) {
+        for (mode in AudioRepeatMode.entries) {
             assertEquals(2, AudioQueuePolicy.nextIndex(index = 1, queueSize = 4, repeatMode = mode), "mode $mode")
         }
     }
 
     @Test
     fun `nextIndex wraps to head at the tail under repeat ALL and ONE`() {
-        assertEquals(0, AudioQueuePolicy.nextIndex(3, 4, AudioQueuePolicy.REPEAT_ALL))
-        assertEquals(0, AudioQueuePolicy.nextIndex(3, 4, AudioQueuePolicy.REPEAT_ONE))
+        assertEquals(0, AudioQueuePolicy.nextIndex(3, 4, AudioRepeatMode.ALL))
+        assertEquals(0, AudioQueuePolicy.nextIndex(3, 4, AudioRepeatMode.ONE))
     }
 
     @Test
-    fun `nextIndex at the tail under RepeatNone is blocked`() {
+    fun `nextIndex at the tail under repeat OFF is blocked`() {
         // null = the adapters' no-op path: no cursor write, no undo event.
-        assertNull(AudioQueuePolicy.nextIndex(3, 4, AudioQueuePolicy.REPEAT_NONE))
+        assertNull(AudioQueuePolicy.nextIndex(3, 4, AudioRepeatMode.OFF))
         // Single-row queue: index 0 IS the tail.
-        assertNull(AudioQueuePolicy.nextIndex(0, 1, AudioQueuePolicy.REPEAT_NONE))
+        assertNull(AudioQueuePolicy.nextIndex(0, 1, AudioRepeatMode.OFF))
     }
 
     @Test
@@ -70,7 +70,7 @@ class AudioQueuePolicyTest {
         // Totality guard subsuming desktop's former `q.isNotEmpty()` wrap
         // condition in its ENDED auto-advance copy: an empty queue must take
         // the end-of-queue path even under repeat.
-        for (mode in 0..2) {
+        for (mode in AudioRepeatMode.entries) {
             assertNull(AudioQueuePolicy.nextIndex(-1, 0, mode), "mode $mode")
         }
     }
@@ -79,30 +79,30 @@ class AudioQueuePolicyTest {
     fun `nextIndex coerces nothing but is total for stray indices`() {
         // An unset cursor (-1) on a live queue behaves like "before the
         // head": step to 0.
-        assertEquals(0, AudioQueuePolicy.nextIndex(-1, 3, AudioQueuePolicy.REPEAT_NONE))
-        assertEquals(0, AudioQueuePolicy.nextIndex(-1, 3, AudioQueuePolicy.REPEAT_ALL))
+        assertEquals(0, AudioQueuePolicy.nextIndex(-1, 3, AudioRepeatMode.OFF))
+        assertEquals(0, AudioQueuePolicy.nextIndex(-1, 3, AudioRepeatMode.ALL))
     }
 
     // ── previousIndex (retreat rule) ──────────────────────────────────────
 
     @Test
     fun `previousIndex retreats mid-queue under every repeat mode`() {
-        for (mode in 0..2) {
+        for (mode in AudioRepeatMode.entries) {
             assertEquals(1, AudioQueuePolicy.previousIndex(2, 4, mode), "mode $mode")
         }
     }
 
     @Test
     fun `previousIndex wraps to the last row at the head under repeat ALL and ONE`() {
-        assertEquals(3, AudioQueuePolicy.previousIndex(0, 4, AudioQueuePolicy.REPEAT_ALL))
-        assertEquals(3, AudioQueuePolicy.previousIndex(0, 4, AudioQueuePolicy.REPEAT_ONE))
+        assertEquals(3, AudioQueuePolicy.previousIndex(0, 4, AudioRepeatMode.ALL))
+        assertEquals(3, AudioQueuePolicy.previousIndex(0, 4, AudioRepeatMode.ONE))
     }
 
     @Test
-    fun `previousIndex at the head under RepeatNone is blocked and empty queues always are`() {
-        assertNull(AudioQueuePolicy.previousIndex(0, 4, AudioQueuePolicy.REPEAT_NONE))
-        assertNull(AudioQueuePolicy.previousIndex(0, 1, AudioQueuePolicy.REPEAT_NONE))
-        for (mode in 0..2) {
+    fun `previousIndex at the head under repeat OFF is blocked and empty queues always are`() {
+        assertNull(AudioQueuePolicy.previousIndex(0, 4, AudioRepeatMode.OFF))
+        assertNull(AudioQueuePolicy.previousIndex(0, 1, AudioRepeatMode.OFF))
+        for (mode in AudioRepeatMode.entries) {
             assertNull(AudioQueuePolicy.previousIndex(-1, 0, mode), "mode $mode")
         }
     }

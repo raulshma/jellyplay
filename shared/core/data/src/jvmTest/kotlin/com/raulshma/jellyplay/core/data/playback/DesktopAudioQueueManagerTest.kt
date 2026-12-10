@@ -169,7 +169,7 @@ class DesktopAudioQueueManagerTest {
         assertEquals(-1, h.manager.currentIndex.value)
         assertNull(h.manager.currentPlayingItemId.value)
         assertFalse(h.manager.shuffleMode.value)
-        assertEquals(0, h.manager.repeatMode.value)
+        assertEquals(AudioRepeatMode.OFF, h.manager.repeatMode.value)
         assertEquals("", h.manager.title.value)
         assertEquals("", h.manager.artist.value)
         assertNull(h.manager.artistId.value)
@@ -212,7 +212,7 @@ class DesktopAudioQueueManagerTest {
         assertEquals(listOf("x1", "x2"), h.manager.queue.value.map { it.id })
         assertEquals(1, h.manager.currentIndex.value)
         assertEquals(42_000L, h.manager.currentPosition.value)
-        assertEquals(2, h.manager.repeatMode.value)
+        assertEquals(AudioRepeatMode.ONE, h.manager.repeatMode.value)
         assertTrue(h.manager.shuffleMode.value)
         assertEquals(1.5f, h.manager.speed.value)
         assertNull(h.manager.currentPlayingItemId.value, "restored index must not claim a playing session")
@@ -540,7 +540,7 @@ class DesktopAudioQueueManagerTest {
         assertEquals(1, h.manager.currentIndex.value)
         assertEquals(undosBefore, h.undoEvents.size, "blocked no-op pushes no SkippedToNext snapshot/event")
 
-        h.manager.setRepeatMode(1)
+        h.manager.setRepeatMode(AudioRepeatMode.ALL)
         h.manager.skipToNext()
         assertEquals("a", h.manager.currentPlayingItemId.value, "RepeatAll wraps to head")
         assertEquals(0, h.manager.currentIndex.value)
@@ -571,7 +571,7 @@ class DesktopAudioQueueManagerTest {
         assertEquals(0, h.manager.currentIndex.value)
 
         // RepeatAll wraps head→tail.
-        h.manager.setRepeatMode(1)
+        h.manager.setRepeatMode(AudioRepeatMode.ALL)
         h.manager.skipToPrevious()
         assertEquals("b", h.manager.currentPlayingItemId.value)
         assertEquals(1, h.manager.currentIndex.value)
@@ -631,7 +631,7 @@ class DesktopAudioQueueManagerTest {
         val h = newHarness()
         h.manager.playQueue(items("a", "b"), startIndex = 0)
         assertEquals("a", h.manager.currentPlayingItemId.value)
-        h.manager.setRepeatMode(2)
+        h.manager.setRepeatMode(AudioRepeatMode.ONE)
         val loadsBefore = h.engine.loadedRequests.size
 
         h.engine.simulateEnded()
@@ -649,7 +649,7 @@ class DesktopAudioQueueManagerTest {
         val h = newHarness()
         h.manager.playQueue(items("a", "b"), startIndex = 1)
         assertEquals("b", h.manager.currentPlayingItemId.value)
-        h.manager.setRepeatMode(1)
+        h.manager.setRepeatMode(AudioRepeatMode.ALL)
 
         h.engine.simulateEnded()
 
@@ -701,7 +701,7 @@ class DesktopAudioQueueManagerTest {
     }
 
     @Test
-    fun setShuffleModeDedupesAndRepeatModesCycleCoerce() {
+    fun setShuffleModeDedupesAndRepeatModesCycle() {
         val h = newHarness()
         h.manager.addToQueueAll(items("a", "b"))
         assertEquals(2, h.dao.rowsSnapshot.size)
@@ -709,15 +709,15 @@ class DesktopAudioQueueManagerTest {
         h.manager.setShuffleMode(false) // already off → dedupe no-op
         assertFalse(h.manager.shuffleMode.value)
         h.manager.cycleRepeatMode()
-        assertEquals(1, h.manager.repeatMode.value)
+        assertEquals(AudioRepeatMode.ALL, h.manager.repeatMode.value)
         h.manager.cycleRepeatMode()
-        assertEquals(2, h.manager.repeatMode.value)
+        assertEquals(AudioRepeatMode.ONE, h.manager.repeatMode.value)
         h.manager.cycleRepeatMode()
-        assertEquals(0, h.manager.repeatMode.value, "(mode+1)%3 wraps")
-        h.manager.setRepeatMode(7)
-        assertEquals(2, h.manager.repeatMode.value, "coerced into 0..2")
-        h.manager.setRepeatMode(-4)
-        assertEquals(0, h.manager.repeatMode.value)
+        assertEquals(AudioRepeatMode.OFF, h.manager.repeatMode.value, "the cycle wraps ONE → OFF")
+        h.manager.setRepeatMode(AudioRepeatMode.ONE)
+        assertEquals(AudioRepeatMode.ONE, h.manager.repeatMode.value)
+        h.manager.setRepeatMode(AudioRepeatMode.OFF)
+        assertEquals(AudioRepeatMode.OFF, h.manager.repeatMode.value)
     }
 
     // ── playFromQueue ──────────────────────────────────────────────────────

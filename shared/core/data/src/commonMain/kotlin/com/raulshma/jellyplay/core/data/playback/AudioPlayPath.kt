@@ -77,8 +77,9 @@ internal class AudioPlayTrack(
  *  2. [clearTrackScopedState] — the adapter drops state scoped to the
  *     outgoing track (BOTH managers clear the A→B loop; the desktop also
  *     drops its next-item prefetch).
- *  3. Item claim + loading-flag arm (`state.beginItemLoad`;
- *     [onLoadingItemChanged] mirrors the adapter's fast-path flag).
+ *  3. Item claim + loading-flag arm (`state.beginItemLoad` — the chassis
+ *     `isLoadingItem` flow is the ONE loading cell; adapters' same-item
+ *     fast-path guards read it directly, no mirrored shadow flag).
  *  4. [acquireEngine] — the adapter creates/obtains its engine BEFORE the
  *     async body, exactly where both hand-written plays did.
  *
@@ -97,10 +98,9 @@ internal class AudioPlayTrack(
  *     → the server-reporting tail (start report with the *10_000 resume
  *     ticks math → [fetchLyrics] → [afterReporting]) → [startPositionTracking]
  *     → `progressReporter.start()`.
- * 10. Loading-flag disarm (mirror first, then the chassis cell — the
- *     hand-written order; NOT in a `finally`: an exception mid-body left
- *     the flag armed in both originals, and the same-item fast path relied
- *     on that arming to suppress re-entry).
+ * 10. Loading-flag disarm (the chassis cell; NOT in a `finally`: an
+ *     exception mid-body left the flag armed in both originals, and the
+ *     same-item fast path relied on that arming to suppress re-entry).
  *
  * ## Declared divergences that stay adapter-side hooks
  *
@@ -152,8 +152,6 @@ internal class AudioPlayPath(
     private val loadFailureText: () -> String? = { "Failed to load track" },
     /** Drops outgoing-track-scoped state (both managers clear the A→B loop). */
     private val clearTrackScopedState: () -> Unit,
-    /** Mirrors the loading flag onto the adapter's fast-path cell. */
-    private val onLoadingItemChanged: (Boolean) -> Unit,
     /** Creates/obtains the engine (Android getOrCreatePlayer / desktop twin). */
     private val acquireEngine: () -> Unit,
     /** The now-playing detail publish (adapter branches detail vs local file). */
@@ -189,7 +187,6 @@ internal class AudioPlayPath(
         progressReporter.reportStopped()
         clearTrackScopedState()
         state.beginItemLoad(itemId)
-        onLoadingItemChanged(true)
         acquireEngine()
 
         scope.launch {
@@ -239,10 +236,9 @@ internal class AudioPlayPath(
                     }
                 }
             }
-            // Mirror first, then the chassis cell — the hand-written order
-            // (and deliberately not a finally: a mid-body exception left
-            // the flags armed in both originals).
-            onLoadingItemChanged(false)
+            // Deliberately not a finally: a mid-body exception left the
+            // flag armed in both originals (and the same-item fast path
+            // relies on that arming to suppress re-entry).
             state.endItemLoad()
         }
     }

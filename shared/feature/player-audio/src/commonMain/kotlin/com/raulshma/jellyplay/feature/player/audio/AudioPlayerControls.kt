@@ -63,6 +63,7 @@ import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_con
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_controls_shuffle
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_up_next
 import com.raulshma.jellyplay.feature.player.audio.components.WaveformSeekBar
+import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -250,12 +251,14 @@ internal fun PixelSecondaryControls(
         )
         IconButtonWithPressAnimation(
             onClick = onCycleRepeatMode,
-            tint = if (repeatMode > 0) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (repeatMode != AudioRepeatMode.OFF) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
             icon = {
                 Icon(
-                    if (repeatMode == 2) Tabler.Outline.RepeatOnce else Tabler.Outline.Repeat,
+                    if (repeatMode == AudioRepeatMode.ONE) Tabler.Outline.RepeatOnce else Tabler.Outline.Repeat,
                     when (repeatMode) {
-                        0 -> repeatOff; 1 -> repeatAll; else -> repeatOne
+                        AudioRepeatMode.OFF -> repeatOff
+                        AudioRepeatMode.ALL -> repeatAll
+                        AudioRepeatMode.ONE -> repeatOne
                     },
                     modifier = Modifier.size(22.dp),
                 )

@@ -119,7 +119,7 @@ class AudioPlayerViewModelGapsTest {
     private val queue = MutableStateFlow<List<com.raulshma.jellyplay.core.data.playback.AudioQueueItem>>(emptyList())
     private val queueIndex = MutableStateFlow(-1)
     private val shuffleMode = MutableStateFlow(false)
-    private val repeatMode = MutableStateFlow(0)
+    private val repeatMode = MutableStateFlow(com.raulshma.jellyplay.core.data.playback.AudioRepeatMode.OFF)
 
     @BeforeTest
     fun setUp() {
@@ -585,13 +585,13 @@ class AudioPlayerViewModelGapsTest {
         queue.value = listOf(item)
         queueIndex.value = 0
         shuffleMode.value = true
-        repeatMode.value = 2
+        repeatMode.value = com.raulshma.jellyplay.core.data.playback.AudioRepeatMode.ONE
 
         with(viewModel.uiState.value.queue) {
             assertEquals(1, queue.size)
             assertEquals(0, currentIndex)
             assertTrue(shuffleMode)
-            assertEquals(2, repeatMode)
+            assertEquals(com.raulshma.jellyplay.core.data.playback.AudioRepeatMode.ONE, repeatMode)
         }
     }
 

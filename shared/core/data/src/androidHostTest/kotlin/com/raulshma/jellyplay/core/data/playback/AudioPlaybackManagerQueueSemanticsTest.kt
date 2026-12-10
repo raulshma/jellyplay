@@ -408,7 +408,7 @@ class AudioPlaybackManagerQueueSemanticsTest {
         h.manager.skipToPrevious() // RepeatNone head → blocked
         assertEquals(0, h.manager.currentIndex.value)
 
-        h.manager.setRepeatMode(1)
+        h.manager.setRepeatMode(AudioRepeatMode.ALL)
         h.manager.skipToPrevious()
         assertEquals("head wraps to the tail under RepeatAll", 1, h.manager.currentIndex.value)
         assertEquals(1, h.playlist.lastSeekIndex)
@@ -630,23 +630,23 @@ class AudioPlaybackManagerQueueSemanticsTest {
     }
 
     @Test
-    fun repeatModesCoerceAndMapOntoThePlayer() {
+    fun repeatModesMapOntoThePlayer() {
         val h = newHarness()
         h.seedLive(items("a"), 0)
 
-        h.manager.setRepeatMode(7)
-        assertEquals("coerced into 0..2", 2, h.manager.repeatMode.value)
+        h.manager.setRepeatMode(AudioRepeatMode.ONE)
+        assertEquals(AudioRepeatMode.ONE, h.manager.repeatMode.value)
         verify { h.player.repeatMode = Player.REPEAT_MODE_ONE }
 
-        h.manager.setRepeatMode(-4)
-        assertEquals(0, h.manager.repeatMode.value)
+        h.manager.setRepeatMode(AudioRepeatMode.OFF)
+        assertEquals(AudioRepeatMode.OFF, h.manager.repeatMode.value)
 
-        h.manager.setRepeatMode(1)
+        h.manager.setRepeatMode(AudioRepeatMode.ALL)
         verify { h.player.repeatMode = Player.REPEAT_MODE_ALL }
 
-        h.manager.cycleRepeatMode() // 1 → 2 (one)
-        h.manager.cycleRepeatMode() // 2 → 0 (none)
-        assertEquals("(mode+1) % 3 wraps", 0, h.manager.repeatMode.value)
+        h.manager.cycleRepeatMode() // ALL → ONE
+        h.manager.cycleRepeatMode() // ONE → OFF
+        assertEquals("the cycle wraps ONE → OFF", AudioRepeatMode.OFF, h.manager.repeatMode.value)
     }
 
     // ── windowed queue pre-warm ─────────────────────────────────────────────

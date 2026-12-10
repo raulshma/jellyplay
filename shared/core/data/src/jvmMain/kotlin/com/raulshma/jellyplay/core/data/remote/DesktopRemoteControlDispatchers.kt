@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.data.log.Log
 import com.raulshma.jellyplay.core.data.playback.AudioPlayerEngine
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
 import com.raulshma.jellyplay.core.data.playback.AudioQueueManager
+import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.model.TrackType
 import com.raulshma.jellyplay.core.model.remote.GeneralCommand
@@ -219,13 +220,8 @@ class DesktopAudioRemoteControlDispatcher(
     override suspend fun handleGeneral(command: GeneralCommand) {
         withContext(Dispatchers.Main.immediate) {
             when (command) {
-                is GeneralCommand.SetRepeatMode -> {
-                    when (command.mode) {
-                        "RepeatOne" -> audioQueueManager.setRepeatMode(2)
-                        "RepeatAll" -> audioQueueManager.setRepeatMode(1)
-                        else -> audioQueueManager.setRepeatMode(0)
-                    }
-                }
+                is GeneralCommand.SetRepeatMode ->
+                    audioQueueManager.setRepeatMode(AudioRepeatMode.fromRemoteLabel(command.mode))
                 is GeneralCommand.SetShuffleQueue -> audioQueueManager.setShuffleMode(command.shuffle)
                 is GeneralCommand.SetPlaybackOrder -> {
                     val shuffle = command.order.equals("Shuffle", ignoreCase = true) ||

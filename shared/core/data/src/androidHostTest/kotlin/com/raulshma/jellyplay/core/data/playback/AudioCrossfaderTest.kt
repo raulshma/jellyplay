@@ -70,7 +70,7 @@ class AudioCrossfaderTest {
     private val primaryPlayer: ExoPlayer = mockk(relaxed = true)
     private val dataSourceFactory: DataSource.Factory = mockk(relaxed = true)
 
-    private var repeatMode = 0
+    private var repeatMode = AudioRepeatMode.OFF
     private var crossfadeMs = 1_000L
     private var crossfading = false
     private var queueSize = 2
@@ -93,8 +93,8 @@ class AudioCrossfaderTest {
     }
 
     @Test
-    fun `repeat-all never starts a transition`() {
-        repeatMode = 2
+    fun `repeat-one never starts a transition`() {
+        repeatMode = AudioRepeatMode.ONE
 
         crossfader().maybeStart()
 
