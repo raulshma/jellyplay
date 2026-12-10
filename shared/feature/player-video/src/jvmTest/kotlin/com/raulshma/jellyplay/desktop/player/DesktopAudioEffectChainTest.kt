@@ -1,7 +1,6 @@
 package com.raulshma.jellyplay.desktop.player
 
 import com.raulshma.jellyplay.core.model.AudioNormalizationMode
-import com.raulshma.jellyplay.core.model.ChannelMixMode
 import com.raulshma.jellyplay.core.model.EffectStrength
 import com.raulshma.jellyplay.core.model.EqualizerPreset
 import com.raulshma.jellyplay.core.model.EqualizerSettings
@@ -256,16 +255,10 @@ class DesktopAudioEffectChainTest {
         assertNull(DesktopAudioEffectChain.buildAfChain(allOff.copy(lrBalance = 0f), outputChannelCount = 2))
     }
 
-    // ── channel mix + pitch (property mappings) ───────────────────────────
-
-    @Test
-    fun channelMixMapsToAudioChannelsLikeTheAndroidMpvPath() {
-        assertEquals("stereo", DesktopAudioEffectChain.channelMixToAudioChannels(ChannelMixMode.STEREO_DOWNMIX, true))
-        assertEquals("mono", DesktopAudioEffectChain.channelMixToAudioChannels(ChannelMixMode.MONO, true))
-        assertEquals("5.1", DesktopAudioEffectChain.channelMixToAudioChannels(ChannelMixMode.SURROUND_UPMIX, true))
-        assertEquals("auto", DesktopAudioEffectChain.channelMixToAudioChannels(ChannelMixMode.AUTO, true))
-        assertEquals("auto", DesktopAudioEffectChain.channelMixToAudioChannels(ChannelMixMode.MONO, false))
-    }
+    // ── pitch (property mapping) ──────────────────────────────────────────
+    // The channel-mix → `audio-channels` mapping is pinned against the
+    // shared [channelMixModeToAudioChannels] in MpvAudioMappingsTest — the
+    // desktop copy was dead (no production caller) and deleted.
 
     @Test
     fun pitchSemitonesMapOntoTwelfthRootRatios() {

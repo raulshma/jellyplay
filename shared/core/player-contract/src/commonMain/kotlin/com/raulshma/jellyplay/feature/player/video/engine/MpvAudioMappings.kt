@@ -60,3 +60,51 @@ fun audioNormalizationModeToAfFilter(mode: AudioNormalizationMode): String? = wh
  * `lavfi=[...]`. One constant so the two chains cannot drift.
  */
 const val DYNAMIC_COMPRESSOR_FILTER: String = "acompressor=ratio=3:threshold=0.05:attack=10:release=200"
+
+/**
+ * The dialogue-boost voice-band de-noise stage: cut sub-bass rumble below
+ * the ~85 Hz voice fundamental (the `HighPassFilterAudioProcessor` default
+ * the ExoPlayer path applies in-sink). The value originated in the desktop
+ * `DesktopAudioEffectChain`; one constant here so the Android mpv chain
+ * (bare) and the desktop chain (`lavfi=[...]`-wrapped) cannot drift.
+ */
+const val DIALOGUE_HIGH_PASS_FILTER: String = "highpass=f=80"
+
+/**
+ * The Android mpv `af` chain subset: the normalization stage (when enabled)
+ * followed by the dialogue-boost highpass stage (when enabled) — exactly
+ * the two stages [MpvPlayerEngine] built at both its load-time
+ * `initOptions` and its live `updateConfig` sites. Pure and ordered; the
+ * empty-list handling stays at the call site (init SKIPS the `af` option
+ * write entirely, live CLEARS the chain via `af clr` — the one deliberate
+ * divergence between the sites).
+ */
+fun mpvVideoAfChain(config: AudioEffectsConfig): List<String> {
+    val afFilters = mutableListOf<String>()
+    // Normalization filters (DYNAMIC compression / TRACK-ALBUM loudnorm).
+    if (config.audioNormalizationEnabled) {
+        audioNormalizationModeToAfFilter(config.audioNormalizationMode)?.let {
+            afFilters.add(it)
+        }
+    }
+    // Dialogue-boost voice-band de-noise: cut sub-bass rumble below
+    // the ~85 Hz voice fundamental. Mirrors the HighPassFilterAudioProcessor
+    // stage on the ExoPlayer path. The EQ vocal-band lift is applied
+    // separately via the EqualizerHelper overlay (no af filter needed).
+    if (config.dialogueBoostEnabled) {
+        afFilters.add(DIALOGUE_HIGH_PASS_FILTER)
+    }
+    return afFilters
+}
+
+private val MPV_USER_COMMAND_WHITESPACE = Regex("\\s+")
+
+/**
+ * Splits one raw user mpv command line into its transport arguments:
+ * whitespace-split, blank tokens dropped — exactly the fold both mpv hosts
+ * applied before handing the args to their transports (the Android JNI
+ * `command(*args)` and the desktop JNA `binding.command(*args)`). Hosts
+ * keep the transport/catch and the empty-args refusal.
+ */
+fun splitMpvUserCommand(command: String): List<String> =
+    command.trim().split(MPV_USER_COMMAND_WHITESPACE).filter { it.isNotEmpty() }

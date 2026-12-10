@@ -8,9 +8,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.datastore.CachedJsonNullPolicy
 import com.raulshma.jellyplay.core.datastore.ParsedCache
+import com.raulshma.jellyplay.core.datastore.PerUserReaderCache
 import com.raulshma.jellyplay.core.datastore.PreferenceCodec
 import com.raulshma.jellyplay.core.datastore.UserNamespacedKeys
-import com.raulshma.jellyplay.core.datastore.dataDegradingToDefaults
+import com.raulshma.jellyplay.core.datastore.perUserRead
+import com.raulshma.jellyplay.core.datastore.perUserSliceStateFlow
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
 import com.raulshma.jellyplay.core.datastore.randomUuidString
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSpec
@@ -19,17 +21,11 @@ import com.raulshma.jellyplay.core.model.ShortcutLimits
 import com.raulshma.jellyplay.core.model.ShortcutDefinition
 import com.raulshma.jellyplay.core.model.ShortcutSurface
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.AtomicReference
 
 /**
  * Deep module owning the **user shortcuts** preference domain: the shortcut
@@ -62,7 +58,6 @@ import kotlin.concurrent.atomics.AtomicReference
  * matches the surfaces and the user's first edit lands on top of the shipped
  * layout instead of flipping the untouched other surface to "empty".
  */
-@OptIn(ExperimentalAtomicApi::class)
 class ShortcutsStore constructor(
     private val dataStore: DataStore<Preferences>,
     private val externalScope: CoroutineScope,
@@ -79,46 +74,26 @@ class ShortcutsStore constructor(
     // Read projection
     // ------------------------------------------------------------------
 
-    // Declared BEFORE the eager `shortcuts` flow below (the HomeDiscoveryStore
-    // launch-order NPE): the eager collector's first emission can reach
-    // [readerFor] while the constructor is still running.
+    // Declared BEFORE the eager `shortcuts` flow below — see
+    // [PerUserReaderCache]'s declaration-order discipline (the launch-time
+    // NPE a later declaration reopens).
+    private val readers = PerUserReaderCache<UserReader> { uid -> UserReader(uid) }
 
-    /** The (userId, reader) pair [readerFor] publishes through a CAS. */
-    private val readerByUser = AtomicReference<Pair<String, UserReader>?>(null)
-
-    private val sharedPrefs = dataStore.dataDegradingToDefaults()
-
-    val shortcuts: StateFlow<ShortcutsSlice> = combine(
-        identityStore.activeUserId,
-        sharedPrefs,
-    ) { userId, prefs ->
-        val uid = userId?.takeIf { it.isNotBlank() }
-        // Pre-login: no namespace exists yet — serve the default slice.
-        if (uid == null) ShortcutsSlice() else readerFor(uid).read(prefs)
-    }
-        .distinctUntilChanged()
-        .stateIn(externalScope, SharingStarted.Eagerly, ShortcutsSlice())
-
-    /**
-     * Parse-cache-aware reader for the given user — reused across emissions for
-     * the same user, recreated on user switch so one user can never be served
-     * another user's cached parse (the `HomeDiscoveryStore`-precedent CAS
-     * publication; a lost race merely re-parses, never a cross-user read).
-     */
-    private fun readerFor(uid: String): UserReader {
-        while (true) {
-            val current = readerByUser.load()
-            current?.let { (id, reader) -> if (id == uid) return reader }
-            val next = UserReader(uid)
-            if (readerByUser.compareAndSet(current, uid to next)) return next
-        }
-    }
+    val shortcuts: StateFlow<ShortcutsSlice> = dataStore.perUserSliceStateFlow(
+        externalScope,
+        seed = ShortcutsSlice(),
+        readers = readers,
+        activeUserId = identityStore.activeUserId,
+        read = { reader, prefs -> reader.read(prefs) },
+    )
 
     /** Snapshot projection for [prefs], resolved against its embedded active user. */
-    internal fun read(prefs: Preferences): ShortcutsSlice {
-        val uid = identityStore.activeUserIdIn(prefs) ?: return ShortcutsSlice()
-        return readerFor(uid).read(prefs)
-    }
+    internal fun read(prefs: Preferences): ShortcutsSlice = readers.perUserRead(
+        prefs,
+        activeUserIdIn = identityStore::activeUserIdIn,
+        default = ShortcutsSlice(),
+        read = { reader, prefs -> reader.read(prefs) },
+    )
 
     private inner class UserReader(private val userId: String) {
 
@@ -227,7 +202,7 @@ class ShortcutsStore constructor(
     }
 
     private fun readConfig(prefs: Preferences, userId: String): ShortcutsConfig {
-        val slice = readerFor(userId).read(prefs)
+        val slice = readers.readerFor(userId).read(prefs)
         return ShortcutsConfig(slice.definitions, slice.headerOrder, slice.overflowOrder)
     }
 
@@ -251,7 +226,7 @@ class ShortcutsStore constructor(
         headerOrder: List<String>,
         overflowOrder: List<String>,
     ) = editForUser { prefs, userId ->
-        if (!readerFor(userId).read(prefs).isUnconfigured) return@editForUser
+        if (!readers.readerFor(userId).read(prefs).isUnconfigured) return@editForUser
         writeConfig(prefs, userId, normalize(definitions, headerOrder, overflowOrder))
     }
 

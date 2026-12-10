@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.TrackType
 import com.raulshma.jellyplay.desktop.player.mpv.MpvLib
 import com.raulshma.jellyplay.feature.player.video.engine.AspectRatio
 import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
+import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
 import com.raulshma.jellyplay.feature.player.video.engine.PlaybackRequest
 import com.raulshma.jellyplay.feature.player.video.engine.SubtitleSource
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvProperties
@@ -27,7 +28,9 @@ import kotlin.test.assertTrue
  * Android `selectTrack` decision logic (negative index = deselect; the
  * positive-path id writes for audio and subtitle), the
  * shared duration ladder's server rung ([PlaybackRequest.serverDurationMs]),
- * the stop() reset of that rung (the Android load/release reset parity), and
+ * the stop() reset of that rung (the Android load/release reset parity) plus
+ * the chassis published-state reset stop() now rides (stats/buffered/cues
+ * cleared with the item), and
  * the shared [com.raulshma.jellyplay.feature.player.video.engine.TrackRefreshCoalescer]
  * adoption (the FILE_LOADED/sid/aid/track-list refresh burst collapses into
  * one coalesced catalog rebuild — the collapse-to-one itself is pinned by the
@@ -288,9 +291,7 @@ class MpvDesktopEngineAndroidParityTest {
     @Test
     fun stop_resetsTheServerDurationRung_likeTheAndroidEngine() {
         assumeTrue(libmpvAvailable(), { "libmpv not available on this machine" })
-        val engine = MpvDesktopEngine(
-            extraOptions = mapOf("vo" to "null", "ao" to "null"),
-        )
+        val engine = StopSeedEngine()
         try {
             // A missing file keeps the demuxer rung dead, so the ladder serves
             // the server runtime — proving the rung is live before the stop.
@@ -302,6 +303,14 @@ class MpvDesktopEngineAndroidParityTest {
                 ),
             )
             assertEquals(654_321L, engine.durationMs, "server rung live before stop")
+            // Seed non-default published leaves (the chassis fields have no
+            // public setter — the subclass seed below is the seam) so the
+            // stop reset is proven against LIVE state, not defaults: the
+            // former hand ladder in stop() left _videoStats and
+            // _bufferedPositionMs published from the stopped file.
+            engine.seedDeadItemState()
+            assertEquals("seeded-codec", engine.videoStats.value.videoCodec, "precondition: stats seeded")
+            assertEquals(123_456L, engine.bufferedPositionMs.value, "precondition: buffered scalar seeded")
             engine.stop()
             assertEquals(
                 0L,
@@ -309,8 +318,39 @@ class MpvDesktopEngineAndroidParityTest {
                 "the server rung must reset with the stopped item (the former drift: " +
                     "durationValue reset, serverDurationMs served the dead item forever)",
             )
+            assertEquals(
+                EngineVideoStats(),
+                engine.videoStats.value,
+                "stop() must clear the published video stats with the item (chassis reset)",
+            )
+            assertEquals(
+                0L,
+                engine.bufferedPositionMs.value,
+                "stop() must clear the buffered scalar with the item (chassis reset)",
+            )
+            assertTrue(engine.bufferedRanges.value.isEmpty(), "stop() must clear the buffered ranges")
+            assertEquals(null, engine.liveSubtitleCue.value, "stop() must clear the live subtitle cue")
+            assertEquals(EnginePlaybackState.IDLE, engine.playbackState.value, "stop() parks the transport state")
+            assertFalse(engine.isPlaying.value, "stop() parks the playing leaf")
         } finally {
             engine.release()
+        }
+    }
+
+    /**
+     * Test subclass seeding the chassis's protected published leaves with a
+     * dead item's state — the only seam to non-default stats/buffered values
+     * (the leaves are written by the stats projector / buffer intake, neither
+     * of which a missing-file load drives deterministically).
+     */
+    private class StopSeedEngine : MpvDesktopEngine(
+        extraOptions = mapOf("vo" to "null", "ao" to "null"),
+    ) {
+        fun seedDeadItemState() {
+            _videoStats.value = EngineVideoStats(videoCodec = "seeded-codec")
+            _bufferedPositionMs.value = 123_456L
+            _bufferedRanges.value = listOf(0L..123_456L)
+            _liveSubtitleCue.value = "seeded cue"
         }
     }
 

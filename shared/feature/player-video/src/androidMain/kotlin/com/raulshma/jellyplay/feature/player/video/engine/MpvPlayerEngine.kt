@@ -97,9 +97,6 @@ class MpvPlayerEngine(
         // so a no-render bug can be traced end-to-end without logcat drowning.
         private val MPV_SUBTITLE_LOG_PATTERN =
             Regex("(?i)(sub|subtitle|libass|webvtt|vtt|srt|ssa|ass|ffmpeg|http|stream|vo/|demux|cplayer|vd)")
-        // Split pattern for [executeUserCommand]'s raw command line — hoisted
-        // because the split compiles it on every mpv command dispatch.
-        private val WHITESPACE_REGEX = Regex("\\s+")
     }
 
     private val isLowRamDevice by lazy { EngineDeviceProfile.isLowRamDevice(context) }
@@ -893,20 +890,10 @@ class MpvPlayerEngine(
                 ),
             )
 
-            val afFilters = mutableListOf<String>()
-            // Normalization filters (DYNAMIC compression / TRACK-ALBUM loudnorm).
-            if (currentConfig.audioEffects.audioNormalizationEnabled) {
-                audioNormalizationModeToAfFilter(currentConfig.audioEffects.audioNormalizationMode)?.let {
-                    afFilters.add(it)
-                }
-            }
-            // Dialogue-boost voice-band de-noise: cut sub-bass rumble below
-            // the ~85 Hz voice fundamental. Mirrors the HighPassFilterAudioProcessor
-            // stage on the ExoPlayer path. The EQ vocal-band lift is applied
-            // separately via the EqualizerHelper overlay (no af filter needed).
-            if (currentConfig.audioEffects.dialogueBoostEnabled) {
-                afFilters.add("highpass=f=80")
-            }
+            // The Android af subset (normalization + dialogue highpass) —
+            // the shared [mpvVideoAfChain] builder; at init the empty chain
+            // SKIPS the write entirely (the live site clears instead).
+            val afFilters = mpvVideoAfChain(currentConfig.audioEffects)
             if (afFilters.isNotEmpty()) {
                 mpv.setOptionString(MpvProperties.AF, afFilters.joinToString(","))
             }
@@ -1436,16 +1423,9 @@ class MpvPlayerEngine(
             // Rebuild the af chain when normalization OR dialogue-boost changes,
             // since dialogue boost contributes a highpass stage to the chain.
             if (delta.audioAfChainChanged) {
-                val afFilters = mutableListOf<String>()
-                if (newAudioFx.audioNormalizationEnabled) {
-                    audioNormalizationModeToAfFilter(newAudioFx.audioNormalizationMode)?.let {
-                        afFilters.add(it)
-                    }
-                }
-                // Dialogue-boost rumble cut (mirrors ExoPlayer HighPassFilterAudioProcessor).
-                if (newAudioFx.dialogueBoostEnabled) {
-                    afFilters.add("highpass=f=80")
-                }
+                // The shared [mpvVideoAfChain] builder; live, an empty chain
+                // CLEARS the chain (init skipped the write instead).
+                val afFilters = mpvVideoAfChain(newAudioFx)
                 val filterString = afFilters.joinToString(",")
                 if (filterString.isNotEmpty()) {
                     mpv.setPropertyString(MpvProperties.AF, filterString)
@@ -1676,7 +1656,7 @@ class MpvPlayerEngine(
      */
     override fun executeUserCommand(command: String): Boolean {
         val mpv = mpvView?.mpv ?: return false
-        val args = command.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+        val args = splitMpvUserCommand(command)
         if (args.isEmpty()) return false
         return try {
             // The JNI transport throws on a rejected command and returns an

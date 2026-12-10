@@ -1688,10 +1688,12 @@ class ExoPlayerEngine(
 
         if (delta.audioEffectsChanged) {
             applyAudioEffects()
-            // No delta flag pins this sub-arm — it is a derived
-            // AudioEffectsConfig predicate, not a config slice — so it keeps
-            // re-diffing the two configs directly.
-            if (requiresAudioPipelineReconfiguration(oldConfig.audioEffects, newConfig.audioEffects)) {
+            // The pipeline-reconfiguration gate is exactly the three delta
+            // flags (channel-mix trio ‖ normalization pair + dialogue-boost
+            // enabled ‖ spatial toggle) — the equivalence with the former
+            // `requiresAudioPipelineReconfiguration` re-diff is pinned by
+            // `EngineConfigDeltaTest`.
+            if (delta.channelMixChanged || delta.audioAfChainChanged || delta.spatialAudioChanged) {
                 reconfigureAudioPipeline()
             }
             // The spatial inputs (advisory toggle, headphones-only

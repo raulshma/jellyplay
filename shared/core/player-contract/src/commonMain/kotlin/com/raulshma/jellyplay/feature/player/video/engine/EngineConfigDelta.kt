@@ -92,6 +92,19 @@ data class EngineConfigDelta(
      */
     val audioAfChainChanged: Boolean,
     /**
+     * `spatialAudioEnabled` moved — ExoPlayer's audio-pipeline reconfiguration
+     * gate half. The spatial toggle flips what the in-sink channel-mix
+     * processor is told (downmix neutralized + speaker cap lifted while
+     * spatial is effective), so it needs the same pipeline re-run the
+     * channel-mix knobs get: `channelMixChanged || audioAfChainChanged ||
+     * spatialAudioChanged` is exactly the former
+     * `requiresAudioPipelineReconfiguration` predicate (pinned by
+     * `EngineConfigDeltaTest`'s equivalence table). `spatialAudioOnlyHeadphones`
+     * is deliberately absent: it only narrows WHEN the gate applies (the
+     * route evaluation), never the processor state itself.
+     */
+    val spatialAudioChanged: Boolean,
+    /**
      * The AudioEffect session group moved — dialogue-boost strength/enabled,
      * night-mode strength/enabled, or equalizer enabled (Android's AudioEffect
      * re-apply; no mpv property consumes it).
@@ -113,6 +126,7 @@ data class EngineConfigDelta(
             audioEffectsChanged = false,
             channelMixChanged = false,
             audioAfChainChanged = false,
+            spatialAudioChanged = false,
             audioSessionEffectsChanged = false,
             videoEffectsChanged = false,
         )
@@ -143,6 +157,7 @@ data class EngineConfigDelta(
                 audioAfChainChanged = oldAudioFx.audioNormalizationEnabled != newAudioFx.audioNormalizationEnabled ||
                     oldAudioFx.audioNormalizationMode != newAudioFx.audioNormalizationMode ||
                     oldAudioFx.dialogueBoostEnabled != newAudioFx.dialogueBoostEnabled,
+                spatialAudioChanged = oldAudioFx.spatialAudioEnabled != newAudioFx.spatialAudioEnabled,
                 audioSessionEffectsChanged = oldAudioFx.dialogueBoostStrength != newAudioFx.dialogueBoostStrength ||
                     oldAudioFx.dialogueBoostEnabled != newAudioFx.dialogueBoostEnabled ||
                     oldAudioFx.nightModeStrength != newAudioFx.nightModeStrength ||

@@ -29,7 +29,6 @@ import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilities
 import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilityMatrix
 import com.raulshma.jellyplay.feature.player.video.engine.EngineConfig
 import com.raulshma.jellyplay.feature.player.video.engine.EngineError
-import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
 import com.raulshma.jellyplay.feature.player.video.engine.EnginePositionTicker
 import com.raulshma.jellyplay.feature.player.video.engine.EngineStateChassis
 import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
@@ -54,6 +53,7 @@ import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvSubtitleSideLoa
 import com.raulshma.jellyplay.feature.player.video.engine.mpv.MpvVideoEffectChain
 import com.raulshma.jellyplay.feature.player.video.engine.PlaybackRequest
 import com.raulshma.jellyplay.feature.player.video.engine.PlaybackVolumePolicy
+import com.raulshma.jellyplay.feature.player.video.engine.splitMpvUserCommand
 import com.raulshma.jellyplay.feature.player.video.engine.StatsPublishGuard
 import com.raulshma.jellyplay.feature.player.video.engine.SubtitleSource
 import com.raulshma.jellyplay.feature.player.video.engine.TimePosDedupe
@@ -949,9 +949,6 @@ open class MpvDesktopEngine(
         val context = aliveCtx() ?: return
         binding.command(MpvProperties.CMD_STOP)
         core.resetFoldLatches()
-        timePosDedupe.reset()
-        statsGuard.reset()
-        staticStatsCache.invalidate()
         core.cachedPositionMs = 0L
         core.cachedDurationMs = 0L
         // The server rung of the duration ladder dies with the item — leaving
@@ -960,13 +957,15 @@ open class MpvDesktopEngine(
         // the desktop's stop is its per-item teardown, so the fallback dies
         // here).
         core.serverDurationMs = 0L
-        _playbackState.value = EnginePlaybackState.IDLE
-        _isPlaying.value = false
-        _availableTracks.value = emptyList()
-        _liveSubtitleCue.value = null
-        _currentCues.value = emptyList()
-        // The stopped file's buffer ranges die with it.
-        _bufferedRanges.value = emptyList()
+        // The full published-state reset rides the chassis (the same reset
+        // release() runs): transport leaves, cues/tracks/live cue, buffered
+        // scalar + ranges, and — via [onResetItemScopedState] — the time-pos
+        // dedupe, stats guard and static-stats cache. This intentionally
+        // also resets `_videoStats` + `_bufferedPositionMs`, which the former
+        // hand ladder here left published from the stopped file (the drift
+        // the chassis reset exists to prevent — pinned by
+        // MpvDesktopEngineAndroidParityTest's stop pin).
+        resetPublishedEngineState()
         // The HDR verdict belongs to the (now stopped) file — clear it with
         // the rest of the per-item derived state (the probe latch is the
         // core's; the badge latches are this engine's).
@@ -1127,7 +1126,7 @@ open class MpvDesktopEngine(
      * contract).
      */
     override fun executeUserCommand(command: String): Boolean {
-        val args = command.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+        val args = splitMpvUserCommand(command)
         if (args.isEmpty()) return false
         return binding.command(*args.toTypedArray())
     }
@@ -1568,8 +1567,5 @@ open class MpvDesktopEngine(
 
         /** The one-line stats fallback notice when passthrough is on but the target stayed SDR. */
         private const val HDR_SDR_FALLBACK_NOTICE = "SDR display - tone mapping active"
-
-        /** Split pattern for [executeUserCommand]'s raw command line — compiled once, not per dispatch. */
-        private val WHITESPACE_REGEX = Regex("\\s+")
     }
 }

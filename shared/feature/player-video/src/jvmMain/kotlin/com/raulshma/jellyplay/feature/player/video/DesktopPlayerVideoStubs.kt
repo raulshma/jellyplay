@@ -8,29 +8,15 @@ import com.raulshma.jellyplay.core.datastore.syncplaycast.SyncPlayCastStore
 import com.raulshma.jellyplay.core.model.PlaybackMode
 import com.raulshma.jellyplay.core.model.PlayerType
 import com.raulshma.jellyplay.core.model.TrickplayInfo
-import com.raulshma.jellyplay.feature.player.video.engine.AspectRatio
-import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilities
-import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilityMatrix
-import com.raulshma.jellyplay.feature.player.video.engine.EngineConfig
-import com.raulshma.jellyplay.feature.player.video.engine.EngineError
-import com.raulshma.jellyplay.feature.player.video.engine.EnginePlaybackState
-import com.raulshma.jellyplay.feature.player.video.engine.EngineVideoStats
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
-import com.raulshma.jellyplay.feature.player.video.engine.MediaTrack
-import com.raulshma.jellyplay.feature.player.video.engine.PlaybackRequest
+import com.raulshma.jellyplay.feature.player.video.engine.NoOpMediaEngine
 import com.raulshma.jellyplay.feature.player.video.engine.PlayerEngineFactory
-import com.raulshma.jellyplay.feature.player.video.engine.SubtitleEvent
 import com.raulshma.jellyplay.feature.player.video.engine.SubtitleSource
 import com.raulshma.jellyplay.feature.player.video.engine.TimedCue
-import com.raulshma.jellyplay.core.model.SubtitleStyle
-import com.raulshma.jellyplay.core.model.TrackType
 import com.raulshma.jellyplay.feature.player.video.trickplay.TrickplayController
 import java.io.File
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Desktop (jvmMain) stubs for the video player seams: the desktop
@@ -44,74 +30,13 @@ import kotlinx.coroutines.flow.emptyFlow
  * jvmTest suite builds its own fakes and never resolves Koin.
  */
 
-/** Inert engine (JvmNoOpEngine twin of androidMain's NoOpEngine, minus the View surface). */
-internal class JvmNoOpEngine : MediaEngine {
-
-    override val capabilities: EngineCapabilities = EngineCapabilityMatrix.EXTERNAL
-    override val displayName: String = PlayerType.EXTERNAL.displayName
-
-    private val _playbackState = MutableStateFlow(EnginePlaybackState.IDLE)
-    override val playbackState: StateFlow<EnginePlaybackState> = _playbackState.asStateFlow()
-
-    private val _isPlaying = MutableStateFlow(false)
-    override val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
-
-    private val _bufferedPositionMs = MutableStateFlow(0L)
-    override val bufferedPositionMs: StateFlow<Long> = _bufferedPositionMs.asStateFlow()
-
-    private val _videoStats = MutableStateFlow(EngineVideoStats())
-    override val videoStats: StateFlow<EngineVideoStats> = _videoStats.asStateFlow()
-
-    private val _availableTracks = MutableStateFlow(emptyList<MediaTrack>())
-    override val availableTracks: StateFlow<List<MediaTrack>> = _availableTracks.asStateFlow()
-
-    override val currentCues: StateFlow<List<TimedCue>> = MutableStateFlow(emptyList())
-
-    override val liveSubtitleCue: StateFlow<CharSequence?> = MutableStateFlow(null)
-
-    private val _pollingIntervalMs = MutableStateFlow(0L)
-    override val pollingIntervalMs: StateFlow<Long> = _pollingIntervalMs.asStateFlow()
-
-    private val _videoStatsEnabled = MutableStateFlow(false)
-    override val videoStatsEnabled: StateFlow<Boolean> = _videoStatsEnabled.asStateFlow()
-
-    override val currentPositionMs: Long = 0L
-    override val durationMs: Long = 0L
-    override val positionFlow: Flow<Long> = emptyFlow()
-    override val errorFlow: Flow<EngineError> = emptyFlow()
-    override val subtitleEvents: Flow<SubtitleEvent> = emptyFlow()
-    override val playbackSpeed: Float = 1f
-    override val audioSessionId: Int = -1
-
-    @Volatile
-    private var volumeValue: Float = 1f
-    override val volume: Float get() = volumeValue
-
-    override fun load(request: PlaybackRequest) { /* no-op: no desktop engine yet */ }
-    override fun release() { /* no-op */ }
-    override fun play() { /* no-op */ }
-    override fun pause() { /* no-op */ }
-    override fun stop() { /* no-op */ }
-    override fun seekTo(positionMs: Long) { /* no-op */ }
-    override fun setPlaybackSpeed(speed: Float) { /* no-op */ }
-    override fun setPollingIntervalMs(ms: Long) { /* no-op */ }
-    override fun setVideoStatsEnabled(enabled: Boolean) { /* no-op */ }
-    override fun updateConfig(config: EngineConfig) { /* no-op */ }
-    override fun selectTrack(type: TrackType, index: Int) { /* no-op */ }
-    override fun setMaxVideoBitrate(bps: Int?) { /* no-op */ }
-    override fun setVolume(value: Float, isUserChange: Boolean) {
-        volumeValue = value.coerceIn(0f, 1f)
-    }
-
-    override fun increaseVolume(delta: Float) = setVolume(volumeValue + delta)
-    override fun decreaseVolume(delta: Float) = setVolume(volumeValue - delta)
-    override fun setMuted(muted: Boolean) {
-        if (muted) setVolume(0f)
-    }
-
-    override fun applySubtitleStyle(style: SubtitleStyle) { /* no-op */ }
-    override fun setAspectRatio(ratio: AspectRatio) { /* no-op */ }
-}
+/**
+ * Inert engine: the jvmMain face of the common `NoOpMediaEngine` (minus any
+ * View surface — desktop has none). Kept under this name for its call sites
+ * (the EXTERNAL factory pick below, the test harness); the body lives in
+ * commonMain beside the Android `NoOpEngine` twin.
+ */
+internal class JvmNoOpEngine : NoOpMediaEngine()
 
 /**
  * Public (not internal) so the app-side desktop engine factory
