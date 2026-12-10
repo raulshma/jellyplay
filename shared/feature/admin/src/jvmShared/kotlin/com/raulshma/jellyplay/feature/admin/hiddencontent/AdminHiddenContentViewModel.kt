@@ -12,7 +12,9 @@ import com.raulshma.jellyplay.core.model.LibraryFilters
 import com.raulshma.jellyplay.core.model.ManagedUser
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.hiddenTargetTypeFor
+import com.raulshma.jellyplay.core.ui.viewmodel.IdEnricher
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +52,42 @@ class AdminHiddenContentViewModel(
 
     private val _state = MutableStateFlow(AdminHiddenUiState())
     val state: StateFlow<AdminHiddenUiState> = _state.asStateFlow()
+
+    /**
+     * Metadata resolved so far, id → item, cached across [loadEntries] calls
+     * (pruned to the selected user's current entries on every reconcile).
+     *
+     * Declared delta (the cross-call cache): pre-adoption every load —
+     * including each unhide/hide/clear mutation's reload — re-fetched every
+     * entry's detail fresh, so server-side metadata changes surfaced on the
+     * next load. Now an id's metadata is fetched once for this ViewModel's
+     * lifetime (until the id leaves the list and returns), trading that
+     * per-call freshness for no repeated fetches.
+     */
+    private val resolvedItems = mutableMapOf<String, MediaItem>()
+
+    /** The entries of the latest landed load — the rows the publish renders. */
+    private var publishedEntries: List<HiddenContentEntry> = emptyList()
+    private var hydrateJob: Job? = null
+    private var loadJob: Job? = null
+
+    /**
+     * The hydration pass — the HiddenContentViewModel template: one detail
+     * fetch at a time (concurrency 1; the pre-adoption loop was sequential
+     * too), the [IdEnricher.Retry.NEVER] failed-id latch, a cancel of the
+     * previous pass on every reconcile supersession, and the merge/onSettled
+     * loading fall at the first settle (the twin's semantics).
+     */
+    private val hydrater = IdEnricher<String, MediaItem>(
+        scope = scope,
+        concurrency = 1,
+        retry = IdEnricher.Retry.NEVER,
+        fetch = { id -> detailFeed.getMediaDetail(id, force = false).getOrNull()?.item },
+        merge = { id, item ->
+            resolvedItems[id] = item
+            publish(loading = false)
+        },
+    )
 
     init {
         loadUsers()
@@ -127,17 +165,50 @@ class AdminHiddenContentViewModel(
     }
 
     private fun loadEntries(userId: String) {
-        scope.launch {
+        // Supersession: a newer load cancels the previous load coroutine (its
+        // entries fetch included), and reconcile cancels the previous
+        // hydration pass — replacing the pre-adoption end-of-loop stale
+        // guard on the publish. The selection check below remains for the
+        // entries phase only: a mutation reload can land after the admin
+        // has switched users, and must not reconcile the old user's entries
+        // under the new selection.
+        loadJob?.cancel()
+        loadJob = scope.launch {
             _state.update { it.copy(loading = true) }
             val entries = hiddenRepository.adminList(userId).orEmpty()
-            val items = mutableMapOf<String, MediaItem>()
-            for (entry in entries) {
-                detailFeed.getMediaDetail(entry.itemId, force = false)
-                    .getOrNull()?.item?.let { items[entry.itemId] = it }
-            }
             if (_state.value.selectedUserId == userId) {
-                _state.update { it.copy(entries = entries, items = items, loading = false) }
+                reconcile(entries)
             }
+        }
+    }
+
+    private fun reconcile(entries: List<HiddenContentEntry>) {
+        prune(entries.map { it.itemId }.toSet())
+        publishedEntries = entries
+        publish(loading = false)
+        val missing = entries.map { it.itemId }.distinct()
+            .filter { it !in resolvedItems && !hydrater.hasFailed(it) }
+        if (missing.isEmpty()) return
+        publish(loading = true)
+        hydrateJob?.cancel()
+        hydrateJob = hydrater.enrich(
+            ids = missing,
+            onSettled = { publish(loading = false) },
+        )
+    }
+
+    private fun prune(ids: Set<String>) {
+        resolvedItems.keys.retainAll(ids)
+        hydrater.pruneFailures(ids)
+    }
+
+    private fun publish(loading: Boolean) {
+        _state.update { current ->
+            current.copy(
+                entries = publishedEntries,
+                items = resolvedItems.toMap(),
+                loading = loading,
+            )
         }
     }
 }
