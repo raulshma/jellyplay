@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
  * re-entry guard and its reload-after-failure re-arm live in
  * [DeferredFetchCoordinator.load], unchanged.
  */
-class MusicDetailHost<C>(
+internal class MusicDetailHost<C>(
     scope: CoroutineScope,
     userDataChanges: Flow<UserDataChange>,
     fetch: suspend (id: String, force: Boolean) -> C,

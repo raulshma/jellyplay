@@ -88,12 +88,14 @@ internal class CurrentTrackDetailHolder(
                             ?: return@flow
                         val favorite = detail.item.isFavorite
                         val hash = detail.item.blurHashes.primary
+                        // Superseded while suspended: drop the landing AND
+                        // the cache puts — a dropped fetch must not replay
+                        // its (possibly stale) favorite/hash on a later
+                        // return to this track without a fresh read.
+                        currentCoroutineContext().ensureActive()
                         favoriteCache.put(itemId, favorite)
                         if (hash != null) blurHashCache.put(itemId, hash)
                         else blurHashCache.put(keySentinel(itemId), "")
-                        // Superseded while suspended: drop the landing (the
-                        // cache puts above are this item's own correct data).
-                        currentCoroutineContext().ensureActive()
                         emit(Landing(itemId, favorite, hash))
                     }
                 }

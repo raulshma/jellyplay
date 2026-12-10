@@ -592,21 +592,26 @@ internal class EditorViewModel(
      */
     private fun handleLoadConfiguredSubtitleProviders() {
         launch {
-            runCatchingRethrowingCancellation { subtitleProviderRepository.configuredProviders().first() }
-                .onSuccess { configured -> _uiState.update { it.copy(configuredSubtitleProviders = configured) } }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
+            try {
+                val configured = subtitleProviderRepository.configuredProviders().first()
+                _uiState.update { it.copy(configuredSubtitleProviders = configured) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Exception, not Throwable — the fetchEditorData pin: an
+                // Error still propagates instead of landing on the banner.
+                _uiState.update { it.copy(actionError = e.message) }
+            }
         }
     }
 
     /**
-     * Concurrent cross-provider subtitle search. Jellyfin + external-provider
-     * results are merged centrally in the repository; per-provider errors
-     * surface as chips.
-     */
-    /**
-     * The tracked multi-provider search job: a new search cancels the prior
-     * one, so overlapping searches cannot interleave partials or let an
-     * older final write overwrite a newer search's results.
+     * The tracked multi-provider search job (concurrent cross-provider
+     * search; Jellyfin + external-provider results are merged centrally in
+     * the repository, per-provider errors surface as chips): a new search
+     * cancels the prior one, so overlapping searches cannot interleave
+     * partials or let an older final write overwrite a newer search's
+     * results.
      */
     private var providerSubtitleSearchJob: Job? = null
 
@@ -662,13 +667,16 @@ internal class EditorViewModel(
                 _uiState.update { it.copy(actionError = e.message) }
             } finally {
                 // Settle in `finally` so a throw/cancel cannot strand
-                // Searching — but only THIS job's settle: a superseded
-                // search's finally must not clear the newer search's
-                // Searching phase. Identity against the tracked handle is
-                // the guard (a cancelled job fails ensureActive, so
-                // job-identity is what distinguishes "mine to settle").
-                if (providerSubtitleSearchJob === coroutineContext[Job]) {
-                    providerSubtitleSearchJob = null
+                // Searching — but only when this job still owns the phase:
+                // a superseded search's finally must not clear the newer
+                // search's Searching. The owner check also covers a body
+                // that completes synchronously under Main.immediate before
+                // the handle assignment lands: the tracked handle then
+                // still points at the (inactive) predecessor, which does
+                // not own the phase either, so this job settles.
+                val owner = providerSubtitleSearchJob
+                if (owner == null || owner === coroutineContext[Job] || !owner.isActive) {
+                    if (owner === coroutineContext[Job]) providerSubtitleSearchJob = null
                     _uiState.update { it.copy(providerSubtitleSearchPhase = ProviderSubtitleSearchPhase.Idle) }
                 }
             }
@@ -693,10 +701,11 @@ internal class EditorViewModel(
             else -> launch {
                 _uiState.update { it.copy(providerSubtitleDownloadPhase = ProviderSubtitleDownloadPhase.Downloading) }
                 // The settle lives in `finally` (no job handle here — unlike
-                // the search, overlapping downloads stay concurrent, each
-                // settling its own phase field) so a throw/cancel from the
-                // download or the save→upload choreography cannot strand
-                // Downloading forever.
+                // the search, overlapping downloads stay concurrent) so a
+                // throw/cancel from the download or the save→upload
+                // choreography cannot strand Downloading forever. The phase
+                // field is shared, so the first finisher settles it to Idle
+                // while a sibling may still run (pre-existing shape).
                 try {
                     subtitleProviderRepository.downloadExternal(result)
                         .onSuccess { file ->

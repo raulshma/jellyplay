@@ -538,6 +538,39 @@ class EditorViewModelSubtitlesTest {
     }
 
     @Test
+    fun `a mutation dispatched while Searching still runs`() = runTest {
+        // Pinned: controls stay ENABLED while the search spinner is up, and
+        // the folded runMutation handlers carry no loading guard — a
+        // delete dispatched mid-search executes (and does not disturb the
+        // search phase).
+        viewModel.onEvent(EditorUiEvent.LoadEditorData(itemId))
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<Unit>()
+        val row = searchResult(SubtitleProviderKind.WYZIE, "slow-row")
+        coEvery {
+            subtitleProviderRepository.searchAllStreaming(any(), any(), any(), any())
+        } coAnswers {
+            gate.await()
+            MergedSubtitleSearch(listOf(row), emptyMap())
+        }
+
+        viewModel.onEvent(EditorUiEvent.SearchAllSubtitleProviders("eng"))
+        runCurrent()
+        assertEquals(ProviderSubtitleSearchPhase.Searching, viewModel.uiState.value.providerSubtitleSearchPhase)
+
+        viewModel.onEvent(EditorUiEvent.DeleteSubtitle(2))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { editorRepository.deleteSubtitle(itemId, 2) }
+        assertEquals(ProviderSubtitleSearchPhase.Searching, viewModel.uiState.value.providerSubtitleSearchPhase)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(ProviderSubtitleSearchPhase.Idle, viewModel.uiState.value.providerSubtitleSearchPhase)
+    }
+
+    @Test
     fun `search throw settles the Searching phase instead of stranding it`() = runTest {
         viewModel.onEvent(EditorUiEvent.LoadEditorData(itemId))
         advanceUntilIdle()
