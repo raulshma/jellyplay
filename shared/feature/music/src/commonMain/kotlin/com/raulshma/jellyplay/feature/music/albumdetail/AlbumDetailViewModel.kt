@@ -1,10 +1,10 @@
 package com.raulshma.jellyplay.feature.music.albumdetail
 
+import com.raulshma.jellyplay.core.data.cast.projected
 import com.raulshma.jellyplay.core.data.download.DownloadIntake
 import com.raulshma.jellyplay.core.data.download.TrackDownloadActions
 import com.raulshma.jellyplay.core.data.download.TrackDownloadStatusWindow
 import com.raulshma.jellyplay.core.data.playback.InstantMixState
-import com.raulshma.jellyplay.core.data.playback.InstantMixStateHolder
 import com.raulshma.jellyplay.core.data.playback.toInstantMixOutcome
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
@@ -15,12 +15,11 @@ import com.raulshma.jellyplay.core.model.DownloadItem
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
-import com.raulshma.jellyplay.core.ui.viewmodel.DeferredFetchCoordinator
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredUserDataRefresher
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.feature.music.MixErrorMessage
+import com.raulshma.jellyplay.feature.music.MusicDetailHost
 import com.raulshma.jellyplay.feature.music.MusicQueuePlayer
-import com.raulshma.jellyplay.feature.music.toMixErrorMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -30,7 +29,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import com.raulshma.jellyplay.core.ui.message.UiMessage
 
 /** The album screen's all-or-nothing content aggregate (the detail+tracks pair). */
 private data class AlbumContent(
@@ -57,97 +55,72 @@ class AlbumDetailViewModel(
 ) : JellyPlayViewModel() {
 
     /**
-     * User-data changes while another screen is up (a track favorite flipped
-     * elsewhere, outbox drain landing) only mark the track list stale; the
-     * single silent forced reload fires when the album screen is next entered
-     * (see [DeferredUserDataRefresher]) — never mid-scroll. The whole load
-     * lifecycle — publish policy, back-stack re-entry guard and its
-     * reload-after-failure re-arm included — lives in
-     * [DeferredFetchCoordinator].
+     * The shared album/artist detail chassis (see [MusicDetailHost]):
+     * user-data changes while another screen is up only mark the track list
+     * stale; the single silent forced reload fires when the album screen is
+     * next entered (see [DeferredUserDataRefresher]) — never mid-scroll.
+     * This host supplies only the album divergences: the detail+tracks
+     * fetch, its load-error label, and the instant-mix fallback (the loaded
+     * detail item's name, resolved from the host's current content at
+     * mix-start time).
      */
-    private val fetchCoordinator = DeferredFetchCoordinator<String, AlbumContent>(
+    private val host = MusicDetailHost(
+        scope = scope,
         userDataChanges = userDataChanges.userDataChanges,
-        scope = scope,
         fetch = ::fetchAlbumData,
-    )
-
-    val deferredRefresher: DeferredUserDataRefresher get() = fetchCoordinator.deferredRefresher
-
-    private val _detail = composeState<MediaDetail?>(null)
-    val detail: MediaDetail? get() = _detail.value
-
-    // StateFlow (not composeState) so `trackDownloads` below can observe the
-    // loaded track ids and scope its downloads query to them.
-    private val _tracks = stateFlow<List<MediaItem>>(emptyList())
-    val tracks: List<MediaItem> get() = _tracks.value
-
-    private val _isLoading = composeState(true)
-    val isLoading: Boolean get() = _isLoading.value
-
-    // The load half of the screen's one error field, projected from the
-    // coordinator state. The mix half lives beside it: a mix error can only
-    // land over successfully loaded content (the mix button is unreachable
-    // from the error screen), and a load error never coexists with a mix
-    // error — so the fold never has to choose.
-    private val _loadError = composeState<MixErrorMessage?>(null)
-    private val _mixError = composeState<MixErrorMessage?>(null)
-    val error: MixErrorMessage? get() = _mixError.value ?: _loadError.value
-
-    // Instant-mix choreography (isStarting flag + first-track one-shot +
-    // outcome → error mapping) lives in the shared holder; the VM only adapts
-    // the facade call to the holder's pure outcome shape and folds holder
-    // errors into the screen's one `error` field (load and mix errors share
-    // it, exactly as before the fold).
-    private val instantMix = InstantMixStateHolder(
-        scope = scope,
+        loadErrorLabel = "Failed to load album",
         startMix = { seedItemId, fallbackName ->
             audioQueueFacade.startInstantMix(seedItemId, albumFallback = fallbackName).toInstantMixOutcome()
         },
+        mixFallbackName = { content -> content?.detail?.item?.name },
     )
 
-    val mixState: StateFlow<InstantMixState> = instantMix.state
+    val deferredRefresher: DeferredUserDataRefresher get() = host.deferredRefresher
 
-    val isStartingMix: Boolean get() = instantMix.state.value.isStarting
-    val mixFirstTrackId: String? get() = instantMix.state.value.firstTrackId
+    val detail: MediaDetail? get() = host.content?.detail
 
-    init {
-        // The load-state projection: this screen reads plain getters backed
-        // by Compose state, so the coordinator's state flow is mirrored into
-        // them (spinner, content pair, load error) — mechanically, with no
-        // per-host publish decisions left here.
-        launch {
-            fetchCoordinator.state.collect { st ->
-                _detail.value = st.value?.detail
-                _tracks.set(st.value?.tracks ?: emptyList())
-                _isLoading.value = st.isLoading
-                _loadError.value = st.error?.let { UiMessage.Raw(it.message ?: "Failed to load album") }
-            }
-        }
-        launch {
-            instantMix.errorFlow.collect { mixError -> _mixError.value = mixError.toMixErrorMessage() }
-        }
-    }
+    // Read-through projection of the host's content flow (not
+    // `stateIn(Eagerly)`): `trackDownloads` below observes the loaded track
+    // ids to scope its downloads query, and synchronous `.value` readers
+    // see the current tracks with zero dispatch latency — the host writes
+    // `contentFlow` in the same collector iteration that publishes the
+    // detail, exactly where the hand-rolled `_tracks.set(...)` sat.
+    private val _tracks: StateFlow<List<MediaItem>> =
+        host.contentFlow.projected { it?.tracks ?: emptyList() }
+    val tracks: List<MediaItem> get() = _tracks.value
+
+    val isLoading: Boolean get() = host.isLoading
+
+    // The screen's one error field (load half / mix half folded in the
+    // host — a mix error can only land over successfully loaded content,
+    // and a load error never coexists with a mix error).
+    val error: MixErrorMessage? get() = host.error
+
+    val mixState: StateFlow<InstantMixState> get() = host.mixState
+
+    val isStartingMix: Boolean get() = host.isStartingMix
+    val mixFirstTrackId: String? get() = host.mixFirstTrackId
 
     /**
      * The loud entry — the screen's `LaunchedEffect`, the error screen's
      * retry. The back-stack re-entry guard (an already-loaded album with no
-     * failed loud load behind it no-ops; a failed one re-arms) lives in
-     * [DeferredFetchCoordinator.load]; [force] is pull-to-refresh.
+     * failed loud load behind it no-ops; a failed one re-arms) lives in the
+     * host's coordinator; [force] is pull-to-refresh.
      */
     fun loadAlbum(albumId: String, force: Boolean = false) {
-        fetchCoordinator.load(albumId, force)
+        host.load(albumId, force)
     }
 
     fun refreshAlbum(albumId: String) {
-        loadAlbum(albumId, force = true)
+        host.refresh(albumId)
     }
 
     /**
      * The fetch behind both load paths, returning the whole detail+tracks
-     * pair and throwing on any failed half so [DeferredFetchCoordinator]
-     * owns the publish policy and failure re-arm: all-or-nothing holds for
-     * BOTH modes (never one fresh half beside one stale half), and the
-     * deferred silent regeneration keeps the last pair on failure
+     * pair and throwing on any failed half so the host's coordinator owns
+     * the publish policy and failure re-arm: all-or-nothing holds for BOTH
+     * modes (never one fresh half beside one stale half), and the deferred
+     * silent regeneration keeps the last pair on failure
      * (serve-stale-while-revalidate, same philosophy as the detail screens).
      */
     private suspend fun fetchAlbumData(albumId: String, force: Boolean): AlbumContent {
@@ -180,11 +153,13 @@ class AlbumDetailViewModel(
     }
 
     fun startInstantMix(albumId: String) {
-        instantMix.start(albumId, detail?.item?.name)
+        // The album-name fallback is resolved by the host from its current
+        // content (the loaded detail item's name) at mix-start time.
+        host.startInstantMix(albumId)
     }
 
     fun consumeMixEvent() {
-        instantMix.consumeStartedEvent()
+        host.consumeMixEvent()
     }
 
     fun getImageUrl(itemId: String): String =
@@ -198,7 +173,7 @@ class AlbumDetailViewModel(
     // ever looks up its ~10-20 tracks, so the IN-scoped query re-reads a
     // handful of rows per tick rather than the whole table.
     @OptIn(ExperimentalCoroutinesApi::class)
-    val trackDownloads: StateFlow<Map<String, DownloadItem>> = _tracks.flow
+    val trackDownloads: StateFlow<Map<String, DownloadItem>> = _tracks
         .flatMapLatest { tracks ->
             if (tracks.isEmpty()) {
                 flowOf(emptyMap())
