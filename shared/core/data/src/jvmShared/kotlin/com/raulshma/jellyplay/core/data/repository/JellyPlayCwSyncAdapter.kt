@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryStore
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -67,25 +66,18 @@ class JellyPlayCwSyncAdapter(
     override suspend fun snapshot(): Map<String, JsonElement> =
         hiddenItemIds().associate { keyOf(it) to HIDDEN_VALUE }
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         if (entries.isEmpty()) return
         val hides = mutableListOf<String>()
-        val unhides = mutableListOf<String>()
-        for ((key, value) in entries) {
+        for ((key, _) in entries) {
             val itemId = parseKey(key) ?: continue
-            if (value is JsonNull) {
-                // Defensive: the engine routes tombstones through
-                // [deleteRemote]; a null here is treated identically.
-                unhides += itemId
-            } else {
-                hides += itemId
-            }
+            hides += itemId
         }
-        if (hides.isEmpty() && unhides.isEmpty()) return
+        if (hides.isEmpty()) return
         // ONE read-modify-write per batch: the projection may lag the last
         // edit by a dispatch, so batching avoids reading a stale set between
         // two writes.
-        homeDiscoveryStore.setHiddenCwItemIds(hiddenItemIds() - unhides.toSet() + hides.toSet())
+        homeDiscoveryStore.setHiddenCwItemIds(hiddenItemIds() + hides.toSet())
     }
 
     override suspend fun deleteLocally(keys: Set<String>) {

@@ -189,6 +189,32 @@ class JellyPlayHomeLayoutSyncAdapterTest {
         assertEquals(HomeSectionType.NEXT_UP, homeStore.homeDiscovery.value.homeSectionOrder.first())
     }
 
+    @Test
+    fun applyRemote_jsonNullValue_leavesLocalSliceAndMirrorEntryIntact() = runBlocking {
+        homeStore.setEnabledHomeSectionTypes(setOf(HomeSectionType.FAVORITES))
+        settle { it.enabledHomeSectionTypes == setOf(HomeSectionType.FAVORITES) }
+        adapter.markSynced(adapter.snapshot())
+
+        // The base partitions JsonNull to deleteRemote — this adapter's
+        // deliberate no-op override: no local work, no mirror clear, so
+        // the still-standing domain never re-reads as a perpetual re-push.
+        adapter.applyRemote(mapOf("home_enabled_section_types" to JsonNull))
+
+        assertEquals(
+            setOf(HomeSectionType.FAVORITES),
+            homeStore.homeDiscovery.value.enabledHomeSectionTypes,
+        )
+        assertEquals(
+            "[\"FAVORITES\"]",
+            mirrorStore.data.first()[
+                stringPreferencesKey(
+                    JpsyncReservation.mirrorKey("homelayout", "home_enabled_section_types"),
+                ),
+            ],
+        )
+        assertTrue(adapter.dirtyValues(adapter.snapshot()).isEmpty())
+    }
+
     // ------------------------------------------------------------------
     // no tombstones: a cleared domain is a default-value write, never a
     // cross-device delete

@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import okio.Path.Companion.toPath
 import kotlin.test.AfterTest
@@ -386,6 +387,58 @@ class MirrorProfileSyncAdapterRoundTripTest {
                 adapter.deleteRemote(setOf(tombstoneKey))
                 assertTrue(adapter.deletedKeys(adapter.snapshot()).isEmpty(), "${case.name}: the adopted tombstone stops reading deleted")
             }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // the base JsonNull partition: applyRemote(JsonNull) adopts as a
+    // delete for every adapter (through its own deleteRemote semantics)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun everyAdapter_jsonNullApplyRemovesSeededKey() = runBlocking {
+        cases().forEach { case ->
+            val adapter = case.adapter
+            case.seed()
+            val synced = adapter.snapshot()
+            assertTrue(case.keys.all { it in synced.keys }, "${case.name}: seeded keys must snapshot")
+            adapter.markSynced(synced)
+
+            adapter.applyRemote(case.keys.associateWith { JsonNull })
+
+            // cw reads the home projection's StateFlow value — settle it
+            // before the snapshot assertion (the suite's bounded-wait idiom).
+            if (case.name == "cw") settleHome { it.hiddenCwItemIds.isEmpty() }
+
+            val after = adapter.snapshot()
+            when (case.name) {
+                // Custom expectation, not force-fit absent: homelayout's
+                // snapshot ALWAYS carries all six domains, and its no-op
+                // deleteRemote leaves the seeded domains standing.
+                "homelayout" -> assertEquals(
+                    case.keys,
+                    after.keys,
+                    "${case.name}: every domain still carries its value",
+                )
+
+                // Custom expectation: integrations RESETS write the default
+                // (seerr_enabled back to false) — present, never removed,
+                // by the value-only rule.
+                "integrations" -> assertEquals(
+                    JsonPrimitive(false),
+                    after["seerr_enabled"],
+                    "${case.name}: the reset wrote the key's default",
+                )
+
+                else -> assertTrue(
+                    case.keys.none { it in after.keys },
+                    "${case.name}: the JsonNull-adopted keys leave the snapshot",
+                )
+            }
+            assertTrue(
+                adapter.deletedKeys(after).isEmpty(),
+                "${case.name}: an adopted JsonNull must not read as an outbound tombstone",
+            )
         }
     }
 

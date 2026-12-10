@@ -79,17 +79,11 @@ class JellyPlayReaderSyncAdapter(
             .mapKeys { (itemId, _) -> keyOf(itemId) }
             .mapValues { (_, rows) -> rows.toJsonArray() }
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         val deletes = mutableSetOf<String>()
         val upserts = mutableListOf<BookAnnotationEntity>()
         for ((key, value) in entries) {
             val itemId = parseKey(key) ?: continue
-            if (value is JsonNull) {
-                // Defensive: the engine routes tombstones through
-                // [deleteRemote]; a null here is treated identically.
-                deletes += itemId
-                continue
-            }
             val rows = value.toRowsOrNull(itemId) ?: continue
             // The pulled list replaces the book's whole local set.
             deletes += itemId

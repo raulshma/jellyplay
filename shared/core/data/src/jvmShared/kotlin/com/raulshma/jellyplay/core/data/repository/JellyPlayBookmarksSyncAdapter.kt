@@ -74,18 +74,12 @@ class JellyPlayBookmarksSyncAdapter(
     override suspend fun snapshot(): Map<String, JsonObject> =
         bookmarkDao.getAll().associate { keyOf(it) to valueOf(it) }
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         if (entries.isEmpty()) return
         val deletes = mutableListOf<BookBookmarkJoinKey>()
         val upserts = mutableListOf<BookBookmarkEntity>()
         for ((key, value) in entries) {
             val location = parseKey(key) ?: continue
-            if (value is JsonNull) {
-                // Defensive: the engine routes tombstones through
-                // [deleteRemote]; a null here is treated identically.
-                deletes += BookBookmarkJoinKey(location.first, location.second)
-                continue
-            }
             val entity = value.toEntityOrNull(location) ?: continue
             // The join key IS the row identity in the sync model (the reader's
             // own toggle-match rule): every local twin at this position goes
