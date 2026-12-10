@@ -45,9 +45,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -107,9 +105,6 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_start_live
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stop_live_cd
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_tab_activity_log
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_tab_log_files
-
-/** Typing pause before the message filter runs off Main. */
-private const val LOG_SEARCH_DEBOUNCE_MS = 300L
 
 /** Duration for which newly appended log lines stay highlighted. */
 private const val LOG_HIGHLIGHT_DURATION_MS = 4_000L
@@ -205,56 +200,22 @@ fun LogsScreen(
                 }
             }
 
-            // Message-text filter. Applies to whichever tab is active.
-            var searchQuery by remember { mutableStateOf("") }
+            // Message-text filter. Applies to whichever tab is active. The
+            // raw query + all three filtered mirrors live in the VM (the
+            // debounced collector in its init) — this screen is render-only.
             SearchField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
+                value = state.searchQuery,
+                onValueChange = viewModel::updateSearchQuery,
                 placeholder = stringResource(Res.string.admin_logs_search_placeholder),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
-            // Resolve the filtered list once per recomposition.
-            val query = searchQuery.trim()
             when (state.selectedTabIndex) {
                 0 -> {
-                    // The selected file as ONE atomic value — name, content and
-                    // lines change together (the former name/content/lines
-                    // triple could tear mid-load), so keying the filter on the
-                    // instance covers every publish.
-                    val loadedFile = (state.panelPhase as? LogPanelPhase.Loaded)?.file
-                    // Keyed on file identity (name) rather than SelectedLogFile
-                    // instance so 5 s polls updating the same file never flash
-                    // the full unfiltered tail before re-applying the query.
-                    var filteredLines by remember(loadedFile?.name) {
-                        mutableStateOf(
-                            if (query.isEmpty()) loadedFile?.lines.orEmpty() else emptyList()
-                        )
-                    }
-                    var lastDebouncedQuery by remember(loadedFile?.name) { mutableStateOf(query) }
-                    LaunchedEffect(loadedFile, query) {
-                        val lines = loadedFile?.lines.orEmpty()
-                        if (query.isEmpty()) {
-                            lastDebouncedQuery = query
-                            filteredLines = lines
-                        } else {
-                            if (query != lastDebouncedQuery) {
-                                delay(LOG_SEARCH_DEBOUNCE_MS)
-                                lastDebouncedQuery = query
-                            }
-                            filteredLines = withContext(Dispatchers.Default) {
-                                lines.filter { query in it.text }
-                            }
-                        }
-                    }
-                    val filteredFiles = remember(state.logFiles, query) {
-                        if (query.isEmpty()) state.logFiles
-                        else state.logFiles.filter { query in it.name }
-                    }
                     LogFilesTab(
-                        logFiles = filteredFiles,
+                        logFiles = state.filteredLogFiles,
                         panelPhase = state.panelPhase,
-                        lines = filteredLines,
+                        lines = state.filteredLogLines,
                         isPollingActive = state.isLogPollingActive,
                         onTogglePolling = { viewModel.toggleLogPolling() },
                         onFileClick = { viewModel.loadLogFile(it) },
@@ -264,23 +225,8 @@ fun LogsScreen(
                     )
                 }
                 1 -> {
-                    // Same off-main + typing-pause filter as the file tab —
-                    // the paged activity list grows with every more-load.
-                    var filteredEntries by remember { mutableStateOf(state.activityEntries) }
-                    LaunchedEffect(state.activityEntries, query) {
-                        if (query.isEmpty()) {
-                            filteredEntries = state.activityEntries
-                        } else {
-                            delay(LOG_SEARCH_DEBOUNCE_MS)
-                            filteredEntries = withContext(Dispatchers.Default) {
-                                state.activityEntries.filter { entry ->
-                                    query in entry.name || (entry.overview?.contains(query) == true) || query in entry.type
-                                }
-                            }
-                        }
-                    }
                     ActivityLogTab(
-                        entries = filteredEntries,
+                        entries = state.filteredActivityEntries,
                         isLiveActive = state.isLiveStreamActive,
                         liveEntryIds = state.liveEntryIds,
                         isLoadingMore = state.isLoadingMoreActivity,
