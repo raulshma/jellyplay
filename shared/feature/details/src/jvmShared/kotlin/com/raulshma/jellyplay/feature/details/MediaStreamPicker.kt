@@ -271,14 +271,8 @@ internal fun MediaInfoSection(
         val canPickAudio = audioOptions.size > 1
         val canPickSubtitle = subtitleOptions.size > 1
 
-        // The picked version's spec caption — fine print of the pills above it,
-        // hence grouped tighter than the section's own 12dp rhythm. It carries
-        // only what the page doesn't already show: no size or bitrate (the
-        // header's) and no audio channels (the audio pill's).
-        val specCaption = remember(videoStream, selectedAudio, container) {
-            mediaSpecChips(videoStream, selectedAudio, container).joinToString(" · ")
-        }
-
+        // The pills and their spec caption share a tighter rhythm than the
+        // section's own 12dp.
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -344,17 +338,7 @@ internal fun MediaInfoSection(
                 }
             }
 
-            if (specCaption.isNotEmpty()) {
-                // Rides the page's entrance fade one step behind its pills.
-                FadingItem(delayIndex = 1) {
-                    Text(
-                        text = specCaption,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
-            }
+            SpecCaption(videoStream = videoStream, audioStream = selectedAudio, container = container)
         }
 
         if (picker != null) {
@@ -508,6 +492,31 @@ internal fun MediaInfoSection(
 }
 
 /**
+ * The picked version's spec caption — fine print of the pills above it. It
+ * carries only what the page doesn't already show: no size or bitrate (the
+ * header's) and no audio channels (the audio pill's). The one home for the
+ * caption both media-info sections render; renders nothing when the picked
+ * version has no spec to show.
+ */
+@Composable
+private fun SpecCaption(videoStream: MediaStream?, audioStream: MediaStream?, container: String?) {
+    val caption = remember(videoStream, audioStream, container) {
+        mediaSpecChips(videoStream, audioStream, container).joinToString(" · ")
+    }
+    if (caption.isNotEmpty()) {
+        // Rides the page's entrance fade one step behind its pills.
+        FadingItem(delayIndex = 1) {
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+    }
+}
+
+/**
  * Offline (local) media-info section: a single row of read-only quality + audio
  * badges (probed from the downloaded file) followed by the interactive local
  * subtitle pill, mirroring the remote [MediaInfoSection] badge row so the two
@@ -559,9 +568,6 @@ internal fun LocalMediaInfoSection(
     val currentSubtitle = subtitles.firstOrNull { it.index == selectedSubtitleIndex }
     val subtitleLabel = currentSubtitle?.displayLabel() ?: subtitleOff
     var subtitleSheetOpen by remember { mutableStateOf(false) }
-    val specCaption = remember(videoStream, defaultAudio, container) {
-        mediaSpecChips(videoStream, defaultAudio, container).joinToString(" · ")
-    }
 
     Column(
         modifier = Modifier
@@ -611,17 +617,7 @@ internal fun LocalMediaInfoSection(
                 }
             }
 
-            if (specCaption.isNotEmpty()) {
-                // Rides the page's entrance fade one step behind its pills.
-                FadingItem(delayIndex = 1) {
-                    Text(
-                        text = specCaption,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
-            }
+            SpecCaption(videoStream = videoStream, audioStream = defaultAudio, container = container)
         }
 
         if (subtitleSheetOpen) {
