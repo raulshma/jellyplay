@@ -17,8 +17,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -368,5 +370,17 @@ class WatchHistoryRepositoryImplTest {
             mediaInfoApiClient.getItemsWithUserData(any(), any(), any(), any(), any(), any(), any())
         } returns Result.success(Pair(0, emptyList()))
         assertNull(repository.getMinimumActivityDate())
+    }
+
+    @Test
+    fun `cancellation during the minimum activity date lookup propagates`() = runTest {
+        coEvery {
+            mediaInfoApiClient.getItemsWithUserData(any(), any(), any(), any(), any(), any(), any())
+        } throws CancellationException("cancelled")
+
+        val probe = async { repository.getMinimumActivityDate() }
+        probe.join()
+
+        assertTrue(probe.isCancelled, "CE must cancel the caller, not read as 'no played items'")
     }
 }

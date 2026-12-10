@@ -24,9 +24,12 @@ import com.raulshma.jellyplay.core.database.entity.DownloadEntity
 import com.raulshma.jellyplay.core.model.DownloadItem
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.TimeSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -319,6 +322,8 @@ class DownloadRepositoryImpl(
             downloadDao.getInterruptedResumeRows(
                 listOf(DownloadStatus.PAUSED.name, DownloadStatus.FAILED.name)
             )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Failed to enumerate interrupted downloads for resume", e)
             return
@@ -346,6 +351,8 @@ class DownloadRepositoryImpl(
         ): List<String> = try {
             update(ids)
             ids
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Failed to resume $label", e)
             emptyList()
@@ -371,7 +378,14 @@ class DownloadRepositoryImpl(
         }
         for (id in resumedIds) {
             try {
+                // enqueueDownload itself is a plain (non-suspend) fun — the
+                // ensureActive() check is what surfaces caller cancellation
+                // here, so a cancelled pass stops enqueuing instead of
+                // running the remaining ids to completion.
+                currentCoroutineContext().ensureActive()
                 writer.enqueueDownload(id)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 // One bad enqueue must not abort the whole batch — the other
                 // interrupted downloads still resume this pass.

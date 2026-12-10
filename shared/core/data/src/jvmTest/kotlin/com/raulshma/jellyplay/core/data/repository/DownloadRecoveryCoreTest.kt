@@ -8,6 +8,8 @@ import com.raulshma.jellyplay.core.model.DownloadStatus
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -188,5 +190,34 @@ class DownloadRecoveryCoreTest {
         coVerify(exactly = 0) { downloadDao.updateProgress(any(), any(), any()) }
         coVerify(exactly = 1) { downloadEnqueuer.enqueueForRecovery("dl-d0") }
         coVerify(exactly = 1) { downloadEnqueuer.enqueueForRecovery("dl-q400") }
+    }
+
+    // ── CancellationException must propagate (real failures stay swallowed) ──
+
+    @Test
+    fun `cancellation during reconciliation propagates and skips pending recovery`() = runTest {
+        coEvery { downloadDao.getCompletedForReconciliation() } throws CancellationException("cancelled")
+        coEvery { downloadDao.getRecoveryRows(any()) } returns emptyList()
+        coEvery { downloadDao.getFailedDownloads() } returns emptyList()
+
+        val probe = async { recovery().recover() }
+        probe.join()
+
+        assertTrue("CE from reconciliation must cancel the caller", probe.isCancelled)
+        coVerify(exactly = 0) { downloadDao.getRecoveryRows(any()) }
+    }
+
+    @Test
+    fun `cancellation during pending recovery propagates`() = runTest {
+        coEvery { downloadDao.getCompletedForReconciliation() } returns emptyList()
+        coEvery { downloadDao.getFailedDownloads() } returns emptyList()
+        coEvery { downloadDao.getRecoveryRows(DownloadStatus.PENDING.name) } throws CancellationException("cancelled")
+
+        val probe = async { recovery().recover() }
+        probe.join()
+
+        assertTrue("CE from pending recovery must cancel the caller", probe.isCancelled)
+        coVerify(exactly = 0) { downloadDao.getRecoveryRows(DownloadStatus.DOWNLOADING.name) }
+        coVerify(exactly = 0) { downloadDao.getRecoveryRows(DownloadStatus.QUEUED.name) }
     }
 }

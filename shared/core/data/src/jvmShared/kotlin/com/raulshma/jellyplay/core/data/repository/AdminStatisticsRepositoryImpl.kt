@@ -20,6 +20,7 @@ import com.raulshma.jellyplay.core.model.UserStatistics
 import com.raulshma.jellyplay.core.network.api.AdminApiClient
 import com.raulshma.jellyplay.core.network.api.AuthApiClient
 import com.raulshma.jellyplay.core.network.api.MediaInfoApiClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -502,6 +503,8 @@ class AdminStatisticsRepositoryImpl constructor(
                 items = items.map { StatisticsMath.WatchTimeItem(it.runTimeTicks, it.playCount, it.lastPlayedDate) },
                 today = timeSource.today(java.time.ZoneId.systemDefault()),
             )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             StatisticsMath.WatchTimeBreakdown(0L, 0L, 0L, 0L)
         }

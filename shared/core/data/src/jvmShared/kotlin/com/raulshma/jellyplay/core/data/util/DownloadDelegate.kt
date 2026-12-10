@@ -10,6 +10,7 @@ import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.pathExtension
 import com.raulshma.jellyplay.core.model.StreamType
+import kotlinx.coroutines.CancellationException
 
 // V3 downloads conveyor: moved verbatim from the legacy :core:data shim
 // (same package). The `@ApplicationContext Context` ctor param was removed —
@@ -242,6 +243,8 @@ class DownloadDelegate(
                                             person.id, "Primary", CAST_IMAGE_WIDTH, parentDir,
                                             com.raulshma.jellyplay.core.data.repository.DownloadArtifacts.personImageFile(person.id),
                                         )
+                                    } catch (ce: CancellationException) {
+                                        throw ce
                                     } catch (_: Exception) {
                                         // Best-effort: a failed cast image must not
                                         // abort the download or other metadata writes.
@@ -266,6 +269,8 @@ class DownloadDelegate(
                                 localBackdrop,
                             )
                         }
+                    } catch (ce: CancellationException) {
+                        throw ce
                     } catch (e: Exception) {
                         Log.d(TAG, "Failed to persist offline images for ${request.mediaItemId}", e)
                     }
@@ -274,6 +279,8 @@ class DownloadDelegate(
                             if (!writer.downloadTrickplayData(request.mediaItemId, info, downloadItem.downloadPath)) {
                                 Log.d(TAG, "Trickplay sync failed for ${request.mediaItemId}")
                             }
+                        } catch (ce: CancellationException) {
+                            throw ce
                         } catch (_: Exception) {}
                     }
                     // Bundle external subtitles + intro/outro segments for offline use.
@@ -304,6 +311,8 @@ class DownloadDelegate(
                                 subtitleStreams,
                                 downloadItem.downloadPath,
                             )
+                        } catch (ce: CancellationException) {
+                            throw ce
                         } catch (e: Exception) {
                             Log.d(TAG, "Subtitles sync threw for ${request.mediaItemId}", e)
                             false
@@ -312,6 +321,8 @@ class DownloadDelegate(
                             Log.d(TAG, "Subtitles sync failed for ${request.mediaItemId}")
                             try {
                                 writer.markSubtitlesPending(request.mediaItemId)
+                            } catch (ce: CancellationException) {
+                                throw ce
                             } catch (e: Exception) {
                                 Log.d(TAG, "Failed to mark subtitles pending for ${request.mediaItemId}", e)
                             }
@@ -321,6 +332,8 @@ class DownloadDelegate(
                         if (!writer.downloadMediaSegments(request.mediaItemId, downloadItem.downloadPath)) {
                             Log.d(TAG, "Segments sync failed for ${request.mediaItemId}")
                         }
+                    } catch (ce: CancellationException) {
+                        throw ce
                     } catch (_: Exception) {}
                 }
                 DownloadResult(downloadItem = downloadItem, error = null)

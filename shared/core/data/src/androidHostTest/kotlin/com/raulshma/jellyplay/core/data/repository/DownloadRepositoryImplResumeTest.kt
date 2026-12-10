@@ -11,8 +11,13 @@ import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -149,6 +154,55 @@ class DownloadRepositoryImplResumeTest {
         repository().resumeInterruptedDownloads()
 
         coVerify { downloadDao.updateStatusWithPausedReasonForIds(listOf("dl-good"), DownloadStatus.PENDING.name, null) }
+    }
+
+    // ── CancellationException must propagate (real failures stay isolated) ──
+
+    @Test
+    fun `cancellation while enumerating interrupted downloads propagates`() = runTest {
+        coEvery { downloadDao.getInterruptedResumeRows(any()) } throws CancellationException("cancelled")
+
+        val probe = async { repository().resumeInterruptedDownloads() }
+        probe.join()
+
+        assertTrue("CE from the enumeration must cancel the caller", probe.isCancelled)
+        coVerify(exactly = 0) { downloadDao.updateStatusWithPausedReasonForIds(any(), any(), any()) }
+        coVerify(exactly = 0) { downloadDao.markResumedFromZeroForIds(any(), any(), any()) }
+    }
+
+    @Test
+    fun `cancellation in the first resume batch stops the second batch and the enqueues`() = runTest {
+        coEvery { downloadDao.getInterruptedResumeRows(any()) } returns listOf(
+            row("dl-good", downloadedBytes = 200L, status = DownloadStatus.PAUSED.name, pausedReason = DownloadPauseReason.NETWORK.persistedValue),
+            row("dl-bad", status = DownloadStatus.FAILED.name, pausedReason = null),
+        )
+        // Keep-bytes batch runs first; its CE must abort the whole pass
+        // (unlike a real failure, which the sibling test above shows is
+        // isolated to its own batch).
+        coEvery { downloadDao.updateStatusWithPausedReasonForIds(any(), any(), any()) } throws CancellationException("cancelled")
+
+        val probe = async { repository().resumeInterruptedDownloads() }
+        probe.join()
+
+        assertTrue("CE from the first batch must cancel the caller", probe.isCancelled)
+        coVerify(exactly = 0) { downloadDao.markResumedFromZeroForIds(any(), any(), any()) }
+        verify(exactly = 0) { writer.enqueueDownload(any()) }
+    }
+
+    @Test
+    fun `cancellation on a per-id enqueue stops the remaining enqueues`() = runTest {
+        coEvery { downloadDao.getInterruptedResumeRows(any()) } returns listOf(
+            row("dl-1", downloadedBytes = 100L, status = DownloadStatus.PAUSED.name, pausedReason = DownloadPauseReason.NETWORK.persistedValue),
+            row("dl-2", downloadedBytes = 100L, status = DownloadStatus.PAUSED.name, pausedReason = DownloadPauseReason.NETWORK.persistedValue),
+        )
+        every { writer.enqueueDownload(any()) } throws CancellationException("cancelled")
+
+        val probe = async { repository().resumeInterruptedDownloads() }
+        probe.join()
+
+        assertTrue("CE from an enqueue must cancel the caller", probe.isCancelled)
+        // First enqueue threw CE — the second id is never reached.
+        verify(exactly = 1) { writer.enqueueDownload(any()) }
     }
 
     private fun row(

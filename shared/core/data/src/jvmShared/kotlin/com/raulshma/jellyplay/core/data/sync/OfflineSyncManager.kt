@@ -205,6 +205,9 @@ class OfflineSyncManager(
             )
             checkingFlagCleared = true
             return result
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            // Never swallow cancellation — breaks structured concurrency.
+            throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Freshness check failed for $itemId", e)
             recordError(itemId, baseline)

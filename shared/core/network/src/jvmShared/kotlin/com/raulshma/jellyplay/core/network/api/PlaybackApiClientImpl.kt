@@ -17,6 +17,7 @@ import com.raulshma.jellyplay.core.network.playback.buildStreamUrl
 import com.raulshma.jellyplay.core.network.playback.buildSubtitleDeliveryUrl
 import com.raulshma.jellyplay.core.network.playback.resolveSubtitleDeliveryUrl
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
@@ -355,6 +356,8 @@ class PlaybackApiClientImpl(
                     index = index,
                 ).content
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             null
         }
@@ -378,6 +381,8 @@ class PlaybackApiClientImpl(
                     maxWidth = maxWidth,
                 ).content
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             null
         }
