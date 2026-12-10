@@ -7,8 +7,10 @@ devices. This doc explains how that flow works **online**, what happens
 
 ## Feature overview
 
-- 🔁 **Single chokepoint** — every play path (video, audio, external player)
-  funnels through `PlaybackRepository`, so offline handling lives in one place.
+- 🔁 **Single chokepoint** — every play path (video, audio, external
+  player, and book reading) funnels through `PlaybackRepository`, so offline
+  handling lives in one place. (Live TV is the exception: live tunes
+  currently send no session telemetry.)
 - 📥 **Offline outbox** — playback events captured while offline are staged in
   a Room table and drained automatically on reconnect.
 - ⚖️ **Latest-wins reconciliation** — on reconnect, local cached progress is
@@ -39,6 +41,11 @@ devices. This doc explains how that flow works **online**, what happens
                               NetworkMonitor.networkStatus
 ```
 
+The diagram is Android-shaped. On desktop the same drainer runs
+in-process (`DesktopPlaybackSyncScheduler`): startup drain,
+reconnect/offline-toggle edges, and manual Sync now — there is no
+periodic backstop and no drain notification.
+
 ## Online reporting
 
 Three event types are reported to the Jellyfin `/Sessions/Playing` endpoints:
@@ -46,8 +53,8 @@ Three event types are reported to the Jellyfin `/Sessions/Playing` endpoints:
 | Event | Trigger | Endpoint |
 |---|---|---|
 | **Start** | Playback begins | `reportPlaybackStart` |
-| **Progress** | Every 10 s while playing (and on pause/resume) | `reportPlaybackProgress` |
-| **Stop** | Playback ends, ViewModel cleared, or 95% watched | `reportPlaybackStopped` |
+| **Progress** | Every 10 s (a paused, unmoving position reports once) | `reportPlaybackProgress` |
+| **Stop** | Playback ends, the player is cleared, or a stalled stream is detected at the tail (stop-reported at full duration) | `reportPlaybackStopped` |
 
 Each reporter (`PlaybackProgressReporter` for video,
 `AudioProgressReporter` for audio, `ExternalPlayerReports` for external
@@ -58,9 +65,11 @@ perspective — the repository absorbs failures.
 
 ### Incognito mode
 
-When incognito mode is enabled, `PlaybackProgressReporter` skips reporting
-entirely (`getIncognitoModeEnabled()` guard). No outbox entries are created.
-This is the correct behavior — incognito watches should never reach the server.
+When incognito mode is enabled, `PlaybackProgressReporter` (video) skips
+reporting entirely via its per-cycle gate (`getIncognitoModeEnabled()`).
+No outbox entries are created. This is the correct behavior — incognito
+watches should never reach the server. (The audio reporter has no
+incognito gate; its only gate is a remote/cast session owning reporting.)
 
 ## Offline handling
 
@@ -70,12 +79,12 @@ report. The decision matrix:
 | State | Action | Returns |
 |---|---|---|
 | Online + API success | Delegate to `apiClient` | `Result.success` |
-| Online + API failure | Enqueue to outbox | `Result.success` (so callers don't double-enqueue) |
+| Online + API failure | Enqueue to outbox, return the failure | the API `Result` failure |
 | Offline | Enqueue to outbox, skip API | `Result.success` |
 
-Returning `Result.success` even on failure is deliberate: the reporters don't
-inspect the result, and enqueuing means the event will reach the server
-eventually. Reporters stay simple.
+Callers ignore the result (reporters are fire-and-forget), so returning
+the failure is harmless; enqueueing guarantees eventual delivery.
+Book-progress reporting is the exception: it always returns success.
 
 ### The outbox
 
@@ -148,7 +157,8 @@ which maps the outcome to WorkManager retry/success:
    draining. This releases the unique one-shot work slot; the ready-state
    listener immediately schedules a fresh drain when Offline Mode is disabled.
 2. **Drop superseded telemetry**: once a `PLAYED` flip is staged for an item,
-   its `START`/`PROGRESS`/`STOP` rows are deleted without replay. A trailing
+   its `START`/`PROGRESS`/`STOP` rows (and any `BOOK_PROGRESS`) are deleted
+   without replay. A trailing
    STOP replayed after the flip can leave the server with a near-end position
    and `Played=false` (the #153 "watched offline, online home shows mostly
    completed" bug), and `markPlayedItem` already records a full-runtime
@@ -165,14 +175,17 @@ which maps the outcome to WorkManager retry/success:
    second net for a flip lost to process death at the threshold or an older
    build's missing row (#153). (An item whose entire outbox was lost is not
    surfaced here; reconcile's downloaded-items batch is its net.) The flip
-   routes through `MediaRepository.markPlayed` (not raw `PlayedStateSync.flip`)
-   so the repository's detail / home-sections / catalogue caches drop in the
-   same pass. `flip()` reports success even when the server call failed — it
+   routes through `recordDrainedPlays` so the detail / home / catalogue
+   caches drop in the same pass. `flip()` reports success even when the server call failed — it
    stages a `PLAYED` outbox row instead — so delivery is detected from the
    outbox: a row surviving the call means the flip did not land and the drain
    marks itself failed for retry.
-5. **Reconcile** each successfully-pushed item (see below).
-6. **Post foreground notification** while draining; dismiss on completion.
+5. **Reconcile** each successfully-pushed item, **plus downloaded items
+   whose server state may have drifted even when the outbox is empty**
+   (capped at 50 items per drain, 4-way concurrent; the rest defer to
+   the periodic backstop — see below).
+6. **Post foreground notification** only when outbox rows are being
+   pushed (a reconcile-only run stays silent); dismiss on completion.
 7. **Invalidate caches + emit a synthetic user-data change** for the drained
    items — open detail sessions and the home refresher listen on the same
    flow as WebSocket pushes and refresh, because the drain's `markPlayedItem`
@@ -193,6 +206,9 @@ dead-lettered watched flip is a silently lost user action, which is precisely
 the #153 report. Dead-lettered rows are skipped by every later drain and
 excluded from the pending count; the only resurrection path is reconcile's
 delete-before-push (below), which re-pushes the intent with a fresh budget.
+(Desktop exception: every in-process drain runs at attempt 0, so budgets
+never exhaust there — a persistently failing row stays pending until the
+next reconnect, manual sync, or restart.)
 
 `reconcileOfflineRow` reports a sealed `ReconcileOutcome`: `Changed(result)` /
 `NoChange` / `UndeliveredIntent`. The last one — `flip()` failed server-side
@@ -285,17 +301,15 @@ correct any drift on the next drain.
 
 ### Home header
 
-`CollapsedDockContent` in `HomeAppBar.kt`:
-- **Offline + pending count > 0** → badge on the offline toggle showing the
-  count (capped at 99). User sees "N playback events queued".
-- **Online + pending count > 0** (drain in progress) → small spinner next to
-  the dock.
-- **Online + 0** → nothing.
+Whenever entries are queued, the home status capsule shows a sync icon
+with a count badge (capped at 99); while online it rotates to signal
+draining. Tapping it opens the **Sync details sheet** — every queued
+event with its title/poster, type, position, and age — with a manual
+**Sync now** button (disabled while offline). With nothing queued,
+nothing shows.
 
-State is reactive: `PlaybackOutboxDao.countFlow(): Flow<Int>` →
-`PlaybackOutboxRepository.countFlow()` → `HomeViewModel.pendingSyncCount:
-StateFlow<Int>` → collected in `MainHomeContent` → threaded to
-`CollapsedDockContent`.
+State flows through `SyncStatusStateHolder` (`PlaybackOutboxDao.countFlow()`
+→ outbox repository → holder → home), not a raw ViewModel count.
 
 ### Device notification
 
@@ -328,9 +342,12 @@ StateFlow<Int>` → collected in `MainHomeContent` → threaded to
 |---|---|
 | `shared/core/data/.../repository/PlaybackRepositoryImpl.kt` | Chokepoint — online/offline decision per event |
 | `shared/core/data/.../repository/PlaybackOutboxRepository.kt` | Outbox interface + coalescence |
-| `shared/core/data/.../worker/PlaybackOutboxDrainerImpl.kt` | Drain choreography + reconcile (jvmShared) |
+| `shared/core/data/src/jvmShared/.../worker/PlaybackOutboxDrainerImpl.kt` | Drain choreography + reconcile |
+| `shared/core/data/src/jvmShared/.../worker/PlaybackOutboxReplay.kt` | Entry-type → API dispatch (the single replay home) |
 | `shared/core/data/src/androidMain/.../worker/PlaybackSyncWorker.kt` | Worker shell — maps drain result to retry/success |
-| `shared/core/data/.../worker/PlaybackSyncScheduler.kt` | Periodic + reconnect enqueue (interface; Android impl in androidMain) |
+| `shared/core/data/src/commonMain/.../worker/PlaybackSyncScheduler.kt` | Periodic + reconnect enqueue (interface) |
+| `shared/core/data/src/androidMain/.../worker/PlaybackSyncScheduler.kt` (`PlaybackSyncSchedulerImpl`) | Android WorkManager impl |
+| `shared/core/data/src/jvmMain/.../worker/DesktopPlaybackSyncScheduler.kt` | Desktop in-process impl (attempt-0 drains, no periodic backstop) |
 | `shared/core/data/src/androidMain/.../worker/PlaybackSyncReconnectListener.kt` | Offline→Online trigger |
 | `shared/core/data/src/androidMain/.../worker/PlaybackSyncNotificationHelper.kt` | Drain notification |
 | `shared/core/data/.../repository/PlayedStateSync.kt` | `markPlayed`/`markUnplayed` fan-out (`flip`) |
@@ -348,5 +365,6 @@ StateFlow<Int>` → collected in `MainHomeContent` → threaded to
 - **Audio resume**: the outbox fix covers audio reporting (same chokepoint),
   but audio resume doesn't read `offline_media` the same way video does. If you
   hit audio-specific offline resume issues, file a bug.
-- **No "pending sync" UI on non-home screens**: the badge lives on the home
-  header only. A settings row showing pending count could be added if needed.
+- **Pending-sync UI lives on Home only**: the badge, the sync details
+  sheet, and manual Sync now are on the home screen; other screens don't
+  surface the queue.

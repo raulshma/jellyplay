@@ -72,15 +72,15 @@ adb install -r jellyplay-v<version>-tv-<abi>.apk
 Once JellyPlay is installed, open it and tweak the following for the best
 lean-back experience:
 
-- **Settings → Playback → Player Engine** — try **libmpv** for the broadest codec
+- **Settings → Playback → Basics → Preferred Player** — try **libmpv** for the broadest codec
   support and best ASS/SSA subtitle rendering on TV
 - **Settings → Playback → Orientation** — set to **Sensor landscape** if you
   use a swiveling mount
-- **Settings → Screensaver** — enable Android TV Daydream with the Ken
-  Burns effect on your library artwork
+- **Settings → Ambient → Screensaver** — enable Android TV Daydream with
+  the Ken Burns effect on your library artwork
 - **Settings → System → Setup Wizard** — re-run if your server URL or user
   changed
-- **Settings → Playback → Decoder** — set to **Hardware** unless you see
+- **Settings → Playback → Video & transcoding → Decoder** — set to **Hardware (Preferred)** unless you see
   frame drops; switch to **Software** for exotic codecs
 
 ## NVIDIA Shield tips
@@ -97,8 +97,9 @@ For 4K HDR content:
 
 Budget boxes benefit from a few tweaks:
 
-- **Settings → Appearance → Performance Mode** — disables animations
-- **Settings → Playback → Player Engine** → **libmpv** is more robust than
+- **Settings → Performance → Performance Level** — Streamlined/Essential
+  reduces animations and effects on weak boxes
+- **Settings → Playback → Basics → Preferred Player** → **libmpv** is more robust than
   ExoPlayer on low-RAM devices
 - **Settings → Appearance → Hide episode thumbnails** — lightens the home
   screen on the weakest boxes

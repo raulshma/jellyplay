@@ -19,8 +19,10 @@ accounts, no extra service, no cloud.
 
 ## Requirements
 
-- Jellyfin server **10.7.0 or later** (10.10+ recommended)
-- All participants must be connected to the same Jellyfin server
+- A Jellyfin server with SyncPlay enabled (JellyPlay targets 10.x and
+  12.x servers)
+- All participants must be connected to the same Jellyfin server with
+  SyncPlay enabled
 - Each participant has their own JellyPlay install (or any other
   SyncPlay-compatible client)
 - All users need access to the same media item
@@ -29,40 +31,41 @@ accounts, no extra service, no cloud.
 
 ### As the host
 
-1. Open any movie, episode, or video in JellyPlay
-2. Start playback
-3. Tap the **SyncPlay** icon in the player controls — or open the
-   detail page's kebab menu and tap **Start watch party**
-4. Choose a **group name** and tap **Create**
+Fastest way: on any movie/episode detail page, open the ⋯ menu and tap
+**Start watch party**. JellyPlay creates a group named after the item,
+seeds the queue with it, and opens the player — no playback needed
+first, no name prompt. (Hidden on playlists, and when you're offline.)
 
-JellyPlay automatically:
-- Pauses your local playback
-- Registers the group with the Jellyfin server
+Alternatively, open **SyncPlay** from the navigation rail/shortcuts to
+create a named group or browse/join existing ones. Inside the player,
+the SyncPlay pill appears once you're already in a group and opens the
+group controls.
 
 ### Inviting friends
 
 The group appears in every participant's SyncPlay group list, so
-friends can join by tapping **Join** on the group's card.
-
-You can also share a **deep link** that opens the group directly:
-`jellyplay://syncplay/<groupId>`
+friends can join by tapping **Join** on the group's card. There's no
+invite link. (On desktop, Discord Rich Presence can carry a Join
+button from a friend's JellyPlay presence.)
 
 ## Joining a watch party
 
 ### As a guest
 
-1. Open **SyncPlay** from the player controls
+1. Open **SyncPlay** from the navigation rail/shortcuts
 2. Tap **Join** on the host's group card
 3. JellyPlay buffers the media and starts playback in sync
 
-Depending on your **Join behavior** setting (see below), invites can
-also be accepted automatically.
+Depending on your settings (see below), joining can also happen
+automatically.
 
 ### Auto-accept invites (optional)
 
-If your friends start parties often, enable
-**Settings → Playback → SyncPlay → Auto-accept invites** to be
-automatically added when you receive an invite.
+If your friends start parties often, turn on **Auto-accept invites**
+under **Settings → Playback → SyncPlay & casting**. With it on, opening
+the SyncPlay screen joins the first active group automatically (only
+while you're in no group). Set **Join Behavior** to **Never Join** to
+block joining entirely — even manual taps.
 
 ## Sync correction
 
@@ -74,36 +77,51 @@ strategies:
 | **Speed-to-sync** | Drift between 60 ms and 400 ms | Briefly plays faster or slower to close the gap |
 | **Skip-to-sync** | Drift over 400 ms | A small seek to the corrected timestamp |
 
-Drift under 60 ms is ignored. The thresholds are fixed in the client —
-no configuration needed.
+Correction only kicks in once drift reaches your **Sync Tolerance**
+(default 100 ms): under 60 ms is ignored, 60–400 ms drift is closed by
+briefly speeding up/slowing down, and drift over 400 ms seeks straight
+to the group position.
 
 ## SyncPlay settings
 
-SyncPlay options live in **Settings → Playback → SyncPlay**:
+SyncPlay options live in **Settings → Playback → SyncPlay & casting**:
 
-- **Join behavior** — always join automatically, ask every time, or
-  never join
+- **Join behavior** — Always Ask (default), or Never Join (blocks even
+  manual taps)
 - **Sync tolerance** — how far drift may wander before correction:
-  tight (50 ms), balanced (100 ms), loose (500 ms), or a custom value
-- **Auto-accept invites** — join invited groups without prompting
+  50 / 100 (default) / 200 / 300 / 500 / 1000 ms
+- **Auto-accept invites** — off by default; see above
 
 ## Group settings
 
-The group host can toggle from the SyncPlay overlay:
+From the group controls (standalone SyncPlay screen or the in-player
+SyncPlay sheet), anyone in the group can set:
 
-- **Repeat mode** — loop the current item
-- **Shuffle** — randomize the order of queued items
-- **Pause for everyone** — synchronised pause (only the host can
-  unpause for the whole group; guests can pause locally only)
+- **Repeat** — none / one / all
+- **Shuffle** — sorted or shuffled queue order
+- **Play/pause/stop for everyone** — any member's play/pause in the
+  sheet sends a group pause/unpause; starting playback while the group
+  is paused also resumes everyone
+- **Ignore Wait** (in-player sheet) — don't pause the group for someone
+  who's buffering
+
+## Good to know
+
+- On Android, the player opens automatically, app-wide, when a group
+  you've joined starts playing.
+- If the connection drops mid-party, JellyPlay re-joins your group
+  automatically on reconnect.
+- On home/detail screens a chip can show a party already playing the
+  title you're viewing, letting you jump straight in.
 
 ## What works and what doesn't
 
 | Feature | SyncPlay support |
 | ------- | ---------------- |
 | Movies, TV episodes, music videos | ✅ |
-| Live TV | ❌ (one stream only) |
+| Live TV | ❌ (server-side: one stream only) |
 | Recorded DVR content | ✅ |
-| Music (audio) | ❌ (audio SyncPlay not yet supported by Jellyfin server) |
+| Music (audio) | ❌ (server-side: audio SyncPlay not yet supported by Jellyfin) |
 | Subtitles | ✅ (each viewer can override their own) |
 | Audio tracks | ✅ (independent per viewer) |
 | Trickplay thumbnails | ✅ |
@@ -114,8 +132,8 @@ The group host can toggle from the SyncPlay overlay:
 | Problem | Fix |
 | ------- | --- |
 | "Group not found" | The host may have left or the server was restarted. Ask them to start a new group. |
-| Cannot start SyncPlay | Verify the server is Jellyfin 10.7.0+ — older versions don't support SyncPlay. |
-| Frame drops during sync | Switch to the **mpv** engine in **Settings → Playback → Player Engine** for smoother buffering. |
+| Cannot start SyncPlay | Verify SyncPlay is enabled on the server and that everyone is on the same server with access to the same item. |
+| Frame drops during sync | Check the buffering member first — SyncPlay pauses the group for whoever is buffering (unless Ignore Wait is on); a wired connection or lower stream quality helps more than switching engines. |
 
 ## Privacy
 

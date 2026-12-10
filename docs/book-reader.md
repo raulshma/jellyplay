@@ -18,8 +18,10 @@ back to the server so you can pick up on any device.
   items have no in-app reader today; the detail screen offers the download
   action instead of Read.
 - 🔖 **Bookmarks** — save any position (page or exact EPUB spot) from the
-  top bar; the bookmarks sheet lists and jumps to them. Stored locally,
-  per install (see ADR 0003).
+  top bar; the bookmarks sheet lists and jumps to them. Local-first (see
+  ADR 0003); with companion-plugin profile sync on, bookmarks roam across
+  devices via the `books` namespace, and annotations back up only if you
+  enable the default-off `reader` namespace.
 - 🖍️ **Highlights & notes** — select text in an EPUB to highlight in four
   colors (or underline) and attach a note; the annotations sheet lists,
   edits, and jumps, and exports everything to Markdown or JSON via the
@@ -103,8 +105,8 @@ auto-completes a book from progress.
 
 The detail screen never parses a book file itself. The reader write-throughs
 what each open makes known — EPUB table of contents, PDF outline, paged page
-count — into a local `book_toc_cache` table (schema v56, per install like the
-marks), and the detail screen reads that. A book that has never been opened
+count — into a local `book_toc_cache` table (added in schema v56; current
+Room schema is v65), and the detail screen reads that. A book that has never been opened
 but **is downloaded** gets one fallback parse of the local file (same parsers
 as the reader: PDFBox outline, container NCX/nav, comic page count — except
 CBR, whose RAR count only arrives via the cache on first read); a remote
@@ -179,9 +181,12 @@ the native view — use the system brightness).
   Windows speaks through SAPI; macOS/Linux have no bundled engine, so the
   controls report the feature as unavailable there instead of failing
   mid-book.
-- **Marks stay on the device** — bookmarks, highlights, and notes are
-  local-only (Jellyfin has no fields for them); use the Markdown/JSON
-  export from the annotations sheet to move them.
+- **Marks are local-first** — bookmarks, highlights, and notes live on the
+  device first (Jellyfin has no fields for them). With companion-plugin
+  profile sync enabled, bookmarks roam via the `books` namespace and
+  annotations back up only with the default-off `reader` namespace on;
+  the Markdown/JSON export from the annotations sheet remains the
+  portable escape hatch.
 - **No CB7/CBT/mobi/azw/azw3 rendering** — those containers are
   download-only.
 - **CBR is extraction-only** — RAR decoding uses junrar, which is licensed
