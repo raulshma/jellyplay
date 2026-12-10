@@ -35,8 +35,11 @@ enum class AudioRepeatMode(val persistedCode: Int) {
          * `coerceIn(0, 2)` restore writes did: below-range → [OFF],
          * above-range → [ONE]. Total — never throws.
          */
-        fun fromPersistedCode(code: Int): AudioRepeatMode =
-            entries.firstOrNull { it.persistedCode == code.coerceIn(0, 2) } ?: OFF
+        fun fromPersistedCode(code: Int): AudioRepeatMode = when (code.coerceIn(0, 2)) {
+            ALL.persistedCode -> ALL
+            ONE.persistedCode -> ONE
+            else -> OFF
+        }
 
         /**
          * Decodes a remote-control repeat label ("RepeatOne" / "RepeatAll" /
