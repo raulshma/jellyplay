@@ -199,8 +199,13 @@ internal class HomeViewModel(
     private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
     /** Library slice store — the Leaving Soon hide-watched flag rides the home query. */
     private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore? = null,
-    /** Active-streams reads; null (unwired tests) parks the header pill hidden. */
-    private val activeStreamsRepository: com.raulshma.jellyplay.core.data.repository.ActiveStreamsRepository? = null,
+    /**
+     * The probe-gated active-streams read (see [HomeActiveStreamsController]) —
+     * the VM-scoped controller owning the probe-once verdict for the header
+     * pill. VM-scoped like [presenceChipsController] so the probe memory dies
+     * with the home session; null (unwired tests) parks the header pill hidden.
+     */
+    private val activeStreamsController: HomeActiveStreamsController? = null,
     /**
      * Resolved for its construction side effect: the cache-wipe
      * coordinator starts collecting the events stream + epoch compare on
@@ -1090,44 +1095,29 @@ internal class HomeViewModel(
             _presenceChips.set(chips)
         }
 
-        // Active Streams pill poll: probe-once hide-forever per
-        // user (a null first read means the endpoint/plugin is absent), then
-        // a 30s cadence while online + foreground + signed in.
-        activeStreamsRepository?.let { streamsRepo ->
-            launch {
-                var probedForUserId: String? = null
-                var probedAvailable = false
-                combine(
-                    authRepository.currentUser.map { it?.id }.distinctUntilChanged(),
-                    offlineModeManager.offlineMode.map { it == OfflineMode.ONLINE }.distinctUntilChanged(),
-                    _homeForeground.flow,
-                ) { userId, online, foreground -> Triple(userId, online, foreground) }
-                    .collectLatest { (userId, online, foreground) ->
-                        if (userId == null || !online || !foreground) {
-                            _activeStreams.set(emptyList())
-                            return@collectLatest
-                        }
-                        if (probedForUserId != userId) {
-                            probedForUserId = userId
-                            probedAvailable = false
-                        }
-                        while (isActive) {
-                            if (probedForUserId == userId && !probedAvailable && _activeStreams.value.isEmpty()) {
-                                val first = streamsRepo.refresh()
-                                if (first == null) {
-                                    // Endpoint absent this session — hide forever for this user.
-                                    // (probedForUserId stays set; later ticks short-circuit below.)
-                                    break
-                                }
-                                probedAvailable = true
-                                _activeStreams.set(first)
-                            } else {
-                                streamsRepo.refresh()?.let { _activeStreams.set(it) }
-                            }
-                            kotlinx.coroutines.delay(30_000)
-                        }
-                    }
-            }
+        // ── Active Streams pill ──────────────────────────────────────
+        // The gate flows fold into [ActiveStreamsGate] here; the poll
+        // itself — the 30 s cadence AND the probe-once policy it serves —
+        // lives on the controller ([HomeActiveStreamsController.poll]), so
+        // the split-brain (cadence in the VM, policy in locals) is closed.
+        // The open gate is signed-in + online + foreground (no pref leg —
+        // the pill has no opt-in flag). A null controller (unwired tests)
+        // parks the pill hidden, exactly as the null repository did.
+        activeStreamsController?.poll(
+            scope,
+            combine(
+                authRepository.currentUser.map { it?.id }.distinctUntilChanged(),
+                offlineModeManager.offlineMode
+                    .map { it == OfflineMode.ONLINE }
+                    .distinctUntilChanged(),
+                _homeForeground.flow,
+            ) { userId, online, foreground ->
+                ActiveStreamsGate(userId, online, foreground)
+            },
+        ) { streams ->
+            // The pill's own flow (see [activeStreams]) — never a
+            // whole-[HomeUiState] write per cadence tick.
+            _activeStreams.set(streams)
         }
 
         // Fold the search holder's one UI-shaped slice into HomeUiState (same

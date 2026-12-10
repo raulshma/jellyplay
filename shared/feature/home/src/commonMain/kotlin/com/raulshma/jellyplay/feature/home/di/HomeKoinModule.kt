@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.home.di
 
+import com.raulshma.jellyplay.feature.home.HomeActiveStreamsController
 import com.raulshma.jellyplay.feature.home.HomeGenreRailCache
 import com.raulshma.jellyplay.feature.home.HomeHeroVideoLoader
 import com.raulshma.jellyplay.feature.home.HomeClock
@@ -116,6 +117,16 @@ val homeModule: Module = module {
             syncPlayManager = get(),
         )
     }
+    // Active streams pill: the VM-scoped controller (probe-once verdict —
+    // see its KDoc), FACTORY for the same reason as the presence controller
+    // above: the probe memory must die with the home session, never leak
+    // across user switches. Consumes the core:data ActiveStreamsRepository
+    // single as-is.
+    factory {
+        HomeActiveStreamsController(
+            repository = get(),
+        )
+    }
     viewModel {
         HomeViewModel(
             episodeCatalogue = get(),
@@ -157,7 +168,7 @@ val homeModule: Module = module {
             requestSupport = get(),
             maintenanceRepository = get(),
             libraryStore = get(),
-            activeStreamsRepository = get(),
+            activeStreamsController = get(),
             cacheInvalidationCoordinator = get(),
         )
     }
