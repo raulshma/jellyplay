@@ -8,6 +8,7 @@ import com.raulshma.jellyplay.core.model.ScheduledTaskInfo
 import com.raulshma.jellyplay.core.model.SessionInfo
 import com.raulshma.jellyplay.core.model.SystemInfo
 import com.raulshma.jellyplay.core.model.TaskState
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -44,23 +45,33 @@ class AdminDashboardViewModelTest {
     )
 
     /** replay = 1 mirrors the production channel's shareIn(replay = 1). */
-    private val tasksFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<ScheduledTaskInfo>>(
+    private val tasksFlow = kotlinx.coroutines.flow.MutableSharedFlow<StampedList<ScheduledTaskInfo>>(
         replay = 1,
         extraBufferCapacity = 8,
     )
 
     /** replay = 1 mirrors the production channel's shareIn(replay = 1). */
-    private val sessionsFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<SessionInfo>>(
+    private val sessionsFlow = kotlinx.coroutines.flow.MutableSharedFlow<StampedList<SessionInfo>>(
         replay = 1,
         extraBufferCapacity = 8,
     )
 
-    private var feedLastPushAtMs = 0L
+    // Fresh by default: a push stamped "now" is inside the VM's 30s freshness
+    // window. Stale-replay pins pass pushedAtMs = 0 explicitly — the stamp
+    // must travel with the replayed payload (that pairing is the point).
+    private fun stampedTasks(
+        value: List<ScheduledTaskInfo>,
+        pushedAtMs: Long = System.currentTimeMillis(),
+    ) = StampedList(value, pushedAtMs)
+
+    private fun stampedSessions(
+        value: List<SessionInfo>,
+        pushedAtMs: Long = System.currentTimeMillis(),
+    ) = StampedList(value, pushedAtMs)
 
     /** The live-session feed seam (same push shape the production channel has). */
     private val sessionFeed = object : AdminSessionFeed {
-        override val sessions: Flow<List<SessionInfo>> = sessionsFlow
-        override val sessionsLastPushAtMs: Long get() = feedLastPushAtMs
+        override val sessions: Flow<StampedList<SessionInfo>> = sessionsFlow
     }
 
     private val scanTask = ScheduledTaskInfo(
@@ -78,7 +89,8 @@ class AdminDashboardViewModelTest {
         every { adminRepository.libraryScanTask } returns scanTaskFlow
         every { adminRepository.scheduledTasks } returns tasksFlow
         // Default: no successful push ever (dead socket) — REST snapshots seed.
-        every { adminRepository.scheduledTasksLastPushAtMs } returns 0L
+        // Freshness now comes from each emission's own stamp (see the helpers
+        // above); with no emission there is no snapshot to judge fresh.
     }
 
     private fun summary(
@@ -141,12 +153,12 @@ class AdminDashboardViewModelTest {
         advanceUntilIdle()
 
         val running = scanTask.copy(state = TaskState.RUNNING, currentProgressPercentage = 25.0)
-        tasksFlow.tryEmit(listOf(scanTask, running))
+        tasksFlow.tryEmit(stampedTasks(listOf(scanTask, running)))
         advanceUntilIdle()
         assertEquals(listOf(running), viewModel.uiState.value.runningTasks)
 
         // Task finished: the next push clears the card.
-        tasksFlow.tryEmit(listOf(scanTask))
+        tasksFlow.tryEmit(stampedTasks(listOf(scanTask)))
         advanceUntilIdle()
         assertEquals(emptyList<ScheduledTaskInfo>(), viewModel.uiState.value.runningTasks)
     }
@@ -158,7 +170,7 @@ class AdminDashboardViewModelTest {
         advanceUntilIdle()
 
         val running = scanTask.copy(state = TaskState.RUNNING, currentProgressPercentage = 25.0)
-        tasksFlow.tryEmit(listOf(scanTask, running))
+        tasksFlow.tryEmit(stampedTasks(listOf(scanTask, running)))
         advanceUntilIdle()
         val stateAfterFirstPush = viewModel.uiState.value
         assertEquals(listOf(running), stateAfterFirstPush.runningTasks)
@@ -166,13 +178,13 @@ class AdminDashboardViewModelTest {
         // The next push moved only the progress double, inside the same
         // whole-percent reading — the gate holds the state object (and its
         // collectors) untouched.
-        tasksFlow.tryEmit(listOf(scanTask, running.copy(currentProgressPercentage = 25.9)))
+        tasksFlow.tryEmit(stampedTasks(listOf(scanTask, running.copy(currentProgressPercentage = 25.9))))
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value === stateAfterFirstPush)
 
         // Crossing the whole-percent line (or any structural change) lands.
         val advanced = running.copy(currentProgressPercentage = 26.0)
-        tasksFlow.tryEmit(listOf(scanTask, advanced))
+        tasksFlow.tryEmit(stampedTasks(listOf(scanTask, advanced)))
         advanceUntilIdle()
         assertEquals(listOf(advanced), viewModel.uiState.value.runningTasks)
     }
@@ -190,7 +202,7 @@ class AdminDashboardViewModelTest {
             state = TaskState.RUNNING,
             isHidden = true,
         )
-        tasksFlow.tryEmit(listOf(hiddenRunning))
+        tasksFlow.tryEmit(stampedTasks(listOf(hiddenRunning)))
         advanceUntilIdle()
 
         // Hidden tasks are excluded on both the REST seed and the WS push
@@ -214,13 +226,13 @@ class AdminDashboardViewModelTest {
             name = "Optimize Database",
             state = TaskState.RUNNING,
         )
-        tasksFlow.tryEmit(listOf(scanTask, wsRunning))
+        tasksFlow.tryEmit(stampedTasks(listOf(scanTask, wsRunning)))
         advanceUntilIdle()
         assertEquals(listOf(wsRunning), viewModel.uiState.value.runningTasks)
 
         // A later loadDashboard() carries the (now stale) snapshot: the socket
-        // owns the field, so the UI must not flicker back to the old list.
-        every { adminRepository.scheduledTasksLastPushAtMs } returns System.currentTimeMillis()
+        // owns the field, so the UI must not flicker back to the old list. The
+        // fresh stamp that owns it arrived inside that same emission above.
         viewModel.loadDashboard()
         advanceUntilIdle()
         assertEquals(listOf(wsRunning), viewModel.uiState.value.runningTasks)
@@ -229,9 +241,10 @@ class AdminDashboardViewModelTest {
     @Test
     fun `stale WS replay does not suppress the REST refresh`() = runTest(mainDispatcherRule.testDispatcher) {
         // Dead socket: the channel's last push is old (timestamp 0), but its
-        // shared flow still replays the last list to a new collector.
+        // shared flow still replays the last stamped snapshot to a new
+        // collector — payload and stale stamp together.
         val oldRunning = scanTask.copy(state = TaskState.RUNNING, currentProgressPercentage = 10.0)
-        tasksFlow.tryEmit(listOf(oldRunning))
+        tasksFlow.tryEmit(stampedTasks(listOf(oldRunning), pushedAtMs = 0L))
         val snapshotRunning = ScheduledTaskInfo(
             id = "task-3",
             key = "OptimizeDatabase",
@@ -262,12 +275,12 @@ class AdminDashboardViewModelTest {
         advanceUntilIdle()
 
         val playing = session.copy(nowPlayingItem = com.raulshma.jellyplay.core.model.SessionNowPlayingItem(id = "i-1", name = "Movie"))
-        sessionsFlow.tryEmit(listOf(playing))
+        sessionsFlow.tryEmit(stampedSessions(listOf(playing)))
         advanceUntilIdle()
         assertEquals(listOf(playing), viewModel.uiState.value.sessions)
 
         // The session ended: the next push clears the list.
-        sessionsFlow.tryEmit(emptyList())
+        sessionsFlow.tryEmit(stampedSessions(emptyList()))
         advanceUntilIdle()
         assertEquals(emptyList<SessionInfo>(), viewModel.uiState.value.sessions)
     }
@@ -279,7 +292,7 @@ class AdminDashboardViewModelTest {
         advanceUntilIdle()
 
         val playing = session.copy(nowPlayingItem = com.raulshma.jellyplay.core.model.SessionNowPlayingItem(id = "i-1", name = "Movie"))
-        sessionsFlow.tryEmit(listOf(playing))
+        sessionsFlow.tryEmit(stampedSessions(listOf(playing)))
         advanceUntilIdle()
         val stateAfterFirstPush = viewModel.uiState.value
         assertEquals(listOf(playing), stateAfterFirstPush.sessions)
@@ -287,14 +300,14 @@ class AdminDashboardViewModelTest {
         // The next push moved only the playstate (position ticks drift at the
         // server's push cadence) — the gate holds the state object untouched.
         sessionsFlow.tryEmit(
-            listOf(playing.copy(playState = com.raulshma.jellyplay.core.model.SessionPlayState(positionTicks = 900_000_000L)))
+            stampedSessions(listOf(playing.copy(playState = com.raulshma.jellyplay.core.model.SessionPlayState(positionTicks = 900_000_000L))))
         )
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value === stateAfterFirstPush)
 
         // A rendered change (now-playing title) lands.
         val switched = playing.copy(nowPlayingItem = com.raulshma.jellyplay.core.model.SessionNowPlayingItem(id = "i-2", name = "Other Movie"))
-        sessionsFlow.tryEmit(listOf(switched))
+        sessionsFlow.tryEmit(stampedSessions(listOf(switched)))
         advanceUntilIdle()
         assertEquals(listOf(switched), viewModel.uiState.value.sessions)
     }
@@ -308,10 +321,10 @@ class AdminDashboardViewModelTest {
         val state = viewModel.uiState.first { !it.isLoading }
         assertEquals(snapshotSessions, state.sessions) // seeded first frame
 
-        // WS pushes a newer list — it takes over immediately.
+        // WS pushes a newer list — it takes over immediately. Its fresh
+        // stamp arrives inside this emission (no side-channel freshness).
         val wsSessions = listOf(session.copy(deviceName = "Pixel"))
-        feedLastPushAtMs = System.currentTimeMillis()
-        sessionsFlow.tryEmit(wsSessions)
+        sessionsFlow.tryEmit(stampedSessions(wsSessions))
         advanceUntilIdle()
         assertEquals(wsSessions, viewModel.uiState.value.sessions)
 
@@ -325,9 +338,10 @@ class AdminDashboardViewModelTest {
     @Test
     fun `a stale session feed keeps the REST snapshot authoritative`() = runTest(mainDispatcherRule.testDispatcher) {
         // Dead socket: the channel's last push is old (timestamp 0), but its
-        // shared flow still replays the last list to a new collector.
+        // shared flow still replays the last stamped snapshot to a new
+        // collector — payload and stale stamp together.
         val replayed = listOf(session.copy(deviceName = "Replay"))
-        sessionsFlow.tryEmit(replayed)
+        sessionsFlow.tryEmit(stampedSessions(replayed, pushedAtMs = 0L))
         val snapshotSessions = listOf(SessionInfo(id = "s-9", userName = "Fresh", deviceName = "Rest"))
         // The mocked fetch must land AFTER the replayed emission, as a real
         // REST snapshot always does (network latency vs instant replay).

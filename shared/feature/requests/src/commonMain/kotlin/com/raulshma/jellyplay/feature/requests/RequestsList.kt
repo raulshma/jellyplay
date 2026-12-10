@@ -43,29 +43,60 @@ internal fun RequestsUiState.rowCount(): Int = when (source()) {
     else -> requests.size
 }
 
-/** The failure of the list on screen: a section's own read, or the request list's error. */
+/**
+ * The failure of the list on screen: a section's own read, or the main
+ * slot's [RequestsLoadPhase.Failed] message on the request/board lists.
+ */
 internal fun RequestsUiState.listFailure(): String? = when (source()) {
     RequestsSource.ISSUES -> (issues as? IssuesPhase.Failed)?.message
     RequestsSource.HISTORY -> (history as? HistoryPhase.Failed)?.message
-    else -> error
+    else -> (loadPhase as? RequestsLoadPhase.Failed)?.message
 }
 
 internal enum class RequestsListPhase { LOADING, FAILED, EMPTY, ROWS }
 
 /**
- * What the list area shows: loading while the list reads with nothing to
- * show yet, then its failure, its empty state or its rows. Rows already on
- * screen stay under a reload (the pull-to-refresh indicator's cue).
+ * What the list area shows, folded off [RequestsUiState.loadPhase] with the
+ * former flag precedence: a load in flight over nothing yet is LOADING, a
+ * failure over nothing is FAILED, an empty settled list is EMPTY, and rows
+ * win over both a reload and a failure — a [RequestsLoadPhase.Failed] over
+ * live rows renders ROWS (the failure stays invisible behind the rows;
+ * surfacing it is a separate fix). A message-less Failed reads as Ready —
+ * the former `error = null` fell through to the empty/rows face, and the
+ * loaders no longer mint one. The section lists settle the main slot Ready
+ * and carry their failure in their own phase, which the Ready arm still
+ * reads as FAILED over empty.
  */
 internal fun RequestsUiState.listPhase(): RequestsListPhase {
-    val failure = listFailure()
-    return when {
-        isLoading && rowCount() == 0 -> RequestsListPhase.LOADING
-        failure != null && rowCount() == 0 -> RequestsListPhase.FAILED
-        rowCount() == 0 -> RequestsListPhase.EMPTY
-        else -> RequestsListPhase.ROWS
+    val rows = rowCount()
+    return when (loadPhase) {
+        RequestsLoadPhase.Loading, RequestsLoadPhase.Refreshing ->
+            if (rows == 0) RequestsListPhase.LOADING else RequestsListPhase.ROWS
+        is RequestsLoadPhase.Failed ->
+            if (rows == 0 && loadPhase.message != null) {
+                RequestsListPhase.FAILED
+            } else if (rows == 0) {
+                RequestsListPhase.EMPTY
+            } else {
+                RequestsListPhase.ROWS
+            }
+        RequestsLoadPhase.Ready -> when {
+            listFailure() != null && rows == 0 -> RequestsListPhase.FAILED
+            rows == 0 -> RequestsListPhase.EMPTY
+            else -> RequestsListPhase.ROWS
+        }
     }
 }
+
+/**
+ * Whether the pull-to-refresh indicator shows: a refreshing load in flight
+ * over rows on screen (the former `isLoading && rowCount > 0` predicate —
+ * [loadPhase] is Refreshing only over rows by the loaders' start arms, and
+ * the row count guards the interim where a section switch dropped the rows
+ * while the stale load's replay is still pending).
+ */
+internal fun RequestsUiState.pullRefreshing(): Boolean =
+    loadPhase is RequestsLoadPhase.Refreshing && rowCount() > 0
 
 /** An empty state's two lines, by the list showing. */
 internal data class RequestsEmptyCopy(val title: StringResource, val subtitle: StringResource)

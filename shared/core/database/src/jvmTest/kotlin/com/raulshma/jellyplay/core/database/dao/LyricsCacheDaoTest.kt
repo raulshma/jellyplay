@@ -36,6 +36,7 @@ class LyricsCacheDaoTest {
         provider: String = "LRCLIB",
         syncedLyrics: String? = null,
         plainLyrics: String? = null,
+        noLyrics: Boolean = false,
     ) = LyricsCacheEntity(
         itemId = itemId,
         provider = provider,
@@ -44,6 +45,7 @@ class LyricsCacheDaoTest {
         syncedLyrics = syncedLyrics,
         plainLyrics = plainLyrics,
         fetchedAt = System.currentTimeMillis(),
+        noLyrics = noLyrics,
     )
 
     @Test
@@ -91,6 +93,15 @@ class LyricsCacheDaoTest {
         lyricsCacheDao.deleteByItemId("item-1")
 
         assertNull(lyricsCacheDao.getByItemId("item-1"))
+    }
+
+    @Test
+    fun `noLyrics flag round-trips and defaults to false`() = runTest {
+        lyricsCacheDao.upsert(createEntry(itemId = "negative", provider = "UNKNOWN", noLyrics = true))
+        lyricsCacheDao.upsert(createEntry(itemId = "positive", plainLyrics = "Line"))
+
+        assertEquals(true, lyricsCacheDao.getByItemId("negative")!!.noLyrics)
+        assertEquals(false, lyricsCacheDao.getByItemId("positive")!!.noLyrics)
     }
 
     @Test

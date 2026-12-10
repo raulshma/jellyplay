@@ -21,6 +21,7 @@ import com.raulshma.jellyplay.core.network.api.LiveTvApiClient
 import com.raulshma.jellyplay.core.network.api.UserApiClient
 import com.raulshma.jellyplay.core.network.realtime.ActivityLogRealtimeChannel
 import com.raulshma.jellyplay.core.network.realtime.ScheduledTasksRealtimeChannel
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import com.raulshma.jellyplay.core.data.realtime.SessionsRealtimeChannel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -50,20 +51,14 @@ class AdminRepositoryImpl constructor(
     private val activityLogRealtimeChannel: ActivityLogRealtimeChannel,
 ) : AdminRepository, AdminSessionFeed {
 
-    override val scheduledTasks: Flow<List<ScheduledTaskInfo>>
+    override val scheduledTasks: Flow<StampedList<ScheduledTaskInfo>>
         get() = realtimeTasks.tasks
-
-    override val scheduledTasksLastPushAtMs: Long
-        get() = realtimeTasks.lastPushAtMs
 
     override val libraryScanTask: Flow<ScheduledTaskInfo?>
         get() = realtimeTasks.scanLibraryTask
 
-    override val sessions: Flow<List<SessionInfo>>
+    override val sessions: Flow<StampedList<SessionInfo>>
         get() = realtimeSessions.sessions
-
-    override val sessionsLastPushAtMs: Long
-        get() = realtimeSessions.lastPushAtMs
 
     override suspend fun getSystemInfo(): Result<SystemInfo> = adminApiClient.getSystemInfo()
 

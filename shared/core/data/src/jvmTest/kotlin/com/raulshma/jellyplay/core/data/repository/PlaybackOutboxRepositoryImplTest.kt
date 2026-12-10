@@ -306,6 +306,22 @@ class PlaybackOutboxRepositoryImplTest {
         assertEquals("s2", pending[0].sessionId)
     }
 
+    @Test
+    fun `attempts persist per entry and incrementAttempts bumps the stored count`() = runTest {
+        repository.enqueueProgress("item-1", "s1", 100L, false, PlayMethod.DIRECT_PLAY, null)
+        val entry = repository.drain().single()
+        // Fresh rows start at zero failed replays.
+        assertEquals(0, entry.attempts)
+
+        repository.incrementAttempts(entry.id)
+        repository.incrementAttempts(entry.id)
+
+        // The drain snapshot the worker folds its budgets over carries the
+        // persisted count.
+        assertEquals(2, repository.drain().single().attempts)
+        assertEquals(2, database.playbackOutboxDao().getById(entry.id)!!.attempts)
+    }
+
     // ── Corrupt stored values degrade to the documented default ──────
 
     @Test

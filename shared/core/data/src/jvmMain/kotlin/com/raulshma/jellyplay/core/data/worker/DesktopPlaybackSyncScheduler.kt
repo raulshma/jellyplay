@@ -89,14 +89,14 @@ class DesktopPlaybackSyncScheduler(
     }
 
     /**
-     * One fire-and-forget drain pass. attempt = 0: each pass gets a fresh
-     * budget, the Android runAttemptCount ladder replaced by "the next
-     * trigger re-runs the drain" (a not-yet-dead-lettered failure stays
-     * pending in the outbox until the next transition / manual sync).
+     * One fire-and-forget drain pass. Retry budgets are per-entry persisted
+     * counts owned by the drainer, so a failure stays pending (until its
+     * budget dead-letters it) across triggers exactly as on Android — no
+     * platform attempt input to supply here.
      */
     private suspend fun drain(trigger: String) {
         val result = drainMutex.withLock {
-            runCatchingRethrowingCancellation { drainer.drainOnce(attempt = 0) }
+            runCatchingRethrowingCancellation { drainer.drainOnce() }
         }
         result.fold(
             onSuccess = { drain ->

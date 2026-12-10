@@ -15,9 +15,12 @@ import kotlin.test.assertTrue
  * (fun/val declarations, overloads counted separately — matching the impl's
  * override count), and pins that count so it can only move DOWN.
  *
- * Baseline 33 is the count after the plugin family's twelve members moved
- * to [PluginAdminRepository] (the MediaRepository facade-split precedent;
- * ratchet introduced at 45). The interface lives in jvmShared — the admin
+ * Baseline 32 is the count after the stamped realtime collapse retired
+ * `scheduledTasksLastPushAtMs` (the stamp now travels inside the
+ * [com.raulshma.jellyplay.core.network.realtime.StampedList] emission);
+ * before that, 33 was the count after the plugin family's twelve members
+ * moved to [PluginAdminRepository] (the MediaRepository facade-split
+ * precedent; ratchet introduced at 45). The interface lives in jvmShared — the admin
  * screens are a jvm/android feature, so the seam never crossed to
  * commonMain.
  *
@@ -28,7 +31,7 @@ import kotlin.test.assertTrue
 class AdminRepositorySurfaceTest {
 
     /** The maximum allowed member count of [AdminRepository] (see class KDoc). */
-    private val maxInterfaceMembers = 33
+    private val maxInterfaceMembers = 32
 
     /** Walks up from the working dir to the module root that owns src/commonMain/kotlin. */
     private fun moduleRoot(): File {

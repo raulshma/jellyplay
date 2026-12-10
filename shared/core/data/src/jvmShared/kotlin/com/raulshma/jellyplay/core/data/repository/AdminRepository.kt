@@ -13,6 +13,7 @@ import com.raulshma.jellyplay.core.model.SessionInfo
 import com.raulshma.jellyplay.core.model.SystemInfo
 import com.raulshma.jellyplay.core.model.UserEditorContext
 import com.raulshma.jellyplay.core.model.UsersOverview
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -88,20 +89,14 @@ interface AdminRepository {
     suspend fun cancelTask(taskId: String): Result<Unit>
 
     /**
-     * Live scheduled-task pushes (full list, server cadence). App-lifetime hot
+     * Live scheduled-task pushes (full list, server cadence), each stamped
+     * atomically with its push time (see [StampedList]). App-lifetime hot
      * flow over the shared socket: collecting subscribes, cancelling the
      * collector unsubscribes (after a grace window), the socket survives.
+     * Recency is judged from the stamp carried by the emission being
+     * painted, never from collection time or a separate freshness read.
      */
-    val scheduledTasks: Flow<List<ScheduledTaskInfo>>
-
-    /**
-     * Wall time of the last successful ScheduledTasksInfo push (0 = none
-     * this process). Freshness signal for [scheduledTasks] consumers: the
-     * shared flow replays its last emission to every new collector, and that
-     * replay can be arbitrarily old, so recency must be judged from the push
-     * time, not the collection time.
-     */
-    val scheduledTasksLastPushAtMs: Long
+    val scheduledTasks: Flow<StampedList<ScheduledTaskInfo>>
 
     /** The "Scan media library" task when present/running, else null. */
     val libraryScanTask: Flow<ScheduledTaskInfo?>

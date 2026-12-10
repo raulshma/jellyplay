@@ -33,7 +33,8 @@ import kotlin.test.assertEquals
  *    recorded no-periodic-backstop delta: a row staged while continuously
  *    online waits for the next edge / manual sync / restart.
  *
- * Every drain is a fresh `attempt = 0` pass. The scheduler runs on a detached
+ * Every drain is a plain `drainOnce()` pass (retry budgets are per-entry
+ * persisted counts owned by the drainer — no platform attempt input). The scheduler runs on a detached
  * scope over the test's virtual-time scheduler (the lane's
  * DesktopAutoDownloadSchedulerTest pattern): its trigger collector is eternal
  * and the scheduler has no stop() — started once per process — so it must not
@@ -44,12 +45,12 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopPlaybackSyncSchedulerTest {
 
-    /** Records one attempt number per drainOnce pass. */
+    /** Records one entry per drainOnce pass. */
     private class RecordingDrainer : PlaybackOutboxDrainer {
-        val attempts = mutableListOf<Int>()
+        val attempts = mutableListOf<Unit>()
 
-        override suspend fun drainOnce(attempt: Int): PlaybackOutboxDrainer.DrainResult {
-            attempts += attempt
+        override suspend fun drainOnce(): PlaybackOutboxDrainer.DrainResult {
+            attempts += Unit
             return PlaybackOutboxDrainer.DrainResult()
         }
     }
@@ -89,7 +90,7 @@ class DesktopPlaybackSyncSchedulerTest {
 
         // Seeded already-ready: the startup pass only — no spurious
         // reconnect drain from the first collect.
-        assertEquals(listOf(0), drainer.attempts)
+        assertEquals(listOf(Unit), drainer.attempts)
     }
 
     @Test
@@ -103,7 +104,7 @@ class DesktopPlaybackSyncSchedulerTest {
         scheduler.start()
         advanceUntilIdle()
 
-        assertEquals(listOf(0), drainer.attempts)
+        assertEquals(listOf(Unit), drainer.attempts)
     }
 
     @Test

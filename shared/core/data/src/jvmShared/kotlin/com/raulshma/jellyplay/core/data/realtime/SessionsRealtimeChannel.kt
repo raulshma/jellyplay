@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.data.realtime
 import com.raulshma.jellyplay.core.model.SessionInfo
 import com.raulshma.jellyplay.core.model.SessionNowPlayingItem
 import com.raulshma.jellyplay.core.model.SessionPlayState
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import com.raulshma.jellyplay.core.network.websocket.JellyfinWebSocketClient
 import com.raulshma.jellyplay.core.network.websocket.WebSocketEvent
 import kotlinx.coroutines.CoroutineScope
@@ -11,7 +12,6 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
@@ -39,9 +39,9 @@ import kotlinx.serialization.json.Json
  *
  * Shared via [shareIn] + [SharingStarted.WhileSubscribed] like the task
  * channel: nothing emits before the first push, the last emission replays to
- * new collectors (judge recency from [lastPushAtMs], never from collection
- * time), and a malformed push is skipped entirely — no emission and no
- * [lastPushAtMs] stamp, so the last good list stays.
+ * new collectors (judge recency from the emission's own stamped push time,
+ * never from collection time), and a malformed push is skipped entirely —
+ * no emission, so the last good stamped snapshot stays.
  */
 class SessionsRealtimeChannel(
     private val webSocketClient: JellyfinWebSocketClient,
@@ -49,26 +49,16 @@ class SessionsRealtimeChannel(
     private val scope: CoroutineScope,
 ) {
 
-    /**
-     * Wall time of the last successfully parsed Sessions push (0 = none this
-     * process). Freshness signal for [sessions] consumers — see the class
-     * KDoc.
-     */
-    @Volatile var lastPushAtMs: Long = 0L
-        private set
-
-    private val rawSessions: Flow<List<SessionInfo>> = callbackFlow {
+    private val rawSessions: Flow<StampedList<SessionInfo>> = callbackFlow {
         val eventsJob: Job = scope.launch {
             webSocketClient.events.collect { event ->
                 if (event.type != MESSAGE_SESSIONS) return@collect
                 val parsed = parseSessions(event) ?: return@collect
-                lastPushAtMs = System.currentTimeMillis()
-                trySend(parsed)
+                trySend(StampedList(parsed, System.currentTimeMillis()))
             }
         }
         awaitClose { eventsJob.cancel() }
     }
-        .distinctUntilChanged()
         .shareIn(
             scope = scope,
             started = SharingStarted.WhileSubscribed(stopTimeoutMillis = UNSUBSCRIBE_GRACE_MS),
@@ -76,12 +66,15 @@ class SessionsRealtimeChannel(
         )
 
     /**
-     * The full session list as last pushed by the server. Emits on every
-     * push whose parsed contents differ from the previous emission; the
-     * per-push presentation gate (what the session card can actually render)
-     * stays with the collector — the task feed's gate idiom.
+     * The full session list as last pushed by the server, stamped atomically
+     * with that push's time (see [StampedList]). Emits on every successfully
+     * parsed push, including pushes identical to the previous one — the
+     * stamp must travel with (and advance on) each push or a replayed list
+     * could be judged by a fresher stamp than its own; the per-push
+     * presentation gate (what the session card can actually render) stays
+     * with the collector — the task feed's gate idiom.
      */
-    val sessions: Flow<List<SessionInfo>> = rawSessions
+    val sessions: Flow<StampedList<SessionInfo>> = rawSessions
 
     private fun parseSessions(event: WebSocketEvent): List<SessionInfo>? = try {
         json.decodeFromString(WsSessionsEnvelopeDto.serializer(), event.rawText).data.map { it.toSessionInfo() }

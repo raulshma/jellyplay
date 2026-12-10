@@ -54,4 +54,14 @@ data class PlaybackOutboxEntity(
      * leave no audit trail.
      */
     @ColumnInfo(defaultValue = "0") val deadLetter: Boolean = false,
+    /**
+     * Failed-replay count for THIS row, persisted so the retry budgets
+     * (telemetry vs user-intent) survive across drain encounters on every
+     * platform — the pre-column WorkManager `runAttemptCount` reset per
+     * enqueue on desktop, where no row could ever dead-letter. Incremented
+     * by the drainer on each failed replay; the verdict folds the
+     * pre-increment value (the old `runAttemptCount` index), so a fresh
+     * row fails at attempts 0, 1, 2, ... exactly as WorkManager counted.
+     */
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
 )

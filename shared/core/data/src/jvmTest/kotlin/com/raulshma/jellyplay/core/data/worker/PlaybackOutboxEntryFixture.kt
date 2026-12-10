@@ -17,6 +17,7 @@ internal fun entry(
     type: PlaybackOutboxEventType,
     sessionId: String = "s1",
     positionTicks: Long = 100L,
+    attempts: Int = 0,
 ) = PlaybackOutboxEntry(
     id = id,
     itemId = itemId,
@@ -28,4 +29,5 @@ internal fun entry(
     mediaSourceId = null,
     recordedAt = 1_000L,
     createdAt = 1_000L,
+    attempts = attempts,
 )

@@ -86,4 +86,57 @@ class StringsPropagatorTest {
         assertEquals(emptyMap(), StringsPropagator.propagate(StringsPropagator.findGaps(root)))
         root.deleteRecursively()
     }
+
+    @Test
+    fun `qualifier dirs without strings xml are not locales and are never written`() {
+        val root = createTempDirectory("strings-propagator-locale-dirs-test").toFile()
+        val values = root.resolve("values").apply { mkdirs() }
+        values.resolve("strings.xml").writeText(
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string name="alpha">Alpha</string>
+                <string name="beta">Beta</string>
+            </resources>
+            """.trimIndent(),
+        )
+        val de = root.resolve("values-de").apply { mkdirs() }
+        de.resolve("strings.xml").writeText(
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string name="alpha">Alpha DE</string>
+            </resources>
+            """.trimIndent(),
+        )
+        // values-night carries themes only (no strings.xml) — a resource
+        // qualifier, not a locale table; an empty values-fr likewise.
+        val night = root.resolve("values-night").apply { mkdirs() }
+        night.resolve("themes.xml").writeText(
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <style name="Theme.JellyPlay" parent="android:Theme.Material.NoActionBar" />
+            </resources>
+            """.trimIndent(),
+        )
+        val fr = root.resolve("values-fr").apply { mkdirs() }
+
+        // Only the real locale table is a gap — night/fr are not locales.
+        val gaps = StringsPropagator.findGaps(root)
+        assertEquals(listOf("de"), gaps.map { it.locale })
+        assertEquals(listOf("beta"), gaps.single().missingKeys)
+        assertEquals(
+            listOf("de"),
+            CountedKeyGrammar.localeDirs(root).map { (tag, _) -> tag },
+        )
+
+        // Propagation writes into the locale table only — it must never
+        // generate a strings.xml into a non-locale qualifier dir.
+        StringsPropagator.propagate(gaps)
+        assertTrue(!night.resolve("strings.xml").exists(), "values-night must not gain a strings.xml")
+        assertTrue(!fr.resolve("strings.xml").exists(), "values-fr without strings.xml must not gain one")
+        assertTrue("<string name=\"beta\">Beta</string>" in de.resolve("strings.xml").readText())
+        root.deleteRecursively()
+    }
 }

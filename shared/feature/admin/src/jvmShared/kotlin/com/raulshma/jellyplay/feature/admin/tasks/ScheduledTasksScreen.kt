@@ -70,6 +70,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_refresh
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_run
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scheduled_tasks_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_unknown_error
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stop
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,7 +89,12 @@ fun ScheduledTasksScreen(
     val listFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (state.isLoading || state.error != null) 0 else state.tasks.size.coerceAtLeast(1),
+        itemCount = when (state.loadPhase) {
+            ScheduledTasksLoadPhase.Loading,
+            is ScheduledTasksLoadPhase.Failed,
+            -> 0
+            else -> state.tasks.size.coerceAtLeast(1)
+        },
         tag = "scheduled_tasks_init",
     )
 
@@ -106,64 +112,94 @@ fun ScheduledTasksScreen(
             }
         },
     ) {
-        when {
-            state.isLoading -> {
+        // ONE content call site: Ready and Refreshing both flow through the
+        // else arm (the phase is a status slot beside the tasks, and
+        // Refreshing only drives the pull-to-refresh indicator), so a
+        // refresh never remounts the list across the transitions.
+        when (val phase = state.loadPhase) {
+            ScheduledTasksLoadPhase.Loading -> {
                 ScreenLoadingState(modifier = Modifier.fillMaxSize())
             }
-            state.error != null -> {
+            is ScheduledTasksLoadPhase.Failed -> {
                 ErrorScreen(
-                    message = state.error,
+                    message = phase.message ?: stringResource(Res.string.admin_unknown_error),
                     onRetry = { viewModel.loadTasks() },
                 )
             }
-            else -> {
-                // Group by Category, mirroring jellyfin-web's
-                // getCategories()/getTasksByCategory(): tasks with a
-                // blank category are dropped, categories and tasks are
-                // sorted alphabetically (locale-aware).
-                // Memoized at the composable scope (not inside LazyColumn's
-                // LazyListScope, where @Composable calls aren't allowed) so the
-                // filter/groupBy/sort chain runs only when the task list changes,
-                // not on every recomposition.
-                val groupedTasks = remember(state.tasks) {
-                    groupScheduledTasksByCategory(state.tasks)
+            else -> ScheduledTasksListContent(
+                tasks = state.tasks,
+                isRefreshing = phase is ScheduledTasksLoadPhase.Refreshing,
+                onRefresh = viewModel::refresh,
+                onStartTask = viewModel::startTask,
+                onCancelTask = viewModel::cancelTask,
+                listFocusRequester = listFocusRequester,
+                horizontalPadding = adaptiveInfo.contentPadding(false),
+                bottomPadding = adaptiveInfo.bottomPadding(isTv),
+            )
+        }
+    }
+}
+
+/**
+ * The Ready/Refreshing list face: the grouped task list over the state's
+ * [tasks] (the status-slot phase decides only spinner/error/list).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScheduledTasksListContent(
+    tasks: List<ScheduledTaskInfo>,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    onStartTask: (String) -> Unit,
+    onCancelTask: (String) -> Unit,
+    listFocusRequester: FocusRequester,
+    horizontalPadding: androidx.compose.ui.unit.Dp,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+) {
+    // Group by Category, mirroring jellyfin-web's
+    // getCategories()/getTasksByCategory(): tasks with a
+    // blank category are dropped, categories and tasks are
+    // sorted alphabetically (locale-aware).
+    // Memoized at the composable scope (not inside LazyColumn's
+    // LazyListScope, where @Composable calls aren't allowed) so the
+    // filter/groupBy/sort chain runs only when the task list changes,
+    // not on every recomposition.
+    val groupedTasks = remember(tasks) {
+        groupScheduledTasksByCategory(tasks)
+    }
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .tvFocusGroupRestorer()
+                .focusRequester(listFocusRequester),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = horizontalPadding - 8.dp,
+                end = horizontalPadding - 8.dp,
+                top = 8.dp,
+                bottom = bottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            groupedTasks.forEach { (category, categoryTasks) ->
+                item(key = "header_$category") {
+                    Text(
+                        category,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
                 }
-                PullToRefreshBox(
-                    isRefreshing = state.isRefreshing,
-                    onRefresh = { viewModel.refresh() },
-                ) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .tvFocusGroupRestorer()
-                            .focusRequester(listFocusRequester),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            start = adaptiveInfo.contentPadding(false) - 8.dp,
-                            end = adaptiveInfo.contentPadding(false) - 8.dp,
-                            top = 8.dp,
-                            bottom = adaptiveInfo.bottomPadding(isTv),
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        groupedTasks.forEach { (category, tasks) ->
-                            item(key = "header_$category") {
-                                Text(
-                                    category,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                            }
-                            items(items = tasks, key = { "${category}_${it.id}_${it.name}" }, contentType = { "task" }) { task ->
-                                TaskItem(
-                                    task = task,
-                                    onStart = { viewModel.startTask(task.id) },
-                                    onCancel = { viewModel.cancelTask(task.id) },
-                                )
-                            }
-                        }
-                    }
+                items(items = categoryTasks, key = { "${category}_${it.id}_${it.name}" }, contentType = { "task" }) { task ->
+                    TaskItem(
+                        task = task,
+                        onStart = { onStartTask(task.id) },
+                        onCancel = { onCancelTask(task.id) },
+                    )
                 }
             }
         }

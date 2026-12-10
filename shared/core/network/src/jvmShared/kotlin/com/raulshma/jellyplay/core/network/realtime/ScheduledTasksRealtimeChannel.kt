@@ -11,7 +11,6 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -41,17 +40,7 @@ class ScheduledTasksRealtimeChannel(
     private val webSocketClient: JellyfinWebSocketClient,
     private val scope: CoroutineScope,
 ) {
-    /**
-     * Wall time of the last successfully parsed ScheduledTasksInfo push
-     * (0 = none this process). Freshness signal for [tasks] consumers: the
-     * shared flow replays its last emission to every new collector, and that
-     * replay can be arbitrarily old when the socket has since died — judge
-     * recency from this stamp, not from collection time.
-     */
-    @Volatile var lastPushAtMs: Long = 0L
-        private set
-
-    private val rawTasks: Flow<List<ScheduledTaskInfo>> = callbackFlow {
+    private val rawTasks: Flow<StampedList<ScheduledTaskInfo>> = callbackFlow {
         // Initial subscription — the first-connect arm [JellyfinWebSocketClient.reconnects]
         // deliberately does NOT cover (its first open is not a reconnect): an
         // already-up socket subscribes synchronously; a down socket defers the
@@ -80,11 +69,10 @@ class ScheduledTasksRealtimeChannel(
             webSocketClient.events.collect { event ->
                 if (event.type == MESSAGE_SCHEDULED_TASKS_INFO) {
                     // A malformed push is skipped entirely — no emission (the
-                    // last good list stays) and no [lastPushAtMs] stamp (a
-                    // push we cannot parse is not evidence of freshness).
+                    // last good list stays, stamp included: a push we cannot
+                    // parse is not evidence of freshness).
                     val parsed = parseTasks(event) ?: return@collect
-                    lastPushAtMs = System.currentTimeMillis()
-                    trySend(parsed)
+                    trySend(StampedList(parsed, System.currentTimeMillis()))
                 }
             }
         }
@@ -103,7 +91,6 @@ class ScheduledTasksRealtimeChannel(
             sendStop()
         }
     }
-        .distinctUntilChanged()
         .shareIn(
             scope = scope,
             started = SharingStarted.WhileSubscribed(stopTimeoutMillis = UNSUBSCRIBE_GRACE_MS),
@@ -111,12 +98,17 @@ class ScheduledTasksRealtimeChannel(
         )
 
     /**
-     * The full scheduled-task list as last pushed by the server. Emits on every
-     * server push whose parsed contents differ from the previous emission.
-     * Nothing until the first successfully parsed push lands; malformed
-     * pushes are skipped so the last good list stays.
+     * The full scheduled-task list as last pushed by the server, stamped
+     * atomically with that push's time (see [StampedList]). Emits on every
+     * successfully parsed push at the server cadence (~1 Hz), including
+     * pushes whose contents are identical to the previous one — the stamp
+     * must advance with each push or a replayed list could be judged stale
+     * while the socket is alive (and a stamp kept beside the flow could be
+     * judged fresh while the list is a ghost). Consumers gate presentation
+     * themselves. Nothing until the first successfully parsed push lands;
+     * malformed pushes are skipped so the last good snapshot stays.
      */
-    val tasks: Flow<List<ScheduledTaskInfo>> = rawTasks
+    val tasks: Flow<StampedList<ScheduledTaskInfo>> = rawTasks
 
     /**
      * Convenience: the "Scan media library" task (key `RefreshLibrary`),
@@ -124,7 +116,7 @@ class ScheduledTasksRealtimeChannel(
      * scan-library button for live progress.
      */
     val scanLibraryTask: Flow<ScheduledTaskInfo?> = rawTasks
-        .map { tasks -> tasks.firstOrNull { it.key == KEY_SCAN_LIBRARY } }
+        .map { stamped -> stamped.value.firstOrNull { it.key == KEY_SCAN_LIBRARY } }
 
     private fun sendStart() {
         // Data format: "$initialDelayMs,$intervalMs" — 0ms initial, 1000ms cadence.

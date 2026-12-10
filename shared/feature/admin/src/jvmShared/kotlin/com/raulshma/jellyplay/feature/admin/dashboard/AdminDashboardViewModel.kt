@@ -10,6 +10,7 @@ import com.raulshma.jellyplay.core.model.ScheduledTaskInfo
 import com.raulshma.jellyplay.core.model.SessionInfo
 import com.raulshma.jellyplay.core.model.SystemInfo
 import com.raulshma.jellyplay.core.model.TaskState
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
@@ -243,6 +244,16 @@ class AdminDashboardViewModel(
      */
     private val wsSessionsFreshness = WsTaskFreshness()
 
+    // The last stamped snapshots actually received by this VM's collectors
+    // (null = no push received yet). The stamp is read from the SAME emission
+    // that painted the list, recorded in that collector turn — a replayed
+    // snapshot therefore carries its original push time, never the
+    // collection time and never a fresher stamp than its own payload.
+    // Written by the collectors and read by loadDashboard, all on the
+    // viewModelScope (main-confined), so no synchronization is needed.
+    private var latestTasksPush: StampedList<ScheduledTaskInfo>? = null
+    private var latestSessionsPush: StampedList<SessionInfo>? = null
+
     init {
         loadDashboard()
         observeScheduledTasks()
@@ -310,13 +321,13 @@ class AdminDashboardViewModel(
     /**
      * True while WS task pushes are recent enough to be trusted over a REST
      * snapshot — the extracted [WsTaskFreshness] rule (1 Hz cadence; 30 s of
-     * silence means the socket is dead). Freshness is judged from the
-     * channel's push timestamp, not from collection: the shared flow replays
-     * its last emission to every new collector, and that replay can be
-     * arbitrarily old.
+     * silence means the socket is dead). Freshness is judged from the stamp
+     * carried by the last stamped snapshot this VM received, not from
+     * collection: the shared flow replays its last emission to every new
+     * collector, and that replay can be arbitrarily old.
      */
     private fun wsTasksFresh(): Boolean =
-        wsTasksFreshness.isFresh(adminRepository.scheduledTasksLastPushAtMs)
+        latestTasksPush?.let { wsTasksFreshness.isFresh(it.pushedAtMs) } ?: false
 
     /**
      * Live running-task list from the WebSocket `ScheduledTasksInfo` push
@@ -339,8 +350,12 @@ class AdminDashboardViewModel(
      */
     private fun observeScheduledTasks() {
         launch {
-            adminRepository.scheduledTasks.collect { tasks ->
-                val running = tasks.running()
+            adminRepository.scheduledTasks.collect { stamped ->
+                // Record the snapshot before the gate: freshness advances on
+                // every push, even one the gate suppresses as presentationally
+                // unchanged.
+                latestTasksPush = stamped
+                val running = stamped.value.running()
                 _uiState.update { current ->
                     if (RunningTasksGate.presentationChanged(current.runningTasks, running)) {
                         current.copy(runningTasks = running)
@@ -366,7 +381,10 @@ class AdminDashboardViewModel(
     private fun observeSessions() {
         val feed = sessionFeed ?: return
         launch {
-            feed.sessions.collect { sessions ->
+            feed.sessions.collect { stamped ->
+                // Record the snapshot before the gate (see observeScheduledTasks).
+                latestSessionsPush = stamped
+                val sessions = stamped.value
                 _uiState.update { current ->
                     if (SessionsGate.presentationChanged(current.sessions, sessions)) {
                         current.copy(sessions = sessions)
@@ -380,7 +398,7 @@ class AdminDashboardViewModel(
 
     /** The session feed's freshness arm (see [wsTasksFresh] for the rule). */
     private fun wsSessionsFresh(): Boolean =
-        wsSessionsFreshness.isFresh(sessionFeed?.sessionsLastPushAtMs ?: 0L)
+        latestSessionsPush?.let { wsSessionsFreshness.isFresh(it.pushedAtMs) } ?: false
 
     fun restartServer() {
         launch {

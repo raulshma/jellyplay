@@ -54,4 +54,10 @@
     <string name="data_download_started">Téléchargement démarré</string>
     <string name="data_download_start_failed">Impossible de démarrer le téléchargement</string>
     <string name="data_series_download_queued">Épisodes mis en file pour téléchargement</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <plurals name="data_auto_download_suggestions">
+            <item quantity="one">%1$d new episode ready to download</item>
+            <item quantity="other">%1$d new episodes ready to download</item>
+        </plurals>
+    <string name="data_auto_download_suggestions_text">Auto-download is set to ask before downloading. Tap to review.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.settings.platform
 
+import com.raulshma.jellyplay.core.data.cache.CacheSweep
 import com.raulshma.jellyplay.feature.settings.StorageAreas
 import com.raulshma.jellyplay.feature.settings.StorageSizeEstimate
 import com.raulshma.jellyplay.feature.settings.directorySizeBytes
@@ -47,30 +48,22 @@ internal class DesktopStorageAreas(
 
     override suspend fun clearCache() {
         withContext(Dispatchers.IO) {
-            clearDirectoryContents(httpCacheRoot)
+            // Sweep the http-cache CONTENTS but keep the root itself: the
+            // root belongs to a live OkHttp Cache instance, which recreates
+            // its journal inside the existing directory on the next request
+            // — deleting the children (journal + response files) is the
+            // wipe; keeping the root means OkHttp's cache directory never
+            // vanishes under it. A missing root is a no-op (CacheSweep
+            // measures/sweeps it as zero; the cache is created lazily on
+            // first use). Best-effort on Windows: a live OkHttp cache holds
+            // its journal file OPEN, so that one file may survive the wipe
+            // with a delete-access-denied — harmless, OkHttp treats the
+            // journal's missing entries as cache misses and rewrites it.
+            CacheSweep.sweepContents(httpCacheRoot, emptySet())
         }
     }
 
     override suspend fun clearImageCache() {
         imageCache.clear()
     }
-}
-
-/**
- * Deletes the CONTENTS of [dir] but keeps [dir] itself. The http-cache root
- * belongs to a live OkHttp Cache instance, which recreates its journal
- * inside the existing directory on the next request — deleting the children
- * (journal + response files) is the wipe; keeping the root means OkHttp's
- * cache directory never vanishes under it. A missing root is a no-op (the
- * cache is created lazily on first use).
- *
- * Best-effort on Windows (review round): a live OkHttp cache holds
- * its journal file OPEN, so that one file may survive the wipe with a
- * delete-access-denied. Harmless — OkHttp treats the journal's missing
- * entries as cache misses and rewrites it — but callers must not read a
- * surviving journal as a failed clear.
- */
-internal fun clearDirectoryContents(dir: File) {
-    if (!dir.exists()) return
-    dir.listFiles()?.forEach { child -> child.deleteRecursively() }
 }

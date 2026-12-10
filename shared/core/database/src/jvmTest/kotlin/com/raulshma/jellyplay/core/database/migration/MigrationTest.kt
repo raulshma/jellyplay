@@ -1451,6 +1451,111 @@ class MigrationTest {
     }
 
     /**
+     * Verifies the v65→v66 migration adds the two per-row counters — the
+     * `lyrics_cache.noLyrics` negative-cache flag and the
+     * `playback_outbox.attempts` failed-replay count (both INTEGER NOT NULL
+     * DEFAULT 0). The starting schema is created from the tracked `65.json`
+     * via room3's [MigrationTestHelper] (see [room3Helper]), and the migrated
+     * result is validated against the tracked `66.json` with the same
+     * TableInfo comparison Room 3 itself runs when opening a migrated
+     * database — a drift between [MIGRATION_65_66]'s DDL and the entity
+     * declarations fails loudly here. The backfill probes pin the exact
+     * predicate: `noLyrics` flips ONLY for rows the old guard recognised
+     * (both lyric fields NULL and artistName non-null) — positive rows, the
+     * artist-less `getLyricsById` negative shape, and blank-string lyric
+     * rows all stay 0 — while pre-existing outbox rows pick up attempts 0
+     * with their deadLetter flags untouched.
+     */
+    @Test
+    fun migrateV65_66_addsLyricsNegativeFlagAndOutboxAttempts() = runTest {
+        val helper = room3Helper("migrate-v65-66.db")
+        val v65 = helper.createDatabase(65)
+        // Old-guard negative: both lyric fields NULL, artistName present.
+        v65.execSQL(
+            "INSERT INTO lyrics_cache (itemId, provider, artistName, trackName, fetchedAt) " +
+                "VALUES ('item-negative', 'UNKNOWN', 'Artist', 'Track', 1)"
+        )
+        // Instrumental shape: LRCLIB provider, still an old-guard negative.
+        v65.execSQL(
+            "INSERT INTO lyrics_cache (itemId, provider, artistName, fetchedAt) " +
+                "VALUES ('item-instrumental', 'LRCLIB', 'Artist', 2)"
+        )
+        // Positive row: synced lyrics present.
+        v65.execSQL(
+            "INSERT INTO lyrics_cache (itemId, provider, artistName, syncedLyrics, fetchedAt) " +
+                "VALUES ('item-positive', 'LRCLIB', 'Artist', '[00:01.000]Hi', 3)"
+        )
+        // The getLyricsById negative shape the old guard could NOT recognise:
+        // both lyric fields NULL and no artistName.
+        v65.execSQL(
+            "INSERT INTO lyrics_cache (itemId, provider, fetchedAt) " +
+                "VALUES ('item-byid-negative', 'LRCLIB', 4)"
+        )
+        // Blank (not NULL) synced lyrics with an artist: not an old-guard
+        // negative either, so the backfill must leave it at 0.
+        v65.execSQL(
+            "INSERT INTO lyrics_cache (itemId, provider, artistName, syncedLyrics, fetchedAt) " +
+                "VALUES ('item-blank', 'UNKNOWN', 'Artist', '', 5)"
+        )
+        v65.execSQL(
+            "INSERT INTO playback_outbox (id, itemId, eventType, sessionId, createdAt, deadLetter) " +
+                "VALUES ('out-live', 'item-1', 'PROGRESS', 's1', 10, 0)"
+        )
+        v65.execSQL(
+            "INSERT INTO playback_outbox (id, itemId, eventType, sessionId, createdAt, deadLetter) " +
+                "VALUES ('out-dead', 'item-1', 'PLAYED', '', 11, 1)"
+        )
+        v65.close()
+
+        val db = helper.runMigrationsAndValidate(66, listOf(MIGRATION_65_66))
+
+        db.prepare("SELECT itemId, noLyrics FROM lyrics_cache ORDER BY itemId").use { c ->
+            val seen = mutableMapOf<String, Long>()
+            while (c.step()) seen[c.getText(0)] = c.getLong(1)
+            assertEquals(
+                mapOf(
+                    "item-negative" to 1L,
+                    "item-instrumental" to 1L,
+                    "item-positive" to 0L,
+                    "item-byid-negative" to 0L,
+                    "item-blank" to 0L,
+                ),
+                seen,
+            )
+        }
+        // Pre-existing outbox rows start a fresh retry budget; the
+        // dead-letter flags are untouched.
+        db.prepare("SELECT id, attempts, deadLetter FROM playback_outbox ORDER BY id").use { c ->
+            assertTrue(c.step())
+            assertEquals("out-dead", c.getText(0))
+            assertEquals(0L, c.getLong(1))
+            assertEquals(1L, c.getLong(2))
+            assertTrue(c.step())
+            assertEquals("out-live", c.getText(0))
+            assertEquals(0L, c.getLong(1))
+            assertEquals(0L, c.getLong(2))
+            assertFalse(c.step())
+        }
+        // Both new columns are writable and readable after the migration.
+        db.execSQL(
+            "INSERT INTO lyrics_cache (itemId, provider, noLyrics, fetchedAt) " +
+                "VALUES ('item-flagged', 'LRCLIB', 1, 6)"
+        )
+        db.prepare("SELECT noLyrics FROM lyrics_cache WHERE itemId = 'item-flagged'").use { c ->
+            assertTrue(c.step())
+            assertEquals(1L, c.getLong(0))
+            assertFalse(c.step())
+        }
+        db.execSQL("UPDATE playback_outbox SET attempts = attempts + 1 WHERE id = 'out-live'")
+        db.prepare("SELECT attempts FROM playback_outbox WHERE id = 'out-live'").use { c ->
+            assertTrue(c.step())
+            assertEquals(1L, c.getLong(0))
+            assertFalse(c.step())
+        }
+        db.close()
+    }
+
+    /**
      * Verifies the v53→v54 backfill: every `downloads` row whose `container`
      * is NULL gets the container code resolved by the injected
      * [ContainerProbe] (file header magic bytes) persisted, while rows whose

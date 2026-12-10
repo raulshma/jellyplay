@@ -14,6 +14,7 @@ import com.raulshma.jellyplay.core.network.api.LiveTvApiClient
 import com.raulshma.jellyplay.core.network.api.UserApiClient
 import com.raulshma.jellyplay.core.network.realtime.ActivityLogRealtimeChannel
 import com.raulshma.jellyplay.core.network.realtime.ScheduledTasksRealtimeChannel
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import com.raulshma.jellyplay.core.data.realtime.SessionsRealtimeChannel
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -77,11 +78,9 @@ class AdminRepositoryImplTest {
         // The router-address read the URL builder consumes; the default mirrors
         // "no failover configured" (active == the server's primary).
         every { engine.activeServerAddress } answers { currentServer.value?.address }
-        every { realtimeTasks.tasks } returns flowOf(emptyList())
+        every { realtimeTasks.tasks } returns flowOf(StampedList(emptyList(), pushedAtMs = 0L))
         every { realtimeTasks.scanLibraryTask } returns flowOf(null)
-        every { realtimeTasks.lastPushAtMs } returns 0L
-        every { realtimeSessions.sessions } returns flowOf(emptyList())
-        every { realtimeSessions.lastPushAtMs } returns 0L
+        every { realtimeSessions.sessions } returns flowOf(StampedList(emptyList(), pushedAtMs = 0L))
         every { activityLogChannel.entries(any()) } returns flowOf()
         repository = AdminRepositoryImpl(
             adminApiClient = adminApiClient,
@@ -230,15 +229,23 @@ class AdminRepositoryImplTest {
     }
 
     @Test
-    fun `scheduled task streams and freshness delegate to the realtime channel`() = runTest {
+    fun `scheduled task streams delegate to the realtime channel`() = runTest {
         val tasks = listOf(task("t1", key = "k", name = "n"))
-        every { realtimeTasks.tasks } returns flowOf(tasks)
+        every { realtimeTasks.tasks } returns flowOf(StampedList(tasks, pushedAtMs = 42L))
         every { realtimeTasks.scanLibraryTask } returns flowOf(tasks.first())
-        every { realtimeTasks.lastPushAtMs } returns 42L
 
-        assertEquals(tasks, repository.scheduledTasks.firstOrNull())
+        // The stamped snapshot delegates whole — value and its push time
+        // together, with no separate freshness read to keep in sync.
+        assertEquals(StampedList(tasks, pushedAtMs = 42L), repository.scheduledTasks.firstOrNull())
         assertEquals(tasks.first(), repository.libraryScanTask.firstOrNull())
-        assertEquals(42L, repository.scheduledTasksLastPushAtMs)
+    }
+
+    @Test
+    fun `session feed delegates the stamped channel flow`() = runTest {
+        val sessions = listOf(SessionInfo(id = "s1"))
+        every { realtimeSessions.sessions } returns flowOf(StampedList(sessions, pushedAtMs = 7L))
+
+        assertEquals(StampedList(sessions, pushedAtMs = 7L), repository.sessions.firstOrNull())
     }
 
     @Test

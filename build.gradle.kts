@@ -154,10 +154,11 @@ if (enableCoverage.get()) {
 // ratchet (I18nParityRatchetTest, in :shared:core:i18n-tools' jvmTest),
 // which counts PENDING-marked entries as still-missing so a repo-wide
 // propagation cannot fake parity. The tasks run REPO-WIDE from the root:
-// `--discover <repo-root>` walks shared/ + apps/ for every
-// composeResources/values/strings.xml (I18nResourceDiscovery — the same
-// walk the ratchet does), so one task pair covers all resource-carrying
-// modules and the settings module's old per-module wiring is gone. Run
+// `--discover <repo-root>` walks shared/ + apps/ + app/ for every
+// composeResources/values/strings.xml and Android res/values/strings.xml
+// (I18nResourceDiscovery — the same walk the ratchet does), so one task
+// pair covers all resource-carrying modules and the settings module's old
+// per-module wiring is gone. Run
 // `./gradlew propagateStrings` after adding default-locale keys;
 // `checkStrings` fails while any gap remains. (No root `check` wiring: the
 // root project applies no lifecycle plugins, and the ratchet's jvmTest —

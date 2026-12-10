@@ -1,14 +1,19 @@
 package com.raulshma.jellyplay.core.datastore.identity
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.datastore.TestDataStoreProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,7 +26,8 @@ import kotlin.test.Test
  * Covers the persisted session-identity machine: the sealed [PersistedIdentity]
  * read (defaults, the blank==absent legacy reads, the pure [PersistedIdentity.resolve]
  * decision core), the canonical phase-shaped write commands, idempotent
- * device-id allocation, and the clears.
+ * device-id allocation, the clears, and the corrupt-read degradation to
+ * NoSession (module-wide `dataDegradingToDefaults` policy).
  */
 class ServerIdentityStoreTest {
 
@@ -190,5 +196,32 @@ class ServerIdentityStoreTest {
         // untouched.
         assertEquals(PersistedIdentity.NoSession, store.identity.first())
         assertFailsWith<IllegalArgumentException> { store.setSelectedServer(" ") }
+    }
+
+    // ── Corrupt-read routing (module-wide dataDegradingToDefaults policy) ──
+
+    /** A DataStore whose every read fails — the "corrupt read" stand-in. */
+    private class CorruptDataStore : DataStore<Preferences> {
+        override val data: Flow<Preferences> = flow {
+            throw CorruptReadException()
+        }
+
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+            throw UnsupportedOperationException("read-only fake")
+    }
+
+    private class CorruptReadException : RuntimeException("simulated corrupt read")
+
+    @Test
+    fun `corrupt read degrades to NoSession and null deviceId instead of throwing into the eager collectors`() = runTest {
+        val corruptStore = ServerIdentityStore(CorruptDataStore(), backgroundScope)
+        // [runCurrent] (not just advanceUntilIdle) flushes the Eagerly-shared
+        // collectors in this fake's synchronous-throw shape.
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(PersistedIdentity.NoSession, corruptStore.identity.value)
+        assertNull(corruptStore.deviceId.value)
+        assertEquals(PersistedIdentity.NoSession, corruptStore.readIdentity())
     }
 }

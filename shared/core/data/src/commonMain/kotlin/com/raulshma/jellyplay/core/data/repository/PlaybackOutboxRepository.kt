@@ -33,6 +33,9 @@ enum class PlaybackOutboxEventType {
  *
  * @property recordedAt epoch-millis capture time; used by the sync worker for
  * latest-wins reconciliation against the server's `lastPlayedDate`.
+ * @property attempts failed-replay count persisted on the row — the drain's
+ * retry-budget input (previously WorkManager's `runAttemptCount` on Android
+ * and a constant 0 on desktop, where a poison row could never dead-letter).
  */
 data class PlaybackOutboxEntry(
     val id: String,
@@ -45,6 +48,7 @@ data class PlaybackOutboxEntry(
     val mediaSourceId: String?,
     val recordedAt: Long,
     val createdAt: Long,
+    val attempts: Int = 0,
 )
 
 /**
@@ -198,4 +202,17 @@ interface PlaybackOutboxIntentReads {
         itemIds: List<String>,
         eventType: PlaybackOutboxEventType,
     ): Set<String>
+}
+
+/**
+ * Narrow drain-side write collaborator beside [PlaybackOutboxRepository]
+ * (whose surface ratchet keeps the main outbox seam closed), implemented by
+ * the same [PlaybackOutboxRepositoryImpl] single. The drainer bumps the
+ * per-entry failed-replay counter through it after every failed replay, so
+ * the retry budget is persisted per row instead of sourced from a platform
+ * attempt counter (WorkManager's on Android, nothing on desktop).
+ */
+interface PlaybackOutboxAttemptWrites {
+    /** Increments the persisted failed-replay count for entry [id] by one. */
+    suspend fun incrementAttempts(id: String)
 }

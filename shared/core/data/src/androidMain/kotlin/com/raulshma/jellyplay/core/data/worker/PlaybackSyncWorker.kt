@@ -14,13 +14,15 @@ import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
  * (desktop previously staged outbox rows with no drain machinery at all).
  *
  * This class owns only what is WorkManager-shaped:
- *  - the attempt counter ([runAttemptCount], the drainer's retry-budget
- *    input) and the retry()/success() mapping of the drain's
- *    [PlaybackOutboxDrainer.DrainResult] — on a non-exhausted attempt a
- *    failure maps to retry (it may succeed next time); on the exhausted
- *    attempt failures are already dead-lettered, so retriesPending stays
- *    false and the drain returns success, guaranteeing the outbox count
- *    reaches 0;
+ *  - the retry()/success() mapping of the drain's
+ *    [PlaybackOutboxDrainer.DrainResult] — a failure still under its
+ *    per-entry persisted retry budget maps to retry (it may succeed next
+ *    time); once failures are dead-lettered, retriesPending stays false
+ *    and the drain returns success, guaranteeing the outbox count
+ *    reaches 0. (The retry budget itself is no longer sourced from
+ *    [runAttemptCount]: the drainer persists each entry's failed-replay
+ *    count, so an exhausted row dead-letters identically however the
+ *    drain was triggered.)
  *  - the foreground promotion + sync-progress notification, served through
  *    this worker's [PlaybackOutboxDrainer.Notifier] implementation: the
  *    drainer invokes [onDrainStarted]/[onDrainProgress]/[onDrainFinished] at
@@ -51,7 +53,7 @@ class PlaybackSyncWorker(
     private val drainer = createDrainer(this)
 
     override suspend fun doWork(): Result {
-        val result = drainer.drainOnce(attempt = runAttemptCount)
+        val result = drainer.drainOnce()
         return if (result.retriesPending) Result.retry() else Result.success()
     }
 

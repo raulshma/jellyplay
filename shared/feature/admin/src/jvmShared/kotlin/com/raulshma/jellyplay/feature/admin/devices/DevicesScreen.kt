@@ -112,7 +112,11 @@ fun DevicesScreen(
     val listFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (state.isLoading || state.error != null) 0 else state.devices.size,
+        itemCount = when (val phase = state.loadPhase) {
+            is DevicesLoadPhase.Loaded -> phase.devices.size
+            is DevicesLoadPhase.Refreshing -> phase.staleDevices.size
+            else -> 0
+        },
         tag = "devices_init",
     )
 
@@ -165,17 +169,23 @@ fun DevicesScreen(
             }
         },
     ) {
-        when {
-            state.isLoading -> {
+        // ONE content call site: Loaded and Refreshing both flow through the
+        // else arm (payload extracted once, indicator from the arm), so a
+        // refresh never remounts the list/search state across the
+        // Loaded → Refreshing → Loaded transitions. Failed keeps its stale
+        // payload unrendered beneath the error face (the former stranded
+        // error outranking the content).
+        when (val phase = state.loadPhase) {
+            DevicesLoadPhase.Loading -> {
                 ScreenLoadingState(modifier = Modifier.fillMaxSize())
             }
-            state.error != null -> {
+            is DevicesLoadPhase.Failed -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(state.error ?: stringResource(Res.string.admin_unknown_error), color = MaterialTheme.colorScheme.error)
+                        Text(phase.message ?: stringResource(Res.string.admin_unknown_error), color = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.height(16.dp))
                         val retryFocusState = rememberTvFocusState()
                         FilledTonalButton(
@@ -185,96 +195,121 @@ fun DevicesScreen(
                     }
                 }
             }
-            else -> {
-                // Search-by-name/user + grouping by last user.
-                var searchQuery by remember { mutableStateOf("") }
-                val query = searchQuery.trim()
-                val filteredDevices = remember(state.devices, query) {
-                    if (query.isEmpty()) state.devices
-                    else state.devices.filter { device ->
-                        query in device.displayName() ||
-                            query in device.appName ||
-                            query in device.lastUserName
-                    }
-                }
-                // Group by last user name so multi-user servers stay scannable.
-                // Empty user names collapse into a single "Unknown" bucket.
-                val unknownUserLabel = stringResource(Res.string.admin_unknown)
-                val grouped = remember(filteredDevices, unknownUserLabel) {
-                    filteredDevices.groupBy { it.lastUserName.ifBlank { unknownUserLabel } }
-                        .toList()
-                }
-                Column(
+            else -> DevicesListContent(
+                devices = phase.payloadOrEmpty(),
+                isRefreshing = phase is DevicesLoadPhase.Refreshing,
+                onRefresh = viewModel::refresh,
+                onEdit = viewModel::showEditNameDialog,
+                onDelete = viewModel::showDeleteDialog,
+                listFocusRequester = listFocusRequester,
+                bottomPadding = adaptiveInfo.bottomPadding(isTv),
+            )
+        }
+    }
+}
+
+/**
+ * The Loaded/Refreshing content face: search-by-name/user + grouping by last
+ * user over [devices] (the phase payload — fresh rows under Loaded, the
+ * stale rows a refresh carries under Refreshing).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DevicesListContent(
+    devices: List<DeviceInfo>,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    onEdit: (DeviceInfo) -> Unit,
+    onDelete: (DeviceInfo) -> Unit,
+    listFocusRequester: FocusRequester,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+) {
+    // Search-by-name/user + grouping by last user.
+    var searchQuery by remember { mutableStateOf("") }
+    val query = searchQuery.trim()
+    val filteredDevices = remember(devices, query) {
+        if (query.isEmpty()) devices
+        else devices.filter { device ->
+            query in device.displayName() ||
+                query in device.appName ||
+                query in device.lastUserName
+        }
+    }
+    // Group by last user name so multi-user servers stay scannable.
+    // Empty user names collapse into a single "Unknown" bucket.
+    val unknownUserLabel = stringResource(Res.string.admin_unknown)
+    val grouped = remember(filteredDevices, unknownUserLabel) {
+        filteredDevices.groupBy { it.lastUserName.ifBlank { unknownUserLabel } }
+            .toList()
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+    ) {
+        SearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = stringResource(Res.string.admin_devices_search_placeholder),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f),
+        ) {
+            if (devices.isEmpty()) {
+                ScreenEmptyState(
+                    icon = Tabler.Outline.DeviceDesktop,
+                    title = stringResource(Res.string.admin_no_devices),
+                )
+            } else if (filteredDevices.isEmpty()) {
+                ScreenEmptyState(
+                    icon = Tabler.Outline.Search,
+                    title = query,
+                )
+            } else {
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .imePadding(),
+                        .tvFocusGroupRestorer()
+                        .focusRequester(listFocusRequester),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = bottomPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    SearchField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = stringResource(Res.string.admin_devices_search_placeholder),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                    PullToRefreshBox(
-                        isRefreshing = state.isRefreshing,
-                        onRefresh = { viewModel.refresh() },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        if (state.devices.isEmpty()) {
-                            ScreenEmptyState(
-                                icon = Tabler.Outline.DeviceDesktop,
-                                title = stringResource(Res.string.admin_no_devices),
-                            )
-                        } else if (filteredDevices.isEmpty()) {
-                            ScreenEmptyState(
-                                icon = Tabler.Outline.Search,
-                                title = query,
-                            )
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .tvFocusGroupRestorer()
-                                    .focusRequester(listFocusRequester),
-                                contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 8.dp,
-                                    bottom = adaptiveInfo.bottomPadding(isTv),
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                grouped.forEach { (userName, devices) ->
-                                    // Section header per user (only when grouping yields >1 group).
-                                    if (grouped.size > 1) {
-                                        item(key = "header_$userName", contentType = "deviceHeader") {
-                                            Text(
-                                                userName,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-                                            )
-                                        }
-                                    }
-                                    itemsIndexed(
-                                        items = devices,
-                                        // Key on the device's own id (unique
-                                        // within a user's group; the userName
-                                        // prefix keeps cross-group ids apart) —
-                                        // an index fold would shift every
-                                        // following key on removal.
-                                        key = { _, device -> "${userName}_${device.id}" },
-                                        contentType = { _, _ -> "deviceItem" },
-                                    ) { _, device ->
-                                        DeviceItem(
-                                            device = device,
-                                            onEdit = { viewModel.showEditNameDialog(device) },
-                                            onDelete = { viewModel.showDeleteDialog(device) },
-                                        )
-                                    }
-                                }
+                    grouped.forEach { (userName, groupedDevices) ->
+                        // Section header per user (only when grouping yields >1 group).
+                        if (grouped.size > 1) {
+                            item(key = "header_$userName", contentType = "deviceHeader") {
+                                Text(
+                                    userName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                                )
                             }
+                        }
+                        itemsIndexed(
+                            items = groupedDevices,
+                            // Key on the device's own id (unique
+                            // within a user's group; the userName
+                            // prefix keeps cross-group ids apart) —
+                            // an index fold would shift every
+                            // following key on removal.
+                            key = { _, device -> "${userName}_${device.id}" },
+                            contentType = { _, _ -> "deviceItem" },
+                        ) { _, device ->
+                            DeviceItem(
+                                device = device,
+                                onEdit = { onEdit(device) },
+                                onDelete = { onDelete(device) },
+                            )
                         }
                     }
                 }

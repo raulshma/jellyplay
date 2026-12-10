@@ -190,4 +190,7 @@
     <string name="whatsnew_sheet_title">新功能</string>
     <string name="whatsnew_release_title">v%1$s 的新功能</string>
     <string name="whatsnew_got_it">知道了</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="update_auto_download_label">Download updates automatically</string>
+    <string name="update_auto_download_subtitle">New updates download right away for this device</string>
 </resources>

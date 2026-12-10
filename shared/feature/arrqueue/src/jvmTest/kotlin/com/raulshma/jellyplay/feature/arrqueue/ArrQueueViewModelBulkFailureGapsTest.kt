@@ -120,10 +120,10 @@ class ArrQueueViewModelBulkFailureGapsTest {
         viewModel.refresh()
         advanceUntilIdle()
 
-        // A null exception message lands `null` in the error slot (no
-        // fallback resource at this call site — only the message-seal actions
-        // carry the unknown-error fallback).
-        assertNull(viewModel.state.value.error)
-        assertFalse(viewModel.state.value.isLoading)
+        // A null exception message mints no Failed arm (no fallback
+        // resource at this call site — only the message-seal actions carry
+        // the unknown-error fallback): the former `error = null` fell
+        // through to the empty/list face, so the refresh settles Ready.
+        assertEquals(ArrQueueLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 }

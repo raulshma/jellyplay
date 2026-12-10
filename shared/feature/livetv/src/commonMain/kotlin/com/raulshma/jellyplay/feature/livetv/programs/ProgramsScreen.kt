@@ -51,6 +51,7 @@ import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabScaffold
 import com.raulshma.jellyplay.feature.livetv.components.RecordDialog
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_live
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_no_programs_available
@@ -70,9 +71,10 @@ fun ProgramsScreen(
     val bottomPad = adaptiveInfo.bottomPadding(isTv)
 
     val focusRequester = remember { FocusRequester() }
+    val rows = uiState.phase.payloadOrEmpty(emptyList())
     TvGrabInitialFocus(
         focusRequester = focusRequester,
-        itemCount = uiState.rows.size,
+        itemCount = rows.size,
         tag = "programs_init",
     )
 
@@ -82,12 +84,10 @@ fun ProgramsScreen(
     // The shared tab ladder: loading / error / empty rungs + the
     // pull-to-refresh content rung (the former hand-copied when-ladder).
     LiveTvTabScaffold(
-        isLoading = uiState.isLoading,
-        error = uiState.error,
-        isEmpty = uiState.rows.isEmpty(),
+        phase = uiState.phase,
+        isEmpty = rows.isEmpty(),
         emptyIcon = Tabler.Outline.DeviceTv,
         emptyTitleRes = Res.string.livetv_no_programs_available,
-        isRefreshing = uiState.refreshing,
         onRefresh = { viewModel.load() },
     ) {
         LazyColumn(
@@ -99,7 +99,7 @@ fun ProgramsScreen(
             verticalArrangement = Arrangement.spacedBy(spacing + 8.dp),
         ) {
             items(
-                items = uiState.rows,
+                items = rows,
                 // Section ids are fixed-distinct per ProgramsViewModel,
                 // so the id alone is a stable collision-free key (a
                 // title key would crash on duplicate titles) that

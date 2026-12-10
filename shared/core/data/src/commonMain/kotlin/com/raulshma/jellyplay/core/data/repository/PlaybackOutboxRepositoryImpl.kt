@@ -28,7 +28,7 @@ class PlaybackOutboxRepositoryImpl constructor(
     private val dao: PlaybackOutboxDao,
     /** Clock seam for the outbox rows' `recordedAt`/`createdAt` stamps. */
     private val timeSource: EpochMillisSource,
-) : PlaybackOutboxRepository, PlaybackOutboxIntentReads {
+) : PlaybackOutboxRepository, PlaybackOutboxIntentReads, PlaybackOutboxAttemptWrites {
 
     // Serialises the read-modify-write coalescence so concurrent PROGRESS
     // reports from the reporter loop and a STOP from release do not interleave.
@@ -273,6 +273,10 @@ class PlaybackOutboxRepositoryImpl constructor(
         dao.markDeadLetter(id)
     }
 
+    override suspend fun incrementAttempts(id: String) = withContext(ioDispatcher) {
+        dao.incrementAttempts(id)
+    }
+
     override suspend fun deleteForItem(itemId: String) = withContext(ioDispatcher) {
         dao.deleteForItem(itemId)
     }
@@ -307,5 +311,6 @@ class PlaybackOutboxRepositoryImpl constructor(
             mediaSourceId = mediaSourceId,
             recordedAt = recordedAt,
             createdAt = createdAt,
+            attempts = attempts,
         )
 }

@@ -103,8 +103,31 @@ class ImplicitStateRatchetTest {
 
     // ── Baselines: the pinned residue. Lower when a slice migrates; never raise. ──
 
-    /** Spinner/progress flags on state carriers (see class KDoc §1). */
-    private val maxSpinnerFlagsOnStateCarriers = 62
+    /**
+     * Spinner/progress flags on state carriers (see class KDoc §1).
+     * Lowered to 58 (2026-12-10) when the LiveTV tab cohort migrated to
+     * `LiveTvTabPhase` — Channels/Series/Recordings/Programs each dropped
+     * their counted `isLoading` (Programs' bare `refreshing` evaded the
+     * regex and is removed by the same migration, uncounted). The
+     * LiveTV residue is Schedule/ChannelDetail/Epg (declared non-converts).
+     * Lowered to 57 (2026-12-10) when the Requests main list migrated to
+     * the status-slot `RequestsLoadPhase` — `RequestsUiState`'s counted
+     * `isLoading` (and its parallel `error`) retired; `actionError` and
+     * SeerrDiscover's separate ladder stay as they were.
+     * Lowered to 50 (2026-12-10) when the admin trio + SyncPlay migrated to
+     * sealed load phases — `DevicesState`/`UsersState`/`ScheduledTasksState`
+     * each dropped their counted `isLoading`+`isRefreshing` pair and
+     * `SyncPlayGroupsUiState` its counted `isLoading` (−7, verified by the
+     * scan: 57 → 50).
+     * Lowered to 43 (2026-12-10) when the F2 wave-2 collector-fed cohort
+     * migrated to sealed load phases — `ArrQueueUiState` and
+     * `UpcomingCalendarUiState` each dropped their counted `isLoading`,
+     * `NewsletterUiState` and `AdminBackupsState` their counted
+     * `isLoading`+`isRefreshing` pairs, and
+     * `WatchProgressHeatmapUiState` its counted `isLoading`
+     * (−7, verified by the scan: 50 → 43).
+     */
+    private val maxSpinnerFlagsOnStateCarriers = 43
 
     /**
      * Parallel sheet/dialog/menu composition booleans (see class KDoc §2).
@@ -151,7 +174,8 @@ class ImplicitStateRatchetTest {
     // the ceilings above would pass vacuously (SharedModuleCiLaneGuardTest's
     // "must not pass vacuously" law). Lower these TOGETHER with the ceilings
     // when slices migrate. ──
-    private val spinnerRegexRotFloor = 50
+    /** Lowered to 46 (2026-12-10) with the ceiling at 58 (LiveTV tab cohort), then to 45 with it at 57 (Requests `RequestsLoadPhase`), then to 38 with it at 50 (admin trio + SyncPlay sealed load phases), then to 31 with it at 43 (F2 wave-2 collector-fed cohort). */
+    private val spinnerRegexRotFloor = 31
 
     /** Lowered to 21 (2026-12-10) with the ceiling at 25, then to 18 with it at 22. */
     private val compositionRegexRotFloor = 18

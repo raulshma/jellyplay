@@ -1,6 +1,8 @@
 package com.raulshma.jellyplay.feature.settings.platform
 
 import android.content.Context
+import com.raulshma.jellyplay.core.data.cache.CacheSweep
+import com.raulshma.jellyplay.core.data.cache.PROTECTED_CACHE_DIRS
 import com.raulshma.jellyplay.core.model.ImageCache
 import com.raulshma.jellyplay.feature.settings.StorageAreas
 import com.raulshma.jellyplay.feature.settings.StorageSizeEstimate
@@ -46,22 +48,18 @@ internal class AndroidStorageAreas(
 
     override suspend fun clearCache() {
         withContext(Dispatchers.IO) {
-            // Delete the contents of cacheDir *except* the Coil image cache.
-            // Wiping image_cache mid-session causes every visible image to
-            // re-decode and flash to its blurHash for several seconds.
-            context.cacheDir.listFiles()?.forEach { child ->
-                if (child.name != ImageCache.DIR) {
-                    child.deleteRecursively()
-                }
-            }
-            val externalCache = context.externalCacheDir
-            if (externalCache != null && externalCache.exists()) {
-                externalCache.listFiles()?.forEach { child ->
-                    if (child.name != ImageCache.DIR) {
-                        child.deleteRecursively()
-                    }
-                }
-            }
+            // Delete the contents of the cache dirs *except*:
+            //  - the Coil image cache — wiping image_cache mid-session causes
+            //    every visible image to re-decode and flash to its blurHash
+            //    for several seconds;
+            //  - the protected media byte caches (PROTECTED_CACHE_DIRS) — the
+            //    audio/video caches hold in-flight data referenced by
+            //    ExoPlayer, so sweeping them mid-playback (e.g. a background
+            //    audio session) would corrupt reads. Same exclusion set the
+            //    CacheManager auto-delete sweep applies.
+            val excludedNames = PROTECTED_CACHE_DIRS + ImageCache.DIR
+            CacheSweep.sweepContents(context.cacheDir, excludedNames)
+            context.externalCacheDir?.let { CacheSweep.sweepContents(it, excludedNames) }
         }
     }
 

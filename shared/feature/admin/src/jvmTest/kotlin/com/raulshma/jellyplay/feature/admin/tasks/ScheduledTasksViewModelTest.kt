@@ -5,14 +5,17 @@ import com.raulshma.jellyplay.core.model.ScheduledTaskInfo
 import com.raulshma.jellyplay.core.model.TaskExecutionInfo
 import com.raulshma.jellyplay.core.model.TaskState
 import com.raulshma.jellyplay.core.model.TaskTriggerInfo
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -47,10 +50,14 @@ class ScheduledTasksViewModelTest {
     private lateinit var adminRepository: AdminRepository
 
     /** replay = 1 mirrors the production channel's shareIn(replay = 1). */
-    private val wsTasksFlow = MutableSharedFlow<List<ScheduledTaskInfo>>(
+    private val wsTasksFlow = MutableSharedFlow<StampedList<ScheduledTaskInfo>>(
         replay = 1,
         extraBufferCapacity = 8,
     )
+
+    // The merge collector unwraps the stamped snapshot's value; the stamp
+    // itself does not affect the merge, so test pushes carry a fixed one.
+    private fun stamped(value: List<ScheduledTaskInfo>) = StampedList(value, pushedAtMs = 123L)
 
     private val scanTask = ScheduledTaskInfo(
         id = "task-1",
@@ -77,9 +84,8 @@ class ScheduledTasksViewModelTest {
         val viewModel = ScheduledTasksViewModel(adminRepository)
         advanceUntilIdle()
 
-        assertFalse(viewModel.state.isLoading)
+        assertEquals(ScheduledTasksLoadPhase.Ready, viewModel.state.loadPhase)
         assertEquals(listOf(scanTask), viewModel.state.tasks)
-        assertNull(viewModel.state.error)
     }
 
     @Test
@@ -90,20 +96,114 @@ class ScheduledTasksViewModelTest {
         val viewModel = ScheduledTasksViewModel(adminRepository)
         advanceUntilIdle()
 
-        assertEquals("offline", viewModel.state.error)
+        assertEquals(ScheduledTasksLoadPhase.Failed("offline"), viewModel.state.loadPhase)
         assertTrue(viewModel.state.tasks.isEmpty())
     }
 
     @Test
-    fun `refresh toggles isRefreshing`() = runTest(mainDispatcherRule.testDispatcher) {
+    fun `null-message load failure settles Ready over the list face`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { adminRepository.getScheduledTasks(any()) } returns
+            Result.failure(RuntimeException(null as String?))
+
+        val viewModel = ScheduledTasksViewModel(adminRepository)
+        advanceUntilIdle()
+
+        // The former `error = null` fell through to the list face — no
+        // Failed arm is minted for a null-message failure.
+        assertEquals(ScheduledTasksLoadPhase.Ready, viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `null-message refresh failure clears a shown failure to Ready`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { adminRepository.getScheduledTasks(any()) } returns
+            Result.failure(RuntimeException("offline"))
+        val viewModel = ScheduledTasksViewModel(adminRepository)
+        advanceUntilIdle()
+        assertEquals(ScheduledTasksLoadPhase.Failed("offline"), viewModel.state.loadPhase)
+
+        // The former failure arm wrote `error = null`, clearing the shown
+        // error to the list face.
+        coEvery { adminRepository.getScheduledTasks(any()) } returns
+            Result.failure(RuntimeException(null as String?))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(ScheduledTasksLoadPhase.Ready, viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `refresh settles back to Ready`() = runTest(mainDispatcherRule.testDispatcher) {
         val viewModel = ScheduledTasksViewModel(adminRepository)
         advanceUntilIdle()
 
         viewModel.refresh()
         advanceUntilIdle()
 
-        assertFalse(viewModel.state.isRefreshing)
+        assertEquals(ScheduledTasksLoadPhase.Ready, viewModel.state.loadPhase)
         assertEquals(listOf(scanTask), viewModel.state.tasks)
+    }
+
+    @Test
+    fun `refresh failure surfaces Failed over the retained list`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = ScheduledTasksViewModel(adminRepository)
+        advanceUntilIdle()
+        coEvery { adminRepository.getScheduledTasks(any()) } returns
+            Result.failure(RuntimeException("offline"))
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        // The former failure arm set error over the visible list (the
+        // ErrorScreen replaced it); the status slot beside the retained
+        // tasks now carries Failed.
+        assertEquals(ScheduledTasksLoadPhase.Failed("offline"), viewModel.state.loadPhase)
+        assertEquals(listOf(scanTask), viewModel.state.tasks)
+    }
+
+    @Test
+    fun `refresh is fire-and-forget - Refreshing settles before the fetch lands (declared)`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val viewModel = ScheduledTasksViewModel(adminRepository)
+            advanceUntilIdle()
+
+            // Park the refresh fetch mid-flight.
+            val gate = CompletableDeferred<Result<List<ScheduledTaskInfo>>>()
+            coEvery { adminRepository.getScheduledTasks(any()) } coAnswers { gate.await() }
+
+            viewModel.refresh()
+            runCurrent()
+
+            // DECLARED timing preserved verbatim (ScheduledTasksLoadPhase
+            // KDoc): refresh() launches the fetch fire-and-forget and the
+            // phase settles back to Ready BEFORE the fetch lands — the
+            // former isRefreshing=false right after the fetchTasks() call.
+            assertEquals(ScheduledTasksLoadPhase.Ready, viewModel.state.loadPhase)
+
+            val renamed = scanTask.copy(name = "Renamed scan")
+            gate.complete(Result.success(listOf(renamed)))
+            advanceUntilIdle()
+
+            assertEquals(listOf(renamed), viewModel.state.tasks)
+            assertEquals(ScheduledTasksLoadPhase.Ready, viewModel.state.loadPhase)
+        }
+
+    @Test
+    fun `a successful refetch does not clear a shown failure`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { adminRepository.getScheduledTasks(any()) } returns
+            Result.failure(RuntimeException("offline"))
+        val viewModel = ScheduledTasksViewModel(adminRepository)
+        advanceUntilIdle()
+        assertEquals(ScheduledTasksLoadPhase.Failed("offline"), viewModel.state.loadPhase)
+
+        // startTask's follow-up fetchTasks() success lands the list but —
+        // exactly as the former writes did — never clears the shown error.
+        coEvery { adminRepository.getScheduledTasks(any()) } returns Result.success(listOf(scanTask))
+        coEvery { adminRepository.startTask("task-1") } returns Result.success(Unit)
+        viewModel.startTask("task-1")
+        advanceUntilIdle()
+
+        assertEquals(listOf(scanTask), viewModel.state.tasks)
+        assertEquals(ScheduledTasksLoadPhase.Failed("offline"), viewModel.state.loadPhase)
     }
 
     // ── start / stop routing ──
@@ -152,10 +252,12 @@ class ScheduledTasksViewModelTest {
             description = null,
             category = null,
         )
-        wsTasksFlow.tryEmit(listOf(partial))
+        wsTasksFlow.tryEmit(stamped(listOf(partial)))
         advanceUntilIdle()
 
         val merged = viewModel.state.tasks.single()
+        // The WS merge writes the task list only — the status slot is untouched.
+        assertEquals(ScheduledTasksLoadPhase.Ready, viewModel.state.loadPhase)
         assertEquals(TaskState.RUNNING, merged.state)
         assertEquals(42.0, merged.currentProgressPercentage)
         assertEquals("Scan Media Library", merged.name)
@@ -176,7 +278,7 @@ class ScheduledTasksViewModelTest {
             description = "New description",
             currentProgressPercentage = 10.0,
         )
-        wsTasksFlow.tryEmit(listOf(pushed))
+        wsTasksFlow.tryEmit(stamped(listOf(pushed)))
         advanceUntilIdle()
 
         val merged = viewModel.state.tasks.single()
@@ -197,7 +299,7 @@ class ScheduledTasksViewModelTest {
             isHidden = true,
         )
         val fresh = ScheduledTaskInfo(id = "task-3", key = "OptimizeDatabase", name = "Optimize Database")
-        wsTasksFlow.tryEmit(listOf(hidden, fresh))
+        wsTasksFlow.tryEmit(stamped(listOf(hidden, fresh)))
         advanceUntilIdle()
 
         // Hidden excluded to match the REST isHidden=false fetch; the unknown

@@ -133,17 +133,17 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
         advanceUntilIdle()
         vm.refresh()
         advanceUntilIdle()
-        assertEquals("boom", vm.state.value.error)
+        assertEquals(UpcomingCalendarLoadPhase.Failed("boom"), vm.state.value.loadPhase)
 
         // The swap clears the stale error SYNCHRONOUSLY, before the new
         // month's refresh launch runs.
         vm.changeMonth(1)
-        assertNull(vm.state.value.error, "the month swap must clear the stale error immediately")
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase, "the month swap must clear the stale error immediately")
         assertTrue(vm.state.value.items.isEmpty())
 
         // The new month's refresh then runs (and fails again with the stub).
         advanceUntilIdle()
-        assertEquals("boom", vm.state.value.error)
+        assertEquals(UpcomingCalendarLoadPhase.Failed("boom"), vm.state.value.loadPhase)
     }
 
     @Test
@@ -199,13 +199,12 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
         }
         val vm = newViewModel()
         advanceUntilIdle()
-        assertTrue(vm.state.value.isLoading, "month A's refresh is parked in flight")
+        assertEquals(UpcomingCalendarLoadPhase.Loading, vm.state.value.loadPhase, "month A's refresh is parked in flight")
 
         // Swap to month B: its refresh completes and settles immediately.
         vm.changeMonth(1)
         advanceUntilIdle()
-        assertNull(vm.state.value.error)
-        assertFalse(vm.state.value.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
         assertTrue(vm.state.value.noServers, "month B settled against the empty server summary")
 
         // Arm the tail's server summary to disagree with B's settled gate, so
@@ -217,8 +216,7 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
         gate.complete(Unit)
         advanceUntilIdle()
 
-        assertNull(vm.state.value.error, "a stale refresh failure must not land in month B")
-        assertFalse(vm.state.value.isLoading, "month B must not be stuck (or re-settled) loading")
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase, "a stale refresh failure must not land in month B, nor leave it stuck (or re-settled) loading")
         assertTrue(vm.state.value.noServers, "a stale refresh tail must not overwrite month B's settle")
     }
 
@@ -238,12 +236,11 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
         }
         val vm = newViewModel()
         advanceUntilIdle()
-        assertTrue(vm.state.value.isLoading, "month A's refresh is parked in flight")
+        assertEquals(UpcomingCalendarLoadPhase.Loading, vm.state.value.loadPhase, "month A's refresh is parked in flight")
 
         vm.changeMonth(1)
         advanceUntilIdle()
-        assertNull(vm.state.value.error)
-        assertFalse(vm.state.value.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
         assertTrue(vm.state.value.noServers, "month B settled against the empty server summary")
 
         coEvery { arr.resolveServers() } returns
@@ -254,8 +251,7 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
         gate.complete(Unit)
         advanceUntilIdle()
 
-        assertNull(vm.state.value.error)
-        assertFalse(vm.state.value.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
         assertTrue(vm.state.value.noServers, "a stale refresh tail must not overwrite month B's settle")
     }
 
@@ -277,12 +273,11 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
         }
         val vm = newViewModel()
         advanceUntilIdle()
-        assertTrue(vm.state.value.isLoading, "the init refresh is parked in flight")
+        assertEquals(UpcomingCalendarLoadPhase.Loading, vm.state.value.loadPhase, "the init refresh is parked in flight")
 
         vm.setShowShoko(false)
         advanceUntilIdle()
-        assertNull(vm.state.value.error)
-        assertFalse(vm.state.value.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
         assertTrue(vm.state.value.noServers, "the restart's refresh settled against the empty summary")
 
         coEvery { arr.resolveServers() } returns
@@ -291,8 +286,7 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
         gate.complete(Unit)
         advanceUntilIdle()
 
-        assertNull(vm.state.value.error, "a superseded refresh failure must not land after the restart")
-        assertFalse(vm.state.value.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase, "a superseded refresh failure must not land after the restart")
         assertTrue(vm.state.value.noServers, "a superseded refresh tail must not overwrite the restart's settle")
     }
 
@@ -308,6 +302,6 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
 
         assertEquals(CalendarFilter.MOVIES, vm.state.value.filter)
         assertTrue(vm.state.value.items.isNotEmpty(), "the pure filter switch never touches the item list")
-        assertFalse(vm.state.value.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
     }
 }

@@ -154,4 +154,13 @@ data class LyricsCacheEntity(
     val lrcLibId: Long? = null,
     @ColumnInfo(defaultValue = "0")
     val fetchedAt: Long = wallNowMillis(),
+    /**
+     * Dedicated negative-cache flag: `true` once a fetch established there
+     * are no lyrics to show (no match, or an instrumental LRCLIB track), so
+     * the no-lyrics guard reads this column instead of overloading
+     * `artistName` nullability (which a `getLyricsById` upsert — no artist —
+     * could never satisfy, re-querying LRCLIB on every open).
+     */
+    @ColumnInfo(defaultValue = "0")
+    val noLyrics: Boolean = false,
 )

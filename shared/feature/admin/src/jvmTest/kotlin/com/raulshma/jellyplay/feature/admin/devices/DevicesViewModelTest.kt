@@ -23,8 +23,8 @@ import org.junit.Rule
 /**
  * Pins the devices admin flow (`DevicesViewModel`):
  *
- *  - load populates the device list and routes failures into state.error;
- *  - refresh failures are silent: the stale list stays, no error is set;
+ *  - load populates the device list and routes failures into the Failed phase;
+ *  - refresh failures are silent: back to Loaded(stale), no Failed arm;
  *  - delete requires a selected device (no selection → no repository call)
  *    and closes the dialog + reloads on success;
  *  - rename pre-fills the custom name, persists blank as null (clearing a
@@ -53,13 +53,15 @@ class DevicesViewModelTest {
 
     // ── load / refresh / error ──
 
+    /** The Loaded payload devices, or fails the test if the phase is anything else. */
+    private fun DevicesViewModel.loadedDevices(): List<DeviceInfo> =
+        (state.loadPhase as DevicesLoadPhase.Loaded).devices
+
     @Test
     fun `load populates the device list`() = runTest(mainDispatcherRule.testDispatcher) {
         val viewModel = loadedViewModel()
 
-        assertFalse(viewModel.state.isLoading)
-        assertEquals(listOf("Pixel", "Living Room TV"), viewModel.state.devices.map { it.name })
-        assertNull(viewModel.state.error)
+        assertEquals(listOf("Pixel", "Living Room TV"), viewModel.loadedDevices().map { it.name })
     }
 
     @Test
@@ -69,9 +71,7 @@ class DevicesViewModelTest {
         val viewModel = DevicesViewModel(adminRepository)
         advanceUntilIdle()
 
-        assertEquals("offline", viewModel.state.error)
-        assertFalse(viewModel.state.isLoading)
-        assertTrue(viewModel.state.devices.isEmpty())
+        assertEquals(DevicesLoadPhase.Failed("offline"), viewModel.state.loadPhase)
     }
 
     @Test
@@ -83,8 +83,7 @@ class DevicesViewModelTest {
         viewModel.refresh()
         advanceUntilIdle()
 
-        assertFalse(viewModel.state.isRefreshing)
-        assertEquals(listOf("Pixel", "Living Room TV", "Tablet"), viewModel.state.devices.map { it.name })
+        assertEquals(listOf("Pixel", "Living Room TV", "Tablet"), viewModel.loadedDevices().map { it.name })
     }
 
     @Test
@@ -95,9 +94,111 @@ class DevicesViewModelTest {
         viewModel.refresh()
         advanceUntilIdle()
 
-        assertFalse(viewModel.state.isRefreshing)
-        assertEquals(2, viewModel.state.devices.size)
-        assertNull(viewModel.state.error)
+        // The refresh-failure idiom: back to Loaded(stale), no Failed arm.
+        assertEquals(DevicesLoadPhase.Loaded(listOf(phone, tv)), viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `refresh raises Refreshing over the stale list while in flight`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = loadedViewModel()
+        val gate = CompletableDeferred<Result<List<DeviceInfo>>>()
+        coEvery { adminRepository.getDevices() } coAnswers { gate.await() }
+
+        viewModel.refresh()
+        runCurrent()
+
+        assertEquals(DevicesLoadPhase.Refreshing(listOf(phone, tv)), viewModel.state.loadPhase)
+
+        gate.complete(Result.success(listOf(tv)))
+        advanceUntilIdle()
+        assertEquals(DevicesLoadPhase.Loaded(listOf(tv)), viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `refresh failure from a failed load keeps the failure`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { adminRepository.getDevices() } returns Result.failure(RuntimeException("offline"))
+        val viewModel = DevicesViewModel(adminRepository)
+        advanceUntilIdle()
+        assertEquals(DevicesLoadPhase.Failed("offline"), viewModel.state.loadPhase)
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        // No Refreshing raise from Failed (the error face never displaced);
+        // the failure arm leaves the shown error untouched.
+        assertEquals(DevicesLoadPhase.Failed("offline"), viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `refresh success from a failed load keeps the error face with the fresh payload as stale`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { adminRepository.getDevices() } returns Result.failure(RuntimeException("offline"))
+        val viewModel = DevicesViewModel(adminRepository)
+        advanceUntilIdle()
+        assertEquals(DevicesLoadPhase.Failed("offline"), viewModel.state.loadPhase)
+
+        // Preservation (DevicesLoadPhase KDoc): the former refresh success
+        // arm wrote the fresh list without clearing the stranded error, and
+        // the error rung outranked the content — the error face persisted.
+        // Encoded as Failed(oldMessage, stale = fresh).
+        coEvery { adminRepository.getDevices() } returns Result.success(listOf(phone))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(
+            DevicesLoadPhase.Failed("offline", staleDevices = listOf(phone)),
+            viewModel.state.loadPhase,
+        )
+    }
+
+    @Test
+    fun `refresh failure from a failed load leaves the standing failure entirely unchanged`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = loadedViewModel()
+        coEvery { adminRepository.getDevices() } returns Result.failure(RuntimeException("offline"))
+        viewModel.loadDevices()
+        advanceUntilIdle()
+        assertEquals(
+            DevicesLoadPhase.Failed("offline", staleDevices = listOf(phone, tv)),
+            viewModel.state.loadPhase,
+        )
+
+        coEvery { adminRepository.getDevices() } returns Result.failure(RuntimeException("still offline"))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        // HEAD's refresh failure arm wrote only `isRefreshing = false` —
+        // the shown error and its stale payload stand untouched, so the
+        // OLD message survives (not "still offline").
+        assertEquals(
+            DevicesLoadPhase.Failed("offline", staleDevices = listOf(phone, tv)),
+            viewModel.state.loadPhase,
+        )
+    }
+
+    @Test
+    fun `null-message load failure settles Loaded over the retained payload`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = loadedViewModel()
+        coEvery { adminRepository.getDevices() } returns Result.failure(RuntimeException(null as String?))
+
+        viewModel.loadDevices()
+        advanceUntilIdle()
+
+        // The former `error = null` fell through to the content face (no
+        // Failed minted), over the list the load retained.
+        assertEquals(DevicesLoadPhase.Loaded(listOf(phone, tv)), viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `null-message refresh failure from Failed leaves the standing failure untouched`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { adminRepository.getDevices() } returns Result.failure(RuntimeException("offline"))
+        val viewModel = DevicesViewModel(adminRepository)
+        advanceUntilIdle()
+        assertEquals(DevicesLoadPhase.Failed("offline"), viewModel.state.loadPhase)
+
+        coEvery { adminRepository.getDevices() } returns Result.failure(RuntimeException(null as String?))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(DevicesLoadPhase.Failed("offline"), viewModel.state.loadPhase)
     }
 
     // ── delete flow ──

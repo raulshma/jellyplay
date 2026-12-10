@@ -28,6 +28,82 @@ class SettingsCatalogGeneratorTest {
         )
     }
 
+    /**
+     * Domains deliberately absent from `SettingsCatalogGenerator.SPEC_DOMAINS`:
+     *
+     *  - `ShortcutsPreferenceSpecs` — its three rows are custom JSON-blob
+     *    (`PreferenceSpec.custom`) declarations whose storage keys are
+     *    per-user-namespaced as `u_<userId>::<canonical>` (rebuilt by the
+     *    store via `UserNamespacedKeys`/`rawShortcutsUserKey`), so sync
+     *    excludes them via `PreferenceSyncPolicy.EXCLUDED_PREFIXES`
+     *    (`PER_USER_NAMESPACED_PREFIX = "u_"`). Cataloguing them by their
+     *    canonical `keyName`s would advertise `prefs/shortcuts_*` keys that
+     *    no store ever reads or writes — the exemption is the correct
+     *    exclusion, not an omission.
+     */
+    private val catalogExemptDomains = setOf("ShortcutsPreferenceSpecs")
+
+    /**
+     * Floor for the source scan below: the 20 `*PreferenceSpecs` objects
+     * under `core/datastore/src/commonMain` today. Bump when a domain lands
+     * or leaves; a discovery-rot regression (regex stops matching, dirs
+     * move) would otherwise make the totality check vacuously green.
+     */
+    private val minPreferenceSpecsDomainCount = 20
+
+    /**
+     * Totality pin for the catalog's domain allowlist. The generator, this
+     * test's golden check and the committed artifact all derive from
+     * `SPEC_DOMAINS`, so a new `*PreferenceSpecs` domain that nobody adds
+     * there would pass silently. Source-scan both sides (the house guard
+     * idiom — cf. `KoinModuleRegistrationGuardTest`): the `object
+     * *PreferenceSpecs` declarations discovered under `commonMain` must
+     * equal the domains parsed out of `SPEC_DOMAINS` plus the named
+     * exemptions in [catalogExemptDomains], in both directions.
+     */
+    @Test
+    fun `every PreferenceSpecs domain is catalogued or explicitly exempt`() {
+        val root = findRepoRoot()
+        val discovered = discoverPreferenceSpecsDomains(root)
+        assertTrue(
+            discovered.size >= minPreferenceSpecsDomainCount,
+            "discovered only ${discovered.size} *PreferenceSpecs objects under " +
+                "core/datastore/src/commonMain (${discovered.keys.sorted()}), expected >= " +
+                "$minPreferenceSpecsDomainCount — discovery is broken (moved dirs? new " +
+                "declaration style?), fix the scan in ${javaClass.simpleName}",
+        )
+        val catalogued = cataloguedSpecDomains(root)
+        assertTrue(
+            catalogued.isNotEmpty(),
+            "no domains parsed out of SPEC_DOMAINS in SettingsCatalogGenerator.kt — " +
+                "the declaration moved or changed shape, fix the parse in ${javaClass.simpleName}",
+        )
+
+        val unlisted = discovered.keys - catalogued - catalogExemptDomains
+        assertEquals(
+            emptySet(),
+            unlisted,
+            "*PreferenceSpecs domain(s) neither in SettingsCatalogGenerator.SPEC_DOMAINS " +
+                "nor exempted in SettingsCatalogGeneratorTest: " +
+                unlisted.sorted().joinToString(", ") { name ->
+                    "$name (${root.toPath().relativize(discovered.getValue(name).toPath())})"
+                } +
+                " — this catalog is an allowlist, so an unlisted domain is silently " +
+                "absent from the artifact. Add it to SPEC_DOMAINS and regenerate " +
+                "(./gradlew :shared:core:datastore:generateSettingsCatalog), or record " +
+                "an exemption with its reason in catalogExemptDomains.",
+        )
+        val stale = catalogued + catalogExemptDomains - discovered.keys
+        assertEquals(
+            emptySet(),
+            stale,
+            "SPEC_DOMAINS / catalog exemption names domain(s) with no matching " +
+                "*PreferenceSpecs object under core/datastore/src/commonMain: " +
+                "${stale.sorted()} — renamed or removed domain? Update " +
+                "SettingsCatalogGenerator.SPEC_DOMAINS / catalogExemptDomains.",
+        )
+    }
+
     @Test
     fun `entries are unique and policy clean`() {
         val entries = SettingsCatalogGenerator.entries(searchStrings())
@@ -200,6 +276,76 @@ class SettingsCatalogGeneratorTest {
             acc.putAll(SettingsCatalogGenerator.loadSearchStrings(root.resolve(table).absolutePath))
             acc
         }
+    }
+
+    /** `object <Name>PreferenceSpecs`, optionally visibility-prefixed. */
+    private val preferenceSpecsObject = Regex(
+        """(?m)^[ \t]*(?:internal[ \t]+|private[ \t]+|public[ \t]+)?object[ \t]+(\w*PreferenceSpecs)\b""",
+    )
+
+    /** Every `object *PreferenceSpecs` declared under datastore `commonMain`, by declaring file. */
+    private fun discoverPreferenceSpecsDomains(root: File): Map<String, File> {
+        val commonMain = root.resolve("shared/core/datastore/src/commonMain")
+        check(commonMain.isDirectory) { "missing $commonMain — repo layout changed?" }
+        return buildMap {
+            commonMain.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .forEach { file ->
+                    preferenceSpecsObject.findAll(file.readText()).forEach { match ->
+                        put(match.groupValues[1], file)
+                    }
+                }
+        }
+    }
+
+    /**
+     * The domain object names parsed out of `SPEC_DOMAINS` in the generator
+     * source (`<Name>PreferenceSpecs.all` entries of its `listOf(...)`).
+     * Parsed, not hardcoded, so this pin derives from the one declaration
+     * the catalog actually walks — a hardcoded copy would drift from it.
+     */
+    private fun cataloguedSpecDomains(root: File): Set<String> {
+        val generator = root.resolve(
+            "shared/core/datastore/src/jvmMain/kotlin/com/raulshma/jellyplay/core/datastore/tools/SettingsCatalogGenerator.kt",
+        )
+        check(generator.isFile) { "missing $generator — repo layout changed?" }
+        val text = stripComments(generator.readText())
+        val declaration = text.indexOf("val SPEC_DOMAINS")
+        check(declaration >= 0) { "${generator.path}: no `val SPEC_DOMAINS` declaration" }
+        val listOfStart = text.indexOf("listOf(", declaration)
+        check(listOfStart >= 0) { "SPEC_DOMAINS must be declared as a listOf(...) literal" }
+        val openParen = listOfStart + "listOf".length
+        var depth = 0
+        for (i in openParen until text.length) {
+            when (text[i]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) {
+                        return Regex("""(\w+PreferenceSpecs)\.all""")
+                            .findAll(text.substring(openParen + 1, i))
+                            .map { it.groupValues[1] }
+                            .toSet()
+                    }
+                }
+            }
+        }
+        error("SPEC_DOMAINS declaration has unbalanced parentheses")
+    }
+
+    private fun stripComments(text: String): String {
+        // Kotlin block comments NEST (/* /* */ */) — loop until stable so an
+        // inner close marker can't leave stray "*/" text behind.
+        var stripped = text
+        while (true) {
+            val next = stripped.replace(
+                Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL),
+                "",
+            )
+            if (next == stripped) break
+            stripped = next
+        }
+        return stripped.replace(Regex("//[^\n]*"), "")
     }
 
     private fun findRepoRoot(): File {

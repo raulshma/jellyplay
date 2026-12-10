@@ -8,19 +8,6 @@ import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
-
-/** Name of the audio byte cache subdirectory under [Context.cacheDir]. */
-internal const val AUDIO_CACHE_DIR_NAME = "audio_cache"
-
-/**
- * Name of the video byte cache subdirectory under [Context.cacheDir]. Public:
- * the video player module's `VideoStreamCache` opens the directory this name
- * points at (the same way `AudioStreamCache` uses [AUDIO_CACHE_DIR_NAME],
- * which stays `internal` because its consumer is this module).
- */
-const val VIDEO_CACHE_DIR_NAME = "video_cache"
 
 /**
  * Manages the application's HTTP/image caches and honours the
@@ -35,24 +22,15 @@ const val VIDEO_CACHE_DIR_NAME = "video_cache"
  *
  * The [AUDIO_CACHE_DIR_NAME] and [VIDEO_CACHE_DIR_NAME] subdirectories are
  * **excluded** from the sweep because they hold in-flight data referenced by
- * ExoPlayer; sweeping them mid-playback would corrupt reads.
+ * ExoPlayer; sweeping them mid-playback would corrupt reads. The exclusion
+ * set is [PROTECTED_CACHE_DIRS] and the walk itself is [CacheSweep] (shared
+ * with feature/settings' storage areas so the exclusion cannot drift).
  */
 class CacheManager(
     private val context: Context,
     private val networkOfflineStore: com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore,
     private val appScope: CoroutineScope,
 ) : DefaultLifecycleObserver {
-
-    /**
-     * Subdirectories of [Context.cacheDir] that must survive the auto-delete
-     * sweep. The audio and video byte caches hold in-flight data referenced
-     * by ExoPlayer.
-     */
-    private val protectedSubdirs = setOf(AUDIO_CACHE_DIR_NAME, VIDEO_CACHE_DIR_NAME)
-
-    /** Test hook: overrides the cache directory resolved from [Context]. */
-    internal var cacheDirOverride: File? = null
-    private fun cacheDir(): File = cacheDirOverride ?: context.cacheDir
 
     init {
         runCatching {
@@ -70,67 +48,9 @@ class CacheManager(
         }
     }
 
-    /**
-     * Synchronously clears the app's cache directories. Safe to call from a
-     * background thread. Returns the number of bytes reclaimed.
-     */
-    suspend fun clearCache(): Long = withContext(Dispatchers.IO) {
-        clearCacheInternal()
-    }
-
-    /**
-     * Returns the combined size (in bytes) of the internal + external cache
-     * directories. Computed on a background thread. Excludes [protectedSubdirs].
-     */
-    suspend fun cacheSizeBytes(): Long = withContext(Dispatchers.IO) {
-        getDirSizeExcludingProtected(cacheDir()) +
-            (context.externalCacheDir?.let { getDirSizeExcludingProtected(it) } ?: 0L)
-    }
-
     private fun clearCacheInternal(): Long {
-        var reclaimed = 0L
-        reclaimed += deleteContents(cacheDir())
-        context.externalCacheDir?.let { reclaimed += deleteContents(it) }
+        var reclaimed = CacheSweep.sweepContents(context.cacheDir, PROTECTED_CACHE_DIRS)
+        context.externalCacheDir?.let { reclaimed += CacheSweep.sweepContents(it, PROTECTED_CACHE_DIRS) }
         return reclaimed
-    }
-
-    private fun deleteContents(dir: File): Long {
-        if (!dir.exists() || !dir.isDirectory) return 0L
-        var total = 0L
-        dir.listFiles()?.forEach { child ->
-            if (child.isDirectory && child.name in protectedSubdirs) {
-                return@forEach // preserve the media byte caches
-            }
-            total += if (child.isDirectory) {
-                val sub = getDirSize(child)
-                child.deleteRecursively()
-                sub
-            } else {
-                val len = child.length()
-                child.delete()
-                len
-            }
-        }
-        return total
-    }
-
-    private fun getDirSizeExcludingProtected(dir: File): Long {
-        if (!dir.exists() || !dir.isDirectory) return 0L
-        var size = 0L
-        dir.listFiles()?.forEach { child ->
-            if (child.isDirectory && child.name in protectedSubdirs) return@forEach
-            if (child.isDirectory) size += getDirSize(child)
-            else if (child.isFile) size += child.length()
-        }
-        return size
-    }
-
-    private fun getDirSize(dir: File): Long {
-        if (!dir.exists() || !dir.isDirectory) return 0L
-        var size = 0L
-        dir.walkTopDown().forEach { file ->
-            if (file.isFile) size += file.length()
-        }
-        return size
     }
 }

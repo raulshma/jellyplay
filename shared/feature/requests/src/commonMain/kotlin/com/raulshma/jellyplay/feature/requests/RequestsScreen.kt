@@ -223,7 +223,7 @@ fun RequestsScreen(
                 )
 
                 PullToRefreshBox(
-                    isRefreshing = state.isLoading && rowCount > 0,
+                    isRefreshing = state.pullRefreshing(),
                     onRefresh = { viewModel.loadRequests(refresh = true) },
                     modifier = Modifier.weight(1f),
                 ) {

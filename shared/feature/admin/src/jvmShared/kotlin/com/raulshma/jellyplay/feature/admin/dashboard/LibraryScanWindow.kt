@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.admin.dashboard
 
 import com.raulshma.jellyplay.core.model.ScheduledTaskInfo
 import com.raulshma.jellyplay.core.model.SessionInfo
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -69,10 +70,11 @@ internal class LibraryScanWindow(
  * [staleAfterMs] of the channel's last push — more silence than that means
  * the socket is dead and REST may refresh the running-task card again.
  *
- * Freshness is judged from the PUSH timestamp passed in, not from collection
- * time: the shared flow replays its last emission to every new collector,
- * and that replay can be arbitrarily old. [now] is injectable for the same
- * test reason as [LibraryScanWindow].
+ * Freshness is judged from the PUSH timestamp carried by the stamped
+ * snapshot being judged ([StampedList.pushedAtMs], passed in here), not from
+ * collection time: the shared flow replays its last emission to every new
+ * collector, and that replay can be arbitrarily old. [now] is injectable for
+ * the same test reason as [LibraryScanWindow].
  */
 internal class WsTaskFreshness(
     private val staleAfterMs: Long = DEFAULT_STALE_AFTER_MS,

@@ -164,9 +164,7 @@ class NewsletterViewModelTest {
         val state = vm.uiState.value
         assertEquals("JellyServer", state.serverName)
         assertEquals(data.recentlyAdded, state.recentlyAdded)
-        assertFalse(state.isLoading)
-        assertFalse(state.isRefreshing)
-        assertNull(state.error)
+        assertEquals(NewsletterLoadPhase.Ready, state.loadPhase)
         coVerify(exactly = 1) { notificationStore.setNewsletterLastViewed(any()) }
         // The write stamps System.currentTimeMillis().
         assertTrue(timestamp.captured > 0L)
@@ -180,9 +178,7 @@ class NewsletterViewModelTest {
         advanceUntilIdle()
 
         val state = vm.uiState.value
-        assertEquals("boom", state.error)
-        assertFalse(state.isLoading)
-        assertFalse(state.isRefreshing)
+        assertEquals(NewsletterLoadPhase.Failed("boom"), state.loadPhase)
     }
 
     @Test

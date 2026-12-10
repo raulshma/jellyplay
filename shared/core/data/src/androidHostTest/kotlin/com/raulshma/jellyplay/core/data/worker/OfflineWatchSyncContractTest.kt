@@ -15,6 +15,7 @@ import com.raulshma.jellyplay.core.data.repository.MediaCacheInvalidator
 import com.raulshma.jellyplay.core.data.repository.UserDataWriteOperations
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxAttemptWrites
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
@@ -91,6 +92,7 @@ class OfflineWatchSyncContractTest {
     private val metadataApi: MetadataApiClient = mockk(relaxed = true)
     private val outbox: PlaybackOutboxRepository = mockk(relaxed = true)
     private val outboxIntentReads: PlaybackOutboxIntentReads = mockk(relaxed = true)
+    private val outboxAttemptWrites: PlaybackOutboxAttemptWrites = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
     private val offlineRepository: OfflineRepository = mockk(relaxUnitFun = true)
     private val offlineWatchedReads: OfflineWatchedReads = mockk(relaxed = true)
@@ -133,7 +135,7 @@ class OfflineWatchSyncContractTest {
         coEvery { playbackApi.reportPlaybackStopped(any(), any(), any()) } returns Result.success(Unit)
     }
 
-    private fun buildWorker(runAttemptCount: Int = 0): PlaybackSyncWorker {
+    private fun buildWorker(): PlaybackSyncWorker {
         val homeSession = HomeSession(authApi, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         val sessionCacheRegistry = SessionCacheRegistry(homeSession, CoroutineScope(SupervisorJob()))
         val playbackRepository = PlaybackRepositoryImpl(
@@ -169,6 +171,7 @@ class OfflineWatchSyncContractTest {
                         PlaybackOutboxDrainerImpl(
                             outbox = outbox,
                             outboxIntentReads = outboxIntentReads,
+                            outboxAttemptWrites = outboxAttemptWrites,
                             outboxReplay = playbackRepository,
                             offlineModeManager = offlineModeManager,
                             playedStateSync = playedStateSync,
@@ -185,7 +188,6 @@ class OfflineWatchSyncContractTest {
                     },
                 )
             })
-            .setRunAttemptCount(runAttemptCount)
             .build()
     }
 

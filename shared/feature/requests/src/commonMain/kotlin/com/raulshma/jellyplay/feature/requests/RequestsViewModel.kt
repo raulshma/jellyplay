@@ -54,11 +54,47 @@ data class RequestMediaInfo(
     val year: Int?,
 )
 
+/**
+ * The main list's load status as ONE slot beside the lists themselves
+ * (status-slot phase: the four lists, the pager totals and the enrichment
+ * maps are shared orthogonal state, so no payload rides here — the former
+ * `isLoading`/`error` pair, whose render precedence every site re-derived).
+ *
+ * [Loading] is a load in flight over an empty list, [Refreshing] one over
+ * rows already on screen (the rows stay; the pull indicator raises),
+ * [Ready] settled, and [Failed] settled with the filtered/board read's
+ * failure. A [Failed] over live rows is deliberately representable and
+ * renders as the rows (the former silent failure over content — surfacing
+ * it is a separate declared fix); over an empty list it is the error rung.
+ * A failure whose exception carries NO message mints no [Failed] — the
+ * former `error = null` fell through to the empty/rows face, so a
+ * null-message failure settles [Ready] (see [listPhase]'s fold, which
+ * reads a message-less [Failed] the same way).
+ *
+ * The section loaders settle this slot [Ready] on either outcome: an
+ * issues/history failure rides its own section phase (`IssuesPhase.Failed`
+ * / `HistoryPhase.Failed`), so switching sections cannot resurrect it on
+ * the filtered list.
+ */
+@Immutable
+sealed interface RequestsLoadPhase {
+    /** A load is in flight over an empty list — the full-screen spinner rung. */
+    data object Loading : RequestsLoadPhase
+
+    /** A reload is in flight over rows on screen — the rows stay, the pull indicator raises. */
+    data object Refreshing : RequestsLoadPhase
+
+    /** The last load settled — the lists render (an empty showing list is the empty rung). */
+    data object Ready : RequestsLoadPhase
+
+    /** The filtered/board load failed; [message] rides here until the next load's start replaces it. */
+    data class Failed(val message: String?) : RequestsLoadPhase
+}
+
 @Immutable
 data class RequestsUiState(
     val requests: List<SeerrRequestItem> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null,
+    val loadPhase: RequestsLoadPhase = RequestsLoadPhase.Ready,
     val currentPage: Int = 1,
     val totalPages: Int = 1,
     val totalResults: Int = 0,
@@ -97,6 +133,10 @@ data class RequestsUiState(
 
     val selectionMode: Boolean
         get() = selection.active
+
+    /** True while any list load is in flight — the one-load-at-a-time guard's read (the loaders and the pager). */
+    val loadInFlight: Boolean
+        get() = loadPhase is RequestsLoadPhase.Loading || loadPhase is RequestsLoadPhase.Refreshing
 
     /** The filter-axis fields, bundled for hand-off to [RequestsFilterBar]. */
     val filters: RequestsFilterState
@@ -319,7 +359,7 @@ class RequestsViewModel(
      * Reads the list showing — one of four loaders, by [source]: the request
      * list under its filter (server-paged), the Processing board (either
      * half), the issue list (server-paged) or the history window. One list
-     * load runs at a time behind [RequestsUiState.isLoading].
+     * load runs at a time behind [RequestsUiState.loadInFlight].
      */
     fun loadRequests(refresh: Boolean = false) {
         when (_state.value.source()) {
@@ -339,17 +379,33 @@ class RequestsViewModel(
      * in-flight one used to land regardless — the previous selection's rows
      * sat under the new chip until the next refresh, and on a moderation tab
      * they would have stayed for good. A stale landing now settles its own
-     * flag and replays the dropped load the way it was asked: a chip, tab or
+     * phase and replays the dropped load the way it was asked: a chip, tab or
      * filter write refreshes, a page turn reads the page it landed on. The
      * guard still dedups a load already running for the selection showing.
      */
     private fun settle(key: RequestsReadKey): Boolean {
         val showing = _state.value.readKey()
         if (showing == key) return true
-        updateState { it.copy(isLoading = false) }
+        // The stale path settles the phase — but a standing Failed is
+        // preserved (the former settle-never-touched-error shape: only the
+        // replayed load's start replaces it), not discarded to Ready.
+        updateState {
+            if (it.loadPhase is RequestsLoadPhase.Failed) it
+            else it.copy(loadPhase = RequestsLoadPhase.Ready)
+        }
         loadRequests(refresh = showing.copy(page = key.page) != key)
         return false
     }
+
+    /**
+     * The phase a load start enters: [RequestsLoadPhase.Loading] over an
+     * empty showing list (the spinner rung), [RequestsLoadPhase.Refreshing]
+     * over rows already on screen (the rows stay under the reload) — the
+     * fold every render site used to re-derive from the loading flag and
+     * the row count, decided once at the start arm.
+     */
+    private fun RequestsUiState.startLoadPhase(): RequestsLoadPhase =
+        if (rowCount() == 0) RequestsLoadPhase.Loading else RequestsLoadPhase.Refreshing
 
     /**
      * The request list under its filter — server-paged. A refresh lands on
@@ -359,7 +415,7 @@ class RequestsViewModel(
     private fun loadFiltered(refresh: Boolean) {
         launch {
             val s = _state.value
-            if (s.isLoading) return@launch
+            if (s.loadInFlight) return@launch
             val requestedBy = if (s.showMyRequestsOnly) currentUser.value?.id else null
             val page = if (refresh) 1 else s.currentPage
             val skip = if (refresh) 0 else PageAppender.skipForPage(page, s.pageSize)
@@ -368,7 +424,7 @@ class RequestsViewModel(
             val key = s.readKey().copy(page = page)
 
             loadInto(
-                start = { _state.value = s.copy(isLoading = true, error = null, currentPage = page) },
+                start = { _state.value = s.copy(loadPhase = s.startLoadPhase(), currentPage = page) },
                 fetch = {
                     seerrRepository.getRequests(
                         take = s.pageSize,
@@ -387,7 +443,7 @@ class RequestsViewModel(
                             requests = loaded.items,
                             totalResults = loaded.totalResults,
                             totalPages = loaded.totalPages,
-                            isLoading = false,
+                            loadPhase = RequestsLoadPhase.Ready,
                             notes = emptyMap(),
                         )
                         enrichRequests(loaded.items)
@@ -399,8 +455,12 @@ class RequestsViewModel(
                 onFailure = {
                     if (settle(key)) {
                         _state.value = _state.value.copy(
-                            isLoading = false,
-                            error = it.message,
+                            // A null-message failure mints no Failed — the
+                            // former `error = null` fell through to the
+                            // empty/rows face (Ready over whatever rows the
+                            // list already holds).
+                            loadPhase = it.message?.let { message -> RequestsLoadPhase.Failed(message) }
+                                ?: RequestsLoadPhase.Ready,
                         )
                     }
                 },
@@ -418,9 +478,9 @@ class RequestsViewModel(
     private fun loadBoard() {
         launch {
             val s = _state.value
-            if (s.isLoading) return@launch
+            if (s.loadInFlight) return@launch
             val key = s.readKey()
-            _state.value = s.copy(isLoading = true, error = null)
+            _state.value = s.copy(loadPhase = s.startLoadPhase())
             boardLoader.load(
                 SeerrProcessingQuery(
                     requestedBy = if (s.showMyRequestsOnly) currentUser.value?.id else null,
@@ -433,11 +493,16 @@ class RequestsViewModel(
                 if (!settle(key)) return@onSuccess
                 processingRows = board.processing
                 comingSoonRows = board.comingSoon
-                updateState { it.copy(isLoading = false) }
+                updateState { it.copy(loadPhase = RequestsLoadPhase.Ready) }
                 projectBoardPage()
             }.onFailure {
                 if (!settle(key)) return@onFailure
-                _state.value = _state.value.copy(isLoading = false, error = it.message)
+                // Null message: no Failed minted (the former `error = null`
+                // fall-through to the empty/rows face) — Ready.
+                _state.value = _state.value.copy(
+                    loadPhase = it.message?.let { message -> RequestsLoadPhase.Failed(message) }
+                        ?: RequestsLoadPhase.Ready,
+                )
             }
         }
     }
@@ -468,11 +533,11 @@ class RequestsViewModel(
         if (currentUser.value?.canViewIssues == false) return
         launch {
             val s = _state.value
-            if (s.isLoading) return@launch
+            if (s.loadInFlight) return@launch
             val section = s.section as? RequestsSection.Issues ?: return@launch
             val page = if (refresh) 1 else s.currentPage
             val key = s.readKey().copy(page = page)
-            _state.value = s.copy(isLoading = true, error = null, currentPage = page)
+            _state.value = s.copy(loadPhase = s.startLoadPhase(), currentPage = page)
             issueTracker.getIssues(
                 take = s.pageSize,
                 skip = PageAppender.skipForPage(page, s.pageSize),
@@ -481,7 +546,7 @@ class RequestsViewModel(
             ).onSuccess { loaded ->
                 if (!settle(key)) return@onSuccess
                 _state.value = _state.value.copy(
-                    isLoading = false,
+                    loadPhase = RequestsLoadPhase.Ready,
                     issues = IssuesPhase.Ready(loaded.items),
                     totalResults = loaded.totalResults,
                     totalPages = maxOf(1, loaded.totalPages),
@@ -489,8 +554,11 @@ class RequestsViewModel(
                 enrichIssues(loaded.items)
             }.onFailure {
                 if (!settle(key)) return@onFailure
+                // The failure rides the section phase; the main slot settles
+                // Ready (see [RequestsLoadPhase]) so it cannot resurrect on
+                // the filtered list after a section switch.
                 _state.value = _state.value.copy(
-                    isLoading = false,
+                    loadPhase = RequestsLoadPhase.Ready,
                     issues = IssuesPhase.Failed(it.message ?: ISSUES_LOAD_FAILED),
                 )
             }
@@ -501,14 +569,14 @@ class RequestsViewModel(
     private fun loadHistory() {
         launch {
             val s = _state.value
-            if (s.isLoading) return@launch
+            if (s.loadInFlight) return@launch
             val key = s.readKey()
-            _state.value = s.copy(isLoading = true, error = null)
+            _state.value = s.copy(loadPhase = s.startLoadPhase())
             historyReader.load().onSuccess { rows ->
                 if (!settle(key)) return@onSuccess
                 val pages = pageCount(rows.size, s.pageSize)
                 _state.value = _state.value.copy(
-                    isLoading = false,
+                    loadPhase = RequestsLoadPhase.Ready,
                     history = HistoryPhase.Ready(rows),
                     totalResults = rows.size,
                     totalPages = pages,
@@ -517,7 +585,7 @@ class RequestsViewModel(
             }.onFailure {
                 if (!settle(key)) return@onFailure
                 _state.value = _state.value.copy(
-                    isLoading = false,
+                    loadPhase = RequestsLoadPhase.Ready,
                     history = HistoryPhase.Failed(it.message ?: HISTORY_LOAD_FAILED),
                 )
             }
@@ -822,7 +890,7 @@ class RequestsViewModel(
         val s = _state.value
         val page = PageAppender.nextPageOrNull(
             currentPage = s.currentPage,
-            inFlight = s.isLoading,
+            inFlight = s.loadInFlight,
             hasMore = s.currentPage < s.totalPages,
         ) ?: return
         _state.value = s.copy(currentPage = page)

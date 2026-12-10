@@ -110,6 +110,14 @@ interface PlaybackOutboxDao {
     suspend fun markDeadLetter(id: String)
 
     /**
+     * Bumps [PlaybackOutboxEntity.attempts] by one after a failed replay —
+     * the persisted retry-budget counter the drainer folds through
+     * `WorkerRetryVerdict`. A no-op for an unknown id.
+     */
+    @Query("UPDATE playback_outbox SET attempts = attempts + 1 WHERE id = :id")
+    suspend fun incrementAttempts(id: String)
+
+    /**
      * Deletes START/PROGRESS/STOP telemetry rows for [itemId] while leaving
      * PLAYED / UNPLAYED flips in place. A delivered STOP supersedes pending
      * telemetry for this item, but the user's explicit played-state intent is

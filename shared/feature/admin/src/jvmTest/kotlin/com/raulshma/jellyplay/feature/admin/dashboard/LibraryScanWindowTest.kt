@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.ScheduledTaskInfo
 import com.raulshma.jellyplay.core.model.SessionInfo
 import com.raulshma.jellyplay.core.model.SessionNowPlayingItem
 import com.raulshma.jellyplay.core.model.TaskState
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -123,6 +124,22 @@ class LibraryScanWindowTest {
     @Test
     fun `default staleness matches the VM constant`() {
         assertEquals(30_000L, WsTaskFreshness.DEFAULT_STALE_AFTER_MS)
+    }
+
+    @Test
+    fun `freshness judges the stamp carried by the stamped snapshot`() {
+        // The atomic contract: value and pushedAtMs travel in one emission,
+        // so a replayed snapshot is judged by the stamp it carries — the
+        // same payload reads fresh with a recent stamp and stale with an
+        // old one, regardless of when a collector happens to receive it.
+        val tasks = listOf(
+            ScheduledTaskInfo(id = "t1", key = "RefreshLibrary", name = "Scan", state = TaskState.RUNNING),
+        )
+        val freshness = WsTaskFreshness(staleAfterMs = 30_000L, now = { 500_000L })
+
+        assertTrue(freshness.isFresh(StampedList(tasks, pushedAtMs = 499_000L).pushedAtMs))
+        assertFalse(freshness.isFresh(StampedList(tasks, pushedAtMs = 100_000L).pushedAtMs))
+        assertFalse(freshness.isFresh(StampedList(tasks, pushedAtMs = 0L).pushedAtMs))
     }
 
     // ── RunningTasksGate ──────────────────────────────────────────────────

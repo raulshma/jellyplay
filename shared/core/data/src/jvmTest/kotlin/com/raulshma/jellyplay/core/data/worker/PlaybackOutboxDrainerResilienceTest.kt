@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxAttemptWrites
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
@@ -50,6 +51,7 @@ class PlaybackOutboxDrainerResilienceTest {
 
     private val outbox: PlaybackOutboxRepository = mockk(relaxed = true)
     private val outboxIntentReads: PlaybackOutboxIntentReads = mockk(relaxed = true)
+    private val outboxAttemptWrites: PlaybackOutboxAttemptWrites = mockk(relaxed = true)
     private val outboxReplay: PlaybackOutboxReplay = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
     private val playedStateSync: PlayedStateSync = mockk(relaxed = true)
@@ -76,6 +78,7 @@ class PlaybackOutboxDrainerResilienceTest {
         PlaybackOutboxDrainerImpl(
             outbox = outbox,
             outboxIntentReads = outboxIntentReads,
+            outboxAttemptWrites = outboxAttemptWrites,
             outboxReplay = outboxReplay,
             offlineModeManager = offlineModeManager,
             playedStateSync = playedStateSync,
@@ -103,7 +106,7 @@ class PlaybackOutboxDrainerResilienceTest {
             outboxIntentReads.getUnsyncedIntentItemIds(any(), PlaybackOutboxEventType.PLAYED)
         } returns setOf(ITEM_ID)
 
-        val result = drainer().drainOnce(attempt = 0)
+        val result = drainer().drainOnce()
 
         assertFalse(result.retriesPending)
         // Only the PLAYED intent is replayed; both telemetry rows are dropped
@@ -127,7 +130,7 @@ class PlaybackOutboxDrainerResilienceTest {
         )
         coEvery { offlineWatchedReads.getWatchedItemIds(any()) } throws RuntimeException("room read failed")
 
-        val result = drainer().drainOnce(attempt = 0)
+        val result = drainer().drainOnce()
 
         assertFalse(result.retriesPending)
         coVerify(exactly = 1) { outboxReplay.replayOutboxEntry(any()) }
@@ -151,7 +154,7 @@ class PlaybackOutboxDrainerResilienceTest {
         // Mirror row mid-watch: nothing to derive even if it were readable.
         coEvery { offlineWatchedReads.getWatchedItemIds(any()) } returns emptySet()
 
-        val result = drainer().drainOnce(attempt = 0)
+        val result = drainer().drainOnce()
 
         assertFalse(result.retriesPending)
         coVerify(exactly = 1) { outboxReplay.replayOutboxEntry(any()) }
@@ -166,7 +169,7 @@ class PlaybackOutboxDrainerResilienceTest {
         coEvery { outbox.drain() } returns listOf(entry("e1", ITEM_ID, PlaybackOutboxEventType.PLAYED))
         val notifier = RecordingNotifier()
 
-        drainer(notifier).drainOnce(attempt = 0)
+        drainer(notifier).drainOnce()
 
         assertEquals(listOf(1), notifier.started)
         assertEquals(1, notifier.finished)
@@ -180,7 +183,7 @@ class PlaybackOutboxDrainerResilienceTest {
         )
         val notifier = RecordingNotifier()
 
-        drainer(notifier).drainOnce(attempt = 0)
+        drainer(notifier).drainOnce()
 
         // remaining counts 1 after the first of two entries; the loop ends
         // before reporting remaining == 0 (the dismissal carries that).
@@ -194,7 +197,7 @@ class PlaybackOutboxDrainerResilienceTest {
         coEvery { offlineRepository.getDownloadedItemIds() } returns listOf(ITEM_ID)
         val notifier = RecordingNotifier()
 
-        drainer(notifier).drainOnce(attempt = 0)
+        drainer(notifier).drainOnce()
 
         assertEquals(emptyList(), notifier.started)
         assertEquals(emptyList(), notifier.progress)
@@ -205,7 +208,7 @@ class PlaybackOutboxDrainerResilienceTest {
     fun `an empty outbox never notifies`() = runTest {
         val notifier = RecordingNotifier()
 
-        drainer(notifier).drainOnce(attempt = 0)
+        drainer(notifier).drainOnce()
 
         assertEquals(emptyList(), notifier.started)
         assertEquals(emptyList(), notifier.progress)

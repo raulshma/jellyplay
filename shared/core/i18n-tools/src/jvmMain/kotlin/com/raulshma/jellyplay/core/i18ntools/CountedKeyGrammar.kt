@@ -110,6 +110,24 @@ object CountedKeyGrammar {
             .orEmpty()
             .sortedBy { it.name }
 
+    /**
+     * The locale dirs of [resourcesDir] (`.../composeResources` or
+     * `.../res`): (tag, dir) pairs sorted by dir name — every
+     * `values-<tag>` sibling that actually carries a `strings.xml`. The
+     * `strings.xml` filter is load-bearing: a `values-<qualifier>` dir
+     * without one (e.g. `values-night` holding only themes/colors) is a
+     * resource qualifier, not a locale table, and must never be treated as
+     * one — the propagator would otherwise generate a `strings.xml` into
+     * it. The ONE locale enumeration, shared by the write side
+     * ([StringsPropagator.findGaps]) and the read side (the parity ratchet).
+     */
+    fun localeDirs(resourcesDir: File): List<Pair<String, File>> =
+        resourcesDir.listFiles { f -> f.isDirectory && f.name.startsWith("values-") }
+            .orEmpty()
+            .filter { it.resolve("strings.xml").isFile }
+            .sortedBy { it.name }
+            .map { it.name.removePrefix("values-") to it }
+
     /** Paired + self-closing element matches over one file's text. */
     fun elementMatches(text: String): Sequence<MatchResult> =
         pairedElementRegex.findAll(text) + selfClosingElementRegex.findAll(text)

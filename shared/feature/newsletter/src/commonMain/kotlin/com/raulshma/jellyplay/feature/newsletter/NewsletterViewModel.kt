@@ -90,9 +90,11 @@ class NewsletterViewModel(
         launch {
             _uiState.update {
                 it.copy(
-                    isLoading = !isPullToRefresh,
-                    isRefreshing = isPullToRefresh,
-                    error = null,
+                    loadPhase = if (isPullToRefresh) {
+                        NewsletterLoadPhase.Refreshing
+                    } else {
+                        NewsletterLoadPhase.Loading
+                    },
                 )
             }
 
@@ -122,9 +124,7 @@ class NewsletterViewModel(
                             nextUp = data.nextUp,
                             curatedPicks = data.curatedPicks,
                             sectionOrder = resolvedOrder,
-                            isLoading = false,
-                            isRefreshing = false,
-                            error = null,
+                            loadPhase = NewsletterLoadPhase.Ready,
                         )
                     }
                     markViewed()
@@ -132,9 +132,9 @@ class NewsletterViewModel(
                 .onFailure { e ->
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
-                            isRefreshing = false,
-                            error = UserErrorMessages.resolve(e, "Failed to load newsletter"),
+                            loadPhase = NewsletterLoadPhase.Failed(
+                                UserErrorMessages.resolve(e, "Failed to load newsletter"),
+                            ),
                         )
                     }
                 }

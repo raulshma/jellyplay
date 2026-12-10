@@ -37,15 +37,17 @@ interface PlaybackOutboxDrainer {
      * Runs one full drain pass: offline/empty gates, outbox replay with the
      * per-type retry budgets, derived watched flips (#153), the bounded
      * reconcile batch, and the post-drain cache-invalidate + user-data
-     * refresh tail. [attempt] is the retry-budget input (the Android adapter
-     * passes WorkManager's runAttemptCount; desktop passes 0 — its drains are
-     * fire-and-forget and re-trigger on the next network transition).
+     * refresh tail. The retry-budget input is each entry's persisted
+     * `attempts` count (incremented by the drainer after every failed
+     * replay) — the attempt SOURCE moved off the platform counter
+     * (WorkManager's `runAttemptCount` on Android, a constant 0 on desktop
+     * that could never dead-letter), the budgets and the fold did not.
      *
      * Never throws except cancellation: every collaborator call whose failure
      * must not abort the drain is wrapped in `runCatchingRethrowingCancellation`,
      * exactly as the worker body it moved from.
      */
-    suspend fun drainOnce(attempt: Int): DrainResult
+    suspend fun drainOnce(): DrainResult
 
     /**
      * Drain-progress surface, invoked at the exact points the legacy

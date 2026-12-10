@@ -75,6 +75,14 @@ class SyncPlayViewModelMessageFallbacksTest {
         syncPlayCastStore = syncPlayCastStore,
     )
 
+    /** The Failed arm's message, or fails the test if the phase is anything else. */
+    private fun SyncPlayGroupsUiState.failedMessage(): SyncPlayMessage =
+        (loadPhase as SyncPlayGroupsPhase.Failed).message
+
+    /** The Loaded payload groups, or fails the test if the phase is anything else. */
+    private fun SyncPlayGroupsUiState.loadedGroups(): List<SyncPlayGroup> =
+        (loadPhase as SyncPlayGroupsPhase.Loaded).groups
+
     private fun group(id: String, name: String = "Group $id") =
         SyncPlayGroup(groupId = id, groupName = name, participantCount = 1)
 
@@ -88,8 +96,8 @@ class SyncPlayViewModelMessageFallbacksTest {
         viewModel.createGroup("Party")
         advanceUntilIdle()
 
-        assertEquals("name taken", (viewModel.uiState.value.error as UiMessage.Raw).text)
-        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals("name taken", (viewModel.uiState.value.failedMessage() as UiMessage.Raw).text)
+        assertTrue(viewModel.uiState.value.loadPhase is SyncPlayGroupsPhase.Failed)
         assertFalse(viewModel.uiState.value.isInGroup)
     }
 
@@ -111,7 +119,7 @@ class SyncPlayViewModelMessageFallbacksTest {
         viewModel.leaveGroup()
         advanceUntilIdle()
 
-        assertEquals("server busy", (viewModel.uiState.value.error as UiMessage.Raw).text)
+        assertEquals("server busy", (viewModel.uiState.value.failedMessage() as UiMessage.Raw).text)
         // The failed leave leaves the session untouched — the user is still in
         // the group with its header intact.
         assertTrue(viewModel.uiState.value.isInGroup)
@@ -170,13 +178,14 @@ class SyncPlayViewModelMessageFallbacksTest {
         coEvery { mediaRepository.getSyncPlayGroups() } returns Result.failure(RuntimeException("offline"))
         val viewModel = newViewModel()
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.error is UiMessage.Raw)
+        assertTrue(viewModel.uiState.value.failedMessage() is UiMessage.Raw)
 
         coEvery { mediaRepository.getSyncPlayGroups() } returns Result.success(listOf(group("g1")))
         viewModel.loadGroups()
         advanceUntilIdle()
 
-        assertNull(viewModel.uiState.value.error)
-        assertEquals(listOf("g1"), viewModel.uiState.value.groups.map { it.groupId })
+        // The reload's start cleared the shown error (Failed → Refreshing)
+        // and its success settled Loaded — no error arm survives.
+        assertEquals(listOf("g1"), viewModel.uiState.value.loadedGroups().map { it.groupId })
     }
 }

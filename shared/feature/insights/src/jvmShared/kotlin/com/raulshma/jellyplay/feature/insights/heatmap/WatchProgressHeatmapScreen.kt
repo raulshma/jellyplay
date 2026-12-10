@@ -171,7 +171,7 @@ fun WatchProgressHeatmapScreen(
     val contentFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = contentFocusRequester,
-        itemCount = if (state.isLoading) 0 else 1,
+        itemCount = if (state.loadPhase is WatchProgressHeatmapLoadPhase.Loading) 0 else 1,
         tag = "heatmap_init",
     )
 
@@ -275,37 +275,10 @@ fun WatchProgressHeatmapScreen(
         },
     ) { innerPadding ->
         val isTv = LocalTvMode.current
-        if (state.isLoading) {
-            ScreenLoadingState(
-                message = stringResource(Res.string.insights_loading),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            )
-        } else if (state.error != null && state.dailyActivities.isEmpty()) {
-            val content: @Composable (Modifier) -> Unit = { mod ->
-                ErrorScreen(
-                    message = state.error!!,
-                    onRetry = { viewModel.refresh() },
-                    icon = Tabler.Outline.AlertTriangle,
-                    modifier = mod.fillMaxSize(),
-                )
-            }
-            if (isTv) {
-                content(Modifier.padding(innerPadding))
-            } else {
-                PullToRefreshBox(
-                    isRefreshing = state.isLoading,
-                    onRefresh = { viewModel.refresh() },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    content(Modifier)
-                }
-            }
-        } else {
-            val heatmapContent: @Composable () -> Unit = {
+        // The content face is one lambda invoked from the single else site
+        // below (its pull-to-refresh indicator reads the phase), as the
+        // former fall-through rendered it.
+        val heatmapContent: @Composable () -> Unit = {
                 if (adaptiveInfo.windowSizeClass == WindowSizeClass.Compact) {
                     Column(
                         modifier = Modifier
@@ -458,11 +431,12 @@ fun WatchProgressHeatmapScreen(
                     }
                 }
             }
+        val contentFace: @Composable () -> Unit = {
             if (isTv) {
                 heatmapContent()
             } else {
                 PullToRefreshBox(
-                    isRefreshing = state.isLoading,
+                    isRefreshing = state.loadPhase is WatchProgressHeatmapLoadPhase.Loading,
                     onRefresh = { viewModel.refresh() },
                     modifier = Modifier
                         .fillMaxSize()
@@ -471,6 +445,45 @@ fun WatchProgressHeatmapScreen(
                     heatmapContent()
                 }
             }
+        }
+        // ONE contentFace call site: the spinner and the Failed-over-empty
+        // error face keep their rung precedence via the guarded arms; every
+        // other phase flows through the else arm, so a refresh never
+        // remounts the heatmap content (and its scroll states).
+        val phase = state.loadPhase
+        when {
+            phase is WatchProgressHeatmapLoadPhase.Loading -> {
+                ScreenLoadingState(
+                    message = stringResource(Res.string.insights_loading),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                )
+            }
+            phase is WatchProgressHeatmapLoadPhase.Failed && state.dailyActivities.isEmpty() -> {
+                val content: @Composable (Modifier) -> Unit = { mod ->
+                    ErrorScreen(
+                        message = phase.message,
+                        onRetry = { viewModel.refresh() },
+                        icon = Tabler.Outline.AlertTriangle,
+                        modifier = mod.fillMaxSize(),
+                    )
+                }
+                if (isTv) {
+                    content(Modifier.padding(innerPadding))
+                } else {
+                    PullToRefreshBox(
+                        isRefreshing = state.loadPhase is WatchProgressHeatmapLoadPhase.Loading,
+                        onRefresh = { viewModel.refresh() },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                    ) {
+                        content(Modifier)
+                    }
+                }
+            }
+            else -> contentFace()
         }
     }
 

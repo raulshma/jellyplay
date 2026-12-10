@@ -33,7 +33,7 @@ When removing or graduating an experimental feature flag:
 
 ## i18n & Compose string resources
 
-- **Default + 8 locales (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`) stay in parity.** Either translate new strings across all 9 locale files in the change, or scaffold via `./gradlew propagateStrings` when deferring translation. `PENDING` entries still count as missing under `I18nParityRatchetTest`, and its baseline is empty, so a deferred key fails CI until it is translated or added to `baselineMissingKeys` with a KDoc reference to a tracking issue.
+- **Default + 8 locales (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`) stay in parity.** Either translate new strings across all 9 locale files in the change, or scaffold via `./gradlew propagateStrings` when deferring translation. `PENDING` entries still count as missing under `I18nParityRatchetTest`, and its baseline carries only deliberate accepted gaps (see the `baselineMissingKeys` KDoc), so a deferred key fails CI until it is translated or added to `baselineMissingKeys` with a KDoc reference to the tracking issue (https://github.com/raulshma/jellyplay/issues/246).
 - **Mark non-translatable strings explicitly.** Brand names, URLs, acronyms, and proper nouns take `translatable="false"`; intentionally default-locale-only diff keys use the `diff_` prefix.
 - Always verify with `./gradlew checkStrings` after editing `strings*.xml`.
 
