@@ -44,6 +44,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.StreamType
+import com.raulshma.jellyplay.core.model.resolutionLabelFor
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -471,16 +472,6 @@ private fun deriveResolutionLabel(
         }
     }
     return null
-}
-
-private fun resolutionLabelFor(width: Int?, height: Int?): String? = when {
-    (width != null && width >= 3800) || (height != null && height >= 2000) -> "4K"
-    (width != null && width >= 2500) || (height != null && height >= 1400) -> "1440p"
-    (width != null && width >= 1800) || (height != null && height >= 900) -> "1080p"
-    (width != null && width >= 1200) || (height != null && height >= 700) -> "720p"
-    (width != null && width >= 700) || (height != null && height >= 460) -> "480p"
-    height != null && height > 0 -> "${height}p"
-    else -> null
 }
 
 private fun formatVideoCodec(raw: String?): String? {
