@@ -53,7 +53,8 @@ import java.io.File
  *
  * Constructed with a REAL [OfflineDownloadWriterCore] (the subtitle path
  * touches only `playbackRepository`, `playbackIdentity` and on-disk files, so
- * its remaining seams are relaxed mocks); the repository forwards to it.
+ * its remaining seams are relaxed mocks); the writer core is exercised
+ * directly — DownloadRepositoryImpl no longer forwards subtitle verbs to it.
  * Robolectric stays because the shared Log facade's Android actual delegates
  * to android.util.Log.
  */
@@ -76,7 +77,7 @@ class DownloadRepositoryImplSubtitlesTest {
     private lateinit var downloadPath: File
     private val itemId = "item-1"
 
-    /** The real write cluster under test (the repository only forwards). */
+    /** The real write cluster under test (the subtitle path rides it directly). */
     private fun writerCore(testClient: OkHttpClient = OkHttpClient()) = OfflineDownloadWriterCore(
         downloadDao = downloadDao,
         offlineMediaDao = offlineMediaDao,

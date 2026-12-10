@@ -35,7 +35,7 @@ package com.raulshma.jellyplay.core.data.playback
  *
  * Main-thread confined by contract (the adapters' tick bodies are).
  */
-class AudioPositionTickLedger(
+internal class AudioPositionTickLedger(
     /** The display publish — the chassis core's tick write, as a lambda. */
     private val publishTick: (AudioQueuePolicy.PositionTickPlan) -> Unit,
 ) {

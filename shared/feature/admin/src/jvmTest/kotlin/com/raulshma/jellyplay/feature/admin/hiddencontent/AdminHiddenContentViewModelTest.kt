@@ -36,6 +36,12 @@ import kotlin.test.assertTrue
  * (the declared freshness delta — pre-adoption every load re-fetched all),
  * the failed-id latch holds until a prune releases it, and superseded
  * loads/hydrations (user switch) never land.
+ *
+ * Loading is pinned at its declared first-settle semantics (the twin
+ * HiddenContentViewModel's, unlike VideoBookmarks' settle-counted fall):
+ * reconcile publishes entries immediately with cache-only items and
+ * loading up while hydration is parked, and the first settle drops
+ * loading even while later ids are still pending.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AdminHiddenContentViewModelTest {
@@ -152,6 +158,68 @@ class AdminHiddenContentViewModelTest {
         assertEquals("Title a-1", vm.state.value.items.getValue("a-1").name)
         assertFalse(vm.state.value.loading)
     }
+
+    @Test
+    fun reconcile_publishes_entries_with_cache_only_items_while_hydration_is_parked() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (vm, repo) = viewModel(mapOf("user-a" to listOf(entry("a-1"))))
+            advanceUntilIdle()
+            vm.selectUser("user-a")
+            advanceUntilIdle()
+            assertEquals(setOf("a-1"), vm.state.value.items.keys)
+
+            // Reload with a gated second entry: reconcile publishes both
+            // entries immediately, but items stay cache-only (a-1) and
+            // loading stays up while the a-2 fetch is parked.
+            gates["a-2"] = CompletableDeferred()
+            repo.addEntry("user-a", entry("a-2"))
+            vm.selectUser("user-a")
+            advanceUntilIdle()
+
+            assertEquals(listOf("a-1", "a-2"), vm.state.value.entries.map { it.itemId })
+            assertEquals(setOf("a-1"), vm.state.value.items.keys, "items-from-cache-only before hydration settles")
+            assertTrue(vm.state.value.loading)
+            assertEquals(1, fetchCalls.count { it == "a-2" })
+
+            gates.getValue("a-2").complete(Unit)
+            advanceUntilIdle()
+            assertEquals(setOf("a-1", "a-2"), vm.state.value.items.keys)
+            assertFalse(vm.state.value.loading)
+        }
+
+    @Test
+    fun first_settle_drops_loading_while_later_ids_are_still_pending() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            gates["g-1"] = CompletableDeferred()
+            gates["g-2"] = CompletableDeferred()
+            val (vm, _) = viewModel(mapOf("user-a" to listOf(entry("g-1"), entry("g-2"))))
+            advanceUntilIdle()
+
+            vm.selectUser("user-a")
+            advanceUntilIdle()
+
+            // Before any settle: entries are already published, loading is
+            // up, and nothing has resolved yet.
+            assertEquals(listOf("g-1", "g-2"), vm.state.value.entries.map { it.itemId })
+            assertTrue(vm.state.value.items.isEmpty())
+            assertTrue(vm.state.value.loading)
+
+            gates.getValue("g-1").complete(Unit)
+            advanceUntilIdle()
+
+            // The FIRST settle (merge/onSettled) drops loading even though
+            // g-2 is still pending — its fetch has started and is parked on
+            // its gate. This is the declared twin semantics, NOT
+            // VideoBookmarks' settle-counted loading fall.
+            assertEquals(setOf("g-1"), vm.state.value.items.keys)
+            assertFalse(vm.state.value.loading, "first settle drops loading while g-2 still pending")
+            assertEquals(1, fetchCalls.count { it == "g-2" })
+
+            gates.getValue("g-2").complete(Unit)
+            advanceUntilIdle()
+            assertEquals(setOf("g-1", "g-2"), vm.state.value.items.keys)
+            assertFalse(vm.state.value.loading)
+        }
 
     @Test
     fun mutation_reload_reuses_cache_and_failure_latch_until_pruned() = runTest(mainDispatcherRule.testDispatcher) {

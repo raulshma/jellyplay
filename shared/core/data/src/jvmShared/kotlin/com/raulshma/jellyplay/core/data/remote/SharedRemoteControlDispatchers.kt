@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
  * `DesktopVideoRemoteControlDispatcher`) are thin Koin-wiring delegates
  * over this executor; there is no second copy of this ladder.
  */
-class SharedVideoRemoteControlDispatcher(
+internal class SharedVideoRemoteControlDispatcher(
     private val engineProvider: () -> RemotePlayableEngine?,
     private val remoteNavigationBridge: RemoteNavigationBridge,
     private val log: (String) -> Unit,
@@ -203,7 +203,7 @@ class SharedVideoRemoteControlDispatcher(
  * The platform classes (`AndroidAudioRemoteControlDispatcher`,
  * `DesktopAudioRemoteControlDispatcher`) are thin Koin-wiring delegates.
  */
-class SharedAudioRemoteControlDispatcher(
+internal class SharedAudioRemoteControlDispatcher(
     private val surface: AudioRemoteControlSurface,
     private val volumeSurface: AudioRemoteVolumeSurface?,
     /** The detail-read family seam. */

@@ -243,7 +243,6 @@ open class VideoPlayerViewModelHarness {
                 fontProvider = NoOpFontProvider,
             ),
             offlineSources = PlayerOfflineSources(
-                downloadRepository = mockk(relaxed = true),
                 downloadWriter = mockk(relaxed = true),
                 offlineRepository = mockk(relaxed = true),
                 offlineModeManager = offlineModeManager,

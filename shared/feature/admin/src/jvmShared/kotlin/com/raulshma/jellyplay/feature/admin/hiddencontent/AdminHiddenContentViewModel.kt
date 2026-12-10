@@ -74,9 +74,16 @@ class AdminHiddenContentViewModel(
     /**
      * The hydration pass — the HiddenContentViewModel template: one detail
      * fetch at a time (concurrency 1; the pre-adoption loop was sequential
-     * too), the [IdEnricher.Retry.NEVER] failed-id latch, a cancel of the
-     * previous pass on every reconcile supersession, and the merge/onSettled
-     * loading fall at the first settle (the twin's semantics).
+     * too), the [IdEnricher.Retry.NEVER] failed-id latch, and a cancel of
+     * the previous pass on every reconcile supersession.
+     *
+     * Loading is deliberately first-settle (the twin
+     * HiddenContentViewModel's semantics, unlike VideoBookmarksViewModel's
+     * settle-counted fall): reconcile publishes the entries at once (with
+     * cache-resolved items only), raises loading while missing ids
+     * hydrate, and the FIRST settle — a merge or a swallowed failure —
+     * drops it via merge/onSettled even while later ids of the pass are
+     * still pending.
      */
     private val hydrater = IdEnricher<String, MediaItem>(
         scope = scope,

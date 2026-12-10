@@ -466,4 +466,78 @@ class SeerrDiscoverViewModelTest {
             coVerify(exactly = 1) { discover.getCertifications("movie", "GB") }
             coVerify(exactly = 1) { discover.getWatchProviderOptions("movie", "GB") }
         }
+
+    @Test
+    fun `ensureFilterOptions retries a failed load of each kind on the next call`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            var languageAttempts = 0
+            var certificationAttempts = 0
+            var watchProviderAttempts = 0
+            coEvery { discover.getDiscoverLanguages() } coAnswers {
+                languageAttempts++
+                if (languageAttempts == 1) {
+                    Result.failure(IllegalStateException("boom languages"))
+                } else {
+                    Result.success(listOf(SeerrLanguageOption(iso = "en", name = "English")))
+                }
+            }
+            coEvery { discover.getCertifications("movie", "GB") } coAnswers {
+                certificationAttempts++
+                if (certificationAttempts == 1) {
+                    Result.failure(IllegalStateException("boom certifications"))
+                } else {
+                    Result.success(listOf(SeerrCertificationOption(certification = "PG")))
+                }
+            }
+            coEvery { discover.getWatchProviderOptions("movie", "GB") } coAnswers {
+                watchProviderAttempts++
+                if (watchProviderAttempts == 1) {
+                    Result.failure(IllegalStateException("boom watch providers"))
+                } else {
+                    Result.success(listOf(SeerrWatchProviderOption(id = 8, name = "Netflix")))
+                }
+            }
+
+            val vm = viewModel()
+            vm.configure("movie", null, 0, "")
+            advanceUntilIdle()
+
+            // First open: every kind fails, nothing lands, nothing is
+            // marked loaded.
+            vm.ensureFilterOptions()
+            advanceUntilIdle()
+            coVerify(exactly = 1) { discover.getDiscoverLanguages() }
+            coVerify(exactly = 1) { discover.getCertifications("movie", "GB") }
+            coVerify(exactly = 1) { discover.getWatchProviderOptions("movie", "GB") }
+            assertTrue(vm.state.value.languageOptions.isEmpty())
+            assertTrue(vm.state.value.certificationOptions.isEmpty())
+            assertTrue(vm.state.value.watchProviderOptions.isEmpty())
+
+            // Next open: each failed kind re-issues its fetch (per-kind
+            // retry, not a sheet-lifetime latch) and the successes land.
+            vm.ensureFilterOptions()
+            advanceUntilIdle()
+            coVerify(exactly = 2) { discover.getDiscoverLanguages() }
+            coVerify(exactly = 2) { discover.getCertifications("movie", "GB") }
+            coVerify(exactly = 2) { discover.getWatchProviderOptions("movie", "GB") }
+            assertEquals(
+                listOf(SeerrLanguageOption(iso = "en", name = "English")),
+                vm.state.value.languageOptions,
+            )
+            assertEquals(
+                listOf(SeerrCertificationOption(certification = "PG")),
+                vm.state.value.certificationOptions,
+            )
+            assertEquals(
+                listOf(SeerrWatchProviderOption(id = 8, name = "Netflix")),
+                vm.state.value.watchProviderOptions,
+            )
+
+            // Once landed, a further open stays idempotent (no retry storm).
+            vm.ensureFilterOptions()
+            advanceUntilIdle()
+            coVerify(exactly = 2) { discover.getDiscoverLanguages() }
+            coVerify(exactly = 2) { discover.getCertifications("movie", "GB") }
+            coVerify(exactly = 2) { discover.getWatchProviderOptions("movie", "GB") }
+        }
 }
