@@ -64,7 +64,12 @@ class OfflineDownloadWriterCoreTest {
         offlineMediaDao = offlineMediaDao,
         playbackStateDao = playbackStateDao,
         syncBaselineDao = syncBaselineDao,
-        downloadPolicyDao = downloadPolicyDao,
+        policyCore = SeriesDownloadPolicyCore(
+            downloadPolicyDao = downloadPolicyDao,
+            downloadDao = downloadDao,
+            database = database,
+            timeSource = com.raulshma.jellyplay.core.model.SystemTimeSource(),
+        ),
         database = database,
         downloadsStore = downloadsStore,
         storagePolicy = storagePolicy,

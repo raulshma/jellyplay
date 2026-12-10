@@ -33,7 +33,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Pins the gh-181 policy/suggestion surface of [DownloadRepositoryImpl] plus
+ * Pins the gh-181 policy/suggestion surface of [SeriesDownloadPolicyCore]
+ * (plus the repository's internal un-arm call) plus
  * its ADR-0015 extension: the per-series arm CRUD, the Ask-mode suggestion
  * dedupe (only NEW ids are upserted and counted), the zero-rows un-arm rule
  * and its watch-boundary verb split ([DownloadRepository.deleteDownload]'s
@@ -85,6 +86,19 @@ class DownloadRepositoryImplPolicyTest {
         downloadDelegate = mockk(relaxed = true),
     )
 
+    /**
+     * The policy surface under test, constructed as Koin does: the core over
+     * this suite's DAO/database/clock mocks. The repository tests below
+     * (the `deleteDownload` keepSeriesArm split) still ride [repository],
+     * whose internal un-arm call runs the same core shape.
+     */
+    private fun policyStore(): SeriesDownloadPolicyStore = SeriesDownloadPolicyCore(
+        downloadPolicyDao = downloadPolicyDao,
+        downloadDao = downloadDao,
+        database = database,
+        timeSource = fakeTimeSource,
+    )
+
     private fun suggestion(episodeId: String, seriesId: String = "s1", seasonId: String = "season-1", number: Int = 1) =
         AutoDownloadSuggestion(
             episodeId = episodeId,
@@ -102,7 +116,7 @@ class DownloadRepositoryImplPolicyTest {
     @Test
     fun `setSeriesPolicy upserts the mode name`() = runTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns null
-        repository().setSeriesPolicy("s1", AutoDownloadMode.ASK)
+        policyStore().setSeriesPolicy("s1", AutoDownloadMode.ASK)
 
         coVerify(exactly = 1) {
             downloadPolicyDao.upsertPolicy(SeriesDownloadPolicyEntity(seriesId = "s1", mode = "ASK"))
@@ -116,7 +130,7 @@ class DownloadRepositoryImplPolicyTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns
             SeriesDownloadPolicyEntity("s1", "INSTANT", "Series One")
 
-        repository().setSeriesPolicy("s1", AutoDownloadMode.NEVER)
+        policyStore().setSeriesPolicy("s1", AutoDownloadMode.NEVER)
 
         coVerify(exactly = 1) {
             downloadPolicyDao.upsertPolicy(SeriesDownloadPolicyEntity("s1", "NEVER", "Series One"))
@@ -125,7 +139,7 @@ class DownloadRepositoryImplPolicyTest {
 
     @Test
     fun `clearing a series policy also drops its stale suggestions`() = runTest {
-        repository().setSeriesPolicy("s1", null)
+        policyStore().setSeriesPolicy("s1", null)
 
         coVerify(exactly = 1) { downloadPolicyDao.deletePolicyBySeriesId("s1") }
         coVerify(exactly = 1) { downloadPolicyDao.deleteSuggestionsBySeriesId("s1") }
@@ -133,7 +147,7 @@ class DownloadRepositoryImplPolicyTest {
 
     @Test
     fun `a NEVER override drops the series' stale suggestions too`() = runTest {
-        repository().setSeriesPolicy("s1", AutoDownloadMode.NEVER)
+        policyStore().setSeriesPolicy("s1", AutoDownloadMode.NEVER)
 
         // The override row stays (it means NEVER, not inherit) but the
         // prompts recorded under a previous ASK/INSTANT state are dead.
@@ -148,7 +162,7 @@ class DownloadRepositoryImplPolicyTest {
             SeriesDownloadPolicyEntity("s2", "BOGUS"),
         )
 
-        val policies = repository().seriesPolicies(listOf("s1", "s2"))
+        val policies = policyStore().seriesPolicies(listOf("s1", "s2"))
 
         assertEquals(mapOf("s1" to AutoDownloadMode.INSTANT), policies)
     }
@@ -159,7 +173,7 @@ class DownloadRepositoryImplPolicyTest {
     fun `recording suggestions dedupes known ids and counts only fresh rows`() = runTest {
         coEvery { downloadPolicyDao.getKnownSuggestionIds(listOf("ep-1", "ep-2")) } returns listOf("ep-1")
 
-        val recorded = repository().recordAutoDownloadSuggestions(
+        val recorded = policyStore().recordAutoDownloadSuggestions(
             listOf(suggestion("ep-1"), suggestion("ep-2", number = 2)),
         )
 
@@ -171,7 +185,7 @@ class DownloadRepositoryImplPolicyTest {
 
     @Test
     fun `recording an empty batch is a no-op`() = runTest {
-        val recorded = repository().recordAutoDownloadSuggestions(emptyList())
+        val recorded = policyStore().recordAutoDownloadSuggestions(emptyList())
 
         assertEquals(0, recorded)
         coVerify(exactly = 0) { downloadPolicyDao.getKnownSuggestionIds(any()) }
@@ -180,7 +194,7 @@ class DownloadRepositoryImplPolicyTest {
 
     @Test
     fun `dismissing writes the tombstone, not a delete`() = runTest {
-        repository().dismissAutoDownloadSuggestions(listOf("ep-1", "ep-2"))
+        policyStore().dismissAutoDownloadSuggestions(listOf("ep-1", "ep-2"))
 
         // Tombstone semantics: the rows survive with dismissedAt set, so the
         // dedupe query keeps their ids and a later pass cannot re-ask.
@@ -198,7 +212,7 @@ class DownloadRepositoryImplPolicyTest {
         stubTransactionInline()
         coEvery { downloadDao.getDownloadsForSeries("s1") } returns emptyList()
 
-        repository().clearSeriesArmIfNoDownloads("s1")
+        policyStore().clearSeriesArmIfNoDownloads("s1")
 
         coVerify(exactly = 1) { downloadPolicyDao.deletePolicyBySeriesId("s1") }
         coVerify(exactly = 1) { downloadPolicyDao.deleteSuggestionsBySeriesId("s1") }
@@ -210,7 +224,7 @@ class DownloadRepositoryImplPolicyTest {
         stubTransactionInline()
         coEvery { downloadDao.getDownloadsForSeries("s1") } returns listOf(mockk(relaxed = true))
 
-        repository().clearSeriesArmIfNoDownloads("s1")
+        policyStore().clearSeriesArmIfNoDownloads("s1")
 
         coVerify(exactly = 0) { downloadPolicyDao.deletePolicyBySeriesId(any()) }
         coVerify(exactly = 0) { downloadPolicyDao.deleteSuggestionsBySeriesId(any()) }
@@ -224,7 +238,7 @@ class DownloadRepositoryImplPolicyTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns
             SeriesDownloadPolicyEntity("s1", "NEVER", "Series One")
 
-        repository().clearSeriesArmIfNoDownloads("s1")
+        policyStore().clearSeriesArmIfNoDownloads("s1")
 
         // The tombstone ROW survives hygiene: the follow-up arr auto-arm sync
         // re-arms any series with NO policy row, so an erased NEVER would be
@@ -245,7 +259,7 @@ class DownloadRepositoryImplPolicyTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s2") } returns
             SeriesDownloadPolicyEntity("s2", "INSTANT", "Series Two")
 
-        val repo = repository()
+        val repo = policyStore()
         repo.clearSeriesArmIfNoDownloads("s1")
         repo.clearSeriesArmIfNoDownloads("s2")
 
@@ -261,7 +275,7 @@ class DownloadRepositoryImplPolicyTest {
     fun `armSeries inserts a FOLLOW_GLOBAL arm when no row exists`() = runTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns null
 
-        repository().armSeries("s1", "Series One")
+        policyStore().armSeries("s1", "Series One")
 
         coVerify(exactly = 1) {
             downloadPolicyDao.insertPolicyIfAbsent(
@@ -278,7 +292,7 @@ class DownloadRepositoryImplPolicyTest {
             coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns
                 SeriesDownloadPolicyEntity("s1", mode.name, "Series One")
 
-            repository().armSeries("s1", "Series One")
+            policyStore().armSeries("s1", "Series One")
         }
 
         // Insert-if-absent + name backfill only — an explicit sheet choice
@@ -293,7 +307,7 @@ class DownloadRepositoryImplPolicyTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns
             SeriesDownloadPolicyEntity("s1", "FOLLOW_GLOBAL", "")
 
-        repository().armSeries("s1", "Series One")
+        policyStore().armSeries("s1", "Series One")
 
         coVerify(exactly = 0) { downloadPolicyDao.insertPolicyIfAbsent(any()) }
         coVerify(exactly = 1) { downloadPolicyDao.updatePolicySeriesName("s1", "Series One") }
@@ -304,7 +318,7 @@ class DownloadRepositoryImplPolicyTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns
             SeriesDownloadPolicyEntity("s1", "FOLLOW_GLOBAL", "Series One")
 
-        repository().armSeries("s1", "Renamed")
+        policyStore().armSeries("s1", "Renamed")
 
         coVerify(exactly = 0) { downloadPolicyDao.insertPolicyIfAbsent(any()) }
         coVerify(exactly = 0) { downloadPolicyDao.updatePolicySeriesName(any(), any()) }
@@ -320,7 +334,7 @@ class DownloadRepositoryImplPolicyTest {
         stubTransactionInline()
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns null
 
-        repository().manualArmSeries("s1", "Series One")
+        policyStore().manualArmSeries("s1", "Series One")
 
         coVerify(exactly = 1) {
             downloadPolicyDao.insertPolicyIfAbsent(
@@ -337,7 +351,7 @@ class DownloadRepositoryImplPolicyTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns
             SeriesDownloadPolicyEntity("s1", "NEVER", "Series One")
 
-        repository().manualArmSeries("s1", "Series One")
+        policyStore().manualArmSeries("s1", "Series One")
 
         // The re-arm rides the one upsert body, carrying the cached name;
         // FOLLOW_GLOBAL keeps prompts (no suggestion delete), and the
@@ -356,7 +370,7 @@ class DownloadRepositoryImplPolicyTest {
         coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns
             SeriesDownloadPolicyEntity("s1", "NEVER", "")
 
-        repository().manualArmSeries("s1", "Series One")
+        policyStore().manualArmSeries("s1", "Series One")
 
         coVerify(exactly = 1) {
             downloadPolicyDao.upsertPolicy(SeriesDownloadPolicyEntity("s1", "FOLLOW_GLOBAL", ""))
@@ -372,7 +386,7 @@ class DownloadRepositoryImplPolicyTest {
             coEvery { downloadPolicyDao.getPolicyBySeriesId("s1") } returns
                 SeriesDownloadPolicyEntity("s1", mode.name, "Series One")
 
-            repository().manualArmSeries("s1", "Series One")
+            policyStore().manualArmSeries("s1", "Series One")
         }
 
         coVerify(exactly = 0) { downloadPolicyDao.insertPolicyIfAbsent(any()) }
@@ -459,7 +473,7 @@ class DownloadRepositoryImplPolicyTest {
                 SeriesDownloadPolicyEntity("s3", "FUTURE_MODE"),
             ),
         )
-        val repo = repository()
+        val repo = policyStore()
 
         assertEquals(listOf("s1", "s2"), repo.armedSeriesIds())
 

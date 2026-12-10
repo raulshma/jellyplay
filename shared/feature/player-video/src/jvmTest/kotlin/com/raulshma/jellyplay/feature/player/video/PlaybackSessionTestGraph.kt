@@ -309,6 +309,7 @@ internal class PlaybackSessionTestGraph private constructor(
         ),
         offlineSources = PlayerOfflineSources(
             downloadRepository = mockk(relaxed = true),
+            downloadWriter = mockk(relaxed = true),
             offlineRepository = mockk(relaxed = true),
             offlineModeManager = offlineModeManager,
         ),

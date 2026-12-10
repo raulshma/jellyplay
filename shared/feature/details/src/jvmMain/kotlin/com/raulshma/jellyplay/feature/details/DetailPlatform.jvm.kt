@@ -82,6 +82,7 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
             downloadsStore = get(),
             adaptiveBitrateManager = get(),
             downloadRepository = get(),
+            downloadWriter = get(),
             policyStore = get(),
             autoDownloadScheduler = get(),
         )

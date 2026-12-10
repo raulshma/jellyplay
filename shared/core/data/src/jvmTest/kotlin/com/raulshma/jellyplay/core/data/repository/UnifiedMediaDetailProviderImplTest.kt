@@ -58,6 +58,7 @@ class UnifiedMediaDetailProviderImplTest {
     private val cacheInvalidation: MediaRepositoryCacheInvalidation = mockk(relaxed = true)
     private val offlineRepository: OfflineRepository = mockk(relaxed = true)
     private val downloadRepository: DownloadRepository = mockk(relaxed = true)
+    private val downloadWriter: OfflineDownloadWriter = mockk(relaxed = true)
     private val episodeCatalogue: EpisodeCatalogue = mockk(relaxed = true)
     private val playbackSourceResolver: PlaybackSourceResolver = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
@@ -69,6 +70,7 @@ class UnifiedMediaDetailProviderImplTest {
         cacheInvalidation = cacheInvalidation,
         offlineRepository = offlineRepository,
         downloadRepository = downloadRepository,
+        downloadWriter = downloadWriter,
         episodeCatalogue = episodeCatalogue,
         playbackSourceResolver = playbackSourceResolver,
         offlineModeManager = offlineModeManager,
@@ -165,7 +167,7 @@ class UnifiedMediaDetailProviderImplTest {
         coEvery { playbackSourceResolver.resolveUsableDownload(itemId) } returns download?.takeIf {
             it.status == DownloadStatus.COMPLETED
         }
-        coEvery { downloadRepository.loadLocalSubtitleManifest(any(), any()) } returns null
+        coEvery { downloadWriter.loadLocalSubtitleManifest(any(), any()) } returns null
         // Default: no probed local tracks → no synthesized media source (preserves
         // the pre-feature local-snapshot shape). Per-test stubs override this.
         coEvery { localStreamProbe.probe(any()) } returns emptyList()
@@ -251,7 +253,7 @@ class UnifiedMediaDetailProviderImplTest {
     fun `local snapshot carries local artwork and manifest-backed subtitles only`() = runTest {
         val local = localMovie()
         wireStubs("m1", mode = OfflineMode.OFFLINE_MANUAL, localItem = local, download = completedDownload())
-        coEvery { downloadRepository.loadLocalSubtitleManifest(any(), any()) } returns OfflineSubtitleManifest(
+        coEvery { downloadWriter.loadLocalSubtitleManifest(any(), any()) } returns OfflineSubtitleManifest(
             subtitles = listOf(
                 OfflineSubtitleEntry(index = 2, fileName = "sub.srt", displayTitle = "English", isDefault = true),
             ),
@@ -311,7 +313,7 @@ class UnifiedMediaDetailProviderImplTest {
             EpisodeCatalogueSnapshot.empty("unused"),
         )
         coEvery { playbackSourceResolver.resolveUsableDownload("m1") } returns null
-        coEvery { downloadRepository.loadLocalSubtitleManifest(any(), any()) } returns null
+        coEvery { downloadWriter.loadLocalSubtitleManifest(any(), any()) } returns null
 
         var attempts = 0
         coEvery { detailFeed.getMediaDetail("m1", any()) } answers {
@@ -355,7 +357,7 @@ class UnifiedMediaDetailProviderImplTest {
             EpisodeCatalogueSnapshot.empty("unused"),
         )
         coEvery { playbackSourceResolver.resolveUsableDownload("m1") } returns null
-        coEvery { downloadRepository.loadLocalSubtitleManifest(any(), any()) } returns null
+        coEvery { downloadWriter.loadLocalSubtitleManifest(any(), any()) } returns null
         coEvery { localStreamProbe.probe(any()) } returns emptyList()
         coEvery { detailFeed.getMediaDetail("m1", any()) } returns Result.success(movieDetail())
 

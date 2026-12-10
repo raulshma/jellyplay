@@ -12,6 +12,7 @@ import com.raulshma.jellyplay.core.data.repository.DownloadRecoveryCore
 import com.raulshma.jellyplay.core.data.repository.DownloadRecoveryPort
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
 import com.raulshma.jellyplay.core.data.repository.DownloadRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyCore
 import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
 import com.raulshma.jellyplay.core.data.repository.DownloadStorageLayoutContract
 import com.raulshma.jellyplay.core.data.repository.MediaRepositoryAccess
@@ -56,17 +57,31 @@ internal val dataDownloadsConveyorModule: Module = module {
     // the repository — so the graph is a straight line (writer → delegate →
     // repo, writer → repo) and the repository's former Lazy<DownloadDelegate>
     // deferral is gone.
+    //
+    // The series-policy leaf is bound first in spirit: the writer and the
+    // repository both ride this one core instance — the writer for its
+    // implicit-arm funnel, the repository for its internal un-arm call —
+    // and the SeriesDownloadPolicyStore surface binds it directly, so no
+    // repository forwarding shell remains. The core depends only on DAOs,
+    // the database and the clock, so injecting it into the writer stays
+    // cycle-free (never the store interface over the repository).
+    single {
+        SeriesDownloadPolicyCore(
+            downloadPolicyDao = get(),
+            downloadDao = get(),
+            database = get(),
+            timeSource = get(),
+        )
+    }
+    single<SeriesDownloadPolicyStore> { get<SeriesDownloadPolicyCore>() }
+
     single {
         OfflineDownloadWriterCore(
             downloadDao = get(),
             offlineMediaDao = get(),
             playbackStateDao = get(),
             syncBaselineDao = get(),
-            // The implicit-arm funnel's leaf DAO write edge (ADR-0015) — the
-            // DAO directly, never the SeriesDownloadPolicyStore interface:
-            // that single resolves DownloadRepositoryImpl, and the writer must
-            // stay cycle-free of it (see the conveyor KDoc above).
-            downloadPolicyDao = get(),
+            policyCore = get<SeriesDownloadPolicyCore>(),
             database = get(),
             downloadsStore = get(),
             storagePolicy = get(),
@@ -86,9 +101,8 @@ internal val dataDownloadsConveyorModule: Module = module {
 
     // The narrow write surface DownloadDelegate depends on — the former
     // bindOfflineDownloadWriter @Binds. No longer an alias of the repository:
-    // the standalone writer core IS the implementation (the repository still
-    // carries the interface — DownloadRepository extends it — but forwards
-    // those members to this same core).
+    // the standalone writer core IS the implementation, and DownloadRepository
+    // no longer extends this port, so nothing forwards to it from there.
     single<OfflineDownloadWriter> { get<OfflineDownloadWriterCore>() }
 
     // Per-item download recipe (prepare + execute + artifact bundle). The
@@ -158,10 +172,10 @@ internal val dataDownloadsConveyorModule: Module = module {
             writer = get(),
             downloadDelegate = get(),
             downloadBatch = get(),
+            policyCore = get<SeriesDownloadPolicyCore>(),
         )
     }
     single<DownloadRepository> { get<DownloadRepositoryImpl>() }
-    single<SeriesDownloadPolicyStore> { get<DownloadRepositoryImpl>() }
 
     // The arr auto-arm stage (gh-225 follow-up) the auto-download check runs
     // between its retention sweep and universe derivation. A leaf over the

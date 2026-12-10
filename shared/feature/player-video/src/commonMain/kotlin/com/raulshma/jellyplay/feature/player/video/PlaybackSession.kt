@@ -338,7 +338,7 @@ internal class PlaybackSession(
      */
     private val sessionSubtitleSources = SessionSubtitleSources(
         streamingSubtitleStore = subtitleSources.streamingSubtitleStore,
-        downloadRepository = offlineSources.downloadRepository,
+        downloadWriter = offlineSources.downloadWriter,
         playbackRepository = playbackRepository,
         addExternalSubtitle = { this.playerSessionManager.addExternalSubtitle(it) },
         getExternalSubtitles = { this.playerSessionManager.currentExternalSubtitles },

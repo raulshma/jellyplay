@@ -1,7 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video
 
 import com.raulshma.jellyplay.core.data.log.Log
-import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.data.repository.StreamingSubtitleStore
 import com.raulshma.jellyplay.core.model.MediaDetail
@@ -45,7 +45,7 @@ import com.raulshma.jellyplay.feature.player.video.engine.SubtitleSource
  */
 internal class SessionSubtitleSources(
     private val streamingSubtitleStore: StreamingSubtitleStore,
-    private val downloadRepository: DownloadRepository,
+    private val downloadWriter: OfflineDownloadWriter,
     private val playbackRepository: PlaybackRepository,
     /** The session's side-load mutation — see the class KDoc. */
     private val addExternalSubtitle: (SubtitleSource) -> Unit,
@@ -174,7 +174,7 @@ internal class SessionSubtitleSources(
     }
 
     suspend fun loadOfflineSubtitles(itemId: String, downloadPath: String) {
-        val manifest = downloadRepository.loadLocalSubtitleManifest(downloadPath, itemId) ?: return
+        val manifest = downloadWriter.loadLocalSubtitleManifest(downloadPath, itemId) ?: return
         if (manifest.subtitles.isEmpty()) return
         val parentDir = java.io.File(downloadPath).parentFile ?: return
         // Try item-scoped directory first, fall back to legacy un-scoped.

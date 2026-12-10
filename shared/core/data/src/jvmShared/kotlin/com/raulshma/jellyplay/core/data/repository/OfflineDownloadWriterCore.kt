@@ -8,7 +8,6 @@ import com.raulshma.jellyplay.core.model.TimeSource
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
 import com.raulshma.jellyplay.core.database.dao.DownloadDao
-import com.raulshma.jellyplay.core.database.dao.DownloadPolicyDao
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
 import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.SyncBaselineDao
@@ -42,10 +41,10 @@ import java.util.UUID
  * cycle `DownloadRepositoryImpl → DownloadDelegate → OfflineDownloadWriter →
  * DownloadRepositoryImpl` — broken by a `Lazy<DownloadDelegate>` deferral —
  * dissolves into a straight line: this core takes its DAOs and seams
- * directly, [DownloadDelegate] writes through this core, and the repository
- * (which must still carry the [OfflineDownloadWriter] surface because
- * [DownloadRepository] extends it) forwards those members one-to-one to the
- * same core instance. No back-reference to the repository remains.
+ * directly, [DownloadDelegate] writes through this core, and
+ * [DownloadRepository] does not extend [OfflineDownloadWriter] at all, so
+ * the repository forwards nothing to this core. No back-reference to the
+ * repository remains.
  *
  * Ownership split with the other download collaborators (the
  * [OfflineDeletionCore] / [DownloadSidecarCore] precedent):
@@ -70,13 +69,13 @@ public class OfflineDownloadWriterCore(
     private val playbackStateDao: PlaybackStateDao,
     private val syncBaselineDao: SyncBaselineDao,
     /**
-     * The arm table's write edge — the one implicit-arm funnel (ADR-0015
-     * decision 2) rides [startDownload] below. A leaf DAO dependency on
-     * purpose: injecting the [SeriesDownloadPolicyStore] interface here would
-     * re-introduce the repo↔delegate construction cycle the
-     * dataDownloadsConveyorModule KDoc recorded as dissolved.
+     * The series-policy leaf behind the implicit-arm funnel (ADR-0015
+     * decision 2) in [startDownload] below. The shared Koin single, injected
+     * as the concrete core (never the [SeriesDownloadPolicyStore] interface
+     * over the repository): the core depends only on DAOs/database/clock,
+     * so the writer stays cycle-free of the repository.
      */
-    private val downloadPolicyDao: DownloadPolicyDao,
+    private val policyCore: SeriesDownloadPolicyCore,
     private val database: JellyPlayDatabase,
     private val downloadsStore: DownloadsStore,
     private val storagePolicy: StoragePolicy,
@@ -107,17 +106,6 @@ public class OfflineDownloadWriterCore(
         syncBaselineDao = syncBaselineDao,
         httpClient = httpClient,
         json = json,
-    )
-
-    // The series-policy leaf behind the implicit-arm funnel in startDownload
-    // below — constructed from this class's own constructor deps (the
-    // DownloadSidecarCore precedent), so the insert-if-absent / name-backfill
-    // arm body lives only in SeriesDownloadPolicyCore.armSeries.
-    private val policyCore = SeriesDownloadPolicyCore(
-        downloadPolicyDao = downloadPolicyDao,
-        downloadDao = downloadDao,
-        database = database,
-        timeSource = timeSource,
     )
 
     private fun DownloadEntity.isCompletedOnDisk(): Boolean =

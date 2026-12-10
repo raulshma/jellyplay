@@ -210,7 +210,6 @@ class DownloadsViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { downloadRepository.pauseDownload("d9") }
-        coVerify(exactly = 0) { downloadRepository.enqueueDownload(any()) }
     }
 
     @Test
@@ -225,7 +224,6 @@ class DownloadsViewModelTest {
         // The enqueue follow-up lives INSIDE the queue's composite resume verb
         // (DownloadRepositoryImpl, shared with the notification receiver) — the
         // VM dispatches one verb and never enqueues itself.
-        verify(exactly = 0) { downloadRepository.enqueueDownload(any()) }
     }
 
     @Test
@@ -237,7 +235,6 @@ class DownloadsViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { downloadRepository.retryDownload("d9") }
-        verify(exactly = 0) { downloadRepository.enqueueDownload(any()) }
     }
 
     // ── Bus→flow seam ─────────────────────────────────────────────────────
@@ -766,7 +763,6 @@ class DownloadsViewModelTest {
         coVerify(exactly = 1) { downloadRepository.resumeDownload("pa") }
         coVerify(exactly = 0) { downloadRepository.resumeDownload("dl") }
         // enqueue rides inside the composite verb — the VM never enqueues.
-        verify(exactly = 0) { downloadRepository.enqueueDownload(any()) }
     }
 
     @Test
@@ -834,7 +830,6 @@ class DownloadsViewModelTest {
         coVerify(exactly = 1) { downloadRepository.retryDownload("f2") }
         coVerify(exactly = 0) { downloadRepository.retryDownload("ok") }
         // enqueue rides inside the composite verb — the VM never enqueues.
-        verify(exactly = 0) { downloadRepository.enqueueDownload(any()) }
     }
 
     @Test

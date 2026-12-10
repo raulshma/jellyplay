@@ -67,13 +67,25 @@ class PlaylistDownloadCoreTest {
     private val downloadBatch: BatchDownloadCore = mockk()
     private val store = OfflinePlaylistStore(entryDao)
 
-    private fun core() = PlaylistDownloadCore(
+    /**
+     * A REAL batch over this suite's detail feed — the estimate tests ride
+     * the real fan-out (its resolve + permit width); the mock batch above
+     * only pins openBatch/startAll.
+     */
+    private fun realBatch() = BatchDownloadCore(
+        resolveDetail = { id -> detailFeed.getMediaDetail(id, force = false).getOrNull() },
+        delegate = mockk(relaxed = true),
+        downloadsStore = mockk(relaxed = true),
+        storagePolicy = mockk(relaxed = true),
+    )
+
+    private fun core(batch: BatchDownloadCore = downloadBatch) = PlaylistDownloadCore(
         playlistEntriesReader = reader,
         mediaRepository = MediaRepositoryAccess { detailFeed },
         imageUrlProvider = imageUrlProvider,
         writer = writer,
         offlinePlaylistStore = store,
-        downloadBatch = downloadBatch,
+        downloadBatch = batch,
     )
 
     private val playlist = MediaItem(id = "pl-1", name = "Road movies", mediaType = MediaType.PLAYLIST)
@@ -260,8 +272,7 @@ class PlaylistDownloadCoreTest {
             Result.success(MediaDetail(item = other.item.copy(runTimeTicks = 90L)))
         coEvery { detailFeed.getMediaDetail("unknown", force = false) } returns
             Result.failure(IllegalStateException("offline"))
-
-        val footprints = core().estimate(listOf(twice.item, other.item, twice.item, unknown.item)).toList()
+        val footprints = core(realBatch()).estimate(listOf(twice.item, other.item, twice.item, unknown.item)).toList()
 
         assertEquals(
             listOf(
@@ -463,7 +474,9 @@ class PlaylistDownloadCoreTest {
                 ),
             )
         }
-        val instance = core()
+        // One REAL batch shared by both overlapping collectors: its permit
+        // set is the cap (the retired estimatePermits semaphore's job).
+        val instance = core(realBatch())
         val page1 = (1..4).map { entry("p1-$it").item }
         val page2 = (1..4).map { entry("p2-$it").item }
 

@@ -123,6 +123,7 @@ val desktopPlayerVideoModule: Module = module {
             ),
             offlineSources = PlayerOfflineSources(
                 downloadRepository = get(),
+                downloadWriter = get(),
                 offlineRepository = get(),
                 offlineModeManager = get(),
             ),

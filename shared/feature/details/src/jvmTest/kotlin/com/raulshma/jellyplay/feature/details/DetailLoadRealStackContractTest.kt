@@ -161,6 +161,7 @@ class DetailLoadRealStackContractTest {
                 cacheInvalidation = cacheInvalidation,
                 offlineRepository = offlineRepository,
                 downloadRepository = downloadRepository,
+                downloadWriter = mockk(relaxed = true),
                 episodeCatalogue = episodeCatalogue,
                 playbackSourceResolver = playbackSourceResolver,
                 offlineModeManager = offlineModeManager,

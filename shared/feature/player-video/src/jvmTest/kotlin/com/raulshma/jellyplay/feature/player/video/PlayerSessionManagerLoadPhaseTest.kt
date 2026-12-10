@@ -5,7 +5,7 @@ import com.raulshma.jellyplay.core.data.playback.NowPlayingReporter
 import com.raulshma.jellyplay.core.data.playback.PipController
 import com.raulshma.jellyplay.core.data.playback.PlayerLifecycleManager
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
-import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackSlice
@@ -54,7 +54,7 @@ class PlayerSessionManagerLoadPhaseTest {
 
     private lateinit var detailFeed: DetailFeed
     private lateinit var playbackRepository: PlaybackRepository
-    private lateinit var downloadRepository: DownloadRepository
+    private lateinit var downloadWriter: OfflineDownloadWriter
     private lateinit var offlineRepository: OfflineRepository
     private lateinit var playbackSourceResolver: com.raulshma.jellyplay.core.data.playback.PlaybackSourceResolver
     private lateinit var aggregateStore: VideoPlayerAggregateStore
@@ -74,7 +74,7 @@ class PlayerSessionManagerLoadPhaseTest {
     fun setUp() {
         detailFeed = mockk(relaxed = true)
         playbackRepository = mockk(relaxed = true)
-        downloadRepository = mockk(relaxed = true)
+        downloadWriter = mockk(relaxed = true)
         offlineRepository = mockk(relaxed = true)
         playbackSourceResolver = mockk(relaxed = true)
         aggregateStore = mockk(relaxed = true)
@@ -137,7 +137,7 @@ class PlayerSessionManagerLoadPhaseTest {
             playbackSourceResolver = playbackSourceResolver,
             sessionSubtitleSources = SessionSubtitleSources(
                 streamingSubtitleStore = noOpStreamingSubtitleStore(),
-                downloadRepository = downloadRepository,
+                downloadWriter = downloadWriter,
                 playbackRepository = playbackRepository,
                 addExternalSubtitle = { },
                 getExternalSubtitles = { null },

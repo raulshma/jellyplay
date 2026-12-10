@@ -12,7 +12,7 @@ import org.junit.Test
  * [DownloadRepositoryImplResumeTest]'s Robolectric setup); these helpers are
  * pure functions and get direct JVM tests.
  *
- * These rules used to be inlined in `DownloadRepositoryImpl.startDownload`
+ * These rules used to be inlined in the writer core's `startDownload`
  * and had no test surface — a malformed container string or a path-traversal
  * attempt in a media name would only surface as a corrupt filename at runtime.
  */

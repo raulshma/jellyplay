@@ -8,6 +8,7 @@ import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.playback.AdaptiveBitrateManager
 import com.raulshma.jellyplay.core.data.repository.DownloadProgress
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
 import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
 import com.raulshma.jellyplay.core.data.worker.AutoDownloadScheduler
@@ -283,6 +284,8 @@ internal class DownloadLifecycleActions(
     private val downloadsStore: DownloadsStore,
     private val adaptiveBitrateManager: AdaptiveBitrateManager,
     private val downloadRepository: DownloadRepository,
+    /** The artifact-write port (the download-details inventory read rides it). */
+    private val downloadWriter: OfflineDownloadWriter,
     private val mediaDetailProvider: MediaDetailProvider,
     /**
      * The manual arm's write seam (gh-225 follow-up): the policy store's
@@ -312,6 +315,7 @@ internal class DownloadLifecycleActions(
         private val downloadsStore: DownloadsStore,
         private val adaptiveBitrateManager: AdaptiveBitrateManager,
         private val downloadRepository: DownloadRepository,
+        private val downloadWriter: OfflineDownloadWriter,
         private val policyStore: SeriesDownloadPolicyStore,
         private val autoDownloadScheduler: AutoDownloadScheduler,
     ) {
@@ -330,6 +334,7 @@ internal class DownloadLifecycleActions(
             downloadsStore = downloadsStore,
             adaptiveBitrateManager = adaptiveBitrateManager,
             downloadRepository = downloadRepository,
+            downloadWriter = downloadWriter,
             mediaDetailProvider = mediaDetailProvider,
             policyStore = policyStore,
             autoDownloadScheduler = autoDownloadScheduler,
@@ -910,7 +915,7 @@ internal class DownloadLifecycleActions(
         val itemId = session.value?.detail?.item?.id ?: session.value?.itemId ?: return
         _state.update { it.copy(isLoadingDownloadFiles = true) }
         scope.launch {
-            val inventory = downloadRepository.getDownloadFileInventory(itemId)
+            val inventory = downloadWriter.getDownloadFileInventory(itemId)
             _state.update {
                 it.copy(downloadFileInventory = inventory, isLoadingDownloadFiles = false)
             }

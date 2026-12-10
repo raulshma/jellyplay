@@ -10,7 +10,7 @@ private const val TAG = "SubtitleBundleWriter"
 
 // Disk-side half of the offline subtitle bundle: what lands next to a
 // downloaded video once the per-stream fetches have run. Extracted from
-// [DownloadRepositoryImpl.downloadExternalSubtitles] so the manifest/orphan
+// [OfflineDownloadWriterCore.downloadExternalSubtitles] so the manifest/orphan
 // semantics are unit-testable without Room, OkHttp, or a server.
 
 /**

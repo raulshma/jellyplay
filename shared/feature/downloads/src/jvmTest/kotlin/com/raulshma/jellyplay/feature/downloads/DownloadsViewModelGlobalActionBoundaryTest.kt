@@ -130,7 +130,6 @@ class DownloadsViewModelGlobalActionBoundaryTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { downloadRepository.retryDownload(any()) }
-        verify(exactly = 0) { downloadRepository.enqueueDownload(any()) }
     }
 
     @Test

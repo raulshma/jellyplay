@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.DetailLoadState
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
@@ -162,6 +163,7 @@ internal class DetailLoadOrchestratorTestGraph(
             downloadsStore = mockk<DownloadsStore>(relaxed = true),
             adaptiveBitrateManager = mockk<AdaptiveBitrateManager>(relaxed = true),
             downloadRepository = mockk<DownloadRepository>(relaxed = true),
+            downloadWriter = mockk<OfflineDownloadWriter>(relaxed = true),
             policyStore = mockk<SeriesDownloadPolicyStore>(relaxed = true),
             autoDownloadScheduler = mockk(relaxed = true),
         ).create(

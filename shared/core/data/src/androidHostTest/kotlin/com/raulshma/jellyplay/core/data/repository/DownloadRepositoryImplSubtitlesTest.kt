@@ -6,7 +6,6 @@ import com.raulshma.jellyplay.core.database.dao.DownloadDao
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
 import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.SyncBaselineDao
-import com.raulshma.jellyplay.core.data.util.DownloadDelegate
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.model.OfflineSubtitleEntry
 import com.raulshma.jellyplay.core.model.OfflineSubtitleManifest
@@ -37,9 +36,8 @@ import java.io.File
 
 /**
  * Pins the non-destructive contract of the offline subtitle bundle —
- * [DownloadRepositoryImpl.downloadExternalSubtitles] and now its host
- * [OfflineDownloadWriterCore] (the repository
- * forwards the writer surface to it one-to-one):
+ * [OfflineDownloadWriterCore.downloadExternalSubtitles] (the writer core
+ * the subtitle path rides directly):
  *
  * - a genuine server-side removal (no deliverable subtitle streams) mirrors to
  *   disk by clearing the sidecar dir and reports success;
@@ -50,7 +48,7 @@ import java.io.File
  *   persisted as an unparseable sidecar;
  * - the fetch carries the `Authorization: MediaBrowser` header fallback
  *   alongside the baked-in ApiKey query param;
- * - [DownloadRepositoryImpl.markSubtitlesPending] delegates to the DAO's
+ * - [OfflineDownloadWriterCore.markSubtitlesPending] delegates to the DAO's
  *   atomic mark (the flag-raising SQL itself lives in SyncBaselineDaoTest).
  *
  * Constructed with a REAL [OfflineDownloadWriterCore] (the subtitle path
@@ -73,7 +71,6 @@ class DownloadRepositoryImplSubtitlesTest {
     private val playbackIdentity: PlaybackIdentity = mockk(relaxed = true)
     private val preferencesStore: DownloadsStore = mockk(relaxed = true)
     private val json: Json = Json
-    private val downloadDelegate: DownloadDelegate = mockk(relaxed = true)
 
     private lateinit var tempDir: File
     private lateinit var downloadPath: File
@@ -85,7 +82,12 @@ class DownloadRepositoryImplSubtitlesTest {
         offlineMediaDao = offlineMediaDao,
         playbackStateDao = playbackStateDao,
         syncBaselineDao = syncBaselineDao,
-        downloadPolicyDao = mockk(relaxed = true),
+        policyCore = SeriesDownloadPolicyCore(
+            downloadPolicyDao = mockk(relaxed = true),
+            downloadDao = downloadDao,
+            database = database,
+            timeSource = com.raulshma.jellyplay.core.model.SystemTimeSource(),
+        ),
         database = database,
         downloadsStore = preferencesStore,
         storagePolicy = mockk(relaxed = true),
@@ -100,24 +102,6 @@ class DownloadRepositoryImplSubtitlesTest {
         json = json,
         timeSource = com.raulshma.jellyplay.core.model.SystemTimeSource(),
         mediaRepository = MediaRepositoryAccess { detailFeed },
-    )
-
-    private fun repository(testClient: OkHttpClient = OkHttpClient()) = DownloadRepositoryImpl(
-        downloadDao = downloadDao,
-        offlineMediaDao = offlineMediaDao,
-        playbackStateDao = playbackStateDao,
-        syncBaselineDao = syncBaselineDao,
-        database = database,
-        mediaRepository = MediaRepositoryAccess { detailFeed },
-        episodeCatalogue = mockk(relaxed = true),
-        imageUrlProvider = mockk(relaxed = true),
-
-        downloadsStore = preferencesStore,
-        storagePolicy = mockk(relaxed = true),
-        downloadEnqueuer = mockk(relaxed = true),
-        timeSource = com.raulshma.jellyplay.core.model.SystemTimeSource(),
-        writer = writerCore(testClient),
-        downloadDelegate = downloadDelegate,
     )
 
     private fun subtitlesDir(): File =
@@ -154,7 +138,7 @@ class DownloadRepositoryImplSubtitlesTest {
         // every iteration `continue`s and nothing lands on disk.
         coEvery { playbackRepository.buildSubtitleDeliveryUrl(itemId, "src-1", 0, "srt") } returns ""
 
-        val ok = repository().downloadExternalSubtitles(itemId, "src-1", listOf(deliverableSrtStream()), downloadPath.absolutePath)
+        val ok = writerCore().downloadExternalSubtitles(itemId, "src-1", listOf(deliverableSrtStream()), downloadPath.absolutePath)
 
         assertFalse("fetch failure must report failure so the baseline rolls back", ok)
         val dir = subtitlesDir()
@@ -173,7 +157,7 @@ class DownloadRepositoryImplSubtitlesTest {
             MediaStream(index = 1, type = StreamType.SUBTITLE, codec = "pgs", language = "eng", isExternal = true, displayTitle = "English"),
         )
 
-        val ok = repository().downloadExternalSubtitles(itemId, "src-1", streams, downloadPath.absolutePath)
+        val ok = writerCore().downloadExternalSubtitles(itemId, "src-1", streams, downloadPath.absolutePath)
 
         assertTrue("never-fetchable inventory must terminate as success", ok)
         assertFalse("sidecar dir must be cleared", subtitlesDir().exists())
@@ -183,7 +167,7 @@ class DownloadRepositoryImplSubtitlesTest {
     fun `genuine server-side removal clears the sidecar dir and reports success`() = runTest {
         seedWorkingSubtitles()
 
-        val ok = repository().downloadExternalSubtitles(itemId, "src-1", emptyList(), downloadPath.absolutePath)
+        val ok = writerCore().downloadExternalSubtitles(itemId, "src-1", emptyList(), downloadPath.absolutePath)
 
         assertTrue("server removal should seed the baseline as empty (success)", ok)
         assertFalse("sidecar dir must be cleared to mirror the removal", subtitlesDir().exists())
@@ -193,7 +177,7 @@ class DownloadRepositoryImplSubtitlesTest {
     fun `genuine removal with no prior dir reports success without creating one`() = runTest {
         // No sidecar dir existed in the first place — removal is a no-op that
         // still reports success (baseline seeds as empty).
-        val ok = repository().downloadExternalSubtitles(itemId, "src-1", emptyList(), downloadPath.absolutePath)
+        val ok = writerCore().downloadExternalSubtitles(itemId, "src-1", emptyList(), downloadPath.absolutePath)
 
         assertTrue(ok)
         assertFalse(subtitlesDir().exists())
@@ -201,7 +185,7 @@ class DownloadRepositoryImplSubtitlesTest {
 
     @Test
     fun `markSubtitlesPending delegates to the dao's atomic mark`() = runTest {
-        repository().markSubtitlesPending(itemId)
+        writerCore().markSubtitlesPending(itemId)
 
         // The stub-insert/flag-raise pairing lives inside the DAO's
         // @Transaction method — the caller issues one call.
@@ -276,7 +260,7 @@ class DownloadRepositoryImplSubtitlesTest {
             every { playbackRepository.buildSubtitleDeliveryUrl(itemId, "src-1", 0, "srt") } returns
                 server.url("/Videos/item/src-1/Subtitles/0/Stream.srt").toString()
 
-            val ok = repository(testClient = OkHttpClient())
+            val ok = writerCore(testClient = OkHttpClient())
                 .downloadExternalSubtitles(itemId, "src-1", listOf(deliverableSrtStream()), downloadPath.absolutePath)
 
             assert(ok, server.takeRequest())

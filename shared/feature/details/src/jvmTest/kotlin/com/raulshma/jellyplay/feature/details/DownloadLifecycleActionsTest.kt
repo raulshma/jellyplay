@@ -70,6 +70,7 @@ class DownloadLifecycleActionsTest {
     private val downloadsStore: DownloadsStore = mockk(relaxed = true)
     private val adaptiveBitrateManager: AdaptiveBitrateManager = mockk(relaxed = true)
     private val downloadRepository: DownloadRepository = mockk(relaxed = true)
+    private val downloadWriter: com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter = mockk(relaxed = true)
     private val mediaDetailProvider: MediaDetailProvider = mockk(relaxed = true)
     private val policyStore: com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore = mockk(relaxed = true)
     private val autoDownloadScheduler: com.raulshma.jellyplay.core.data.worker.AutoDownloadScheduler = mockk(relaxed = true)
@@ -138,6 +139,7 @@ class DownloadLifecycleActionsTest {
             downloadsStore = downloadsStore,
             adaptiveBitrateManager = adaptiveBitrateManager,
             downloadRepository = downloadRepository,
+            downloadWriter = downloadWriter,
             mediaDetailProvider = mediaDetailProvider,
             policyStore = policyStore,
             autoDownloadScheduler = autoDownloadScheduler,
@@ -1238,6 +1240,7 @@ class DownloadLifecycleActionsTest {
             downloadsStore = downloadsStore,
             adaptiveBitrateManager = adaptiveBitrateManager,
             downloadRepository = downloadRepository,
+            downloadWriter = downloadWriter,
             mediaDetailProvider = mediaDetailProvider,
             policyStore = policyStore,
             autoDownloadScheduler = autoDownloadScheduler,
@@ -1275,7 +1278,7 @@ class DownloadLifecycleActionsTest {
     @Test
     fun `loadDownloadFileInventory loads from the repository into state`() = runTest {
         val inventory = mockk<com.raulshma.jellyplay.core.model.DownloadFileInventory>(relaxed = true)
-        coEvery { downloadRepository.getDownloadFileInventory("m1") } returns inventory
+        coEvery { downloadWriter.getDownloadFileInventory("m1") } returns inventory
         val detail = MediaDetail(item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE))
         val h = makeActions(scope = helperScope(), detail = detail)
 

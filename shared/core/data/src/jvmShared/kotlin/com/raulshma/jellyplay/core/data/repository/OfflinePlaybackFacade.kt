@@ -40,6 +40,8 @@ import com.raulshma.jellyplay.core.model.MediaSegment
 class OfflinePlaybackFacade(
     private val downloadRepository: DownloadRepository,
     private val offlineRepository: OfflineRepository,
+    /** The artifact-write port (the bundled-segments read rides it). */
+    private val downloadWriter: OfflineDownloadWriter,
 ) {
 
     /**
@@ -110,5 +112,5 @@ class OfflinePlaybackFacade(
      * server). Offline-first so skip controls work without a round-trip.
      */
     suspend fun loadSegments(itemId: String): List<MediaSegment>? =
-        downloadRepository.loadLocalSegments(itemId)
+        downloadWriter.loadLocalSegments(itemId)
 }

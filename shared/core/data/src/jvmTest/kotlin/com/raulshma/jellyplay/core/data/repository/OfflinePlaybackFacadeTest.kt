@@ -32,14 +32,16 @@ import kotlin.test.assertTrue
 class OfflinePlaybackFacadeTest {
 
     private lateinit var downloadRepository: DownloadRepository
+    private lateinit var downloadWriter: OfflineDownloadWriter
     private lateinit var offlineRepository: OfflineRepository
     private lateinit var facade: OfflinePlaybackFacade
 
     @BeforeTest
     fun setup() {
         downloadRepository = mockk()
+        downloadWriter = mockk(relaxed = true)
         offlineRepository = mockk(relaxed = true)
-        facade = OfflinePlaybackFacade(downloadRepository, offlineRepository)
+        facade = OfflinePlaybackFacade(downloadRepository, offlineRepository, downloadWriter)
     }
 
     @Test
@@ -144,14 +146,14 @@ class OfflinePlaybackFacadeTest {
                 endTicks = 50_000_000L,
             ),
         )
-        coEvery { downloadRepository.loadLocalSegments(ITEM) } returns segments
+        coEvery { downloadWriter.loadLocalSegments(ITEM) } returns segments
 
         assertEquals(segments, facade.loadSegments(ITEM))
     }
 
     @Test
     fun `loadSegments returns null when no local cache exists`() = runTest {
-        coEvery { downloadRepository.loadLocalSegments(ITEM) } returns null
+        coEvery { downloadWriter.loadLocalSegments(ITEM) } returns null
 
         assertNull(facade.loadSegments(ITEM))
     }

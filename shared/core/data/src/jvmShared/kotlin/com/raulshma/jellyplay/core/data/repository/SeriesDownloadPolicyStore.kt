@@ -27,9 +27,9 @@ data class SeriesDownloadArm(
  * auto-download arms (the `series_download_policies` intent record) and the
  * ASK-mode pending prompts. A narrow collaborator interface (the
  * DownloadRepositorySurfaceTest ratchet: the wide repository never grows for
- * a new concern) implemented DIRECTLY by [DownloadRepositoryImpl] — the
- * DownloadQueue/SeriesEpisodeDownloads precedent: the surface's members carry
- * the repository's own vocabulary, so the impl's overrides ARE the seam.
+ * a new concern) implemented by [SeriesDownloadPolicyCore], bound as its
+ * own Koin single (the OfflineDeletionCore precedent) — a pure forwarding
+ * shell on the wide repository was the retired shape.
  *
  * Consumers: the auto-download check (universe union + per-series resolution
  * + Ask recording), the intake (the sheet's policy choice), the schedulers

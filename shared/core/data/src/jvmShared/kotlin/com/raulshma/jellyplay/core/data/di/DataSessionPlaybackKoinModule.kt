@@ -13,6 +13,7 @@ import com.raulshma.jellyplay.core.data.playback.SleepCountdownClock
 import com.raulshma.jellyplay.core.data.playback.VideoMiniPlayerState
 import com.raulshma.jellyplay.core.data.playback.VideoPerformanceResolver
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.session.HomeSession
 import com.raulshma.jellyplay.core.data.session.SessionCacheRegistry
 import com.raulshma.jellyplay.core.data.streaming.ConnectionSpeedTester
@@ -202,8 +203,8 @@ internal val dataSessionPlaybackModule: Module = module {
     // via DatastoreQualifiers, and — since the downloads conveyor moved the
     // engine — DownloadRepository from this module's own single (feature:
     // details' ResyncActions shares the same instance through Koin).
-    // `writer` reuses the DownloadRepository single: the interface extends
-    // OfflineDownloadWriter, so no separate definition is needed. The former
+    // `writer` is the OfflineDownloadWriter single (DownloadRepository no
+    // longer extends that port). The former
     // Hilt→Koin→Hilt edge (interop MediaRepository) died with the
     // MediaRepository cluster flip below — the mediaRepository dep is now
     // this module's own MediaRepositoryImpl single on both platforms, so the
@@ -211,7 +212,7 @@ internal val dataSessionPlaybackModule: Module = module {
     single {
         OfflineSyncManager(
             detailFeed = get(),
-            writer = get<DownloadRepository>(),
+            writer = get<OfflineDownloadWriter>(),
             downloadRepository = get(),
             offlineMediaDao = get(),
             syncBaselineDao = get(),
