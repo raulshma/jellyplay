@@ -286,6 +286,23 @@ class PlaybackProgressReporterTest {
         assertEquals(listOf("movie-123"), watchedThresholdItemIds)
     }
 
+    @Test
+    fun cancelJobs_preservesErrorLatchForTeardownRead() = runTest {
+        // Deliberate asymmetry: cancelJobs must NOT clear the error latch.
+        // The session reads isErrorLatched() for the teardown stop's `failed`
+        // flag AFTER cancelJobs (teardown snapshot), and an errored item must
+        // never slip past that read unlatched (spoiler protection).
+        reporter.onEngineError()
+        assertTrue(reporter.isErrorLatched())
+
+        reporter.cancelJobs()
+
+        assertTrue(
+            reporter.isErrorLatched(),
+            "cancelJobs must preserve the error latch for the teardown stop-report",
+        )
+    }
+
     // ── Genuine-EOF counts as watched ──────────────────────────────
 
     @Test
@@ -335,6 +352,28 @@ class PlaybackProgressReporterTest {
         coVerify(exactly = 1) {
             playbackRepository.reportPlaybackStopped("movie-123", "session-456", 100_000L * 10_000L, false)
         }
+    }
+
+    @Test
+    fun cancelJobs_preservesStalledStopReportForTeardownDedup() = runTest {
+        // The teardown dedup reads hasReportedStopFor AFTER cancelJobs: the
+        // stalled-finish stop record must survive job cancellation, or the
+        // session's own teardown stop would downgrade the server position
+        // below the full-duration stop already reported here.
+        every { mediaEngine.positionFlow } returns flow {
+            emit(98_500L) // inside the last 2 s, baseline starts
+            nowMs += STALLED_FINISH_NO_ADVANCE_MS + 500L
+            emit(98_500L) // position frozen for > 10 s while "playing"
+        }
+        reporter.startPositionTracking()
+        assertTrue(reporter.hasReportedStopFor("session-456"))
+
+        reporter.cancelJobs()
+
+        assertTrue(
+            reporter.hasReportedStopFor("session-456"),
+            "cancelJobs must preserve the stalled-stop record for the teardown dedup read",
+        )
     }
 
     @Test
