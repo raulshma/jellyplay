@@ -11,7 +11,8 @@ import kotlinx.serialization.json.JsonElement
  * DTO ORGANIZATION CHOICE (documented): these live in their own `user/`
  * package instead of extending `auth/AuthWireDto.kt`'s `UserDtoWire` /
  * `UserPolicyWireDto`. The auth pair is the deliberately tiny LOGIN subset
- * (non-null `Id`, 5 policy fields) that `toUserInfo` maps at sign-in; the
+ * (non-null `Id`, 5 policy fields) whose SDK counterpart the jvmShared
+ * login mapper maps at sign-in; the
  * user-management flows here need the FULL Jellyfin `UserDto`/`UserPolicy`
  * schema — the rename flow POSTs the whole DTO back and the policy flow
  * overlays ~35 editable fields while preserving server bookkeeping. Growing

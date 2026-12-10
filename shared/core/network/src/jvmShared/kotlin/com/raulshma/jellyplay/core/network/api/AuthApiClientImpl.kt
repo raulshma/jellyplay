@@ -309,32 +309,6 @@ class AuthApiClientImpl(
     }
 
     /**
-     * Maps an authentication response's user DTO to the model [UserInfo].
-     * Shared by every auth path (name/password, Quick Connect) so policy
-     * fields can't drift between them.
-     */
-    private fun org.jellyfin.sdk.model.api.UserDto.toUserInfo(
-        serverAddress: String,
-        accessToken: String,
-        fallbackName: String,
-    ): UserInfo {
-        val policy = policy
-        return UserInfo(
-            id = id.toString(),
-            name = name ?: fallbackName,
-            serverAddress = serverAddress,
-            accessToken = accessToken,
-            isAdmin = policy?.isAdministrator ?: false,
-            canDeleteContent = policy?.enableContentDeletion ?: false,
-            maxParentalAgeRating = policy?.maxParentalRating,
-            primaryImageTag = primaryImageTag,
-            enabledFolderIds = if (policy?.enableAllFolders == false) {
-                policy.enabledFolders?.map { it.toString() } ?: emptyList()
-            } else emptyList(),
-        )
-    }
-
-    /**
      * Maps a `GET /Users/Public` row to the model [PublicUser]. No credential
      * rides along — the listing is anonymous, and so is the avatar URL the
      * login screen builds from it.
@@ -364,4 +338,32 @@ class AuthApiClientImpl(
     override fun getServerUrl(): String? = engine.activeServerAddress
 
     override fun getAccessToken(): String? = engine.currentUser.value?.accessToken
+}
+
+/**
+ * Maps an authentication response's user DTO to the model [UserInfo].
+ * Shared by every auth path (name/password, Quick Connect) so policy
+ * fields can't drift between them. Top-level (like the
+ * `JellyfinDtoMappers` SDK extensions) so the login-mapping contract is
+ * directly testable in jvmTest — there is no commonMain copy.
+ */
+internal fun org.jellyfin.sdk.model.api.UserDto.toUserInfo(
+    serverAddress: String,
+    accessToken: String,
+    fallbackName: String,
+): UserInfo {
+    val policy = policy
+    return UserInfo(
+        id = id.toString(),
+        name = name ?: fallbackName,
+        serverAddress = serverAddress,
+        accessToken = accessToken,
+        isAdmin = policy?.isAdministrator ?: false,
+        canDeleteContent = policy?.enableContentDeletion ?: false,
+        maxParentalAgeRating = policy?.maxParentalRating,
+        primaryImageTag = primaryImageTag,
+        enabledFolderIds = if (policy?.enableAllFolders == false) {
+            policy.enabledFolders?.map { it.toString() } ?: emptyList()
+        } else emptyList(),
+    )
 }

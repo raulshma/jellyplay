@@ -11,11 +11,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.encodeToString
 import java.io.IOException
@@ -81,47 +79,33 @@ class SeerrApiClientImpl(
 
     private val json = lenientJson
 
-    private fun buildUrl(baseUrl: String, path: String): String {
-        val base = baseUrl.trimEnd('/')
-        return "$base/api/v1${path}"
-    }
-
-    private fun Request.Builder.withAuth(credentials: SeerrCredentials): Request.Builder {
-        return when (credentials) {
-            is SeerrCredentials.ApiKey -> this.header("X-Api-Key", credentials.apiKey)
-            is SeerrCredentials.SessionCookie -> this.header("Cookie", credentials.cookie)
-        }
-    }
+    /**
+     * OkHttp glue for the commonMain [seerrAuthHeaders] twin: the twin
+     * selects the credential header pair(s); this applies them to the
+     * builder. Header selection lives only in the twin.
+     */
+    private fun Request.Builder.withAuth(credentials: SeerrCredentials): Request.Builder =
+        apply { seerrAuthHeaders(credentials).forEach { (name, value) -> header(name, value) } }
 
     /**
      * The shared OkHttp execute chassis (the Arr sibling rides the same
-     * executor). Seerr's texts stay this client's own: a message-field
-     * `parseErrorMessage`, the generic-"server" failure ladder, and no
-     * Retry-After capture (the historical `fromSeerrHttp` shape, which drops
-     * the header). Retry rides the chassis (`retryHttpCalls`), replacing the
-     * deleted `ResilientSeerrApiClient` DI wrapper — every funnel below
-     * (parse/text/cookie) is a single HTTP call per attempt, so per-call
-     * retry is equivalent to the wrapper's per-method retry.
+     * executor). Seerr's texts stay this client's own: the message-field
+     * [seerrHttpErrorMessage] shaper, the generic-"server" failure ladder,
+     * and no Retry-After capture (the historical `fromSeerrHttp` shape,
+     * which drops the header). Retry rides the chassis (`retryHttpCalls`),
+     * replacing the deleted `ResilientSeerrApiClient` DI wrapper — every
+     * funnel below (parse/text/cookie) is a single HTTP call per attempt,
+     * so per-call retry is equivalent to the wrapper's per-method retry.
      */
     private val http = HttpExecutor(
         okHttpClient = bridgedClient,
         json = json,
         options = HttpExecutor.Options(
-            parseErrorMessage = ::parseErrorMessage,
+            parseErrorMessage = ::seerrHttpErrorMessage,
             formatNetworkError = ::formatNetworkError,
             retryHttpCalls = true,
         ),
     )
-
-    private fun parseErrorMessage(code: Int, body: String): String {
-        return try {
-            val errorJson = json.parseToJsonElement(body).jsonObject
-            val message = errorJson["message"]?.toString()?.trim('"') ?: ""
-            if (message.isNotBlank()) "HTTP $code: $message" else "HTTP $code: $body"
-        } catch (_: Exception) {
-            "HTTP $code: ${body.take(200)}"
-        }
-    }
 
     private fun formatNetworkError(e: Exception): String {
         return when (e) {
@@ -143,7 +127,7 @@ class SeerrApiClientImpl(
         path: String,
     ): Result<T> {
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, path))
+            .url(seerrApiUrl(baseUrl, path))
             .withAuth(credentials)
             .get()
             .build()
@@ -157,7 +141,7 @@ class SeerrApiClientImpl(
     ): Result<T> {
         val requestBody = "{}".toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, path))
+            .url(seerrApiUrl(baseUrl, path))
             .withAuth(credentials)
             .post(requestBody)
             .build()
@@ -172,7 +156,7 @@ class SeerrApiClientImpl(
     ): Result<T> {
         val requestBody = json.encodeToString(body).toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, path))
+            .url(seerrApiUrl(baseUrl, path))
             .withAuth(credentials)
             .post(requestBody)
             .build()
@@ -186,7 +170,7 @@ class SeerrApiClientImpl(
         body: B,
     ): Result<T> {
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, path))
+            .url(seerrApiUrl(baseUrl, path))
             .withAuth(credentials)
             .put(json.encodeToString(body).toRequestBody("application/json".toMediaType()))
             .build()
@@ -200,7 +184,7 @@ class SeerrApiClientImpl(
     ): Result<String> = withContext(Dispatchers.IO) {
         val payload = json.encodeToString(SeerrAuthJellyfinRequest(username, password))
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, "/auth/jellyfin"))
+            .url(seerrApiUrl(baseUrl, "/auth/jellyfin"))
             .post(payload.toRequestBody("application/json".toMediaType()))
             .build()
         http.executeForCookie(request).mapCatching { (_, cookie) ->
@@ -215,7 +199,7 @@ class SeerrApiClientImpl(
     ): Result<String> = withContext(Dispatchers.IO) {
         val payload = json.encodeToString(SeerrAuthLocalRequest(email, password))
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, "/auth/local"))
+            .url(seerrApiUrl(baseUrl, "/auth/local"))
             .post(payload.toRequestBody("application/json".toMediaType()))
             .build()
         http.executeForCookie(request).mapCatching { (_, cookie) ->
@@ -231,7 +215,7 @@ class SeerrApiClientImpl(
     ): Result<List<SeerrSearchItem>> {
         // Build the HttpUrl directly rather than constructing a throwaway
         // Request merely to borrow its url. Same final URL, less garbage.
-        val url = buildUrl(baseUrl, "/search").toHttpUrl().newBuilder()
+        val url = seerrApiUrl(baseUrl, "/search").toHttpUrl().newBuilder()
             .addQueryParameter("query", query)
             .addQueryParameter("page", page.toString())
             .build()
@@ -339,17 +323,18 @@ class SeerrApiClientImpl(
         mediaType: String?,
         search: String?,
     ): Result<SeerrRequestPage> {
-        val path = buildString {
-            append("/request?take=$take&skip=$skip&filter=$filter&sort=$sort&sortDirection=$sortDirection")
-            requestedBy?.let { append("&requestedBy=$it") }
-            mediaType?.let { append("&mediaType=$it") }
-            search?.takeIf { it.isNotBlank() }?.let {
-                append("&search=")
-                append(java.net.URLEncoder.encode(it, "UTF-8"))
-            }
-        }
+        val path = seerrRequestsPath(
+            take = take,
+            skip = skip,
+            filter = filter,
+            sort = sort,
+            sortDirection = sortDirection,
+            requestedBy = requestedBy,
+            mediaType = mediaType,
+            search = search,
+        )
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, path))
+            .url(seerrApiUrl(baseUrl, path))
             .withAuth(credentials)
             .get()
             .build()
@@ -362,7 +347,7 @@ class SeerrApiClientImpl(
         id: Int,
     ): Result<SeerrRequestItem> {
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, "/request/$id"))
+            .url(seerrApiUrl(baseUrl, "/request/$id"))
             .withAuth(credentials)
             .get()
             .build()
@@ -384,7 +369,7 @@ class SeerrApiClientImpl(
         id: Int,
     ): Result<Unit> {
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, "/request/$id"))
+            .url(seerrApiUrl(baseUrl, "/request/$id"))
             .withAuth(credentials)
             .delete()
             .build()
@@ -399,14 +384,14 @@ class SeerrApiClientImpl(
     ): Result<Unit> {
         runCatchingRethrowingCancellation {
             val fileRequest = Request.Builder()
-                .url(buildUrl(baseUrl, "/media/$mediaId/file?is4k=$is4k"))
+                .url(seerrApiUrl(baseUrl, "/media/$mediaId/file?is4k=$is4k"))
                 .withAuth(credentials)
                 .delete()
                 .build()
             http.executeForText(fileRequest)
         }
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, "/media/$mediaId"))
+            .url(seerrApiUrl(baseUrl, "/media/$mediaId"))
             .withAuth(credentials)
             .delete()
             .build()
@@ -438,7 +423,7 @@ class SeerrApiClientImpl(
         sort: String,
     ): Result<SeerrIssuePage> {
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, seerrIssuesPath(take, skip, filter, sort)))
+            .url(seerrApiUrl(baseUrl, seerrIssuesPath(take, skip, filter, sort)))
             .withAuth(credentials)
             .get()
             .build()
@@ -570,7 +555,7 @@ class SeerrApiClientImpl(
         val requestBody = (body?.let { json.encodeToString(JsonObject.serializer(), it) } ?: "{}")
             .toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
-            .url(buildUrl(baseUrl, path))
+            .url(seerrApiUrl(baseUrl, path))
             .withAuth(credentials)
             .post(requestBody)
             .build()
@@ -578,10 +563,7 @@ class SeerrApiClientImpl(
     }
 
     companion object {
-        internal val lenientJson = Json {
-            ignoreUnknownKeys = true
-            coerceInputValues = true
-            isLenient = true
-        }
+        /** Historical name for the one lenient wire Json — see [arrSeerrWireJson]. */
+        internal val lenientJson = arrSeerrWireJson
     }
 }

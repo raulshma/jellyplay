@@ -15,10 +15,10 @@ import kotlinx.serialization.json.jsonObject
 
 /**
  * Pure, commonMain wire helpers for the Seerr/TMDB client —
- * every byte-level convention of the jvmShared `SeerrApiClientImpl`
- * (OkHttp) extracted so
- * commonTest can pin them. The jvmShared impl keeps its own private copies;
- * the two MUST stay in sync (same paths, same error strings, same encodings).
+ * the byte-level conventions of the jvmShared `SeerrApiClientImpl`
+ * (OkHttp), extracted so commonTest can pin them and the JVM impl can
+ * delegate to them (single home: same paths, same error strings, same
+ * encodings — no second copy to keep in sync).
  *
  * The Radarr/Sonarr clients reuse [arrSeerrWireJson] and the arr siblings in
  * `com.raulshma.jellyplay.core.network.arr` (they share this seam's shape;
@@ -26,12 +26,13 @@ import kotlinx.serialization.json.jsonObject
  */
 
 /**
- * The exact commonMain twin of `SeerrApiClientImpl.lenientJson` (jvmShared):
- * `ignoreUnknownKeys + coerceInputValues + isLenient`, and kotlinx's default
- * `encodeDefaults = false` — which is load-bearing on the encode side: the
- * JVM builds `SeerrRequestPayload`/`SeerrEditRequestPayload` and encodes them
- * with THIS configuration, so `is4k = false` and every null field are
- * omitted from the POST body.
+ * The one lenient wire Json: `ignoreUnknownKeys + coerceInputValues +
+ * isLenient`, and kotlinx's default `encodeDefaults = false` — which is
+ * load-bearing on the encode side: the JVM builds
+ * `SeerrRequestPayload`/`SeerrEditRequestPayload` and encodes them with
+ * THIS configuration, so `is4k = false` and every null field are omitted
+ * from the POST body. `SeerrApiClientImpl.lenientJson` aliases this
+ * instance (its historical name, kept for existing callers).
  */
 internal val arrSeerrWireJson: Json = Json {
     ignoreUnknownKeys = true

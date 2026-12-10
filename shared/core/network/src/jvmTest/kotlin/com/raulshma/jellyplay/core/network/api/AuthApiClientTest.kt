@@ -392,6 +392,42 @@ class AuthApiClientImplTest {
     }
 
     @Test
+    fun `connectToServer probe without id or name falls back to generated id and generic name`() = runTest {
+        // Migrated from the deleted commonMain `PublicSystemInfoDto.toServerInfo`
+        // copy: the LIVE fallback is probeServerInfo's — a generated UUID id
+        // and the generic server name when the probe omits both, with the
+        // probed address kept as-is (no resolved rewrite).
+        val probeRouter = mockk<ServerAddressRouter>(relaxed = true)
+        every { probeRouter.activeAddress } returns MutableStateFlow(null)
+        coEvery { probeRouter.probe("https://bare.example.com") } returns AddressProbeResult(
+            reachable = true,
+        )
+        val probeJellyfin = mockk<Jellyfin>(relaxed = true)
+        every { probeJellyfin.createApi(any(), any(), any(), any(), any()) } returns mockk(relaxed = true)
+        val probeEngine = JellyfinApiEngine(
+            jellyfinLazy = LazyProvider { probeJellyfin },
+            okHttpClientLazy = LazyProvider { OkHttpClient() },
+            deviceProfileProvider = DeviceProfileProvider(DesktopDeviceCodecCapabilities()),
+            addressRouter = probeRouter,
+        )
+        val client = AuthApiClientImpl(
+            engine = probeEngine,
+            addressRouter = probeRouter,
+        )
+        probeEngine.updateSession(testServer, testUser)
+
+        val result = client.connectToServer("bare.example.com")
+
+        val server = result.getOrThrow()
+        assertEquals("Jellyfin Server", server.name, "missing name uses the generic fallback")
+        assertTrue(
+            runCatching { java.util.UUID.fromString(server.id) }.isSuccess,
+            "missing id uses a generated UUID fallback, was: ${server.id}",
+        )
+        assertEquals("https://bare.example.com", server.address)
+    }
+
+    @Test
     fun `getPublicUsers asks the address anonymously and maps the directory`() = runTest {
         // The login screen is reachable BEHIND a session (Settings → Add
         // Server), where `engine.api` is the signed-in user's client. The

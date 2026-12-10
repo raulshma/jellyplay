@@ -1,7 +1,5 @@
 package com.raulshma.jellyplay.core.network.auth
 
-import com.raulshma.jellyplay.core.model.ServerInfo
-import com.raulshma.jellyplay.core.model.UserInfo
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -14,9 +12,10 @@ import kotlinx.serialization.json.JsonElement
  * (camelCase, app-shaped) format — the WIRE format is Jellyfin's PascalCase
  * API schema, which the JVM side gets mapped by the Jellyfin SDK. These DTOs
  * carry the PascalCase `@SerialName`s for exactly the fields the auth client
- * reads, with mapping semantics mirroring the jvmShared
- * `AuthApiClientImpl.toUserInfo` / `probeServerInfo` and
- * `JellyfinApiEngine.cachedCapabilities` constructions.
+ * reads; the DTO→model mapping itself lives only on the JVM side
+ * (`AuthApiClientImpl.toUserInfo` over the SDK DTOs, `probeServerInfo`,
+ * and `JellyfinApiEngine.cachedCapabilities` — no commonMain copy lives
+ * here, since nothing in production called one).
  *
  * DTO subset grows on demand (scripted generation from openapi.json is a
  * possible later step); every field is optional-tolerant because the shared Json instance
@@ -138,43 +137,4 @@ fun defaultClientCapabilities(): ClientCapabilitiesWireDto = ClientCapabilitiesW
     supportedCommands = SUPPORTED_REMOTE_COMMANDS,
     supportsMediaControl = true,
     supportsPersistentIdentifier = true,
-)
-
-/**
- * Maps an authentication response's user DTO to the model [UserInfo] —
- * semantics verbatim from `AuthApiClientImpl.toUserInfo` (jvmShared).
- */
-fun UserDtoWire.toUserInfo(
-    serverAddress: String,
-    accessToken: String,
-    fallbackName: String,
-): UserInfo {
-    val policy = policy
-    return UserInfo(
-        id = id,
-        name = name ?: fallbackName,
-        serverAddress = serverAddress,
-        accessToken = accessToken,
-        isAdmin = policy?.isAdministrator ?: false,
-        canDeleteContent = policy?.enableContentDeletion ?: false,
-        maxParentalAgeRating = policy?.maxParentalRating,
-        primaryImageTag = primaryImageTag,
-        enabledFolderIds = if (policy?.enableAllFolders == false) {
-            policy.enabledFolders ?: emptyList()
-        } else emptyList(),
-    )
-}
-
-/**
- * Maps a `GET /System/Info/Public` probe payload to [ServerInfo] — semantics
- * mirroring `AuthApiClientImpl.probeServerInfo`: fall back to a caller-supplied
- * random id / the generic server name when the payload omits them.
- */
-fun PublicSystemInfoDto.toServerInfo(
-    address: String,
-    fallbackServerId: String,
-): ServerInfo = ServerInfo(
-    id = id ?: fallbackServerId,
-    name = serverName ?: "Jellyfin Server",
-    address = address,
 )
