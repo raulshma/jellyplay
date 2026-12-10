@@ -110,7 +110,7 @@ class VersionOptionsTest {
         val opt = options.single()
         assertTrue(opt.isSelected)
         assertEquals("AIOS | RD+ | 1080p", opt.info.headline)
-        assertEquals("Show.S01E01.WEB-DL · 3.2 GB", opt.info.detailText)
+        assertEquals("Show.S01E01.WEB-DL\n3.2 GB", opt.info.detailText)
         assertEquals(MediaSourceType.GROUPING, opt.info.sourceType)
     }
 

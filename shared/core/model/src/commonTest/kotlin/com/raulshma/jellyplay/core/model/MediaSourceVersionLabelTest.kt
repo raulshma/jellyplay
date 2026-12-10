@@ -92,7 +92,7 @@ class MediaSourceVersionLabelTest {
     // ── MediaSource.toVersionDisplayInfo ────────────────────────────────
 
     @Test
-    fun `toVersionDisplayInfo splits multi-line plugin name into headline and wrapped detail text`() {
+    fun `toVersionDisplayInfo splits multi-line plugin name into headline and line-broken detail text`() {
         val s = MediaSource(
             id = "gelato-1",
             name = "🚀 FHD\n🎬 Kung Fu Panda 2 (2011)\n📽️ BluRay\n📦 1.79 GB\n📊 2.63 Mbps",
@@ -102,7 +102,7 @@ class MediaSourceVersionLabelTest {
         val info = s.toVersionDisplayInfo()
         assertEquals("🚀 FHD", info.headline)
         assertEquals(
-            "🎬 Kung Fu Panda 2 (2011) · 📽️ BluRay · 📦 1.79 GB · 📊 2.63 Mbps",
+            "🎬 Kung Fu Panda 2 (2011)\n📽️ BluRay\n📦 1.79 GB\n📊 2.63 Mbps",
             info.detailText,
         )
         assertNull(info.qualityBadge)

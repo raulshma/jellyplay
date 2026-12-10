@@ -152,12 +152,12 @@ fun VersionOptionCard(
         val detailText = info.detailText
         if (!detailText.isNullOrBlank()) {
             Spacer(Modifier.height(4.dp))
+            // Unbounded: plugin descriptors are published as short multi-line
+            // listings and are rendered line for line (#237).
             Text(
                 text = detailText,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
             )
         }
 

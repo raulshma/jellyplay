@@ -14,10 +14,10 @@ data class MediaSourceVersionInfo(
     /** Primary card title: first non-blank line of [MediaSource.name], else derived fallback. */
     val headline: String,
     /**
-     * Secondary body text from lines 2..N of a multi-line [MediaSource.name]
-     * joined with `" · "` so plugin descriptors wrap across full card width
-     * instead of clipping at the first newline. Null for single-line or unnamed
-     * sources.
+     * Secondary body text from lines 2..N of a multi-line [MediaSource.name],
+     * line breaks preserved (blank lines dropped) so a plugin descriptor reads
+     * as the listing it came from instead of running together. Null for
+     * single-line or unnamed sources.
      */
     val detailText: String? = null,
     /**
@@ -56,7 +56,7 @@ fun MediaSource.toVersionDisplayInfo(): MediaSourceVersionInfo {
         else -> id
     }
     val detailText = if (nameLines.size > 1) {
-        nameLines.drop(1).joinToString(" · ")
+        nameLines.drop(1).joinToString("\n")
     } else {
         null
     }

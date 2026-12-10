@@ -127,7 +127,7 @@ class VersionPickerOptionsTest {
 
         assertEquals(MediaSourceType.GROUPING, options[0].info.sourceType)
         assertEquals("AIOS | RD+ | 4K", options[0].info.headline)
-        assertEquals("Movie.2024.2160p.WEB-DL · 18.4 GB", options[0].info.detailText)
+        assertEquals("Movie.2024.2160p.WEB-DL\n18.4 GB", options[0].info.detailText)
         assertNull(options[0].info.qualityBadge)
 
         assertEquals(MediaSourceType.PLACEHOLDER, options[1].info.sourceType)
