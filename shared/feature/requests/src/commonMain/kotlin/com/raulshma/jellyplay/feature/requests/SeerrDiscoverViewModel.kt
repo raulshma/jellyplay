@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.requests
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.data.repository.SeerrCategorizedDiscover
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
 import com.raulshma.jellyplay.core.datastore.SeerrPreferencesStore
@@ -23,6 +24,9 @@ import com.raulshma.jellyplay.core.model.seerr.seerrPersonCreditsSorted
 import com.raulshma.jellyplay.core.model.seerr.withSavedFilter
 import com.raulshma.jellyplay.core.model.seerr.withoutSavedFilter
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import com.raulshma.jellyplay.core.ui.viewmodel.PageAppender
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +37,13 @@ private const val DISCOVER_PAGE_SIZE = 20
 
 /** Bound on the auto-chain that skips fully-filtered pages within one load. */
 private const val MAX_CHAINED_PAGES = 5
+
+/**
+ * Typing-pause window for the keyword typeahead — the same 300 ms window as
+ * the tracked-job debounce in settings' DiscoverRowsViewModel, so a burst of
+ * keystrokes costs at most one downstream query.
+ */
+private const val KEYWORD_SEARCH_DEBOUNCE_MS = 300L
 
 private const val FAILED_TO_LOAD = "Failed to load discover feed"
 
@@ -101,8 +112,9 @@ data class SeerrDiscoverUiState(
  * categorized, person) apply the same bundle client-side over each loaded
  * page ([seerrDiscoverMatched] / [seerrPersonCreditsKept]). A page the
  * client-side pass empties auto-chains to the next (bounded) so a visible
- * grid never stalls on an empty page. Loads are generation-guarded: a read
- * landing after the feed/params/tab moved is discarded whole.
+ * grid never stalls on an empty page. Loads are epoch-guarded (the shared
+ * [RefreshEpoch]): a read landing after the feed/params/tab moved is
+ * discarded whole.
  */
 class SeerrDiscoverViewModel(
     private val seerrRepository: SeerrRepository,
@@ -116,8 +128,43 @@ class SeerrDiscoverViewModel(
     /** Raw pages consumed for the current load key; reset by every reload. */
     private var nextPage = 1
 
-    /** Monotonic load generation — stale landings drop. */
-    private var generation = 0
+    /**
+     * The reload poke's epoch, on the shared [RefreshEpoch] holder (the
+     * ArrQueue/UpcomingCalendar idiom — a hand-rolled counter beside a
+     * refresh poke is the defect shape [RefreshEpoch] names). Every
+     * [reload] bumps it synchronously first; a load captured against an
+     * older epoch is stale and its landing — items, error, and the
+     * load-local page-commit — must not touch the newer window.
+     */
+    private val refreshEpoch = RefreshEpoch()
+
+    /** The tracked keyword typeahead job (debounce + supersession, below). */
+    private var keywordSearchJob: Job? = null
+
+    /**
+     * The keyword search's own epoch: every [searchKeywords] call (blank
+     * ones included) bumps it, so a landing is judged against the newest
+     * keystroke epoch even when the read below swallows the tracked job's
+     * cancellation into a `Result` — a slow earlier keyword read can never
+     * overwrite (or resurrect over a blank clear) newer results.
+     */
+    private val keywordSearchEpoch = RefreshEpoch()
+
+    /**
+     * Tracked filter-option loads — the in-flight guard for
+     * [ensureFilterOptions]. A kind joins its loaded set only when a load
+     * lands on that kind's tab, so an in-flight re-entry is suppressed by
+     * the job, a landed one by the set, and a failed (or tab-left) load is
+     * retried on the next sheet open instead of being marked away.
+     */
+    private var languagesJob: Job? = null
+    private var languagesLoaded = false
+    private var certificationsJob: Job? = null
+    private var certificationsFor: String? = null
+    private val certificationsLoadedFor = mutableSetOf<String>()
+    private var watchProvidersJob: Job? = null
+    private var watchProvidersFor: String? = null
+    private val watchProvidersLoadedFor = mutableSetOf<String>()
 
     /** The configure() key the current state was built from (re-entry no-ops). */
     private var configuredKey: String? = null
@@ -127,10 +174,6 @@ class SeerrDiscoverViewModel(
 
     /** The person id [personCredits] was read for; a params change re-filters in memory, never re-reads. */
     private var personCreditsForId: Int = -1
-
-    /** Option-list loads already issued, per kind ("movie"/"tv"). */
-    private val optionsLoadedFor = mutableSetOf<String>()
-    private var languagesRequested = false
 
     init {
         launch {
@@ -194,16 +237,29 @@ class SeerrDiscoverViewModel(
     /** Pull-to-refresh / retry: reloads from page 1 under the current key. */
     fun refresh() = reload()
 
-    /** Pages the next raw page into the grid (no-op while loading or exhausted). */
+    /**
+     * Pages the next raw page into the grid (no-op while loading or
+     * exhausted), through the shared [PageAppender] guard — the
+     * suppress-or-proceed decision only, as Logs' skip pager adopted it:
+     * the returned ordinal is discarded because the page counter here is
+     * load-local, committed by [loadPage] only when a load lands current
+     * ("current page" is therefore `nextPage - 1`, so the guard's answer
+     * is the page the append will fetch first). The Person refusal stays
+     * declared VM-side: that feed is one in-memory read and never pages.
+     */
     fun loadNextPage() {
         val s = _state.value
-        if (s.isLoading || s.isLoadingMore || s.endReached) return
         if (s.feed is SeerrDiscoverFeed.Person) return
+        PageAppender.nextPageOrNull(
+            currentPage = nextPage - 1,
+            inFlight = s.isLoading || s.isLoadingMore,
+            hasMore = !s.endReached,
+        ) ?: return
         loadPage(append = true)
     }
 
     private fun reload() {
-        generation++
+        refreshEpoch.bump()
         nextPage = 1
         _state.update {
             it.copy(items = emptyList(), isLoading = true, isLoadingMore = false, endReached = false, error = null)
@@ -212,11 +268,11 @@ class SeerrDiscoverViewModel(
     }
 
     private fun loadPage(append: Boolean) {
-        val gen = generation
+        val epoch = refreshEpoch.capture()
         val s = _state.value
         launch {
             if (s.feed is SeerrDiscoverFeed.Person) {
-                loadPersonFeed(gen, s, append)
+                loadPersonFeed(epoch, s, append)
                 return@launch
             }
             _state.update { it.copy(isLoading = !append, isLoadingMore = append) }
@@ -244,7 +300,7 @@ class SeerrDiscoverViewModel(
                 if (kept.isNotEmpty() || chained >= MAX_CHAINED_PAGES) break
                 chained++
             }
-            if (gen != generation) return@launch
+            if (!refreshEpoch.isCurrent(epoch)) return@launch
             nextPage = page
             // A failed first page is the error screen; a failed append keeps
             // the showing grid and stops paging (no silent retry loop).
@@ -261,11 +317,11 @@ class SeerrDiscoverViewModel(
         }
     }
 
-    private suspend fun loadPersonFeed(gen: Int, s: SeerrDiscoverUiState, append: Boolean) {
+    private suspend fun loadPersonFeed(epoch: Int, s: SeerrDiscoverUiState, append: Boolean) {
         val feed = s.feed as SeerrDiscoverFeed.Person
         if (personCreditsForId != feed.tmdbId && !append) {
             val read = discover.getPersonCredits(feed.tmdbId)
-            if (gen != generation) return
+            if (!refreshEpoch.isCurrent(epoch)) return
             read.onSuccess { credits ->
                 personCredits = credits
                 personCreditsForId = feed.tmdbId
@@ -277,7 +333,7 @@ class SeerrDiscoverViewModel(
                     return
                 }
         }
-        if (gen != generation) return
+        if (!refreshEpoch.isCurrent(epoch)) return
         val kept = personCredits
             .seerrPersonCreditsKept(s.params)
             .seerrPersonCreditsSorted(s.params.sortBy)
@@ -337,45 +393,80 @@ class SeerrDiscoverViewModel(
 
     // ── filter options ───────────────────────────────────────────────────────
 
-    /** Loads the option lists the sheet offers (idempotent per kind; failures leave empty lists). */
+    /**
+     * Loads the option lists the sheet offers (once landed, idempotent
+     * per kind; failures leave empty lists and retry on the next open).
+     * Every launch is a tracked job behind an in-flight check — the same
+     * guard shape as RequestsViewModel's `loadInFlight` gate — so a
+     * re-entry while a load is in flight (the sheet fires this on every
+     * open) never doubles it, while a load for a different kind is never
+     * blocked by this kind's in-flight one. The per-kind
+     * certification/provider landings keep their tab-match guard: a read
+     * answering a kind the tab has since left never lands (nor marks
+     * loaded) on the showing kind's lists.
+     */
     fun ensureFilterOptions() {
         val kind = _state.value.mediaType
-        if (!languagesRequested) {
-            languagesRequested = true
-            launch {
+        if (!languagesLoaded && languagesJob?.isActive != true) {
+            languagesJob = launch {
                 discover.getDiscoverLanguages().onSuccess { options ->
+                    languagesLoaded = true
                     _state.update { it.copy(languageOptions = options) }
                 }
             }
         }
-        if (kind in optionsLoadedFor) return
-        optionsLoadedFor += kind
         val region = seerrPreferencesStore.preferences.value.discoverRegion
-        launch {
-            discover.getCertifications(kind, region).onSuccess { options ->
-                if (_state.value.mediaType == kind) {
-                    _state.update { it.copy(certificationOptions = options) }
+        if (kind !in certificationsLoadedFor &&
+            !(certificationsFor == kind && certificationsJob?.isActive == true)
+        ) {
+            certificationsFor = kind
+            certificationsJob = launch {
+                discover.getCertifications(kind, region).onSuccess { options ->
+                    if (_state.value.mediaType == kind) {
+                        certificationsLoadedFor += kind
+                        _state.update { it.copy(certificationOptions = options) }
+                    }
                 }
             }
         }
-        launch {
-            discover.getWatchProviderOptions(kind, region).onSuccess { options ->
-                if (_state.value.mediaType == kind) {
-                    _state.update { it.copy(watchProviderOptions = options) }
+        if (kind !in watchProvidersLoadedFor &&
+            !(watchProvidersFor == kind && watchProvidersJob?.isActive == true)
+        ) {
+            watchProvidersFor = kind
+            watchProvidersJob = launch {
+                discover.getWatchProviderOptions(kind, region).onSuccess { options ->
+                    if (_state.value.mediaType == kind) {
+                        watchProvidersLoadedFor += kind
+                        _state.update { it.copy(watchProviderOptions = options) }
+                    }
                 }
             }
         }
     }
 
-    /** Keyword typeahead for the sheet's pickers; a blank query clears the results. */
+    /**
+     * Keyword typeahead for the sheet's pickers — the sheet fires this per
+     * keystroke, so it rides the tracked-job debounce (settings'
+     * DiscoverRowsViewModel shape): each call cancels the previous job and
+     * relaunches after the [KEYWORD_SEARCH_DEBOUNCE_MS] typing pause, so a
+     * burst costs at most one query, and the [keywordSearchEpoch] bump
+     * supersedes any landing already in flight. A blank query cancels the
+     * pending search and clears the results immediately.
+     */
     fun searchKeywords(query: String) {
+        val epoch = keywordSearchEpoch.bump()
+        keywordSearchJob?.cancel()
         if (query.isBlank()) {
+            keywordSearchJob = null
             _state.update { it.copy(keywordResults = emptyList()) }
             return
         }
-        launch {
+        keywordSearchJob = launch {
+            delay(KEYWORD_SEARCH_DEBOUNCE_MS)
             discover.searchKeywords(query).onSuccess { results ->
-                _state.update { it.copy(keywordResults = results) }
+                if (keywordSearchEpoch.isCurrent(epoch)) {
+                    _state.update { it.copy(keywordResults = results) }
+                }
             }
         }
     }

@@ -1,23 +1,32 @@
 package com.raulshma.jellyplay.feature.requests
 
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.data.repository.SeerrCategorizedDiscover
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
 import com.raulshma.jellyplay.core.datastore.SeerrPreferencesStore
 import com.raulshma.jellyplay.core.model.seerr.SEERR_SAVED_FILTERS_MAX
+import com.raulshma.jellyplay.core.model.seerr.SeerrCertificationOption
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverCategory
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
+import com.raulshma.jellyplay.core.model.seerr.SeerrKeywordRef
+import com.raulshma.jellyplay.core.model.seerr.SeerrLanguageOption
 import com.raulshma.jellyplay.core.model.seerr.SeerrPersonCredit
 import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
 import com.raulshma.jellyplay.core.model.seerr.SeerrSavedFilter
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
+import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderOption
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import kotlin.test.BeforeTest
@@ -31,7 +40,12 @@ import kotlin.test.assertTrue
  * on their feeds, paging appends raw pages, client-side exclusions chain
  * past emptied pages, the genre preset remaps its id per media tab, person
  * credits filter in memory, and saved profiles save/apply/delete with the
- * cap refused into state (never a silent drop).
+ * cap refused into state (never a silent drop). The U2 pins: a superseded
+ * append landing neither appends nor commits the page counter
+ * ([RefreshEpoch]), the append guard suppresses a double-fire, the keyword
+ * typeahead debounces a keystroke burst and a slow earlier read never
+ * overwrites newer results (blank clears), and filter options load once
+ * per kind behind tracked in-flight jobs.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SeerrDiscoverViewModelTest {
@@ -236,4 +250,220 @@ class SeerrDiscoverViewModelTest {
         assertTrue(vm.state.value.atSavedFilterCap)
         coVerify(exactly = 0) { store.setSavedDiscoverFilters(any()) }
     }
+
+    // ── epoch-guarded paging (RefreshEpoch + PageAppender guard) ───────────
+
+    @Test
+    fun `superseded append landing does not append or advance paging`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { seerrRepository.getTrending(1) } returns page(1, 20)
+            val gate = CompletableDeferred<Unit>()
+            coEvery { seerrRepository.getTrending(2) } coAnswers {
+                gate.await()
+                page(21, 3)
+            }
+            // A stale page-commit would fetch this instead of page 2 below.
+            coEvery { seerrRepository.getTrending(3) } returns page(91, 1)
+
+            val vm = viewModel()
+            vm.configure("movie", null, 0, "")
+            advanceUntilIdle()
+            assertEquals((1..20).toList(), vm.state.value.items.map { it.id })
+
+            vm.loadNextPage()
+            advanceUntilIdle() // the append is parked on the page-2 gate
+            assertTrue(vm.state.value.isLoadingMore)
+
+            vm.refresh() // bumps the RefreshEpoch and reloads page 1
+            advanceUntilIdle()
+            assertEquals((1..20).toList(), vm.state.value.items.map { it.id })
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(
+                (1..20).toList(),
+                vm.state.value.items.map { it.id },
+                "the superseded append must not land over the reload",
+            )
+            assertFalse(vm.state.value.endReached)
+            assertFalse(vm.state.value.isLoadingMore)
+
+            // The stale landing committed no page counter: paging re-reads page 2.
+            vm.loadNextPage()
+            advanceUntilIdle()
+            assertEquals((1..23).toList(), vm.state.value.items.map { it.id })
+            assertTrue(vm.state.value.endReached)
+        }
+
+    @Test
+    fun `loadNextPage while an append is in flight is suppressed`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { seerrRepository.getTrending(1) } returns page(1, 20)
+            val gate = CompletableDeferred<Unit>()
+            coEvery { seerrRepository.getTrending(2) } coAnswers {
+                gate.await()
+                page(21, 3)
+            }
+
+            val vm = viewModel()
+            vm.configure("movie", null, 0, "")
+            advanceUntilIdle()
+
+            vm.loadNextPage()
+            advanceUntilIdle() // append parked in flight
+            vm.loadNextPage()
+            vm.loadNextPage()
+            advanceUntilIdle()
+            coVerify(exactly = 1) { seerrRepository.getTrending(2) }
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals((1..23).toList(), vm.state.value.items.map { it.id })
+        }
+
+    // ── keyword typeahead (tracked-job debounce + supersession) ────────────
+
+    @Test
+    fun `keyword search is debounced and coalesces a keystroke burst into one query`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { discover.searchKeywords(any()) } coAnswers {
+                val query = firstArg<String>()
+                Result.success(listOf(SeerrKeywordRef(id = query.length, name = query)))
+            }
+
+            val vm = viewModel()
+            vm.configure("movie", null, 0, "")
+            advanceUntilIdle()
+
+            vm.searchKeywords("a")
+            vm.searchKeywords("al")
+            vm.searchKeywords("alien")
+            advanceTimeBy(299)
+            coVerify(exactly = 0) { discover.searchKeywords(any()) }
+
+            advanceUntilIdle()
+            coVerify(exactly = 1) { discover.searchKeywords("alien") }
+            assertEquals(
+                listOf(SeerrKeywordRef(id = 5, name = "alien")),
+                vm.state.value.keywordResults,
+            )
+        }
+
+    @Test
+    fun `slow earlier keyword search never overwrites newer results`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            coEvery { discover.searchKeywords("slow") } coAnswers {
+                try {
+                    gate.await()
+                } catch (cancelled: CancellationException) {
+                    // A repository that swallows cancellation into a Result:
+                    // only the search epoch keeps this landing stale.
+                }
+                Result.success(listOf(SeerrKeywordRef(id = 1, name = "slow")))
+            }
+            coEvery { discover.searchKeywords("fast") } returns
+                Result.success(listOf(SeerrKeywordRef(id = 2, name = "fast")))
+
+            val vm = viewModel()
+            vm.configure("movie", null, 0, "")
+            advanceUntilIdle()
+
+            vm.searchKeywords("slow")
+            advanceTimeBy(300) // the debounce elapses and the slow read fires
+            runCurrent()
+            assertTrue(vm.state.value.keywordResults.isEmpty(), "the slow read is parked in flight")
+
+            vm.searchKeywords("fast") // supersedes: cancels the slow job, bumps the epoch
+            advanceUntilIdle()
+            assertEquals(
+                listOf(SeerrKeywordRef(id = 2, name = "fast")),
+                vm.state.value.keywordResults,
+            )
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(
+                listOf(SeerrKeywordRef(id = 2, name = "fast")),
+                vm.state.value.keywordResults,
+                "a superseded slow landing must not overwrite the newer results",
+            )
+        }
+
+    @Test
+    fun `blank keyword query clears results and cancels the pending search`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { discover.searchKeywords("alien") } returns
+                Result.success(listOf(SeerrKeywordRef(id = 1, name = "alien")))
+            coEvery { discover.searchKeywords("dune") } returns
+                Result.success(listOf(SeerrKeywordRef(id = 2, name = "dune")))
+
+            val vm = viewModel()
+            vm.configure("movie", null, 0, "")
+            advanceUntilIdle()
+
+            vm.searchKeywords("alien")
+            advanceUntilIdle()
+            assertEquals(
+                listOf(SeerrKeywordRef(id = 1, name = "alien")),
+                vm.state.value.keywordResults,
+            )
+
+            vm.searchKeywords("")
+            assertTrue(vm.state.value.keywordResults.isEmpty(), "a blank query clears immediately")
+
+            vm.searchKeywords("dune")
+            vm.searchKeywords("   ")
+            advanceUntilIdle()
+            coVerify(exactly = 0) { discover.searchKeywords("dune") }
+            assertTrue(vm.state.value.keywordResults.isEmpty())
+        }
+
+    // ── filter options (tracked in-flight jobs) ────────────────────────────
+
+    @Test
+    fun `ensureFilterOptions issues each option load once while in flight and after landing`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            coEvery { discover.getDiscoverLanguages() } returns
+                Result.success(listOf(SeerrLanguageOption(iso = "en", name = "English")))
+            coEvery { discover.getCertifications("movie", "GB") } coAnswers {
+                gate.await()
+                Result.success(listOf(SeerrCertificationOption(certification = "PG")))
+            }
+            coEvery { discover.getWatchProviderOptions("movie", "GB") } returns
+                Result.success(listOf(SeerrWatchProviderOption(id = 8, name = "Netflix")))
+
+            val vm = viewModel()
+            vm.configure("movie", null, 0, "")
+            advanceUntilIdle()
+
+            vm.ensureFilterOptions()
+            vm.ensureFilterOptions()
+            advanceUntilIdle() // languages + providers land; certifications stay parked
+            coVerify(exactly = 1) { discover.getDiscoverLanguages() }
+            coVerify(exactly = 1) { discover.getCertifications("movie", "GB") }
+            coVerify(exactly = 1) { discover.getWatchProviderOptions("movie", "GB") }
+            assertEquals(
+                listOf(SeerrLanguageOption(iso = "en", name = "English")),
+                vm.state.value.languageOptions,
+            )
+            assertEquals(
+                listOf(SeerrWatchProviderOption(id = 8, name = "Netflix")),
+                vm.state.value.watchProviderOptions,
+            )
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(
+                listOf(SeerrCertificationOption(certification = "PG")),
+                vm.state.value.certificationOptions,
+            )
+
+            vm.ensureFilterOptions()
+            advanceUntilIdle()
+            coVerify(exactly = 1) { discover.getDiscoverLanguages() }
+            coVerify(exactly = 1) { discover.getCertifications("movie", "GB") }
+            coVerify(exactly = 1) { discover.getWatchProviderOptions("movie", "GB") }
+        }
 }
