@@ -29,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -300,9 +301,11 @@ internal class EditorViewModel(
             // provider results instead of dispatching one Result, the
             // provider-subtitle download is a multi-leg choreography
             // (download → persist → upload → reload → attribute), and the
-            // image/subtitle mutations use the bare `.onSuccess`/`.onFailure`
-            // idiom with no loading guard at all — folding any of them
-            // would change behaviour, not centralize it.
+            // image/subtitle mutations ride the bare `runMutation` runner
+            // below — deliberately BELOW this ladder, since it is the same
+            // bare `.onSuccess`/`.onFailure` idiom with no loading guard
+            // at all; folding any of them into `loadInto` would change
+            // behaviour, not centralize it.
             //
             // Phase mapping (ex-`isLoading` + the load half of `error`): start
             // raises [EditorLoadPhase.Loading] and clears the ACTION error (the
@@ -441,13 +444,35 @@ internal class EditorViewModel(
         }
     }
 
-    private fun uploadImage(imageBytes: ByteArray, imageType: String) {
+    /**
+     * The image/subtitle mutations' one runner (below the `loadInto` line
+     * above, deliberately): the bare idiom every mutation handler repeated —
+     * launch, the no-item guard, run [action], map a [Result] failure onto
+     * [EditorUiState.actionError] as `e.message`. NO loading guard and no
+     * state writes beyond that actionError, so moving a mutation here
+     * changes nothing observable; folding any of them into `loadInto`
+     * would. [onSuccess] stays call-site (it receives the guard-resolved
+     * itemId because several success arms reload/purge by it). Nothing is
+     * caught: a throwing [action] propagates exactly as the hand-written
+     * handlers let it, and cancellation propagates with it.
+     */
+    private fun <T> runMutation(
+        action: suspend (itemId: String) -> Result<T>,
+        onSuccess: suspend (itemId: String, T) -> Unit = { _, _ -> },
+    ) {
         launch {
             val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            editorRepository.setItemImage(itemId, imageType, imageBytes)
-                .onSuccess { reloadImageInfos(itemId) }
+            action(itemId)
+                .onSuccess { result -> onSuccess(itemId, result) }
                 .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
         }
+    }
+
+    private fun uploadImage(imageBytes: ByteArray, imageType: String) {
+        runMutation(
+            action = { itemId -> editorRepository.setItemImage(itemId, imageType, imageBytes) },
+            onSuccess = { itemId, _ -> reloadImageInfos(itemId) },
+        )
     }
 
     /**
@@ -458,49 +483,41 @@ internal class EditorViewModel(
      * [EditorUiState.actionError].
      */
     private fun handleUploadImageFromFile(file: EditorPickedFile, imageType: String) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            runCatchingRethrowingCancellation { file.readBytes() }
-                .onSuccess { bytes -> uploadImage(bytes, imageType) }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        runMutation(
+            action = { runCatchingRethrowingCancellation { file.readBytes() } },
+            onSuccess = { _, bytes -> uploadImage(bytes, imageType) },
+        )
     }
 
     private fun handleUploadImageFromUrl(url: String, imageType: String) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            editorRepository.downloadRemoteImage(itemId, imageType, url)
-                .onSuccess { reloadImageInfos(itemId) }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        runMutation(
+            action = { itemId -> editorRepository.downloadRemoteImage(itemId, imageType, url) },
+            onSuccess = { itemId, _ -> reloadImageInfos(itemId) },
+        )
     }
 
     private fun handleDeleteImage(imageType: String, imageIndex: Int?) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            editorRepository.deleteItemImage(itemId, imageType, imageIndex)
-                .onSuccess { reloadImageInfos(itemId) }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        runMutation(
+            action = { itemId -> editorRepository.deleteItemImage(itemId, imageType, imageIndex) },
+            onSuccess = { itemId, _ -> reloadImageInfos(itemId) },
+        )
     }
 
     private fun handleLoadRemoteImages(imageType: String?, provider: String?, startIndex: Int?) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            editorRepository.getRemoteImages(itemId, imageType, provider, startIndex, 50)
-                .onSuccess { result -> _uiState.update { it.copy(remoteImages = result) } }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        runMutation(
+            action = { itemId -> editorRepository.getRemoteImages(itemId, imageType, provider, startIndex, 50) },
+            onSuccess = { _, result -> _uiState.update { it.copy(remoteImages = result) } },
+        )
     }
 
     private fun uploadSubtitle(fileBytes: ByteArray, fileName: String, language: String?, isForced: Boolean, isHearingImpaired: Boolean) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            val base64Data = Base64.Default.encode(fileBytes)
-            editorRepository.uploadSubtitle(itemId, base64Data, fileName, language, isForced, isHearingImpaired)
-                .onSuccess { loadEditorData(itemId) }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        runMutation(
+            action = { itemId ->
+                val base64Data = Base64.Default.encode(fileBytes)
+                editorRepository.uploadSubtitle(itemId, base64Data, fileName, language, isForced, isHearingImpaired)
+            },
+            onSuccess = { itemId, _ -> loadEditorData(itemId) },
+        )
     }
 
     /**
@@ -518,27 +535,27 @@ internal class EditorViewModel(
         isForced: Boolean,
         isHearingImpaired: Boolean,
     ) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            runCatchingRethrowingCancellation { file.readBytes() }
-                .onSuccess { bytes -> uploadSubtitle(bytes, fileName, language, isForced, isHearingImpaired) }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        runMutation(
+            action = { runCatchingRethrowingCancellation { file.readBytes() } },
+            onSuccess = { _, bytes -> uploadSubtitle(bytes, fileName, language, isForced, isHearingImpaired) },
+        )
     }
 
     private fun handleDeleteSubtitle(index: Int) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            // Capture the stream being deleted so local copies saved before
-            // serverStreamIndex linkage existed can be attribute-matched.
-            val deletedStream = currentSubtitleStreams().firstOrNull { it.index == index }
-            editorRepository.deleteSubtitle(itemId, index)
-                .onSuccess {
-                    subtitleStore.purgeDeletedServerStreamCopies(itemId, index, deletedStream)
-                    loadEditorData(itemId)
-                }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        // Captured inside the action (after the runner's guard, before the
+        // delete call — as before) so local copies saved before
+        // serverStreamIndex linkage existed can be attribute-matched.
+        var deletedStream: MediaStream? = null
+        runMutation(
+            action = { itemId ->
+                deletedStream = currentSubtitleStreams().firstOrNull { it.index == index }
+                editorRepository.deleteSubtitle(itemId, index)
+            },
+            onSuccess = { itemId, _ ->
+                subtitleStore.purgeDeletedServerStreamCopies(itemId, index, deletedStream)
+                loadEditorData(itemId)
+            },
+        )
     }
 
     private fun currentSubtitleStreams(): List<MediaStream> =
@@ -548,21 +565,17 @@ internal class EditorViewModel(
             ?: emptyList()
 
     private fun handleSearchRemoteSubtitles(language: String) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            editorRepository.searchRemoteSubtitles(itemId, language)
-                .onSuccess { results -> _uiState.update { it.copy(remoteSubtitleResults = results) } }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        runMutation(
+            action = { itemId -> editorRepository.searchRemoteSubtitles(itemId, language) },
+            onSuccess = { _, results -> _uiState.update { it.copy(remoteSubtitleResults = results) } },
+        )
     }
 
     private fun handleDownloadRemoteSubtitle(subtitleId: String) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            editorRepository.downloadRemoteSubtitle(itemId, subtitleId)
-                .onSuccess { loadEditorData(itemId) }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+        runMutation(
+            action = { itemId -> editorRepository.downloadRemoteSubtitle(itemId, subtitleId) },
+            onSuccess = { itemId, _ -> loadEditorData(itemId) },
+        )
     }
 
     // region Multi-provider subtitle search (Jellyfin + Wyzie + OpenSubtitles) ---
@@ -570,11 +583,18 @@ internal class EditorViewModel(
     // (via uploadSubtitle) so they persist as media streams for all clients —
     // matching the editor's metadata-management semantics.
 
-    /** Loads the user's configured subtitle providers into UiState (chip visibility). */
+    /**
+     * Loads the user's configured subtitle providers into UiState (chip
+     * visibility). Deliberately NOT a `runMutation`: it has no item guard
+     * (the tab fires it before/without a loaded detail), so a throwing flow
+     * lands on the same `actionError = e.message` banner channel the
+     * mutation handlers use instead of escaping the launch uncaught.
+     */
     private fun handleLoadConfiguredSubtitleProviders() {
         launch {
-            val configured = subtitleProviderRepository.configuredProviders().first()
-            _uiState.update { it.copy(configuredSubtitleProviders = configured) }
+            runCatchingRethrowingCancellation { subtitleProviderRepository.configuredProviders().first() }
+                .onSuccess { configured -> _uiState.update { it.copy(configuredSubtitleProviders = configured) } }
+                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
         }
     }
 
@@ -583,35 +603,74 @@ internal class EditorViewModel(
      * results are merged centrally in the repository; per-provider errors
      * surface as chips.
      */
+    /**
+     * The tracked multi-provider search job: a new search cancels the prior
+     * one, so overlapping searches cannot interleave partials or let an
+     * older final write overwrite a newer search's results.
+     */
+    private var providerSubtitleSearchJob: Job? = null
+
     private fun handleSearchAllSubtitleProviders(language: String) {
         val detail = _uiState.value.mediaDetail ?: return
         val itemId = detail.item.id
-        launch {
-            _uiState.update {
-                it.copy(
-                    providerSubtitleSearchPhase = ProviderSubtitleSearchPhase.Searching,
-                    providerSubtitleResults = emptyList(),
-                    providerSubtitleErrors = emptyMap(),
-                )
-            }
-            val query = SubtitleProviderIds.buildQuery(detail).copy(languages = listOf(language))
-            // Streaming: each provider's results/errors land in state the instant
-            // it resolves, so a slow/retrying provider does not gate its
-            // siblings.
-            val merged = subtitleProviderRepository.searchAllStreaming(query, itemId, language) { partial ->
+        providerSubtitleSearchJob?.cancel()
+        providerSubtitleSearchJob = launch {
+            try {
                 _uiState.update {
                     it.copy(
-                        providerSubtitleResults = partial.results,
-                        providerSubtitleErrors = partial.errors,
+                        providerSubtitleSearchPhase = ProviderSubtitleSearchPhase.Searching,
+                        providerSubtitleResults = emptyList(),
+                        providerSubtitleErrors = emptyMap(),
                     )
                 }
-            }
-            _uiState.update {
-                it.copy(
-                    providerSubtitleSearchPhase = ProviderSubtitleSearchPhase.Idle,
-                    providerSubtitleResults = merged.results,
-                    providerSubtitleErrors = merged.errors,
-                )
+                val query = SubtitleProviderIds.buildQuery(detail).copy(languages = listOf(language))
+                // Streaming: each provider's results/errors land in state the instant
+                // it resolves, so a slow/retrying provider does not gate its
+                // siblings.
+                val searchContext = coroutineContext
+                val merged = subtitleProviderRepository.searchAllStreaming(query, itemId, language) { partial ->
+                    // A superseded search must not land writes: a
+                    // non-cooperative fan-out that returns despite
+                    // cancellation still hits this guard before touching
+                    // state (the QuickConnectSession ensureActive style).
+                    searchContext.ensureActive()
+                    _uiState.update {
+                        it.copy(
+                            providerSubtitleResults = partial.results,
+                            providerSubtitleErrors = partial.errors,
+                        )
+                    }
+                }
+                ensureActive()
+                _uiState.update {
+                    it.copy(
+                        providerSubtitleSearchPhase = ProviderSubtitleSearchPhase.Idle,
+                        providerSubtitleResults = merged.results,
+                        providerSubtitleErrors = merged.errors,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A throwing fan-out used to escape the launch uncaught (and
+                // strand Searching). Surface it on the same banner channel
+                // as every sibling handler; the `finally` settles the phase.
+                // ensureActive first: a superseded search that throws
+                // non-cooperatively must not stamp its error over the newer
+                // search — that path rethrows as cancellation instead.
+                ensureActive()
+                _uiState.update { it.copy(actionError = e.message) }
+            } finally {
+                // Settle in `finally` so a throw/cancel cannot strand
+                // Searching — but only THIS job's settle: a superseded
+                // search's finally must not clear the newer search's
+                // Searching phase. Identity against the tracked handle is
+                // the guard (a cancelled job fails ensureActive, so
+                // job-identity is what distinguishes "mine to settle").
+                if (providerSubtitleSearchJob === coroutineContext[Job]) {
+                    providerSubtitleSearchJob = null
+                    _uiState.update { it.copy(providerSubtitleSearchPhase = ProviderSubtitleSearchPhase.Idle) }
+                }
             }
         }
     }
@@ -633,45 +692,61 @@ internal class EditorViewModel(
             }
             else -> launch {
                 _uiState.update { it.copy(providerSubtitleDownloadPhase = ProviderSubtitleDownloadPhase.Downloading) }
-                subtitleProviderRepository.downloadExternal(result)
-                    .onSuccess { file ->
-                        val saved = ProviderSubtitleSave(
-                            itemId = itemId,
-                            provider = result.provider,
-                            providerSubtitleId = result.id,
-                            fileName = file.fileName,
-                            language = file.language ?: result.language,
-                            codec = file.format,
-                            isForced = result.isForced,
-                            isHearingImpaired = result.isHearingImpaired,
-                            bytes = file.bytes,
-                        )
-                        subtitleStore.saveUploadAndAttribute(
-                            save = saved,
-                            streams = ::currentSubtitleStreams,
-                            upload = { base64 ->
-                                editorRepository.uploadSubtitle(
-                                    itemId,
-                                    base64,
-                                    file.fileName,
-                                    file.language,
-                                    result.isForced,
-                                    result.isHearingImpaired,
-                                )
-                            },
-                            onUploaded = { loadEditorData(itemId) },
-                        )
-                            // Best-effort: the durable on-device copy already backs
-                            // this subtitle, so an upload failure (server offline)
-                            // is surfaced as an info note rather than a hard error.
-                            .onFailure { e ->
-                                _uiState.update {
-                                    it.copy(actionError = "Saved to device only: ${e.message}")
+                // The settle lives in `finally` (no job handle here — unlike
+                // the search, overlapping downloads stay concurrent, each
+                // settling its own phase field) so a throw/cancel from the
+                // download or the save→upload choreography cannot strand
+                // Downloading forever.
+                try {
+                    subtitleProviderRepository.downloadExternal(result)
+                        .onSuccess { file ->
+                            val saved = ProviderSubtitleSave(
+                                itemId = itemId,
+                                provider = result.provider,
+                                providerSubtitleId = result.id,
+                                fileName = file.fileName,
+                                language = file.language ?: result.language,
+                                codec = file.format,
+                                isForced = result.isForced,
+                                isHearingImpaired = result.isHearingImpaired,
+                                bytes = file.bytes,
+                            )
+                            subtitleStore.saveUploadAndAttribute(
+                                save = saved,
+                                streams = ::currentSubtitleStreams,
+                                upload = { base64 ->
+                                    editorRepository.uploadSubtitle(
+                                        itemId,
+                                        base64,
+                                        file.fileName,
+                                        file.language,
+                                        result.isForced,
+                                        result.isHearingImpaired,
+                                    )
+                                },
+                                onUploaded = { loadEditorData(itemId) },
+                            )
+                                // Best-effort: the durable on-device copy already backs
+                                // this subtitle, so an upload failure (server offline)
+                                // is surfaced as an info note rather than a hard error.
+                                .onFailure { e ->
+                                    _uiState.update {
+                                        it.copy(actionError = "Saved to device only: ${e.message}")
+                                    }
                                 }
-                            }
-                    }
-                    .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-                _uiState.update { it.copy(providerSubtitleDownloadPhase = ProviderSubtitleDownloadPhase.Idle) }
+                        }
+                        .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A throwing download/choreography used to escape the
+                    // launch uncaught (and strand Downloading). Surface it
+                    // on the same banner channel as the Result arms; the
+                    // `finally` settles the phase.
+                    _uiState.update { it.copy(actionError = e.message) }
+                } finally {
+                    _uiState.update { it.copy(providerSubtitleDownloadPhase = ProviderSubtitleDownloadPhase.Idle) }
+                }
             }
         }
     }
@@ -688,18 +763,16 @@ internal class EditorViewModel(
     private var refreshReloadJob: Job? = null
 
     private fun refreshMetadata(option: MetadataRefreshOption) {
-        launch {
-            val itemId = _uiState.value.mediaDetail?.item?.id ?: return@launch
-            editorRepository.refreshItemMetadata(itemId, option.toRefreshParams())
-                .onSuccess {
-                    refreshReloadJob?.cancel()
-                    refreshReloadJob = launch {
-                        delay(MetadataEditorRepository.REFRESH_APPLY_DELAY_MS)
-                        loadEditorData(itemId)
-                    }
+        runMutation(
+            action = { itemId -> editorRepository.refreshItemMetadata(itemId, option.toRefreshParams()) },
+            onSuccess = { itemId, _ ->
+                refreshReloadJob?.cancel()
+                refreshReloadJob = launch {
+                    delay(MetadataEditorRepository.REFRESH_APPLY_DELAY_MS)
+                    loadEditorData(itemId)
                 }
-                .onFailure { e -> _uiState.update { it.copy(actionError = e.message) } }
-        }
+            },
+        )
     }
 
     fun getImageUrl(itemId: String, imageInfo: com.raulshma.jellyplay.core.model.ImageInfo): String {

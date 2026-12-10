@@ -23,10 +23,15 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import java.util.Base64
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -458,6 +463,125 @@ class EditorViewModelSubtitlesTest {
         coVerify(exactly = 1) { editorRepository.downloadRemoteSubtitle(itemId, "jf-1") }
         coVerify(exactly = 0) { subtitleProviderRepository.downloadExternal(any()) }
         assertNotNull(viewModel.uiState.value.mediaDetail)
+    }
+
+    @Test
+    fun `loadConfiguredSubtitleProviders failure surfaces on actionError instead of escaping the launch uncaught`() = runTest {
+        every {
+            subtitleProviderRepository.configuredProviders()
+        } returns flow { throw RuntimeException("cfg boom") }
+
+        viewModel.onEvent(EditorUiEvent.LoadConfiguredSubtitleProviders)
+        advanceUntilIdle()
+
+        assertEquals("cfg boom", viewModel.uiState.value.actionError)
+        assertTrue(viewModel.uiState.value.configuredSubtitleProviders.isEmpty())
+    }
+
+    @Test
+    fun `a superseded search does not overwrite the newer search results or phase`() = runTest {
+        viewModel.onEvent(EditorUiEvent.LoadEditorData(itemId))
+        advanceUntilIdle()
+
+        val staleGate = CompletableDeferred<Unit>()
+        val freshGate = CompletableDeferred<Unit>()
+        val staleRow = searchResult(SubtitleProviderKind.WYZIE, "stale-row")
+        val freshRow = searchResult(SubtitleProviderKind.WYZIE, "fresh-row")
+        val stalePartial = MergedSubtitleSearch(listOf(staleRow), emptyMap())
+        val staleFinal = MergedSubtitleSearch(listOf(staleRow), mapOf(SubtitleProviderKind.WYZIE to "stale err"))
+        val freshFinal = MergedSubtitleSearch(listOf(freshRow), emptyMap())
+        coEvery {
+            subtitleProviderRepository.searchAllStreaming(any(), any(), any(), any())
+        } coAnswers {
+            val onPartial = arg<(MergedSubtitleSearch) -> Unit>(3)
+            when (arg<String>(2)) {
+                "eng" -> {
+                    // Non-cooperative stale fan-out: completes despite the
+                    // supersession cancel, then tries to land its partials.
+                    withContext(NonCancellable) { staleGate.await() }
+                    onPartial(stalePartial)
+                    staleFinal
+                }
+                else -> {
+                    freshGate.await()
+                    onPartial(freshFinal)
+                    freshFinal
+                }
+            }
+        }
+
+        viewModel.onEvent(EditorUiEvent.SearchAllSubtitleProviders("eng"))
+        runCurrent()
+        assertEquals(ProviderSubtitleSearchPhase.Searching, viewModel.uiState.value.providerSubtitleSearchPhase)
+
+        // The newer search cancels the older job and owns the phase.
+        viewModel.onEvent(EditorUiEvent.SearchAllSubtitleProviders("ger"))
+        runCurrent()
+        assertEquals(ProviderSubtitleSearchPhase.Searching, viewModel.uiState.value.providerSubtitleSearchPhase)
+
+        // The stale fan-out finishes anyway: its partial write is guarded
+        // out and its finally must not settle the fresh search's phase.
+        staleGate.complete(Unit)
+        runCurrent()
+        assertEquals(ProviderSubtitleSearchPhase.Searching, viewModel.uiState.value.providerSubtitleSearchPhase)
+        assertTrue(
+            viewModel.uiState.value.providerSubtitleResults.isEmpty(),
+            "the superseded search's partials must not land after cancel",
+        )
+
+        freshGate.complete(Unit)
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertEquals(ProviderSubtitleSearchPhase.Idle, state.providerSubtitleSearchPhase)
+        assertEquals(freshFinal.results, state.providerSubtitleResults)
+        assertEquals(freshFinal.errors, state.providerSubtitleErrors)
+    }
+
+    @Test
+    fun `search throw settles the Searching phase instead of stranding it`() = runTest {
+        viewModel.onEvent(EditorUiEvent.LoadEditorData(itemId))
+        advanceUntilIdle()
+
+        val row = searchResult(SubtitleProviderKind.WYZIE, "partial-row")
+        coEvery {
+            subtitleProviderRepository.searchAllStreaming(any(), any(), any(), any())
+        } coAnswers {
+            arg<(MergedSubtitleSearch) -> Unit>(3)(MergedSubtitleSearch(listOf(row), emptyMap()))
+            throw RuntimeException("fanout boom")
+        }
+
+        viewModel.onEvent(EditorUiEvent.SearchAllSubtitleProviders("eng"))
+        advanceUntilIdle()
+
+        // The finally settles the phase; already-streamed partials survive
+        // (the throw replaces the final snapshot, not the streamed rows),
+        // and the throw surfaces on the banner channel instead of escaping
+        // the launch uncaught.
+        assertEquals(ProviderSubtitleSearchPhase.Idle, viewModel.uiState.value.providerSubtitleSearchPhase)
+        assertEquals(listOf(row), viewModel.uiState.value.providerSubtitleResults)
+        assertEquals("fanout boom", viewModel.uiState.value.actionError)
+    }
+
+    @Test
+    fun `download throw settles the Downloading phase instead of stranding it`() = runTest {
+        viewModel.onEvent(EditorUiEvent.LoadEditorData(itemId))
+        advanceUntilIdle()
+
+        val row = searchResult(SubtitleProviderKind.WYZIE, "wz-throw")
+        var downloadingDuringRepositoryCall = false
+        coEvery { subtitleProviderRepository.downloadExternal(row) } coAnswers {
+            downloadingDuringRepositoryCall =
+                viewModel.uiState.value.providerSubtitleDownloadPhase is ProviderSubtitleDownloadPhase.Downloading
+            throw RuntimeException("download boom")
+        }
+
+        viewModel.onEvent(EditorUiEvent.DownloadProviderSubtitle(row))
+        advanceUntilIdle()
+
+        assertTrue(downloadingDuringRepositoryCall, "Expected the Downloading phase raised during the provider download")
+        assertEquals(ProviderSubtitleDownloadPhase.Idle, viewModel.uiState.value.providerSubtitleDownloadPhase)
+        assertEquals("download boom", viewModel.uiState.value.actionError)
+        assertTrue(subtitleStore.savedSubtitles.isEmpty())
     }
 }
 
