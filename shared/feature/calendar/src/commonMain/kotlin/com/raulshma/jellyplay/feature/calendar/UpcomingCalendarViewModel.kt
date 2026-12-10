@@ -168,6 +168,17 @@ class UpcomingCalendarViewModel(
     )
 
     private var monthCollectorJob: Job? = null
+
+    /**
+     * Monotonic window generation, bumped by every [startMonthCollector]
+     * restart. A refresh (or collector/Shoko fetch) captured against an older
+     * epoch is stale: its error/settle/scratch writes must not land in the new
+     * window — even when the restart spans the same dates (e.g. the
+     * restart-without-window-change of [setShowShoko]), where a window-match
+     * check alone would let the stale write through.
+     */
+    private var refreshEpoch: Int = 0
+
     private var flagsIndex: CalendarFlagsIndex = CalendarFlagsIndex()
 
     init {
@@ -231,19 +242,27 @@ class UpcomingCalendarViewModel(
     }
 
     private fun startMonthCollector() {
+        refreshEpoch++
         monthCollectorJob?.cancel()
         lastArrItems = emptyList()
         lastShokoEpisodes = emptyList()
+        val epoch = refreshEpoch
         monthCollectorJob = launch {
             val month = _state.value.visibleMonth
             val (from, to) = activeWindow(_state.value)
             // Shoko window fetch runs alongside the *arr collector:
             // both sides publish through publishItems(), which re-checks the
-            // window-still-matches guard before writing state.
-            launch { fetchShokoWindow(from, to, month) }
+            // window-still-matches guard before writing state. The epoch
+            // check additionally keeps a stale fetch's scratch writes
+            // (lastArrItems / lastShokoEpisodes) out of the new window's
+            // merge base — publishItems() drops the publish, but the
+            // scratch would otherwise contaminate the next publish.
+            launch { fetchShokoWindow(from, to, month, epoch) }
             arrRepository.calendar(from, to).collect { items ->
-                lastArrItems = items
-                publishItems(from, to, month)
+                if (epoch == refreshEpoch) {
+                    lastArrItems = items
+                    publishItems(from, to, month)
+                }
             }
         }
     }
@@ -272,14 +291,18 @@ class UpcomingCalendarViewModel(
      * per-instance episodes, failures degrade that instance to no rows. The
      * type filter applies at publish, so toggling a type chip never refetches.
      */
-    private suspend fun fetchShokoWindow(from: LocalDate, to: LocalDate, month: YearMonth) {
+    private suspend fun fetchShokoWindow(from: LocalDate, to: LocalDate, month: YearMonth, epoch: Int) {
         val catalog = arrPluginCatalog ?: return
         val servers = catalog.shokoServers().getOrDefault(emptyList())
+        // A fetch captured against a superseded epoch must not write the
+        // server facts or the episode scratch into the new window.
+        if (epoch != refreshEpoch) return
         _state.value = _state.value.copy(
             shokoConfigured = servers.isNotEmpty(),
             shokoServers = servers.associate { it.pluginServerId to it.baseUrl },
         )
         if (!_state.value.showShoko || servers.isEmpty()) {
+            if (epoch != refreshEpoch) return
             lastShokoEpisodes = emptyList()
             publishItems(from, to, month)
             return
@@ -287,6 +310,7 @@ class UpcomingCalendarViewModel(
         val episodes = servers.flatMap { server ->
             catalog.shokoEpisodes(server.pluginServerId, from, to).getOrDefault(emptyList())
         }
+        if (epoch != refreshEpoch) return
         lastShokoEpisodes = episodes
         publishItems(from, to, month)
     }
@@ -446,31 +470,56 @@ class UpcomingCalendarViewModel(
 
     /** Re-fetches the calendar for the active window. Never throws. */
     fun refresh() {
+        // Capture the fetch identity synchronously, before launching: the
+        // coroutine may run after a month/window change, and it must fetch
+        // (and be judged against) the window it was issued for, not
+        // whatever window is active when it happens to run.
+        val epoch = refreshEpoch
+        val capturedWindow = activeWindow()
+        val capturedIncludeUnmonitored = _state.value.includeUnmonitored
+        // The epoch is the stale-write guard: a collector restart bumps it
+        // even when the new window spans the same dates, so a window-match
+        // check alone would let a superseded refresh land in the new window.
+        // The captured window/flag ride along so a refresh-only toggle (the
+        // [setIncludeUnmonitored] arm, which restarts no collector) also
+        // supersedes the refresh it replaces.
+        fun isCurrent(): Boolean =
+            epoch == refreshEpoch &&
+                capturedWindow == activeWindow() &&
+                capturedIncludeUnmonitored == _state.value.includeUnmonitored
         launch {
             loadInto(
-                start = { _state.value = _state.value.copy(isLoading = true, error = null) },
+                start = {
+                    if (isCurrent()) {
+                        _state.value = _state.value.copy(isLoading = true, error = null)
+                    }
+                },
                 fetch = {
-                    val (from, to) = activeWindow(_state.value)
-                    val cur = _state.value
                     val refresher = arrRepository
                     if (refresher is ArrCalendarUnmonitoredRefresher) {
-                        refresher.refreshCalendar(from, to, cur.includeUnmonitored)
+                        refresher.refreshCalendar(
+                            capturedWindow.first,
+                            capturedWindow.second,
+                            capturedIncludeUnmonitored,
+                        )
                     } else {
-                        arrRepository.refreshCalendar(from, to)
+                        arrRepository.refreshCalendar(capturedWindow.first, capturedWindow.second)
                     }
                 },
                 onSuccess = { },
-                onFailure = { _state.value = _state.value.copy(error = it.message) },
+                onFailure = { if (isCurrent()) _state.value = _state.value.copy(error = it.message) },
             )
             val summary = arrRepository.resolveServers().getOrDefault(ArrServiceSummary())
             // A Shoko-only setup (bridge-configured, no direct *arr) still has a source.
             val shokoConfigured = _state.value.shokoConfigured ||
                 (arrPluginCatalog?.shokoServers()?.getOrDefault(emptyList())?.isNotEmpty() == true)
-            _state.value = _state.value.copy(
-                isLoading = false,
-                noServers = summary.isEmpty && !shokoConfigured,
-                shokoConfigured = shokoConfigured,
-            )
+            if (isCurrent()) {
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    noServers = summary.isEmpty && !shokoConfigured,
+                    shokoConfigured = shokoConfigured,
+                )
+            }
         }
     }
 

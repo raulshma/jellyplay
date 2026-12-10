@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -40,6 +41,9 @@ import org.junit.Rule
  * 3. The stale-emission guard in the month collector: items arriving after the
  *    visible month moved on are dropped, not mirrored into state.
  * 4. [UpcomingCalendarViewModel.setFilter] keeps items intact (pure state).
+ * 5. The refresh epoch guard: a refresh issued for a superseded window (or a
+ *    collector restart over the same window) landing late writes neither its
+ *    error nor its tail settle into the new window.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class UpcomingCalendarViewModelMonthNavGapsTest {
@@ -176,6 +180,120 @@ class UpcomingCalendarViewModelMonthNavGapsTest {
             vm.state.value.items.isEmpty(),
             "a stale-window emission must not land after the month changed",
         )
+    }
+
+    @Test
+    fun refreshFailureFromThePreviousMonth_neverLandsInTheNewWindow() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val monthA = windowOf(today().yearMonth)
+        coEvery { arr.refreshCalendar(any(), any()) } coAnswers {
+            val window = firstArg<LocalDate>() to secondArg<LocalDate>()
+            refreshCalls += window
+            if (window == monthA) {
+                // The init refresh for month A parks here until released.
+                gate.await()
+                Result.failure(RuntimeException("stale boom"))
+            } else {
+                Result.success(Unit)
+            }
+        }
+        val vm = newViewModel()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.isLoading, "month A's refresh is parked in flight")
+
+        // Swap to month B: its refresh completes and settles immediately.
+        vm.changeMonth(1)
+        advanceUntilIdle()
+        assertNull(vm.state.value.error)
+        assertFalse(vm.state.value.isLoading)
+        assertTrue(vm.state.value.noServers, "month B settled against the empty server summary")
+
+        // Arm the tail's server summary to disagree with B's settled gate, so
+        // a stale tail settle is observable rather than a same-value rewrite.
+        coEvery { arr.resolveServers() } returns
+            Result.success(ArrServiceSummary(sonarrServers = listOf(mockk())))
+
+        // Month A's refresh now fails, late.
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.state.value.error, "a stale refresh failure must not land in month B")
+        assertFalse(vm.state.value.isLoading, "month B must not be stuck (or re-settled) loading")
+        assertTrue(vm.state.value.noServers, "a stale refresh tail must not overwrite month B's settle")
+    }
+
+    @Test
+    fun refreshSuccessFromThePreviousMonth_neverSettlesTheNewWindow() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val monthA = windowOf(today().yearMonth)
+        coEvery { arr.refreshCalendar(any(), any()) } coAnswers {
+            val window = firstArg<LocalDate>() to secondArg<LocalDate>()
+            refreshCalls += window
+            if (window == monthA) {
+                gate.await()
+                Result.success(Unit)
+            } else {
+                Result.success(Unit)
+            }
+        }
+        val vm = newViewModel()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.isLoading, "month A's refresh is parked in flight")
+
+        vm.changeMonth(1)
+        advanceUntilIdle()
+        assertNull(vm.state.value.error)
+        assertFalse(vm.state.value.isLoading)
+        assertTrue(vm.state.value.noServers, "month B settled against the empty server summary")
+
+        coEvery { arr.resolveServers() } returns
+            Result.success(ArrServiceSummary(sonarrServers = listOf(mockk())))
+
+        // Month A's refresh now succeeds, late: its tail settle is the only
+        // write it could make, and it must not reach month B either.
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.state.value.error)
+        assertFalse(vm.state.value.isLoading)
+        assertTrue(vm.state.value.noServers, "a stale refresh tail must not overwrite month B's settle")
+    }
+
+    @Test
+    fun refreshFailureFromBeforeASameWindowRestart_neverLandsAfterIt() = runTest {
+        // A collector restart over the SAME window (setShowShoko) bumps the
+        // epoch without changing the window, so only the epoch guard can
+        // keep the superseded refresh out. Call order separates the two
+        // refreshes: the init refresh parks, the restart's completes.
+        val gate = CompletableDeferred<Unit>()
+        coEvery { arr.refreshCalendar(any(), any()) } coAnswers {
+            refreshCalls += firstArg<LocalDate>() to secondArg<LocalDate>()
+            if (refreshCalls.size == 1) {
+                gate.await()
+                Result.failure(RuntimeException("stale boom"))
+            } else {
+                Result.success(Unit)
+            }
+        }
+        val vm = newViewModel()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.isLoading, "the init refresh is parked in flight")
+
+        vm.setShowShoko(false)
+        advanceUntilIdle()
+        assertNull(vm.state.value.error)
+        assertFalse(vm.state.value.isLoading)
+        assertTrue(vm.state.value.noServers, "the restart's refresh settled against the empty summary")
+
+        coEvery { arr.resolveServers() } returns
+            Result.success(ArrServiceSummary(sonarrServers = listOf(mockk())))
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.state.value.error, "a superseded refresh failure must not land after the restart")
+        assertFalse(vm.state.value.isLoading)
+        assertTrue(vm.state.value.noServers, "a superseded refresh tail must not overwrite the restart's settle")
     }
 
     @Test
