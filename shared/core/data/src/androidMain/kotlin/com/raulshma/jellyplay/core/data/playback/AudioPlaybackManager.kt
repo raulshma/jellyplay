@@ -333,9 +333,6 @@ class AudioPlaybackManager(
      */
     private val positionPollIntervalMs = MutableStateFlow(POSITION_POLL_INTERVAL_MS)
 
-    private val _gaplessEnabled = MutableStateFlow(true)
-    val gaplessEnabled: StateFlow<Boolean> = _gaplessEnabled.asStateFlow()
-
     // Crossfade duration lives in the chassis core (one of its eleven cells,
     // written through AudioQueueStateCore.setCrossfadeDurationMs), so the
     // chassis is the one owner on both adapters; initial value 0L.
@@ -656,19 +653,17 @@ class AudioPlaybackManager(
     }
 
     override fun setGaplessEnabled(enabled: Boolean) {
-        _gaplessEnabled.value = enabled
-        if (enabled) {
-            state.setCrossfadeDurationMs(0L)
+        // The chassis owns the crossfade/gapless interplay and returns the
+        // cancel verdict (gapless-on arms it); this adapter only cancels.
+        if (state.setGaplessEnabled(enabled)) {
             crossfader.cancel()
         }
     }
 
     override fun setCrossfadeDurationMs(ms: Long) {
-        state.setCrossfadeDurationMs(ms)
-        if (ms > 0) {
-            _gaplessEnabled.value = false
-        } else {
-            _gaplessEnabled.value = true
+        // Non-positive durations arm the cancel verdict in the chassis;
+        // a positive crossfade leaves any armed fade running.
+        if (state.setCrossfadeDurationMs(ms)) {
             crossfader.cancel()
         }
     }
@@ -1732,8 +1727,10 @@ class AudioPlaybackManager(
 
     private fun startPositionTracking() {
         positionJob?.cancel()
-        var lastPosition = 0L
-        var lastDuration = 0L
+        // Per-tracking-start ledger (the historical locals' reset shape —
+        // lasts start at 0 with every tracking run): owns the shared
+        // seek → publish → lasts → lyric ladder over the chassis publish.
+        val tickLedger = AudioPositionTickLedger(publishTick = { state.publishTick(it) })
         // Per-tracking-start instance (the historical locals' reset shape):
         // the sample counter + buffered-position baseline start from zero
         // with every tracking run.
@@ -1770,19 +1767,19 @@ class AudioPlaybackManager(
                 val plan = AudioQueuePolicy.positionTickPlan(
                     positionMs = player.currentPosition,
                     durationMs = player.duration,
-                    lastPublishedPositionMs = lastPosition,
-                    lastPublishedDurationMs = lastDuration,
+                    lastPublishedPositionMs = tickLedger.lastPublishedPositionMs,
+                    lastPublishedDurationMs = tickLedger.lastPublishedDurationMs,
                     hasLyrics = lyricsManager.lyrics.value.isNotEmpty(),
                     abLoopStartMs = _abLoopStartMs.value,
                     abLoopEndMs = _abLoopEndMs.value,
                 )
-                plan.seekToMs?.let { player.seekTo(it) }
-                state.publishTick(plan)
-                plan.publishPositionMs?.let { lastPosition = it }
-                plan.publishDurationMs?.let { lastDuration = it }
-                if (plan.updateLyricIndex) {
-                    lyricsManager.updateCurrentLyricIndex(state.currentPosition.value)
-                }
+                tickLedger.execute(
+                    plan = plan,
+                    seekTo = { player.seekTo(it) },
+                    refreshLyricIndex = {
+                        lyricsManager.updateCurrentLyricIndex(state.currentPosition.value)
+                    },
+                )
 
                 // Android-only tick duties (declared divergences — the
                 // desktop ticker stops at the shared plan above).
