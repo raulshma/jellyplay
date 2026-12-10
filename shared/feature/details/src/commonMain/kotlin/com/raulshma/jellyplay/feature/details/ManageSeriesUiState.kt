@@ -53,6 +53,19 @@ data class ManageSeriesUiState(
         return copy(episodesBySeason = newMap)
     }
 
+    /**
+     * Field-restores one episode's monitored flag onto the CURRENT row (by
+     * id, any season): the optimistic-toggle failure revert — intervening
+     * changes to the row survive, only the flag rewinds. No-op when the
+     * row is gone.
+     */
+    fun restoreEpisodeMonitored(episodeId: Int, monitored: Boolean): ManageSeriesUiState {
+        val newMap = episodesBySeason.mapValues { (_, eps) ->
+            eps.map { if (it.id == episodeId) it.copy(monitored = monitored) else it }
+        }
+        return copy(episodesBySeason = newMap)
+    }
+
     /** Updates all episodes in a season via [transform]. */
     fun updateSeason(seasonNumber: Int, transform: (ArrSeriesEpisode) -> ArrSeriesEpisode): ManageSeriesUiState {
         val newMap = episodesBySeason.mapValues { (season, eps) ->

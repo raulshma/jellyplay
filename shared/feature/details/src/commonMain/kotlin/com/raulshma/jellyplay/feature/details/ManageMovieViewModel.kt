@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.ArrAddOperations
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
@@ -49,6 +50,14 @@ class ManageMovieViewModel internal constructor(
     private var loadedItemId: String? = null
     private var loadJob: kotlinx.coroutines.Job? = null
 
+    /**
+     * The load/refresh poke's epoch ([RefreshEpoch]): every non-deduped load
+     * and every refresh bumps it synchronously, so a slower earlier landing
+     * cannot overwrite the newest window (refresh is an untracked launch, so
+     * job identity alone cannot stop it).
+     */
+    private val refreshEpoch = RefreshEpoch()
+
     /** The single command funnel — routes each intent to its private handler. */
     fun onEvent(event: ManageMovieUiEvent) {
         when (event) {
@@ -66,63 +75,81 @@ class ManageMovieViewModel internal constructor(
     /** Loads the movie detail (for the tmdb id) then the Radarr resolution + profiles. */
     private fun load(itemId: String) {
         // Dedupe a reload for the same item while one is already in flight.
+        // The return comes BEFORE the epoch bump: a deduped reload must not
+        // stale the in-flight load it deduped against.
         if (loadedItemId == itemId && loadJob?.isActive == true) return
+        val epoch = refreshEpoch.bump()
         loadedItemId = itemId
         _uiState.update { ManageMovieUiState(isLoading = true) }
         loadJob = launch {
             val detailResult = detailFeed.getMediaDetail(itemId, force = false)
             val detail = detailResult.getOrNull()
             if (detailResult.isFailure || detail == null) {
-                _uiState.update {
-                    it.copy(isLoading = false, error = strings.get(Res.string.detail_manage_movie_load_error))
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update {
+                        it.copy(isLoading = false, error = strings.get(Res.string.detail_manage_movie_load_error))
+                    }
                 }
                 return@launch
             }
             val resolvedTmdb = resolveTmdbId(detail)
             if (resolvedTmdb == null) {
-                _uiState.update {
-                    it.copy(isLoading = false, error = strings.get(Res.string.detail_manage_movie_no_tmdb))
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update {
+                        it.copy(isLoading = false, error = strings.get(Res.string.detail_manage_movie_no_tmdb))
+                    }
                 }
                 return@launch
             }
-            tmdbId = resolvedTmdb
+            // Token-guarded: a superseded load must not overwrite the id the
+            // newer load (and refresh()) reads.
+            if (refreshEpoch.isCurrent(epoch)) tmdbId = resolvedTmdb
 
             val resolutionResult = radarr.resolveRadarrMovie(resolvedTmdb)
             val resolution = resolutionResult.getOrNull()
             if (resolutionResult.isFailure || resolution == null) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = strings.get(Res.string.detail_manage_movie_not_tracked),
-                    )
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = strings.get(Res.string.detail_manage_movie_not_tracked),
+                        )
+                    }
                 }
                 return@launch
             }
 
-            _uiState.update { it.copy(isLoading = false, movie = resolution) }
-            loadProfiles(resolution.serverId)
+            if (refreshEpoch.isCurrent(epoch)) {
+                _uiState.update { it.copy(isLoading = false, movie = resolution) }
+            }
+            loadProfiles(resolution.serverId, epoch)
         }
     }
 
     /** Re-resolves the movie (post-command settle reads go through here too). */
     private fun refresh() {
         val tmdb = tmdbId ?: return
+        val epoch = refreshEpoch.bump()
         launch {
             radarr.resolveRadarrMovie(tmdb).onSuccess { movie ->
-                _uiState.update { it.copy(movie = movie, error = null, isLoading = false) }
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update { it.copy(movie = movie, error = null, isLoading = false) }
+                }
             }
         }
     }
 
     /** The owning instance's quality profiles for the picker (best-effort). */
-    private suspend fun loadProfiles(serverId: String) {
+    private suspend fun loadProfiles(serverId: String, epoch: Int) {
         val ops = arrAddOperations ?: return
         val profiles = ops.serverOptions(ArrServiceKind.RADARR, serverId)
             .getOrDefault(emptyList())
             .firstOrNull()
             ?.qualityProfiles
             .orEmpty()
-        _uiState.update { it.copy(qualityProfiles = profiles) }
+        if (refreshEpoch.isCurrent(epoch)) {
+            _uiState.update { it.copy(qualityProfiles = profiles) }
+        }
     }
 
     /**
@@ -174,7 +201,12 @@ class ManageMovieViewModel internal constructor(
             action = { radarr.updateRadarrMovie(tmdb, monitored = monitored) },
             start = { it.copy(movie = previous.copy(monitored = monitored)) },
             successState = { state, updated -> state.copy(movie = updated) },
-            failureState = { it.copy(movie = previous) },
+            // Field-restore onto the current row; a null current row (load
+            // reset since) keeps state as-is rather than resurrecting the
+            // captured snapshot over the newer load.
+            failureState = { state ->
+                state.movie?.let { state.copy(movie = it.copy(monitored = previous.monitored)) } ?: state
+            },
             failureFallback = "Couldn't update monitoring.",
         )
     }
