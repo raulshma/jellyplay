@@ -83,7 +83,7 @@ class ProfileSyncCyclePlanTest {
     fun adoptFromResolvedNormalExcludesDirtyAndDeletes() {
         val adopt = ProfileSyncCyclePlan.adoptFromResolved(
             local = mapOf("clean" to a, "dirty" to a, "deleted" to a, "equal" to b),
-            dirty = mapOf("dirty" to a),
+            dirtyKeys = setOf("dirty"),
             deletes = setOf("deleted"),
             remote = mapOf(
                 "clean" to entry("clean", b),
@@ -103,7 +103,7 @@ class ProfileSyncCyclePlanTest {
         // deletes is empty here; the dirty exemption is the dropped leg.
         val adopt = ProfileSyncCyclePlan.adoptFromResolved(
             local = mapOf("dirty" to a, "equal" to b),
-            dirty = mapOf("dirty" to a),
+            dirtyKeys = setOf("dirty"),
             deletes = emptySet(),
             remote = mapOf(
                 "dirty" to entry("dirty", c),
@@ -113,6 +113,24 @@ class ProfileSyncCyclePlanTest {
             forceRemoteWins = true,
         )
         assertEquals(mapOf("dirty" to c, "missing" to c), adopt)
+    }
+
+    @Test
+    fun adoptFromResolvedForceStillExcludesDeletes() {
+        // Plan-level pin (the engine empties deletes on its force path, so it
+        // never passes a non-empty set here): the deletes leg is checked in
+        // both branches of the resolved face.
+        val adopt = ProfileSyncCyclePlan.adoptFromResolved(
+            local = mapOf("dirty" to a, "deleted" to a),
+            dirtyKeys = setOf("dirty"),
+            deletes = setOf("deleted"),
+            remote = mapOf(
+                "dirty" to entry("dirty", c),
+                "deleted" to entry("deleted", c),
+            ),
+            forceRemoteWins = true,
+        )
+        assertEquals(mapOf("dirty" to c), adopt)
     }
 
     // ------------------------------------------------------------------
@@ -129,7 +147,7 @@ class ProfileSyncCyclePlanTest {
                 "arbitrated" to a,
                 "equal" to b,
             ),
-            dirty = mapOf("dirty" to a),
+            dirtyKeys = setOf("dirty"),
             deletes = setOf("deleted"),
             remote = mapOf(
                 "clean" to c,
@@ -151,7 +169,7 @@ class ProfileSyncCyclePlanTest {
         // the delta face's dirty exemption — only the arbitrated leg waives.
         val adopt = ProfileSyncCyclePlan.adoptFromDelta(
             local = mapOf("clean" to a, "dirty" to a, "deleted" to a, "arbitrated" to a),
-            dirty = mapOf("dirty" to a),
+            dirtyKeys = setOf("dirty"),
             deletes = setOf("deleted"),
             remote = mapOf(
                 "clean" to c,

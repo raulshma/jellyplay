@@ -33,7 +33,7 @@ object ProfileSyncCyclePlan {
      * a missing local entry differs from any remote value, `JsonNull`
      * included, exactly as the inline filters read at both faces.
      */
-    fun adoptCandidates(
+    internal fun adoptCandidates(
         local: Map<String, JsonElement>,
         dirtyKeys: Set<String>,
         deletes: Set<String>,
@@ -54,13 +54,13 @@ object ProfileSyncCyclePlan {
      */
     fun adoptFromResolved(
         local: Map<String, JsonElement>,
-        dirty: Map<String, JsonElement>,
+        dirtyKeys: Set<String>,
         deletes: Set<String>,
         remote: Map<String, JellyPlaySettingsEntry>,
         forceRemoteWins: Boolean,
     ): Map<String, JsonElement> = adoptCandidates(
         local = local,
-        dirtyKeys = if (forceRemoteWins) emptySet() else dirty.keys,
+        dirtyKeys = if (forceRemoteWins) emptySet() else dirtyKeys,
         deletes = deletes,
         remote = remote.mapValues { it.value.value },
     )
@@ -72,14 +72,14 @@ object ProfileSyncCyclePlan {
      */
     fun adoptFromDelta(
         local: Map<String, JsonElement>,
-        dirty: Map<String, JsonElement>,
+        dirtyKeys: Set<String>,
         deletes: Set<String>,
         remote: Map<String, JsonElement>,
         arbitratedKeys: Set<String>,
         forceRemoteWins: Boolean,
     ): Map<String, JsonElement> = adoptCandidates(
         local = local,
-        dirtyKeys = dirty.keys,
+        dirtyKeys = dirtyKeys,
         deletes = deletes,
         remote = remote,
         arbitratedKeys = if (forceRemoteWins) emptySet() else arbitratedKeys,

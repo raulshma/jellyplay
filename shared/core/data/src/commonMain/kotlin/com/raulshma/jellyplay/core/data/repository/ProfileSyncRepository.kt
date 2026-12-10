@@ -464,7 +464,7 @@ class ProfileSyncRepository(
                 // tombstone push below has to land first.
                 val adopt = ProfileSyncCyclePlan.adoptFromResolved(
                     local = local,
-                    dirty = dirty,
+                    dirtyKeys = dirty.keys,
                     deletes = deletes,
                     remote = remote,
                     forceRemoteWins = forceRemoteWins,
@@ -659,7 +659,7 @@ class ProfileSyncRepository(
                 // has to land first.
                 val adopt = ProfileSyncCyclePlan.adoptFromDelta(
                     local = local,
-                    dirty = dirty,
+                    dirtyKeys = dirty.keys,
                     deletes = state.deletes,
                     remote = settingsByNs[adapter.namespace].orEmpty(),
                     arbitratedKeys = arbitrated,

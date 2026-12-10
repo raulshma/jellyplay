@@ -140,20 +140,20 @@ class ManageMovieViewModel internal constructor(
         busyAction: MovieAction,
         action: suspend () -> Result<T>,
         start: (ManageMovieUiState) -> ManageMovieUiState = { it },
-        onSuccessState: (ManageMovieUiState, T) -> ManageMovieUiState = { state, _ -> state },
-        onFailureState: (ManageMovieUiState) -> ManageMovieUiState = { it },
-        onSuccess: () -> Unit = {},
+        successState: (ManageMovieUiState, T) -> ManageMovieUiState = { state, _ -> state },
+        failureState: (ManageMovieUiState) -> ManageMovieUiState = { it },
+        onSuccessSideEffect: () -> Unit = {},
         failureFallback: String,
     ) {
         _uiState.update { start(it).copy(busyAction = busyAction) }
         launch {
             action()
                 .onSuccess { updated ->
-                    _uiState.update { onSuccessState(it, updated).copy(busyAction = null) }
-                    onSuccess()
+                    _uiState.update { successState(it, updated).copy(busyAction = null) }
+                    onSuccessSideEffect()
                 }
                 .onFailure { e ->
-                    _uiState.update { onFailureState(it).copy(busyAction = null) }
+                    _uiState.update { failureState(it).copy(busyAction = null) }
                     messageChannel.trySend(
                         ManageMovieMessage.Text(UserErrorMessages.resolve(e, failureFallback)),
                     )
@@ -169,8 +169,8 @@ class ManageMovieViewModel internal constructor(
             busyAction = MovieAction.UPDATE,
             action = { radarr.updateRadarrMovie(tmdb, monitored = monitored) },
             start = { it.copy(movie = previous.copy(monitored = monitored)) },
-            onSuccessState = { state, updated -> state.copy(movie = updated) },
-            onFailureState = { it.copy(movie = previous) },
+            successState = { state, updated -> state.copy(movie = updated) },
+            failureState = { it.copy(movie = previous) },
             failureFallback = "Couldn't update monitoring.",
         )
     }
@@ -180,7 +180,7 @@ class ManageMovieViewModel internal constructor(
         runMovieAction(
             busyAction = MovieAction.UPDATE,
             action = { radarr.updateRadarrMovie(tmdb, qualityProfileId = qualityProfileId) },
-            onSuccessState = { state, updated -> state.copy(movie = updated) },
+            successState = { state, updated -> state.copy(movie = updated) },
             failureFallback = "Couldn't update the quality profile.",
         )
     }
@@ -190,7 +190,7 @@ class ManageMovieViewModel internal constructor(
         runMovieAction(
             busyAction = MovieAction.UPDATE,
             action = { radarr.updateRadarrMovie(tmdb, minimumAvailability = availability) },
-            onSuccessState = { state, updated -> state.copy(movie = updated) },
+            successState = { state, updated -> state.copy(movie = updated) },
             failureFallback = "Couldn't update minimum availability.",
         )
     }
@@ -200,7 +200,7 @@ class ManageMovieViewModel internal constructor(
         runMovieAction(
             busyAction = MovieAction.SEARCH,
             action = { radarr.searchRadarrMovie(tmdb) },
-            onSuccess = {
+            onSuccessSideEffect = {
                 messageChannel.trySend(ManageMovieMessage.Text("Searching for this movie…"))
             },
             failureFallback = "Search failed.",
@@ -217,7 +217,7 @@ class ManageMovieViewModel internal constructor(
                 radarr.refreshRadarrMovie(tmdb)
                 radarr.rescanRadarrMovie(tmdb)
             },
-            onSuccess = {
+            onSuccessSideEffect = {
                 messageChannel.trySend(ManageMovieMessage.Text("Refreshing & scanning…"))
                 refresh()
             },
