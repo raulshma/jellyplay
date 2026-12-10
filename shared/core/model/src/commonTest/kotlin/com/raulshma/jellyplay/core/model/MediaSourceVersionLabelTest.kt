@@ -5,10 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * Pins the version-label ladder ([MediaSource.versionLabel] /
- * [MediaSource.qualityLabel] / [mediaQualityLabel]) — the display contract
- * the detail-screen badges and both version pickers share, so the three
- * surfaces can never drift apart.
+ * Pins the version-label ladder ([MediaSource.qualityLabel] /
+ * [mediaQualityLabel]) — the display contract the detail-screen badges and
+ * both version pickers share, so the three surfaces can never drift apart.
  */
 class MediaSourceVersionLabelTest {
 
@@ -58,35 +57,11 @@ class MediaSourceVersionLabelTest {
         assertEquals("4K HDR10", mediaQualityLabel(video(height = 2160, range = "hdr10")))
     }
 
-    // ── MediaSource.qualityLabel / versionLabel ─────────────────────────
+    // ── MediaSource.qualityLabel ────────────────────────────────────────
 
     @Test
     fun `qualityLabel is null without a video stream`() {
         assertNull(source().qualityLabel())
-    }
-
-    @Test
-    fun `versionLabel prefers the server name`() {
-        val s = source(name = "Theatrical Cut", streams = listOf(video(height = 2160)))
-        assertEquals("Theatrical Cut", s.versionLabel())
-    }
-
-    @Test
-    fun `versionLabel falls back to the quality label for an unnamed source`() {
-        val s = source(streams = listOf(video(height = 2160, rangeType = "HDR10")))
-        assertEquals("4K HDR10", s.versionLabel())
-    }
-
-    @Test
-    fun `versionLabel falls back to container then id`() {
-        assertEquals("mkv", source(container = "mkv").versionLabel())
-        assertEquals("source-9", source(id = "source-9").versionLabel())
-    }
-
-    @Test
-    fun `versionLabel collapses embedded newlines from plugin sources`() {
-        val s = source(name = "🚀 FHD\n🎬 Kung Fu Panda 2 (2011)\r\n\n📦 1.79 GB")
-        assertEquals("🚀 FHD · 🎬 Kung Fu Panda 2 (2011) · 📦 1.79 GB", s.versionLabel())
     }
 
     // ── MediaSource.toVersionDisplayInfo ────────────────────────────────

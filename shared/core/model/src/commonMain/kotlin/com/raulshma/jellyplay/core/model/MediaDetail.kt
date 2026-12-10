@@ -143,23 +143,6 @@ data class MediaSource(
      * here) and the version pickers.
      */
     fun qualityLabel(): String? = videoStream?.let { mediaQualityLabel(it) }
-
-    /**
-     * Single-string display label for a version row: the server-assigned
-     * version name when present (with embedded line breaks collapsed to `" · "`
-     * so single-line surfaces never clip at the first `\n`), else the derived
-     * quality label, else the container, else the source id (stable last
-     * resort). Pure → directly unit-testable.
-     */
-    fun versionLabel(): String =
-        name.split('\r', '\n')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString(" · ")
-            ?: qualityLabel()
-            ?: container?.takeIf { it.isNotBlank() }
-            ?: id
 }
 
 /**
