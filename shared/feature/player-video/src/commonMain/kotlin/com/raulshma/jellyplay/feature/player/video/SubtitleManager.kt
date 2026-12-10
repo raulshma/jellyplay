@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video
 
+import com.raulshma.jellyplay.core.concurrency.PollSpec
+import com.raulshma.jellyplay.core.concurrency.boundedPoll
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
@@ -28,7 +30,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -320,11 +321,22 @@ internal class SubtitleManager(
     }
 
     /**
-     * One phase of [waitForSubtitleToAppear]: up to [attempts] cache-busted
-     * polls [delayMs] apart (no sleep after the last), returning the new
-     * stream's index or null when it never surfaced. The fast phase polls
-     * immediately and sleeps between attempts ([delayBeforePoll] = false); the
-     * slow phase sleeps first.
+     * One phase of [waitForSubtitleToAppear] as a [boundedPoll]: up to
+     * [attempts] cache-busted polls [delayMs] apart (no sleep after the last
+     * null), returning the new stream's index or null when it never surfaced.
+     * The fast phase polls immediately ([delayBeforePoll] = false: initial
+     * delay 0, then an interval gap after each null); the slow phase sleeps
+     * first (initial delay = [delayMs]) and every subsequent poll is likewise
+     * spaced [delayMs] after the previous — including the final one.
+     *
+     * Declared delta from the former hand loop: its
+     * `attempt < attempts - 1` guard skipped the pre-poll sleep on the final
+     * slow-phase attempt, firing the last two polls back-to-back (8×5s phase:
+     * …35s, 35s) against this KDoc's "delayMs apart" contract. [boundedPoll]
+     * spaces all of them (…35s, 40s), so the slow phase's window grows by one
+     * interval. Cancellation propagates unchanged ([boundedPoll] never
+     * swallows CancellationException, in the attempt or in a gap; the attempt
+     * re-checks `ensureActive` before polling, as the hand loop did).
      */
     private suspend fun pollUntilAppeared(
         itemId: String,
@@ -333,18 +345,15 @@ internal class SubtitleManager(
         attempts: Int,
         delayMs: Long,
         delayBeforePoll: Boolean,
-    ): Int? {
-        repeat(attempts) { attempt ->
-            if (delayBeforePoll && attempt < attempts - 1) {
-                delay(delayMs)
-            }
-            currentCoroutineContext().ensureActive()
-            pollForSubtitle(itemId, subtitleInfo, preDownloadStreamIndices)?.let { return it }
-            if (!delayBeforePoll && attempt < attempts - 1) {
-                delay(delayMs)
-            }
-        }
-        return null
+    ): Int? = boundedPoll(
+        PollSpec(
+            initialDelayMs = if (delayBeforePoll) delayMs else 0,
+            intervalMs = delayMs,
+            maxAttempts = attempts,
+        ),
+    ) {
+        currentCoroutineContext().ensureActive()
+        pollForSubtitle(itemId, subtitleInfo, preDownloadStreamIndices)
     }
 
     /**
@@ -476,14 +485,15 @@ internal class SubtitleManager(
      * fire-and-forget and its track-list republish is asynchronous, so
      * attachment is observed through [isSubtitleTrackAttached], not assumed.
      */
-    private suspend fun waitForTrackAttachment(hint: ReadySubtitleHint): Boolean {
-        repeat(TRACK_ATTACH_MAX_ATTEMPTS) { attempt ->
-            if (attempt > 0) delay(TRACK_ATTACH_POLL_DELAY_MS)
-            currentCoroutineContext().ensureActive()
-            if (isSubtitleTrackAttached(hint)) return true
-        }
-        return false
-    }
+    private suspend fun waitForTrackAttachment(hint: ReadySubtitleHint): Boolean = boundedPoll(
+        PollSpec(
+            intervalMs = TRACK_ATTACH_POLL_DELAY_MS,
+            maxAttempts = TRACK_ATTACH_MAX_ATTEMPTS,
+        ),
+    ) {
+        currentCoroutineContext().ensureActive()
+        if (isSubtitleTrackAttached(hint)) true else null
+    } != null
 
     /**
      * Verify-then-mark tail shared by every side-load download path:

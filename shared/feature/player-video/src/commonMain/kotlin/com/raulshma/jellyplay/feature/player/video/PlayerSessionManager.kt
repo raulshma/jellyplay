@@ -390,6 +390,73 @@ internal class PlayerSessionManager(
         )
     }
 
+    /**
+     * The settle choreography every load-ready transition shares — the ONE
+     * spelling of it: watchdog `complete()` FIRST (it folds the final stage's
+     * latency, so the snapshot after it sees the completed map), then the
+     * elapsed-from-[startedAtMs] and latency snapshot, then ONE state write
+     * landing [LoadPhase.Ready.Settled] (with [withSettledState]'s extras
+     * folded into that same write, so a post-settle second write can never
+     * publish stale state), then [publishNowPlayingMeta] reading the settled
+     * state. Callers who must settle only from Loading ([onEngineReady])
+     * keep that guard at the call site; the external-player arms settle
+     * unconditionally, as before.
+     *
+     * Deliberately NOT routed here: [bindReclaimedEngine]'s bare
+     * `Ready.Settled()` — a reclaim binds an already-playing engine with no
+     * load lifecycle armed (no `startedAtMs`, no watchdog stage clock to
+     * complete/snapshot), so there are no metrics to settle with.
+     */
+    private fun settleReady(
+        playMethod: PlayMethod,
+        playerType: PlayerType,
+        startedAtMs: Long,
+        withSettledState: PlayerSessionState.() -> PlayerSessionState = { this },
+    ) {
+        sessionLoadWatchdog.complete()
+        val totalElapsed = monotonicNowMillis() - startedAtMs
+        val latencies = sessionLoadWatchdog.snapshotLatencies()
+        _sessionState.update { state ->
+            state.copy(
+                loadPhase = LoadPhase.Ready.Settled(
+                    playMethod = playMethod,
+                    playerType = playerType,
+                    totalLoadDurationMs = totalElapsed,
+                    stageLatenciesMs = latencies,
+                ),
+            ).withSettledState()
+        }
+        publishNowPlayingMeta()
+    }
+
+    /**
+     * The PrimingBuffer tail both load paths share after `initializeEngine`:
+     * `recordStage` BEFORE the phase write, and the no-demote guard — a READY
+     * settled by the readiness watcher before this tail runs must not be
+     * demoted back to priming. Deliberately NOT the shape of
+     * [reloadWithEngine]'s two arms: its Loading arm is `recordStage` only
+     * (no phase write) and its Failed arm restores Loading unconditionally
+     * via watchdog `start()` — neither is a no-demote prime.
+     */
+    private fun primeBuffer(playerType: PlayerType, playMethod: PlayMethod, startedAtMs: Long) {
+        sessionLoadWatchdog.recordStage("PrimingBuffer")
+        _sessionState.update {
+            it.copy(
+                // A READY settled before this tail runs must not be demoted back to priming.
+                loadPhase = if (it.loadPhase is LoadPhase.Loading) {
+                    LoadPhase.Loading.PrimingBuffer(
+                        startedAtMs = startedAtMs,
+                        stageStartedAtMs = monotonicNowMillis(),
+                        playerType = playerType,
+                        playMethod = playMethod,
+                    )
+                } else {
+                    it.loadPhase
+                },
+            )
+        }
+    }
+
     fun bindReclaimedEngine(engine: MediaEngine, itemId: String, detail: MediaDetail) {
         // Same stale-fetch hazard as loadMedia: a reclaimed engine for the
         // same item must not inherit the previous session's in-flight fetch.
@@ -408,6 +475,13 @@ internal class PlayerSessionManager(
                     episodeNumber = detail.item.episodeNumber,
                 ),
                 transcodeReasons = emptyList(),
+                // Deliberately bare, NOT settleReady: a reclaim promotes an
+                // already-playing engine (no loadMedia lifecycle, hence no
+                // startedAtMs and no armed watchdog stage clock for this
+                // bind) — there is no elapsed/latency snapshot to settle
+                // with, and completing a watchdog never started for this
+                // item would invent metrics. publishNowPlayingMeta below
+                // still runs, as before.
                 loadPhase = LoadPhase.Ready.Settled(),
             )
         }
@@ -421,20 +495,11 @@ internal class PlayerSessionManager(
     fun onEngineReady(bufferedDurationMs: Long = 0L) {
         val current = _sessionState.value.loadPhase
         if (current is LoadPhase.Loading) {
-            sessionLoadWatchdog.complete()
-            val totalElapsed = monotonicNowMillis() - current.startedAtMs
-            val latencies = sessionLoadWatchdog.snapshotLatencies()
-            _sessionState.update {
-                it.copy(
-                    loadPhase = LoadPhase.Ready.Settled(
-                        playMethod = it.playMethod,
-                        playerType = lastPlayerType ?: PlayerType.EXO_PLAYER,
-                        totalLoadDurationMs = totalElapsed,
-                        stageLatenciesMs = latencies,
-                    ),
-                )
-            }
-            publishNowPlayingMeta()
+            settleReady(
+                playMethod = _sessionState.value.playMethod,
+                playerType = lastPlayerType ?: PlayerType.EXO_PLAYER,
+                startedAtMs = current.startedAtMs,
+            )
         }
     }
 
@@ -761,21 +826,16 @@ internal class PlayerSessionManager(
 
         val startMs = (sessionState.value.loadPhase as? LoadPhase.Loading)?.startedAtMs ?: monotonicNowMillis()
         if (playerType == PlayerType.EXTERNAL) {
-            sessionLoadWatchdog.complete()
-            val totalElapsed = monotonicNowMillis() - startMs
-            _sessionState.update {
-                it.copy(
-                    loadPhase = LoadPhase.Ready.Settled(
-                        playMethod = PlayMethod.DIRECT_PLAY,
-                        playerType = playerType,
-                        totalLoadDurationMs = totalElapsed,
-                        stageLatenciesMs = sessionLoadWatchdog.snapshotLatencies(),
-                    ),
-                    mediaDetail = detail,
-                    isOffline = true,
-                )
+            // Per-site extras (the online arm has none): the offline detail +
+            // flag fold into the settle's own write so the publish inside
+            // settleReady reads them — no second settle spelling.
+            settleReady(
+                playMethod = PlayMethod.DIRECT_PLAY,
+                playerType = playerType,
+                startedAtMs = startMs,
+            ) {
+                copy(mediaDetail = detail, isOffline = true)
             }
-            publishNowPlayingMeta()
             return
         }
 
@@ -854,22 +914,7 @@ internal class PlayerSessionManager(
         // this request emits can be lost to StateFlow conflation) settles
         // the load when the engine reaches READY. The external-player
         // hand-off above keeps its synchronous settle.
-        sessionLoadWatchdog.recordStage("PrimingBuffer")
-        _sessionState.update {
-            it.copy(
-                // A READY settled before this tail runs must not be demoted back to priming.
-                loadPhase = if (it.loadPhase is LoadPhase.Loading) {
-                    LoadPhase.Loading.PrimingBuffer(
-                        startedAtMs = startMs,
-                        stageStartedAtMs = monotonicNowMillis(),
-                        playerType = playerType,
-                        playMethod = PlayMethod.DIRECT_PLAY,
-                    )
-                } else {
-                    it.loadPhase
-                },
-            )
-        }
+        primeBuffer(playerType = playerType, playMethod = PlayMethod.DIRECT_PLAY, startedAtMs = startMs)
     }
 
     // ── Next-episode warm resolve ────────────────────────────────────────────
@@ -1177,19 +1222,11 @@ internal class PlayerSessionManager(
         scheduleTranscodeReasonsRefresh(itemId, playMethod)
 
         if (playerType == PlayerType.EXTERNAL) {
-            sessionLoadWatchdog.complete()
-            val totalElapsed = monotonicNowMillis() - startMs
-            _sessionState.update {
-                it.copy(
-                    loadPhase = LoadPhase.Ready.Settled(
-                        playMethod = playMethod,
-                        playerType = playerType,
-                        totalLoadDurationMs = totalElapsed,
-                        stageLatenciesMs = sessionLoadWatchdog.snapshotLatencies(),
-                    )
-                )
-            }
-            publishNowPlayingMeta()
+            settleReady(
+                playMethod = playMethod,
+                playerType = playerType,
+                startedAtMs = startMs,
+            )
             return
         }
 
@@ -1209,22 +1246,7 @@ internal class PlayerSessionManager(
             persistedSubtitleStreams = streams,
         )
 
-        sessionLoadWatchdog.recordStage("PrimingBuffer")
-        _sessionState.update {
-            it.copy(
-                // A READY settled before this tail runs must not be demoted back to priming.
-                loadPhase = if (it.loadPhase is LoadPhase.Loading) {
-                    LoadPhase.Loading.PrimingBuffer(
-                        startedAtMs = startMs,
-                        stageStartedAtMs = monotonicNowMillis(),
-                        playerType = playerType,
-                        playMethod = playMethod,
-                    )
-                } else {
-                    it.loadPhase
-                }
-            )
-        }
+        primeBuffer(playerType = playerType, playMethod = playMethod, startedAtMs = startMs)
     }
 
     private suspend fun initializeEngine(
