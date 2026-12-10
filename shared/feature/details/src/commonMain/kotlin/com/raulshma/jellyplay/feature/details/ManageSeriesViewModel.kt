@@ -198,20 +198,47 @@ class ManageSeriesViewModel internal constructor(
         }
     }
 
-    private fun searchEpisode(episode: ArrSeriesEpisode) {
-        val tvdb = tvdbId ?: return
-        _uiState.update { it.copy(actionTarget = ActionTarget.Episode(episode.id)) }
+    /**
+     * The five actionTarget commands' one ladder (the
+     * ArrQueueViewModel.runQueueAction shape): raise [target] synchronously
+     * before the launch, run [action], clear it on either arm, then send the
+     * command's own [successMessage] or the failure resolved against
+     * [failureFallback]. The optimistic monitor toggles (no busy slot —
+     * revert-on-failure only) and [confirmDeleteEpisode] (its
+     * isDeleting/pendingDelete settle after the arms) deliberately stay
+     * hand-written. Nothing is caught: a throwing [action] propagates
+     * exactly as the hand-written ladders let it.
+     */
+    private fun runSeriesAction(
+        target: ActionTarget,
+        action: suspend () -> Result<Unit>,
+        successMessage: String,
+        failureFallback: String,
+    ) {
+        _uiState.update { it.copy(actionTarget = target) }
         launch {
-            sonarr.searchSonarrEpisodes(tvdb, listOf(episode.id))
+            action()
                 .onSuccess {
                     _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text("Searching for ${episode.title}…"))
+                    messageChannel.trySend(ManageSeriesMessage.Text(successMessage))
                 }
                 .onFailure { e ->
                     _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text(UserErrorMessages.resolve(e, "Search failed.")))
+                    messageChannel.trySend(
+                        ManageSeriesMessage.Text(UserErrorMessages.resolve(e, failureFallback)),
+                    )
                 }
         }
+    }
+
+    private fun searchEpisode(episode: ArrSeriesEpisode) {
+        val tvdb = tvdbId ?: return
+        runSeriesAction(
+            target = ActionTarget.Episode(episode.id),
+            action = { sonarr.searchSonarrEpisodes(tvdb, listOf(episode.id)) },
+            successMessage = "Searching for ${episode.title}…",
+            failureFallback = "Search failed.",
+        )
     }
 
     /** Stages the episode in the [PendingConfirmation] hold write. */
@@ -250,20 +277,12 @@ class ManageSeriesViewModel internal constructor(
 
     private fun searchSeason(seasonNumber: Int) {
         val tvdb = tvdbId ?: return
-        _uiState.update { it.copy(actionTarget = ActionTarget.Season(seasonNumber)) }
-        launch {
-            sonarr.searchMonitoredSonarrSeason(tvdb, seasonNumber)
-                .onSuccess {
-                    _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(
-                        ManageSeriesMessage.Text("Searching monitored episodes in season $seasonNumber…"),
-                    )
-                }
-                .onFailure { e ->
-                    _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text(UserErrorMessages.resolve(e, "Search failed.")))
-                }
-        }
+        runSeriesAction(
+            target = ActionTarget.Season(seasonNumber),
+            action = { sonarr.searchMonitoredSonarrSeason(tvdb, seasonNumber) },
+            successMessage = "Searching monitored episodes in season $seasonNumber…",
+            failureFallback = "Search failed.",
+        )
     }
 
     private fun toggleSeasonMonitor(seasonNumber: Int) {
@@ -292,52 +311,37 @@ class ManageSeriesViewModel internal constructor(
 
     private fun refreshSeries() {
         val tvdb = tvdbId ?: return
-        _uiState.update { it.copy(actionTarget = ActionTarget.Series(SeriesAction.REFRESH)) }
-        launch {
-            sonarr.refreshSonarrSeries(tvdb)
-                .onSuccess {
-                    _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text("Refreshing series metadata…"))
-                }
-                .onFailure { e ->
-                    _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text(UserErrorMessages.resolve(e, "Refresh failed.")))
-                }
-        }
+        runSeriesAction(
+            target = ActionTarget.Series(SeriesAction.REFRESH),
+            action = { sonarr.refreshSonarrSeries(tvdb) },
+            successMessage = "Refreshing series metadata…",
+            failureFallback = "Refresh failed.",
+        )
     }
 
     private fun refreshAndScan() {
         val tvdb = tvdbId ?: return
-        _uiState.update { it.copy(actionTarget = ActionTarget.Series(SeriesAction.REFRESH_AND_SCAN)) }
-        launch {
-            // Sonarr: refresh + rescan are separate commands; fire both.
-            sonarr.refreshSonarrSeries(tvdb)
-            sonarr.rescanSonarrSeries(tvdb)
-                .onSuccess {
-                    _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text("Refreshing & scanning series…"))
-                }
-                .onFailure { e ->
-                    _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text(UserErrorMessages.resolve(e, "Scan failed.")))
-                }
-        }
+        runSeriesAction(
+            target = ActionTarget.Series(SeriesAction.REFRESH_AND_SCAN),
+            // Sonarr: refresh + rescan are separate commands; fire both. The
+            // refresh Result stays discarded, as before — only the rescan arms.
+            action = {
+                sonarr.refreshSonarrSeries(tvdb)
+                sonarr.rescanSonarrSeries(tvdb)
+            },
+            successMessage = "Refreshing & scanning series…",
+            failureFallback = "Scan failed.",
+        )
     }
 
     private fun searchSeries() {
         val tvdb = tvdbId ?: return
-        _uiState.update { it.copy(actionTarget = ActionTarget.Series(SeriesAction.SEARCH)) }
-        launch {
-            sonarr.searchSonarrSeries(tvdb)
-                .onSuccess {
-                    _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text("Searching all monitored missing episodes…"))
-                }
-                .onFailure { e ->
-                    _uiState.update { it.copy(actionTarget = null) }
-                    messageChannel.trySend(ManageSeriesMessage.Text(UserErrorMessages.resolve(e, "Search failed.")))
-                }
-        }
+        runSeriesAction(
+            target = ActionTarget.Series(SeriesAction.SEARCH),
+            action = { sonarr.searchSonarrSeries(tvdb) },
+            successMessage = "Searching all monitored missing episodes…",
+            failureFallback = "Search failed.",
+        )
     }
 
     private fun toggleSeasonExpanded(seasonNumber: Int) {

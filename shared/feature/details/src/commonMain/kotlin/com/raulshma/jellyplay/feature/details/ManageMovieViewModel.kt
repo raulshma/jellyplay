@@ -124,91 +124,104 @@ class ManageMovieViewModel internal constructor(
         _uiState.update { it.copy(qualityProfiles = profiles) }
     }
 
+    /**
+     * The five commands' one busy ladder (the ArrQueueViewModel.runQueueAction
+     * shape): raise [busyAction] synchronously before the launch — composed
+     * into the caller's [start] write so an optimistic command's pre-launch
+     * write stays the single update it was — run [action], settle
+     * `busyAction = null` in the SAME write as the caller's success/failure
+     * state transform (so the re-read movie landing and the monitored revert
+     * stay atomic with the clear), then the caller's success side-effects, or
+     * the failure message resolved against [failureFallback]. Nothing is
+     * caught: a throwing [action] propagates exactly as the hand-written
+     * ladders let it (Result failures ride the arms above).
+     */
+    private fun <T> runMovieAction(
+        busyAction: MovieAction,
+        action: suspend () -> Result<T>,
+        start: (ManageMovieUiState) -> ManageMovieUiState = { it },
+        onSuccessState: (ManageMovieUiState, T) -> ManageMovieUiState = { state, _ -> state },
+        onFailureState: (ManageMovieUiState) -> ManageMovieUiState = { it },
+        onSuccess: () -> Unit = {},
+        failureFallback: String,
+    ) {
+        _uiState.update { start(it).copy(busyAction = busyAction) }
+        launch {
+            action()
+                .onSuccess { updated ->
+                    _uiState.update { onSuccessState(it, updated).copy(busyAction = null) }
+                    onSuccess()
+                }
+                .onFailure { e ->
+                    _uiState.update { onFailureState(it).copy(busyAction = null) }
+                    messageChannel.trySend(
+                        ManageMovieMessage.Text(UserErrorMessages.resolve(e, failureFallback)),
+                    )
+                }
+        }
+    }
+
     private fun setMonitored(monitored: Boolean) {
         val tmdb = tmdbId ?: return
         val previous = _uiState.value.movie ?: return
         // Optimistic update, reverted on failure (the episode-toggle pattern).
-        _uiState.update { it.copy(movie = previous.copy(monitored = monitored), busyAction = MovieAction.UPDATE) }
-        launch {
-            radarr.updateRadarrMovie(tmdb, monitored = monitored)
-                .onSuccess { updated -> _uiState.update { it.copy(movie = updated, busyAction = null) } }
-                .onFailure { e ->
-                    _uiState.update { it.copy(movie = previous, busyAction = null) }
-                    messageChannel.trySend(
-                        ManageMovieMessage.Text(UserErrorMessages.resolve(e, "Couldn't update monitoring.")),
-                    )
-                }
-        }
+        runMovieAction(
+            busyAction = MovieAction.UPDATE,
+            action = { radarr.updateRadarrMovie(tmdb, monitored = monitored) },
+            start = { it.copy(movie = previous.copy(monitored = monitored)) },
+            onSuccessState = { state, updated -> state.copy(movie = updated) },
+            onFailureState = { it.copy(movie = previous) },
+            failureFallback = "Couldn't update monitoring.",
+        )
     }
 
     private fun setQualityProfile(qualityProfileId: Int) {
         val tmdb = tmdbId ?: return
-        _uiState.update { it.copy(busyAction = MovieAction.UPDATE) }
-        launch {
-            radarr.updateRadarrMovie(tmdb, qualityProfileId = qualityProfileId)
-                .onSuccess { updated -> _uiState.update { it.copy(movie = updated, busyAction = null) } }
-                .onFailure { e ->
-                    _uiState.update { it.copy(busyAction = null) }
-                    messageChannel.trySend(
-                        ManageMovieMessage.Text(UserErrorMessages.resolve(e, "Couldn't update the quality profile.")),
-                    )
-                }
-        }
+        runMovieAction(
+            busyAction = MovieAction.UPDATE,
+            action = { radarr.updateRadarrMovie(tmdb, qualityProfileId = qualityProfileId) },
+            onSuccessState = { state, updated -> state.copy(movie = updated) },
+            failureFallback = "Couldn't update the quality profile.",
+        )
     }
 
     private fun setMinimumAvailability(availability: ArrMinimumAvailability) {
         val tmdb = tmdbId ?: return
-        _uiState.update { it.copy(busyAction = MovieAction.UPDATE) }
-        launch {
-            radarr.updateRadarrMovie(tmdb, minimumAvailability = availability)
-                .onSuccess { updated -> _uiState.update { it.copy(movie = updated, busyAction = null) } }
-                .onFailure { e ->
-                    _uiState.update { it.copy(busyAction = null) }
-                    messageChannel.trySend(
-                        ManageMovieMessage.Text(
-                            UserErrorMessages.resolve(e, "Couldn't update minimum availability."),
-                        ),
-                    )
-                }
-        }
+        runMovieAction(
+            busyAction = MovieAction.UPDATE,
+            action = { radarr.updateRadarrMovie(tmdb, minimumAvailability = availability) },
+            onSuccessState = { state, updated -> state.copy(movie = updated) },
+            failureFallback = "Couldn't update minimum availability.",
+        )
     }
 
     private fun searchMovie() {
         val tmdb = tmdbId ?: return
-        _uiState.update { it.copy(busyAction = MovieAction.SEARCH) }
-        launch {
-            radarr.searchRadarrMovie(tmdb)
-                .onSuccess {
-                    _uiState.update { it.copy(busyAction = null) }
-                    messageChannel.trySend(ManageMovieMessage.Text("Searching for this movie…"))
-                }
-                .onFailure { e ->
-                    _uiState.update { it.copy(busyAction = null) }
-                    messageChannel.trySend(
-                        ManageMovieMessage.Text(UserErrorMessages.resolve(e, "Search failed.")),
-                    )
-                }
-        }
+        runMovieAction(
+            busyAction = MovieAction.SEARCH,
+            action = { radarr.searchRadarrMovie(tmdb) },
+            onSuccess = {
+                messageChannel.trySend(ManageMovieMessage.Text("Searching for this movie…"))
+            },
+            failureFallback = "Search failed.",
+        )
     }
 
     private fun refreshAndScan() {
         val tmdb = tmdbId ?: return
-        _uiState.update { it.copy(busyAction = MovieAction.REFRESH_AND_SCAN) }
-        launch {
-            // Refresh + rescan are separate commands; fire both.
-            radarr.refreshRadarrMovie(tmdb)
-            radarr.rescanRadarrMovie(tmdb)
-                .onSuccess {
-                    _uiState.update { it.copy(busyAction = null) }
-                    messageChannel.trySend(ManageMovieMessage.Text("Refreshing & scanning…"))
-                    refresh()
-                }
-                .onFailure { e ->
-                    _uiState.update { it.copy(busyAction = null) }
-                    messageChannel.trySend(
-                        ManageMovieMessage.Text(UserErrorMessages.resolve(e, "Scan failed.")),
-                    )
-                }
-        }
+        runMovieAction(
+            busyAction = MovieAction.REFRESH_AND_SCAN,
+            // Refresh + rescan are separate commands; fire both. The refresh
+            // Result stays discarded, as before — only the rescan arms settle.
+            action = {
+                radarr.refreshRadarrMovie(tmdb)
+                radarr.rescanRadarrMovie(tmdb)
+            },
+            onSuccess = {
+                messageChannel.trySend(ManageMovieMessage.Text("Refreshing & scanning…"))
+                refresh()
+            },
+            failureFallback = "Scan failed.",
+        )
     }
 }
