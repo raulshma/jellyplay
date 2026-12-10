@@ -8,6 +8,8 @@ import com.raulshma.jellyplay.core.network.api.JellyPlaySeerrStatus
 import com.raulshma.jellyplay.core.ui.viewmodel.MutableComposeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -65,8 +67,10 @@ class SeerrBridgeController(
     /** The public status re-fetch job ([refreshStatus]); a new fetch supersedes the parked one. */
     private var statusFetchJob: Job? = null
 
-    /** The unlink job ([logout]) — its nested status fetch rides the same job, as before. */
-    private var logoutJob: Job? = null
+    // No logout job handle: [logout]'s admission guard refuses a second logout
+    // while LoggingOut, so there is never a parked logout to supersede or
+    // cancel — the launch is scope-owned (dies with the VM) and its nested
+    // status fetch rides it, as before.
 
     /**
      * The ONE admission guard shared by [start] and [logout] (formerly two
@@ -110,7 +114,11 @@ class SeerrBridgeController(
     private suspend fun fetchBridgeStatus() {
         val client = pluginApiClient ?: return
         _phase.value = SeerrBridgeQuickConnectPhase.StatusFetch
-        client.seerrStatus().fold(
+        val result = client.seerrStatus()
+        // A cancelled/superseded fetch whose repo returned anyway must not
+        // resurrect its terminal write over the newer operation.
+        currentCoroutineContext().ensureActive()
+        result.fold(
             onSuccess = { status ->
                 _bridgeStatus.value = status
                 _phase.value = SeerrBridgeQuickConnectPhase.Idle
@@ -139,7 +147,9 @@ class SeerrBridgeController(
         cancel()
         quickConnectJob = scope.launch {
             _phase.value = SeerrBridgeQuickConnectPhase.Starting
-            val qcEnabled = repo.isQuickConnectEnabled().fold(
+            val qcEnabledResult = repo.isQuickConnectEnabled()
+            currentCoroutineContext().ensureActive()
+            val qcEnabled = qcEnabledResult.fold(
                 onSuccess = { it },
                 onFailure = { null },
             )
@@ -148,7 +158,9 @@ class SeerrBridgeController(
                     SeerrBridgeQuickConnectPhase.Failed(SeerrBridgeFailure.Declared(SeerrBridgeFailure.Fallback.QuickConnectDisabled))
                 return@launch
             }
-            val qcInfo = repo.initiateQuickConnect().fold(
+            val qcInfoResult = repo.initiateQuickConnect()
+            currentCoroutineContext().ensureActive()
+            val qcInfo = qcInfoResult.fold(
                 onSuccess = { it },
                 onFailure = { failure ->
                     _phase.value = SeerrBridgeQuickConnectPhase.Failed(
@@ -203,6 +215,7 @@ class SeerrBridgeController(
                 onFailure = { BridgePollAnswer.Failed(it) },
             )
         }
+        currentCoroutineContext().ensureActive()
         when (answer) {
             null -> _phase.value =
                 SeerrBridgeQuickConnectPhase.Failed(
@@ -215,12 +228,14 @@ class SeerrBridgeController(
 
             BridgePollAnswer.Authenticated -> {
                 _phase.value = SeerrBridgeQuickConnectPhase.Finalizing
-                client.seerrLogin(
+                val loginResult = client.seerrLogin(
                     authType = QC_AUTH_TYPE,
                     username = null,
                     password = null,
                     quickConnectSecret = secret,
-                ).fold(
+                )
+                currentCoroutineContext().ensureActive()
+                loginResult.fold(
                     onSuccess = { fetchBridgeStatus() },
                     onFailure = { failure ->
                         _phase.value = SeerrBridgeQuickConnectPhase.Failed(
@@ -240,7 +255,10 @@ class SeerrBridgeController(
      * finalize must not leave the legacy stuck-busy); a
      * [SeerrBridgeQuickConnectPhase.Failed] banner is KEPT (cancel is not
      * the failure's dismissal — pinned quirk, unlike the auth session's
-     * cancel-to-Idle).
+     * cancel-to-Idle). The status fetch is deliberately NOT cancelled here:
+     * its terminal landing is the finalize contract and the poll re-arms
+     * around a mid-pairing landing; [refreshStatus] supersedes a parked
+     * fetch instead.
      */
     fun cancel() {
         quickConnectJob?.cancel()
@@ -276,9 +294,11 @@ class SeerrBridgeController(
     fun logout() {
         val client = pluginApiClient ?: return
         if (!admitOperation()) return
-        logoutJob = scope.launch {
+        scope.launch {
             _phase.value = SeerrBridgeQuickConnectPhase.LoggingOut
-            client.seerrLogout().fold(
+            val result = client.seerrLogout()
+            currentCoroutineContext().ensureActive()
+            result.fold(
                 onSuccess = { fetchBridgeStatus() },
                 onFailure = { failure ->
                     _phase.value = SeerrBridgeQuickConnectPhase.Failed(
