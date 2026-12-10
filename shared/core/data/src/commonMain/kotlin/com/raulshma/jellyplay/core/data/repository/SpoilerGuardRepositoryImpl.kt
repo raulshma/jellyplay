@@ -20,8 +20,6 @@ import com.raulshma.jellyplay.core.network.api.JellyPlaySpoilerGuardRoutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 /**
@@ -48,33 +46,22 @@ class SpoilerGuardRepositoryImpl(
 
     private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
 
-    private val _snapshot = MutableStateFlow(SpoilerGuardSnapshot())
-    override val snapshot: StateFlow<SpoilerGuardSnapshot> = _snapshot
-
     private val _snoozedUntil = MutableStateFlow(0L)
     override val disablePromptSnoozedUntilMs: StateFlow<Long> = _snoozedUntil
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    init {
-        // Hydrate the offline mirror once at construction (fire-and-forget on
-        // the application scope when provided; the first refresh overwrites).
-        val store = dataStore
-        val appScope = scope
-        if (store != null && appScope != null) {
-            appScope.launch {
-                runCatchingRethrowingCancellation {
-                    val prefs = store.data.first()
-                    prefs[KEY_SNAPSHOT_JSON]?.let { text ->
-                        runCatchingRethrowingCancellation {
-                            json.decodeFromString<SpoilerGuardSnapshot>(text)
-                        }.getOrNull()?.let { _snapshot.value = it }
-                    }
-                    _snoozedUntil.value = prefs[KEY_SNOOZED_UNTIL] ?: 0L
-                }
-            }
-        }
-    }
+    private val mirror = JsonSnapshotMirror(
+        dataStore = dataStore,
+        scope = scope,
+        key = KEY_SNAPSHOT_JSON,
+        serializer = SpoilerGuardSnapshot.serializer(),
+        json = json,
+        initial = SpoilerGuardSnapshot(),
+        onHydrate = { prefs -> _snoozedUntil.value = prefs[KEY_SNOOZED_UNTIL] ?: 0L },
+    )
+
+    override val snapshot: StateFlow<SpoilerGuardSnapshot> = mirror.value
 
     override suspend fun refresh() {
         val api = routes ?: return
@@ -83,8 +70,7 @@ class SpoilerGuardRepositoryImpl(
         val guard = api.getSpoilerGuard().getOrNull() ?: return
         val pending = api.getSpoilerPending().getOrNull() ?: return
         val overrides = api.getSpoilerOverrides().getOrNull() ?: return
-        _snapshot.value = SpoilerGuardSnapshot(guard = guard, pending = pending, overrides = overrides)
-        persistSnapshot()
+        mirror.update { SpoilerGuardSnapshot(guard = guard, pending = pending, overrides = overrides) }
     }
 
     override suspend fun protect(
@@ -94,49 +80,57 @@ class SpoilerGuardRepositoryImpl(
         tvdbId: String?,
     ) {
         val now = wallNowMillis()
-        val previous = _snapshot.value.guard.firstOrNull { it.itemId == itemId }
-        val entry = SpoilerGuardEntry(
-            itemId = itemId,
-            kind = kind,
-            tmdbId = tmdbId ?: previous?.tmdbId,
-            tvdbId = tvdbId ?: previous?.tvdbId,
-            enabled = true,
-            createdAt = previous?.createdAt ?: now,
-            updatedAt = now,
-        )
-        _snapshot.value = _snapshot.value.copy(
-            guard = _snapshot.value.guard.filterNot { it.itemId == itemId } + entry,
-        )
-        persistSnapshot()
+        val entry = mirror.updateWithResult { snapshot ->
+            val previous = snapshot.guard.firstOrNull { it.itemId == itemId }
+            val newEntry = SpoilerGuardEntry(
+                itemId = itemId,
+                kind = kind,
+                tmdbId = tmdbId ?: previous?.tmdbId,
+                tvdbId = tvdbId ?: previous?.tvdbId,
+                enabled = true,
+                createdAt = previous?.createdAt ?: now,
+                updatedAt = now,
+            )
+            snapshot.copy(
+                guard = snapshot.guard.filterNot { it.itemId == itemId } + newEntry,
+            ) to newEntry
+        }
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.protectSpoilerGuard(itemId, kind, entry.tmdbId, entry.tvdbId, enabled = true)
             .onSuccess { serverEntry ->
-                _snapshot.value = _snapshot.value.copy(
-                    guard = _snapshot.value.guard.filterNot { it.itemId == itemId } + serverEntry,
-                )
-                persistSnapshot()
+                mirror.update { snapshot ->
+                    snapshot.copy(
+                        guard = snapshot.guard.filterNot { it.itemId == itemId } + serverEntry,
+                    )
+                }
             }
     }
 
     override suspend fun setEnabled(itemId: String, enabled: Boolean) {
-        val current = _snapshot.value.guard.firstOrNull { it.itemId == itemId } ?: return
-        _snapshot.value = _snapshot.value.copy(
-            guard = _snapshot.value.guard.map {
-                if (it.itemId == itemId) it.copy(enabled = enabled, updatedAt = wallNowMillis()) else it
-            },
-        )
-        persistSnapshot()
+        val current = mirror.updateWithResult<SpoilerGuardEntry?> { snapshot ->
+            val existing = snapshot.guard.firstOrNull { it.itemId == itemId }
+            if (existing == null) {
+                snapshot to null
+            } else {
+                snapshot.copy(
+                    guard = snapshot.guard.map {
+                        if (it.itemId == itemId) it.copy(enabled = enabled, updatedAt = wallNowMillis()) else it
+                    },
+                ) to existing
+            }
+        } ?: return
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.protectSpoilerGuard(itemId, current.kind, current.tmdbId, current.tvdbId, enabled = enabled)
     }
 
     override suspend fun unprotect(itemId: String) {
-        _snapshot.value = _snapshot.value.copy(
-            guard = _snapshot.value.guard.filterNot { it.itemId == itemId },
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            snapshot.copy(
+                guard = snapshot.guard.filterNot { it.itemId == itemId },
+            )
+        }
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.unprotectSpoilerGuard(itemId)
@@ -150,32 +144,33 @@ class SpoilerGuardRepositoryImpl(
         if (keys.isEmpty()) return
         // Optimistic rows (title-less twins merge by provider key on refresh).
         val now = wallNowMillis()
-        _snapshot.value = _snapshot.value.copy(
-            pending = (_snapshot.value.pending.filterNot { it.providerKey in keys } +
-                keys.map { key ->
-                    com.raulshma.jellyplay.core.model.SpoilerPendingEntry(
-                        providerKey = key,
-                        mediaType = mediaType,
-                        title = title,
-                        createdAt = now,
-                    )
-                }).sortedBy { it.createdAt },
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            snapshot.copy(
+                pending = (snapshot.pending.filterNot { it.providerKey in keys } +
+                    keys.map { key ->
+                        com.raulshma.jellyplay.core.model.SpoilerPendingEntry(
+                            providerKey = key,
+                            mediaType = mediaType,
+                            title = title,
+                            createdAt = now,
+                        )
+                    }).sortedBy { it.createdAt },
+            )
+        }
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.addSpoilerPending(mediaType, tmdbId, tvdbId, title)
             .onSuccess { pending ->
-                _snapshot.value = _snapshot.value.copy(pending = pending)
-                persistSnapshot()
+                mirror.update { snapshot -> snapshot.copy(pending = pending) }
             }
     }
 
     override suspend fun removePending(providerKey: String) {
-        _snapshot.value = _snapshot.value.copy(
-            pending = _snapshot.value.pending.filterNot { it.providerKey == providerKey },
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            snapshot.copy(
+                pending = snapshot.pending.filterNot { it.providerKey == providerKey },
+            )
+        }
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.removeSpoilerPending(providerKey)
@@ -183,24 +178,24 @@ class SpoilerGuardRepositoryImpl(
 
     override suspend fun setOverride(category: SpoilerOverrideCategory, reveal: Boolean) {
         val now = wallNowMillis()
-        val current = _snapshot.value.overrides
-        val updated = current.copy(
-            overrides = current.overrides.filterNot { it.category == category } +
-                com.raulshma.jellyplay.core.model.SpoilerOverrideState(category, reveal, now),
-            advancedMode = if (category == SpoilerOverrideCategory.ADVANCED_NEXT_EPISODE) {
-                reveal
-            } else {
-                current.advancedMode
-            },
-        )
-        _snapshot.value = _snapshot.value.copy(overrides = updated)
-        persistSnapshot()
+        mirror.update { snapshot ->
+            val current = snapshot.overrides
+            val updated = current.copy(
+                overrides = current.overrides.filterNot { it.category == category } +
+                    com.raulshma.jellyplay.core.model.SpoilerOverrideState(category, reveal, now),
+                advancedMode = if (category == SpoilerOverrideCategory.ADVANCED_NEXT_EPISODE) {
+                    reveal
+                } else {
+                    current.advancedMode
+                },
+            )
+            snapshot.copy(overrides = updated)
+        }
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.setSpoilerOverride(category, reveal)
             .onSuccess { overrides ->
-                _snapshot.value = _snapshot.value.copy(overrides = overrides)
-                persistSnapshot()
+                mirror.update { snapshot -> snapshot.copy(overrides = overrides) }
             }
     }
 
@@ -210,14 +205,6 @@ class SpoilerGuardRepositoryImpl(
         val store = dataStore ?: return
         runCatchingRethrowingCancellation {
             store.edit { it[KEY_SNOOZED_UNTIL] = until }
-        }
-    }
-
-    private suspend fun persistSnapshot() {
-        val store = dataStore ?: return
-        val text = json.encodeToString(SpoilerGuardSnapshot.serializer(), _snapshot.value)
-        runCatchingRethrowingCancellation {
-            store.edit { it[KEY_SNAPSHOT_JSON] = text }
         }
     }
 

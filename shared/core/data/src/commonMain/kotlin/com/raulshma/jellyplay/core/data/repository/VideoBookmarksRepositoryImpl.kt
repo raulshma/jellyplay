@@ -2,9 +2,7 @@ package com.raulshma.jellyplay.core.data.repository
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
@@ -16,10 +14,7 @@ import com.raulshma.jellyplay.core.model.wallNowMillis
 import com.raulshma.jellyplay.core.network.api.JellyPlayVideoBookmarksRoutes
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -40,26 +35,18 @@ class VideoBookmarksRepositoryImpl(
 
     private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
 
-    private val _bookmarks = MutableStateFlow<List<VideoBookmark>>(emptyList())
-    override val bookmarks: StateFlow<List<VideoBookmark>> = _bookmarks
-
     private val json = Json { ignoreUnknownKeys = true }
 
-    init {
-        val store = dataStore
-        val appScope = scope
-        if (store != null && appScope != null) {
-            appScope.launch {
-                runCatchingRethrowingCancellation {
-                    store.data.first()[KEY_BOOKMARKS_JSON]?.let { text ->
-                        runCatchingRethrowingCancellation {
-                            json.decodeFromString(ListSerializer(VideoBookmark.serializer()), text)
-                        }.getOrNull()?.let { _bookmarks.value = it }
-                    }
-                }
-            }
-        }
-    }
+    private val mirror = JsonSnapshotMirror(
+        dataStore = dataStore,
+        scope = scope,
+        key = KEY_BOOKMARKS_JSON,
+        serializer = ListSerializer(VideoBookmark.serializer()),
+        json = json,
+        initial = emptyList(),
+    )
+
+    override val bookmarks: StateFlow<List<VideoBookmark>> = mirror.value
 
     override suspend fun refresh() {
         val api = routes ?: return
@@ -81,10 +68,10 @@ class VideoBookmarksRepositoryImpl(
                 .getOrNull()
                 ?.let { remote ->
                     mergeRemote(remote)
-                    return resolveVideoBookmarks(_bookmarks.value, itemId, tmdbId, tvdbId, seasonNumber, episodeNumber)
+                    return resolveVideoBookmarks(bookmarks.value, itemId, tmdbId, tvdbId, seasonNumber, episodeNumber)
                 }
         }
-        return resolveVideoBookmarks(_bookmarks.value, itemId, tmdbId, tvdbId, seasonNumber, episodeNumber)
+        return resolveVideoBookmarks(bookmarks.value, itemId, tmdbId, tvdbId, seasonNumber, episodeNumber)
     }
 
     override suspend fun upsert(
@@ -99,21 +86,23 @@ class VideoBookmarksRepositoryImpl(
     ): VideoBookmark {
         val now = wallNowMillis()
         val bookmarkId = id?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString().replace("-", "")
-        val existing = _bookmarks.value.firstOrNull { it.id == bookmarkId }
-        val local = VideoBookmark(
-            id = bookmarkId,
-            itemId = itemId,
-            timestampTicks = maxOf(0L, timestampTicks),
-            label = clampVideoBookmarkLabel(label),
-            tmdbId = tmdbId,
-            tvdbId = tvdbId,
-            seasonNumber = seasonNumber,
-            episodeNumber = episodeNumber,
-            matchKind = existing?.matchKind ?: com.raulshma.jellyplay.core.model.VideoBookmarkMatchKind.EXACT,
-            createdAt = existing?.createdAt?.takeIf { it > 0 } ?: now,
-            updatedAt = now,
-        )
-        replaceLocal(local)
+        val local = mirror.updateWithResult { current ->
+            val existing = current.firstOrNull { it.id == bookmarkId }
+            val newLocal = VideoBookmark(
+                id = bookmarkId,
+                itemId = itemId,
+                timestampTicks = maxOf(0L, timestampTicks),
+                label = clampVideoBookmarkLabel(label),
+                tmdbId = tmdbId,
+                tvdbId = tvdbId,
+                seasonNumber = seasonNumber,
+                episodeNumber = episodeNumber,
+                matchKind = existing?.matchKind ?: com.raulshma.jellyplay.core.model.VideoBookmarkMatchKind.EXACT,
+                createdAt = existing?.createdAt?.takeIf { it > 0 } ?: now,
+                updatedAt = now,
+            )
+            (current.filterNot { it.id == bookmarkId } + newLocal) to newLocal
+        }
         val api = routes ?: return local
         if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return local
         return api.upsertVideoBookmark(
@@ -129,47 +118,52 @@ class VideoBookmarksRepositoryImpl(
     }
 
     override suspend fun delete(id: String) {
-        _bookmarks.value = _bookmarks.value.filterNot { it.id == id }
-        persist()
+        mirror.update { current -> current.filterNot { it.id == id } }
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return
         api.deleteVideoBookmark(id)
     }
 
     override suspend fun mergeDuplicates(ids: List<String>): VideoBookmark? {
-        val localPrimary = _bookmarks.value.filter { it.id in ids }.minByOrNull { it.createdAt }
         val api = routes
         if (api != null && gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) {
             val merged = api.mergeVideoBookmarks(ids).getOrNull()
             if (merged != null) {
-                _bookmarks.value = _bookmarks.value.filterNot { it.id in ids } + merged
-                persist()
+                mirror.update { current -> current.filterNot { it.id in ids } + merged }
                 return merged
             }
         }
         // Offline merge: earliest-created survives locally.
-        _bookmarks.value = _bookmarks.value.filterNot { it.id in ids } +
-            listOfNotNull(localPrimary)
-        persist()
-        return localPrimary
+        return mirror.updateWithResult { current ->
+            val primary = current.filter { it.id in ids }.minByOrNull { it.createdAt }
+            (current.filterNot { it.id in ids } + listOfNotNull(primary)) to primary
+        }
     }
 
     override suspend fun shift(ids: List<String>, itemId: String?, deltaTicks: Long) {
-        val targets = if (ids.isNotEmpty()) {
-            _bookmarks.value.filter { it.id in ids }
-        } else if (itemId != null) {
-            _bookmarks.value.filter { it.itemId == itemId }
-        } else {
-            emptyList()
+        mirror.update { current ->
+            val targets = if (ids.isNotEmpty()) {
+                current.filter { it.id in ids }
+            } else if (itemId != null) {
+                current.filter { it.itemId == itemId }
+            } else {
+                emptyList()
+            }
+            targets.fold(current) { acc, bookmark ->
+                acc.filterNot { it.id == bookmark.id } +
+                    bookmark.copy(timestampTicks = maxOf(0L, bookmark.timestampTicks + deltaTicks))
+            }
         }
-        targets.forEach { bookmark ->
-            replaceLocal(bookmark.copy(timestampTicks = maxOf(0L, bookmark.timestampTicks + deltaTicks)))
-        }
-        persist()
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return
         api.offsetVideoBookmarks(ids, itemId, deltaTicks)
-            .onSuccess { shifted -> shifted.forEach { replaceLocal(it) }; persist() }
+            .onSuccess { shifted ->
+                mirror.update { current ->
+                    shifted.fold(current) { acc, bookmark ->
+                        acc.filterNot { it.id == bookmark.id } + bookmark
+                    }
+                }
+            }
     }
 
     override suspend fun relink(
@@ -178,14 +172,20 @@ class VideoBookmarksRepositoryImpl(
         tmdbId: String?,
         tvdbId: String?,
     ): VideoBookmark? {
-        val existing = _bookmarks.value.firstOrNull { it.id == id } ?: return null
-        val relinked = existing.copy(
-            itemId = newItemId,
-            tmdbId = tmdbId ?: existing.tmdbId,
-            tvdbId = tvdbId ?: existing.tvdbId,
-            updatedAt = wallNowMillis(),
-        )
-        replaceLocal(relinked)
+        val relinked = mirror.updateWithResult<VideoBookmark?> { current ->
+            val existing = current.firstOrNull { it.id == id }
+            if (existing == null) {
+                current to null
+            } else {
+                val newRelinked = existing.copy(
+                    itemId = newItemId,
+                    tmdbId = tmdbId ?: existing.tmdbId,
+                    tvdbId = tvdbId ?: existing.tvdbId,
+                    updatedAt = wallNowMillis(),
+                )
+                (current.filterNot { it.id == id } + newRelinked) to newRelinked
+            }
+        } ?: return null
         val api = routes ?: return relinked
         if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return relinked
         return api.relinkVideoBookmark(id, newItemId, tmdbId, tvdbId)
@@ -195,22 +195,15 @@ class VideoBookmarksRepositoryImpl(
 
     /** Server rows win collisions; purely-local rows survive (offline creates). */
     private suspend fun mergeRemote(remote: List<VideoBookmark>) {
-        val remoteIds = remote.map { it.id }.toSet()
-        val localOnly = _bookmarks.value.filterNot { it.id in remoteIds }
-        _bookmarks.value = (remote + localOnly).sortedBy { it.createdAt }
-        persist()
-    }
-
-    private fun replaceLocal(bookmark: VideoBookmark) {
-        _bookmarks.value = _bookmarks.value.filterNot { it.id == bookmark.id } + bookmark
-    }
-
-    private suspend fun persist() {
-        val store = dataStore ?: return
-        val text = json.encodeToString(ListSerializer(VideoBookmark.serializer()), _bookmarks.value)
-        runCatchingRethrowingCancellation {
-            store.edit { it[KEY_BOOKMARKS_JSON] = text }
+        mirror.update { current ->
+            val remoteIds = remote.map { it.id }.toSet()
+            val localOnly = current.filterNot { it.id in remoteIds }
+            (remote + localOnly).sortedBy { it.createdAt }
         }
+    }
+
+    private suspend fun replaceLocal(bookmark: VideoBookmark) {
+        mirror.update { current -> current.filterNot { it.id == bookmark.id } + bookmark }
     }
 
     companion object {

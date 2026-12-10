@@ -278,6 +278,8 @@ class SeerrDetailViewModel constructor(
                     companionDeferred.await()
                     resolveDeferred.await()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to fetch Seerr details: ${e.message}")
             }

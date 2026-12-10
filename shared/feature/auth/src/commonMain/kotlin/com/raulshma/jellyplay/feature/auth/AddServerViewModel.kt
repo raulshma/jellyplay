@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.StateFlowHandle
 import com.raulshma.jellyplay.feature.auth.generated.resources.Res
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_error_server_address_required
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -179,6 +180,8 @@ class AddServerViewModel(
                     }
                 }
                 _uiState.update { it.copy(discoveryPhase = AddServerDiscoveryPhase.Idle) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(discoveryPhase = AddServerDiscoveryPhase.Failed) }
             }

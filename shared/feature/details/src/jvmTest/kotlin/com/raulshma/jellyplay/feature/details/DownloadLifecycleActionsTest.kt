@@ -28,6 +28,8 @@ import io.mockk.mockk
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -172,6 +174,32 @@ class DownloadLifecycleActionsTest {
 
         assertFalse(h.state.value.isDownloading)
         coVerify { downloadIntake.start(detail, null, null) } // ORIGINAL quality → null maxBitrate
+    }
+
+    @Test
+    fun `startDownload cancelled mid-flight emits no error message`() = runTest {
+        val detail = MediaDetail(
+            item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE),
+            mediaSources = listOf(MediaSource(id = "src-1", name = "Source")),
+        )
+        val gate = CompletableDeferred<DownloadResult>()
+        coEvery { downloadIntake.start(any(), any(), any()) } coAnswers { gate.await() }
+        val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
+        val h = makeActions(scope = scope, detail = detail)
+
+        h.startDownload()
+        advanceUntilIdle()
+        assertTrue(h.state.value.isDownloading) // flipped true mid-flight
+
+        // Cancelling the scope mid-download must propagate: no error message
+        // is surfaced for a cancellation, and the post-catch settle is skipped.
+        scope.cancel()
+        advanceUntilIdle()
+        gate.complete(DownloadResult(downloadItem = mockk(relaxed = true), error = null))
+        advanceUntilIdle()
+
+        assertTrue(messages.recorded.isEmpty(), "cancellation must not surface a download error, was ${messages.recorded}")
+        assertTrue(h.state.value.isDownloading, "the non-cancel settle must not run on cancellation")
     }
     // endregion
 

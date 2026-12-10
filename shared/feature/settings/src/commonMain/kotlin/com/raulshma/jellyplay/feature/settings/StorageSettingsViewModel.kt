@@ -1,11 +1,13 @@
 package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.datastore.PreferencesEditor
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.ServerInfo
 import com.raulshma.jellyplay.core.model.StoragePreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -69,7 +71,7 @@ class StorageSettingsViewModel(
 
     private fun refreshStorageMounts() {
         launch {
-            val mounts = runCatching { storageMountsProvider.availableMounts() }.getOrDefault(emptyList())
+            val mounts = runCatchingRethrowingCancellation { storageMountsProvider.availableMounts() }.getOrDefault(emptyList())
             storageMounts = mounts
         }
     }
@@ -131,6 +133,8 @@ class StorageSettingsViewModel(
             cacheError = null
             try {
                 storageAreas.clearCache()
+            } catch (e: CancellationException) {
+                throw e
             } catch (error: Exception) {
                 cacheError = error.message ?: error::class.simpleName
             } finally {
@@ -149,6 +153,8 @@ class StorageSettingsViewModel(
             cacheError = null
             try {
                 storageAreas.clearImageCache()
+            } catch (e: CancellationException) {
+                throw e
             } catch (error: Exception) {
                 cacheError = error.message ?: error::class.simpleName
             } finally {

@@ -2,9 +2,7 @@ package com.raulshma.jellyplay.core.data.repository
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
@@ -21,10 +19,9 @@ import com.raulshma.jellyplay.core.model.catchUpDeckCandidates
 import com.raulshma.jellyplay.core.network.api.JellyPlayCatchUpRoutes
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -44,33 +41,23 @@ class CatchUpRepositoryImpl(
 
     private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
 
-    private val _localDismissed = MutableStateFlow<List<String>>(emptyList())
-    override val localDismissed: StateFlow<List<String>> = _localDismissed
-
     private val json = Json { ignoreUnknownKeys = true }
 
-    init {
-        val store = dataStore
-        val appScope = scope
-        if (store != null && appScope != null) {
-            appScope.launch {
-                runCatchingRethrowingCancellation {
-                    val prefs = store.data.first()
-                    prefs[KEY_DISMISSED_JSON]?.let { text ->
-                        runCatchingRethrowingCancellation {
-                            json.decodeFromString<List<String>>(text)
-                        }.getOrNull()?.let { _localDismissed.value = it }
-                    }
-                }
-            }
-        }
-    }
+    private val mirror = JsonSnapshotMirror(
+        dataStore = dataStore,
+        scope = scope,
+        key = KEY_DISMISSED_JSON,
+        serializer = ListSerializer(String.serializer()),
+        json = json,
+        initial = emptyList(),
+    )
+
+    override val localDismissed: StateFlow<List<String>> = mirror.value
 
     override suspend fun record(itemId: String, action: CatchUpAction, itemName: String?): Boolean {
         if (itemId.isBlank()) return false
-        if (action == CatchUpAction.DISMISSED && itemId !in _localDismissed.value) {
-            _localDismissed.value = _localDismissed.value + itemId
-            persistDismissed()
+        if (action == CatchUpAction.DISMISSED && itemId !in localDismissed.value) {
+            mirror.update { current -> if (itemId in current) current else current + itemId }
         }
         // Unwired/gated-off falls back to true (fail-open — the local
         // dismissal above already landed).
@@ -84,16 +71,15 @@ class CatchUpRepositoryImpl(
             api.undoCatchUp().isSuccess
         }
         // Local mirror pop is unconditional: the deck's undo always retreats locally.
-        val hasLocal = _localDismissed.value.isNotEmpty()
-        if (hasLocal) {
-            _localDismissed.value = _localDismissed.value.dropLast(1)
-            persistDismissed()
+        val hasLocal = mirror.updateWithResult { current ->
+            val hadLocal = current.isNotEmpty()
+            (if (hadLocal) current.dropLast(1) else current) to hadLocal
         }
         return serverUndone || hasLocal
     }
 
     override suspend fun dismissedIds(): Set<String> {
-        val local = _localDismissed.value.toSet()
+        val local = localDismissed.value.toSet()
         return gatedCall.call(routes, JellyPlayPluginFeatures.CatchUp, local) { api ->
             api.getCatchUpDismissed().getOrNull()?.let { server -> local + server } ?: local
         }
@@ -136,14 +122,6 @@ class CatchUpRepositoryImpl(
         val api = routes ?: return null
         if (!gatedCall.openNow(JellyPlayPluginFeatures.CatchUp)) return null
         return api.getCatchUpSummary().getOrNull()
-    }
-
-    private suspend fun persistDismissed() {
-        val store = dataStore ?: return
-        val text = runCatchingRethrowingCancellation {
-            json.encodeToString(_localDismissed.value)
-        }.getOrNull() ?: return
-        store.edit { prefs -> prefs[KEY_DISMISSED_JSON] = text }
     }
 
     companion object {

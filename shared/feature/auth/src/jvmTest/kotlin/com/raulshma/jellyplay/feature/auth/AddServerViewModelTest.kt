@@ -19,6 +19,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -460,6 +461,25 @@ class AddServerViewModelTest {
 
         viewModel.stopDiscovery()
 
+        assertEquals(AddServerDiscoveryPhase.Idle, viewModel.uiState.value.discoveryPhase)
+    }
+
+    @Test
+    fun stopDiscovery_cancellingTheCollect_doesNotLandInFailedAfterIdle() = runTest(mainDispatcherRule.testDispatcher) {
+        // A never-emitting scan: stopDiscovery() cancels the collect job and
+        // synchronously writes Idle, so the cancellation must not be caught
+        // as a discovery failure landing Failed after that Idle write.
+        every { serverDiscoveryRepository.discoverLocalServers() } returns
+            flow<DiscoveredServer> { awaitCancellation() }
+
+        viewModel.startDiscovery()
+        advanceUntilIdle()
+        assertEquals(AddServerDiscoveryPhase.Running, viewModel.uiState.value.discoveryPhase)
+
+        viewModel.stopDiscovery()
+        assertEquals(AddServerDiscoveryPhase.Idle, viewModel.uiState.value.discoveryPhase)
+
+        advanceUntilIdle()
         assertEquals(AddServerDiscoveryPhase.Idle, viewModel.uiState.value.discoveryPhase)
     }
 }

@@ -50,27 +50,28 @@ class HiddenContentRepositoryImpl(
 
     private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
 
-    private val _snapshot = MutableStateFlow(HiddenContentSnapshot())
-    override val snapshot: StateFlow<HiddenContentSnapshot> = _snapshot
-
     private val _snoozedUntil = MutableStateFlow(0L)
     override val hidePromptSnoozedUntilMs: StateFlow<Long> = _snoozedUntil
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private val mirror = JsonSnapshotMirror(
+        dataStore = dataStore,
+        scope = scope,
+        key = KEY_SNAPSHOT_JSON,
+        serializer = HiddenContentSnapshot.serializer(),
+        json = json,
+        initial = HiddenContentSnapshot(),
+        onHydrate = { prefs -> _snoozedUntil.value = prefs[KEY_SNOOZED_UNTIL] ?: 0L },
+    )
+
+    override val snapshot: StateFlow<HiddenContentSnapshot> = mirror.value
+
     init {
-        val store = dataStore
         val appScope = scope
-        if (store != null && appScope != null) {
+        if (dataStore != null && appScope != null) {
             appScope.launch {
                 runCatchingRethrowingCancellation {
-                    val prefs = store.data.first()
-                    prefs[KEY_SNAPSHOT_JSON]?.let { text ->
-                        runCatchingRethrowingCancellation {
-                            json.decodeFromString<HiddenContentSnapshot>(text)
-                        }.getOrNull()?.let { _snapshot.value = it }
-                    }
-                    _snoozedUntil.value = prefs[KEY_SNOOZED_UNTIL] ?: 0L
                     migrateLegacyOnce()
                 }
             }
@@ -85,10 +86,11 @@ class HiddenContentRepositoryImpl(
                 // Server is the authority on pull — but keep purely-local rows the
                 // server rejected (offline writes): merge by (item, scope) key with
                 // the server row winning collisions.
-                val serverKeys = entries.map { it.itemId to it.scope }.toSet()
-                val localOnly = _snapshot.value.entries.filter { (it.itemId to it.scope) !in serverKeys }
-                _snapshot.value = HiddenContentSnapshot(entries = entries + localOnly)
-                persistSnapshot()
+                mirror.update { snapshot ->
+                    val serverKeys = entries.map { it.itemId to it.scope }.toSet()
+                    val localOnly = snapshot.entries.filter { (it.itemId to it.scope) !in serverKeys }
+                    HiddenContentSnapshot(entries = entries + localOnly)
+                }
             }
         }
     }
@@ -106,30 +108,33 @@ class HiddenContentRepositoryImpl(
             seriesId = seriesId ?: if (targetType == HiddenTargetType.SERIES) itemId else null,
             createdAt = wallNowMillis(),
         )
-        _snapshot.value = HiddenContentSnapshot(
-            entries = _snapshot.value.entries.filterNot { it.itemId == itemId && it.scope == scope } + entry,
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            HiddenContentSnapshot(
+                entries = snapshot.entries.filterNot { it.itemId == itemId && it.scope == scope } + entry,
+            )
+        }
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.hideContent(itemId, targetType, scope, entry.seriesId)
             .onSuccess { serverEntry ->
-                _snapshot.value = HiddenContentSnapshot(
-                    entries = _snapshot.value.entries.filterNot {
-                        it.itemId == itemId && it.scope == scope
-                    } + serverEntry,
-                )
-                persistSnapshot()
+                mirror.update { snapshot ->
+                    HiddenContentSnapshot(
+                        entries = snapshot.entries.filterNot {
+                            it.itemId == itemId && it.scope == scope
+                        } + serverEntry,
+                    )
+                }
             }
     }
 
     override suspend fun unhide(itemId: String, scope: HiddenScope?) {
-        _snapshot.value = HiddenContentSnapshot(
-            entries = _snapshot.value.entries.filterNot {
-                it.itemId == itemId && (scope == null || it.scope == scope)
-            },
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            HiddenContentSnapshot(
+                entries = snapshot.entries.filterNot {
+                    it.itemId == itemId && (scope == null || it.scope == scope)
+                },
+            )
+        }
         mirrorLegacyClears(itemId, scope)
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
@@ -137,14 +142,15 @@ class HiddenContentRepositoryImpl(
     }
 
     override suspend fun clear(scope: HiddenScope?) {
-        _snapshot.value = HiddenContentSnapshot(
-            entries = if (scope == null) {
-                emptyList()
-            } else {
-                _snapshot.value.entries.filterNot { it.scope == scope }
-            },
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            HiddenContentSnapshot(
+                entries = if (scope == null) {
+                    emptyList()
+                } else {
+                    snapshot.entries.filterNot { it.scope == scope }
+                },
+            )
+        }
         val api = routes ?: return
         if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.clearHiddenContent(scope)
@@ -220,14 +226,6 @@ class HiddenContentRepositoryImpl(
         }
         if (scope == null || scope == HiddenScope.CONTINUE_WATCHING || scope == HiddenScope.GLOBAL) {
             editor.edit { homeDiscovery.unhideCwItem(itemId) }
-        }
-    }
-
-    private suspend fun persistSnapshot() {
-        val store = dataStore ?: return
-        val text = json.encodeToString(HiddenContentSnapshot.serializer(), _snapshot.value)
-        runCatchingRethrowingCancellation {
-            store.edit { it[KEY_SNAPSHOT_JSON] = text }
         }
     }
 

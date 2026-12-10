@@ -21,6 +21,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,10 +36,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Rule
 
@@ -213,6 +216,30 @@ class SettingsViewModelBackupExportTest {
         advanceUntilIdle()
 
         assertEquals(SettingsUserMessage.BackupExportFailed("store sealed"), vm.messages.first())
+    }
+
+    @Test
+    fun `exportSettings cancelled mid-snapshot does not report failure`() = vmTest {
+        // The snapshot suspends on the gate; cancelling the VM scope there
+        // must propagate out of the export — no BackupExportFailed outcome.
+        val gate = CompletableDeferred<UserPreferencesStore.SettingsBackupSnapshot>()
+        coEvery { preferencesStore.snapshotForBackup() } coAnswers { gate.await() }
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.exportSettings("backup:any")
+        advanceUntilIdle()
+
+        vm.viewModelScope.cancel()
+        advanceUntilIdle()
+        gate.complete(
+            UserPreferencesStore.SettingsBackupSnapshot(slices = emptyMap(), extras = AppRuntimeState()),
+        )
+        advanceUntilIdle()
+
+        assertNull(
+            withTimeoutOrNull(1_000) { vm.messages.first() },
+            "a cancelled export must not surface a failure outcome",
+        )
     }
 
     // ------------------------------------------------- session auto-refresh

@@ -10,6 +10,7 @@ import com.raulshma.jellyplay.core.model.ScanProgress
 import com.raulshma.jellyplay.core.model.SelectionState
 import com.raulshma.jellyplay.core.model.sortSizeBytes
 import com.raulshma.jellyplay.core.model.UserInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -190,6 +191,8 @@ class MediaCleanupScanStateHolder(
             val resultJson = scanResultJson(scanId)
             if (resultJson.isNullOrBlank()) emptyList()
             else json.decodeFromString<List<MediaItemStub>>(resultJson)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }

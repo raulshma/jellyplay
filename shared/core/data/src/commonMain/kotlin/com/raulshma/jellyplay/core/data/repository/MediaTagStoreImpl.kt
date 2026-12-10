@@ -1,8 +1,8 @@
 package com.raulshma.jellyplay.core.data.repository
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -48,9 +50,6 @@ class MediaTagStoreImpl(
 
     private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
 
-    private val _entries = MutableStateFlow<Map<String, MediaTagEntry>>(emptyMap())
-    override val entries: StateFlow<Map<String, MediaTagEntry>> = _entries
-
     private val _entriesByProvider = MutableStateFlow<Map<String, MediaTagEntry>>(emptyMap())
     override val entriesByProvider: StateFlow<Map<String, MediaTagEntry>> = _entriesByProvider
 
@@ -70,6 +69,38 @@ class MediaTagStoreImpl(
     private var filterRevision: String? = null
     private var stripDigest: String? = null
 
+    private val mirror = JsonSnapshotMirror(
+        dataStore = dataStore,
+        scope = scope,
+        key = KEY_SNAPSHOT_JSON,
+        serializer = MapSerializer(String.serializer(), MediaTagEntry.serializer()),
+        json = json,
+        initial = emptyMap(),
+        persistTransform = { entries ->
+            if (entries.size > MAX_PERSISTED_ENTRIES) {
+                entries.entries
+                    .sortedByDescending { it.value.revision }
+                    .take(MAX_PERSISTED_ENTRIES)
+                    .associate { it.key to it.value }
+            } else {
+                entries
+            }
+        },
+        extraPersist = { _ ->
+            this[KEY_CURSOR] = cursor
+            filterRevision?.let { this[KEY_FILTER_REVISION] = it }
+            stripDigest?.let { this[KEY_STRIP_DIGEST] = it }
+        },
+        onHydrate = { prefs ->
+            cursor = prefs[KEY_CURSOR] ?: 0L
+            filterRevision = prefs[KEY_FILTER_REVISION]
+            stripDigest = prefs[KEY_STRIP_DIGEST]
+        },
+        onApply = { merged -> _entriesByProvider.value = providerIndex(merged.values) },
+    )
+
+    override val entries: StateFlow<Map<String, MediaTagEntry>> = mirror.value
+
     init {
         val appScope = scope
         if (appScope != null) {
@@ -80,28 +111,10 @@ class MediaTagStoreImpl(
                     }
                 }
             }
-            dataStore?.let { store ->
-                appScope.launch {
-                    runCatchingRethrowingCancellation {
-                        val prefs = store.data.first()
-                        prefs[KEY_SNAPSHOT_JSON]?.let { text ->
-                            runCatchingRethrowingCancellation {
-                                json.decodeFromString<Map<String, MediaTagEntry>>(text)
-                            }.getOrNull()?.let { snapshot ->
-                                _entries.value = snapshot
-                                _entriesByProvider.value = providerIndex(snapshot.values)
-                            }
-                        }
-                        cursor = prefs[KEY_CURSOR] ?: 0L
-                        filterRevision = prefs[KEY_FILTER_REVISION]
-                        stripDigest = prefs[KEY_STRIP_DIGEST]
-                    }
-                }
-            }
         }
     }
 
-    override fun entryFor(itemId: String): MediaTagEntry? = _entries.value[mediaTagKey(itemId)]
+    override fun entryFor(itemId: String): MediaTagEntry? = entries.value[mediaTagKey(itemId)]
 
     override fun entryForProvider(kind: String, providerId: String): MediaTagEntry? =
         _entriesByProvider.value[providerKey(kind, providerId)]
@@ -112,6 +125,7 @@ class MediaTagStoreImpl(
         val userId = currentUserId() ?: return
         gatedCall.call(routes, JellyPlayPluginFeatures.TagCache, Unit) { api ->
             mutex.withLock {
+                mirror.awaitHydrated()
                 val delta = api.getTagCache(
                     userId = userId,
                     since = cursor,
@@ -119,17 +133,19 @@ class MediaTagStoreImpl(
                     knownStrip = stripDigest,
                 ).getOrNull()
                 if (delta != null) {
-                    val merged = if (delta.full) {
-                        delta.entries.associateBy { mediaTagKey(it.itemId) }
-                    } else {
-                        _entries.value + delta.entries.associateBy { mediaTagKey(it.itemId) }
-                    }
-                    applyEntries(merged)
-                    cursor = delta.headRevision.takeIf { it > 0 } ?: merged.values.maxOfOrNull { it.revision } ?: cursor
-                    filterRevision = delta.filterRevision.takeIf { it.isNotEmpty() }
-                    stripDigest = delta.stripDigest.takeIf { it.isNotEmpty() }
+                    val deltaEntries = delta.entries.associateBy { mediaTagKey(it.itemId) }
                     delta.facets?.let { _facets.value = it }
-                    persistLocked()
+                    mirror.update { current ->
+                        val merged = if (delta.full) {
+                            deltaEntries
+                        } else {
+                            current + deltaEntries
+                        }
+                        cursor = delta.headRevision.takeIf { it > 0 } ?: merged.values.maxOfOrNull { it.revision } ?: cursor
+                        filterRevision = delta.filterRevision.takeIf { it.isNotEmpty() }
+                        stripDigest = delta.stripDigest.takeIf { it.isNotEmpty() }
+                        merged
+                    }
                 }
             }
         }
@@ -156,8 +172,7 @@ class MediaTagStoreImpl(
             val entry = api.getTagCacheItem(itemId).getOrNull()
             if (entry != null) {
                 mutex.withLock {
-                    applyEntries(_entries.value + (mediaTagKey(entry.itemId) to entry))
-                    persistLocked()
+                    mirror.update { current -> current + (mediaTagKey(entry.itemId) to entry) }
                 }
             }
             entry
@@ -225,11 +240,6 @@ class MediaTagStoreImpl(
     private suspend fun currentUserId(): String? =
         identityStore?.activeUserId?.first()?.takeIf { it.isNotBlank() }
 
-    private fun applyEntries(merged: Map<String, MediaTagEntry>) {
-        _entries.value = merged
-        _entriesByProvider.value = providerIndex(merged.values)
-    }
-
     private fun providerIndex(entries: Collection<MediaTagEntry>): Map<String, MediaTagEntry> {
         val index = mutableMapOf<String, MediaTagEntry>()
         for (entry in entries) {
@@ -244,28 +254,6 @@ class MediaTagStoreImpl(
 
     private fun providerKey(kind: String, providerId: String): String =
         kind.lowercase() + ":" + providerId.lowercase()
-
-    /** Persists cursor + a capped newest-first snapshot (the offline mirror). Caller holds [mutex]. */
-    private suspend fun persistLocked() {
-        val store = dataStore ?: return
-        val capped = if (_entries.value.size > MAX_PERSISTED_ENTRIES) {
-            _entries.value.entries
-                .sortedByDescending { it.value.revision }
-                .take(MAX_PERSISTED_ENTRIES)
-                .associate { it.key to it.value }
-        } else {
-            _entries.value
-        }
-        val snapshotText = runCatchingRethrowingCancellation {
-            json.encodeToString(capped)
-        }.getOrNull() ?: return
-        store.edit { prefs ->
-            prefs[KEY_SNAPSHOT_JSON] = snapshotText
-            prefs[KEY_CURSOR] = cursor
-            filterRevision?.let { prefs[KEY_FILTER_REVISION] = it }
-            stripDigest?.let { prefs[KEY_STRIP_DIGEST] = it }
-        }
-    }
 
     companion object {
         private val KEY_SNAPSHOT_JSON = stringPreferencesKey("media_tags.snapshot_json")

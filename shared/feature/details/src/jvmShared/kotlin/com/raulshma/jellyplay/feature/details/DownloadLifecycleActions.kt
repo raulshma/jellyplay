@@ -527,6 +527,8 @@ internal class DownloadLifecycleActions(
                         ?: strings.get(Res.string.detail_error_download_failed)
                     messages.tryEmit(DetailMessage.Text(message))
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 messages.tryEmit(
                     DetailMessage.Text(UserErrorMessages.resolve(e, strings.get(Res.string.detail_error_download_failed))),

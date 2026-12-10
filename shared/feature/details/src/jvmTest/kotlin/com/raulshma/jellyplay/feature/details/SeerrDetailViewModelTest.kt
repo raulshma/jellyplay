@@ -25,6 +25,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -325,6 +326,30 @@ class SeerrDetailViewModelTest {
         val state = viewModel.uiState.value
         assertEquals("Fresh B", state.movieDetails?.title, "the stale A landing must not overwrite the showing B")
         assertFalse(state.isLoading)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun `loadDetails cancelled mid-flight does not settle loading off`() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect { /* warm */ } }
+        // The fetch is cancelled in flight: its suspension answers with a
+        // CancellationException, which must propagate — not be logged as a
+        // fetch failure and run the epoch-guarded settle after the catch.
+        val gate = CompletableDeferred<Unit>()
+        coEvery { seerrRepository.getMovieDetails(123) } coAnswers {
+            gate.await()
+            throw CancellationException("load cancelled")
+        }
+
+        viewModel.loadDetails(123, "movie")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isLoading, "a cancelled load must not settle isLoading off")
         assertNull(state.error)
     }
 
