@@ -87,7 +87,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -259,99 +258,30 @@ internal fun SeerrRequestPanel(
     val radarrServers = inputs.radarrServers
     val sonarrServers = inputs.sonarrServers
     val seasons = inputs.seasons
-    val tvIsAnime = inputs.tvIsAnime
     val singleSeasonOnly = inputs.singleSeasonRequestOnly
 
-    // The media-type gates live HERE — the one place that owns item.mediaType —
-    // so callers pass the raw seasons list and tvIsAnime flag undecorated.
-    val isTv = item.mediaType.equals("tv", ignoreCase = true)
-    val isAnime = isTv && tvIsAnime
-    val effectiveSeasons = if (isTv) seasons else emptyList()
+    // Selection state lives in [SeerrRequestSelectionSession], remembered per
+    // item exactly as the former `remember(item.id)` vars were keyed (manual
+    // picks still die with the composition — no saved-state, unchanged). The
+    // media-type gates are derived inside the session from the fed inputs;
+    // callers still pass the raw seasons list and tvIsAnime flag undecorated.
+    val session = remember(item.id) { SeerrRequestSelectionSession(item) }
+    // Sync during composition, not in a LaunchedEffect (the HomeHeroController
+    // precedent): the single onInputs transition applies each field's default
+    // in the same frame the inputs change, and the session's per-field
+    // applied-keys make replays no-ops. INVARIANT: `inputs` never derives
+    // from session output (it is folded from the holder snapshot upstream),
+    // so the snapshot writes inside onInputs cannot feed back into this key.
+    // The pure default rules stay in [SeerrRequestDefaults]; the per-field
+    // re-application guards are preserved in the session (see its KDoc).
+    remember(inputs) { session.onInputs(inputs) }
 
-    // State for selections
-    var selectedServerIndex by remember(item.id) { mutableStateOf(0) }
-    var selectedProfileIndex by remember(item.id) { mutableStateOf(0) }
-    var selectedRootFolderIndex by remember(item.id) { mutableStateOf(0) }
-    val selectedTags = remember(item.id) { mutableStateListOf<Int>() }
-    var selectAllSeasons by remember(item.id) { mutableStateOf(true) }
-    val selectedSeasonNumbers = remember(item.id) { mutableStateListOf<Int>() }
-    // Manual TVDB match (TV items Seerr could not match): the picked Sonarr
-    // candidate index (-1 = none) and the hand-typed TVDB id text.
-    var selectedTvdbIndex by remember(item.id) { mutableStateOf(-1) }
-    var manualTvdbId by remember(item.id) { mutableStateOf("") }
-
-    // Current server details
-    val currentRadarrServer = radarrServers.getOrNull(selectedServerIndex)
-    val currentSonarrServer = sonarrServers.getOrNull(selectedServerIndex)
-    val currentProfiles = if (isTv) currentSonarrServer?.profiles else currentRadarrServer?.profiles
-    val currentRootFolders = if (isTv) currentSonarrServer?.rootFolders else currentRadarrServer?.rootFolders
-    val currentTags = if (isTv) currentSonarrServer?.tags else currentRadarrServer?.tags
-    val availableSeasonNumbers = remember(effectiveSeasons) {
-        effectiveSeasons.mapNotNull { season -> season.seasonNumber }
-    }
-    val sortedSeasons = remember(effectiveSeasons) {
-        effectiveSeasons.sortedBy { it.seasonNumber }
-    }
-
-    // Default server per Jellyseerr: isDefault && !is4k (the app never requests
-    // 4K), falling back to the first server — a 4K instance flagged default
-    // must not win over the regular one. [SeerrRequestDefaults] owns the rule.
-    LaunchedEffect(isTv, radarrServers, sonarrServers) {
-        selectedServerIndex = if (isTv) {
-            SeerrRequestDefaults.defaultSonarrServerIndex(sonarrServers)
-        } else {
-            SeerrRequestDefaults.defaultRadarrServerIndex(radarrServers)
-        }
-    }
-
-    // Auto-select defaults when server changes
-    // Prefer nested server.defaults (from /service/ endpoint) over top-level fields;
-    // anime series use the per-server anime defaults like Jellyseerr's requester
-    LaunchedEffect(currentProfiles, isAnime) {
-        selectedProfileIndex = if (isTv) {
-            SeerrRequestDefaults.defaultProfileIndex(currentSonarrServer, currentProfiles, isAnime)
-        } else {
-            SeerrRequestDefaults.defaultProfileIndex(currentRadarrServer, currentProfiles)
-        }
-    }
-
-    LaunchedEffect(currentRootFolders, isAnime) {
-        selectedRootFolderIndex = if (isTv) {
-            SeerrRequestDefaults.defaultRootFolderIndex(currentSonarrServer, currentRootFolders, isAnime)
-        } else {
-            SeerrRequestDefaults.defaultRootFolderIndex(currentRadarrServer, currentRootFolders)
-        }
-    }
-
-    // Auto-select default tags when server or anime-ness changes (Jellyseerr
-    // re-applies defaults on those transitions; manual edits within a server
-    // are preserved) — the appliedTagsKey fold against
-    // [SeerrRequestDefaults.tagsApplicationKey].
-    var appliedTagsKey by remember(item.id) { mutableStateOf<Pair<Int?, Boolean>?>(null) }
-    LaunchedEffect(currentTags, isAnime) {
-        val serverId = if (isTv) currentSonarrServer?.id else currentRadarrServer?.id
-        val key = SeerrRequestDefaults.tagsApplicationKey(serverId, isAnime)
-        if (key == appliedTagsKey) return@LaunchedEffect
-        appliedTagsKey = key
-        selectedTags.clear()
-        selectedTags.addAll(
-            if (isTv) {
-                SeerrRequestDefaults.defaultTags(currentSonarrServer, isAnime)
-            } else {
-                SeerrRequestDefaults.defaultTags(currentRadarrServer)
-            },
-        )
-    }
-
-    // Select all seasons by default when seasons become available — unless
-    // the single-season cap is on, which also forces the all-switch off.
-    LaunchedEffect(effectiveSeasons, singleSeasonOnly) {
-        if (singleSeasonOnly) {
-            selectAllSeasons = false
-        } else if (SeerrRequestDefaults.selectAllSeasonsByDefault(effectiveSeasons, selectedSeasonNumbers)) {
-            selectAllSeasons = true
-        }
-    }
+    val isTv = session.isTv
+    val effectiveSeasons = session.effectiveSeasons
+    val currentProfiles = session.currentProfiles
+    val currentRootFolders = session.currentRootFolders
+    val currentTags = session.currentTags
+    val sortedSeasons = session.sortedSeasons
 
     // Debug log
     LaunchedEffect(radarrServers, sonarrServers) {
@@ -559,11 +489,8 @@ internal fun SeerrRequestPanel(
                             LabeledDropdown(
                                 label = if (isTv) stringResource(Res.string.core_ui_seerr_destination_server_sonarr) else stringResource(Res.string.core_ui_seerr_destination_server_radarr),
                                 options = serverNames,
-                                selectedIndex = selectedServerIndex,
-                                onSelected = {
-                                    selectedServerIndex = it
-                                    selectedTags.clear()
-                                },
+                                selectedIndex = session.selectedServerIndex,
+                                onSelected = { session.selectServer(it) },
                             )
                         }
                     }
@@ -574,8 +501,8 @@ internal fun SeerrRequestPanel(
                             LabeledDropdown(
                                 label = stringResource(Res.string.core_ui_seerr_quality_profile),
                                 options = currentProfiles.map { it.name },
-                                selectedIndex = selectedProfileIndex.coerceAtMost(currentProfiles.size - 1),
-                                onSelected = { selectedProfileIndex = it },
+                                selectedIndex = session.selectedProfileIndex.coerceAtMost(currentProfiles.size - 1),
+                                onSelected = { session.selectProfile(it) },
                             )
                         }
                     }
@@ -586,8 +513,8 @@ internal fun SeerrRequestPanel(
                             LabeledDropdown(
                                 label = stringResource(Res.string.core_ui_seerr_root_folder),
                                 options = currentRootFolders.map { it.path },
-                                selectedIndex = selectedRootFolderIndex.coerceAtMost(currentRootFolders.size - 1),
-                                onSelected = { selectedRootFolderIndex = it },
+                                selectedIndex = session.selectedRootFolderIndex.coerceAtMost(currentRootFolders.size - 1),
+                                onSelected = { session.selectRootFolder(it) },
                             )
                         }
                     }
@@ -606,13 +533,10 @@ internal fun SeerrRequestPanel(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     currentTags.forEach { tag ->
-                                        val isSelected = tag.id in selectedTags
+                                        val isSelected = tag.id in session.selectedTags
                                         FilterChip(
                                             selected = isSelected,
-                                            onClick = {
-                                                if (isSelected) selectedTags.remove(tag.id)
-                                                else selectedTags.add(tag.id)
-                                            },
+                                            onClick = { session.toggleTag(tag.id) },
                                             label = {
                                                 Text(
                                                     text = tag.label,
@@ -645,22 +569,12 @@ internal fun SeerrRequestPanel(
                                         .focusIndicator()
                                         .clip(ShapeCache.smooth12)
                                         .clickable {
-                                            selectAllSeasons = !selectAllSeasons
-                                            selectedSeasonNumbers.clear()
-                                            if (!selectAllSeasons) {
-                                                selectedSeasonNumbers.addAll(availableSeasonNumbers)
-                                            }
+                                            session.setAllSeasonsSelected(!session.selectAllSeasons)
                                         },
                                 ) {
                                     Switch(
-                                        checked = selectAllSeasons,
-                                        onCheckedChange = {
-                                            selectAllSeasons = it
-                                            selectedSeasonNumbers.clear()
-                                            if (!it) {
-                                                selectedSeasonNumbers.addAll(availableSeasonNumbers)
-                                            }
-                                        },
+                                        checked = session.selectAllSeasons,
+                                        onCheckedChange = { session.setAllSeasonsSelected(it) },
                                         colors = SwitchDefaults.colors(
                                             checkedTrackColor = colorScheme.primary,
                                         ),
@@ -678,47 +592,24 @@ internal fun SeerrRequestPanel(
                             }
                             items(sortedSeasons, key = { it.seasonNumber }, contentType = { "season" }) { season ->
                                 val seasonNumber = season.seasonNumber
-                                val isSelected = selectAllSeasons || seasonNumber in selectedSeasonNumbers
+                                val isSelected = session.selectAllSeasons || seasonNumber in session.selectedSeasonNumbers
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .focusIndicator()
                                         .clip(ShapeCache.smooth12)
-                                        .clickable {
-                                            if (singleSeasonOnly) {
-                                                // The cap: a row tap is a radio pick — one season at a time.
-                                                selectedSeasonNumbers.clear()
-                                                selectedSeasonNumbers.add(seasonNumber)
-                                            } else {
-                                                if (selectAllSeasons) {
-                                                    selectAllSeasons = false
-                                                    selectedSeasonNumbers.clear()
-                                                    selectedSeasonNumbers.addAll(availableSeasonNumbers)
-                                                }
-                                                if (isSelected) selectedSeasonNumbers.remove(seasonNumber)
-                                                else selectedSeasonNumbers.add(seasonNumber)
-                                            }
-                                        }
+                                        // Under the cap the session treats this as a radio pick.
+                                        .clickable { session.toggleSeason(seasonNumber) }
                                         .padding(vertical = 4.dp),
                                 ) {
                                     Checkbox(
                                         checked = isSelected,
-                                        onCheckedChange = {
-                                            if (singleSeasonOnly) {
-                                                if (it == true) {
-                                                    selectedSeasonNumbers.clear()
-                                                    selectedSeasonNumbers.add(seasonNumber)
-                                                }
-                                            } else {
-                                                if (selectAllSeasons) {
-                                                    selectAllSeasons = false
-                                                    selectedSeasonNumbers.clear()
-                                                    selectedSeasonNumbers.addAll(availableSeasonNumbers)
-                                                }
-                                                if (it == true) selectedSeasonNumbers.add(seasonNumber)
-                                                else selectedSeasonNumbers.remove(seasonNumber)
-                                            }
+                                        // The former checkbox callback's cap arm: only a check
+                                        // radio-picks under the cap — unchecking is a no-op there
+                                        // (the row tap above always re-picks). Guard stays here.
+                                        onCheckedChange = { checked ->
+                                            if (!singleSeasonOnly || checked) session.toggleSeason(seasonNumber)
                                         },
                                         colors = CheckboxDefaults.colors(
                                             checkedColor = colorScheme.primary,
@@ -778,16 +669,16 @@ internal fun SeerrRequestPanel(
                                         options = inputs.tvdbCandidates.map { candidate ->
                                             candidate.year?.let { "${candidate.title} ($it)" } ?: candidate.title
                                         },
-                                        selectedIndex = selectedTvdbIndex,
-                                        onSelected = { selectedTvdbIndex = it },
+                                        selectedIndex = session.selectedTvdbIndex,
+                                        onSelected = { session.selectTvdbCandidate(it) },
                                         emptyLabel = stringResource(Res.string.core_ui_seerr_tvdb_automatic),
                                     )
                                 }
                             }
                             item {
                                 OutlinedTextField(
-                                    value = manualTvdbId,
-                                    onValueChange = { text -> manualTvdbId = text.filter(Char::isDigit) },
+                                    value = session.manualTvdbId,
+                                    onValueChange = { text -> session.setManualTvdb(text) },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .focusIndicator(),
@@ -832,41 +723,8 @@ internal fun SeerrRequestPanel(
                             }
                             Spacer(Modifier.width(12.dp))
                             Button(
-                                onClick = {
-                                    val serverId = if (isTv) currentSonarrServer?.id else currentRadarrServer?.id
-                                    val profileId = currentProfiles?.getOrNull(selectedProfileIndex)?.id
-                                    val rootFolder = currentRootFolders?.getOrNull(selectedRootFolderIndex)?.path
-                                    val tags = selectedTags.toList().ifEmpty { null }
-
-                                    val resolvedSeasons = if (isTv) {
-                                        if (singleSeasonOnly) {
-                                            selectedSeasonNumbers.toList()
-                                        } else if (selectAllSeasons) {
-                                            availableSeasonNumbers
-                                        } else {
-                                            selectedSeasonNumbers.toList()
-                                        }
-                                    } else null
-
-                                    // Manual TVDB match: a hand-typed id wins over the picked
-                                    // Sonarr candidate; neither picked lets Seerr resolve it.
-                                    val tvdbId = if (isTv && inputs.needsTvdbMatch) {
-                                        manualTvdbId.toIntOrNull()
-                                            ?: inputs.tvdbCandidates.getOrNull(selectedTvdbIndex)?.tvdbId
-                                    } else null
-
-                                    onConfirm(
-                                        SeerrRequestSelection(
-                                            serverId = serverId,
-                                            profileId = profileId,
-                                            rootFolder = rootFolder,
-                                            tags = tags,
-                                            seasons = resolvedSeasons,
-                                            tvdbId = tvdbId,
-                                        ),
-                                    )
-                                },
-                                enabled = !isRequesting && (!isTv || (effectiveSeasons.isNotEmpty() && (if (singleSeasonOnly) selectedSeasonNumbers.size == 1 else (selectAllSeasons || selectedSeasonNumbers.isNotEmpty())))),
+                                onClick = { onConfirm(session.selection()) },
+                                enabled = !isRequesting && (!isTv || (effectiveSeasons.isNotEmpty() && (if (singleSeasonOnly) session.selectedSeasonNumbers.size == 1 else (session.selectAllSeasons || session.selectedSeasonNumbers.isNotEmpty())))),
                                 shape = ShapeCache.smooth12,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colorScheme.primary,
