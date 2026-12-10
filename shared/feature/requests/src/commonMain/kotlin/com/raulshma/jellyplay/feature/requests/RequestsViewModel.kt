@@ -34,6 +34,7 @@ import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.IdEnricher
 import com.raulshma.jellyplay.core.ui.viewmodel.PageAppender
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -677,26 +678,30 @@ class RequestsViewModel(
     fun removeQueueItem(tmdbId: Int, blocklist: Boolean, searchAgain: Boolean) {
         val item = _queueItems.value[tmdbId] ?: return
         launch {
-            _state.value = _state.value.copy(actionInProgress = true, actionError = null)
-            arrRepository.deleteQueueRow(item, blocklist, searchAgain)
-                .onSuccess {
+            runBusyAction(
+                start = { _state.value = _state.value.copy(actionInProgress = true, actionError = null) },
+                action = { arrRepository.deleteQueueRow(item, blocklist, searchAgain) },
+                onSuccess = {
                     // Drop the cached progress + item; refresh re-populates if still present.
                     _downloadProgress.update { it - tmdbId }
                     _queueItems.update { it - tmdbId }
                     loadRequests(refresh = true)
-                }
-                .onFailure { _state.value = _state.value.copy(actionError = it.message) }
-            _state.value = _state.value.copy(actionInProgress = false)
+                },
+                onFailure = { _state.value = _state.value.copy(actionError = it.message) },
+                settle = { _state.value = _state.value.copy(actionInProgress = false) },
+            )
         }
     }
 
     /** Queues a fresh search for [tmdbId] without removing anything. */
     fun searchAgainForTmdb(tmdbId: Int, kind: ArrServiceKind) {
         launch {
-            _state.value = _state.value.copy(actionInProgress = true, actionError = null)
-            arrRepository.searchForTmdb(tmdbId, kind)
-                .onFailure { _state.value = _state.value.copy(actionError = it.message) }
-            _state.value = _state.value.copy(actionInProgress = false)
+            runBusyAction(
+                start = { _state.value = _state.value.copy(actionInProgress = true, actionError = null) },
+                action = { arrRepository.searchForTmdb(tmdbId, kind) },
+                onFailure = { _state.value = _state.value.copy(actionError = it.message) },
+                settle = { _state.value = _state.value.copy(actionInProgress = false) },
+            )
         }
     }
 
@@ -870,12 +875,16 @@ class RequestsViewModel(
         if (ids.isEmpty()) return
         launch {
             _state.value = _state.value.copy(actionInProgress = true, actionError = null)
-            fanOutSemaphore.mapConcurrent(ids) { id -> action(id) }
-            _state.value = _state.value.copy(
-                actionInProgress = false,
-                selection = _state.value.selection.cleared(),
-            )
-            loadRequests(refresh = true)
+            try {
+                fanOutSemaphore.mapConcurrent(ids) { id -> action(id) }
+                _state.value = _state.value.copy(
+                    actionInProgress = false,
+                    selection = _state.value.selection.cleared(),
+                )
+                loadRequests(refresh = true)
+            } finally {
+                _state.value = _state.value.copy(actionInProgress = false)
+            }
         }
     }
 
@@ -923,17 +932,20 @@ class RequestsViewModel(
      * Shared body for the five single-request actions (the one-request
      * generalization of [runBulk]'s shape): flips [RequestsUiState.actionInProgress],
      * runs [action], refreshes the list on success and surfaces the failure
-     * message on [RequestsUiState.actionError]; the busy flag drops after
-     * either outcome. The success payload (e.g. the approved request) is
+     * message on [RequestsUiState.actionError]; the busy flag drops in the
+     * runner's finally — after either outcome, and also on a throw or
+     * cancellation. The success payload (e.g. the approved request) is
      * deliberately ignored.
      */
     private fun runRequestAction(action: suspend () -> Result<*>) {
         launch {
-            _state.value = _state.value.copy(actionInProgress = true, actionError = null)
-            action()
-                .onSuccess { loadRequests(refresh = true) }
-                .onFailure { _state.value = _state.value.copy(actionError = it.message) }
-            _state.value = _state.value.copy(actionInProgress = false)
+            runBusyAction(
+                start = { _state.value = _state.value.copy(actionInProgress = true, actionError = null) },
+                action = action,
+                onSuccess = { loadRequests(refresh = true) },
+                onFailure = { _state.value = _state.value.copy(actionError = it.message) },
+                settle = { _state.value = _state.value.copy(actionInProgress = false) },
+            )
         }
     }
 

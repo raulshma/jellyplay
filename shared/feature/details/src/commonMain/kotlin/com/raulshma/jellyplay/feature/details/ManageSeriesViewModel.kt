@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.SonarrSeriesOperations
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -206,8 +207,8 @@ class ManageSeriesViewModel internal constructor(
      * [failureFallback]. The optimistic monitor toggles (no busy slot —
      * revert-on-failure only) and [confirmDeleteEpisode] (its
      * isDeleting/pendingDelete settle after the arms) deliberately stay
-     * hand-written. Nothing is caught: a throwing [action] propagates
-     * exactly as the hand-written ladders let it.
+     * hand-written. Nothing is caught: a throwing [action] settles
+     * `actionTarget = null` in the runner's finally and then rethrows.
      */
     private fun runSeriesAction(
         target: ActionTarget,
@@ -217,17 +218,20 @@ class ManageSeriesViewModel internal constructor(
     ) {
         _uiState.update { it.copy(actionTarget = target) }
         launch {
-            action()
-                .onSuccess {
+            runBusyAction(
+                action = action,
+                onSuccess = {
                     _uiState.update { it.copy(actionTarget = null) }
                     messageChannel.trySend(ManageSeriesMessage.Text(successMessage))
-                }
-                .onFailure { e ->
+                },
+                onFailure = { e ->
                     _uiState.update { it.copy(actionTarget = null) }
                     messageChannel.trySend(
                         ManageSeriesMessage.Text(UserErrorMessages.resolve(e, failureFallback)),
                     )
-                }
+                },
+                settle = { _uiState.update { it.copy(actionTarget = null) } },
+            )
         }
     }
 

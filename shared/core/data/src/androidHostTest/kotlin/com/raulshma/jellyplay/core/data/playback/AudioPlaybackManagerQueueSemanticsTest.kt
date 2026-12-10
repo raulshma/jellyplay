@@ -220,11 +220,14 @@ class AudioPlaybackManagerQueueSemanticsTest {
             libraryApiClient = mockk(relaxed = true),
             playlistRepository = mockk(relaxed = true),
             downloadRepository = mockk(relaxed = true),
-            playbackRepository = playbackRepository,
             imageUrlProvider = imageUrlProvider,
-            playbackSourceResolver = playbackSourceResolver,
-            streamingQualityProvider = { com.raulshma.jellyplay.core.model.StreamingQuality.AUTO },
-            adaptiveBitrateSelector = mockk(relaxed = true),
+            audioTrackResolutionCore = AudioTrackResolutionCore(
+                detailFeed = browserDetailFeed,
+                playbackRepository = playbackRepository,
+                playbackSourceResolver = playbackSourceResolver,
+                adaptiveBitrateSelector = mockk(relaxed = true),
+                streamingQualityProvider = { com.raulshma.jellyplay.core.model.StreamingQuality.AUTO },
+            ),
             audioQueueFacadeProvider = { mockk<AudioQueueFacade>(relaxed = true) },
         )
 
@@ -234,7 +237,13 @@ class AudioPlaybackManagerQueueSemanticsTest {
             detailFeed = detailFeed,
             playbackRepository = playbackRepository,
             imageUrlProvider = imageUrlProvider,
-            playbackSourceResolver = playbackSourceResolver,
+            audioTrackResolutionCore = AudioTrackResolutionCore(
+                detailFeed = detailFeed,
+                playbackRepository = playbackRepository,
+                playbackSourceResolver = playbackSourceResolver,
+                adaptiveBitrateSelector = mockk(relaxed = true),
+                streamingQualityProvider = { com.raulshma.jellyplay.core.model.StreamingQuality.AUTO },
+            ),
             sessionManager = mockk(relaxed = true),
             audioStore = mockk(relaxed = true),
             audioEffectsStore = mockk(relaxed = true),

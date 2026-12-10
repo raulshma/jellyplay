@@ -14,6 +14,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.Res
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_grab_sent
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_import_sent
@@ -242,7 +243,8 @@ class ArrQueueViewModel(
      * single command, and dispatch its [Result] to EXACTLY ONE arm — the
      * caller's (optional) success arm, or the collapsed failure arm (Raw when
      * the exception carries a message, the unknown-error resource otherwise).
-     * The busy flag settles once after either arm. The success arm defaults
+     * The busy flag settles in the runner's finally — after either arm, and
+     * also on a throw or cancellation. The success arm defaults
      * to empty: the single-row delete's follow-up choreography lives in the
      * repository's deep [ArrRepository.deleteQueueRow], so the ladder call
      * has nothing to run on success.
@@ -252,13 +254,17 @@ class ArrQueueViewModel(
         onSuccess: suspend () -> Unit = {},
     ) {
         launch {
-            _state.value = _state.value.copy(actionInProgress = true, actionConfirmation = _state.value.actionConfirmation.clear())
-            action()
-                .onSuccess { onSuccess() }
-                .onFailure { e ->
+            runBusyAction(
+                start = {
+                    _state.value = _state.value.copy(actionInProgress = true, actionConfirmation = _state.value.actionConfirmation.clear())
+                },
+                action = action,
+                onSuccess = { onSuccess() },
+                onFailure = { e ->
                     messageChannel.trySend(e.message?.let { ArrQueueMessage.Raw(it) } ?: ArrQueueMessage.Error(Res.string.arrqueue_unknown_error))
-                }
-            _state.value = _state.value.copy(actionInProgress = false)
+                },
+                settle = { _state.value = _state.value.copy(actionInProgress = false) },
+            )
         }
     }
 

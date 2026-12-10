@@ -16,6 +16,7 @@ import com.raulshma.jellyplay.core.model.arr.ReleaseSearchState
 import com.raulshma.jellyplay.core.model.arr.ReleaseSearchStateMachine
 import com.raulshma.jellyplay.core.model.arr.ReleaseSort
 import com.raulshma.jellyplay.core.model.arr.needsOverride
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_add_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_added
@@ -279,7 +280,8 @@ internal class ArrAddHolder(
         _state.value = ArrAddUiState(target = target, isLoading = true)
         val operations = ops ?: return
         scope.launch {
-            operations.serverOptions(target.kind).fold(
+            runBusyAction(
+                action = { operations.serverOptions(target.kind) },
                 onSuccess = { options ->
                     val first = options.firstOrNull()
                     _state.update {
@@ -298,6 +300,7 @@ internal class ArrAddHolder(
                         it.copy(isLoading = false, error = e.message ?: strings.get(Res.string.detail_arr_add_failed))
                     }
                 },
+                settle = { _state.update { it.copy(isLoading = false) } },
             )
         }
     }
@@ -344,43 +347,45 @@ internal class ArrAddHolder(
         val rootFolder = current.rootFolderPath ?: return
         _state.update { it.copy(isAdding = true, error = null) }
         scope.launch {
-            val result = if (target.kind == ArrServiceKind.RADARR) {
-                val tmdbId = target.tmdbId
-                if (tmdbId == null) {
-                    Result.failure(IllegalStateException("missing tmdb id"))
-                } else {
-                    operations.addMovie(
-                        ArrAddMovieRequest(
-                            tmdbId = tmdbId,
-                            serverId = current.selectedServerId,
-                            qualityProfileId = profileId,
-                            rootFolderPath = rootFolder,
-                            monitored = current.monitored,
-                            minimumAvailability = current.minimumAvailability,
-                            searchForMovie = current.searchAfterAdd,
-                        ),
-                    )
-                }
-            } else {
-                val tvdbId = target.tvdbId
-                if (tvdbId == null) {
-                    Result.failure(IllegalStateException("missing tvdb id"))
-                } else {
-                    operations.addSeries(
-                        ArrAddSeriesRequest(
-                            tvdbId = tvdbId,
-                            serverId = current.selectedServerId,
-                            qualityProfileId = profileId,
-                            rootFolderPath = rootFolder,
-                            monitored = current.monitored,
-                            seasonFolder = current.seasonFolder,
-                            seriesType = current.seriesType,
-                            searchForMissingEpisodes = current.searchAfterAdd,
-                        ),
-                    )
-                }
-            }
-            result.fold(
+            runBusyAction(
+                action = {
+                    if (target.kind == ArrServiceKind.RADARR) {
+                        val tmdbId = target.tmdbId
+                        if (tmdbId == null) {
+                            Result.failure(IllegalStateException("missing tmdb id"))
+                        } else {
+                            operations.addMovie(
+                                ArrAddMovieRequest(
+                                    tmdbId = tmdbId,
+                                    serverId = current.selectedServerId,
+                                    qualityProfileId = profileId,
+                                    rootFolderPath = rootFolder,
+                                    monitored = current.monitored,
+                                    minimumAvailability = current.minimumAvailability,
+                                    searchForMovie = current.searchAfterAdd,
+                                ),
+                            )
+                        }
+                    } else {
+                        val tvdbId = target.tvdbId
+                        if (tvdbId == null) {
+                            Result.failure(IllegalStateException("missing tvdb id"))
+                        } else {
+                            operations.addSeries(
+                                ArrAddSeriesRequest(
+                                    tvdbId = tvdbId,
+                                    serverId = current.selectedServerId,
+                                    qualityProfileId = profileId,
+                                    rootFolderPath = rootFolder,
+                                    monitored = current.monitored,
+                                    seasonFolder = current.seasonFolder,
+                                    seriesType = current.seriesType,
+                                    searchForMissingEpisodes = current.searchAfterAdd,
+                                ),
+                            )
+                        }
+                    }
+                },
                 onSuccess = {
                     val serviceName = if (target.kind == ArrServiceKind.RADARR) "Radarr" else "Sonarr"
                     messages.tryEmit(
@@ -397,6 +402,7 @@ internal class ArrAddHolder(
                         )
                     }
                 },
+                settle = { _state.update { it.copy(isAdding = false) } },
             )
         }
     }

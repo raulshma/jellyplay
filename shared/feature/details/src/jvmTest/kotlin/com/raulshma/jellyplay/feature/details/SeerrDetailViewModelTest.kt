@@ -25,6 +25,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -294,6 +295,37 @@ class SeerrDetailViewModelTest {
         // After the full load, the new title replaces the old and no error lingers.
         assertEquals("Second", viewModel.uiState.value.movieDetails?.title)
         assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `a superseded loadDetails landing after the newer load does not overwrite it`() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect { /* warm */ } }
+        // The A fetch parks on the gate; loadDetails launches are untracked,
+        // so nothing cancels A when B starts — only the epoch guard drops
+        // A's landing (and settle) once it finally resolves.
+        val gate = CompletableDeferred<Unit>()
+        coEvery { seerrRepository.getMovieDetails(111) } coAnswers {
+            gate.await()
+            Result.success(SeerrMovieDetails(id = 111, title = "Stale A"))
+        }
+        coEvery { seerrRepository.getMovieDetails(222) } returns Result.success(
+            SeerrMovieDetails(id = 222, title = "Fresh B"),
+        )
+
+        viewModel.loadDetails(111, "movie")
+        advanceUntilIdle() // A is parked inside its fetch
+        viewModel.loadDetails(222, "movie")
+        advanceUntilIdle() // B lands whole
+        assertEquals("Fresh B", viewModel.uiState.value.movieDetails?.title)
+        assertFalse(viewModel.uiState.value.isLoading)
+
+        gate.complete(Unit) // A's answer finally lands — after B
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Fresh B", state.movieDetails?.title, "the stale A landing must not overwrite the showing B")
+        assertFalse(state.isLoading)
+        assertNull(state.error)
     }
 
     // ── toggleSeason / episode loading ──────────────────────────────────

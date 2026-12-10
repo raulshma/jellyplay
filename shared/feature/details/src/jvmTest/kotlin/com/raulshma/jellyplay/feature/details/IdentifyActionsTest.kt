@@ -13,6 +13,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -112,6 +115,27 @@ class IdentifyActionsTest {
         assertTrue(actions.identifyState.value.hasSearched)
         assertEquals(results, actions.identifyState.value.results)
         assertFalse(actions.identifyState.value.isSearching)
+    }
+
+    @Test
+    fun `searchIdentify throwing repo settles isSearching instead of wedging it`() = runTest {
+        val boom = RuntimeException("search blew up")
+        coEvery { editorRepository.identifyRemoteSearch(any()) } throws boom
+        val escaped = mutableListOf<Throwable>()
+        val handler = CoroutineExceptionHandler { _, e -> escaped += e }
+        // SupervisorJob + handler so the rethrown failure lands in the captured
+        // list instead of failing the test harness (the
+        // DeferredFetchCoordinatorTest precedent).
+        val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher() + handler)
+        val actions = actions(scope, seriesSession())
+        actions.openIdentifyScreenItem()
+        actions.searchIdentify() // Unconfined: runs eagerly to the throw
+
+        assertFalse(
+            actions.identifyState.value.isSearching,
+            "a throwing search must settle isSearching, not wedge it",
+        )
+        assertTrue(escaped.single() === boom, "the throw still propagates after the settle")
     }
 
     @Test

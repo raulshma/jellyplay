@@ -5,6 +5,9 @@ import com.raulshma.jellyplay.core.data.playback.AudioEffectsSession
 import com.raulshma.jellyplay.core.data.playback.AudioPlayerEngine
 import com.raulshma.jellyplay.core.data.playback.AudioQueueFacade
 import com.raulshma.jellyplay.core.data.playback.AudioQueueManager
+import com.raulshma.jellyplay.core.data.playback.AudioTrackResolutionCore
+import com.raulshma.jellyplay.core.data.playback.AudioTrackResolutionPrecedence
+import com.raulshma.jellyplay.core.data.playback.toResolvedAudioTrack
 import com.raulshma.jellyplay.core.data.playback.AudioTrackResolver
 import com.raulshma.jellyplay.core.data.playback.DefaultAudioQueueFacade
 import com.raulshma.jellyplay.core.data.playback.DesktopAudioQueueManager
@@ -65,9 +68,10 @@ import org.koin.dsl.module
  *   concrete instance is wired into the queue manager so effect mutations
  *   reach the engine live. [AudioPlayerCast] is the never-connected desktop
  *   cast seam.
- * - Per-item stream resolution rides [DesktopAudioSourceResolver] — the same
- *   shared `PlaybackRepository.getStreamUrl` overload + adaptive bitrate tier
- *   the Android audio browser uses, with auth in the `ApiKey` URL parameter
+ * - Per-item stream resolution rides the shared resolution core
+ *   (`AudioTrackResolutionCore.toResolvedAudioTrack`, core:data) — the same
+ *   `PlaybackRepository.getStreamUrl` overload + adaptive bitrate tier the
+ *   Android audio browser uses, with auth in the `ApiKey` URL parameter
  *   (no request headers, matching Android's header-less media3 stack).
  *
  * Engine construction stays lazy (video factory defers until the session asks;
@@ -119,13 +123,22 @@ val desktopPlayerModule: Module = module {
 
     single<AudioTrackResolver> {
         val playbackStore = get<PlaybackStore>()
-        DesktopAudioSourceResolver(
+        val core = AudioTrackResolutionCore(
             detailFeed = get(),
             playbackRepository = get(),
             playbackSourceResolver = get(),
             adaptiveBitrateSelector = get(),
             streamingQualityProvider = { playbackStore.playback.first().streamingQuality },
         )
+        // LOCAL_WINS — the former DesktopAudioSourceResolver's concurrent
+        // detail+local ladder, now the shared core + its desktop mapping.
+        AudioTrackResolver { itemId, startPositionMs ->
+            core.resolve(
+                itemId = itemId,
+                startPositionMs = startPositionMs,
+                precedence = AudioTrackResolutionPrecedence.LOCAL_WINS,
+            )?.toResolvedAudioTrack()
+        }
     }
 
     // ── Cross-player exclusivity (PlaybackFocus) ───────────────────────────

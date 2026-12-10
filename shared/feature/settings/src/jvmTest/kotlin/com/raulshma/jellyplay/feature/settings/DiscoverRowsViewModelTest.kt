@@ -32,6 +32,7 @@ import com.raulshma.jellyplay.core.model.DiscoverRowConfig
 import com.raulshma.jellyplay.core.model.DiscoverRowSource
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PersonRef
 import com.raulshma.jellyplay.core.model.PlayedStatus
 import com.raulshma.jellyplay.core.model.SeerrRowMedia
 import com.raulshma.jellyplay.core.model.SeerrRowSort
@@ -346,6 +347,37 @@ class DiscoverRowsViewModelTest {
         assertNotNull(draft)
         assertEquals(listOf("Fresh"), draft.previewItems.map { it.name }, "the stale 6.0 items must not land on the 7.0 draft")
         assertFalse(draft.previewLoading)
+    }
+
+    // ---------------------------------------------------------------- people search: epoch guard
+
+    @Test
+    fun `a slow people lookup landing after a blank clear does not resurrect results`() = runTest(mainDispatcherRule.testDispatcher) {
+        // Non-cooperative fake (the stale-preview shape above): the lookup
+        // parks on the gate, then returns NORMALLY into the already-cancelled
+        // job — only the epoch bump on the blank poke keeps its landing out.
+        val gate = CompletableDeferred<Unit>()
+        coEvery { libraryApiClient.getPeople(any(), any(), any()) } coAnswers {
+            try {
+                withContext(NonCancellable) { gate.await() }
+            } catch (_: CancellationException) {
+                // swallowed at the repository boundary
+            }
+            Result.success(listOf(PersonRef(id = "p1", name = "Alice A")))
+        }
+
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.searchPeople("alice")
+        advanceUntilIdle() // debounce elapsed, the lookup is parked on the gate
+
+        vm.searchPeople("   ") // blank poke: clears now and bumps the epoch
+        assertEquals(emptyList(), vm.peopleResults.value)
+
+        gate.complete(Unit) // the older answer finally lands — after the clear
+        advanceUntilIdle()
+
+        assertEquals(emptyList<PersonRef>(), vm.peopleResults.value, "the stale lookup must not resurrect results over the blank clear")
     }
 
     // ---------------------------------------------------------------- quick-start templates

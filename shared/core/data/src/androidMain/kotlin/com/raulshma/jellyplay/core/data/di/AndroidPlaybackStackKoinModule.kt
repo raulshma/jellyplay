@@ -18,6 +18,7 @@ import com.raulshma.jellyplay.core.data.playback.AudioServiceSurface
 import com.raulshma.jellyplay.core.data.playback.NowPlayingSurface
 import com.raulshma.jellyplay.core.data.playback.AudioPlayerEngine
 import com.raulshma.jellyplay.core.data.playback.AudioStreamCache
+import com.raulshma.jellyplay.core.data.playback.AudioTrackResolutionCore
 import com.raulshma.jellyplay.core.data.playback.DefaultAudioQueueFacade
 import com.raulshma.jellyplay.core.data.playback.ExoAmbientVideoPlayer
 import com.raulshma.jellyplay.core.data.playback.NowPlayingVerdict
@@ -41,12 +42,26 @@ import org.koin.dsl.module
  */
 internal fun androidPlaybackStackModule(context: Context): Module = module {
     // ── Playback stack (media3) ─────────────────────────────────────────
-    // The library/browse ladder is DI-OWNED since the manager's constructor
-    // diet: its five family deps (music catalogue / collection reads /
-    // playlists / downloads / adaptive bitrate) resolve as the same singles
-    // the manager used to forward, and the streaming-quality read rides the
+    // The one track-resolution core: the detail+local ladder and the
+    // tier-capped stream-URL build the browser, the manager's play path
+    // and the crossfader used to inline four times over. Same seams each
+    // adapter read before (detail feed / playback repository / local
+    // source / adaptive bitrate); the streaming-quality read rides the
     // store directly (the manager used to hand a lambda over its own
     // collect-cached playback slice — same value, read at the source).
+    single {
+        AudioTrackResolutionCore(
+            detailFeed = get(),
+            playbackRepository = get(),
+            playbackSourceResolver = get(),
+            adaptiveBitrateSelector = get(),
+            streamingQualityProvider = { get<PlaybackStore>().playback.value.streamingQuality },
+        )
+    }
+    // The library/browse ladder is DI-OWNED since the manager's constructor
+    // diet: its browse family deps (music catalogue / collection reads /
+    // playlists / downloads) resolve as the same singles the manager used
+    // to forward.
     single {
         AudioLibraryBrowser(
             // The manager's default playback scope (SupervisorJob +
@@ -61,11 +76,8 @@ internal fun androidPlaybackStackModule(context: Context): Module = module {
             musicCatalogue = get(),
             playlistRepository = get(),
             downloadRepository = get(),
-            playbackRepository = get(),
             imageUrlProvider = get(),
-            playbackSourceResolver = get(),
-            streamingQualityProvider = { get<PlaybackStore>().playback.value.streamingQuality },
-            adaptiveBitrateSelector = get(),
+            audioTrackResolutionCore = get(),
             // Call-time facade access — a direct dep would be circular
             // (browser ← manager ← facade). Resolved only when a controller
             // (Android Auto) issues setMediaItems, well after construction.
@@ -80,7 +92,7 @@ internal fun androidPlaybackStackModule(context: Context): Module = module {
             libraryBrowser = get(),
             playbackRepository = get(),
             imageUrlProvider = get(),
-            playbackSourceResolver = get(),
+            audioTrackResolutionCore = get(),
             sessionManager = get(),
             audioStore = get(),
             audioEffectsStore = get(),

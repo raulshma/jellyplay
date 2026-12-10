@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.data.repository.RadarrMovieOperations
 import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,8 +134,8 @@ class ManageMovieViewModel internal constructor(
      * state transform (so the re-read movie landing and the monitored revert
      * stay atomic with the clear), then the caller's success side-effects, or
      * the failure message resolved against [failureFallback]. Nothing is
-     * caught: a throwing [action] propagates exactly as the hand-written
-     * ladders let it (Result failures ride the arms above).
+     * caught: a throwing [action] settles `busyAction = null` in the runner's
+     * finally and then rethrows (Result failures ride the arms above).
      */
     private fun <T> runMovieAction(
         busyAction: MovieAction,
@@ -147,17 +148,20 @@ class ManageMovieViewModel internal constructor(
     ) {
         _uiState.update { start(it).copy(busyAction = busyAction) }
         launch {
-            action()
-                .onSuccess { updated ->
+            runBusyAction(
+                action = action,
+                onSuccess = { updated ->
                     _uiState.update { successState(it, updated).copy(busyAction = null) }
                     onSuccessSideEffect()
-                }
-                .onFailure { e ->
+                },
+                onFailure = { e ->
                     _uiState.update { failureState(it).copy(busyAction = null) }
                     messageChannel.trySend(
                         ManageMovieMessage.Text(UserErrorMessages.resolve(e, failureFallback)),
                     )
-                }
+                },
+                settle = { _uiState.update { it.copy(busyAction = null) } },
+            )
         }
     }
 

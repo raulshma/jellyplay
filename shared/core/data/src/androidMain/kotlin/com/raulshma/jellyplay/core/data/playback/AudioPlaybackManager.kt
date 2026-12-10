@@ -85,7 +85,15 @@ class AudioPlaybackManager(
     private val libraryBrowser: AudioLibraryBrowser,
     private val playbackRepository: PlaybackRepository,
     private val imageUrlProvider: ImageUrlProvider,
-    private val playbackSourceResolver: PlaybackSourceResolver,
+    /**
+     * The shared track-resolution core: the detail-first ladder behind
+     * [resolvePlayTrack] (publish-error-before-probe included) lives there
+     * once; this manager keeps only the [AudioPlayTrack] mapping and the
+     * play-path choreography. DETAIL_FIRST detail-arm fields map verbatim
+     * from [AudioTrackResolution]; the stream URL the core builds there is
+     * ignored — the engine load re-resolves through the browser ladder.
+     */
+    private val audioTrackResolutionCore: AudioTrackResolutionCore,
     private val sessionManager: PlaybackSessionManager,
     private val audioStore: com.raulshma.jellyplay.core.datastore.audio.AudioStore,
     private val audioEffectsStore: com.raulshma.jellyplay.core.datastore.audioeffects.AudioEffectsStore,
@@ -527,9 +535,8 @@ class AudioPlaybackManager(
         scope = scope,
         context = context,
         effectsProcessor = effectsProcessor,
-        detailFeed = detailFeed,
         imageUrlProvider = imageUrlProvider,
-        playbackSourceResolver = playbackSourceResolver,
+        audioTrackResolutionCore = audioTrackResolutionCore,
         playbackRepository = playbackRepository,
         progressReporter = progressReporter,
         libraryBrowser = libraryBrowser,
@@ -933,9 +940,20 @@ class AudioPlaybackManager(
     }
 
     /**
-     * [AudioPlayPath.resolve] seam: the detail round-trip plus the queue-only
-     * local-file fallback ladder (the former ~50-line intra-file duplicate of
-     * the append/build/load choreography now folds into this one resolve).
+     * [AudioPlayPath.resolve] seam: the shared resolution core's
+     * DETAIL_FIRST ladder mapped onto [AudioPlayTrack] — the detail arm's
+     * fields verbatim, or the queue-only local fallback's reduced arm.
+     *
+     * The detail-failure publish rides the core's `onDetailFailure`
+     * callback — it fires BEFORE the local probe (the historical arm's
+     * order) and stays published on fallback (the arm never cleared it —
+     * the preserved quirk [AudioPlayTrack.reportsToServer] documents); the
+     * skeleton's failure arm re-publishes the same text, which StateFlow
+     * conflation drops. Queue-only local fallback: when the server detail
+     * fetch failed but a completed download exists on disk, play the local
+     * file — `resolveLocalSource` performs no getMediaDetail round-trip,
+     * so the COMPLETED classification survives even though the server call
+     * failed.
      *
      * Dead-code note: the historical restored-current-item resume override is
      * gone — `play()` claims `currentItemId = itemId` synchronously before
@@ -943,64 +961,49 @@ class AudioPlaybackManager(
      * recorded desktop parity note; resume is server-ticks only).
      */
     private suspend fun resolvePlayTrack(itemId: String): AudioPlayTrack? {
-        val detailResult = detailFeed.getMediaDetail(itemId, force = false)
-        val detail = detailResult.getOrNull()
+        val resolved = audioTrackResolutionCore.resolve(
+            itemId = itemId,
+            precedence = AudioTrackResolutionPrecedence.DETAIL_FIRST,
+            onDetailFailure = { state.setLoadError(it?.message ?: "Failed to load track") },
+        ) ?: return null
 
-        if (detail != null) {
-            val resumeTicks = detail.item.playbackPositionTicks ?: 0L
-            return AudioPlayTrack(
-                itemId = itemId,
-                startPositionMs = if (resumeTicks > 0) resumeTicks / 10_000 else 0L,
-                mediaSourceId = detail.mediaSources.firstOrNull()?.id,
-                title = detail.item.name,
-                artist = detail.item.albumArtist
-                    ?: detail.item.artistItems.firstOrNull()?.name
-                    ?: "",
-                artistId = detail.item.artistItems.firstOrNull()?.id,
-                album = detail.item.album,
-                lyricArtistName = detail.item.albumArtist
-                    ?: detail.item.artistItems.firstOrNull()?.name,
-                lyricTrackName = detail.item.name,
-                lyricDurationSec = detail.item.runTimeTicks?.let { it / 10_000_000.0 },
-                normalizationGain = detail.item.normalizationGain,
-                durationMs = detail.item.runTimeTicks?.let { it / 10_000 } ?: 0L,
-            )
-        }
-
-        // Queue-only local fallback: when the server detail fetch failed but a
-        // completed download exists on disk, play the local file.
-        // resolveLocalSource performs no getMediaDetail round-trip, so the
-        // COMPLETED classification survives even though the server call
-        // failed — preserving the historical queue-only fallback. The load
-        // error publishes BEFORE the local probe (the historical arm's
-        // order) and stays published on fallback (the arm never cleared it —
-        // the preserved quirk [AudioPlayTrack.reportsToServer] documents);
-        // the skeleton's failure arm re-publishes the same text, which
-        // StateFlow conflation drops).
-        val failureText = detailResult.exceptionOrNull()?.message ?: "Failed to load track"
-        state.setLoadError(failureText)
-        val local = playbackSourceResolver.resolveLocalSource(itemId)
-        return if (local != null) {
-            AudioPlayTrack(
-                itemId = itemId,
-                startPositionMs = 0L,
-                mediaSourceId = local.download.mediaSourceId,
-                title = local.title,
-                artist = local.offlineItem?.seriesName ?: "",
-                artistId = null,
-                album = "",
-                lyricArtistName = null,
-                lyricTrackName = local.title,
-                lyricDurationSec = null,
-                normalizationGain = null,
-                reportsToServer = false,
-                uri = local.uri,
-            )
-        } else {
-            // The specific failure text is already on the chassis error flow
-            // (published above, before the probe) — the skeleton's failure
-            // arm is a null no-op for this manager.
-            null
+        return when (resolved) {
+            is AudioTrackResolution.Local -> {
+                val local = resolved.local
+                AudioPlayTrack(
+                    itemId = itemId,
+                    startPositionMs = 0L,
+                    mediaSourceId = local.download.mediaSourceId,
+                    title = local.title,
+                    artist = local.offlineItem?.seriesName ?: "",
+                    artistId = null,
+                    album = "",
+                    lyricArtistName = null,
+                    lyricTrackName = local.title,
+                    lyricDurationSec = null,
+                    normalizationGain = null,
+                    durationMs = 0L,
+                    reportsToServer = false,
+                    uri = local.uri,
+                )
+            }
+            is AudioTrackResolution.Stream -> {
+                val resumeTicks = resolved.resumePositionTicks ?: 0L
+                AudioPlayTrack(
+                    itemId = itemId,
+                    startPositionMs = if (resumeTicks > 0) resumeTicks / 10_000 else 0L,
+                    mediaSourceId = resolved.mediaSourceId,
+                    title = resolved.detailTitle,
+                    artist = resolved.displayArtist,
+                    artistId = resolved.artistId,
+                    album = resolved.album,
+                    lyricArtistName = resolved.lyricArtistName,
+                    lyricTrackName = resolved.detailTitle,
+                    lyricDurationSec = resolved.runTimeTicks?.let { it / 10_000_000.0 },
+                    normalizationGain = resolved.normalizationGain,
+                    durationMs = resolved.runTimeTicks?.let { it / 10_000 } ?: 0L,
+                )
+            }
         }
     }
 

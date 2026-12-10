@@ -1,8 +1,8 @@
 package com.raulshma.jellyplay.core.data.repository
 
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.model.ActivityEntry
 import com.raulshma.jellyplay.core.model.HouseholdReviews
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
@@ -22,44 +22,39 @@ class SocialRepositoryImpl(
     private val featureGate: JellyPlayFeatureGate? = null,
 ) : SocialRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     private val _activity = MutableStateFlow<List<ActivityEntry>>(emptyList())
     override val activity: StateFlow<List<ActivityEntry>> = _activity
 
     override suspend fun getReviews(itemId: String): HouseholdReviews? {
         val api = routes ?: return null
-        if (!gate(JellyPlayPluginFeatures.UserReviews)) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.UserReviews)) return null
         return api.getReviews(itemId).getOrNull()
     }
 
     override suspend fun upsertReview(itemId: String, rating: Double?, body: String?): UserReview? {
         val api = routes ?: return null
-        if (!gate(JellyPlayPluginFeatures.UserReviews)) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.UserReviews)) return null
         return api.upsertReview(itemId, rating, body).getOrNull()
     }
 
     override suspend fun deleteReview(id: String): Boolean {
         val api = routes ?: return false
-        if (!gate(JellyPlayPluginFeatures.UserReviews)) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.UserReviews)) return false
         return api.deleteReview(id).isSuccess
     }
 
     override suspend fun adminDeleteReview(id: String): Boolean {
         val api = routes ?: return false
-        if (!gate(JellyPlayPluginFeatures.UserReviews)) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.UserReviews)) return false
         return api.adminDeleteReview(id).isSuccess
     }
 
     override suspend fun refreshActivity(limit: Int) {
         val api = routes ?: return
-        if (!gate(JellyPlayPluginFeatures.ActivityFeed)) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.ActivityFeed)) return
         val entries = api.getActivity(limit).getOrNull() ?: return
         _activity.value = entries
-    }
-
-    private suspend fun gate(feature: String): Boolean {
-        val store = statusStore ?: return false
-        if (routes == null) return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, feature)
     }
 }

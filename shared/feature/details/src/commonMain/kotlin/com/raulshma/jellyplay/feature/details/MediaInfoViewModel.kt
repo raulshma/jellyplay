@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.model.MediaDetail
@@ -39,13 +40,28 @@ class MediaInfoViewModel constructor(
     private val _uiState = MutableStateFlow<MediaInfoUiState>(MediaInfoUiState.Loading)
     val uiState: StateFlow<MediaInfoUiState> = _uiState.asStateFlow()
 
+    /**
+     * The [load] poke's epoch ([RefreshEpoch]): every load bumps it
+     * synchronously, so a slower earlier item's landing cannot overwrite
+     * the showing item (the load is an untracked launch, so job
+     * cancellation alone cannot stop its landing).
+     */
+    private val loadEpoch = RefreshEpoch()
+
     fun load(itemId: String) {
+        val epoch = loadEpoch.bump()
         _uiState.value = MediaInfoUiState.Loading
         launch {
             detailFeed.getMediaDetail(itemId, force = false)
-                .onSuccess { detail -> _uiState.value = MediaInfoUiState.Success(detail) }
+                .onSuccess { detail ->
+                    if (loadEpoch.isCurrent(epoch)) {
+                        _uiState.value = MediaInfoUiState.Success(detail)
+                    }
+                }
                 .onFailure { err ->
-                    _uiState.value = MediaInfoUiState.Error(UserErrorMessages.resolve(err, "Failed to load media info"))
+                    if (loadEpoch.isCurrent(epoch)) {
+                        _uiState.value = MediaInfoUiState.Error(UserErrorMessages.resolve(err, "Failed to load media info"))
+                    }
                 }
         }
     }

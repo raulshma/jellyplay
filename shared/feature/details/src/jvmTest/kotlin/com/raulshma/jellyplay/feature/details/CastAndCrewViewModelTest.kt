@@ -14,6 +14,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -137,6 +138,43 @@ class CastAndCrewViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state is CastAndCrewUiState.Success)
         assertEquals("Movie 2", (state as CastAndCrewUiState.Success).title)
+    }
+
+    @Test
+    fun `a slower earlier load landing after a newer load does not overwrite it`() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect { /* warm */ } }
+        // load() launches are untracked, so nothing cancels the m1 fetch
+        // when m2 starts — only the epoch guard drops its late landing.
+        val gate = CompletableDeferred<Result<MediaDetail>>()
+        coEvery { detailFeed.getMediaDetail("m1", any()) } coAnswers { gate.await() }
+        coEvery { detailFeed.getMediaDetail("m2", any()) } returns Result.success(
+            MediaDetail(
+                item = MediaItem(id = "m2", name = "Movie 2", mediaType = MediaType.MOVIE),
+                people = emptyList(),
+            ),
+        )
+
+        viewModel.load("m1")
+        advanceUntilIdle() // the m1 fetch is parked on the gate
+        viewModel.load("m2")
+        advanceUntilIdle() // m2 lands whole
+        assertEquals("Movie 2", (viewModel.uiState.value as CastAndCrewUiState.Success).title)
+
+        gate.complete(
+            Result.success(
+                MediaDetail(
+                    item = MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE),
+                    people = emptyList(),
+                ),
+            ),
+        )
+        advanceUntilIdle()
+
+        assertEquals(
+            "Movie 2",
+            (viewModel.uiState.value as CastAndCrewUiState.Success).title,
+            "the stale m1 landing must not overwrite the showing m2",
+        )
     }
 
     @Test

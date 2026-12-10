@@ -7,8 +7,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
 import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
 import com.raulshma.jellyplay.core.model.SpoilerGuardSnapshot
@@ -46,6 +46,8 @@ class SpoilerGuardRepositoryImpl(
     private val scope: CoroutineScope? = null,
 ) : SpoilerGuardRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     private val _snapshot = MutableStateFlow(SpoilerGuardSnapshot())
     override val snapshot: StateFlow<SpoilerGuardSnapshot> = _snapshot
 
@@ -77,7 +79,7 @@ class SpoilerGuardRepositoryImpl(
     override suspend fun refresh() {
         val api = routes ?: return
         val store = statusStore ?: return
-        if (!gate()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         val guard = api.getSpoilerGuard().getOrNull() ?: return
         val pending = api.getSpoilerPending().getOrNull() ?: return
         val overrides = api.getSpoilerOverrides().getOrNull() ?: return
@@ -107,7 +109,7 @@ class SpoilerGuardRepositoryImpl(
         )
         persistSnapshot()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.protectSpoilerGuard(itemId, kind, entry.tmdbId, entry.tvdbId, enabled = true)
             .onSuccess { serverEntry ->
                 _snapshot.value = _snapshot.value.copy(
@@ -126,7 +128,7 @@ class SpoilerGuardRepositoryImpl(
         )
         persistSnapshot()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.protectSpoilerGuard(itemId, current.kind, current.tmdbId, current.tvdbId, enabled = enabled)
     }
 
@@ -136,7 +138,7 @@ class SpoilerGuardRepositoryImpl(
         )
         persistSnapshot()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.unprotectSpoilerGuard(itemId)
     }
 
@@ -161,7 +163,7 @@ class SpoilerGuardRepositoryImpl(
         )
         persistSnapshot()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.addSpoilerPending(mediaType, tmdbId, tvdbId, title)
             .onSuccess { pending ->
                 _snapshot.value = _snapshot.value.copy(pending = pending)
@@ -175,7 +177,7 @@ class SpoilerGuardRepositoryImpl(
         )
         persistSnapshot()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.removeSpoilerPending(providerKey)
     }
 
@@ -194,7 +196,7 @@ class SpoilerGuardRepositoryImpl(
         _snapshot.value = _snapshot.value.copy(overrides = updated)
         persistSnapshot()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SpoilerGuard)) return
         api.setSpoilerOverride(category, reveal)
             .onSuccess { overrides ->
                 _snapshot.value = _snapshot.value.copy(overrides = overrides)
@@ -210,15 +212,6 @@ class SpoilerGuardRepositoryImpl(
             store.edit { it[KEY_SNOOZED_UNTIL] = until }
         }
     }
-
-    /** The ADR-0010 gate: probe-once (via ensureAvailable) + the one feature seam. */
-    private suspend fun gate(): Boolean {
-        val store = statusStore ?: return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.SpoilerGuard)
-    }
-
-    private suspend fun gateOrNull(): Boolean = routes != null && statusStore != null && gate()
 
     private suspend fun persistSnapshot() {
         val store = dataStore ?: return

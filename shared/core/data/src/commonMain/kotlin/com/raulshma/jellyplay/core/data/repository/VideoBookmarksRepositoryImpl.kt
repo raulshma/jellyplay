@@ -6,8 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
 import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.clampVideoBookmarkLabel
@@ -38,6 +38,8 @@ class VideoBookmarksRepositoryImpl(
     private val scope: CoroutineScope? = null,
 ) : VideoBookmarksRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     private val _bookmarks = MutableStateFlow<List<VideoBookmark>>(emptyList())
     override val bookmarks: StateFlow<List<VideoBookmark>> = _bookmarks
 
@@ -61,7 +63,7 @@ class VideoBookmarksRepositoryImpl(
 
     override suspend fun refresh() {
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return
         val remote = api.getVideoBookmarks().getOrNull() ?: return
         mergeRemote(remote)
     }
@@ -74,7 +76,7 @@ class VideoBookmarksRepositoryImpl(
         episodeNumber: Int?,
     ): List<VideoBookmark> {
         val api = routes
-        if (api != null && gateOrNull()) {
+        if (api != null && gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) {
             api.getVideoBookmarks(itemId, tmdbId, tvdbId, seasonNumber, episodeNumber)
                 .getOrNull()
                 ?.let { remote ->
@@ -113,7 +115,7 @@ class VideoBookmarksRepositoryImpl(
         )
         replaceLocal(local)
         val api = routes ?: return local
-        if (!gateOrNull()) return local
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return local
         return api.upsertVideoBookmark(
             id = bookmarkId,
             itemId = itemId,
@@ -130,14 +132,14 @@ class VideoBookmarksRepositoryImpl(
         _bookmarks.value = _bookmarks.value.filterNot { it.id == id }
         persist()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return
         api.deleteVideoBookmark(id)
     }
 
     override suspend fun mergeDuplicates(ids: List<String>): VideoBookmark? {
         val localPrimary = _bookmarks.value.filter { it.id in ids }.minByOrNull { it.createdAt }
         val api = routes
-        if (api != null && gateOrNull()) {
+        if (api != null && gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) {
             val merged = api.mergeVideoBookmarks(ids).getOrNull()
             if (merged != null) {
                 _bookmarks.value = _bookmarks.value.filterNot { it.id in ids } + merged
@@ -165,7 +167,7 @@ class VideoBookmarksRepositoryImpl(
         }
         persist()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return
         api.offsetVideoBookmarks(ids, itemId, deltaTicks)
             .onSuccess { shifted -> shifted.forEach { replaceLocal(it) }; persist() }
     }
@@ -185,7 +187,7 @@ class VideoBookmarksRepositoryImpl(
         )
         replaceLocal(relinked)
         val api = routes ?: return relinked
-        if (!gateOrNull()) return relinked
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.VideoBookmarks)) return relinked
         return api.relinkVideoBookmark(id, newItemId, tmdbId, tvdbId)
             .getOrElse { relinked }
             .also { replaceLocal(it) }
@@ -201,13 +203,6 @@ class VideoBookmarksRepositoryImpl(
 
     private fun replaceLocal(bookmark: VideoBookmark) {
         _bookmarks.value = _bookmarks.value.filterNot { it.id == bookmark.id } + bookmark
-    }
-
-    private suspend fun gateOrNull(): Boolean {
-        val store = statusStore ?: return false
-        if (routes == null) return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.VideoBookmarks)
     }
 
     private suspend fun persist() {

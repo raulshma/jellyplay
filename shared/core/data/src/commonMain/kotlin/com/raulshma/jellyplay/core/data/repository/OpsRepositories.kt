@@ -6,8 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.model.LiveSession
 import com.raulshma.jellyplay.core.model.Branding
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
@@ -46,12 +46,14 @@ class BrandingRepositoryImpl(
     private val featureGate: JellyPlayFeatureGate? = null,
 ) : BrandingRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     private val _branding = MutableStateFlow(Branding())
     override val branding: StateFlow<Branding> = _branding
 
     override suspend fun refresh() {
         val api = routes ?: return
-        if (!gate()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.Branding)) return
         api.getBranding().getOrNull()?.let { _branding.value = it }
     }
 
@@ -64,16 +66,10 @@ class BrandingRepositoryImpl(
 
     override suspend fun setBranding(branding: Branding): Boolean {
         val api = routes ?: return false
-        if (!gate()) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.Branding)) return false
         val saved = api.setBranding(branding).getOrNull() ?: return false
         _branding.value = saved
         return true
-    }
-
-    private suspend fun gate(): Boolean {
-        val store = statusStore ?: return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.Branding)
     }
 }
 
@@ -99,13 +95,12 @@ class ActiveStreamsRepositoryImpl(
     private val featureGate: JellyPlayFeatureGate? = null,
 ) : ActiveStreamsRepository {
 
-    override suspend fun refresh(): List<LiveSession>? {
-        val api = routes ?: return null
-        val store = statusStore ?: return null
-        store.ensureAvailable()
-        if (!featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.Events)) return null
-        return api.getLiveSessions().getOrNull()
-    }
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
+    override suspend fun refresh(): List<LiveSession>? =
+        gatedCall.call(routes, JellyPlayPluginFeatures.Events, null) { api ->
+            api.getLiveSessions().getOrNull()
+        }
 }
 
 object NoopActiveStreamsRepository : ActiveStreamsRepository {
@@ -128,53 +123,42 @@ class OpsRepositoryImpl(
     private val featureGate: JellyPlayFeatureGate? = null,
 ) : OpsRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     override suspend fun whatsNew(): List<AdminWhatsNewEntry> {
         val api = routes ?: return emptyList()
-        if (!gateSettingsSync()) return emptyList()
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SettingsSync)) return emptyList()
         return api.getWhatsNew().getOrNull().orEmpty()
     }
 
     override suspend fun usagePreview(): UsagePreview? {
         val api = routes ?: return null
-        if (!gateUsage()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.UsageStats)) return null
         return api.getUsagePreview().getOrNull()
     }
 
     override suspend fun sendUsage(): Boolean {
         val api = routes ?: return false
-        if (!gateUsage()) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.UsageStats)) return false
         return api.sendUsage().getOrNull() ?: false
     }
 
     override suspend fun invalidateCache(): Long? {
         val api = routes ?: return null
-        if (!gateSettingsSync()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SettingsSync)) return null
         return api.invalidateCache().getOrNull()
     }
 
     override suspend fun cacheEpoch(): Long? {
         val api = routes ?: return null
-        if (!gateSettingsSync()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.SettingsSync)) return null
         return api.getCacheEpoch().getOrNull()
     }
 
     override suspend fun recordUsageEvent(name: String) {
         val api = routes ?: return
-        if (!gateUsage()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.UsageStats)) return
         api.recordUsageEvent(name)
-    }
-
-    /** WhatsNew/cache routes ride the meta settings-sync availability (plugin presence), like the dashboard tiles' meta gate shape. */
-    private suspend fun gateSettingsSync(): Boolean {
-        val store = statusStore ?: return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.SettingsSync)
-    }
-
-    private suspend fun gateUsage(): Boolean {
-        val store = statusStore ?: return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.UsageStats)
     }
 }
 

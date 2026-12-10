@@ -22,6 +22,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -550,20 +551,22 @@ internal class DownloadLifecycleActions(
         }
 
         scope.launch {
-            _state.update { it.copy(isDownloadingSeries = true) }
-            downloadIntake.startSeries(item.id, episodeIds, policyChoice)
-                .onSuccess { downloadIds ->
+            runBusyAction(
+                start = { _state.update { it.copy(isDownloadingSeries = true) } },
+                action = { downloadIntake.startSeries(item.id, episodeIds, policyChoice) },
+                onSuccess = { downloadIds ->
                     messages.tryEmit(DetailMessage.SeriesDownload(queuedCount = downloadIds.size, error = null))
-                }
-                .onFailure { error ->
+                },
+                onFailure = { error ->
                     messages.tryEmit(
                         DetailMessage.SeriesDownload(
                             queuedCount = 0,
                             error = UserErrorMessages.resolve(error, strings.get(Res.string.detail_error_queue_failed)),
                         ),
                     )
-                }
-            _state.update { it.copy(isDownloadingSeries = false) }
+                },
+                settle = { _state.update { it.copy(isDownloadingSeries = false) } },
+            )
         }
     }
 
@@ -731,9 +734,10 @@ internal class DownloadLifecycleActions(
 
         dismissPlaylistDownloadSheet()
         scope.launch {
-            _state.update { it.copy(isDownloadingPlaylist = true) }
-            downloadIntake.startPlaylist(item.id, entryItemIds, quality, saveOnly = saveOnly)
-                .onSuccess { result ->
+            runBusyAction(
+                start = { _state.update { it.copy(isDownloadingPlaylist = true) } },
+                action = { downloadIntake.startPlaylist(item.id, entryItemIds, quality, saveOnly = saveOnly) },
+                onSuccess = { result ->
                     messages.tryEmit(
                         DetailMessage.PlaylistDownload(
                             queuedCount = result.queued,
@@ -742,8 +746,8 @@ internal class DownloadLifecycleActions(
                             error = null,
                         ),
                     )
-                }
-                .onFailure { error ->
+                },
+                onFailure = { error ->
                     messages.tryEmit(
                         DetailMessage.PlaylistDownload(
                             queuedCount = 0,
@@ -752,8 +756,9 @@ internal class DownloadLifecycleActions(
                             error = UserErrorMessages.resolve(error, strings.get(Res.string.detail_error_download_failed)),
                         ),
                     )
-                }
-            _state.update { it.copy(isDownloadingPlaylist = false) }
+                },
+                settle = { _state.update { it.copy(isDownloadingPlaylist = false) } },
+            )
         }
     }
 

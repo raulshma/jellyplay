@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -96,5 +97,36 @@ class MediaInfoViewModelTest {
         assertEquals(MediaInfoUiState.Loading, viewModel.uiState.value)
         advanceUntilIdle()
         assertEquals("m2", (viewModel.uiState.value as MediaInfoUiState.Success).detail.item.id)
+    }
+
+    @Test
+    fun `a slower earlier load landing after a newer load does not overwrite it`() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect { /* warm */ } }
+        // load() launches are untracked, so nothing cancels the m1 fetch
+        // when m2 starts — only the epoch guard drops its late landing.
+        val gate = CompletableDeferred<Result<MediaDetail>>()
+        coEvery { detailFeed.getMediaDetail("m1", any()) } coAnswers { gate.await() }
+        coEvery { detailFeed.getMediaDetail("m2", any()) } returns Result.success(
+            MediaDetail(item = MediaItem(id = "m2", name = "Movie 2", mediaType = MediaType.MOVIE)),
+        )
+
+        viewModel.load("m1")
+        advanceUntilIdle() // the m1 fetch is parked on the gate
+        viewModel.load("m2")
+        advanceUntilIdle() // m2 lands whole
+        assertEquals("m2", (viewModel.uiState.value as MediaInfoUiState.Success).detail.item.id)
+
+        gate.complete(
+            Result.success(
+                MediaDetail(item = MediaItem(id = "m1", name = "Movie 1", mediaType = MediaType.MOVIE)),
+            ),
+        )
+        advanceUntilIdle()
+
+        assertEquals(
+            "m2",
+            (viewModel.uiState.value as MediaInfoUiState.Success).detail.item.id,
+            "the stale m1 landing must not overwrite the showing m2",
+        )
     }
 }

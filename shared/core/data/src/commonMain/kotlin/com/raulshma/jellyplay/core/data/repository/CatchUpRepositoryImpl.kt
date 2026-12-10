@@ -6,8 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.CatchUpDeckFilters
 import com.raulshma.jellyplay.core.model.CatchUpEntry
@@ -42,6 +42,8 @@ class CatchUpRepositoryImpl(
     private val scope: CoroutineScope? = null,
 ) : CatchUpRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     private val _localDismissed = MutableStateFlow<List<String>>(emptyList())
     override val localDismissed: StateFlow<List<String>> = _localDismissed
 
@@ -70,40 +72,31 @@ class CatchUpRepositoryImpl(
             _localDismissed.value = _localDismissed.value + itemId
             persistDismissed()
         }
-        val api = routes ?: return true
-        val store = statusStore ?: return true
-        store.ensureAvailable()
-        if (!featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.CatchUp)) return true
-        return api.recordCatchUp(itemId, action, itemName).isSuccess
+        // Unwired/gated-off falls back to true (fail-open — the local
+        // dismissal above already landed).
+        return gatedCall.call(routes, JellyPlayPluginFeatures.CatchUp, true) { api ->
+            api.recordCatchUp(itemId, action, itemName).isSuccess
+        }
     }
 
     override suspend fun undo(): Boolean {
-        var undone = false
-        val api = routes
-        val store = statusStore
-        if (api != null && store != null) {
-            store.ensureAvailable()
-            if (featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.CatchUp)) {
-                undone = api.undoCatchUp().isSuccess
-            }
+        val serverUndone = gatedCall.call(routes, JellyPlayPluginFeatures.CatchUp, false) { api ->
+            api.undoCatchUp().isSuccess
         }
         // Local mirror pop is unconditional: the deck's undo always retreats locally.
-        if (_localDismissed.value.isNotEmpty()) {
+        val hasLocal = _localDismissed.value.isNotEmpty()
+        if (hasLocal) {
             _localDismissed.value = _localDismissed.value.dropLast(1)
             persistDismissed()
-            undone = true
         }
-        return undone
+        return serverUndone || hasLocal
     }
 
     override suspend fun dismissedIds(): Set<String> {
         val local = _localDismissed.value.toSet()
-        val api = routes ?: return local
-        val store = statusStore ?: return local
-        store.ensureAvailable()
-        if (!featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.CatchUp)) return local
-        val server = api.getCatchUpDismissed().getOrNull() ?: return local
-        return local + server
+        return gatedCall.call(routes, JellyPlayPluginFeatures.CatchUp, local) { api ->
+            api.getCatchUpDismissed().getOrNull()?.let { server -> local + server } ?: local
+        }
     }
 
     override suspend fun sampleDeck(filters: CatchUpDeckFilters): Result<List<MediaItem>> {
@@ -135,20 +128,14 @@ class CatchUpRepositoryImpl(
         limit: Int,
     ): List<CatchUpEntry> {
         val api = routes ?: return emptyList()
-        if (!gate()) return emptyList()
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.CatchUp)) return emptyList()
         return api.getCatchUpFeed(userId, action, search, since, limit).getOrNull().orEmpty()
     }
 
     override suspend fun summary(): CatchUpSummary? {
         val api = routes ?: return null
-        if (!gate()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.CatchUp)) return null
         return api.getCatchUpSummary().getOrNull()
-    }
-
-    private suspend fun gate(): Boolean {
-        val store = statusStore ?: return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.CatchUp)
     }
 
     private suspend fun persistDismissed() {

@@ -24,8 +24,6 @@ import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
 import com.raulshma.jellyplay.core.data.repository.MusicCatalogue
 import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
-import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
-import com.raulshma.jellyplay.core.data.streaming.AdaptiveBitrateSelector
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.DownloadItem
 import com.raulshma.jellyplay.core.model.Genre
@@ -34,12 +32,9 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.Playlist
 import com.raulshma.jellyplay.core.model.PlaylistItem
 import com.raulshma.jellyplay.core.model.SortOption
-import com.raulshma.jellyplay.core.model.StreamingQuality
 import com.raulshma.jellyplay.core.model.isMusicTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
@@ -92,16 +87,19 @@ class AudioLibraryBrowser(
     private val libraryApiClient: LibraryApiClient,
     private val playlistRepository: PlaylistRepository,
     private val downloadRepository: DownloadRepository,
-    private val playbackRepository: PlaybackRepository,
     /**
      * Artwork URLs for the browse rows and the resolved items — the narrow
      * [ImageUrlProvider] seam the image-URL builders retired off
      * [PlaybackRepository] into.
      */
     private val imageUrlProvider: ImageUrlProvider,
-    private val playbackSourceResolver: PlaybackSourceResolver,
-    private val streamingQualityProvider: () -> StreamingQuality,
-    private val adaptiveBitrateSelector: AdaptiveBitrateSelector,
+    /**
+     * The shared track-resolution core: the detail+local ladder and the
+     * tier-capped stream-URL build behind [buildPlayableMediaItem] live
+     * there once (LOCAL_WINS); this browser keeps only the media3
+     * [MediaItem] shaping and the artwork arms.
+     */
+    private val audioTrackResolutionCore: AudioTrackResolutionCore,
     /**
      * Call-time provider for the queue facade — the seam car-initiated
      * playback routes through (see [callback.onSetMediaItems]). A direct
@@ -845,55 +843,43 @@ class AudioLibraryBrowser(
         )
 
     internal suspend fun buildPlayableMediaItem(itemId: String, startPositionMs: Long = 0L): MediaItem? {
-        val (detail, local) = coroutineScope {
-            val detailJob = async { detailFeed.getMediaDetail(itemId, force = false).getOrNull() }
-            // The completed-download predicate lives once in PlaybackSourceResolver.
-            // resolveLocalSource returns the file URI + title (offlineItem name
-            // preferred) without a getMediaDetail round-trip; artist/album still
-            // come from the detail fetch.
-            val localJob = async { playbackSourceResolver.resolveLocalSource(itemId) }
-            detailJob.await() to localJob.await()
-        }
+        // The detail+local ladder lives once in AudioTrackResolutionCore
+        // (LOCAL_WINS: concurrent probes, a usable download wins carrying
+        // the detail's metadata, else the tier-capped stream URL). This
+        // adapter keeps only the media3 shaping + artwork arms.
+        val resolved = audioTrackResolutionCore.resolve(
+            itemId = itemId,
+            startPositionMs = startPositionMs,
+            precedence = AudioTrackResolutionPrecedence.LOCAL_WINS,
+        ) ?: return null
 
-        if (local != null) {
-            return mediaItem(
+        return when (resolved) {
+            is AudioTrackResolution.Local -> mediaItem(
                 mediaId = itemId,
-                uri = local.uri,
-                title = detail?.item?.name ?: local.title,
-                artist = detail?.item?.albumArtist ?: detail?.item?.artistItems?.firstOrNull()?.name ?: "",
-                album = detail?.item?.album ?: "",
+                uri = resolved.local.uri,
+                title = resolved.detailTitle ?: resolved.local.title,
+                artist = resolved.displayArtist,
+                album = resolved.album ?: "",
                 artUri = artUri(itemId),
                 browsable = false,
                 playable = true,
                 mediaType = MediaMetadata.MEDIA_TYPE_MUSIC,
             )
+            // Unlike every other arm, this artwork read deliberately PROPAGATES a
+            // getImageUrl throw (resolve-failing) instead of degrading to missing
+            // artwork, so the swallowing [artUri] helper is intentionally NOT
+            // used here.
+            is AudioTrackResolution.Stream -> mediaItem(
+                mediaId = itemId,
+                uri = resolved.streamUrl,
+                title = resolved.detailTitle,
+                artist = resolved.displayArtist,
+                album = resolved.album ?: "",
+                artUri = Uri.parse(imageUrlProvider.getImageUrl(itemId, maxWidth = ImageUrlProvider.MUSIC_MAX_WIDTH)),
+                browsable = false,
+                playable = true,
+                mediaType = MediaMetadata.MEDIA_TYPE_MUSIC,
+            )
         }
-
-        if (detail == null) return null
-        val source = detail.mediaSources.firstOrNull()
-        val tier = adaptiveBitrateSelector.resolveBitrate(streamingQualityProvider())
-        val maxBitrate = tier.targetKbps * 1000
-        val url = playbackRepository.getStreamUrl(
-            itemId = itemId,
-            mediaSourceId = source?.id ?: "",
-            startTimeTicks = if (startPositionMs > 0) startPositionMs * 10_000 else 0L,
-            maxBitrate = maxBitrate,
-            useAudioEndpoint = false,
-        )
-        // Unlike every other arm, this artwork read deliberately PROPAGATES a
-        // getImageUrl throw (resolve-failing — it cancels the concurrent
-        // ladder's siblings) instead of degrading to missing artwork, so the
-        // swallowing [artUri] helper is intentionally NOT used here.
-        return mediaItem(
-            mediaId = itemId,
-            uri = url,
-            title = detail.item.name,
-            artist = detail.item.albumArtist ?: detail.item.artistItems.firstOrNull()?.name ?: "",
-            album = detail.item.album ?: "",
-            artUri = Uri.parse(imageUrlProvider.getImageUrl(itemId, maxWidth = ImageUrlProvider.MUSIC_MAX_WIDTH)),
-            browsable = false,
-            playable = true,
-            mediaType = MediaMetadata.MEDIA_TYPE_MUSIC,
-        )
     }
 }

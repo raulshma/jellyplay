@@ -4,8 +4,8 @@ import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
 import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
 import com.raulshma.jellyplay.core.model.sortedForLeavingSoon
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.network.api.JellyPlayLeavingSoonRoutes
 
 /**
@@ -36,48 +36,44 @@ class LeavingSoonRepositoryImpl(
     private val featureGate: JellyPlayFeatureGate? = null,
 ) : LeavingSoonRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     override suspend fun snapshot(): LeavingSoonSnapshot? {
         val api = routes ?: return null
-        if (!gate()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.LeavingSoon)) return null
         val snapshot = api.getLeavingSoon().getOrNull() ?: return null
         return snapshot.copy(entries = snapshot.entries.sortedForLeavingSoon())
     }
 
     override suspend fun refresh(): LeavingSoonSnapshot? {
         val api = routes ?: return null
-        if (!gate()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.LeavingSoon)) return null
         api.refreshLeavingSoon().getOrNull()
         return snapshot()
     }
 
     override suspend fun keep(jellyfinItemId: String): Boolean {
         val api = routes ?: return false
-        if (!gate()) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.LeavingSoon)) return false
         return api.keepLeavingSoon(jellyfinItemId).isSuccess
     }
 
     override suspend fun postpone(jellyfinItemId: String, days: Int?): Boolean {
         val api = routes ?: return false
-        if (!gate()) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.LeavingSoon)) return false
         return api.postponeLeavingSoon(jellyfinItemId, days).isSuccess
     }
 
     override suspend fun markForRemoval(jellyfinItemId: String): Boolean {
         val api = routes ?: return false
-        if (!gate()) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.LeavingSoon)) return false
         return api.markLeavingSoon(jellyfinItemId).isSuccess
     }
 
     override suspend fun requestRemoval(jellyfinItemId: String, reason: String?): Boolean {
         val api = routes ?: return false
-        if (!gate()) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.LeavingSoon)) return false
         return api.requestLeavingSoonRemoval(jellyfinItemId, reason).isSuccess
-    }
-
-    private suspend fun gate(): Boolean {
-        val store = statusStore ?: return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.LeavingSoon)
     }
 }
 

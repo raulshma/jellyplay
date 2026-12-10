@@ -8,8 +8,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.datastore.PreferencesEditor
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryStore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
@@ -48,6 +48,8 @@ class HiddenContentRepositoryImpl(
     private val preferencesEditor: PreferencesEditor? = null,
 ) : HiddenContentRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     private val _snapshot = MutableStateFlow(HiddenContentSnapshot())
     override val snapshot: StateFlow<HiddenContentSnapshot> = _snapshot
 
@@ -77,18 +79,18 @@ class HiddenContentRepositoryImpl(
 
     override suspend fun refresh() {
         migrateLegacyOnce()
-        val api = routes ?: return
-        val store = statusStore ?: return
-        store.ensureAvailable()
-        if (!featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.HiddenContent)) return
-        val entries = api.getHiddenContent().getOrNull() ?: return
-        // Server is the authority on pull — but keep purely-local rows the
-        // server rejected (offline writes): merge by (item, scope) key with
-        // the server row winning collisions.
-        val serverKeys = entries.map { it.itemId to it.scope }.toSet()
-        val localOnly = _snapshot.value.entries.filter { (it.itemId to it.scope) !in serverKeys }
-        _snapshot.value = HiddenContentSnapshot(entries = entries + localOnly)
-        persistSnapshot()
+        gatedCall.call(routes, JellyPlayPluginFeatures.HiddenContent, Unit) { api ->
+            val entries = api.getHiddenContent().getOrNull()
+            if (entries != null) {
+                // Server is the authority on pull — but keep purely-local rows the
+                // server rejected (offline writes): merge by (item, scope) key with
+                // the server row winning collisions.
+                val serverKeys = entries.map { it.itemId to it.scope }.toSet()
+                val localOnly = _snapshot.value.entries.filter { (it.itemId to it.scope) !in serverKeys }
+                _snapshot.value = HiddenContentSnapshot(entries = entries + localOnly)
+                persistSnapshot()
+            }
+        }
     }
 
     override suspend fun hide(
@@ -109,7 +111,7 @@ class HiddenContentRepositoryImpl(
         )
         persistSnapshot()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.hideContent(itemId, targetType, scope, entry.seriesId)
             .onSuccess { serverEntry ->
                 _snapshot.value = HiddenContentSnapshot(
@@ -130,7 +132,7 @@ class HiddenContentRepositoryImpl(
         persistSnapshot()
         mirrorLegacyClears(itemId, scope)
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.unhideContent(itemId, scope)
     }
 
@@ -144,7 +146,7 @@ class HiddenContentRepositoryImpl(
         )
         persistSnapshot()
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.clearHiddenContent(scope)
     }
 
@@ -159,7 +161,7 @@ class HiddenContentRepositoryImpl(
 
     override suspend fun adminList(userId: String): List<HiddenContentEntry>? {
         val api = routes ?: return null
-        if (!gateOrNull()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return null
         return api.adminGetHiddenContent(userId).getOrNull()
     }
 
@@ -171,19 +173,19 @@ class HiddenContentRepositoryImpl(
         seriesId: String?,
     ) {
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.adminHideContent(userId, itemId, targetType, scope, seriesId)
     }
 
     override suspend fun adminUnhide(userId: String, itemId: String, scope: HiddenScope?) {
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.adminUnhideContent(userId, itemId, scope)
     }
 
     override suspend fun adminClear(userId: String, scope: HiddenScope?) {
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.adminClearHiddenContent(userId, scope)
     }
 
@@ -219,13 +221,6 @@ class HiddenContentRepositoryImpl(
         if (scope == null || scope == HiddenScope.CONTINUE_WATCHING || scope == HiddenScope.GLOBAL) {
             editor.edit { homeDiscovery.unhideCwItem(itemId) }
         }
-    }
-
-    private suspend fun gateOrNull(): Boolean {
-        val store = statusStore ?: return false
-        if (routes == null) return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.HiddenContent)
     }
 
     private suspend fun persistSnapshot() {

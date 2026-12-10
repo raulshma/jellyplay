@@ -87,11 +87,14 @@ class AudioLibraryBrowserTest {
         libraryApiClient = libraryApiClient,
         playlistRepository = playlistRepository,
         downloadRepository = downloadRepository,
-        playbackRepository = playbackRepository,
         imageUrlProvider = imageUrlProvider,
-        playbackSourceResolver = playbackSourceResolver,
-        streamingQualityProvider = { StreamingQuality.HD_720P },
-        adaptiveBitrateSelector = adaptiveBitrateSelector,
+        audioTrackResolutionCore = AudioTrackResolutionCore(
+            detailFeed = detailFeed,
+            playbackRepository = playbackRepository,
+            playbackSourceResolver = playbackSourceResolver,
+            adaptiveBitrateSelector = adaptiveBitrateSelector,
+            streamingQualityProvider = { StreamingQuality.HD_720P },
+        ),
         audioQueueFacadeProvider = { audioQueueFacade },
     )
 
