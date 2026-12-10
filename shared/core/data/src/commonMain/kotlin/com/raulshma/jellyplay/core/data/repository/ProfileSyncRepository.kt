@@ -462,14 +462,16 @@ class ProfileSyncRepository(
                 // still-standing row over a pending local delete would
                 // resurrect the bookmark/pref the user just removed — the
                 // tombstone push below has to land first.
-                val adopt = if (forceRemoteWins) {
-                    remote.filter { (key, entry) -> key !in deletes && local[key] != entry.value }
-                } else {
-                    remote.filter { (key, entry) -> key !in deletes && key !in dirty && local[key] != entry.value }
-                }
+                val adopt = ProfileSyncCyclePlan.adoptFromResolved(
+                    local = local,
+                    dirty = dirty,
+                    deletes = deletes,
+                    remote = remote,
+                    forceRemoteWins = forceRemoteWins,
+                )
                 if (adopt.isNotEmpty()) {
-                    adapter.applyRemote(adopt.mapValues { it.value.value })
-                    adapter.markSynced(adopt.mapValues { it.value.value })
+                    adapter.applyRemote(adopt)
+                    adapter.markSynced(adopt)
                     adopted += adopt.size
                     resolvedThisCycle += adopt.keys
                 }
@@ -479,7 +481,7 @@ class ProfileSyncRepository(
                     // only takes DIFFERING keys — a dirty key the server
                     // already agrees with skipped it. Confirmed equal here, or
                     // the key would re-read dirty (and pending) forever.
-                    val confirmedEqual = dirty.filter { (key, value) -> remote[key]?.value == value }
+                    val confirmedEqual = ProfileSyncCyclePlan.confirmedEqual(dirty, remote)
                     if (confirmedEqual.isNotEmpty()) {
                         adapter.markSynced(confirmedEqual)
                         resolvedThisCycle += confirmedEqual.keys
@@ -495,7 +497,7 @@ class ProfileSyncRepository(
                 // must record the agreement — unconfirmed, the key would
                 // re-read dirty (and pending) on every cycle while both sides
                 // hold the same value.
-                val confirmedEqual = dirty.filter { (key, value) -> remote[key]?.value == value }
+                val confirmedEqual = ProfileSyncCyclePlan.confirmedEqual(dirty, remote)
                 if (confirmedEqual.isNotEmpty()) {
                     adapter.markSynced(confirmedEqual)
                     resolvedThisCycle += confirmedEqual.keys
@@ -559,9 +561,11 @@ class ProfileSyncRepository(
             // adapter and could count a write that landed mid-cycle.
             val pendingByNamespace = cycleAdapters.associate { adapter ->
                 val state = cycleState.getValue(adapter.namespace)
-                val pendingKeys = state.dirty.keys + state.deletes
-                val pending = pendingKeys.size - resolvedKeys[adapter.namespace].orEmpty().intersect(pendingKeys).size
-                adapter.namespace to pending
+                adapter.namespace to ProfileSyncCyclePlan.pendingCount(
+                    dirtyKeys = state.dirty.keys,
+                    deletes = state.deletes,
+                    resolvedKeys = resolvedKeys[adapter.namespace].orEmpty(),
+                )
             }.filterValues { it > 0 }
 
             _state.value = _state.value.copy(
@@ -653,14 +657,14 @@ class ProfileSyncRepository(
                 // value row under a still-standing tombstone race would
                 // resurrect what the user just removed — the tombstone push
                 // has to land first.
-                val adopt = settingsByNs[adapter.namespace]
-                    .orEmpty()
-                    .filter { (key, value) ->
-                        key !in dirty &&
-                            key !in state.deletes &&
-                            local[key] != value &&
-                            (forceRemoteWins || key !in arbitrated)
-                    }
+                val adopt = ProfileSyncCyclePlan.adoptFromDelta(
+                    local = local,
+                    dirty = dirty,
+                    deletes = state.deletes,
+                    remote = settingsByNs[adapter.namespace].orEmpty(),
+                    arbitratedKeys = arbitrated,
+                    forceRemoteWins = forceRemoteWins,
+                )
                 if (adopt.isNotEmpty()) {
                     adapter.applyRemote(adopt)
                     adapter.markSynced(adopt)
