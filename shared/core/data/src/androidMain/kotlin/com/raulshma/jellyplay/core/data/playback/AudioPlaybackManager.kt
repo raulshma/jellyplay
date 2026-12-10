@@ -130,11 +130,14 @@ class AudioPlaybackManager(
      */
     private val remoteSessionActive: () -> Boolean = { false },
 ) : AudioEffectsManager by effectsProcessor, AudioQueueManager, AudioPlayerEngine, NowPlayingSurface, AudioNowPlayingFace, ShellAudioSurface,
-    // The narrow androidMain consumer faces (the Audio shell seam's role-split,
+    // The narrow consumer faces (the Audio shell seam's role-split,
     // beside ShellAudioSurface): the remote-control dispatcher, the media3
     // service host and the focus executor each read the one role they use —
-    // same single, Koin aliases in androidPlaybackStackModule.
-    AudioRemoteControlSurface, AudioServiceSurface, AudioFocusCommands {
+    // same single, Koin aliases in androidPlaybackStackModule. The
+    // remote-control surface + its volume sub-port are commonMain since the
+    // dispatcher unification (the desktop manager implements the surface
+    // half only and passes a null volume port).
+    AudioRemoteControlSurface, AudioRemoteVolumeSurface, AudioServiceSurface, AudioFocusCommands {
     private val scope = playbackScope ?: CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val testPlayerFactory = playerFactory
 
@@ -1411,7 +1414,7 @@ class AudioPlaybackManager(
      * system [android.media.AudioManager.STREAM_MUSIC] stream so remote
      * "SetVolume" is actually audible (the player software gain alone is
      * silent when the system stream is muted or at zero).
-     * [AudioRemoteControlSurface.setVolume] — the USER volume path.
+     * [AudioRemoteVolumeSurface.setVolume] — the USER volume path.
      */
     override fun setVolume(volume: Float) {
         assertMainThread("setVolume")
@@ -1446,7 +1449,7 @@ class AudioPlaybackManager(
 
     /**
      * Convenience: 5% increment.
-     * [AudioRemoteControlSurface.increaseVolume] — the remote "VolumeUp".
+     * [AudioRemoteVolumeSurface.increaseVolume] — the remote "VolumeUp".
      */
     override fun increaseVolume() {
         assertMainThread("increaseVolume")
@@ -1456,7 +1459,7 @@ class AudioPlaybackManager(
 
     /**
      * Convenience: 5% decrement.
-     * [AudioRemoteControlSurface.decreaseVolume] — the remote "VolumeDown".
+     * [AudioRemoteVolumeSurface.decreaseVolume] — the remote "VolumeDown".
      */
     override fun decreaseVolume() {
         assertMainThread("decreaseVolume")
@@ -1492,7 +1495,7 @@ class AudioPlaybackManager(
         muteDuck = muteDuck.onEngineVolume(exoPlayer?.volume ?: 1f)
     }
 
-    /** [AudioRemoteControlSurface.setMuted] — the remote Mute/Unmute arms. */
+    /** [AudioRemoteVolumeSurface.setMuted] — the remote Mute/Unmute arms. */
     override fun setMuted(muted: Boolean) {
         assertMainThread("setMuted")
         val current = exoPlayer?.volume ?: 1f

@@ -44,7 +44,11 @@ import kotlinx.coroutines.launch
  * implements BOTH shared contracts the audio player consumes —
  * [AudioQueueManager] (queue mutations + the five state flows) and
  * [AudioPlayerEngine] (metadata/transport/lyrics/undo/A-B loop) — the same
- * single-object pattern Android uses.
+ * single-object pattern Android uses, plus the commonMain
+ * [AudioRemoteControlSurface] face the shared remote-control dispatcher
+ * drives (every member is one of the contract overrides above except
+ * `resume()`, the guarded toggle) — NOT its [AudioRemoteVolumeSurface]
+ * sub-port, which desktop deliberately leaves unimplemented (null port).
  *
  * The QUEUE-STATE CHASSIS — the eleven playback state flows, the
  * [QueueUndoStack] wiring, the advance/retreat/wrap/shuffle/restart
@@ -237,7 +241,7 @@ class DesktopAudioQueueManager(
      * constructions (tests, other hosts) compile and behave unchanged.
      */
     private val nowPlayingReporter: NowPlayingReporter? = null,
-) : AudioQueueManager, AudioPlayerEngine, NowPlayingSurface, AudioNowPlayingFace {
+) : AudioQueueManager, AudioPlayerEngine, NowPlayingSurface, AudioNowPlayingFace, AudioRemoteControlSurface {
 
     private companion object {
         // Same cadences as the Android manager/ticker pair.
@@ -843,6 +847,19 @@ class DesktopAudioQueueManager(
     override fun pause() {
         assertMainThread("pause")
         engineDispatch.pause()
+    }
+
+    /**
+     * [AudioRemoteControlSurface.resume] — the Playstate "Unpause" under the
+     * unified shared dispatcher (Android semantics, one verb). Desktop's
+     * former dispatcher twin guarded its toggle inline; that guard IS this
+     * body, moved here verbatim: the only play-shaped transport from a
+     * paused state is the toggle, and the `isPlaying` guard keeps a racing
+     * Unpause from pausing. Behavior byte-identical to the former twin.
+     */
+    override fun resume() {
+        assertMainThread("resume")
+        if (!isPlaying.value) togglePlayPause()
     }
 
     /**

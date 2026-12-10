@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.remote
 
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
 import com.raulshma.jellyplay.core.data.playback.AudioRemoteControlSurface
+import com.raulshma.jellyplay.core.data.playback.AudioRemoteVolumeSurface
 import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.model.MediaDetail
@@ -53,11 +54,13 @@ class AudioRemoteControlDispatcherTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val audioPlaybackManager: AudioRemoteControlSurface = mockk(relaxed = true)
+    private val volumeSurface: AudioRemoteVolumeSurface = mockk(relaxed = true)
     private val detailFeed: DetailFeed = mockk(relaxed = true)
     private val bridge = RemoteNavigationBridge()
 
     private fun dispatcher() = AndroidAudioRemoteControlDispatcher(
         audioPlaybackManager = audioPlaybackManager,
+        audioRemoteVolumeSurface = volumeSurface,
         detailFeed = detailFeed,
         remoteNavigationBridge = bridge,
     )
@@ -135,6 +138,7 @@ class AudioRemoteControlDispatcherTest {
         }
 
         verify { audioPlaybackManager wasNot Called }
+        verify { volumeSurface wasNot Called }
         assertTrue(targets.isEmpty())
     }
 
@@ -315,13 +319,13 @@ class AudioRemoteControlDispatcherTest {
         dispatcher().handleGeneral(GeneralCommand.SetVolume(volume0to100 = 150, mute = true))
 
         verifySequence {
-            audioPlaybackManager.setVolume(1.0f)
-            audioPlaybackManager.setMuted(true)
+            volumeSurface.setVolume(1.0f)
+            volumeSurface.setMuted(true)
         }
 
         dispatcher().handleGeneral(GeneralCommand.SetVolume(volume0to100 = 40, mute = null))
-        verify(exactly = 1) { audioPlaybackManager.setVolume(0.4f) }
-        verify(exactly = 1) { audioPlaybackManager.setMuted(any()) } // only the first call
+        verify(exactly = 1) { volumeSurface.setVolume(0.4f) }
+        verify(exactly = 1) { volumeSurface.setMuted(any()) } // only the first call
     }
 
     @Test
@@ -333,11 +337,11 @@ class AudioRemoteControlDispatcherTest {
         dispatcher().handleGeneral(GeneralCommand.ToggleMute)
 
         verifySequence {
-            audioPlaybackManager.increaseVolume()
-            audioPlaybackManager.decreaseVolume()
-            audioPlaybackManager.setMuted(true)
-            audioPlaybackManager.setMuted(false)
-            audioPlaybackManager.toggleMute()
+            volumeSurface.increaseVolume()
+            volumeSurface.decreaseVolume()
+            volumeSurface.setMuted(true)
+            volumeSurface.setMuted(false)
+            volumeSurface.toggleMute()
         }
     }
 
@@ -382,5 +386,6 @@ class AudioRemoteControlDispatcherTest {
         dispatcher().handleGeneral(GeneralCommand.Unknown(name = "Whatever"))
 
         verify { audioPlaybackManager wasNot Called }
+        verify { volumeSurface wasNot Called }
     }
 }

@@ -13,6 +13,7 @@ import com.raulshma.jellyplay.core.data.playback.AudioPrefetchEngine
 import com.raulshma.jellyplay.core.data.playback.AudioQueueFacade
 import com.raulshma.jellyplay.core.data.playback.AudioQueueManager
 import com.raulshma.jellyplay.core.data.playback.AudioRemoteControlSurface
+import com.raulshma.jellyplay.core.data.playback.AudioRemoteVolumeSurface
 import com.raulshma.jellyplay.core.data.playback.AudioServiceSurface
 import com.raulshma.jellyplay.core.data.playback.NowPlayingSurface
 import com.raulshma.jellyplay.core.data.playback.AudioPlayerEngine
@@ -121,6 +122,7 @@ internal fun androidPlaybackStackModule(context: Context): Module = module {
     // each resolve the one role they read — same single, ONLY this module
     // names the concrete class.
     single<AudioRemoteControlSurface> { get<AudioPlaybackManager>() }
+    single<AudioRemoteVolumeSurface> { get<AudioPlaybackManager>() }
     single<AudioServiceSurface> { get<AudioPlaybackManager>() }
     single<AudioFocusCommands> { get<AudioPlaybackManager>() }
     single<NowPlayingSurface> { get<AudioPlaybackManager>() }

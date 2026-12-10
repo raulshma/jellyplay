@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.data.cast.GoogleCastIntegration
 import com.raulshma.jellyplay.core.data.cast.dlna.DlnaCastStrategy
 import com.raulshma.jellyplay.core.data.cast.remote.JellyfinRemotePlayCastStrategy
 import com.raulshma.jellyplay.core.data.playback.AudioRemoteControlSurface
+import com.raulshma.jellyplay.core.data.playback.AudioRemoteVolumeSurface
 import com.raulshma.jellyplay.core.data.remote.AndroidAudioRemoteControlDispatcher
 import com.raulshma.jellyplay.core.data.remote.AndroidVideoRemoteControlDispatcher
 import com.raulshma.jellyplay.core.data.remote.AudioRemoteControlDispatcher
@@ -44,8 +45,10 @@ internal fun androidRemoteCastModule(context: Context): Module = module {
     single<AudioRemoteControlDispatcher> {
         AndroidAudioRemoteControlDispatcher(
             // The Audio shell seam: the dispatcher reads only the
-            // AudioRemoteControlSurface face of the manager single.
+            // AudioRemoteControlSurface face (+ its volume sub-port) of
+            // the manager single.
             audioPlaybackManager = get<AudioRemoteControlSurface>(),
+            audioRemoteVolumeSurface = get<AudioRemoteVolumeSurface>(),
             detailFeed = get(),
             remoteNavigationBridge = get(),
         )
