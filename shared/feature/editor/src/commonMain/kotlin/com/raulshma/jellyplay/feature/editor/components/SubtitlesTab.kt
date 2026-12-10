@@ -98,14 +98,24 @@ import com.raulshma.jellyplay.feature.editor.generated.resources.editor_subtitle
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_subtitles_upload
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_subtitles_upload_title
 
+/**
+ * The Subtitles tab's ONE sheet slot — replaces the former parallel
+ * `showUploadSheet` / `showSearchSheet` booleans. The delete confirmation
+ * ([PendingConfirmation]) is already a slot-shaped machine and stays
+ * outside; the search/download phases are VM-owned sealed machines.
+ */
+internal enum class EditorSubtitlesSheet {
+    Upload,
+    Search,
+}
+
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SubtitlesTab(
     viewModel: EditorViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showUploadSheet by remember { mutableStateOf(false) }
-    var showSearchSheet by remember { mutableStateOf(false) }
+    var activeSheet by remember { mutableStateOf<EditorSubtitlesSheet?>(null) }
     /**
      * Pending subtitle delete ([PendingConfirmation]). Settle arm: clear()
      * after the delete call inside the confirm handler — action-then-clear,
@@ -139,7 +149,7 @@ internal fun SubtitlesTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilledTonalButton(
-                onClick = { showUploadSheet = true },
+                onClick = { activeSheet = EditorSubtitlesSheet.Upload },
                 // e2e: click-reach target (harness-gated no-op) — see HarnessClickBridge.
                 modifier = Modifier.harnessClickTarget("editor-subtitles-upload"),
             ) {
@@ -147,7 +157,7 @@ internal fun SubtitlesTab(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(stringResource(Res.string.editor_subtitles_upload))
             }
-            FilledTonalButton(onClick = { showSearchSheet = true }) {
+            FilledTonalButton(onClick = { activeSheet = EditorSubtitlesSheet.Search }) {
                 Icon(Tabler.Outline.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(stringResource(Res.string.editor_subtitles_search_remote))
@@ -227,18 +237,18 @@ internal fun SubtitlesTab(
         )
     }
 
-    if (showUploadSheet) {
+    if (activeSheet == EditorSubtitlesSheet.Upload) {
         SubtitleUploadSheet(
             cultures = state.editorInfo?.cultures ?: emptyList(),
-            onDismiss = { showUploadSheet = false },
+            onDismiss = { activeSheet = null },
             onUploadFile = { file, fileName, language, isForced, isHearingImpaired ->
                 viewModel.onEvent(EditorUiEvent.UploadSubtitleFromFile(file, fileName, language, isForced, isHearingImpaired))
-                showUploadSheet = false
+                activeSheet = null
             },
         )
     }
 
-    if (showSearchSheet) {
+    if (activeSheet == EditorSubtitlesSheet.Search) {
         RemoteSubtitleSearchSheet(
             cultures = state.editorInfo?.cultures ?: emptyList(),
             results = state.remoteSubtitleResults,
@@ -254,7 +264,7 @@ internal fun SubtitlesTab(
                 }
             },
             onDownload = { subtitleId -> viewModel.onEvent(EditorUiEvent.DownloadRemoteSubtitle(subtitleId)) },
-            onDismiss = { showSearchSheet = false },
+            onDismiss = { activeSheet = null },
             providerResults = state.providerSubtitleResults,
             providerErrors = state.providerSubtitleErrors,
             configuredProviders = state.configuredSubtitleProviders,

@@ -59,6 +59,22 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_them
 import org.jetbrains.compose.resources.stringResource
 
 /**
+ * The options menu's ONE slot — replaces the former `menuExpanded` +
+ * `showTvOptionsMenu` boolean pair, whose both-true state rendered the
+ * touch dropdown and the TV sheet over each other. The fork is the
+ * surface, decided once by [detailOptionsMenuForTv]: TV gets the sheet
+ * (D-pad list), touch gets the dropdown.
+ */
+internal enum class DetailOptionsMenu {
+    Dropdown,
+    TvSheet,
+}
+
+/** The surface fork (formerly inline in the overflow button's onClick). */
+internal fun detailOptionsMenuForTv(isTv: Boolean): DetailOptionsMenu =
+    if (isTv) DetailOptionsMenu.TvSheet else DetailOptionsMenu.Dropdown
+
+/**
  * The collapsing medium top bar for the detail screen: back button, item title
  * (fades in as the backdrop scrolls under), and the overflow options menu
  * (touch `DropdownMenu` + TV `TvSafeSheet`).
@@ -93,8 +109,7 @@ internal fun DetailTopBar(
         derivedStateOf { scrollCollapsedState.value < 0.5f }
     }
     val isTv = LocalTvMode.current
-    var menuExpanded by remember { mutableStateOf(false) }
-    var showTvOptionsMenu by remember { mutableStateOf(false) }
+    var optionsMenu by remember { mutableStateOf<DetailOptionsMenu?>(null) }
 
     Box(
         modifier = modifier
@@ -155,13 +170,7 @@ internal fun DetailTopBar(
                 }
                 Box {
                     IconButton(
-                        onClick = {
-                            if (isTv) {
-                                showTvOptionsMenu = true
-                            } else {
-                                menuExpanded = true
-                            }
-                        },
+                        onClick = { optionsMenu = detailOptionsMenuForTv(isTv) },
                         modifier = Modifier
                             .focusIndicator(CircleShape)
                             .focusProperties { down = contentFocusRequester }
@@ -179,13 +188,14 @@ internal fun DetailTopBar(
                     }
                     if (!isTv) {
                         DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
+                            expanded = optionsMenu == DetailOptionsMenu.Dropdown,
+                            onDismissRequest = { optionsMenu = null },
                         ) {
                             mediaOptions.forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.label) },
-                                    onClick = { menuExpanded = false; option.onClick() },
+                                    // Clear the slot BEFORE the option command fires.
+                                    onClick = { optionsMenu = null; option.onClick() },
                                     enabled = option.enabled,
                                     leadingIcon = {
                                         MediaOptionIcon(option)
@@ -205,9 +215,9 @@ internal fun DetailTopBar(
         )
     }
 
-    if (showTvOptionsMenu) {
+    if (optionsMenu == DetailOptionsMenu.TvSheet) {
         TvSafeSheet(
-            onDismissRequest = { showTvOptionsMenu = false },
+            onDismissRequest = { optionsMenu = null },
             title = stringResource(Res.string.detail_cd_options),
             scrollable = true,
         ) {
@@ -225,7 +235,7 @@ internal fun DetailTopBar(
                         badge = option.badge,
                         accentIcon = option.accentIcon,
                         onClick = {
-                            showTvOptionsMenu = false
+                            optionsMenu = null
                             option.onClick()
                         },
                     )

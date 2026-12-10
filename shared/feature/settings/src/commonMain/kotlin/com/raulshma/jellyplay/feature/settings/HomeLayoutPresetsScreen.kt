@@ -104,6 +104,20 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_shar
  */
 internal const val PRESET_LIST_HIGHLIGHT_ID = "preset_list"
 
+/**
+ * The presets screen's ONE sheet/dialog slot — replaces the former
+ * `showSaveSheet` + `showImportSheet` booleans, the nullable `actionTarget`
+ * preset and the `resetConfirm` boolean: four surfaces that could coexist
+ * (two sheets and a dialog stacked, render order deciding the pile). The
+ * [Action] arm carries its preset, the former `actionTarget` payload.
+ */
+internal sealed interface HomeLayoutPresetsSheet {
+    data object Save : HomeLayoutPresetsSheet
+    data object Import : HomeLayoutPresetsSheet
+    data class Action(val preset: HomeLayoutPreset) : HomeLayoutPresetsSheet
+    data object ResetConfirm : HomeLayoutPresetsSheet
+}
+
 @Composable
 fun HomeLayoutPresetsScreen(
     onBack: () -> Unit,
@@ -116,10 +130,7 @@ fun HomeLayoutPresetsScreen(
     val bus = LocalUserMessageBus.current
     val platformIntents = rememberPlatformIntents()
 
-    var showSaveSheet by remember { mutableStateOf(false) }
-    var showImportSheet by remember { mutableStateOf(false) }
-    var actionTarget by remember { mutableStateOf<HomeLayoutPreset?>(null) }
-    var resetConfirm by remember { mutableStateOf(false) }
+    var activeSheet by remember { mutableStateOf<HomeLayoutPresetsSheet?>(null) }
 
     val shareSubject = stringResource(Res.string.settings_home_layout_subject_plain)
     val shareChooser = stringResource(Res.string.settings_share_home_layout)
@@ -165,7 +176,7 @@ fun HomeLayoutPresetsScreen(
                     subtitle = stringResource(Res.string.settings_save_current_layout_subtitle),
                     index = 0,
                     count = 4,
-                    onClick = { showSaveSheet = true },
+                    onClick = { activeSheet = HomeLayoutPresetsSheet.Save },
                 )
                 ActionRow(
                     icon = Tabler.Outline.Download,
@@ -173,7 +184,7 @@ fun HomeLayoutPresetsScreen(
                     subtitle = stringResource(Res.string.settings_import_preset_subtitle),
                     index = 1,
                     count = 4,
-                    onClick = { showImportSheet = true },
+                    onClick = { activeSheet = HomeLayoutPresetsSheet.Import },
                 )
                 ActionRow(
                     icon = Tabler.Outline.Share,
@@ -194,7 +205,7 @@ fun HomeLayoutPresetsScreen(
                     index = 3,
                     count = 4,
                     isDestructive = true,
-                    onClick = { resetConfirm = true },
+                    onClick = { activeSheet = HomeLayoutPresetsSheet.ResetConfirm },
                 )
             }
         }
@@ -214,7 +225,7 @@ fun HomeLayoutPresetsScreen(
                             preset = preset,
                             index = index,
                             count = totalCount,
-                            onClick = { actionTarget = preset },
+                            onClick = { activeSheet = HomeLayoutPresetsSheet.Action(preset) },
                         )
                     }
                 }
@@ -222,81 +233,90 @@ fun HomeLayoutPresetsScreen(
         }
     }
 
-    if (showSaveSheet) {
-        SavePresetSheet(
-            existingNames = presets.map { it.name }.toSet(),
-            onDismiss = { showSaveSheet = false },
-            onSave = { name ->
-                viewModel.saveCurrentLayoutAsPreset(name)
-                showSaveSheet = false
-                bus.info(presetSavedTemplate.replace("%1\$s", name))
-            },
-        )
-    }
+    // One exhaustive render over the slot: exactly one face can hold the
+    // screen. Per-arm handler order (command, then slot clear, then bus
+    // message) is preserved from the former separate `if`s; Share notably
+    // does NOT close its sheet, as before.
+    when (val sheet = activeSheet) {
+        HomeLayoutPresetsSheet.Save -> {
+            SavePresetSheet(
+                existingNames = presets.map { it.name }.toSet(),
+                onDismiss = { activeSheet = null },
+                onSave = { name ->
+                    viewModel.saveCurrentLayoutAsPreset(name)
+                    activeSheet = null
+                    bus.info(presetSavedTemplate.replace("%1\$s", name))
+                },
+            )
+        }
 
-    if (showImportSheet) {
-        ImportPresetSheet(
-            error = viewModel.presetImportError,
-            onDismiss = {
-                showImportSheet = false
-                viewModel.clearPresetImportError()
-            },
-            onImport = { raw ->
-                viewModel.importPresetFromJson(raw) { result ->
-                    result.onSuccess { (config, name) ->
-                        viewModel.applyPreset(config)
-                        if (!name.isNullOrBlank()) {
-                            viewModel.saveCurrentLayoutAsPreset(name)
+        HomeLayoutPresetsSheet.Import -> {
+            ImportPresetSheet(
+                error = viewModel.presetImportError,
+                onDismiss = {
+                    activeSheet = null
+                    viewModel.clearPresetImportError()
+                },
+                onImport = { raw ->
+                    viewModel.importPresetFromJson(raw) { result ->
+                        result.onSuccess { (config, name) ->
+                            viewModel.applyPreset(config)
+                            if (!name.isNullOrBlank()) {
+                                viewModel.saveCurrentLayoutAsPreset(name)
+                            }
+                            activeSheet = null
+                            viewModel.clearPresetImportError()
+                            bus.info(presetAppliedText)
                         }
-                        showImportSheet = false
-                        viewModel.clearPresetImportError()
-                        bus.info(presetAppliedText)
                     }
-                }
-            },
-        )
-    }
+                },
+            )
+        }
 
-    actionTarget?.let { preset ->
-        val presetSubject = stringResource(Res.string.settings_home_layout_subject, preset.name)
-        val presetChooser = stringResource(Res.string.settings_share_preset, preset.name)
-        val appliedNamedText = stringResource(Res.string.settings_preset_applied_named, preset.name)
-        val deletedText = stringResource(Res.string.settings_preset_deleted, preset.name)
-        PresetActionSheet(
-            preset = preset,
-            onDismiss = { actionTarget = null },
-            onLoad = {
-                viewModel.applyPreset(preset.config)
-                actionTarget = null
-                bus.info(appliedNamedText)
-            },
-            onShare = {
-                val json = viewModel.exportPresetJson(preset)
-                clipboard.setText(AnnotatedString(json))
-                platformIntents.shareJson(subject = presetSubject, chooserTitle = presetChooser, body = json)
-            },
-            onDelete = {
-                viewModel.deleteHomeLayoutPreset(preset.id)
-                actionTarget = null
-                bus.info(deletedText)
-            },
-        )
-    }
+        is HomeLayoutPresetsSheet.Action -> {
+            val preset = sheet.preset
+            val presetSubject = stringResource(Res.string.settings_home_layout_subject, preset.name)
+            val presetChooser = stringResource(Res.string.settings_share_preset, preset.name)
+            val appliedNamedText = stringResource(Res.string.settings_preset_applied_named, preset.name)
+            val deletedText = stringResource(Res.string.settings_preset_deleted, preset.name)
+            PresetActionSheet(
+                preset = preset,
+                onDismiss = { activeSheet = null },
+                onLoad = {
+                    viewModel.applyPreset(preset.config)
+                    activeSheet = null
+                    bus.info(appliedNamedText)
+                },
+                onShare = {
+                    val json = viewModel.exportPresetJson(preset)
+                    clipboard.setText(AnnotatedString(json))
+                    platformIntents.shareJson(subject = presetSubject, chooserTitle = presetChooser, body = json)
+                },
+                onDelete = {
+                    viewModel.deleteHomeLayoutPreset(preset.id)
+                    activeSheet = null
+                    bus.info(deletedText)
+                },
+            )
+        }
 
-    if (resetConfirm) {
-        ConfirmDialog(
-            title = stringResource(Res.string.settings_home_layout_reset_title),
-            message = stringResource(Res.string.settings_home_layout_reset_message),
-            confirmText = stringResource(CoreUiRes.string.core_reset),
-            onConfirm = {
-                viewModel.resetHomeLayout()
-                resetConfirm = false
-                bus.info(homeLayoutResetText)
-            },
-            onDismiss = { resetConfirm = false },
-            dismissText = stringResource(CoreUiRes.string.core_cancel),
-            tone = ConfirmTone.NEUTRAL,
-        )
+        HomeLayoutPresetsSheet.ResetConfirm -> {
+            ConfirmDialog(
+                title = stringResource(Res.string.settings_home_layout_reset_title),
+                message = stringResource(Res.string.settings_home_layout_reset_message),
+                confirmText = stringResource(CoreUiRes.string.core_reset),
+                onConfirm = {
+                    viewModel.resetHomeLayout()
+                    activeSheet = null
+                    bus.info(homeLayoutResetText)
+                },
+                onDismiss = { activeSheet = null },
+                dismissText = stringResource(CoreUiRes.string.core_cancel),
+                tone = ConfirmTone.NEUTRAL,
+            )
+        }
+
+        null -> Unit
     }
 }
 

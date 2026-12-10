@@ -79,6 +79,57 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stop_sessi
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_unknown_error
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_sent
 
+/**
+ * The dashboard's ONE screen-local dialog slot — replaces the former three
+ * parallel `showRestartDialog` / `showShutdownDialog` / `showBroadcastDialog`
+ * booleans, which let two dialogs hold the screen at once (render order
+ * decided the stack). The stop-session confirmation is deliberately NOT an
+ * arm: it is VM-owned (`pendingStopSession`, survives recomposition by its
+ * owner's design) with its own loading latch, a different lifetime from
+ * these screen-local faces.
+ */
+internal enum class AdminDashboardDialog {
+    Restart,
+    Shutdown,
+    Broadcast,
+}
+
+/**
+ * The broadcast composer's send lifecycle — replaces the former
+ * `isBroadcasting` + `broadcastFailed` boolean pair, which represented
+ * `Sending && Failed` (a failed banner under the in-flight spinner) even
+ * though no writer produced it. The draft fields stay screen-level
+ * `remember`s beside the slot: reopening keeps the draft (the former shape).
+ */
+internal enum class BroadcastPhase {
+    Idle,
+    Sending,
+    Failed,
+}
+
+/** Pure transitions for [BroadcastPhase]; pinned by `AdminDashboardDialogSlotTest`. */
+internal object BroadcastComposerRules {
+
+    /** Dismissal (Cancel / scrim / back) is refused exactly while in flight. */
+    fun canDismiss(phase: BroadcastPhase): Boolean = phase != BroadcastPhase.Sending
+
+    /** Editing any field clears a failure banner; Idle/Sending are unchanged. */
+    fun onEdited(phase: BroadcastPhase): BroadcastPhase =
+        if (phase == BroadcastPhase.Failed) BroadcastPhase.Idle else phase
+
+    /** Confirm press enters Sending; a re-press while Sending is a no-op. */
+    fun onConfirmStarted(phase: BroadcastPhase): BroadcastPhase =
+        if (phase == BroadcastPhase.Sending) phase else BroadcastPhase.Sending
+
+    /** A failed send lands Failed (dialog stays open over its error line). */
+    fun onSendFailed(phase: BroadcastPhase): BroadcastPhase =
+        if (phase == BroadcastPhase.Sending) BroadcastPhase.Failed else phase
+
+    /** A landed dismissal resets the banner; a refused one changes nothing. */
+    fun onDismissed(phase: BroadcastPhase): BroadcastPhase =
+        if (canDismiss(phase)) BroadcastPhase.Idle else phase
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminDashboardScreen(
@@ -144,61 +195,62 @@ fun AdminDashboardScreen(
         tag = "admin_dashboard_init",
     )
 
-    var showRestartDialog by remember { mutableStateOf(false) }
-    var showShutdownDialog by remember { mutableStateOf(false) }
+    // The ONE dialog slot (see AdminDashboardDialog): Restart/Shutdown/
+    // Broadcast are mutually exclusive by construction.
+    var dashboardDialog by remember { mutableStateOf<AdminDashboardDialog?>(null) }
 
-    // The "Send broadcast" composer state: the three fields live
-    // here so reopening keeps the draft, the in-flight flag spans the request
+    // The "Send broadcast" composer state: the three draft fields live
+    // here so reopening keeps the draft, the send phase spans the request
     // (Send/Cancel disabled until it settles), and a failure keeps the dialog
     // open over its inline error line. Success closes + posts the bus message
     // (the admin module's toast/snackbar idiom).
-    var showBroadcastDialog by remember { mutableStateOf(false) }
     var broadcastTitle by remember { mutableStateOf("") }
     var broadcastBody by remember { mutableStateOf("") }
     var broadcastUrl by remember { mutableStateOf("") }
-    var isBroadcasting by remember { mutableStateOf(false) }
-    var broadcastFailed by remember { mutableStateOf(false) }
+    var broadcastPhase by remember { mutableStateOf(BroadcastPhase.Idle) }
     val broadcastSentMessage = stringResource(Res.string.jellyplay_bc_sent)
 
-    if (showBroadcastDialog) {
+    if (dashboardDialog == AdminDashboardDialog.Broadcast) {
         BroadcastDialog(
             title = broadcastTitle,
             body = broadcastBody,
             url = broadcastUrl,
-            isSending = isBroadcasting,
-            sendFailed = broadcastFailed,
-            onTitleChange = { broadcastTitle = it; broadcastFailed = false },
-            onBodyChange = { broadcastBody = it; broadcastFailed = false },
-            onUrlChange = { broadcastUrl = it; broadcastFailed = false },
+            isSending = broadcastPhase == BroadcastPhase.Sending,
+            sendFailed = broadcastPhase == BroadcastPhase.Failed,
+            onTitleChange = { broadcastTitle = it; broadcastPhase = BroadcastComposerRules.onEdited(broadcastPhase) },
+            onBodyChange = { broadcastBody = it; broadcastPhase = BroadcastComposerRules.onEdited(broadcastPhase) },
+            onUrlChange = { broadcastUrl = it; broadcastPhase = BroadcastComposerRules.onEdited(broadcastPhase) },
             onConfirm = {
-                isBroadcasting = true
-                viewModel.submitBroadcast(
-                    title = broadcastTitle.trim(),
-                    body = broadcastBody.trim(),
-                    url = broadcastUrl.trim().takeIf { it.isNotBlank() },
-                ) { success ->
-                    isBroadcasting = false
-                    if (success) {
-                        showBroadcastDialog = false
-                        broadcastTitle = ""
-                        broadcastBody = ""
-                        broadcastUrl = ""
-                        bus.info(broadcastSentMessage)
-                    } else {
-                        broadcastFailed = true
+                if (broadcastPhase != BroadcastPhase.Sending) {
+                    broadcastPhase = BroadcastComposerRules.onConfirmStarted(broadcastPhase)
+                    viewModel.submitBroadcast(
+                        title = broadcastTitle.trim(),
+                        body = broadcastBody.trim(),
+                        url = broadcastUrl.trim().takeIf { it.isNotBlank() },
+                    ) { success ->
+                        if (success) {
+                            dashboardDialog = null
+                            broadcastPhase = BroadcastPhase.Idle
+                            broadcastTitle = ""
+                            broadcastBody = ""
+                            broadcastUrl = ""
+                            bus.info(broadcastSentMessage)
+                        } else {
+                            broadcastPhase = BroadcastComposerRules.onSendFailed(broadcastPhase)
+                        }
                     }
                 }
             },
             onDismiss = {
-                if (!isBroadcasting) {
-                    showBroadcastDialog = false
-                    broadcastFailed = false
+                if (BroadcastComposerRules.canDismiss(broadcastPhase)) {
+                    dashboardDialog = null
+                    broadcastPhase = BroadcastComposerRules.onDismissed(broadcastPhase)
                 }
             },
         )
     }
 
-    if (showRestartDialog) {
+    if (dashboardDialog == AdminDashboardDialog.Restart) {
         ConfirmDialog(
             title = stringResource(Res.string.admin_restart_server_title),
             message = stringResource(Res.string.admin_restart_server_body),
@@ -206,14 +258,15 @@ fun AdminDashboardScreen(
             dismissText = stringResource(Res.string.admin_cancel),
             tone = ConfirmTone.NEUTRAL,
             onConfirm = {
-                showRestartDialog = false
+                // A dialog must never outlive the command it launched.
+                dashboardDialog = null
                 viewModel.restartServer()
             },
-            onDismiss = { showRestartDialog = false },
+            onDismiss = { dashboardDialog = null },
         )
     }
 
-    if (showShutdownDialog) {
+    if (dashboardDialog == AdminDashboardDialog.Shutdown) {
         ConfirmDialog(
             title = stringResource(Res.string.admin_shutdown_server_title),
             message = stringResource(Res.string.admin_shutdown_server_body),
@@ -221,10 +274,11 @@ fun AdminDashboardScreen(
             dismissText = stringResource(Res.string.admin_cancel),
             tone = ConfirmTone.NEUTRAL,
             onConfirm = {
-                showShutdownDialog = false
+                // A dialog must never outlive the command it launched.
+                dashboardDialog = null
                 viewModel.shutdownServer()
             },
-            onDismiss = { showShutdownDialog = false },
+            onDismiss = { dashboardDialog = null },
         )
     }
 
@@ -284,8 +338,8 @@ fun AdminDashboardScreen(
                     useGrid = useGrid,
                     contentPadding = adaptiveInfo.contentPadding(false) - 8.dp,
                     bottomPadding = adaptiveInfo.bottomPadding(isTv),
-                    onRestart = { showRestartDialog = true },
-                    onShutdown = { showShutdownDialog = true },
+                    onRestart = { dashboardDialog = AdminDashboardDialog.Restart },
+                    onShutdown = { dashboardDialog = AdminDashboardDialog.Shutdown },
                     onScanLibrary = viewModel::scanLibrary,
                     onScheduledTasks = onScheduledTasks,
                     onDevices = onDevices,
@@ -298,7 +352,7 @@ fun AdminDashboardScreen(
                     onBackups = onBackups,
                     onTranscodes = onTranscodes,
                     showTranscodes = transcodesEnabled,
-                    onBroadcast = { showBroadcastDialog = true },
+                    onBroadcast = { dashboardDialog = AdminDashboardDialog.Broadcast },
                     showBroadcast = broadcastEnabled,
                     onAnalytics = onAnalytics,
                     showAnalytics = analyticsEnabled,

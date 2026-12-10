@@ -113,6 +113,18 @@ import com.raulshma.jellyplay.feature.editor.generated.resources.editor_images_s
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_images_upload
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_images_upload_title
 
+/**
+ * The Images tab's ONE sheet slot — replaces the former parallel
+ * `showUploadSheet` / `showBrowseSheet` booleans (both true stacked two
+ * sheets, render order deciding the pile). The delete confirmation
+ * ([PendingConfirmation]) and the full-image dialog (nullable payload) are
+ * already slot-shaped machines with their own owners and stay outside.
+ */
+internal enum class EditorImagesSheet {
+    Upload,
+    Browse,
+}
+
 private val IMAGE_TYPES = listOf("Primary", "Art", "Backdrop", "Banner", "Box", "BoxRear", "Disc", "Logo", "Menu", "Thumb")
 
 private fun imageTypeLabelRes(type: String): StringResource = when (type) {
@@ -172,8 +184,7 @@ internal fun ImagesTab(
     viewModel: EditorViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showUploadSheet by remember { mutableStateOf(false) }
-    var showBrowseSheet by remember { mutableStateOf(false) }
+    var activeSheet by remember { mutableStateOf<EditorImagesSheet?>(null) }
     /**
      * Pending image delete ([PendingConfirmation]). Settle arm: clear() after
      * the delete call inside the confirm handler — action-then-clear, as
@@ -204,7 +215,7 @@ internal fun ImagesTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilledTonalButton(
-                onClick = { showUploadSheet = true },
+                onClick = { activeSheet = EditorImagesSheet.Upload },
                 // e2e: click-reach target (harness-gated no-op) — see HarnessClickBridge.
                 modifier = Modifier.harnessClickTarget("editor-images-upload"),
             ) {
@@ -214,7 +225,7 @@ internal fun ImagesTab(
             }
             FilledTonalButton(onClick = {
                 viewModel.onEvent(EditorUiEvent.LoadRemoteImages(null, null, null))
-                showBrowseSheet = true
+                activeSheet = EditorImagesSheet.Browse
             }) {
                 Icon(Tabler.Outline.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
@@ -279,24 +290,24 @@ internal fun ImagesTab(
         )
     }
 
-    if (showUploadSheet) {
+    if (activeSheet == EditorImagesSheet.Upload) {
         ImageUploadSheet(
-            onDismiss = { showUploadSheet = false },
+            onDismiss = { activeSheet = null },
             onUploadFile = { file, imageType ->
                 viewModel.onEvent(EditorUiEvent.UploadImageFromFile(file, imageType))
-                showUploadSheet = false
+                activeSheet = null
             },
             onUploadUrl = { url, imageType ->
                 viewModel.onEvent(EditorUiEvent.UploadImageFromUrl(url, imageType))
-                showUploadSheet = false
+                activeSheet = null
             },
         )
     }
 
-    if (showBrowseSheet) {
+    if (activeSheet == EditorImagesSheet.Browse) {
         ImageBrowseSheet(
             state = state,
-            onDismiss = { showBrowseSheet = false },
+            onDismiss = { activeSheet = null },
             onLoadImages = { type, provider, startIndex ->
                 viewModel.onEvent(EditorUiEvent.LoadRemoteImages(type, provider, startIndex))
             },
