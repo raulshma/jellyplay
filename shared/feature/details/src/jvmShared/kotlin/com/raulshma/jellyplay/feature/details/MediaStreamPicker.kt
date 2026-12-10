@@ -214,13 +214,67 @@ internal fun MediaInfoSection(
             else -> subtitleStreams.firstOrNull { it.index == selectedSubtitleIndex } ?: defaultSubtitle
         }
 
+        // Hoist the per-string resources out of the remembered option builders
+        // (stringResource is composable-only). The raw format templates carry no
+        // args so the builders substitute the per-stream index themselves.
+        val autoLabel = stringResource(Res.string.detail_stream_auto)
+        val defaultLabel = stringResource(Res.string.detail_stream_default)
+        val offLabel = stringResource(Res.string.detail_stream_subtitle_off)
+        val audioTrackFormat = stringResource(Res.string.detail_audio_track_format)
+        val subtitleTrackFormat = stringResource(Res.string.detail_subtitle_track_format)
+
+        // Both option lists are built up front so the pills and their sheets read
+        // the same rows: a pill opens its picker iff that picker lists more than
+        // one row (#239). A lone audio track or an item without subtitles turns
+        // its pill into a static one, identical to the quality pill.
+        val audioOptions = remember(
+            audioStreams,
+            selectedAudioIndex,
+            selectedAudio?.index,
+            autoLabel,
+            defaultLabel,
+            audioTrackFormat,
+        ) {
+            buildDetailStreamPickerOptions(
+                pickerType = StreamPickerType.AUDIO,
+                streams = audioStreams,
+                explicitSelectedIndex = selectedAudioIndex,
+                effectiveActiveIndex = selectedAudio?.index,
+                autoLabel = autoLabel,
+                defaultLabel = defaultLabel,
+                offLabel = offLabel,
+                trackFallbackFormat = audioTrackFormat,
+            )
+        }
+        val subtitleActiveIndex = selectedSubtitle?.index ?: -1
+        val subtitleOptions = remember(
+            subtitleStreams,
+            selectedSubtitleIndex,
+            subtitleActiveIndex,
+            autoLabel,
+            offLabel,
+            subtitleTrackFormat,
+        ) {
+            buildDetailStreamPickerOptions(
+                pickerType = StreamPickerType.SUBTITLE,
+                streams = subtitleStreams,
+                explicitSelectedIndex = selectedSubtitleIndex,
+                effectiveActiveIndex = subtitleActiveIndex,
+                autoLabel = autoLabel,
+                defaultLabel = defaultLabel,
+                offLabel = offLabel,
+                trackFallbackFormat = subtitleTrackFormat,
+            )
+        }
+        val canPickAudio = audioOptions.size > 1
+        val canPickSubtitle = subtitleOptions.size > 1
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Hoist the per-string resources out of the remembered label builders
-            // (stringResource is composable-only) and remember the labels so the
-            // buildString allocations don't repeat per recomposition.
+            // Remember the pill labels so the buildString allocations don't
+            // repeat per recomposition.
             val audioChannelsFormat = stringResource(Res.string.detail_audio_channels_format)
             val subtitleOff = stringResource(Res.string.detail_subtitle_off)
 
@@ -242,9 +296,13 @@ internal fun MediaInfoSection(
                 QuickInfoPill(
                     icon = Tabler.Outline.WaveSine,
                     text = audioLabel,
-                    showTrailingIndicator = true,
-                    onClick = { if (audioStreams.isNotEmpty()) picker = StreamPickerType.AUDIO },
-                    containerColor = chipBackgroundColor,
+                    showTrailingIndicator = canPickAudio,
+                    onClick = if (canPickAudio) {
+                        { picker = StreamPickerType.AUDIO }
+                    } else {
+                        null
+                    },
+                    containerColor = if (canPickAudio) chipBackgroundColor else restingPillContainerColor(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -262,9 +320,13 @@ internal fun MediaInfoSection(
                 QuickInfoPill(
                     icon = Tabler.Outline.Subtitles,
                     text = subtitleLabel,
-                    showTrailingIndicator = subtitleStreams.isNotEmpty(),
-                    onClick = { picker = StreamPickerType.SUBTITLE },
-                    containerColor = chipBackgroundColor,
+                    showTrailingIndicator = canPickSubtitle,
+                    onClick = if (canPickSubtitle) {
+                        { picker = StreamPickerType.SUBTITLE }
+                    } else {
+                        null
+                    },
+                    containerColor = if (canPickSubtitle) chipBackgroundColor else restingPillContainerColor(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -273,45 +335,8 @@ internal fun MediaInfoSection(
         if (picker != null) {
             val activePicker = picker ?: return@Column
             val isTv = LocalTvMode.current
-            // Hoist the string lookups out of the remembered builder (stringResource
-            // is composable-only) and remember the option list so it isn't rebuilt
-            // with fresh StreamPickerOption allocations on every recompose while the
-            // picker sheet is open (audio/subtitle lists commonly 10–20 entries).
-            val autoLabel = stringResource(Res.string.detail_stream_auto)
-            val defaultLabel = stringResource(Res.string.detail_stream_default)
-            val offLabel = stringResource(Res.string.detail_stream_subtitle_off)
-            // Fetch the raw format templates (no args → unformatted) so the
-            // remembered builder can substitute the per-stream index itself.
-            val audioTrackFormat = stringResource(Res.string.detail_audio_track_format)
-            val subtitleTrackFormat = stringResource(Res.string.detail_subtitle_track_format)
-            val effectiveActiveIndex = when (activePicker) {
-                StreamPickerType.AUDIO -> selectedAudio?.index
-                StreamPickerType.SUBTITLE -> selectedSubtitle?.index ?: -1
-            }
-            val options = remember(
-                activePicker,
-                audioStreams,
-                subtitleStreams,
-                selectedAudioIndex,
-                selectedSubtitleIndex,
-                effectiveActiveIndex,
-                autoLabel,
-                defaultLabel,
-                offLabel,
-                audioTrackFormat,
-                subtitleTrackFormat,
-            ) {
-                buildDetailStreamPickerOptions(
-                    pickerType = activePicker,
-                    streams = if (activePicker == StreamPickerType.AUDIO) audioStreams else subtitleStreams,
-                    explicitSelectedIndex = if (activePicker == StreamPickerType.AUDIO) selectedAudioIndex else selectedSubtitleIndex,
-                    effectiveActiveIndex = effectiveActiveIndex,
-                    autoLabel = autoLabel,
-                    defaultLabel = defaultLabel,
-                    offLabel = offLabel,
-                    trackFallbackFormat = if (activePicker == StreamPickerType.AUDIO) audioTrackFormat else subtitleTrackFormat,
-                )
-            }
+            // The open sheet reads the same remembered list its pill was fed from.
+            val options = if (activePicker == StreamPickerType.AUDIO) audioOptions else subtitleOptions
 
             val focusRequester = remember { FocusRequester() }
             LaunchedEffect(isTv, activePicker, options) {
@@ -632,6 +657,9 @@ internal data class StreamPickerOption(
  *    paired with the inline `[Default]` badge doesn't repeat `"Default"`.
  *  - Selection state tracks [effectiveActiveIndex] so opening the sheet before
  *    making a manual override highlights the currently active track (or Off).
+ *  - The row count doubles as the pills' affordance rule: a picker that lists
+ *    a single row (lone audio track without an override, no subtitles at all)
+ *    gets a static pill (#239).
  */
 internal fun buildDetailStreamPickerOptions(
     pickerType: StreamPickerType,
@@ -730,13 +758,21 @@ internal fun buildDetailStreamPickerOptions(
     }
 }
 
+/**
+ * Resting tint of an info pill that only reports a value — the look of the
+ * read-only quality pill, and [QuickInfoPill]'s default.
+ */
+@Composable
+internal fun restingPillContainerColor(): Color =
+    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+
 @Composable
 internal fun QuickInfoPill(
     icon: ImageVector,
     text: String,
     modifier: Modifier = Modifier,
     showTrailingIndicator: Boolean = false,
-    containerColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+    containerColor: Color = restingPillContainerColor(),
     onClick: (() -> Unit)? = null,
 ) {
     val pillFocusState = rememberTvFocusState(focusedScale = 1.05f)
