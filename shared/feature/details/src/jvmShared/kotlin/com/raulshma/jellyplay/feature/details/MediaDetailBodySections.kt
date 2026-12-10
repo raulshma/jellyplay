@@ -1254,6 +1254,7 @@ internal fun DetailMediaInfoSection(
             state.core.capabilities.remoteStreamSelection && source != null -> {
                 MediaInfoSection(
                     mediaStreams = source.mediaStreams,
+                    container = source.container,
                     selectedAudioIndex = state.core.selectedAudioIndex,
                     selectedSubtitleIndex = state.core.selectedSubtitleIndex,
                     onAudioSelect = callbacks.playback.onAudioSelect,
@@ -1269,6 +1270,7 @@ internal fun DetailMediaInfoSection(
                 // a list is passed.
                 LocalMediaInfoSection(
                     mediaStreams = source.mediaStreams,
+                    container = source.container,
                     subtitles = if (state.core.capabilities.localSubtitleSelection) state.core.localSubtitles else emptyList(),
                     selectedSubtitleIndex = state.core.selectedLocalSubtitleIndex,
                     onSelectSubtitle = callbacks.playback.onSelectLocalSubtitle,

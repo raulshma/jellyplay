@@ -7,8 +7,9 @@ package com.raulshma.jellyplay.core.model
  * though neither reaches the tier's full height. Frames below every tier fall
  * back to their raw height ("360p"); no frame size yields null.
  *
- * Pure → directly unit-testable. Single owner of the ladder the player's
- * metadata row reads.
+ * Pure → directly unit-testable. Single owner of the ladder: the player's
+ * metadata row, [mediaQualityLabel]'s 4K/HD/SD bucket and [mediaSpecChips]
+ * all read it, so a letterboxed frame is classified the same everywhere.
  */
 fun resolutionLabelFor(width: Int?, height: Int?): String? = when {
     (width != null && width >= 3800) || (height != null && height >= 2000) -> "4K"

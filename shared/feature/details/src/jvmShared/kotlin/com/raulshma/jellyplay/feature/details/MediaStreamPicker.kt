@@ -51,6 +51,7 @@ import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.isLanguageMatch
+import com.raulshma.jellyplay.core.model.mediaSpecChips
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -89,7 +90,8 @@ internal const val DETAIL_MAX_STAGGER_INDEX = 15
 
 /**
  * Compact quality pill label ("<bucket> <RANGE>") for a video stream — the 4K/HD/SD
- * bucket from height plus the HDR/SDR/Dolby Vision suffix. Extracted from
+ * bucket from the frame's resolution tier plus the HDR/SDR/Dolby Vision suffix.
+ * Extracted from
  * [MediaInfoSection] so the read-only [LocalStreamBadges] (offline) reuses the
  * exact same formatting. Synchronous and pure → directly unit-testable.
  *
@@ -157,6 +159,7 @@ internal fun StaggeredDetailSection(
 @Composable
 internal fun MediaInfoSection(
     mediaStreams: List<MediaStream>,
+    container: String? = null,
     selectedAudioIndex: Int?,
     selectedSubtitleIndex: Int?,
     onAudioSelect: (Int?) -> Unit,
@@ -268,67 +271,89 @@ internal fun MediaInfoSection(
         val canPickAudio = audioOptions.size > 1
         val canPickSubtitle = subtitleOptions.size > 1
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Remember the pill labels so the buildString allocations don't
-            // repeat per recomposition.
-            val audioChannelsFormat = stringResource(Res.string.detail_audio_channels_format)
-            val subtitleOff = stringResource(Res.string.detail_subtitle_off)
+        // The picked version's spec caption — fine print of the pills above it,
+        // hence grouped tighter than the section's own 12dp rhythm. It carries
+        // only what the page doesn't already show: no size or bitrate (the
+        // header's) and no audio channels (the audio pill's).
+        val specCaption = remember(videoStream, selectedAudio, container) {
+            mediaSpecChips(videoStream, selectedAudio, container).joinToString(" · ")
+        }
 
-            val qualityLabel = remember(videoStream) { mediaQualityLabel(videoStream) }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Remember the pill labels so the buildString allocations don't
+                // repeat per recomposition.
+                val audioChannelsFormat = stringResource(Res.string.detail_audio_channels_format)
+                val subtitleOff = stringResource(Res.string.detail_subtitle_off)
 
-            FadingItem(modifier = Modifier.weight(1f)) {
-                QuickInfoPill(
-                    icon = Tabler.Outline.BadgeHd,
-                    text = qualityLabel,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+                val qualityLabel = remember(videoStream) { mediaQualityLabel(videoStream) }
 
-            val audioLabel = remember(selectedAudio, audioChannelsFormat) {
-                mediaAudioLabel(selectedAudio, audioChannelsFormat)
-            }
-            val audioOnClick: (() -> Unit)? =
-                if (canPickAudio) {
-                    { picker = StreamPickerType.AUDIO }
-                } else {
-                    null
+                FadingItem(modifier = Modifier.weight(1f)) {
+                    QuickInfoPill(
+                        icon = Tabler.Outline.BadgeHd,
+                        text = qualityLabel,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
 
-            FadingItem(modifier = Modifier.weight(1f)) {
-                QuickInfoPill(
-                    icon = Tabler.Outline.WaveSine,
-                    text = audioLabel,
-                    onClick = audioOnClick,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+                val audioLabel = remember(selectedAudio, audioChannelsFormat) {
+                    mediaAudioLabel(selectedAudio, audioChannelsFormat)
+                }
+                val audioOnClick: (() -> Unit)? =
+                    if (canPickAudio) {
+                        { picker = StreamPickerType.AUDIO }
+                    } else {
+                        null
+                    }
 
-            val subtitleLabel = remember(selectedSubtitle, subtitleOff) {
-                selectedSubtitle
-                    ?.displayTitle
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { if (it.length > 10) it.take(10) + "…" else it }
-                    ?: selectedSubtitle?.language?.uppercase()?.take(3)
-                    ?: subtitleOff
-            }
-
-            val subtitleOnClick: (() -> Unit)? =
-                if (canPickSubtitle) {
-                    { picker = StreamPickerType.SUBTITLE }
-                } else {
-                    null
+                FadingItem(modifier = Modifier.weight(1f)) {
+                    QuickInfoPill(
+                        icon = Tabler.Outline.WaveSine,
+                        text = audioLabel,
+                        onClick = audioOnClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
 
-            FadingItem(modifier = Modifier.weight(1f)) {
-                QuickInfoPill(
-                    icon = Tabler.Outline.Subtitles,
-                    text = subtitleLabel,
-                    onClick = subtitleOnClick,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                val subtitleLabel = remember(selectedSubtitle, subtitleOff) {
+                    selectedSubtitle
+                        ?.displayTitle
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { if (it.length > 10) it.take(10) + "…" else it }
+                        ?: selectedSubtitle?.language?.uppercase()?.take(3)
+                        ?: subtitleOff
+                }
+
+                val subtitleOnClick: (() -> Unit)? =
+                    if (canPickSubtitle) {
+                        { picker = StreamPickerType.SUBTITLE }
+                    } else {
+                        null
+                    }
+
+                FadingItem(modifier = Modifier.weight(1f)) {
+                    QuickInfoPill(
+                        icon = Tabler.Outline.Subtitles,
+                        text = subtitleLabel,
+                        onClick = subtitleOnClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            if (specCaption.isNotEmpty()) {
+                // Rides the page's entrance fade one step behind its pills.
+                FadingItem(delayIndex = 1) {
+                    Text(
+                        text = specCaption,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
             }
         }
 
@@ -493,13 +518,15 @@ internal fun MediaInfoSection(
  * the audio pill has no picker. The subtitle pill opens the manifest-backed
  * local subtitle sheet (reusing [LocalSubtitleOptionRow]). Like the remote
  * section's pill it always renders; with no local subtitles it shows the OFF
- * label without a chevron or click handling.
+ * label without a chevron or click handling. The row is followed by the picked
+ * version's spec caption, as on the remote section.
  * Gated by `capabilities.localStreamInfo` at the call site.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LocalMediaInfoSection(
     mediaStreams: List<MediaStream>,
+    container: String? = null,
     subtitles: List<LocalSubtitleOption> = emptyList(),
     selectedSubtitleIndex: Int? = null,
     onSelectSubtitle: (Int?) -> Unit = {},
@@ -532,6 +559,9 @@ internal fun LocalMediaInfoSection(
     val currentSubtitle = subtitles.firstOrNull { it.index == selectedSubtitleIndex }
     val subtitleLabel = currentSubtitle?.displayLabel() ?: subtitleOff
     var subtitleSheetOpen by remember { mutableStateOf(false) }
+    val specCaption = remember(videoStream, defaultAudio, container) {
+        mediaSpecChips(videoStream, defaultAudio, container).joinToString(" · ")
+    }
 
     Column(
         modifier = Modifier
@@ -539,40 +569,58 @@ internal fun LocalMediaInfoSection(
             .padding(horizontal = horizontalPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // All badges share one Row so they align on a single line (matching the
-        // remote section) rather than wrapping the subtitle onto its own row.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (hasStreamBadges) {
-                FadingItem(modifier = Modifier.weight(1f)) {
-                    QuickInfoPill(
-                        icon = Tabler.Outline.BadgeHd,
-                        text = qualityLabel,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // All badges share one Row so they align on a single line (matching
+            // the remote section) rather than wrapping the subtitle onto its own
+            // row.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (hasStreamBadges) {
+                    FadingItem(modifier = Modifier.weight(1f)) {
+                        QuickInfoPill(
+                            icon = Tabler.Outline.BadgeHd,
+                            text = qualityLabel,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    FadingItem(modifier = Modifier.weight(1f)) {
+                        QuickInfoPill(
+                            icon = Tabler.Outline.WaveSine,
+                            text = audioLabel,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
+                val subtitleOnClick: (() -> Unit)? =
+                    if (subtitles.isNotEmpty()) {
+                        { subtitleSheetOpen = true }
+                    } else {
+                        null
+                    }
+
                 FadingItem(modifier = Modifier.weight(1f)) {
                     QuickInfoPill(
-                        icon = Tabler.Outline.WaveSine,
-                        text = audioLabel,
+                        icon = Tabler.Outline.Subtitles,
+                        text = subtitleLabel,
+                        onClick = subtitleOnClick,
+                        containerColor = restingPillContainerColor(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
-            FadingItem(modifier = Modifier.weight(1f)) {
-                QuickInfoPill(
-                    icon = Tabler.Outline.Subtitles,
-                    text = subtitleLabel,
-                    onClick = if (subtitles.isNotEmpty()) {
-                        { subtitleSheetOpen = true }
-                    } else {
-                        null
-                    },
-                    containerColor = restingPillContainerColor(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+
+            if (specCaption.isNotEmpty()) {
+                // Rides the page's entrance fade one step behind its pills.
+                FadingItem(delayIndex = 1) {
+                    Text(
+                        text = specCaption,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
             }
         }
 

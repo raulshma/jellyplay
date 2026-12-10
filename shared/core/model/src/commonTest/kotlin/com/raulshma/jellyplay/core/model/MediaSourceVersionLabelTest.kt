@@ -7,30 +7,29 @@ import kotlin.test.assertNull
 /**
  * Pins the version-label ladder ([MediaSource.qualityLabel] /
  * [mediaQualityLabel]) — the display contract the detail-screen badges and
- * both version pickers share, so the three surfaces can never drift apart.
+ * both version pickers share, so the three surfaces can never drift apart —
+ * plus the picked-version projections read by the version pickers
+ * ([toVersionDisplayInfo]) and the title page's spec caption ([mediaSpecChips]).
  */
 class MediaSourceVersionLabelTest {
 
     private fun video(
+        width: Int? = null,
         height: Int? = null,
+        codec: String? = null,
         doVi: String? = null,
         rangeType: String? = null,
         range: String? = null,
     ) = MediaStream(
         index = 0,
         type = StreamType.VIDEO,
+        width = width,
         height = height,
+        codec = codec,
         videoDoViTitle = doVi,
         videoRangeType = rangeType,
         videoRange = range,
     )
-
-    private fun source(
-        name: String = "",
-        streams: List<MediaStream> = emptyList(),
-        container: String? = null,
-        id: String = "source-1",
-    ) = MediaSource(id = id, name = name, container = container, mediaStreams = streams)
 
     // ── mediaQualityLabel (stream-level) ────────────────────────────────
 
@@ -43,7 +42,16 @@ class MediaSourceVersionLabelTest {
     }
 
     @Test
-    fun `quality without a height reads Auto`() {
+    fun `quality bucket reads the width-first tier, so letterboxed frames keep their release tier`() {
+        assertEquals("4K SDR", mediaQualityLabel(video(width = 3840, height = 1600)))
+        assertEquals("HD SDR", mediaQualityLabel(video(width = 1920, height = 800)))
+        assertEquals("HD SDR", mediaQualityLabel(video(width = 1280, height = 536)))
+        assertEquals("HD SDR", mediaQualityLabel(video(width = 1920)))
+        assertEquals("SD SDR", mediaQualityLabel(video(width = 640, height = 360)))
+    }
+
+    @Test
+    fun `quality without a frame size reads Auto`() {
         assertEquals("Auto SDR", mediaQualityLabel(video()))
         assertEquals("Auto SDR", mediaQualityLabel(null))
     }
@@ -61,7 +69,7 @@ class MediaSourceVersionLabelTest {
 
     @Test
     fun `qualityLabel is null without a video stream`() {
-        assertNull(source().qualityLabel())
+        assertNull(MediaSource(id = "source-1", name = "Source 1").qualityLabel())
     }
 
     // ── MediaSource.toVersionDisplayInfo ────────────────────────────────
@@ -70,7 +78,7 @@ class MediaSourceVersionLabelTest {
     fun `toVersionDisplayInfo splits multi-line plugin name into headline and line-broken detail text`() {
         val s = MediaSource(
             id = "gelato-1",
-            name = "🚀 FHD\n🎬 Kung Fu Panda 2 (2011)\n📽️ BluRay\n📦 1.79 GB\n📊 2.63 Mbps",
+            name = "🚀 FHD\r\n🎬 Kung Fu Panda 2 (2011)\n\n📽️ BluRay\n📦 1.79 GB\n📊 2.63 Mbps",
             type = MediaSourceType.GROUPING,
         )
 
@@ -81,18 +89,15 @@ class MediaSourceVersionLabelTest {
             info.detailText,
         )
         assertNull(info.qualityBadge)
-        assertEquals(emptyList(), info.specChips)
         assertEquals(MediaSourceType.GROUPING, info.sourceType)
     }
 
     @Test
-    fun `toVersionDisplayInfo surfaces full spec chips for probed standard multi-version source`() {
+    fun `toVersionDisplayInfo keeps a single-line name as headline with the quality badge`() {
         val s = MediaSource(
             id = "remux-4k",
             name = "Dune Part Two (2024) - 2160p Remux",
             container = "mkv",
-            size = (68.4 * 1024 * 1024 * 1024).toLong(),
-            bitrate = 62_100_000L,
             mediaStreams = listOf(
                 MediaStream(
                     index = 0,
@@ -122,33 +127,6 @@ class MediaSourceVersionLabelTest {
         assertEquals("Dune Part Two (2024) - 2160p Remux", info.headline)
         assertNull(info.detailText)
         assertEquals("4K HDR10", info.qualityBadge)
-        assertEquals(
-            listOf("HEVC", "TrueHD 7.1", "MKV", "68.4 GB", "62.1 Mbps"),
-            info.specChips,
-        )
-    }
-
-    @Test
-    fun `toVersionDisplayInfo adds 1080p or 720p chip to distinguish HD buckets`() {
-        val hd1080 = MediaSource(
-            id = "hd-1080",
-            name = "WEB-DL",
-            mediaStreams = listOf(
-                MediaStream(index = 0, type = StreamType.VIDEO, codec = "h264", height = 1080),
-            ),
-        ).toVersionDisplayInfo()
-        val hd720 = MediaSource(
-            id = "hd-720",
-            name = "WEB-DL",
-            mediaStreams = listOf(
-                MediaStream(index = 0, type = StreamType.VIDEO, codec = "avc", height = 720),
-            ),
-        ).toVersionDisplayInfo()
-
-        assertEquals("HD SDR", hd1080.qualityBadge)
-        assertEquals(listOf("1080p", "H.264"), hd1080.specChips)
-        assertEquals("HD SDR", hd720.qualityBadge)
-        assertEquals(listOf("720p", "H.264"), hd720.specChips)
     }
 
     @Test
@@ -161,7 +139,6 @@ class MediaSourceVersionLabelTest {
         ).toVersionDisplayInfo()
         assertEquals("4K HDR10", unnamedVideo.headline)
         assertNull(unnamedVideo.qualityBadge)
-        assertEquals(listOf("MKV"), unnamedVideo.specChips)
 
         val containerOnly = MediaSource(
             id = "container-only",
@@ -170,6 +147,57 @@ class MediaSourceVersionLabelTest {
         ).toVersionDisplayInfo()
         assertEquals("MP4", containerOnly.headline)
         assertNull(containerOnly.qualityBadge)
-        assertEquals(emptyList(), containerOnly.specChips)
+    }
+
+    // ── mediaSpecChips ──────────────────────────────────────────────────
+
+    @Test
+    fun `mediaSpecChips lists codecs and container, omitting the tier the 4K pill already spells out`() {
+        val video = MediaStream(
+            index = 0,
+            type = StreamType.VIDEO,
+            codec = "hevc",
+            width = 3840,
+            height = 1600,
+            videoRangeType = "HDR10",
+        )
+        val audio = MediaStream(
+            index = 2,
+            type = StreamType.AUDIO,
+            codec = "truehd",
+            channels = 8,
+            isDefault = true,
+        )
+
+        assertEquals(listOf("HEVC", "TrueHD", "MKV"), mediaSpecChips(video, audio, "mkv"))
+    }
+
+    @Test
+    fun `mediaSpecChips surfaces the tier the HD bucket hides, by width for letterboxed frames`() {
+        assertEquals(
+            listOf("1080p", "H.264"),
+            mediaSpecChips(video(width = 1920, height = 800, codec = "h264"), null, null),
+        )
+        assertEquals(
+            listOf("720p", "H.264"),
+            mediaSpecChips(video(width = 1280, height = 536, codec = "avc"), null, null),
+        )
+        assertEquals(
+            listOf("1440p", "HEVC"),
+            mediaSpecChips(video(width = 2560, height = 1440, codec = "hevc"), null, null),
+        )
+    }
+
+    @Test
+    fun `mediaSpecChips is empty for an unprobed source and skips blank parts`() {
+        assertEquals(emptyList(), mediaSpecChips(null, null, null))
+        assertEquals(
+            emptyList(),
+            mediaSpecChips(video(), MediaStream(index = 1, type = StreamType.AUDIO), "  "),
+        )
+        assertEquals(
+            listOf("AAC"),
+            mediaSpecChips(null, MediaStream(index = 1, type = StreamType.AUDIO, codec = "aac"), null),
+        )
     }
 }

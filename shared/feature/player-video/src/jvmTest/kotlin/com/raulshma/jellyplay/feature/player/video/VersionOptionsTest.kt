@@ -61,7 +61,7 @@ class VersionOptionsTest {
     }
 
     @Test
-    fun `a named source projects headline, quality badge, and technical spec chips`() {
+    fun `a named source projects headline and quality badge`() {
         val options = buildPlayerVersionOptions(
             mediaSources = listOf(
                 source(
@@ -80,7 +80,6 @@ class VersionOptionsTest {
         val info = options.single().info
         assertEquals("4K REMUX", info.headline)
         assertEquals("4K SDR", info.qualityBadge)
-        assertEquals(listOf("HEVC", "MKV", "40.0 GB", "52.0 Mbps"), info.specChips)
     }
 
     @Test

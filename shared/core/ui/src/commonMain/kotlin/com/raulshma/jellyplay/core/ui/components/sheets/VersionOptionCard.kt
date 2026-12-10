@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,11 +44,8 @@ import org.jetbrains.compose.resources.stringResource
  * screen's `VersionPickerSheet` and the in-player `PlayerSheet.Version`.
  *
  * Uses full horizontal width so multi-line plugin names (Gelato / AIOStreams)
- * and probed technical spec chips (resolution, video codec, audio, container,
- * size, bitrate) read cleanly on both mobile and TV without horizontal-card
- * truncation.
+ * read cleanly on both mobile and TV without horizontal-card truncation.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VersionOptionCard(
     info: MediaSourceVersionInfo,
@@ -159,23 +154,6 @@ fun VersionOptionCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-
-        if (info.specChips.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                info.specChips.forEach { chip ->
-                    VersionBadgePill(
-                        text = chip,
-                        containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
         }
     }
 }

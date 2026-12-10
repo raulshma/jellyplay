@@ -215,21 +215,24 @@ enum class StreamType {
 
 /**
  * Compact quality label ("<bucket> <RANGE>") for a video stream — the
- * 4K/HD/SD bucket from height plus the HDR/SDR/Dolby Vision suffix
- * ("4K HDR10", "HD SDR", "Auto SDR" when the stream carries no height).
- * Pure → directly unit-testable. The single owner of this formatting:
- * [MediaSource.qualityLabel] derives from it and the detail-screen badge
- * helper (feature/details `mediaQualityLabel`) delegates to it, so the
+ * 4K/HD/SD bucket from the frame's resolution tier plus the HDR/SDR/Dolby
+ * Vision suffix ("4K HDR10", "HD SDR", "Auto SDR" when the stream carries no
+ * frame size). Pure → directly unit-testable. The single owner of this
+ * formatting: [MediaSource.qualityLabel] derives from it and the detail-screen
+ * badge helper (feature/details `mediaQualityLabel`) delegates to it, so the
  * badges and the version pickers can never drift apart.
+ *
+ * The bucket reads [resolutionLabelFor] — the same width-first ladder as the
+ * player's metadata chip — so a letterboxed 3840×1600 remux is "4K" here too.
  */
 fun mediaQualityLabel(video: MediaStream?): String = buildString {
-    val bucket = video?.height?.let { h ->
-        when {
-            h >= 2160 -> "4K"
-            h >= 720 -> "HD"
-            else -> "SD"
-        }
-    } ?: "Auto"
+    val tier = resolutionLabelFor(video?.width, video?.height)
+    val bucket = when {
+        video?.width == null && video?.height == null -> "Auto"
+        tier == "4K" -> "4K"
+        tier == "1440p" || tier == "1080p" || tier == "720p" -> "HD"
+        else -> "SD"
+    }
     append(bucket)
     append(" ")
     val range = video?.videoDoViTitle

@@ -32,8 +32,8 @@ import com.raulshma.jellyplay.feature.player.video.PlayerVersionOption
 /**
  * In-player Version picker sheet backed by the shared [VersionOptionCard] so
  * multi-version files and Gelato / AIOStreams plugin sources show full
- * multi-line descriptors, quality badges, and technical specs consistently
- * with the Details screen's `VersionPickerSheet`.
+ * multi-line descriptors and quality badges consistently with the Details
+ * screen's `VersionPickerSheet`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
