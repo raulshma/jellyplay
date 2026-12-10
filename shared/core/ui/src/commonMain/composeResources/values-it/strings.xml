@@ -448,7 +448,6 @@
     <string name="download_sheet_policy_ask">Chiedi</string>
     <string name="download_sheet_policy_never">Mai</string>
 
-    <string name="core_version_grouping_badge">Raggruppamento</string>
     <string name="core_version_placeholder_badge">Segnaposto</string>
     <string name="core_input_action_frame_step_back">Indietro di 1 fotogramma</string>
     <string name="core_input_action_frame_step_forward">Avanti di 1 fotogramma</string>

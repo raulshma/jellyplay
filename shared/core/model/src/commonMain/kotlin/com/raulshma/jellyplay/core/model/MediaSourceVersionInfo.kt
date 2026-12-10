@@ -25,7 +25,10 @@ data class MediaSourceVersionInfo(
      * or when [headline] already fell back to that quality label.
      */
     val qualityBadge: String? = null,
-    /** Server classification ([MediaSourceType.DEFAULT] / GROUPING / PLACEHOLDER). */
+    /**
+     * Server classification ([MediaSourceType]). The version cards badge
+     * PLACEHOLDER only — see [MediaSourceType] for why GROUPING is not.
+     */
     val sourceType: MediaSourceType = MediaSourceType.DEFAULT,
 )
 

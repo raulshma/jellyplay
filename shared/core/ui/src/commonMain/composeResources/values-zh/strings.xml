@@ -445,7 +445,6 @@
     <string name="download_sheet_policy_ask">询问</string>
     <string name="download_sheet_policy_never">从不</string>
 
-    <string name="core_version_grouping_badge">分组</string>
     <string name="core_version_placeholder_badge">占位</string>
     <string name="core_input_action_frame_step_back">后退 1 帧</string>
     <string name="core_input_action_frame_step_forward">前进 1 帧</string>

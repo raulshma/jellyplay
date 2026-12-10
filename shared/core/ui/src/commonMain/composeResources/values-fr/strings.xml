@@ -448,7 +448,6 @@
     <string name="download_sheet_policy_ask">Demander</string>
     <string name="download_sheet_policy_never">Jamais</string>
 
-    <string name="core_version_grouping_badge">Groupement</string>
     <string name="core_version_placeholder_badge">Espace réservé</string>
     <string name="core_input_action_frame_step_back">Reculer d’1 image</string>
     <string name="core_input_action_frame_step_forward">Avancer d’1 image</string>

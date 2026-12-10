@@ -447,7 +447,6 @@
     <string name="download_sheet_policy_ask">Preguntar</string>
     <string name="download_sheet_policy_never">Nunca</string>
 
-    <string name="core_version_grouping_badge">Agrupación</string>
     <string name="core_version_placeholder_badge">Marcador</string>
     <string name="core_input_action_frame_step_back">Retroceder 1 fotograma</string>
     <string name="core_input_action_frame_step_forward">Avanzar 1 fotograma</string>

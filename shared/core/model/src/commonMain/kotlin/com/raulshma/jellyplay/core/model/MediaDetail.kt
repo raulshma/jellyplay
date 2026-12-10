@@ -92,10 +92,13 @@ data class PersonInfo(
 
 /**
  * The server's media-source classification (wire `MediaSourceType`).
- * [DEFAULT] is a playable file; [GROUPING] is the synthetic wrapper Jellyfin
- * puts on version-merged items; [PLACEHOLDER] is a not-yet-probed stub. Used
- * by the version pickers so a grouping entry can be labeled instead of
- * silently blending in with real files.
+ * [DEFAULT] is a playable source. [GROUPING] is a user-merged (splittable)
+ * alternate version: Jellyfin marks every merged version *except the item
+ * being viewed* as Grouping, so it describes the viewer's perspective rather
+ * than the file, and the version pickers do not badge it. [PLACEHOLDER] is a
+ * source without a path (a disc that has to be inserted, a recording in
+ * progress); the server keeps those out of playback, and the pickers badge
+ * them.
  */
 @Immutable
 @Serializable

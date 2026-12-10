@@ -33,7 +33,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaSourceType
 import com.raulshma.jellyplay.core.model.MediaSourceVersionInfo
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
-import com.raulshma.jellyplay.core.ui.generated.resources.core_version_grouping_badge
 import com.raulshma.jellyplay.core.ui.generated.resources.core_version_placeholder_badge
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -69,9 +68,11 @@ fun VersionOptionCard(
     }
     val borderWidth = if (selected) 1.5.dp else 1.dp
 
+    // GROUPING is deliberately not badged: Jellyfin marks every merged
+    // *alternate* as Grouping and the item being viewed as Default, so the tag
+    // could never label the selected card consistently (#237).
     val sourceTypeLabel = when (info.sourceType) {
-        MediaSourceType.DEFAULT -> null
-        MediaSourceType.GROUPING -> stringResource(Res.string.core_version_grouping_badge)
+        MediaSourceType.DEFAULT, MediaSourceType.GROUPING -> null
         MediaSourceType.PLACEHOLDER -> stringResource(Res.string.core_version_placeholder_badge)
     }
 
