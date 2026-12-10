@@ -14,7 +14,6 @@ import com.raulshma.jellyplay.core.data.util.DownloadDelegate
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.data.util.SQLITE_HOST_VARIABLE_CHUNK_SIZE
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
-import com.raulshma.jellyplay.core.datastore.toEnumOrNull
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
 import com.raulshma.jellyplay.core.database.dao.DownloadDao
 import com.raulshma.jellyplay.core.database.dao.DownloadPolicyDao
@@ -23,7 +22,6 @@ import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.PlayedFlagRow
 import com.raulshma.jellyplay.core.database.dao.SyncBaselineDao
 import com.raulshma.jellyplay.core.database.entity.DownloadEntity
-import com.raulshma.jellyplay.core.database.entity.SeriesDownloadPolicyEntity
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.AutoDownloadSuggestion
 import com.raulshma.jellyplay.core.model.DownloadFileInventory
@@ -163,6 +161,17 @@ class DownloadRepositoryImpl(
     // database handle so the constructor surface (and every test/Koin call
     // site) stays put.
     private val downloadPolicyDao: DownloadPolicyDao = database.downloadPolicyDao()
+
+    // The gh-181 policy + ADR-0015 arm cluster (see SeriesDownloadPolicyCore):
+    // constructed from this repo's own seams, like deletionCore / writer
+    // above; the SeriesDownloadPolicyStore overrides below forward to it
+    // one-to-one.
+    private val policyCore = SeriesDownloadPolicyCore(
+        downloadPolicyDao = downloadPolicyDao,
+        downloadDao = downloadDao,
+        database = database,
+        timeSource = timeSource,
+    )
 
     // Room re-runs download queries on every 2 s progress tick, and a full
     // structural `distinctUntilChanged` over up to 500 x ~25-field items is
@@ -684,152 +693,50 @@ class DownloadRepositoryImpl(
         }
     }
 
+    // ── Series-download policy (forwards one-to-one) ─────────────────────
+    // The bodies live in [SeriesDownloadPolicyCore] (the OfflineDeletionCore /
+    // writer precedent); this repo keeps the SeriesDownloadPolicyStore
+    // supertype so the Koin binding over this single is unchanged.
+
     override suspend fun seriesPolicy(seriesId: String): AutoDownloadMode? =
-        downloadPolicyDao.getPolicyBySeriesId(seriesId)?.mode?.toEnumOrNull()
+        policyCore.seriesPolicy(seriesId)
 
-    override suspend fun hasSeriesPolicies(): Boolean = downloadPolicyDao.countPolicies() > 0
+    override suspend fun hasSeriesPolicies(): Boolean = policyCore.hasSeriesPolicies()
 
-    override suspend fun armedSeriesIds(): List<String> =
-        // Parseable arms only (see the interface KDoc's fail-safe note): an
-        // unknown mode name is inert by the downloads.status convention, so it
-        // joins neither the universe nor the armed list.
-        observeArmedSeries().first().map(SeriesDownloadArm::seriesId)
+    override suspend fun armedSeriesIds(): List<String> = policyCore.armedSeriesIds()
 
-    override fun observeArmedSeries(): Flow<List<SeriesDownloadArm>> =
-        downloadPolicyDao.observePolicies().map { rows ->
-            rows.mapNotNull { row ->
-                row.mode.toEnumOrNull<AutoDownloadMode>()?.let { mode ->
-                    SeriesDownloadArm(seriesId = row.seriesId, mode = mode, seriesName = row.seriesName)
-                }
-            }
-        }
+    override fun observeArmedSeries(): Flow<List<SeriesDownloadArm>> = policyCore.observeArmedSeries()
 
     override suspend fun armSeries(seriesId: String, seriesName: String) {
-        // Arm without downloading — the arr auto-arm sync's add-only write
-        // (gh-225 follow-up). The OfflineDownloadWriterCore implicit-arm
-        // pattern: insert-if-absent never clobbers an existing row (an
-        // explicit INSTANT/ASK/NEVER sheet override, or an earlier arm), and
-        // a blank display name is backfilled without overwriting a set one.
-        val existingArm = downloadPolicyDao.getPolicyBySeriesId(seriesId)
-        if (existingArm == null) {
-            downloadPolicyDao.insertPolicyIfAbsent(
-                SeriesDownloadPolicyEntity(
-                    seriesId = seriesId,
-                    mode = AutoDownloadMode.FOLLOW_GLOBAL.name,
-                    seriesName = seriesName,
-                ),
-            )
-        } else if (existingArm.seriesName.isBlank() && seriesName.isNotBlank()) {
-            downloadPolicyDao.updatePolicySeriesName(seriesId, seriesName)
-        }
+        policyCore.armSeries(seriesId, seriesName)
     }
 
     override suspend fun manualArmSeries(seriesId: String, seriesName: String) {
-        // The manual entries' verb: a raw NEVER tombstone flips back to
-        // FOLLOW_GLOBAL through the one upsert body (setSeriesPolicy), then
-        // armSeries runs insert-if-absent — a no-op on the now-existing row
-        // except the blank-name backfill. Any other row state rides
-        // armSeries alone, so an explicit override is never demoted. The arr
-        // sync keeps calling armSeries directly: only a user action re-arms
-        // a tombstone. One write transaction so a concurrent sweep/pass
-        // cannot interleave between the read, the flip and the insert.
-        database.withTransaction {
-            if (downloadPolicyDao.getPolicyBySeriesId(seriesId).isNeverTombstone()) {
-                setSeriesPolicy(seriesId, AutoDownloadMode.FOLLOW_GLOBAL)
-            }
-            armSeries(seriesId, seriesName)
-        }
+        policyCore.manualArmSeries(seriesId, seriesName)
     }
 
     override suspend fun clearSeriesArmIfNoDownloads(seriesId: String) {
-        // One write transaction (the manualArmSeries shape): the download
-        // check, the tombstone check and the deletions must be atomic against
-        // a concurrent setSeriesPolicy(NEVER) — a read-then-delete outside a
-        // transaction could erase a tombstone that landed between the two,
-        // and the follow-up arr auto-arm sync would resurrect it.
-        database.withTransaction {
-            if (downloadDao.getDownloadsForSeries(seriesId).isNotEmpty()) return@withTransaction
-            // An explicit NEVER row is the "never auto-download" tombstone,
-            // not a live arm: it must survive the zero-rows clear, because the
-            // follow-up arr auto-arm sync re-arms any series with NO policy
-            // row — an erased tombstone would be resurrected (re-arming a
-            // series the user explicitly barred). Unparseable rows stay
-            // deletable as before. The ROW survives, but its pending Ask
-            // prompts die exactly like a setSeriesPolicy(NEVER): prompts
-            // recorded under a policy that no longer wants them are dead.
-            if (downloadPolicyDao.getPolicyBySeriesId(seriesId).isNeverTombstone()) {
-                downloadPolicyDao.deleteSuggestionsBySeriesId(seriesId)
-                return@withTransaction
-            }
-            downloadPolicyDao.deletePolicyBySeriesId(seriesId)
-            downloadPolicyDao.deleteSuggestionsBySeriesId(seriesId)
-        }
+        policyCore.clearSeriesArmIfNoDownloads(seriesId)
     }
 
-    // The raw-mode tombstone fold shared by the manual re-arm and the
-    // zero-rows clear: decode through the same toEnumOrNull helper the
-    // armed reads use, never the resolved mode.
-    private fun SeriesDownloadPolicyEntity?.isNeverTombstone(): Boolean =
-        this?.mode.toEnumOrNull<AutoDownloadMode>() == AutoDownloadMode.NEVER
-
     override suspend fun seriesPolicies(seriesIds: List<String>): Map<String, AutoDownloadMode> =
-        if (seriesIds.isEmpty()) {
-            emptyMap()
-        } else {
-            val policies = mutableMapOf<String, AutoDownloadMode>()
-            downloadPolicyDao.getPoliciesBySeriesIds(seriesIds).forEach { row ->
-                val mode: AutoDownloadMode? = row.mode.toEnumOrNull()
-                if (mode != null) policies[row.seriesId] = mode
-            }
-            policies
-        }
+        policyCore.seriesPolicies(seriesIds)
 
     override suspend fun setSeriesPolicy(seriesId: String, mode: AutoDownloadMode?) {
-        if (mode == null) {
-            downloadPolicyDao.deletePolicyBySeriesId(seriesId)
-        } else {
-            // An upsert replaces the whole row, so re-confirming a sheet chip
-            // would blank the arm display name a download backfilled — carry
-            // the cached name over (blank for a genuinely new row; the next
-            // download re-backfills either way).
-            val cachedName = downloadPolicyDao.getPolicyBySeriesId(seriesId)?.seriesName.orEmpty()
-            downloadPolicyDao.upsertPolicy(
-                SeriesDownloadPolicyEntity(seriesId = seriesId, mode = mode.name, seriesName = cachedName),
-            )
-        }
-        // NEVER and disarm both invalidate the series' pending prompts — they
-        // were recorded under a policy that no longer wants them. FOLLOW_GLOBAL
-        // keeps them (ADR-0015): it is an ARM — the sheet's "Default" — whose
-        // prompts stay answerable at zero rows.
-        if (mode == null || mode == AutoDownloadMode.NEVER) {
-            downloadPolicyDao.deleteSuggestionsBySeriesId(seriesId)
-        }
+        policyCore.setSeriesPolicy(seriesId, mode)
     }
 
     override fun observeAutoDownloadSuggestions(): Flow<List<AutoDownloadSuggestion>> =
-        downloadPolicyDao.observePendingSuggestions().map { rows -> rows.map { it.toSuggestion() } }
+        policyCore.observeAutoDownloadSuggestions()
 
-    override suspend fun recordAutoDownloadSuggestions(suggestions: List<AutoDownloadSuggestion>): Int {
-        if (suggestions.isEmpty()) return 0
-        val knownIds = downloadPolicyDao.getKnownSuggestionIds(suggestions.map { it.episodeId }).toSet()
-        val fresh = suggestions.filter { it.episodeId !in knownIds }
-        if (fresh.isNotEmpty()) {
-            downloadPolicyDao.upsertSuggestions(fresh.map { it.toEntity() })
-        }
-        return fresh.size
-    }
+    override suspend fun recordAutoDownloadSuggestions(suggestions: List<AutoDownloadSuggestion>): Int =
+        policyCore.recordAutoDownloadSuggestions(suggestions)
 
     override suspend fun autoDownloadSuggestionsByIds(episodeIds: List<String>): List<AutoDownloadSuggestion> =
-        if (episodeIds.isEmpty()) {
-            emptyList()
-        } else {
-            downloadPolicyDao.getPendingSuggestionsByIds(episodeIds).map { it.toSuggestion() }
-        }
+        policyCore.autoDownloadSuggestionsByIds(episodeIds)
 
     override suspend fun dismissAutoDownloadSuggestions(episodeIds: List<String>) {
-        if (episodeIds.isNotEmpty()) {
-            downloadPolicyDao.dismissSuggestions(episodeIds, timeSource.nowEpochMillis())
-        }
+        policyCore.dismissAutoDownloadSuggestions(episodeIds)
     }
 
     // The entity/domain mappers (MediaItem/MediaDetail to OfflineMediaEntity,
@@ -858,7 +765,7 @@ class DownloadRepositoryImpl(
                 syncBaselineDao.deleteById(entity.mediaItemId)
             },
         )
-        if (!keepSeriesArm) entity.seriesId?.let { clearSeriesArmIfNoDownloads(it) }
+        if (!keepSeriesArm) entity.seriesId?.let { policyCore.clearSeriesArmIfNoDownloads(it) }
     }
 
     companion object {
