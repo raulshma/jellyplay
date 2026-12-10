@@ -178,7 +178,7 @@ internal data class SeasonsSectionCallbacks(
     val onFocusedEpisodeChange: (MediaItem) -> Unit = {},
     /** Per-episode delete (downloaded episodes only; gated by [SeasonsPresentation.downloadedEpisodeIds]). */
     val onEpisodeDeleteClick: (MediaItem) -> Unit = {},
-    /** Wave 2.3: the season eye-menu's release-search entry gate (Sonarr resolved). */
+    /** The season eye-menu's release-search entry gate (Sonarr resolved). */
     val canSearchSeasonReleases: Boolean = false,
     /** Opens the item-menu release sheet for the whole season [seasonNumber]. */
     val onSearchSeasonReleases: (seasonNumber: Int) -> Unit = {},

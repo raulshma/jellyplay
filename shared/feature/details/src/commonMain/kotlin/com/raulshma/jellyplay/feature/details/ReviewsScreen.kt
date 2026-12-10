@@ -139,7 +139,7 @@ fun ReviewsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // Household reviews (Wave 3.4) ahead of the TMDB list.
+                    // Household reviews ahead of the TMDB list.
                     current.household?.let { household ->
                         item(key = "household-header") {
                             Column {
@@ -191,7 +191,7 @@ fun ReviewsScreen(
                             )
                         }
                     }
-                    // AniList reviews (Wave 4.3) between household and TMDB.
+                    // AniList reviews between household and TMDB.
                     current.anilist?.let { anilist ->
                         item(key = "anilist-header") {
                             Text(
@@ -274,7 +274,7 @@ fun ReviewsScreen(
         }
     }
 
-    // Household write/edit dialog (Wave 3.4) — prefilled from the caller's
+    // Household write/edit dialog — prefilled from the caller's
     // existing review when one is visible.
     val householdState = (state.value as? ReviewsUiState.Success)?.household
     if (writeDialogOpen && householdState != null) {
@@ -433,9 +433,9 @@ internal fun TmdbReviewCard(
     review: TmdbReview,
     contentMaxLines: Int = Int.MAX_VALUE,
     modifier: Modifier = Modifier,
-    /** Translated body override (Wave 4.3); null renders the original content. */
+    /** Translated body override; null renders the original content. */
     displayContent: String? = null,
-    /** Translation toggle rendered under the body (Wave 4.3); null hides it. */
+    /** Translation toggle rendered under the body; null hides it. */
     translationToggle: (@Composable () -> Unit)? = null,
 ) {
     // Display name falls back username-first: TMDB often ships an
@@ -507,7 +507,7 @@ internal fun TmdbReviewCard(
     }
 }
 
-/** AniList review card (Wave 4.3) — same shell vocabulary as [TmdbReviewCard]. */
+/** AniList review card — same shell vocabulary as [TmdbReviewCard]. */
 @Composable
 internal fun AniListReviewCard(
     review: com.raulshma.jellyplay.core.model.AniListReview,

@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 /**
- * Extended media tags (Wave 4.1): the client projections of the plugin's
+ * Extended media tags: the client projections of the plugin's
  * `tag-cache` entries plus the persisted Poster & Media Tags config. The
  * server computes every group once; [MediaTagStore] merges deltas here and
  * cards render [mediaTagChips] with synchronous O(1) lookups — zero
@@ -237,7 +237,7 @@ data class MediaTagConfig(
     val mdblistShowPercent: Boolean = false,
     val mdblistScaleOnPosters: Boolean = true,
     val transcodeProbeEnabled: Boolean = false,
-    /** Leaving Soon home row: hide already-watched entries (Wave 4.3). */
+    /** Leaving Soon home row: hide already-watched entries. */
     val leavingSoonHideWatched: Boolean = false,
     val maxNamedRatings: Int = 3,
     val maxGenreTags: Int = 3,

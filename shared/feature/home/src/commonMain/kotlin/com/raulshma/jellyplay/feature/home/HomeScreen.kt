@@ -257,7 +257,7 @@ internal fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // *arr download rings (Wave 3.6): ONE hoisted store read at the host;
+    // *arr download rings: ONE hoisted store read at the host;
     // cards consume the map synchronously (zero per-card effects).
     val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore = org.koin.compose.koinInject()
     val arrProgress by arrProgressStore.progress.collectAsStateWithLifecycle()
@@ -271,7 +271,7 @@ internal fun HomeScreen(
         arrProgressStore.refresh(keys)
     }
 
-    // Extended media tags (Wave 4.1): one hoisted store read at the host;
+    // Extended media tags: one hoisted store read at the host;
     // cards resolve entries synchronously (zero per-card effects).
     val mediaTagStore: com.raulshma.jellyplay.core.data.repository.MediaTagStore = org.koin.compose.koinInject()
     val mediaTagEntries by mediaTagStore.entries.collectAsStateWithLifecycle()
@@ -1093,7 +1093,7 @@ private fun HomeSurfaceContent(
                             .filter { it.enabled && it.source == DiscoverRowSource.JELLYFIN && it.filters.sortBy == SortOption.RANDOM }
                             .mapTo(mutableSetOf()) { it.id }
                     },
-                    // Maintenance outranks the implicit-offline notice (Wave 3.5).
+                    // Maintenance outranks the implicit-offline notice.
                     statusBanner = state.maintenanceBannerText ?: implicitOfflineBanner,
                 ),
                 callbacks = HomeContentCallbacks(

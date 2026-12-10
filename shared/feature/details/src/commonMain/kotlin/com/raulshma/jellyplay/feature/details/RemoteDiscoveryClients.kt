@@ -38,7 +38,7 @@ internal class RemoteDiscoveryClients constructor(
     val seerrRequestSupport: SeerrRequestSupport? = null,
     val seerrIssueTracker: SeerrIssueTracker? = null,
     /**
-     * The Wave 2.3 *arr manage/add/release/title-status seams (defaulted null
+     * The *arr manage/add/release/title-status seams (defaulted null
      * like the bundle's other late members; production passes the singles and
      * the VM degrades to hidden menu entries when a seam is null).
      */

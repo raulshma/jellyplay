@@ -172,7 +172,7 @@ data class PlayerUiPrefsState(
      * The playback performance profile (issue #186): AUTO detects the device
      * tier once; LOW/MEDIUM/HIGH pin it. A persisted preference — seeded from
      * the aggregate's playback slice (the `videoPerformanceProfile` leaf row)
-     * and written by the settings/sheet rows of the profile waves.
+     * and written by the settings/sheet rows of the profile batches.
      */
     val videoPerformanceProfile: VideoPerformanceProfile = VideoPerformanceProfile.AUTO,
     /**
@@ -190,7 +190,7 @@ data class PlayerUiPrefsState(
      * (the HIGH no-op) until a resolution lands.
      */
     val performanceTuning: VideoPerformanceTuning = VideoPerformanceTuning.NONE,
-    // ── The second QoL wave: transport/HUD cadence + preset mirrors. ──
+    // ── The second QoL batch: transport/HUD cadence + preset mirrors. ──
     /** The TV controls-auto-hide timeout multiplier. Default X2 (the long-standing doubling). */
     val tvTimeoutScale: TvTimeoutScale = TvTimeoutScale.X2,
     /** The pause-details panel's fade durations. Default DEFAULT (200/300ms). */

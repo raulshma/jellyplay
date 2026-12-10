@@ -18,8 +18,8 @@ import kotlin.test.assertTrue
 /**
  * Pins the section modules' admission rows ([DetailSectionModule.isAdmitted])
  * that replaced [DetailContentBody]'s inline `if` / `visible` gates — the
- * former DetailSectionAdmission fold's rows moved out verbatim, wave by
- * wave, until every kind was module-owned and the fold retired: for every
+ * former DetailSectionAdmission fold's rows moved out verbatim, batch by
+ * batch, until every kind was module-owned and the fold retired: for every
  * media family × origin × capability edge, the merged section list and each
  * section's delayIndex must match the former inline emission exactly.
  *
@@ -298,7 +298,7 @@ class DetailSectionAdmissionTest {
         assertFalse(sections.contains(DetailSectionKind.COLLECTION_ITEMS))
         assertFalse(sections.contains(DetailSectionKind.BOOK_READING_CARD))
         // Slot 14 (TMDB_REVIEWS) is registry-owned since the section-module
-        // wave — pinned by DetailSectionRegistryTest's merged-emission test.
+        // batch — pinned by DetailSectionRegistryTest's merged-emission test.
         assertEquals(6, sections.first { it == DetailSectionKind.SEASONS }.delayIndex)
     }
 
@@ -487,7 +487,7 @@ class DetailSectionAdmissionTest {
     // ── COLLECTION ────────────────────────────────────────────────────────
 
     // (The COLLECTION_ITEMS admission pins moved to
-    // DetailSectionEnrichmentArmsTest — the wave-2 section module owns that
+    // DetailSectionEnrichmentArmsTest — the batch-2 section module owns that
     // row.)
 
     // ── Seerr / special-features gates ────────────────────────────────────
@@ -532,9 +532,9 @@ class DetailSectionAdmissionTest {
     }
 
     // (The PLUGIN_RATINGS / TMDB_REVIEWS admission pins moved to
-    // DetailSectionRegistryTest — the wave-1 section modules own those rows.
+    // DetailSectionRegistryTest — the batch-1 section modules own those rows.
     // The SPECIAL_FEATURES / UPCOMING_EPISODES / MORE_IN_COLLECTION pins
-    // moved to DetailSectionEnrichmentArmsTest — the wave-2 modules own
+    // moved to DetailSectionEnrichmentArmsTest — the batch-2 modules own
     // theirs.)
 
     // ── delayIndex ratchet ────────────────────────────────────────────────
@@ -579,7 +579,7 @@ class DetailSectionAdmissionTest {
 
     // (The UPCOMING_EPISODES strip and MORE_IN_COLLECTION franchise-row
     // admission pins — including the hidden-rows fold — moved to
-    // DetailSectionEnrichmentArmsTest: the wave-2 section modules own those
+    // DetailSectionEnrichmentArmsTest: the batch-2 section modules own those
     // rows, and their module-level pins exercise the same terms.)
 
     // ── JellyPlay plugin sections (ADR 0010) ────────────────────────────

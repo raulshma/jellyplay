@@ -453,7 +453,7 @@ class FusedRowsRatchetTest {
     fun `the hidden-settings hint counts derive from the row declarations`() {
         // Appearance (ADR-0017's split): the Theme & display leaf's three
         // groups — the theme group's twelve advanced rows (the nine of the
-        // split plus the JE-parity theme-polish trio: colored ratings, daily
+        // split plus the theme-polish trio: colored ratings, daily
         // theme rotation, icon style; the NotTv-forked layout row included
         // off-TV) + 1 performance (the master level row moved to the hub;
         // Reduce Motion is the group's only declared row) + 2 eye-care; on TV

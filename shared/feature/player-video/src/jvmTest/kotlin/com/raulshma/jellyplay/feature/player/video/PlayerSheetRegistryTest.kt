@@ -7,10 +7,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 /**
- * Pins the player sheet registry (the sheet-module pilot wave): every
+ * Pins the player sheet registry (the sheet-module pilot batch): every
  * [PlayerSheet] member is registered exactly once, in declaration order, the
  * Saver's restore enumeration rides the registry, and the migrated sheets
- * (wave 1 pilots Hdr, Render; wave 2 SubtitleHub; wave 3 PlaybackMode) route
+ * (pilots Hdr, Render; SubtitleHub; PlaybackMode) route
  * through their modules while the rest stay hand-written.
  *
  * Totality technique: [PlayerSheet] is a sealed CLASS, so the home registry's
@@ -88,7 +88,7 @@ class PlayerSheetRegistryTest {
         assertEquals(PlayerSheet.None, PlayerSheetSaver.restore("NotASheet"))
     }
 
-    // ── The migrated sheets (the wave-1 pilots + wave 2) ──────────────────
+    // ── The migrated sheets (the batch-1 pilots + batch 2) ──────────────────
 
     @Test
     fun registry_migratedSheets_routeThroughTheirModules() {

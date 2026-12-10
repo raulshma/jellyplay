@@ -233,7 +233,7 @@ internal fun decideWatchedActions(
     watchedAdvancesToNext = hasNext || isInSyncPlay,
     unwatchedMarkApplied = !incognito,
 )
-// ── The second QoL wave's pref folds (pure; consumed by the screen root) ──
+// ── The second QoL batch's pref folds (pure; consumed by the screen root) ──
 
 /** The ambient-backdrop gate: the pref AND the aspect rule (CROP always excluded; FILL admits via the under-fill pref). */
 internal fun ambientBackdropGate(enabled: Boolean, effective: AspectRatio, allowUnderFill: Boolean): Boolean =

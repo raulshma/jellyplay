@@ -71,7 +71,7 @@ private val StarAccentColor = Color(0xFFFFCA28)
 private val CriticAccentColor = Color(0xFFEF5350)
 
 /**
- * The pause-details overlay (#13 + Wave 1.3 parity): a quiet bottom-start
+ * The pause-details overlay (#13 parity): a quiet bottom-start
  * panel over the paused frame with ClearLogo / title fallback, optional disc
  * artwork, production year, board-aware colored parental rating pill, ratings,
  * genres, synopsis, top-billed cast ribbon, live playback progress bar + `%`

@@ -39,7 +39,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_to
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_top_watchlisted
 
 /**
- * Admin Catch Up activity (Wave 4.3): the household feed with
+ * Admin Catch Up activity: the household feed with
  * user/action/search filters plus the per-user Summary fence (totals +
  * top-15 titles per action).
  */

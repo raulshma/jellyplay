@@ -19,7 +19,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Wave 2.3 wire pins: the Radarr manage/add arms (full-info read, add via
+ * Wire pins: the Radarr manage/add arms (full-info read, add via
  * lookup echo, GET-modify-PUT update), the Sonarr lookup-filtered add, the
  * shared root-folder/profile reads, and the plugin-bridge transport rewrite
  * (plugin route + Jellyfin token header, no X-Api-Key) vs the direct arm.

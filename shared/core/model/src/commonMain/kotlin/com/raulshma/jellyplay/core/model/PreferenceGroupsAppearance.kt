@@ -169,8 +169,8 @@ data class AppearanceScreenPreferences(
     val similarItemsLimit: Int = 12,
     /** "Airing next" strip bound. */
     val upcomingEpisodesLimit: Int = 12,
-    // ── The detail-screen QoL knobs, wave 2 (D17–D28) — the rows sit in the
-    // "Library & Cards" group beside the wave above ─────────────────────────
+    // ── The detail-screen QoL knobs (D17–D28) — the rows sit in the
+    // "Library & Cards" group beside the batch above ─────────────────────────
 
     /** The detail body's stored section permutation (empty = canonical order). */
     val sectionOrder: List<String> = emptyList(),

@@ -454,8 +454,8 @@ object LibraryPreferenceSpecs {
             min = DETAIL_UPCOMING_LIMIT_MIN,
             max = DETAIL_UPCOMING_LIMIT_MAX,
         ),
-        // ── The detail-screen QoL knobs, wave 2 (D17–D28). Same residual
-        // shape as the wave above: no search face (the feature-side rows on
+        // ── The detail-screen QoL knobs (D17–D28). Same residual
+        // shape as the batch above: no search face (the feature-side rows on
         // the appearance screen's "Library & Cards" group own the catalog
         // entries), every row in the legacy HOME_DISCOVERY bucket. The int
         // rows' bounds are catalog metadata only — the store's setters are
@@ -600,7 +600,7 @@ object LibraryPreferenceSpecs {
             },
             encode = { PreferenceCodec.json.encodeToString(it) },
         ),
-        /** DoesTheDogDie tracked content-warning triggers (Wave 4.3): topic names the user tracks (JSON list). */
+        /** DoesTheDogDie tracked content-warning triggers: topic names the user tracks (JSON list). */
         PreferenceSpec.derived(
             keyName = "dtdd_tracked_triggers",
             default = emptyList<String>(),
@@ -617,7 +617,7 @@ object LibraryPreferenceSpecs {
             },
             encode = { PreferenceCodec.json.encodeToString(it) },
         ),
-        /** Poster & Media Tags studio config (Wave 4.1): layouts, group toggles, scales, rules/locks (JSON). */
+        /** Poster & Media Tags studio config: layouts, group toggles, scales, rules/locks (JSON). */
         PreferenceSpec.derived(
             keyName = "media_tag_config",
             default = MediaTagConfig(),
@@ -769,7 +769,7 @@ object LibraryPreferenceSpecs {
 
     val DETAIL_UPCOMING_LIMIT: PreferenceSpec<Int> get() = row("detail_upcoming_limit")
 
-    // The detail-screen QoL knobs, wave 2 (see the detailToggles group's
+    // The detail-screen QoL knobs (see the detailToggles group's
     // trailing block for the per-row docs).
 
     val DETAIL_SECTION_ORDER: PreferenceSpec<String> get() = row("detail_section_order")

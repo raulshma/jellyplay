@@ -29,7 +29,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_manage_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_manage_movie_not_tracked
 
 /**
- * ManageMovieViewModel coverage (Wave 2.3, the ManageSeriesViewModelTest
+ * ManageMovieViewModel coverage (the ManageSeriesViewModelTest
  * shape): tmdb load + resolution + profile options, the no-tmdb /
  * not-tracked error arms, optimistic monitored toggle with revert, and the
  * profile update landing.

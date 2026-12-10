@@ -24,7 +24,7 @@ import org.junit.Test
 import okio.Path.Companion.toPath
 
 /**
- * Wave 3.3 repository: optimistic writes, label clamp, server-failure
+ * Repository: optimistic writes, label clamp, server-failure
  * locality, merge/shift/relink round-trips against a hand-rolled fake role.
  */
 class VideoBookmarksRepositoryTest {

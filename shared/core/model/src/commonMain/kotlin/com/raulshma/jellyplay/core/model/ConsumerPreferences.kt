@@ -163,8 +163,8 @@ data class DetailPreferences(
     val similarItemsLimit: Int = 12,
     /** "Airing next" strip bound. */
     val upcomingEpisodesLimit: Int = 12,
-    // ── The detail-screen QoL knobs, wave 2 (D17–D28; the library domain owns
-    // their rows — same residual shape as the wave above) ─────────────────
+    // ── The detail-screen QoL knobs (D17–D28; the library domain owns
+    // their rows — same residual shape as the batch above) ─────────────────
 
     /**
      * The detail body's section order: the permutation over the detail

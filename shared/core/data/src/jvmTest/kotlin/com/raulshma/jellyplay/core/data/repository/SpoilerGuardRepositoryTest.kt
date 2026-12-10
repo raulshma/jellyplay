@@ -29,7 +29,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Wave 3.1 repository: optimistic local writes, gated server calls, the
+ * Repository: optimistic local writes, gated server calls, the
  * DataStore offline mirror, and the 15-minute snooze. The routes fake is
  * hand-rolled (the role is this module's own seam — no mock needed for it);
  * the status store is mockked at the gate seam the impl actually reads.

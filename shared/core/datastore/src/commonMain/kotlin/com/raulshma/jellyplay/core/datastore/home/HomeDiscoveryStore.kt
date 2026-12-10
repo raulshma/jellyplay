@@ -1282,7 +1282,7 @@ class HomeDiscoveryStore constructor(
         prefs[HomeDiscoveryPreferenceSpecs.HOME_OPAQUE_DOCK.userKey(userId)] = enabled
     }
 
-    // ── Home QoL wave 3 ─────────────────────────────────────────────────
+    // ── Home QoL batch 3 ─────────────────────────────────────────────────
 
     /**
      * The pre-section block's user order. Normalized through the row's

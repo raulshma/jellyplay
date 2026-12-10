@@ -680,7 +680,7 @@
     <string name="ss_player_osd_ratings_enabled_subtitle">플레이어 상단에 관람 등급과 평점 표시</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">재생 시작 시 5초 관람 등급 안내 배너</string>
 
-    <!-- 테마 장식(JE 동등성): 색상 등급 배지, 매일 테마 순환, 아이콘 스타일 -->
+    <!-- 테마 장식: 색상 등급 배지, 매일 테마 순환, 아이콘 스타일 -->
     <string name="ss_colored_ratings_title">색상 등급 배지</string>
     <string name="ss_colored_ratings_subtitle">상세 화면과 플레이어에서 연령 등급을 등급 위원회별로 색상으로 표시합니다</string>
     <string name="ss_daily_theme_rotation_title">매일 테마 순환</string>

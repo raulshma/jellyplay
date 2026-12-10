@@ -5,7 +5,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrMovieResolution
 import com.raulshma.jellyplay.core.model.arr.ArrQualityProfileOption
 
 /**
- * The "Manage Movie" screen's snapshot (Wave 2.3): the resolved Radarr movie
+ * The "Manage Movie" screen's snapshot: the resolved Radarr movie
  * plus its instance's quality-profile vocabulary. Edits apply optimistically
  * in the VM (the Manage Series episode-toggle pattern); [busyAction] keys
  * the in-flight command spinner.

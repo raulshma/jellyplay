@@ -225,7 +225,7 @@ fun CollectionDetailScreen(
                             key = { it.id },
                             columns = GridCells.Adaptive(gridMin),
                             // The Seerr "Missing from this collection" strip
-                            // (Wave 2.2) — full-span above the library items.
+                            // — full-span above the library items.
                             extraContent = {
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(

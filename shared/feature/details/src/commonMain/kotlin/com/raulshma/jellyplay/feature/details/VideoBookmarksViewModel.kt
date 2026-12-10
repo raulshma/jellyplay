@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Management tabs (Wave 3.3): hydrated media type decides the shelf. */
+/** Management tabs: hydrated media type decides the shelf. */
 @Immutable
 enum class VideoBookmarkTab { MOVIES, SERIES, OTHERS }
 

@@ -212,7 +212,7 @@ fun MediaCardProgressOverlay(
 val LocalCardShape = staticCompositionLocalOf<Shape?> { null }
 
 /**
- * The hoisted *arr progress map (Wave 3.6) — provided ONCE per screen host
+ * The hoisted *arr progress map — provided ONCE per screen host
  * (home/library) so cards read their ring synchronously with zero per-card
  * effects; the default empty map renders no rings anywhere unwired.
  */
@@ -221,7 +221,7 @@ val LocalArrProgress = staticCompositionLocalOf<Map<String, com.raulshma.jellypl
 }
 
 /**
- * The hoisted media-tags snapshot (Wave 4.1) — provided ONCE per screen host
+ * The hoisted media-tags snapshot — provided ONCE per screen host
  * (home/library, the [LocalArrProgress] precedent) so cards resolve their
  * server tag entry and config synchronously with zero per-card effects; the
  * default empty snapshot renders locally derived tags (or nothing when the
@@ -254,7 +254,7 @@ data class MediaTagHostState(
 val LocalMediaTags = staticCompositionLocalOf { MediaTagHostState() }
 
 /**
- * The download-progress ring (Wave 3.6): a 28dp arc sweeping the fraction
+ * The download-progress ring: a 28dp arc sweeping the fraction
  * in the primary color over a translucent track. Null progress renders
  * nothing (and composes no Canvas).
  */

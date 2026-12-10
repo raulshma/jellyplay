@@ -6,7 +6,7 @@ import com.raulshma.jellyplay.core.model.MaintenanceState
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Maintenance Mode state seam (Wave 3.5): the evaluated window mirrored
+ * Maintenance Mode state seam: the evaluated window mirrored
  * for banners (home + login), refreshed on SSE transitions from the
  * events stream and on a 60s tick while active (countdown freshness).
  * Reads degrade quietly when gated off / the plugin predates the feature.

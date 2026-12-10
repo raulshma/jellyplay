@@ -27,7 +27,7 @@ import org.junit.Before
 import org.junit.Test
 import okio.Path.Companion.toPath
 
-/** Wave 4.4 repositories + cache coordinator: gated reads, epoch compare/wipe, live broadcast wipe. */
+/** Repositories + cache coordinator: gated reads, epoch compare/wipe, live broadcast wipe. */
 class OpsRepositoriesTest {
 
     private class FakeRoutes : JellyPlayOpsRoutes {

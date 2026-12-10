@@ -164,7 +164,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_medi
 private enum class MediaTagEditor { RULES, LOCKS, IMPORT }
 
 /**
- * Poster & Media Tags studio (Wave 4.1): the `media_tag_config` surface —
+ * Poster & Media Tags studio: the `media_tag_config` surface —
  * five layouts with density/scale/spacing/anchor, per-group and per-surface
  * toggles, quality/distinct/aggregation knobs, language priority, MDBList
  * scales, hidden values/text overrides, conditional rules, item locks,

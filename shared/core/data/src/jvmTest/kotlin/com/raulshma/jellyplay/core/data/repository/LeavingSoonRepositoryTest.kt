@@ -16,7 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Wave 4.3 repository: gated snapshot sorting + action passthrough. */
+/** Repository: gated snapshot sorting + action passthrough. */
 class LeavingSoonRepositoryTest {
 
     private class FakeRoutes : JellyPlayLeavingSoonRoutes {

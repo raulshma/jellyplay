@@ -929,7 +929,7 @@
     <string name="ss_jellyplay_feature_analytics_subtitle">Il dashboard della cronologia di riproduzione nell'area admin (solo admin)</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="settings_jellyplay_sync_pending">%1$d in sospeso</string>
     <string name="settings_jellyplay_sync_error_title">Problema di sincronizzazione</string>
     <string name="settings_jellyplay_sync_rejected_keys">%1$d chiavi rifiutate: %2$s</string>

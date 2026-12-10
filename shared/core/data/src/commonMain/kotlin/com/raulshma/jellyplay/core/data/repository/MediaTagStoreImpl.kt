@@ -27,7 +27,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
 /**
- * Plugin-backed [MediaTagStore] (Wave 4.1): incremental tag-cache deltas
+ * Plugin-backed [MediaTagStore]: incremental tag-cache deltas
  * merged into a hoisted map, mirrored into the shared user-preferences
  * DataStore (cursor + filter revision + strip digest + a capped entry
  * snapshot) so cards keep their tags offline and across restarts. The

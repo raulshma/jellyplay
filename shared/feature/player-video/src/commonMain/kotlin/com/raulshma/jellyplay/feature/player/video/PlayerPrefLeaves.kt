@@ -351,7 +351,7 @@ internal val PLAYER_PREF_LEAVES: List<PlayerPrefLeaf> = listOf(
         write = { v -> copy(uiPrefs = uiPrefs.copy(holdSpeedPillStyle = v)) },
     ),
 
-    // ── the second QoL wave: transport/HUD cadence + preset families ──
+    // ── the second QoL batch: transport/HUD cadence + preset families ──
     prefLeaf(
         "videoTvTimeoutScale",
         readAggregate = { it.videoPlayer.videoTvTimeoutScale },

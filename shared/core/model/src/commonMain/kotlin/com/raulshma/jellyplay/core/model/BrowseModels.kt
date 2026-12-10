@@ -171,7 +171,7 @@ enum class HomeSectionType {
     PLUGIN_ROW,
     /**
      * Dated removals from the companion plugin's Leaving Soon snapshot
-     * (Maintainerr/Reclaimerr, Wave 4.3) — soonest-first poster row,
+     * (Maintainerr/Reclaimerr) — soonest-first poster row,
      * gated by the `leaving-soon` feature like PLUGIN_ROW but
      * user-configurable like the catalog rows.
      */
@@ -224,7 +224,7 @@ enum class HomeSectionType {
             // at this default position (the order union), so existing layouts
             // keep their relative order and gain the new section at the end.
             DISCOVER,
-            // Appended after DISCOVER (Wave 4.3): same order-union re-insertion.
+            // Appended after DISCOVER: same order-union re-insertion.
             LEAVING_SOON,
         )
     }

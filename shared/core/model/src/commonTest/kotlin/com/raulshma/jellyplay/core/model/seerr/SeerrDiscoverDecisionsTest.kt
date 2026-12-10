@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Pins the discover hub's client-side decisions (Wave 2.2): the
+ * Pins the discover hub's client-side decisions: the
  * without-exclusions read what a title says of itself, the keep-by-filters
  * pass over loaded titles (undated = outside every period, missing values
  * under every minimum), crew-role filtering + ordering, the person-feed

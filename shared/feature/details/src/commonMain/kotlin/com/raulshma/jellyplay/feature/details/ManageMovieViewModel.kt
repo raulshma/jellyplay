@@ -20,7 +20,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_manage_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_manage_movie_not_tracked
 
 /**
- * ViewModel for the "Manage Movie" screen (Wave 2.3) — the Radarr twin of
+ * ViewModel for the "Manage Movie" screen — the Radarr twin of
  * [ManageSeriesViewModel]: loads the movie's tmdb id from Jellyfin, resolves
  * the owning Radarr instance via [RadarrMovieOperations], then renders/edits
  * the tracked movie (monitored, quality profile, minimum availability,

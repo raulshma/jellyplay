@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Catch Up data face (Wave 4.3): deck-action recording against the plugin
+ * Catch Up data face: deck-action recording against the plugin
  * log (with a local dismissed mirror so the deck works plugin-less),
  * random-batch deck sampling over the library API, and the admin
  * feed/summary reads.

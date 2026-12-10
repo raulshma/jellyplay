@@ -546,7 +546,7 @@ internal object HomeRows {
         searchSubtitleRes = Res.string.ss_home_opaque_dock_subtitle,
     )
 
-    // -- Home QoL wave 3 rows. --
+    // -- Home QoL batch 3 rows. --
 
     val HomeHeroIdleRotation = SettingsRow(
         id = "home_hero_idle_rotation_ms",

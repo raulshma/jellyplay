@@ -272,7 +272,7 @@ data class ArrCalendarItem(
     val seasonNumber: Int? = null,
     val episodeNumber: Int? = null,
     val episodeTitle: String? = null,
-    /** Wave 2.3: the Shoko bridge server id when this row came from the Shoko calendar source (null on *arr rows). */
+    /** The Shoko bridge server id when this row came from the Shoko calendar source (null on *arr rows). */
     val shokoServerId: String? = null,
     /** The Shoko series id for the row's "Open in Shoko" link; null on *arr rows. */
     val shokoSeriesId: Int? = null,

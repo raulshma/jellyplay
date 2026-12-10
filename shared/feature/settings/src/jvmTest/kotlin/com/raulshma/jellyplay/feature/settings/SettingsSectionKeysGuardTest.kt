@@ -151,7 +151,7 @@ class SettingsSectionKeysGuardTest {
     fun convertedSections_stayDeclarationDriven_notLiteralCallSites() {
         // A converted key reappearing as a literal call site means the
         // domain's single-homed entrance regressed into a second home (the
-        // declaration AND a hand-typed key) — exactly the drift this wave's
+        // declaration AND a hand-typed key) — exactly the drift this batch's
         // shape exists to kill.
         val root = repoRoot()
         val sources = root.resolve(screenPackageDir)

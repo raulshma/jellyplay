@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Wave 4.3 DTDD folds: severity bands, yes-percent, unreported-tracked derivation. */
+/** DTDD folds: severity bands, yes-percent, unreported-tracked derivation. */
 class DtddModelsTest {
 
     @Test

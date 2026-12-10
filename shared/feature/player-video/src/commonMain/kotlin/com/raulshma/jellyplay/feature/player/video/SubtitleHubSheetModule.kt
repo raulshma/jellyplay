@@ -23,7 +23,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_remember_subtitles_off
 
 /**
- * The unified subtitle hub module (the sheet-module wave 2, after the Hdr /
+ * The unified subtitle hub module (the sheet-module batch 2, after the Hdr /
  * Render pilots): the four-tab hub — Tracks / Style / Get / Delay — behind one
  * [PlayerSheetModule]. The router branch's ~137-line forwarding body moved
  * verbatim: the single hub-open load trigger, the four sheet-local slice

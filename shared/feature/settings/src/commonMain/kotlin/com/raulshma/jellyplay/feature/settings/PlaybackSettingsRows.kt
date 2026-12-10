@@ -2309,7 +2309,7 @@ internal object PlaybackRows {
         searchSubtitleRes = Res.string.ss_video_episode_browser_hide_watched_subtitle,
     )
 
-    // -- The second QoL wave: transport/HUD cadence + preset families. All
+    // -- The second QoL batch: transport/HUD cadence + preset families. All
     //    spec-backed (one-key family: the ss_*_title twin lives in
     //    strings_search) and advanced. --
 
@@ -2682,7 +2682,7 @@ internal val PlaybackPlayerChromeRows: List<SettingsRow> = listOf(
     PlaybackRows.SeekPreviewTime,
     PlaybackRows.ShowEngineBadge,
     PlaybackRows.EpisodeBrowserHideWatched,
-    // The second QoL wave: transport/HUD cadence + preset families.
+    // The second QoL batch: transport/HUD cadence + preset families.
     PlaybackRows.TvTimeoutScale,
     PlaybackRows.TvZoomMode,
     PlaybackRows.SpeedPillClearance,

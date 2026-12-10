@@ -446,7 +446,7 @@ internal object AppearanceRows {
     )
 
     /**
-     * The Theme & display leaf's theme-polish trio (JE parity): colored rating
+     * The Theme & display leaf's theme-polish trio: colored rating
      * pills, the daily theme rotation and the scoped icon style. All three are
      * spec-backed rows of the one-key family — the screen face IS the `ss_*`
      * search face (one string for the row, the catalog and the plugin
@@ -1195,7 +1195,7 @@ internal object AppearanceRows {
     )
 
     // ── RESIDUAL rows (LibraryStore — no spec machinery): the detail-screen
-    // QoL knobs, wave 2. Same fold as the wave above: the search hit restates
+    // QoL knobs, batch 2. Same fold as the batch above: the search hit restates
     // each row's screen title/subtitle (no ss_* twins). ───────────────────
 
     val SectionOrder = SettingsRow(
@@ -1493,7 +1493,7 @@ internal object AppearanceRows {
         route = Route.LibraryDisplaySettings(),
     )
 
-    /** Poster & Media Tags — the extended poster-tags studio leaf ([Route.MediaTagSettings], Wave 4.1). */
+    /** Poster & Media Tags — the extended poster-tags studio leaf ([Route.MediaTagSettings]). */
     val MediaTagsEntrance = SettingsRow(
         id = "appearance_media_tags",
         icon = Tabler.Outline.Tag,
@@ -1747,7 +1747,7 @@ internal val AppearanceDetailRows: List<SettingsRow> = listOf(
     AppearanceRows.SeasonTabsArtwork,
     AppearanceRows.ShowTrailerBadges,
     AppearanceRows.PersistSectionHides,
-    // The detail QoL knobs, wave 2.
+    // The detail QoL knobs, batch 2.
     AppearanceRows.SectionOrder,
     AppearanceRows.SmartPlayPriority,
     AppearanceRows.StreamFallbackLanguage,

@@ -6,7 +6,7 @@ import com.raulshma.jellyplay.core.model.UserReview
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Household social seam (Wave 3.4): shared reviews per item + the activity
+ * Household social seam: shared reviews per item + the activity
  * feed mirror. Stateless reads/writes ride the plugin routes behind the
  * capability gate; the feed mirror is in-memory (refreshed on demand).
  */

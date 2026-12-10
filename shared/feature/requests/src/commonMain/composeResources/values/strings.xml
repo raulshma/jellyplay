@@ -133,7 +133,7 @@
     <string name="requests_service_radarr" translatable="false">Radarr</string>
     <string name="requests_service_sonarr" translatable="false">Sonarr</string>
 
-    <!-- Seerr discover hub (Wave 2.2) -->
+    <!-- Seerr discover hub -->
     <string name="requests_discover_title">Discover</string>
     <string name="requests_discover_cd_filters">Filters</string>
     <string name="requests_discover_cd_saved">Saved filters</string>

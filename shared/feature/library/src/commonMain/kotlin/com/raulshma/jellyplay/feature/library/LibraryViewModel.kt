@@ -106,7 +106,7 @@ internal class LibraryViewModel(
     // Off-main filter/sort dispatcher (the LogsViewModel.parseDispatcher seam):
     // production omits it; tests pin the test scheduler.
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    /** The categorized-discover family seam — the genre/tag "More from…" strip's reads (Wave 2.2). */
+    /** The categorized-discover family seam — the genre/tag "More from…" strip's reads. */
     private val discover: SeerrCategorizedDiscover,
     /** The request-support seam — the strip holder's collection leg (unused by genre/tag feeds, one holder shape). */
     private val requestSupport: SeerrRequestSupport,
@@ -115,7 +115,7 @@ internal class LibraryViewModel(
 ) : JellyPlayViewModel() {
 
     /**
-     * The genre/tag section's "More from…" strip (Wave 2.2): bound by
+     * The genre/tag section's "More from…" strip: bound by
      * [configureSection] when the section carries a genre/tag name, unbound
      * otherwise. Degrades hidden — never an error surface.
      */

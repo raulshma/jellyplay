@@ -94,7 +94,7 @@ data class SeerrDiscoverUiState(
 
 /**
  * The standalone Seerr discover hub's paging/filter/saved-profile engine
- * (Wave 2.2).
+ *.
  *
  * Wire-expressible params ride the one bundled [SeerrDiscoverParams] into
  * the discover reads; feeds whose routes take no params (upcoming,

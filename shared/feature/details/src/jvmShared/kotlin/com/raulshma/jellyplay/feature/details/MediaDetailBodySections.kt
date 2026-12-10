@@ -975,7 +975,7 @@ internal fun DetailHeaderSection(
                 )
             }
 
-            // DoesTheDogDie content warnings (Wave 4.3): severity chips for
+            // DoesTheDogDie content warnings: severity chips for
             // reported topics + green chips for tracked-but-unreported
             // triggers; the header button opens the tracked-topic picker.
             val contentWarnings = state.core.contentWarnings
@@ -1025,7 +1025,7 @@ internal fun DetailHeaderSection(
                 }
             }
 
-            // Wikidata detailed awards + chart ribbons (Wave 4.3).
+            // Wikidata detailed awards + chart ribbons.
             val wikidataAwards = state.core.wikidataAwards
             val awardRibbons = state.core.awardRibbons
             if (wikidataAwards.isNotEmpty() || awardRibbons?.certifiedFresh == true || awardRibbons?.letterboxdRank != null) {
@@ -1336,7 +1336,7 @@ internal fun DetailOverviewSection(
         links = externalLinks,
     )
 
-    // Wave 2.3 admin *arr status dropdown: admin-gated (canManageMetadata),
+    // Admin *arr status dropdown: admin-gated (canManageMetadata),
     // remote-only, and only on kinds with a title-status fold. The instance
     // list rides the enrichment-retained summary; rows load on first open.
     val arrSummary = state.core.arrServersSummary
@@ -2545,7 +2545,7 @@ internal fun DetailMoreLikeThisSection(
 // ── JellyPlay plugin sections (ADR 0010): ratings chips + scored similar ──
 
 // (The PLUGIN_RATINGS row renders through PluginRatingsSectionModule — the
-// detail section registry's wave-1 pilot; its renderer moved there verbatim.)
+// detail section registry's batch-1 pilot; its renderer moved there verbatim.)
 
 /**
  * Score rendering for a plugin rating chip: whole scores stay integers
@@ -2820,7 +2820,7 @@ private fun dtddSeverityColors(severity: com.raulshma.jellyplay.core.model.DtddS
 }
 
 /**
- * Tracked-triggers picker (Wave 4.3): searchable catalog multi-select
+ * Tracked-triggers picker: searchable catalog multi-select
  * persisting topic names to the library slice immediately on toggle.
  */
 @Composable

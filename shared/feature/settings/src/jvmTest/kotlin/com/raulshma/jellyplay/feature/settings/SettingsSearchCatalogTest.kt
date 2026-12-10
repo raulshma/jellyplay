@@ -228,7 +228,7 @@ class SettingsSearchCatalogTest {
     /**
      * The video-performance-profile search entry (issue #186): the spec side
      * declares the semantics + resource keys in core:datastore, and the fused
-     * UI row (`PlaybackRows.VideoPerformanceProfile`, a separate wave) binds
+     * UI row (`PlaybackRows.VideoPerformanceProfile`, a separate batch) binds
      * them into the catalog — the binding's `verifyResourceKey` fails fast at
      * catalog init unless the declared keys match these generated resources.
      * Pinned here so the binding contract is stated and checked before the

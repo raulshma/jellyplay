@@ -61,7 +61,7 @@ data class HomeSectionQuery(
     val myMediaHiddenLibraryIds: Set<String> = emptySet(),
     /**
      * Leaving Soon home row: drop already-watched entries client-side
-     * (the `leavingSoonHideWatched` media-tag config, Wave 4.3). Rides
+     * (the `leavingSoonHideWatched` media-tag config). Rides
      * [cacheKey] so a flip re-fetches.
      */
     val leavingSoonHideWatched: Boolean = false,

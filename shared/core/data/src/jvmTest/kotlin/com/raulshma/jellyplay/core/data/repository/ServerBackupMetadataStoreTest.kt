@@ -23,7 +23,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The settings-backup server-list seam (Wave 3): [ServerBackupMetadataStore]
+ * The settings-backup server-list seam: [ServerBackupMetadataStore]
  * gathers token-free server rows + user names, and upserts rows WITHOUT
  * session material on restore. Regression-critical because this seam is the
  * one path a token could leak into a backup through — the asserts pin that

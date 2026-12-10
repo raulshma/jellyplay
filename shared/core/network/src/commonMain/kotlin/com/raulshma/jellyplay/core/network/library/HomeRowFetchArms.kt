@@ -411,7 +411,7 @@ internal class HomeRowRefreshContext(
     val fetchSeasonalPluginRow: suspend (force: Boolean) -> List<HomeSection>,
     /** The pin's item resolution — the same routing table the batch runs. */
     val pinnedSectionItems: suspend (PinnedHomeSection) -> List<MediaItem>,
-    /** The Leaving Soon row read (Wave 4.3) — gated snapshot → hydrated items. */
+    /** The Leaving Soon row read — gated snapshot → hydrated items. */
     val fetchLeavingSoonItems: suspend (limit: Int) -> Result<List<MediaItem>> = {
         Result.failure(UnsupportedOperationException("unwired"))
     },

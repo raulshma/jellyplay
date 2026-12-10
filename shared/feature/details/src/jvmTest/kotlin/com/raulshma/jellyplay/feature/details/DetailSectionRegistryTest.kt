@@ -491,7 +491,7 @@ class DetailSectionRegistryTest {
             "a DetailSectionKind is claimed by two registered modules",
         )
         // Completeness: the registry owns EVERY kind — the former hand fold
-        // retired with the last module wave, so a kind without a module
+        // retired with the last module batch, so a kind without a module
         // renders nothing.
         assertEquals(DetailSectionKind.entries.toSet(), moduleKinds.toSet())
 

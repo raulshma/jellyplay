@@ -9,7 +9,7 @@ import com.raulshma.jellyplay.core.model.AdminWhatsNewEntry
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.launch
 
-/** Admin What's New (Wave 4.4): loads the plugin's jump entries once. */
+/** Admin What's New: loads the plugin's jump entries once. */
 class AdminWhatsNewViewModel(
     private val opsRepository: OpsRepository,
 ) : JellyPlayViewModel() {
@@ -22,7 +22,7 @@ class AdminWhatsNewViewModel(
     }
 }
 
-/** Admin Usage Stats (Wave 4.4): local preview + send-now. */
+/** Admin Usage Stats: local preview + send-now. */
 class AdminUsageStatsViewModel(
     private val opsRepository: OpsRepository,
 ) : JellyPlayViewModel() {

@@ -160,7 +160,7 @@ public interface JellyPlayHomeSectionSources {
     /**
      * The plugin's curated hero billboards in the plugin's serve order (weight
      * descending, config order breaking ties); null = unconfigured / the
-     * `hero` route predates the installed plugin wave (plugin 404).
+     * `hero` route predates the installed plugin version (plugin 404).
      */
     suspend fun getCuratedHero(): Result<JellyPlayHeroResult?>
 
@@ -173,14 +173,14 @@ public interface JellyPlayHomeSectionSources {
      */
     suspend fun getItemsByIds(ids: List<String>): Result<List<MediaItem>>
 
-    /** Capability gate for the Leaving Soon row (probe + `leaving-soon` feature). Default off — test doubles predate the wave. */
+    /** Capability gate for the Leaving Soon row (probe + `leaving-soon` feature). Default off — test doubles predate the batch. */
     suspend fun leavingSoonEnabled(): Boolean = false
 
     /**
      * The Leaving Soon row's items: the plugin snapshot's Jellyfin ids
      * resolved to full [MediaItem]s in snapshot (soonest-first) order,
      * capped at [limit]. Empty when gated off / unconfigured / cold.
-     * Default empty — doubles predate the wave.
+     * Default empty — doubles predate the batch.
      */
     suspend fun getLeavingSoonItems(limit: Int): Result<List<MediaItem>> = Result.success(emptyList())
 }
@@ -303,7 +303,7 @@ public class HomeSectionsFetcher(
     /** Per-folder latest-media row size — shared by the batch fetch and [refreshSection]. */
     private val latestRowLimit = 16
 
-    /** Leaving Soon row size (snapshot cap, Wave 4.3). */
+    /** Leaving Soon row size (snapshot cap). */
     private val LEAVING_SOON_ROW_LIMIT = 20
 
     /**
@@ -488,7 +488,7 @@ public class HomeSectionsFetcher(
             }
         }
 
-        // Leaving Soon (Wave 4.3): user-configurable but plugin-gated like
+        // Leaving Soon: user-configurable but plugin-gated like
         // PLUGIN_ROW — launched only when the layout enables it AND the
         // capability gate reads open; otherwise resolves locally empty.
         val leavingSoonDeferred = async {
@@ -873,7 +873,7 @@ public class HomeSectionsFetcher(
     // the leaf-test suite — on the fetcher surface.
 
     /**
-     * The Leaving Soon row's items (Wave 4.3): plugin snapshot → hydrated
+     * The Leaving Soon row's items: plugin snapshot → hydrated
      * library items in soonest-first order, capped at the row limit, with
      * the hide-watched query flag applied client-side. Gate closed (no
      * transport / feature off) resolves empty with no port calls.

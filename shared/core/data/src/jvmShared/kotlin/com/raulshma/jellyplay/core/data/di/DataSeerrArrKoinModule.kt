@@ -100,7 +100,7 @@ internal val dataSeerrArrModule: Module = module {
             seerrServiceDirectory = get(),
             arrPreferencesStore = get(),
             cacheScope = get(DatastoreQualifiers.applicationScope),
-            // The *arr bridge (Wave 2.3): plugin-brokered servers merge ahead
+            // The *arr bridge: plugin-brokered servers merge ahead
             // of the direct sources in resolveServers; the gate is the
             // probe-only capability verdict over the singleton status store.
             pluginArrRoutes = get(),
@@ -120,10 +120,10 @@ internal val dataSeerrArrModule: Module = module {
     // over-the-impl pattern (the arrqueue release sheet is its only consumer,
     // and the aggregate's surface ratchet pins ArrRepository's member count).
     single<ArrReleaseOperations> { get<ArrRepositoryImpl>() }
-    // The bridge catalog seam (Wave 2.3): path mappings, Bazarr/Shoko
+    // The bridge catalog seam: path mappings, Bazarr/Shoko
     // listings, the Shoko calendar read and the admin probe — same single.
     single<ArrPluginCatalog> { get<ArrRepositoryImpl>() }
-    // Wave 2.3 manage/add/item-release/title-status seams — same single each
+    // Manage/add/item-release/title-status seams — same single each
     // (the over-the-impl pattern; the aggregate's member-count ratchet keeps
     // these families off ArrRepository itself).
     single<RadarrMovieOperations> { get<ArrRepositoryImpl>() }

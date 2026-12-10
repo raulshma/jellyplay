@@ -36,7 +36,7 @@ import org.junit.Test
 import okio.Path.Companion.toPath
 
 /**
- * Wave 4.1 store: gated delta merge (full → cursor), provider index,
+ * Store: gated delta merge (full → cursor), provider index,
  * DataStore mirror restore, admin override passthrough, and the opt-in
  * tier-7 transcode probe.
  */

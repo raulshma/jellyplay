@@ -28,7 +28,7 @@ import org.junit.Test
 import okio.Path.Companion.toPath
 
 /**
- * Wave 3.2 repository: local-first writes, gated server calls, scoped
+ * Repository: local-first writes, gated server calls, scoped
  * unhide, the snooze window, and the one-time legacy migration
  * (hiddenCwItemIds → CONTINUE_WATCHING ITEM rows,
  * nextUpExcludedSeriesIds → NEXT_UP series rows).

@@ -893,7 +893,7 @@ private fun CombinableFilterChipsRow(
 }
 
 /**
- * The Shoko source row (Wave 2.3): the master toggle plus per-type chips.
+ * The Shoko source row: the master toggle plus per-type chips.
  * A chip reads selected while its type is NOT excluded; tapping toggles the
  * exclusion (instant re-filter, no refetch).
  */

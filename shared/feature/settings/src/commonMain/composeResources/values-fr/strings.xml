@@ -927,7 +927,7 @@
     <string name="ss_jellyplay_feature_analytics_subtitle">Le tableau de bord de l'historique de lecture dans l'espace admin (admin uniquement)</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="settings_jellyplay_sync_pending">%1$d en attente</string>
     <string name="settings_jellyplay_sync_error_title">Problème de synchronisation</string>
     <string name="settings_jellyplay_sync_rejected_keys">%1$d clé(s) rejetée(s) : %2$s</string>

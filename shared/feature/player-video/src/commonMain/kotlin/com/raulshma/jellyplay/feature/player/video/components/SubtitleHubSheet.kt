@@ -196,7 +196,7 @@ internal data class SubtitleHubDelayTab(
  * ([SubtitleHubTracksTab] / [SubtitleHubStyleTab] / [SubtitleHubGetTab] /
  * [SubtitleHubDelayTab]), built by the sheet's module
  * ([com.raulshma.jellyplay.feature.player.video.SubtitleHubSheetModule]) —
- * the wave-2 sheet-module migration; each bundle's KDoc carries its tab's
+ * the batch-2 sheet-module migration; each bundle's KDoc carries its tab's
  * value/lambda documentation.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)

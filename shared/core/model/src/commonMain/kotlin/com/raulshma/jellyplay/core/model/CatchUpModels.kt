@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 /**
- * Catch Up triage (Wave 4.3): the deck-action vocabulary shared by the
+ * Catch Up triage: the deck-action vocabulary shared by the
  * plugin log (`catchup_log`), the client deck sampler, and the admin
  * feed/summary. Dismissed ids persist server-side (and mirror locally so
  * the deck keeps working plugin-less).

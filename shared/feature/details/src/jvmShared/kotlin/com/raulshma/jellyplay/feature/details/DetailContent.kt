@@ -258,7 +258,7 @@ internal fun DetailContent(
         reportIssueBadge = if (state.core.showSeerrIssueIndicator) state.core.seerrTitleIssues.badge else null,
         reportIssueAccent = state.core.showSeerrIssueIndicator && state.core.seerrTitleIssues.badge != null,
         onReportIssue = callbacks.seerr.onReportIssue,
-        // *arr item-menu entries (Wave 2.3): the tracked probes + server
+        // *arr item-menu entries: the tracked probes + server
         // latches the arrServerResolve enrichment wrote; unknown (null)
         // tracked state hides both Manage and Add.
         canManageMovie = state.core.capabilities.remoteDiscovery &&

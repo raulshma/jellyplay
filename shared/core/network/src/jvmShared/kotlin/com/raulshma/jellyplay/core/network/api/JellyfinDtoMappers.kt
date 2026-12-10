@@ -339,8 +339,8 @@ internal fun BaseItemDto.toMediaDetail() = MediaDetail(
     customRating = customRating,
     criticRating = criticRating?.toFloat(),
     taglines = taglines ?: emptyList(),
-    // Synced tags (Wave 4.2: JE Arr Tag / JE Language metadata tags written
-    // by the plugin) ride the same clickable tag-chip row as user tags.
+    // Synced tags (the plugin's arr-tag / audio-language metadata tags) ride
+    // the same clickable tag-chip row as user tags.
     tagItems = (tags ?: emptyList()).map { com.raulshma.jellyplay.core.model.TagInfo(name = it, id = it) },
     productionLocations = productionLocations ?: emptyList(),
     lockData = lockData ?: false,

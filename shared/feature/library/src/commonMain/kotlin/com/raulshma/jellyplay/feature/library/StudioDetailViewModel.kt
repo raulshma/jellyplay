@@ -40,7 +40,7 @@ internal class StudioDetailViewModel(
     /** The item-based artwork accessor set the studio grid renders through. */
     val artworkUrls: ArtworkUrls,
     private val quickDownloadActions: QuickDownloadActions,
-    /** The categorized-discover family seam — the "More from…" strip's reads (Wave 2.2). */
+    /** The categorized-discover family seam — the "More from…" strip's reads. */
     private val discover: SeerrCategorizedDiscover,
     /** The request-support seam — the strip holder's collection leg (unused by the studio feed, one holder shape). */
     private val requestSupport: SeerrRequestSupport,
@@ -52,7 +52,7 @@ internal class StudioDetailViewModel(
     private val studioName: String = savedStateHandle[Route.StudioDetail::studioName.name] ?: ""
 
     /**
-     * The "More from this studio" strip (Wave 2.2): bound once at
+     * The "More from this studio" strip: bound once at
      * construction off the studio name (the holder resolves TMDB
      * company/network ids). Degrades hidden.
      */

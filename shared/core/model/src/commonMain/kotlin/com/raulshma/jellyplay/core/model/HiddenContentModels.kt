@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.model
 import kotlinx.serialization.Serializable
 
 /**
- * Hidden Content domain (Wave 3.2) — the client mirror of the plugin's
+ * Hidden Content domain — the client mirror of the plugin's
  * `hidden-content` contract area: per-user global + surface-scoped
  * suppressions (continue-watching / next-up / home), enforced server-side
  * by the middleware and mirrored locally for offline surfaces.

@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Wave 4.3 leaving-soon ordering fold. */
+/** Leaving-soon ordering fold. */
 class LeavingSoonModelsTest {
 
     @Test

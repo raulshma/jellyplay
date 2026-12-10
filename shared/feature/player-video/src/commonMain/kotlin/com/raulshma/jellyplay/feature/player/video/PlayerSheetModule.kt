@@ -41,7 +41,7 @@ import com.raulshma.jellyplay.feature.player.video.session.SheetsSessionSlice
  * restating the raw constant.
  *
  * Four sheets are implemented so far ([HdrSheetModule], [RenderSheetModule]
- * — wave 1, chosen because they cross-link — [SubtitleHubSheetModule], its
+ * — batch 1, chosen because they cross-link — [SubtitleHubSheetModule], its
  * own file, and [PlaybackModeSheetModule], the session-slice repair's
  * as-touched vehicle). The remaining branches stay hand-written in
  * [PlayerSheetRouter]'s `when` and migrate as touched — the Detail section
@@ -107,7 +107,7 @@ private class PlayerSheetRegistration private constructor(
  *
  * A new sheet lands HERE (one `order` row + one `registrationOf` arm — the
  * exhaustive `when` turns a missing registration into a failing compile,
- * not a silent Saver restore gap) plus its module file once its wave comes.
+ * not a silent Saver restore gap) plus its module file once its batch comes.
  * PlayerSheetRegistryTest pins the list to the sealed class's declaration
  * order with its own exhaustive `when`.
  */
@@ -180,7 +180,7 @@ internal object PlayerSheetRegistry {
         registrations.firstOrNull { it.sheet == sheet }?.module
 }
 
-// ── The wave-1 pilots ───────────────────────────────────────────────────────
+// ── The batch-1 pilots ───────────────────────────────────────────────────────
 // The HDR and Render sheets: they cross-link (the HDR sheet's "Open
 // Rendering…" routes to the Render sheet), so migrating them together lets
 // the cross-link become a module-to-module reference instead of a router-
@@ -190,7 +190,7 @@ internal object PlayerSheetRegistry {
 // placement.
 
 /**
- * The HDR output sheet module (wave 1): the engine's live output facts plus
+ * The HDR output sheet module: the engine's live output facts plus
  * the HDR-specific engine config — mpv passthrough (toggle) or ExoPlayer
  * tone mapping (picker). Opened from the HDR chip in the playback-metadata
  * row; its Routes block cross-links to [RenderSheetModule] (the
@@ -258,7 +258,7 @@ internal object HdrSheetModule : PlayerSheetModule {
 }
 
 /**
- * The mpv render surface module (wave 1): shader pack / tone mapping /
+ * The mpv render surface module: shader pack / tone mapping /
  * render quality. The session render state is the sheet's source of truth;
  * picks apply to the running engine immediately and (with the toggle on)
  * persist to the series row. Opened from the gear menu's Rendering entry
@@ -318,7 +318,7 @@ internal object RenderSheetModule : PlayerSheetModule {
 }
 
 /**
- * The combined playback-options module (wave 3, the as-touched cadence
+ * The combined playback-options module (the as-touched cadence
  * vehicle for the session-slice repair): delivery + engine + quality in one
  * panel that stays open across picks. The branch's two session reads were
  * the audited defect — cast connectivity and the platform's

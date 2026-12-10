@@ -58,7 +58,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Add-to-*arr sheet (Wave 2.3): server + quality-profile + root-folder
+ * The Add-to-*arr sheet: server + quality-profile + root-folder
  * pickers over the chosen instance's real vocabulary, the monitored switch,
  * the kind-specific knobs (minimum availability for Radarr; season folders
  * + series type for Sonarr), and the post-add search toggle. All state and

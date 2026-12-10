@@ -341,7 +341,7 @@ data class SonarrSeriesInfo(
      * an instance tracks, because Sonarr corrects it against its episode data.
      */
     val nextAiring: String? = null,
-    /** Assigned quality profile id (Wave 2.3 manage/add surface); null when unreported. */
+    /** Assigned quality profile id (manage/add surface); null when unreported. */
     val qualityProfileId: Int? = null,
     /** Series type spelling folded to the model enum; null when unreported/unknown. */
     val seriesType: com.raulshma.jellyplay.core.model.arr.ArrSeriesType? = null,

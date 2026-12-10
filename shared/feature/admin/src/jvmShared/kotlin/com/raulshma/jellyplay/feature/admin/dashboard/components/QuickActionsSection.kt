@@ -102,22 +102,22 @@ fun QuickActionsSection(
      */
     showAnalytics: Boolean = false,
     onAnalytics: () -> Unit = {},
-    /** The cross-user Hidden Content editor tile (Wave 3.2), gated on `hidden-content`. */
+    /** The cross-user Hidden Content editor tile, gated on `hidden-content`. */
     showHiddenContent: Boolean = false,
     onHiddenContent: () -> Unit = {},
-    /** The Maintenance Mode tile (Wave 3.5), gated on `maintenance-mode`. */
+    /** The Maintenance Mode tile, gated on `maintenance-mode`. */
     showMaintenance: Boolean = false,
     onMaintenance: () -> Unit = {},
-    /** The Seerr automations tile (Wave 3.6), gated on `seerr-automations`. */
+    /** The Seerr automations tile, gated on `seerr-automations`. */
     showSeerrAutomations: Boolean = false,
     onSeerrAutomations: () -> Unit = {},
-    /** The Catch Up admin tile (Wave 4.3), gated on `catch-up`. */
+    /** The Catch Up admin tile, gated on `catch-up`. */
     showCatchUp: Boolean = false,
     onCatchUp: () -> Unit = {},
-    /** What's New tile (Wave 4.4), gated on plugin presence. */
+    /** What's New tile, gated on plugin presence. */
     showWhatsNew: Boolean = false,
     onWhatsNew: () -> Unit = {},
-    /** Usage Stats tile (Wave 4.4), gated on `usage-stats`. */
+    /** Usage Stats tile, gated on `usage-stats`. */
     showUsageStats: Boolean = false,
     onUsageStats: () -> Unit = {},
     modifier: Modifier = Modifier,

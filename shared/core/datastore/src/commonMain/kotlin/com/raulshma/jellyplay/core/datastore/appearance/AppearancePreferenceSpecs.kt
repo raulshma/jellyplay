@@ -89,7 +89,7 @@ object AppearancePreferenceSpecs {
     const val ROUTE_DETAIL_DISPLAY_SETTINGS = "detail_display_settings"
 
     /**
-     * Route kind of the Poster & Media Tags studio rows (Wave 4.1): the
+     * Route kind of the Poster & Media Tags studio rows: the
      * plain id the feature layer maps to `Route.MediaTagSettings()`.
      */
     const val ROUTE_MEDIA_TAG_SETTINGS = "media_tag_settings"
@@ -596,7 +596,7 @@ object AppearancePreferenceSpecs {
     )
 
     // ------------------------------------------------------------------
-    // Theme polish (JE parity): colored rating pills, the daily theme
+    // Theme polish: colored rating pills, the daily theme
     // rotation and the scoped icon style — the three rows the Theme & display
     // leaf's advanced section renders beside the variant cluster.
     // ------------------------------------------------------------------

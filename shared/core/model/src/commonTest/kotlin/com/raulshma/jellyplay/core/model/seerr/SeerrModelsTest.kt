@@ -94,7 +94,7 @@ item.backdropUrl,
         assertEquals(SeerrMediaStatus.PARTIALLY_AVAILABLE, SeerrMediaStatus.fromValue(4))
         assertEquals(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.fromValue(5))
         // Jellyseerr's MediaStatus tail: 6 is blocklisted, 7 deleted (the
-        // declared Wave 2.1 fix — DELETED used to sit on 6).
+        // declared fix — DELETED used to sit on 6).
         assertEquals(SeerrMediaStatus.BLOCKLISTED, SeerrMediaStatus.fromValue(6))
         assertEquals(SeerrMediaStatus.DELETED, SeerrMediaStatus.fromValue(7))
     }

@@ -60,7 +60,7 @@ import org.koin.compose.viewmodel.koinViewModel
 private enum class DiscoverSheet { FILTERS, SAVED }
 
 /**
- * The standalone Seerr discover hub (Wave 2.2): trending / popular /
+ * The standalone Seerr discover hub: trending / popular /
  * upcoming feeds, a categorized preset (genre/studio/network/keyword) or a
  * person feed, the full filter bundle (the filters sheet) and named
  * saved-filter profiles (the saved sheet). Cards open the Seerr detail

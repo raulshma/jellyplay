@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Wave 2.3 repository pins: the bridge-first server merge (bridge instances
+ * Repository pins: the bridge-first server merge (bridge instances
  * shadow their direct twins, distinct direct servers still join), the
  * title-status fold with path-mapping translation, and the media-keyed
  * release resolution's not-tracked failure.

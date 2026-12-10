@@ -130,7 +130,7 @@ fun MediaDetailScreen(
     onPersonClick: (personId: String) -> Unit,
     onNavigateToSeries: (seriesId: String) -> Unit,
     onManageSeries: (seriesId: String) -> Unit = {},
-    /** Wave 2.3: open Manage Movie (Radarr) for a tracked movie item. */
+    /** Open Manage Movie (Radarr) for a tracked movie item. */
     onManageMovie: (itemId: String) -> Unit = {},
     onNavigate: (Route) -> Unit = {},
     onEditClick: (itemId: String) -> Unit = {},
@@ -152,10 +152,10 @@ fun MediaDetailScreen(
     // can be merged into it (was previously a separate LaunchedEffect(itemId)).
     var activeTrailerKey by remember { mutableStateOf<String?>(null) }
     var activePlaylistDialog by remember { mutableStateOf<PlaylistDialogKind?>(null) }
-    // Spoiler Guard disable-confirm snooze opt-in (Wave 3.1) — cleared on
+    // Spoiler Guard disable-confirm snooze opt-in — cleared on
     // both confirm and dismiss so a stale check never rides the next ask.
     var spoilerSnoozeChecked by remember { mutableStateOf(false) }
-    // Hidden Content hide-confirm snooze opt-in (Wave 3.2) — same clearing rule.
+    // Hidden Content hide-confirm snooze opt-in — same clearing rule.
     var hiddenSnoozeChecked by remember { mutableStateOf(false) }
 
     // The POST_NOTIFICATIONS runtime-flow seam (Android actual fires the
@@ -184,7 +184,7 @@ fun MediaDetailScreen(
         viewModel.uiState.map { it.withoutLateEnrichments() }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(DetailUiState())
 
-    // Import pickup (Wave 3.6): an arrival naming this title's successor
+    // Import pickup: an arrival naming this title's successor
     // redirects the open detail in place.
     LaunchedEffect(uiState.arrSuccessorItemId) {
         val successor = uiState.arrSuccessorItemId
@@ -550,7 +550,7 @@ fun MediaDetailScreen(
             // item — the render gate for the request dialog below.
             val seerrRequest = uiState.seerrRequest
             val seerrDialogItem by viewModel.seerrRequestDialog.item.collectAsStateWithLifecycle()
-            // Wave 2.3 *arr holders' snapshots — the render gates for the
+            // *arr holders' snapshots — the render gates for the
             // release/add sheets below (target null = closed).
             val arrReleaseSearch by viewModel.itemReleaseSearch.state.collectAsStateWithLifecycle()
             val arrAddState by viewModel.arrAdd.state.collectAsStateWithLifecycle()
@@ -941,7 +941,7 @@ fun MediaDetailScreen(
                         },
                         onMarkSeasonPlayed = { seasonId -> dispatchMarkPlayedAction(true, true, seasonId) },
                         onMarkSeasonUnplayed = { seasonId -> dispatchMarkPlayedAction(true, false, seasonId) },
-                        // Wave 2.3: the season eye-menu's release search (Sonarr resolved).
+                        // The season eye-menu's release search (Sonarr resolved).
                         canSearchSeasonReleases = uiState.sonarrServersResolved,
                         onSearchSeasonReleases = { seasonNumber ->
                             val loaded = uiState.detail
@@ -962,7 +962,7 @@ fun MediaDetailScreen(
                     )
                 }
 
-                // Leaving Soon ⋮ state (Wave 4.3): the hoisted tag entry's
+                // Leaving Soon ⋮ state: the hoisted tag entry's
                 // Leaving fact gates Keep/Postpone; Mark/Request ride the
                 // repository gate (silent no-op when unconfigured).
                 val leavingSoonEntry = uiState.detail?.item?.let { currentItem ->
@@ -1026,7 +1026,7 @@ fun MediaDetailScreen(
                     )
                 }
 
-                // Wave 2.3 *arr item-menu openers: targets are built from the
+                // *arr item-menu openers: targets are built from the
                 // loaded detail at tap time (the holder resolves episode/
                 // season series-tvdb ids from the parent series id).
                 val arrCallbacks = remember(viewModel) {
@@ -1235,7 +1235,7 @@ fun MediaDetailScreen(
                     )
                 }
 
-                // Wave 2.3 *arr sheets — the item-menu release search (the
+                // *arr sheets — the item-menu release search (the
                 // core:ui sheet the queue screen shares) and the Add sheet,
                 // both gated on their holder's frozen-at-open target.
                 arrReleaseSearch.target?.let { target ->
@@ -1496,7 +1496,7 @@ fun MediaDetailScreen(
             }
         }
 
-        // ── Spoiler Guard disable confirm (Wave 3.1): turning protection off
+        // ── Spoiler Guard disable confirm: turning protection off
         // asks first, with the 15-minute snooze opt-in beside the copy. ──
         if (uiState.spoilerDisableConfirmPending) {
             ConfirmDialog(
@@ -1528,7 +1528,7 @@ fun MediaDetailScreen(
             )
         }
 
-        // ── Hidden Content hide confirm (Wave 3.2): hiding everywhere asks
+        // ── Hidden Content hide confirm: hiding everywhere asks
         // first, with the 15-minute snooze opt-in beside the copy. ──
         if (uiState.hiddenHideConfirmPending) {
             ConfirmDialog(
@@ -1982,7 +1982,7 @@ private enum class PlaylistDialogKind {
 }
 
 /**
- * The Add-to-*arr target for the loaded [detail] (Wave 2.3): movies key off
+ * The Add-to-*arr target for the loaded [detail]: movies key off
  * tmdb, series off tvdb; other kinds have no add verb. Null when the
  * identity the kind needs is absent (the menu gate already hides those).
  */
@@ -2012,7 +2012,7 @@ private fun arrAddTargetOf(
 }
 
 /**
- * The release-search target for the loaded [detail] (Wave 2.3): tracked
+ * The release-search target for the loaded [detail]: tracked
  * movies key off tmdb; episodes key off season/episode numbers + the
  * parent series id (the holder resolves its tvdb id). Null for other kinds.
  */

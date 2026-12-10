@@ -691,7 +691,7 @@ internal fun AppearanceDetailTuningGroup(
             },
         )
 
-        // ── The wave-2 tuning picks. ────────────────────────────────────────
+        // ── The batch-2 tuning picks. ────────────────────────────────────────
 
         SettingToggleItem(
             icon = rowIcon(AppearanceRows.EpisodeOverviewPreview),

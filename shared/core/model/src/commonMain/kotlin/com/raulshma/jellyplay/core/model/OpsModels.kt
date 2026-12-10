@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.model
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
-/** Server-ops projections (Wave 4.4): branding, live sessions, What's New, usage counters. */
+/** Server-ops projections: branding, live sessions, What's New, usage counters. */
 
 @Immutable
 @Serializable

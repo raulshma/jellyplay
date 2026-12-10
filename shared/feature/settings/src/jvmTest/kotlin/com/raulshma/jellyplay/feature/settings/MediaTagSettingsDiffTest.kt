@@ -10,7 +10,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * Wave 4.1 studio portability: JSON export/import round-trip and the
+ * Studio portability: JSON export/import round-trip and the
  * field-level diff preview behind the import dialog.
  */
 class MediaTagSettingsDiffTest {

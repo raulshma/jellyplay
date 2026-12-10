@@ -35,7 +35,7 @@ import org.jetbrains.compose.resources.stringResource
 private val StripCardWidth = 132.dp
 
 /**
- * The "More from…" strip (Wave 2.2): the categorized-discover rows a host
+ * The "More from…" strip: the categorized-discover rows a host
  * page (genre/tag studio, person, collection) binds via
  * `SeerrMoreFromStrip` (core:data). Renders nothing while hidden/loading —
  * the strip is garnish on the page, never a layout obligation. A tap opens

@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Wave 4.3 deck folds: candidate filtering + season picker predicates. */
+/** Deck folds: candidate filtering + season picker predicates. */
 class CatchUpModelsTest {
 
     private fun item(

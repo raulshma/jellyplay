@@ -53,7 +53,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Round-trips the four Wave-2 [ExternalBackupSlice] sources over REAL storage
+ * Round-trips the four batch-2 [ExternalBackupSlice] sources over REAL storage
  * (in-memory Room for the DAO-backed ones, temp-file DataStores for the
  * config surfaces): seed → `read()` → wipe/alter → `restore()` → state equal,
  * plus the seam's WHOLESALE-REPLACE semantics — a row absent from the incoming

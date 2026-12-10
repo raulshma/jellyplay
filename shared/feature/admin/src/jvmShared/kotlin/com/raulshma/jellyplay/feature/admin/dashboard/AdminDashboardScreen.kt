@@ -104,9 +104,9 @@ fun AdminDashboardScreen(
     onSeerrAutomations: () -> Unit = {},
     /** Gated on the companion plugin's `catch-up` feature; off = no tile. */
     onCatchUp: () -> Unit = {},
-    /** What's New tile (Wave 4.4), gated on plugin presence. */
+    /** What's New tile, gated on plugin presence. */
     onWhatsNew: () -> Unit = {},
-    /** Usage Stats tile (Wave 4.4), gated on `usage-stats`. */
+    /** Usage Stats tile, gated on `usage-stats`. */
     onUsageStats: () -> Unit = {},
     viewModel: AdminDashboardViewModel = koinViewModel(),
 ) {
@@ -363,10 +363,10 @@ private fun DashboardContent(
     /** Gated on the companion plugin's `catch-up` feature; off = no tile. */
     onCatchUp: () -> Unit = {},
     showCatchUp: Boolean = false,
-    /** What's New tile (Wave 4.4), gated on plugin presence. */
+    /** What's New tile, gated on plugin presence. */
     onWhatsNew: () -> Unit = {},
     showWhatsNew: Boolean = false,
-    /** Usage Stats tile (Wave 4.4), gated on `usage-stats`. */
+    /** Usage Stats tile, gated on `usage-stats`. */
     onUsageStats: () -> Unit = {},
     showUsageStats: Boolean = false,
     /** Non-null when the probe decoded a payload this client's contract gate refuses — the one-line drift hint (the plugin tiles gate closed). */

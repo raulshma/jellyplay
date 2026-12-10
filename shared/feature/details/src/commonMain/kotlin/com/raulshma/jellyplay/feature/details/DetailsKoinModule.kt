@@ -53,7 +53,7 @@ val detailsModule: Module = module {
             seerrQuotaReader = get(),
             seerrRequestSupport = get(),
             seerrIssueTracker = get(),
-            // Wave 2.3 *arr manage/add/release/title-status seams (same
+            // *arr manage/add/release/title-status seams (same
             // ArrRepositoryImpl single family, bound in core:data).
             radarrMovieOperations = get(),
             sonarrSeriesOperations = get(),
@@ -85,9 +85,9 @@ val detailsModule: Module = module {
         ReviewsViewModel(
             detailFeed = get(),
             seerrRepository = get(),
-            // Household reviews (Wave 3.4) — the core:data single.
+            // Household reviews — the core:data single.
             socialRepository = get(),
-            // AniList + translation (Wave 4.3) — the plugin family single.
+            // AniList + translation — the plugin family single.
             reviewsExtraRoutes = get(),
             projections = get(),
         )
@@ -126,7 +126,7 @@ val detailsModule: Module = module {
             libraryApiClient = get(),
             quotaReader = get(),
             requestSupport = get(),
-            // Spoiler Guard pending pre-arms (Wave 3.1) — the core:data single.
+            // Spoiler Guard pending pre-arms — the core:data single.
             spoilerGuardRepository = get(),
         )
     }

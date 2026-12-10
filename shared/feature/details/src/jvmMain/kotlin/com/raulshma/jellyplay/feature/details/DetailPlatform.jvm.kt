@@ -138,11 +138,11 @@ fun desktopDetailsPlatformModule(dataDir: Path): Module = module {
             playlistEntriesReader = get(),
             offlinePlaylistEntries = get(),
             playlistRepository = get(),
-            // Spoiler Guard state (Wave 3.1) — the core:data single.
+            // Spoiler Guard state — the core:data single.
             spoilerGuardRepository = get(),
-            // Hidden Content state (Wave 3.2) — the core:data single.
+            // Hidden Content state — the core:data single.
             hiddenContentRepository = get(),
-            // Arr progress/import pickup (Wave 3.6) — the core:data single.
+            // Arr progress/import pickup — the core:data single.
             arrProgressStore = get(),
         )
     }

@@ -59,7 +59,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.catchup_watched
 import com.raulshma.jellyplay.feature.home.generated.resources.catchup_watchlist
 
 /**
- * Catch Up deck (Wave 4.3): one unwatched card at a time — Right/swipe-right
+ * Catch Up deck: one unwatched card at a time — Right/swipe-right
  * (or the Watched button) marks watched, Left dismisses, Up watchlists,
  * Down opens details, Backspace undoes. Filter chips resample the batch.
  */

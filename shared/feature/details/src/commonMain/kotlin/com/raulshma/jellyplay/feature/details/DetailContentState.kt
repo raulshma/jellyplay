@@ -367,7 +367,7 @@ internal data class SeasonsCallbacks(
     val onCompactEpisodeListChange: (Boolean) -> Unit = {},
     val onMarkSeasonPlayed: (seasonId: String) -> Unit = {},
     val onMarkSeasonUnplayed: (seasonId: String) -> Unit = {},
-    /** Wave 2.3: the season eye-menu's release-search entry gate (Sonarr resolved). */
+    /** The season eye-menu's release-search entry gate (Sonarr resolved). */
     val canSearchSeasonReleases: Boolean = false,
     /** Opens the item-menu release sheet for the whole season [seasonNumber]. */
     val onSearchSeasonReleases: (seasonNumber: Int) -> Unit = {},
@@ -401,7 +401,7 @@ internal data class UserDataCallbacks(
      */
     val onToggleSeriesNotifications: (enabled: Boolean) -> Unit = {},
     /**
-     * Spoiler Guard (Wave 3.1): whether the current item (or its series) is
+     * Spoiler Guard: whether the current item (or its series) is
      * protected + whether the seam is wired (the ⋮ entry's gate/label), and
      * the toggle intent (the VM owns the snooze-confirm state machine).
      */
@@ -409,14 +409,14 @@ internal data class UserDataCallbacks(
     val canToggleSpoilerGuard: Boolean = false,
     val onToggleSpoilerGuard: () -> Unit = {},
     /**
-     * Hidden Content (Wave 3.2): the global-hide verdict + seam gate and the
+     * Hidden Content: the global-hide verdict + seam gate and the
      * toggle intent (the VM owns the snooze-confirm state machine).
      */
     val hiddenContentEnabled: Boolean = false,
     val canToggleHiddenContent: Boolean = false,
     val onToggleHiddenContent: () -> Unit = {},
     /**
-     * Leaving Soon ⋮ actions (Wave 4.3): [leavingSoonEntry] non-null means
+     * Leaving Soon ⋮ actions: [leavingSoonEntry] non-null means
      * this title is leaving (Keep/Postpone render); Mark/Request render
      * for Movie/Series when [leavingSoonActionsAvailable].
      */
@@ -526,15 +526,15 @@ internal data class NavigationCallbacks(
     val onSeeAllCast: () -> Unit = {},
     val onNavigateToSeries: (String) -> Unit = {},
     val onManageSeries: () -> Unit = {},
-    /** Wave 2.3: opens Manage Movie for the current item (Radarr-tracked movies). */
+    /** Opens Manage Movie for the current item (Radarr-tracked movies). */
     val onManageMovie: () -> Unit = {},
-    /** Wave 3.3: opens the cross-item video-bookmarks library. */
+    /** Opens the cross-item video-bookmarks library. */
     val onOpenVideoBookmarks: () -> Unit = {},
     val onEditClick: () -> Unit = {},
 )
 
 /**
- * The *arr item-menu actions (Wave 2.3): Add-to-*arr and release-search
+ * The *arr item-menu actions: Add-to-*arr and release-search
  * openers for the current item. Targets are built screen-side from the
  * loaded detail at tap time (the holder resolves episode/season tvdb ids).
  *

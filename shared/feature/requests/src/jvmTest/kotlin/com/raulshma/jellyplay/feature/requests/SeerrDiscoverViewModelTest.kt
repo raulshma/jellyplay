@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The discover hub VM (Wave 2.2): plain-open lands on Trending, presets land
+ * The discover hub VM: plain-open lands on Trending, presets land
  * on their feeds, paging appends raw pages, client-side exclusions chain
  * past emptied pages, the genre preset remaps its id per media tab, person
  * credits filter in memory, and saved profiles save/apply/delete with the

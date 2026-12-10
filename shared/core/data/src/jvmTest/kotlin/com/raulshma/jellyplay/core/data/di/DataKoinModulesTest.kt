@@ -386,7 +386,7 @@ class DataKoinModulesTest {
             // application scope.
             assertResolves<com.raulshma.jellyplay.core.data.whatsnew.WhatsNewRepository>(koin)
 
-            // ── Wave-2 settings-backup slice sources ────────────
+            // ── batch-2 settings-backup slice sources ────────────
             // The four ExternalBackupSlice impls (integrations / itemprefs /
             // playlists / widget) resolve as a set from
             // dataSettingsBackupSlicesModule, and the UserPreferencesStore

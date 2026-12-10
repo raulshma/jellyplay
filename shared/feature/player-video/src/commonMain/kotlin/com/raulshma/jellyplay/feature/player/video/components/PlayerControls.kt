@@ -267,7 +267,7 @@ internal data class SheetControls(
     val onVideoStatsClick: () -> Unit = {},
     val videoFiltersActive: Boolean = false,
     val onScreenshotClick: () -> Unit = {},
-    /** Saves a video bookmark at the current position (Wave 3.3). */
+    /** Saves a video bookmark at the current position. */
     val onAddVideoBookmark: () -> Unit = {},
     val onAbRepeatToggle: () -> Unit = {},
     val onAbRepeatSetA: () -> Unit = {},
@@ -406,7 +406,7 @@ internal fun PlayerControls(
     showBufferedRange: Boolean = true,
     /** The seek bar's chapter markers. */
     showChapterMarkers: Boolean = true,
-    /** Video bookmark pins (Wave 3.3): (ticks, exact-match) projections. */
+    /** Video bookmark pins: (ticks, exact-match) projections. */
     bookmarkPins: List<com.raulshma.jellyplay.core.model.VideoBookmarkPin> = emptyList(),
     /** The seek bar's elapsed/total labels. */
     showSeekTimestamps: Boolean = true,

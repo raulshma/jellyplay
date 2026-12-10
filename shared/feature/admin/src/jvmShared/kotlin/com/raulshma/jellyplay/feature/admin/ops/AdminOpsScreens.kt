@@ -38,7 +38,7 @@ internal fun whatsNewDestination(routeKind: String): Route = when (routeKind) {
     else -> Route.Settings
 }
 
-/** Admin What's New (Wave 4.4): per-setting jump entries from the plugin. */
+/** Admin What's New: per-setting jump entries from the plugin. */
 @Composable
 fun AdminWhatsNewScreen(
     onBack: () -> Unit,
@@ -81,7 +81,7 @@ fun AdminWhatsNewScreen(
     }
 }
 
-/** Admin Usage Stats (Wave 4.4): the local preview + send-now. */
+/** Admin Usage Stats: the local preview + send-now. */
 @Composable
 fun AdminUsageStatsScreen(
     onBack: () -> Unit,

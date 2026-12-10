@@ -155,7 +155,7 @@ internal data class RadarrMovieResource(
     val physicalRelease: String? = null,
     val overview: String? = null,
     val images: List<ArrMediaCover> = emptyList(),
-    // Manage/Add surface (Wave 2.3): additive reads — older payloads decode null.
+    // Manage/Add surface: additive reads — older payloads decode null.
     val qualityProfileId: Int? = null,
     val path: String? = null,
     val minimumAvailability: String? = null,
@@ -288,7 +288,7 @@ internal data class SonarrSeriesResource(
     /** Sonarr's own next-episode air time (ISO); null with none announced. */
     val nextAiring: String? = null,
     val images: List<ArrMediaCover> = emptyList(),
-    // Add/manage surface (Wave 2.3): additive reads — older payloads decode null.
+    // Add/manage surface: additive reads — older payloads decode null.
     val qualityProfileId: Int? = null,
     val seriesType: String? = null,
     val seasonFolder: Boolean? = null,

@@ -734,7 +734,7 @@
     <string name="ss_video_show_engine_badge_subtitle">Name the active playback engine in the top bar</string>
     <string name="ss_video_episode_browser_hide_watched_subtitle">The in-player episode browser skips fully-watched episodes</string>
 
-    <!-- The second QoL wave: transport/HUD cadence + preset families. -->
+    <!-- The second QoL batch: transport/HUD cadence + preset families. -->
     <string name="ss_video_tv_timeout_scale_title">TV Controls Timeout Scale</string>
     <string name="ss_video_tv_timeout_scale_subtitle">How much longer controls stay up on TV</string>
     <string name="ss_video_keyboard_seek_preset_title">Keyboard Seek Steps</string>
@@ -771,7 +771,7 @@
     <string name="ss_player_osd_ratings_enabled_subtitle">Show age rating and scores in the video player header</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">5-second parental rating and content advisory banner on start</string>
 
-    <!-- Theme polish (JE parity): colored rating pills, daily theme rotation, scoped icon style -->
+    <!-- Theme polish: colored rating pills, daily theme rotation, scoped icon style -->
     <string name="ss_colored_ratings_title">Colored Rating Pills</string>
     <string name="ss_colored_ratings_subtitle">Color age-rating pills by their classification board on details and in the player</string>
     <string name="ss_daily_theme_rotation_title">Daily Theme Rotation</string>

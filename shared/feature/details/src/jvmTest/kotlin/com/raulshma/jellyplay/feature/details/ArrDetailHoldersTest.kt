@@ -27,7 +27,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Wave 2.3 holder coverage: the media-keyed release dispatch (movie,
+ * Holder coverage: the media-keyed release dispatch (movie,
  * episode with holder-resolved series tvdb, cache-miss phase), the grab
  * confirm ack, and the Add holder's pick defaults + confirm routing.
  */

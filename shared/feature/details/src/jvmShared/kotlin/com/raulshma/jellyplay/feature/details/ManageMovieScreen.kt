@@ -64,7 +64,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Full-screen Radarr movie management (Wave 2.3): file status, monitored
+ * Full-screen Radarr movie management: file status, monitored
  * switch, quality-profile + minimum-availability pickers, and the
  * Search / Refresh & scan commands — the single-movie twin of
  * [ManageSeriesScreen].

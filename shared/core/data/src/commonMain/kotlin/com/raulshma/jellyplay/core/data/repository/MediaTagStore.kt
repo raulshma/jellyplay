@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Hoisted extended-media-tags store (Wave 4.1): ONE owner for the plugin
+ * Hoisted extended-media-tags store: ONE owner for the plugin
  * tag-cache deltas + the user's Poster & Media Tags config, collected once
  * at list/detail hosts and provided down synchronously (zero per-card
  * effects). [entries] is keyed by normalized item id

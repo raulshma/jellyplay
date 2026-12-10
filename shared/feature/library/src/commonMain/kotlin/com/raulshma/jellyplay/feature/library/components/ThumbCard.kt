@@ -158,7 +158,7 @@ fun ThumbCard(
                         )
                     }
                 }
-                // Extended media tags (Wave 4.1): thumbs take the episode
+                // Extended media tags: thumbs take the episode
                 // shape override via [mediaTagLayoutFor]; anchors map onto
                 // the box the same way PosterCard does.
                 val mediaTagHost = LocalMediaTags.current

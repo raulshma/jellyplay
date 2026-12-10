@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonElement
  * Split from the other families so the sync engine (data layer) can depend on
  * THIS interface alone, mirroring the NewsletterApiClient pass-through idiom.
  *
- * Since the roles wave, THIS type is the FAMILY composite: it extends every
+ * Since the roles endpoints landed, THIS type is the FAMILY composite: it extends every
  * role interface in [JellyPlayPluginApiRoles] (one per docs/CONTRACT.md
  * contract area) and adds nothing of its own. ADR-0010 §5 stands — all routes
  * ride the one family impl ([JellyPlayPluginApiClientImpl]) over the raw
@@ -303,7 +303,7 @@ data class JellyPlaySettingsBatchResult(
 )
 
 // ---------------------------------------------------------------------------
-// sync status / history / admin overview (the `jellyplay/sync/*` wave) — the
+// sync status / history / admin overview (the `jellyplay/sync/*` routes) — the
 // usage-and-ledger face of the settings-sync engine. Every shape carries
 // defaults so a payload trimmed by an older plugin still decodes.
 // ---------------------------------------------------------------------------
@@ -399,7 +399,7 @@ data class JellyPlaySyncAdminUser(
 )
 
 // ---------------------------------------------------------------------------
-// restore points (the `jellyplay/settings/snapshots` wave) — the rolling
+// restore points (the `jellyplay/settings/snapshots` routes) — the rolling
 // per-user server-side snapshots of the WHOLE synced store. Defaults keep a
 // payload trimmed by an older plugin decoding.
 // ---------------------------------------------------------------------------
@@ -447,7 +447,7 @@ data class JellyPlaySnapshotProfile(
 )
 
 // ---------------------------------------------------------------------------
-// admin analytics (the `jellyplay/admin/analytics/*` wave) — the play-history
+// admin analytics (the `jellyplay/admin/analytics/*` routes) — the play-history
 // aggregates the plugin computes server-side. Every shape carries defaults so
 // a payload trimmed by an older plugin still decodes.
 // ---------------------------------------------------------------------------
@@ -534,10 +534,10 @@ data class JellyPlayAnalyticsSession(
 )
 
 // ---------------------------------------------------------------------------
-// my analytics (the `jellyplay/analytics/me` wave) — the signed-in user's own
+// my analytics (the `jellyplay/analytics/me` routes) — the signed-in user's own
 // face of the play-history aggregates (the admin overview's per-user slice).
 // Every shape carries defaults so a payload trimmed by an older plugin still
-// decodes; the per-day / top-item rows reuse the admin wave's DTOs verbatim.
+// decodes; the per-day / top-item rows reuse the admin endpoints' DTOs verbatim.
 // ---------------------------------------------------------------------------
 
 /** The user's own analytics overview: window totals, per-day split, top items. */
@@ -561,7 +561,7 @@ data class JellyPlayMyAnalyticsTotals(
 /**
  * One row of the device registry (`GET jellyplay/devices`). The registry-v7
  * fields ([model], [caps], [revoked], [push]) are additive with defaults, so
- * a payload from a pre-registry-wave plugin still decodes; [push] (holding
+ * a payload from a pre-registry plugin still decodes; [push] (holding
  * the secret endpoint URL) is only ever present on the caller's OWN rows.
  */
 @Serializable

@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.model
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
-/** Leaving Soon snapshot projections (Wave 4.3). */
+/** Leaving Soon snapshot projections. */
 
 @Immutable
 @Serializable

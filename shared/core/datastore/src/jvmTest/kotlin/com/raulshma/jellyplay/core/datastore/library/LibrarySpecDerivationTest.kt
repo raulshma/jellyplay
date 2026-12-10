@@ -86,7 +86,7 @@ class LibrarySpecDerivationTest {
         "detail_hidden_franchise_ids" to String::class,
         "detail_similar_limit" to Int::class,
         "detail_upcoming_limit" to Int::class,
-        // The detail-screen QoL knobs, wave 2.
+        // The detail-screen QoL knobs, batch 2.
         "detail_section_order" to String::class,
         "detail_stagger_style" to String::class,
         "detail_backdrop_resolution" to String::class,
@@ -154,7 +154,7 @@ class LibrarySpecDerivationTest {
         // assert the stored value's runtime type matches the pinned legacy
         // storage table (the playback pin, scoped to the rows that carry an
         // encoding — the declaration-only rows (confirm-reset + the two
-        // wave-2 string rows) are pinned by the storage-type test above).
+        // detail QoL string rows) are pinned by the storage-type test above).
         val prefs = emptyPreferences().toMutablePreferences()
         LibraryPreferenceSpecs.all
             .filter { it.encoding?.write != null }
@@ -260,7 +260,7 @@ class LibrarySpecDerivationTest {
         assertEquals(LibraryPreferenceSpecs.DETAIL_HIDDEN_FRANCHISE_IDS.default, slice.detailHiddenFranchiseIds)
         assertEquals(LibraryPreferenceSpecs.DETAIL_SIMILAR_LIMIT.default, slice.detailSimilarLimit)
         assertEquals(LibraryPreferenceSpecs.DETAIL_UPCOMING_LIMIT.default, slice.detailUpcomingLimit)
-        // The wave-2 knobs.
+        // The detail QoL knobs.
         assertEquals(LibraryPreferenceSpecs.DETAIL_SECTION_ORDER.default ?: "", slice.detailSectionOrder)
         assertEquals(LibraryPreferenceSpecs.DETAIL_STAGGER_STYLE.default, slice.detailStaggerStyle)
         assertEquals(LibraryPreferenceSpecs.DETAIL_BACKDROP_RESOLUTION.default, slice.detailBackdropResolution)

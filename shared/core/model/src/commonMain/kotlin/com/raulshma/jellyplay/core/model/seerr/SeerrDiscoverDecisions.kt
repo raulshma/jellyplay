@@ -9,7 +9,7 @@ package com.raulshma.jellyplay.core.model.seerr
 const val SEERR_PERSON_CATEGORY = "person"
 
 /**
- * The discover hub's client-side filter decisions (Wave 2.2) — the pure half
+ * The discover hub's client-side filter decisions — the pure half
  * of the filters Seerr/TMDB discover cannot express server-side, mirroring
  * the reference's `notExcluded` / `keepByFilters`:
  *

@@ -392,7 +392,7 @@ internal fun rememberMediaOptions(
     reportIssueAccent: Boolean = false,
     /** Opens the report modal for the current title. */
     onReportIssue: () -> Unit = {},
-    // ── *arr item-menu family (Wave 2.3): gates computed in DetailContent ──
+    // ── *arr item-menu family: gates computed in DetailContent ──
     /** Tracked-in-Radarr movie → Manage Movie route. */
     canManageMovie: Boolean = false,
     onManageMovie: () -> Unit = {},
@@ -405,24 +405,24 @@ internal fun rememberMediaOptions(
     /** Tracked movie / resolvable episode → item-menu release sheet. */
     canSearchReleases: Boolean = false,
     onSearchReleases: () -> Unit = {},
-    // ── Spoiler Guard (Wave 3.1): the current item (or its series) is
+    // ── Spoiler Guard: the current item (or its series) is
     // protected for this user; the toggle intent routes through the VM's
     // snooze-confirm state machine. ──
     spoilerGuardEnabled: Boolean = false,
     canToggleSpoilerGuard: Boolean = false,
     onToggleSpoilerGuard: () -> Unit = {},
-    // ── Hidden Content (Wave 3.2): mirrors the spoiler toggle's shape. ──
+    // ── Hidden Content: mirrors the spoiler toggle's shape. ──
     hiddenContentEnabled: Boolean = false,
     canToggleHiddenContent: Boolean = false,
     onToggleHiddenContent: () -> Unit = {},
-    // ── Leaving Soon (Wave 4.3): Keep/Postpone when leaving; Mark/Request otherwise. ──
+    // ── Leaving Soon: Keep/Postpone when leaving; Mark/Request otherwise. ──
     leavingSoonEntry: com.raulshma.jellyplay.core.model.TagLeaving? = null,
     leavingSoonActionsAvailable: Boolean = false,
     onKeepLeavingSoon: () -> Unit = {},
     onPostponeLeavingSoon: () -> Unit = {},
     onMarkLeavingSoon: () -> Unit = {},
     onRequestLeavingSoonRemoval: () -> Unit = {},
-    // ── Video Bookmarks library entry (Wave 3.3). ──
+    // ── Video Bookmarks library entry. ──
     onOpenVideoBookmarks: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
@@ -842,7 +842,7 @@ internal fun rememberMediaOptions(
                     }
                 )
             }
-            // Leaving Soon (Wave 4.3): Keep/Postpone while leaving; Mark/Request otherwise.
+            // Leaving Soon: Keep/Postpone while leaving; Mark/Request otherwise.
             if (!isPlaylist && leavingSoonEntry != null) {
                 add(
                     MediaOption(

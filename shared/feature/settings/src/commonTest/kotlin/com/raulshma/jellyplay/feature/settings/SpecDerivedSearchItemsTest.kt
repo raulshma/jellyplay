@@ -57,7 +57,7 @@ class SpecDerivedSearchItemsTest {
                 assertEquals(setOf(PlatformKind.ANDROID), item.platforms, "$id must stay Android-tagged")
             }
         // The residual volume-memory row keeps its hand desktop tag (it no
-        // longer closes the list — the player QoL wave appended after it).
+        // longer closes the list — the player QoL batch appended after it).
         assertEquals(
             setOf(PlatformKind.DESKTOP),
             items.single { it.id == PlaybackRows.RememberVolumePerContentType.id }.platforms,

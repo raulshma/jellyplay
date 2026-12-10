@@ -148,7 +148,7 @@ internal fun PersonItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // People tags (Wave 4.1): age / death / birthplace from the hoisted
+        // People tags: age / death / birthplace from the hoisted
         // tag-cache entry for this person (hosts prefetch via
         // [MediaTagPersonPrefetch]); absent entries render nothing.
         val mediaTagHost = LocalMediaTags.current
@@ -174,12 +174,12 @@ internal fun PersonItem(
 }
 
 /**
- * Host-side person-entry prefetch for cast rails (Wave 4.1): fills the
+ * Host-side person-entry prefetch for cast rails: fills the
  * hoisted [MediaTagStore] with the visible people's tag entries so
  * [PersonItem] chips resolve synchronously. Bounded (first 40 distinct).
  */
 /**
- * The details-host [MediaTagHostState] (Wave 4.1): collects the hoisted
+ * The details-host [MediaTagHostState]: collects the hoisted
  * store once and kicks one delta refresh, for the navigation entries that
  * host cast rails / person screens outside the home/library provides.
  */

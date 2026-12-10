@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Wave 3.3 folds: resolution, pins, duplicates, shift, label clamp, time parse/format. */
+/** Folds: resolution, pins, duplicates, shift, label clamp, time parse/format. */
 class VideoBookmarkModelsTest {
 
     private fun bookmark(

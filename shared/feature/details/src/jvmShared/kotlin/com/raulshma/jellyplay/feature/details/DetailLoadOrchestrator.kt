@@ -824,7 +824,7 @@ internal class DetailLoadOrchestrator(
     }
 
     private val enrichments: List<DetailEnrichment> =
-        // Wave 3: the twelve state-feeding declarations moved verbatim into
+        // The twelve state-feeding declarations moved verbatim into
         // DetailEnrichmentModules.kt (one module per arm family, evaluated
         // through the role adapters above); the section modules' arms stay
         // spliced between the registry's leading and trailing lists — the

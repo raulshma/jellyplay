@@ -925,7 +925,7 @@
     <string name="ss_jellyplay_feature_analytics_subtitle">관리 영역의 재생 기록 대시보드(관리자 전용)</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="settings_jellyplay_sync_pending">%1$d개 대기 중</string>
     <string name="settings_jellyplay_sync_error_title">동기화 문제</string>
     <string name="settings_jellyplay_sync_rejected_keys">%1$d개 키가 거부됨: %2$s</string>

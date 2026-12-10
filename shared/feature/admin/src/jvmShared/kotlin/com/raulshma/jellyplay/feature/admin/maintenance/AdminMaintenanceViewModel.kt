@@ -20,7 +20,7 @@ data class AdminMaintenanceUiState(
 )
 
 /**
- * Admin Maintenance Mode controls (Wave 3.5): mirrors the repository
+ * Admin Maintenance Mode controls: mirrors the repository
  * state and applies manual/daily windows through it. Duration presets
  * fold to absolute end instants here so the screen stays declarative.
  */

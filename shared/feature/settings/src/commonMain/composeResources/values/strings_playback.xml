@@ -473,7 +473,7 @@
     <string name="settings_video_episode_browser_hide_watched">Hide Watched Episodes</string>
     <string name="settings_video_episode_browser_hide_watched_subtitle">The in-player episode browser skips fully-watched episodes</string>
 
-    <!-- The second QoL wave: transport/HUD cadence + preset families. The -->
+    <!-- The second QoL batch: transport/HUD cadence + preset families. The -->
     <!-- one-key family again: the screen title doubles as the search title, -->
     <!-- the ss_* twins live in strings_search. -->
     <string name="settings_video_tv_timeout_scale">TV Controls Timeout Scale</string>

@@ -6,9 +6,8 @@ import kotlin.math.abs
 
 /**
  * Pure search & sync-math helpers for the "Sync to Heard Line" subtitle cue
- * sheet. Accent/case/punctuation-insensitive multi-word AND matching mirrors
- * Jellyfin-Enhanced's cue-search behavior while clamping computed offsets to
- * JellyPlay's supported ±30 s range.
+ * sheet. Accent/case/punctuation-insensitive multi-word AND matching, with
+ * computed offsets clamped to JellyPlay's supported ±30 s range.
  */
 internal object SubtitleCueSearch {
 

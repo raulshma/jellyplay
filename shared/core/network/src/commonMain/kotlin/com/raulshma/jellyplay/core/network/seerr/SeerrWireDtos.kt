@@ -92,7 +92,7 @@ internal data class WireSeerrSearchItem(
     val backdropPath: String? = null,
     val voteAverage: Float? = null,
     val voteCount: Int? = null,
-    /** TMDB genre ids — the wire's discover-filter vocabulary; crosses the seam since Wave 2.2 (the hub's client-side without-genres check). */
+    /** TMDB genre ids — the wire's discover-filter vocabulary; crosses the seam since (the hub's client-side without-genres check). */
     val genreIds: List<Int> = emptyList(),
     val popularity: Float? = null,
     val originalLanguage: String? = null,
@@ -655,7 +655,7 @@ internal data class WireSeerrUserListResponse(
     val results: List<SeerrUser> = emptyList(),
 )
 
-// ── person credits + discover filter options (Wave 2.2) ─────────────────────
+// ── person credits + discover filter options ─────────────────────
 
 /**
  * `GET /person/{id}/combined_credits` — TMDB's cast/crew lists. Both

@@ -27,7 +27,7 @@ import org.junit.Test
 import okio.Path.Companion.toPath
 
 /**
- * Wave 4.3 repository: local dismissed mirror first, gated server log,
+ * Repository: local dismissed mirror first, gated server log,
  * union dismissed set, undo pops both tiers.
  */
 class CatchUpRepositoryTest {

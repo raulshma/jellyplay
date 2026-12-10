@@ -433,7 +433,7 @@ private val appearanceDiffFields: List<DiffField<*>> = diffRows(
     hand(DiffField(Res.string.ss_style_accent_title, { it.appearance.accentColorSwatch }, ::identity))
     spec("settings_theme_style", { it.appearance.colorStyle }, { v -> v.enumDisplay() })
     // The master level (the row's search face kept the performance_mode key;
-    // the read is the level itself since the hub wave — the boolean is the
+    // the read is the level itself since the hub landed — the boolean is the
     // derived projection). Its face resolves through the PreferenceEnumNames
     // seam, the same localized words the settings pickers and the player
     // sheet's Level line render.
@@ -600,7 +600,7 @@ private val playbackDiffFields: List<DiffField<*>> = diffRows(
     // pins — the remembered levels blob beside it has no search face (its
     // user face IS this toggle).
     spec("ss_remember_volume_title", { it.volumeProfile.rememberVolumePerContentType }, Boolean::onOff)
-    // The video-player display/interaction QoL wave (one-key-family faces).
+    // The video-player display/interaction QoL batch (one-key-family faces).
     spec("settings_video_overlay_animations", { it.videoPlayer.videoOverlayAnimations }, Boolean::onOff)
     spec("settings_video_resume_chip_ms", { it.videoPlayer.videoResumeChipMs }, { v -> "${v}ms" })
     spec("settings_video_show_prev_next_buttons", { it.videoPlayer.videoShowPrevNextButtons }, Boolean::onOff)
@@ -624,7 +624,7 @@ private val playbackDiffFields: List<DiffField<*>> = diffRows(
     spec("settings_video_seek_preview_time", { it.videoPlayer.videoSeekPreviewTime }, Boolean::onOff)
     spec("settings_video_show_engine_badge", { it.videoPlayer.videoShowEngineBadge }, Boolean::onOff)
     spec("settings_video_episode_browser_hide_watched", { it.videoPlayer.videoEpisodeBrowserHideWatched }, Boolean::onOff)
-    // The second QoL wave (the ss_video_*_title family — the ss_* twins).
+    // The second QoL batch (the ss_video_*_title family — the ss_* twins).
     spec("ss_video_tv_timeout_scale_title", { it.videoPlayer.videoTvTimeoutScale }, { v -> v.enumDisplay() })
     spec("ss_video_keyboard_seek_preset_title", { it.videoPlayer.videoKeyboardSeekPreset }, { v -> v.enumDisplay() })
     spec("ss_video_hold_seek_cadence_title", { it.videoPlayer.videoHoldSeekCadence }, { v -> v.enumDisplay() })
@@ -805,7 +805,7 @@ private val homeDiscoveryDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_discover_rows_title", { it.homeDiscovery.discoverRows.size }, Int::toString)
     spec("ss_classic_rows_title", { it.homeDiscovery.classicRows }, Boolean::onOff)
     spec("ss_hidden_libraries_title", { it.homeDiscovery.myMediaHiddenLibraryIds.size }, Int::toString)
-    // The home display-QoL wave (the title-key family these rows bind).
+    // The home display-QoL batch (the title-key family these rows bind).
     spec("ss_home_greeting_title", { it.homeDiscovery.homeGreetingEnabled }, Boolean::onOff)
     spec("ss_home_hide_see_all_title", { it.homeDiscovery.homeHideSeeAll }, Boolean::onOff)
     spec("ss_home_card_scale_title", { it.homeDiscovery.homeCardScale }, { v -> v.enumDisplay() })
@@ -820,7 +820,7 @@ private val homeDiscoveryDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_home_ask_continue_remember_title", { it.homeDiscovery.homeAskContinueRemember }, Boolean::onOff)
     spec("ss_home_rows_animations_title", { it.homeDiscovery.homeRowsAnimations }, Boolean::onOff)
     spec("ss_home_opaque_dock_title", { it.homeDiscovery.homeOpaqueDock }, Boolean::onOff)
-    // The home QoL wave-3 rows (the title-key family these rows bind).
+    // The home QoL batch-3 rows (the title-key family these rows bind).
     spec("ss_home_pre_section_order_title", { it.homeDiscovery.homePreSectionOrder.size }, Int::toString)
     spec("ss_home_new_badge_sections_title", { it.homeDiscovery.homeNewBadgeSections.size }, Int::toString)
     spec("ss_home_refresh_cadence_title", { it.homeDiscovery.homeRefreshCadence }, { v -> v.enumDisplay() })

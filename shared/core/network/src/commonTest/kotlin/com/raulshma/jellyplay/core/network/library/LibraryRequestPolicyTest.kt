@@ -19,7 +19,7 @@ class LibraryRequestPolicyTest {
 
     @Test
     fun `list projection is the overview aspect ratio and provider ids in wire order`() {
-        // ProviderIds rides every list (Wave 4.1): cards key their server
+        // ProviderIds rides every list: cards key their server
         // tag entries by tmdb/tvdb when the Jellyfin id is not in the cache.
         assertEquals(listOf("Overview", "PrimaryImageAspectRatio", "ProviderIds"), LIST_PROJECTION_FIELDS)
     }

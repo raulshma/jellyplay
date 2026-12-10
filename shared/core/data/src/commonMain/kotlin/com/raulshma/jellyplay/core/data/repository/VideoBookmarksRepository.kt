@@ -4,7 +4,7 @@ import com.raulshma.jellyplay.core.model.VideoBookmark
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Video bookmark state seam (Wave 3.3): the signed-in user's timestamped
+ * Video bookmark state seam: the signed-in user's timestamped
  * playback pins — server-owned via the plugin, mirrored locally so the
  * player pins and the management screen work offline. Deliberately
  * separate from the book-reader bookmarks sync.

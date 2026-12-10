@@ -240,7 +240,7 @@ public object Discover : HomeRowModule {
     override val edgeRefreshable = true
 }
 
-/** Leaving Soon — dated removals from the plugin snapshot (Wave 4.3); poster chassis, edge-refreshable. */
+/** Leaving Soon — dated removals from the plugin snapshot; poster chassis, edge-refreshable. */
 public object LeavingSoon : HomeRowModule {
     override val type = HomeSectionType.LEAVING_SOON
     override val descriptor = type.descriptor

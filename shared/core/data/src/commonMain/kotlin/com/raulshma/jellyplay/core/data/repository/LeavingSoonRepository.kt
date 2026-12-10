@@ -9,7 +9,7 @@ import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.network.api.JellyPlayLeavingSoonRoutes
 
 /**
- * Leaving Soon data face (Wave 4.3): the dated-removal snapshot plus
+ * Leaving Soon data face: the dated-removal snapshot plus
  * keep/postpone/mark/request-removal actions, all behind the
  * `leaving-soon` imperative gate (silent no-ops when plugin-less).
  */

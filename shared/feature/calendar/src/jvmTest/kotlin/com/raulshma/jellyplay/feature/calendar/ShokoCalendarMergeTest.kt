@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Wave 2.3 Shoko merge pins: Shoko rows land in the calendar items with
+ * Shoko merge pins: Shoko rows land in the calendar items with
  * synthetic row identity, the episode-type exclusion re-filters without a
  * refetch, and the master toggle drops the source. A Shoko-only setup (no
  * direct *arr servers) does not read as "no servers".

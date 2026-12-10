@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * The bootstrap probe role — `GET jellyplay/capabilities`, the ONE
  * availability/feature-gate check in the whole contract. Every 404 elsewhere
- * means "route predates the installed plugin wave"; only THIS endpoint's 404
+ * means "route predates the installed plugin version"; only THIS endpoint's 404
  * means "plugin absent". Main consumer: the core:data plugin status store
  * (`JellyPlayPluginStatusStore`), whose single probe feeds every feature gate.
  */
@@ -71,7 +71,7 @@ interface JellyPlayCapabilitiesRoutes {
 
 /**
  * The settings-sync role — the `jellyplay/settings*` + `jellyplay/sync/…`
- * contract area (`settings-sync` and its additive waves: the change-log
+ * contract area (`settings-sync` and its additive batches: the change-log
  * delta, pagination, sync observability ledger, restore points, export/
  * import, and the settings SSE stream). Main consumers: the core:data sync
  * engine (`ProfileSyncRepository`), its live re-sync connector, and the
@@ -105,7 +105,7 @@ interface JellyPlaySettingsSyncRoutes {
 
     /**
      * The sync engine's server-side status (usage, quotas, per-device last
-     * sync). null = the server's plugin predates the sync-status wave (404) —
+     * sync). null = the server's plugin predates the sync-status endpoint (404) —
      * callers degrade quietly (hide the status/history surfaces), never error.
      */
     suspend fun getSyncStatus(): Result<JellyPlaySyncStatus?>
@@ -346,7 +346,7 @@ interface JellyPlayRowsRoutes {
     /**
      * The admin-curated hero billboards in the plugin's serve order (weight
      * descending, config order breaking ties); null = the hero feature is
-     * absent on the installed plugin wave (plugin 404) — the caller degrades
+     * absent on the installed plugin batch (plugin 404) — the caller degrades
      * to the local candidate pool quietly, never an error.
      */
     suspend fun getCuratedHero(): Result<JellyPlayHeroResult?>
@@ -475,7 +475,7 @@ interface JellyPlayArrRoutes {
  * (hide the surface); writes surface failures as failed Results.
  */
 interface JellyPlaySpoilerGuardRoutes {
-    /** null = the server's plugin predates the spoiler-guard wave (404) — callers degrade quietly. */
+    /** null = the server's plugin predates the spoiler-guard endpoint (404) — callers degrade quietly. */
     suspend fun getSpoilerGuard(): Result<List<SpoilerGuardEntry>?>
 
     /** Protects (or re-enables) one item; the returned entry is the server row. */
@@ -518,7 +518,7 @@ interface JellyPlaySpoilerGuardRoutes {
  * to null on the old-plugin 404.
  */
 interface JellyPlayHiddenContentRoutes {
-    /** null = the server's plugin predates the hidden-content wave (404). [scope] null = every scope. */
+    /** null = the server's plugin predates the hidden-content endpoint (404). [scope] null = every scope. */
     suspend fun getHiddenContent(scope: HiddenScope? = null): Result<List<HiddenContentEntry>?>
 
     /** Records one suppression for the caller; the returned entry is the server row. */

@@ -809,7 +809,7 @@ class EngineConfigBuilderTest {
     @Test
     fun buildFromSlices_foldsTheTuningIdentically() {
         // The two build paths cannot drift: the slices entry folds the same
-        // tuning (the runtime path the later-wave VM passes uiPrefs from).
+        // tuning (the runtime path the later VM passes uiPrefs from).
         val fromSlices = EngineConfigBuilder.buildFromSlices(
             subtitleStyle = SubtitleStyle(),
             videoEffects = VideoEffectsConfig(),

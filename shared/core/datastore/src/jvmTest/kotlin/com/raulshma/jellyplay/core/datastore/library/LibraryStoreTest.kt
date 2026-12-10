@@ -245,7 +245,7 @@ class LibraryStoreTest {
         assertEquals(16, store.library.first().detailUpcomingLimit)
         store.setDetailUpcomingLimit(1)
         assertEquals(4, store.library.first().detailUpcomingLimit, "setter must clamp to the row min")
-        // ── Wave 2 ──
+        // ── ──
         // 18. Section order (CSV; trimmed, empties dropped, deduped).
         store.setDetailSectionOrder(listOf(" CAST ", "", "OVERVIEW", "CAST", "  "))
         assertEquals("CAST,OVERVIEW", store.library.first().detailSectionOrder)

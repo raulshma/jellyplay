@@ -11,7 +11,7 @@ data class ArrItemProgress(
     val kind: String = "",
 )
 
-/** An import-pickup arrival broadcast (Wave 3.6): [jellyfinItemId] null = not yet resolvable in the library. */
+/** An import-pickup arrival broadcast: [jellyfinItemId] null = not yet resolvable in the library. */
 @Serializable
 data class ArrArrival(
     val key: String,

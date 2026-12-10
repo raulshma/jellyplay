@@ -223,7 +223,7 @@ class ControllerOwnershipTest {
         // mapping), the SyncPlay group-mode launches moved onto the session
         // verbs, and the downloaded-subtitle "Use" resolution moved into the
         // track-selection hub — the funnel arms became one-line forwards.
-        // Raised to 1_152 (2026-12-10) for the Wave 3.3 video-bookmark
+        // Raised to 1_152 (2026-12-10) for the video-bookmark
         // module's thin wiring: one nullable ctor seam, the pins passthrough,
         // the AddVideoBookmark arm + handler, and the Initialize/PlayEpisode
         // refresh calls — the bookmark logic itself lives in the extracted

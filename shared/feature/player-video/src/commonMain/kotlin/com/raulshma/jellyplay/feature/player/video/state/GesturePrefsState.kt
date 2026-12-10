@@ -56,7 +56,7 @@ data class GesturePrefsState(
     val doubleTapZoneBias: PlayerDoubleTapZoneBias = PlayerDoubleTapZoneBias.DEFAULT,
     /** The gesture overlays' dismiss delay (200–2 000). */
     val gestureOverlayLingerMs: Long = 800L,
-    // ── The second QoL wave's gesture/input cadence + placement mirrors. ──
+    // ── The second QoL batch's gesture/input cadence + placement mirrors. ──
     /** The double-tap-and-hold repeat cadence family. Default DEFAULT (400→150ms). */
     val holdSeekCadence: HoldSeekCadence = HoldSeekCadence.DEFAULT,
     /** The hold-speed pill's clearance above the bottom controls. Default DEFAULT (180dp). */

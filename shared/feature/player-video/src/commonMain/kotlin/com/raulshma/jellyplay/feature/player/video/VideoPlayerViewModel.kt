@@ -174,11 +174,11 @@ class VideoPlayerViewModel(
      * persist side.
      */
     private val isAppExiting: () -> Boolean = { false },
-    /** Video bookmarks module (Wave 3.3); null in test graphs parks pins empty and add no-ops. */
+    /** Video bookmarks module; null in test graphs parks pins empty and add no-ops. */
     private val videoBookmarkModule: VideoBookmarkPlayerModule? = null,
 ) : JellyPlayViewModel() {
 
-    /** Seek-bar bookmark pins for the playing item (Wave 3.3). */
+    /** Seek-bar bookmark pins for the playing item. */
     val videoBookmarkPins: StateFlow<List<com.raulshma.jellyplay.core.model.VideoBookmarkPin>> =
         videoBookmarkModule?.pins ?: MutableStateFlow(emptyList())
 
@@ -1084,7 +1084,7 @@ class VideoPlayerViewModel(
         _uiState.update { it.copy(audioOnly = !it.audioOnly) }
     }
 
-    /** Saves a bookmark at the live position on the playing item (Wave 3.3). */
+    /** Saves a bookmark at the live position on the playing item. */
     private fun addVideoBookmark() {
         val module = videoBookmarkModule ?: return
         val itemId = playbackSession.playbackFacts().currentItemId ?: return

@@ -26,7 +26,7 @@ data class SeerrSearchItem(
     val voteAverage: Float? = null,
     val voteCount: Int? = null,
     /**
-     * TMDB genre ids (Wave 2.2): the wire always carried them and the seam
+     * TMDB genre ids: the wire always carried them and the seam
      * dropped them; the discover hub's client-side without-genres filter
      * reads them (Seerr/TMDB discover cannot express "without genre", so —
      * like the reference — the exclusion is checked on loaded titles).
@@ -828,7 +828,7 @@ enum class DiscoverSectionType {
  * `yyyy-MM-dd`; the year window is folded into the date bounds by the wire
  * path builder (Jan 1 / Dec 31 of the boundary years).
  *
- * Wave 2.2 expands the bundle with the standalone discover hub's filter set.
+ * Expands the bundle with the standalone discover hub's filter set.
  * Most fields ride the wire under Seerr's own camelCase names (the path
  * builder owns the vocabulary); three are CLIENT-SIDE ONLY because neither
  * Seerr nor TMDB discover can express them — [withoutGenreIds],
@@ -954,7 +954,7 @@ data class SeerrPersonCredit(
     val role: String get() = if (isCast) SEERR_CAST_ROLE else department.orEmpty()
 }
 
-/** The saved-filter cap (Wave 2.2): at most this many named profiles persist. */
+/** The saved-filter cap: at most this many named profiles persist. */
 const val SEERR_SAVED_FILTERS_MAX = 30
 
 /**
@@ -1013,7 +1013,7 @@ enum class SeerrDiscoverCategory(val wire: String) {
  * The Seerr media-availability vocabulary, interpreted at the client seam from
  * the raw wire int; unmapped ints fold to [UNKNOWN].
  *
- * DECLARED FIX (Wave 2.1): the tail of this enum read one slot off —
+ * DECLARED FIX: the tail of this enum read one slot off —
  * `DELETED` sat on 6, which is Jellyseerr's BLOCKLISTED, so a blocklisted
  * title rendered as deleted and a deleted one (7) folded to UNKNOWN.
  * Verified against Jellyseerr `server/constants/media.ts`

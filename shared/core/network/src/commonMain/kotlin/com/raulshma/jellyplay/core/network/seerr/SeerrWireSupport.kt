@@ -215,7 +215,7 @@ private fun StringBuilder.appendSeerrDiscoverParams(
         append("&sortBy=")
         append(urlFormEncode(it))
     }
-    // Wave 2.2 hub dimensions, in a fixed order (the request path is also
+    // Hub dimensions, in a fixed order (the request path is also
     // the cache key). Joins follow Seerr's convention: comma = all-of
     // (genres above, keywords), bar = any-of (languages, certifications,
     // watch providers). The client-side fields (withoutGenreIds,

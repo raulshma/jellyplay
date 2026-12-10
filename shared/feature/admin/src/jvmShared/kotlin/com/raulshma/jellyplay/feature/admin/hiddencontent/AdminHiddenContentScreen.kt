@@ -55,7 +55,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_tit
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_unhide_cd
 
 /**
- * Admin → Hidden Content (Wave 3.2): cross-user hidden-list management.
+ * Admin → Hidden Content: cross-user hidden-list management.
  * Pick a user, review their list read-only, unlock Edit to unhide/clear or
  * hide titles for them via library search. Writes ride the plugin's
  * admin routes; the shared AdminRouteContainer gates the whole screen.

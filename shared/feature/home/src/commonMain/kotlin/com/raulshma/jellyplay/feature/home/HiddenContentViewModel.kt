@@ -35,7 +35,7 @@ data class HiddenSeriesRowState(
     val children: List<HiddenContentRowState> = emptyList(),
 )
 
-/** The unified screen's sections (JE anatomy: Movies / expandable Series / Cast / Others). */
+/** The unified screen's sections (layout: Movies / expandable Series / Cast / Others). */
 @Immutable
 enum class HiddenSectionKind { MOVIES, SERIES, CAST, OTHERS }
 

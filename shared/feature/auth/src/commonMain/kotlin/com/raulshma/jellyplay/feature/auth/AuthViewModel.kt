@@ -108,14 +108,14 @@ sealed interface PublicUsersPhase {
     data object Unavailable : PublicUsersPhase
 }
 
-/** The login screen's branding probe phase (Wave 4.4) — decoration, never a gate. */
+/** The login screen's branding probe phase — decoration, never a gate. */
 sealed interface BrandingPhase {
     data object Loading : BrandingPhase
     data class Ready(val branding: com.raulshma.jellyplay.core.model.Branding) : BrandingPhase
     data object Unavailable : BrandingPhase
 }
 
-/** The login screen's maintenance probe phase (Wave 3.5) — decoration, never a gate. */
+/** The login screen's maintenance probe phase — decoration, never a gate. */
 sealed interface MaintenancePhase {
     data object Loading : MaintenancePhase
     data class Ready(val state: com.raulshma.jellyplay.core.model.MaintenanceState) : MaintenancePhase
@@ -129,9 +129,9 @@ class AuthViewModel(
     // strip. Pre-login by definition, so it is not — cannot be — an
     // AuthRepository member.
     private val publicUserDirectory: PublicUserDirectory,
-    /** Maintenance public-state seam (Wave 3.5); null (unwired tests) hides the banner. */
+    /** Maintenance public-state seam; null (unwired tests) hides the banner. */
     private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
-    /** Branding public-state seam (Wave 4.4); null (unwired tests) hides the branding. */
+    /** Branding public-state seam; null (unwired tests) hides the branding. */
     private val brandingRepository: com.raulshma.jellyplay.core.data.repository.BrandingRepository? = null,
 ) : JellyPlayViewModel() {
 

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * The player's video-bookmark module (Wave 3.3) — an extracted collaborator
+ * The player's video-bookmark module — an extracted collaborator
  * built from constructor seams (the VM line-ceiling law): resolves the
  * playing item's pins (exact + provider fallback) for the seek bar and
  * writes "bookmark at current position" against the repository.

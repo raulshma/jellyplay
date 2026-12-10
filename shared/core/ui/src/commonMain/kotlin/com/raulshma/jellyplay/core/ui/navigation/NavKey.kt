@@ -126,13 +126,13 @@ sealed class Route : NavKey {
 
     @Serializable data object Search : Route()
 
-    /** Household activity feed (Wave 3.4): watched/favorited/reviewed sightings across the household. */
+    /** Household activity feed: watched/favorited/reviewed sightings across the household. */
     @Serializable data object ActivityFeed : Route()
 
-    /** Catch Up triage deck (Wave 4.3): swipe/keyboard unwatched-media deck. */
+    /** Catch Up triage deck: swipe/keyboard unwatched-media deck. */
     @Serializable data object CatchUp : Route()
 
-    /** Leaving Soon (Wave 4.3): dated removals from Maintainerr/Reclaimerr. */
+    /** Leaving Soon: dated removals from Maintainerr/Reclaimerr. */
     @Serializable data object LeavingSoon : Route()
 
     // ───────────────────────── Details ─────────────────────────
@@ -172,7 +172,7 @@ sealed class Route : NavKey {
         override val isDetail = true
     }
 
-    /** Video bookmarks library (Wave 3.3): every pin across the library, grouped Movies/Series/Others. */
+    /** Video bookmarks library: every pin across the library, grouped Movies/Series/Others. */
     @Serializable data object VideoBookmarks : Route() {
         override val isModal = true
     }
@@ -339,7 +339,7 @@ sealed class Route : NavKey {
     }
 
     /**
-     * Poster & Media Tags studio (Wave 4.1) — the appearance sub-hub leaf
+     * Poster & Media Tags studio — the appearance sub-hub leaf
      * holding the whole `media_tag_config` surface: layouts, group toggles,
      * scales, distinct modes, language priority, hidden values/text
      * overrides, conditional rules, item locks, presets and JSON
@@ -882,32 +882,32 @@ sealed class Route : NavKey {
         override val isModal = true
     }
 
-    /** Admin cross-user Hidden Content editor (Wave 3.2, `hidden-content` feature). */
+    /** Admin cross-user Hidden Content editor (`hidden-content` feature). */
     @Serializable data object AdminHiddenContent : Route() {
         override val isModal = true
     }
 
-    /** Admin Maintenance Mode controls (Wave 3.5, `maintenance-mode` feature). */
+    /** Admin Maintenance Mode controls (`maintenance-mode` feature). */
     @Serializable data object AdminMaintenance : Route() {
         override val isModal = true
     }
 
-    /** Admin Seerr automations (Wave 3.6, `seerr-automations` feature): permission audit + import/sync runs. */
+    /** Admin Seerr automations (`seerr-automations` feature): permission audit + import/sync runs. */
     @Serializable data object AdminSeerrAutomations : Route() {
         override val isModal = true
     }
 
-    /** Admin Catch Up feed + summary (Wave 4.3, `catch-up` feature). */
+    /** Admin Catch Up feed + summary (`catch-up` feature). */
     @Serializable data object AdminCatchUp : Route() {
         override val isModal = true
     }
 
-    /** Admin What's New jump list (Wave 4.4). */
+    /** Admin What's New jump list. */
     @Serializable data object AdminWhatsNew : Route() {
         override val isModal = true
     }
 
-    /** Admin usage-statistics preview (Wave 4.4, `usage-stats` feature). */
+    /** Admin usage-statistics preview (`usage-stats` feature). */
     @Serializable data object AdminUsageStats : Route() {
         override val isModal = true
     }
@@ -982,7 +982,7 @@ sealed class Route : NavKey {
     }
 
     /**
-     * The standalone Seerr discover hub (Wave 2.2): trending / popular /
+     * The standalone Seerr discover hub: trending / popular /
      * upcoming feeds, categorized feeds (genre / studio / network / keyword)
      * and the person feed, with saved-filter profiles. The preset fields
      * carry a "More from…" strip's see-all: [category] is a

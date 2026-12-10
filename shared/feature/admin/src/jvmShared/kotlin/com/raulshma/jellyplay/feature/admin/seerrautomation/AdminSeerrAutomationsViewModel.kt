@@ -19,7 +19,7 @@ data class AdminSeerrAutomationsUiState(
 )
 
 /**
- * Admin Seerr automations (Wave 3.6): loads the permission audit and runs
+ * Admin Seerr automations: loads the permission audit and runs
  * the import/sync cores on demand (the scheduled tasks run them daily).
  */
 class AdminSeerrAutomationsViewModel(

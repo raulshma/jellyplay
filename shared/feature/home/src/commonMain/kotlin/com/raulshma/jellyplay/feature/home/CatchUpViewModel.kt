@@ -45,7 +45,7 @@ private data class DeckHistoryEntry(
 )
 
 /**
- * Catch Up triage deck (Wave 4.3): samples unwatched batches (40) through
+ * Catch Up triage deck: samples unwatched batches (40) through
  * the repository, applies watched (with the ≥2-season picker)/dismissed/
  * watchlist actions against both Jellyfin user data and the plugin log,
  * and supports one-step-per-press undo stacks.

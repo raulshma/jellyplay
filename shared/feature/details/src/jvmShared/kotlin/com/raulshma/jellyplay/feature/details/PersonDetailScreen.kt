@@ -136,7 +136,7 @@ private fun PersonFilmography(
     spacing: androidx.compose.ui.unit.Dp,
     topInset: androidx.compose.ui.unit.Dp,
     bottomInset: androidx.compose.ui.unit.Dp,
-    /** The Seerr "More from this person" strip state (Wave 2.2); Hidden renders nothing. */
+    /** The Seerr "More from this person" strip state; Hidden renders nothing. */
     seerrMoreFrom: com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState =
         com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState.Hidden,
     onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
@@ -212,7 +212,7 @@ private fun PersonFilmography(
                     contentPad = contentPad,
                 )
             }
-            // The Seerr "More from this person" strip (Wave 2.2) — full-span,
+            // The Seerr "More from this person" strip — full-span,
             // under the header; renders nothing while hidden/loading.
             item(span = { GridItemSpan(maxLineSpan) }) {
                 com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
@@ -321,7 +321,7 @@ private fun PersonHeader(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = contentPad),
             )
         }
-        // Wikidata person awards (Wave 4.3): won/nominated claims with works.
+        // Wikidata person awards: won/nominated claims with works.
         if (awards.isNotEmpty()) {
             Text(
                 text = stringResource(Res.string.detail_person_awards_title),
@@ -427,7 +427,7 @@ fun PersonDetailScreen(
         viewModel.loadPerson(personId)
     }
 
-    // People tags (Wave 4.1): prefetch this person's + co-stars' tag entries.
+    // People tags: prefetch this person's + co-stars' tag entries.
     MediaTagPersonPrefetch(listOf(personId))
 
     DeferredRefreshEffect(viewModel.deferredRefresher)

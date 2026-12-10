@@ -28,9 +28,9 @@ import kotlinx.coroutines.flow.update
 class ReviewsViewModel constructor(
     private val detailFeed: DetailFeed,
     private val seerrRepository: SeerrRepository,
-    /** Household reviews seam (Wave 3.4); null in unwired test graphs parks the section hidden. */
+    /** Household reviews seam; null in unwired test graphs parks the section hidden. */
     private val socialRepository: SocialRepository? = null,
-    /** AniList reviews + translation seam (Wave 4.3); null in unwired test graphs. */
+    /** AniList reviews + translation seam; null in unwired test graphs. */
     private val reviewsExtraRoutes: com.raulshma.jellyplay.core.network.api.JellyPlayReviewsRoutes? = null,
     /** Preference projections — the explicit app-language read behind the translate toggle. */
     private val projections: com.raulshma.jellyplay.core.datastore.settings.PreferenceProjections? = null,
@@ -79,7 +79,7 @@ class ReviewsViewModel constructor(
             // Household reviews ride beside the TMDB list (ahead of it on
             // screen); a gated-off/absent feature leaves the section hidden.
             val household = socialRepository?.getReviews(itemId)
-            // AniList leg (Wave 4.3): keyed on the anilist provider id;
+            // AniList leg: keyed on the anilist provider id;
             // absent/unwired/plugin-less leaves the section hidden.
             val anilistId = detail.getOrNull()?.providerIds?.get("anilist")?.toIntOrNull()
             val anilist = if (anilistId != null && reviewsExtraRoutes != null) {
@@ -121,7 +121,7 @@ class ReviewsViewModel constructor(
     }
 
     /**
-     * Toggles one review card's translation (Wave 4.3): showing the
+     * Toggles one review card's translation: showing the
      * original again just drops the cached body; translating rides the
      * plugin's LibreTranslate proxy (failure keeps the original).
      */

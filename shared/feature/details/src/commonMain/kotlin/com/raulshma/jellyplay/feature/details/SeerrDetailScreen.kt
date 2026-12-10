@@ -333,7 +333,7 @@ private fun SeerrDetailContent(
     onRequestClick: () -> Unit,
     onNavigate: (com.raulshma.jellyplay.core.ui.navigation.Route) -> Unit,
     jellyfinItemId: String?,
-    /** Spoiler Guard pending pre-arm (Wave 3.1): armed state + seam gate + intent. */
+    /** Spoiler Guard pending pre-arm: armed state + seam gate + intent. */
     spoilerPendingArmed: Boolean = false,
     spoilerGuardAvailable: Boolean = false,
     onToggleSpoilerPending: () -> Unit = {},
@@ -837,7 +837,7 @@ private fun SeerrActionButtons(
     onOpenInLibrary: (String) -> Unit,
     modifier: Modifier = Modifier,
     contentFocusRequester: FocusRequester? = null,
-    /** Spoiler Guard pending pre-arm (Wave 3.1): armed state + seam gate + intent. */
+    /** Spoiler Guard pending pre-arm: armed state + seam gate + intent. */
     spoilerPendingArmed: Boolean = false,
     spoilerGuardAvailable: Boolean = false,
     onToggleSpoilerPending: () -> Unit = {},
@@ -946,7 +946,7 @@ private fun SeerrActionButtons(
                 }
             }
         }
-        // Spoiler Guard pending pre-arm (Wave 3.1): arms protection for this
+        // Spoiler Guard pending pre-arm: arms protection for this
         // title before it arrives in the library; the plugin auto-promotes.
         if (spoilerGuardAvailable) {
             Button(

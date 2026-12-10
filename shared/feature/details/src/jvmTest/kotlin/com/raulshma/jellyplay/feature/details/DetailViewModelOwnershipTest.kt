@@ -49,7 +49,7 @@ import kotlin.test.assertTrue
  * exposing that resolver; the same read-side query shape (its `poster(item)` /
  * `backdrop(item)` slots are the item-backed siblings of the raw getters),
  * and its admission is offset 1:1 by the getLogoUrl deletion.
- * 2026-12-09, ceiling 25 → 27 (documented, one-time): Wave 2.3's *arr
+ * 2026-12-09, ceiling 25 → 27 (documented, one-time): *arr
  * item-menu surface (release search + add-to-*arr) landed as two extracted
  * holder modules — [ItemReleaseSearchHolder] / [ArrAddHolder] in
  * ArrDetailHolders.kt, driven off the VM's message bus with their own

@@ -20,8 +20,8 @@ import com.raulshma.jellyplay.core.model.MediaType
  * stagger index.
  *
  * The former DetailSectionAdmission fold inputs retired with the last
- * module wave: every kind's admission is a [DetailSectionModule.isAdmitted]
- * row (the fold rows moved out verbatim, wave by wave), and the registry's
+ * module batch: every kind's admission is a [DetailSectionModule.isAdmitted]
+ * row (the fold rows moved out verbatim, batch by batch), and the registry's
  * merged emission re-sorts by this enum's declaration order.
  */
 internal enum class DetailSectionKind(val delayIndex: Int) {

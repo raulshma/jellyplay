@@ -46,7 +46,7 @@ class CollectionDetailViewModel constructor(
     private val imageUrlProvider: ImageUrlProvider,
     private val artworkUrls: ArtworkUrls,
     private val mediaDownloadActions: MediaDownloadActions,
-    /** The categorized-discover family seam — the "Missing from this collection" strip's reads (Wave 2.2). */
+    /** The categorized-discover family seam — the "Missing from this collection" strip's reads. */
     private val discover: SeerrCategorizedDiscover,
     /** The request-support seam — the strip's TMDB collection read. */
     private val requestSupport: SeerrRequestSupport,
@@ -55,7 +55,7 @@ class CollectionDetailViewModel constructor(
 ) : JellyPlayViewModel() {
 
     /**
-     * The "Missing from this collection" strip (Wave 2.2): bound per
+     * The "Missing from this collection" strip: bound per
      * successful fetch off the collection's TMDB id (provider ids) and the
      * library items' own TMDB ids when they carry them. Degrades hidden.
      */

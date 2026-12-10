@@ -35,7 +35,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_trailer
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The detail body's row/footer section modules (the wave that retired the
+ * The detail body's row/footer section modules (the batch that retired the
  * dual admission path): the season tree, the cast row, the related-videos
  * (trailer) row, and the download footer. Each module is a verbatim move of
  * its DetailSectionAdmission fold row (admission) and of its

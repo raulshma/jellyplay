@@ -106,7 +106,7 @@ class ArrRepositoryImpl(
     private val seerrServiceDirectory: SeerrServiceDirectory,
     private val arrPreferencesStore: ArrPreferencesStore,
     private val cacheScope: CoroutineScope,
-    /** The plugin bridge role (Wave 2.3); null in direct-construction tests = direct-only resolution. */
+    /** The plugin bridge role; null in direct-construction tests = direct-only resolution. */
     private val pluginArrRoutes: JellyPlayArrRoutes? = null,
     /** The probe-only capability gate for `arr-bridge`/`shoko`; null = fetch attempted whenever the role is wired. */
     private val bridgeGate: JellyPlayCapabilityGate? = null,
@@ -174,7 +174,7 @@ class ArrRepositoryImpl(
             radarrDeferred.await() to sonarrDeferred.await()
         }
 
-        // Plugin-brokered servers (Wave 2.3) merge FIRST: the bridge is the
+        // Plugin-brokered servers merge FIRST: the bridge is the
         // preferred source when the `arr-bridge` capability is open, and its
         // instances shadow direct twins of the same canonical baseUrl below.
         // Distinct direct servers (manual/discovered instances the plugin does

@@ -393,7 +393,7 @@ internal fun PlaybackPlayerChromeGroup(
                 onCheckedChange = { viewModel.edit { scope -> scope.videoPlayer.setVideoEpisodeBrowserHideWatched(it) } },
             )
 
-            // ── The second QoL wave: transport/HUD cadence + ─────────
+            // ── The second QoL batch: transport/HUD cadence + ─────────
             // preset families. All advanced rows without extra gates (same
             // admission shape as the cluster above).
             val tvTimeoutScaleTitle = rowTitle(PlaybackRows.TvTimeoutScale)

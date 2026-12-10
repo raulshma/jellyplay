@@ -59,7 +59,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.leavingsoon_title
 import com.raulshma.jellyplay.feature.home.generated.resources.leavingsoon_total_reclaimable
 
 /**
- * Leaving Soon (Wave 4.3): dated removals soonest-first with the total
+ * Leaving Soon: dated removals soonest-first with the total
  * reclaimable size; per-row Keep / Postpone / Request-removal actions.
  */
 @Composable

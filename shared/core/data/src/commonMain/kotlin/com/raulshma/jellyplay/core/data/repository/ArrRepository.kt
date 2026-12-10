@@ -367,7 +367,7 @@ interface ArrReleaseOperations {
 }
 
 /**
- * The plugin-brokered catalog face of the *arr bridge (Wave 2.3): the
+ * The plugin-brokered catalog face of the *arr bridge: the
  * key-free external-instance listings (Bazarr / Shoko), the per-instance
  * path mappings, the Shoko calendar read, and the admin reachability
  * probe — everything the typed *arr clients cannot express because those
@@ -441,7 +441,7 @@ interface RadarrMovieOperations {
 }
 
 /**
- * The add-to-*arr family (Wave 2.3): server picker inputs (root folders +
+ * The add-to-*arr family: server picker inputs (root folders +
  * quality profiles per instance) and the two add verbs the details Add
  * sheet confirms. Keyed by the Jellyfin provider ids the detail carries.
  */
@@ -466,7 +466,7 @@ interface ArrAddOperations {
 }
 
 /**
- * The media-keyed release family (Wave 2.3): the item-menu counterpart of
+ * The media-keyed release family: the item-menu counterpart of
  * the queue-keyed [ArrReleaseOperations]. Each member resolves the owning
  * server + *arr-internal ids from the title's provider ids, so a Movie /
  * Series / Season / Episode detail can open the release sheet without a

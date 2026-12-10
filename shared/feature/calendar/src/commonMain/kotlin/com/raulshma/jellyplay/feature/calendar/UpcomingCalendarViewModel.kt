@@ -76,7 +76,7 @@ data class UpcomingCalendarUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val noServers: Boolean = false,
-    // Wave 2.3 Shoko source: master toggle + excluded episode types, and the
+    // Shoko source: master toggle + excluded episode types, and the
     // configured-instance facts the filter row + row links read.
     val showShoko: Boolean = true,
     val shokoExcludedEpisodeTypes: Set<String> = emptySet(),
@@ -93,7 +93,7 @@ class UpcomingCalendarViewModel(
     private val sessionIdentityProvider: SessionIdentityProvider? = null,
     private val libraryStore: LibraryStore? = null,
     private val appearanceStore: AppearanceStore? = null,
-    /** The Wave 2.3 bridge catalog (Shoko servers + episodes); null = the Shoko source never merges. */
+    /** The bridge catalog (Shoko servers + episodes); null = the Shoko source never merges. */
     private val arrPluginCatalog: ArrPluginCatalog? = null,
 ) : JellyPlayViewModel() {
 
@@ -237,7 +237,7 @@ class UpcomingCalendarViewModel(
         monthCollectorJob = launch {
             val month = _state.value.visibleMonth
             val (from, to) = activeWindow(_state.value)
-            // Shoko window fetch runs alongside the *arr collector (Wave 2.3):
+            // Shoko window fetch runs alongside the *arr collector:
             // both sides publish through publishItems(), which re-checks the
             // window-still-matches guard before writing state.
             launch { fetchShokoWindow(from, to, month) }
@@ -268,7 +268,7 @@ class UpcomingCalendarViewModel(
     }
 
     /**
-     * Fetches the Shoko source for one window (Wave 2.3): server list +
+     * Fetches the Shoko source for one window: server list +
      * per-instance episodes, failures degrade that instance to no rows. The
      * type filter applies at publish, so toggling a type chip never refetches.
      */
@@ -637,7 +637,7 @@ class UpcomingCalendarViewModel(
         refresh()
     }
 
-    /** Shoko source master toggle (Wave 2.3): turning on re-runs the window fetch via the collector restart. */
+    /** Shoko source master toggle: turning on re-runs the window fetch via the collector restart. */
     fun setShowShoko(show: Boolean) {
         if (_state.value.showShoko == show) return
         _state.value = _state.value.copy(showShoko = show)

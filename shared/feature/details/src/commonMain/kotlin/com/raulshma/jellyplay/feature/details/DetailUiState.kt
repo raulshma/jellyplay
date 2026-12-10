@@ -122,13 +122,13 @@ data class DetailUiState(
     /** Aggregated external ratings (mdblist) for the item's IMDb id, as the
      *  server sent them (source + score entries). Empty = section absent. */
     val pluginRatings: List<com.raulshma.jellyplay.core.model.JellyPlayPluginRating> = emptyList(),
-    /** DoesTheDogDie warnings for this title (Wave 4.3); null = section absent. */
+    /** DoesTheDogDie warnings for this title; null = section absent. */
     val contentWarnings: com.raulshma.jellyplay.core.model.DtddWarnings? = null,
-    /** The user's tracked DTDD trigger names (Wave 4.3). */
+    /** The user's tracked DTDD trigger names. */
     val dtddTrackedTriggers: List<String> = emptyList(),
-    /** Wikidata detailed awards for this title (Wave 4.3); empty = section absent. */
+    /** Wikidata detailed awards for this title; empty = section absent. */
     val wikidataAwards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
-    /** Chart ribbons for this title (Wave 4.3); null = no ribbons. */
+    /** Chart ribbons for this title; null = no ribbons. */
     val awardRibbons: com.raulshma.jellyplay.core.model.AwardRibbons? = null,
     /** Server-scored "More like this" ([JellyPlayPluginFeatures.Recommendations]),
      *  hydrated into displayable items the shared poster row renders. Empty =
@@ -179,7 +179,7 @@ data class DetailUiState(
      *  mute chip's visibility gate (folded from the theme-music seam's
      *  playing flow). False on desktop (the no-op seam never plays). */
     val themeMusicPlaying: Boolean = false,
-    // Spoiler Guard (Wave 3.1): folded from the repository snapshot + the
+    // Spoiler Guard: folded from the repository snapshot + the
     // current session by the VM's combine (the themeMusicPlaying precedent).
     // The toggle entry renders only when [spoilerGuardToggleAvailable].
     /** Whether the current item (or its series) is spoiler-protected for this user. */
@@ -188,7 +188,7 @@ data class DetailUiState(
     val spoilerGuardToggleAvailable: Boolean = false,
     /** The disable-confirmation dialog is up (cleared before the write dispatches). */
     val spoilerDisableConfirmPending: Boolean = false,
-    // Hidden Content (Wave 3.2): the global-hide verdict for the current
+    // Hidden Content: the global-hide verdict for the current
     // item, folded from the hidden repository snapshot like the spoiler leaf.
     /** Whether the current item is hidden everywhere for this user. */
     val hiddenContentEnabled: Boolean = false,
@@ -247,7 +247,7 @@ data class DetailUiState(
     // canManageSeries combine stays a pure derivation over snapshot state
     // instead of issuing network I/O on every identity tick.
     val sonarrServersResolved: Boolean = false,
-    // Wave 2.3 *arr menu state, written by the widened arrServerResolve arm:
+    // *arr menu state, written by the widened arrServerResolve arm:
     // the Radarr twin of the latch above, the retained resolved summary (the
     // admin status dropdown's instance list), and the tracked probes
     // (true/false once probed; null = not probed yet / probe failed).
@@ -260,10 +260,10 @@ data class DetailUiState(
     val arrTitleStatusRows: List<ArrTitleStatusRow> = emptyList(),
     val arrTitleStatusLoaded: Boolean = false,
     val bazarrBridgeServers: List<ArrBridgeExternalServer> = emptyList(),
-    // Live *arr download progress for the current item (Wave 3.6), folded
+    // Live *arr download progress for the current item, folded
     // from the hoisted ArrProgressStore in the VM's combine; null = not downloading.
     val arrProgressFraction: Float? = null,
-    /** Import-pickup successor for the current item (Wave 3.6) — the screen redirects to it. */
+    /** Import-pickup successor for the current item — the screen redirects to it. */
     val arrSuccessorItemId: String? = null,
     // Book-only extras (BOOK media type, null otherwise): the resolved format,
     // the local TOC cache (contents + page count), and the reader marks
@@ -530,7 +530,7 @@ internal fun List<DetailUiState.TrailerEntry>.localTrailerItems(): List<MediaIte
  * hero mounts, under the `preferLocalTrailers` pref:
  *
  *  - pref ON + a local trailer exists → the FIRST local entry (the later
- *    video-hero wave mounts it; the current YouTube-embed mount cannot play
+ *    video-hero batch mounts it; the current YouTube-embed mount cannot play
  *    a local file),
  *  - otherwise → today's remote pick rule over the merged list's remote
  *    entries: a YouTube trailer/teaser first, else any YouTube entry.

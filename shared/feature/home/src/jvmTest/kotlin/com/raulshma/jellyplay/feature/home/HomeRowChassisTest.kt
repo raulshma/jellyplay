@@ -314,7 +314,7 @@ class HomeRowChassisTest {
             // The plugin rows (companion plugin) ride the fetcher's
             // single-row PLUGIN_ROW arm like the pins do.
             HomeSectionType.PLUGIN_ROW,
-            // Leaving Soon (Wave 4.3) rides its snapshot refresh arm.
+            // Leaving Soon rides its snapshot refresh arm.
             HomeSectionType.LEAVING_SOON,
         )
         for (type in HomeSectionType.entries) {

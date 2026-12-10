@@ -103,7 +103,7 @@ fun LoginScreen(
     val publicUsersPhase by viewModel.publicUsersPhase.collectAsStateWithLifecycle()
     val maintenancePhase by viewModel.maintenancePhase.collectAsStateWithLifecycle()
     val maintenanceState = (maintenancePhase as? MaintenancePhase.Ready)?.state
-    // Server branding (Wave 4.4): anonymous probe — decoration, never a gate.
+    // Server branding: anonymous probe — decoration, never a gate.
     val brandingPhase by viewModel.brandingPhase.collectAsStateWithLifecycle()
     val branding = (brandingPhase as? BrandingPhase.Ready)?.branding?.takeIf { it.enabled }
     val publicUsers = (publicUsersPhase as? PublicUsersPhase.Ready)?.users.orEmpty()
@@ -185,7 +185,7 @@ fun LoginScreen(
                 ),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // Branding splash (Wave 4.4): the configured splash image
+                    // Branding splash: the configured splash image
                     // crowns the form when the server enables branding.
                     branding?.splashUrl?.let { splashUrl ->
                         com.raulshma.jellyplay.core.ui.image.MediaImage(
@@ -224,7 +224,7 @@ fun LoginScreen(
                             modifier = Modifier.semantics { contentDescription = matchedUser.name },
                         )
                     } else if (branding?.logoUrl != null) {
-                        // Branding logo (Wave 4.4) takes the header slot when set.
+                        // Branding logo takes the header slot when set.
                         val logoUrl = branding.logoUrl.orEmpty()
                         com.raulshma.jellyplay.core.ui.image.MediaImage(
                             url = logoUrl,
@@ -249,7 +249,7 @@ fun LoginScreen(
                 }
             }
 
-            // Maintenance banner (Wave 3.5): the anonymous public state —
+            // Maintenance banner: the anonymous public state —
             // decoration, never a gate (the form stays fully usable).
             AnimatedVisibility(
                 visible = maintenanceState?.active == true,

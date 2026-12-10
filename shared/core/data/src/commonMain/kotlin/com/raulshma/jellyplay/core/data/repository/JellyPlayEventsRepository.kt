@@ -40,13 +40,13 @@ sealed interface JellyPlayPluginEvent {
 
     data class UserLockedOut(val username: String) : JellyPlayPluginEvent
 
-    /** Maintenance window transition (Wave 3.5) — consumers re-pull the state. */
+    /** Maintenance window transition — consumers re-pull the state. */
     data class Maintenance(val active: Boolean, val message: String, val endsAtMs: Long?) : JellyPlayPluginEvent
 
     /** Per-user playback reminder during an active window (refreshes the banner too). */
     data class MaintenanceReminder(val message: String, val endsAtMs: Long?) : JellyPlayPluginEvent
 
-    /** *arr import pickup (Wave 3.6): a download landed; [jellyfinItemId] is the successor when resolvable. */
+    /** *arr import pickup: a download landed; [jellyfinItemId] is the successor when resolvable. */
     data class ArrArrival(
         val key: String,
         val kind: String,
@@ -54,7 +54,7 @@ sealed interface JellyPlayPluginEvent {
         val ts: Long,
     ) : JellyPlayPluginEvent
 
-    /** Server cache invalidation (Wave 4.4): wipe local caches at this epoch. */
+    /** Server cache invalidation: wipe local caches at this epoch. */
     data class CacheInvalidated(val epoch: Long) : JellyPlayPluginEvent
 
     /** Unrecognized event name — forward-compatible pass-through. */

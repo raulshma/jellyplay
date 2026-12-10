@@ -114,7 +114,7 @@ class SeerrPreferencesStore constructor(
     val isConnected: Flow<Boolean> = preferences.map { it.serverUrl.isNotBlank() }
 
     /**
-     * The discover hub's saved filter profiles (Wave 2.2) — decoded leniently
+     * The discover hub's saved filter profiles — decoded leniently
      * from [Keys.SAVED_DISCOVER_FILTERS]; a corrupt or absent blob reads as
      * no profiles. The cap is enforced on WRITE ([setSavedDiscoverFilters]);
      * the read-side `take` additionally bounds a blob adopted over sync from

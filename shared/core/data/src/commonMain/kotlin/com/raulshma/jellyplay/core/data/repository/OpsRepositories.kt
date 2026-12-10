@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Branding face (Wave 4.4): the authed mirror plus the anonymous
+ * Branding face: the authed mirror plus the anonymous
  * pre-login probe the login screen rides (the MaintenanceRepository
  * shape). The public probe is ungated by design (login decoration);
  * authed reads/writes ride the `branding` feature gate.
@@ -85,7 +85,7 @@ object NoopBrandingRepository : BrandingRepository {
 }
 
 /**
- * Active-streams face (Wave 4.4): live sessions for the header widget.
+ * Active-streams face: live sessions for the header widget.
  * Null on the first read = endpoint unavailable (hide-forever probe at
  * the controller); later nulls just yield an empty tick.
  */
@@ -112,7 +112,7 @@ object NoopActiveStreamsRepository : ActiveStreamsRepository {
     override suspend fun refresh(): List<LiveSession>? = null
 }
 
-/** Server-ops admin face (Wave 4.4): What's New, usage preview/send, cache epoch. */
+/** Server-ops admin face: What's New, usage preview/send, cache epoch. */
 interface OpsRepository {
     suspend fun whatsNew(): List<AdminWhatsNewEntry>
     suspend fun usagePreview(): UsagePreview?
@@ -188,7 +188,7 @@ object NoopOpsRepository : OpsRepository {
 }
 
 /**
- * Cache-invalidation coordinator (Wave 4.4): compares the server epoch
+ * Cache-invalidation coordinator: compares the server epoch
  * at start (wiping when it advanced while away) and wipes on every live
  * `cache-invalidated` broadcast. The epoch itself mirrors into user
  * preferences so restarts compare correctly.

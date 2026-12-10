@@ -927,7 +927,7 @@
     <string name="ss_jellyplay_feature_analytics_subtitle">El panel del historial de reproducción en el área de administración (solo admin)</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="settings_jellyplay_sync_pending">%1$d pendientes</string>
     <string name="settings_jellyplay_sync_error_title">Problema de sincronización</string>
     <string name="settings_jellyplay_sync_rejected_keys">%1$d clave(s) rechazada(s): %2$s</string>

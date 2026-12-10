@@ -165,7 +165,7 @@ class CatchUpRepositoryImpl(
         /** Raw random sample pulled per batch (the fold then cuts it to the deck size). */
         const val DECK_SAMPLE_LIMIT = 100
 
-        /** Deck batch size (JE parity: 40-item batches). */
+        /** Deck batch size (40-item batches). */
         const val DECK_BATCH_SIZE = 40
     }
 }

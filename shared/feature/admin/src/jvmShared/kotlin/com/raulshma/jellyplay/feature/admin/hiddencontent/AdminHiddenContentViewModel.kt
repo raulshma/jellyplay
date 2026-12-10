@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The admin cross-user editor snapshot (Wave 3.2). */
+/** The admin cross-user editor snapshot. */
 @Immutable
 data class AdminHiddenUiState(
     val users: List<ManagedUser> = emptyList(),
@@ -35,7 +35,7 @@ data class AdminHiddenUiState(
 )
 
 /**
- * Admin cross-user Hidden Content editor (Wave 3.2): pick a user, review
+ * Admin cross-user Hidden Content editor: pick a user, review
  * their hidden list (read-only until Edit is unlocked), unhide/clear, or
  * hide a library title for them via search. All writes ride the plugin's
  * admin routes through [HiddenContentRepository]; a null list (gated off /

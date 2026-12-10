@@ -36,13 +36,13 @@ import kotlinx.coroutines.flow.StateFlow
 @Immutable
 data class DetailLateEnrichments(
     val pluginRatings: List<com.raulshma.jellyplay.core.model.JellyPlayPluginRating> = emptyList(),
-    /** DoesTheDogDie warnings for this title (Wave 4.3); null = section absent. */
+    /** DoesTheDogDie warnings for this title; null = section absent. */
     val contentWarnings: com.raulshma.jellyplay.core.model.DtddWarnings? = null,
-    /** The user's tracked DTDD trigger names (Wave 4.3) for the green not-reported chips. */
+    /** The user's tracked DTDD trigger names for the green not-reported chips. */
     val dtddTrackedTriggers: List<String> = emptyList(),
-    /** Wikidata detailed awards for this title (Wave 4.3); empty = section absent. */
+    /** Wikidata detailed awards for this title; empty = section absent. */
     val wikidataAwards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
-    /** Chart ribbons for this title (Wave 4.3); null = no ribbons. */
+    /** Chart ribbons for this title; null = no ribbons. */
     val awardRibbons: com.raulshma.jellyplay.core.model.AwardRibbons? = null,
     val externalRatings: DetailExternalRatings = DetailExternalRatings(),
     val externalRatingsSuppressedByPlugin: Boolean = false,

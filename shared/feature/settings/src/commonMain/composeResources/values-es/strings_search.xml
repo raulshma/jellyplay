@@ -680,7 +680,7 @@
     <string name="ss_player_osd_ratings_enabled_subtitle">Mostrar clasificación y notas en la barra del reproductor</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">Aviso de clasificación de 5 segundos al iniciar la reproducción</string>
 
-    <!-- Pulido del tema (paridad JE): insignias de clasificación coloreadas, rotación diaria de tema, estilo de iconos -->
+    <!-- Pulido del tema: insignias de clasificación coloreadas, rotación diaria de tema, estilo de iconos -->
     <string name="ss_colored_ratings_title">Insignias de clasificación coloradas</string>
     <string name="ss_colored_ratings_subtitle">Colorea las insignias de edad según su clasificación en los detalles y el reproductor</string>
     <string name="ss_daily_theme_rotation_title">Rotación diaria de tema</string>

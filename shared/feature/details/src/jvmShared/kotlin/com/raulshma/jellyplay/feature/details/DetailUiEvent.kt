@@ -115,7 +115,7 @@ sealed interface DetailUiEvent {
     /** Re-includes the current item in the home Continue Watching row (snackbar confirms). */
     data object ShowFromContinueWatching : DetailUiEvent
 
-    /** Toggles Spoiler Guard protection for the current item / its series (Wave 3.1). */
+    /** Toggles Spoiler Guard protection for the current item / its series. */
     data object ToggleSpoilerGuard : DetailUiEvent
 
     /** Confirms turning Spoiler Guard off; [snooze] arms the 15-minute prompt snooze. */
@@ -124,10 +124,10 @@ sealed interface DetailUiEvent {
     /** Dismisses the Spoiler Guard disable confirmation without writing. */
     data object DismissSpoilerDisable : DetailUiEvent
 
-    /** Toggles the global Hidden Content suppression for the current item (Wave 3.2). */
+    /** Toggles the global Hidden Content suppression for the current item. */
     data object ToggleHiddenContent : DetailUiEvent
 
-    /** Leaving Soon ⋮ actions (Wave 4.3). */
+    /** Leaving Soon ⋮ actions. */
     data object KeepLeavingSoon : DetailUiEvent
     data object PostponeLeavingSoon : DetailUiEvent
     data object MarkLeavingSoon : DetailUiEvent
@@ -214,7 +214,7 @@ sealed interface DetailUiEvent {
     /** Re-reads the open thread (the thread failure's retry). */
     data object RetryIssueThread : DetailUiEvent
 
-    // ── *arr item-menu surface (Wave 2.3) ───────────────────────────────────
+    // ── *arr item-menu surface ───────────────────────────────────
 
     /** Opens the item-menu release-search sheet for [target] (the holder resolves episode/season tvdb ids). */
     data class OpenItemReleaseSearch(val target: com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget) : DetailUiEvent

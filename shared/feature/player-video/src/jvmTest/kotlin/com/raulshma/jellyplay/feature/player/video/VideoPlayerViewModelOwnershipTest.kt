@@ -66,7 +66,7 @@ import kotlin.test.assertTrue
  * projection (the engine-config fold's four LoadControl numbers, for the
  * overlay's Buffer rows) — both expose-only pref mirrors over existing
  * stores, the `performanceDetection` shape.
- * 29 (2026-12-10) — the Wave 3.3 `videoBookmarkPins` passthrough: the
+ * 29 (2026-12-10) — the `videoBookmarkPins` passthrough: the
  * extracted VideoBookmarkPlayerModule's seek-bar pin flow, expose-only (the
  * module owns resolution + writes; the VM owns no bookmark state).
  * Lower the ceiling when a slice moves out and deletes members; never raise

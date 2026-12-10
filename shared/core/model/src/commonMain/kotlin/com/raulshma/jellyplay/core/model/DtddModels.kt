@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 /**
- * DoesTheDogDie content warnings (Wave 4.3): server-cached community
+ * DoesTheDogDie content warnings: server-cached community
  * trigger votes plus the severity fold the detail chips render.
  */
 

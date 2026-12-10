@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.model
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
-/** AniList reviews + review translation projections (Wave 4.3). */
+/** AniList reviews + review translation projections. */
 
 @Immutable
 @Serializable

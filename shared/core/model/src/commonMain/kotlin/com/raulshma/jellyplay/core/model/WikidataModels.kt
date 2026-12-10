@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.model
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
-/** Wikidata detailed awards + chart ribbons (Wave 4.3). */
+/** Wikidata detailed awards + chart ribbons. */
 
 @Immutable
 @Serializable

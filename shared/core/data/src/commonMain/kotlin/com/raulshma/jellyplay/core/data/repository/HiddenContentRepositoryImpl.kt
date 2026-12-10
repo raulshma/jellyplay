@@ -237,7 +237,7 @@ class HiddenContentRepositoryImpl(
     }
 
     companion object {
-        /** 15-minute hide-confirmation snooze (the JE "Don't ask again" window). */
+        /** 15-minute hide-confirmation snooze (the "Don't ask again" window). */
         const val HIDE_PROMPT_SNOOZE_MS: Long = 15 * 60 * 1000L
 
         private val KEY_SNAPSHOT_JSON = stringPreferencesKey("hidden_content.snapshot_json")

@@ -36,7 +36,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautom
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_title
 
 /**
- * Admin → Seerr Automations (Wave 3.6): the Jellyfin↔Seerr permission
+ * Admin → Seerr Automations: the Jellyfin↔Seerr permission
  * audit plus on-demand user-import and watchlist-sync runs.
  */
 @Composable

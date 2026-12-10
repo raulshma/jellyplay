@@ -110,7 +110,7 @@ class JellyPlayPluginApiClientImpl(
         limit: Int?,
         cursor: Long?,
     ): Result<JellyPlaySettingsSnapshot> = runCatchingIO {
-        // limit/cursor are additive (the pagination wave): omitted when null so
+        // limit/cursor are additive (the pagination endpoints): omitted when null so
         // the wire to a pre-pagination plugin stays byte-identical.
         val path = buildString {
             append("/jellyplay/settings/changed?since=").append(since)
@@ -1319,7 +1319,7 @@ class JellyPlayPluginApiClientImpl(
     /**
      * The one GET → body-text shape every mandatory-plugin-payload endpoint
      * shares: a null body (the requester's 404 mapping — plugin absent or the
-     * route predates the installed wave) surfaces as the endpoint's failure,
+     * route predates the installed plugin version) surfaces as the endpoint's failure,
      * so the typed decode never sees a null. Optional reads (the nullable
      * result shapes) use [JellyfinRawRequester.getBodyText] directly.
      */

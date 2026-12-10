@@ -134,7 +134,7 @@ data class HomeScreenPreferences(
 )
 
 /**
- * The home QoL wave-3 defaults, mirrored core-side so the settings
+ * The home QoL batch-3 defaults, mirrored core-side so the settings
  * projection's defaults never reference the datastore module. The
  * [HomeDiscoveryStore] slice and the [HomeScreenPreferences] projection both
  * serve these same values on absence — the canonical CSV token sets the

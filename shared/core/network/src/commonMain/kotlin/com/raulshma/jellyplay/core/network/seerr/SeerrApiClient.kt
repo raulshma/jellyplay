@@ -374,7 +374,7 @@ interface SeerrApiClient {
         page: Int = 1,
     ): Result<List<SeerrSearchItem>>
 
-    // ── person credits + discover filter options (Wave 2.2) ─────────────────
+    // ── person credits + discover filter options ─────────────────
 
     /** `/person/{tmdbId}/combined_credits` — cast then crew, each in server order. */
     suspend fun getPersonCombinedCredits(

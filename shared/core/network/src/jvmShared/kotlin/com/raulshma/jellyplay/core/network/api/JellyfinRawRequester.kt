@@ -232,7 +232,7 @@ internal class JellyfinRawRequester(
     /**
      * [postForText]'s optional-read twin — [getBodyText]'s contract on a POST:
      * null on ANY non-2xx, failure is "no data", never an error (the
-     * JellyPlay snapshots/import wave's degrade-to-hide reads). Same client as
+     * JellyPlay snapshots/import endpoints' degrade-to-hide reads). Same client as
      * [postForText] (no timeout clone — these are short calls).
      */
     fun postForTextOrNull(path: String, bodyText: String): String? {

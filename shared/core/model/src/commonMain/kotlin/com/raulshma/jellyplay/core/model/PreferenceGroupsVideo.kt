@@ -243,7 +243,7 @@ data class PlaybackPreferences(
     val videoShowEngineBadge: Boolean = false,
     /** The episode browser filters fully-watched episodes. Default off. */
     val videoEpisodeBrowserHideWatched: Boolean = false,
-    // ── The second QoL wave: transport/HUD cadence + preset families. ──
+    // ── The second QoL batch: transport/HUD cadence + preset families. ──
     /** The TV controls-auto-hide timeout multiplier over the base pref. Default X2 (the long-standing fold). */
     val videoTvTimeoutScale: TvTimeoutScale = TvTimeoutScale.X2,
     /** The hardware-keyboard modifier seek-step ladder family. Default DEFAULT (VLC's ladder). */

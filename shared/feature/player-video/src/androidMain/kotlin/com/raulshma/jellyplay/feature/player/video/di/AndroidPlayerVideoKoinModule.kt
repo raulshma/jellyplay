@@ -281,7 +281,7 @@ fun androidPlayerVideoModule(context: Context): Module = module {
                     get<MediaRepositoryCacheInvalidation>().invalidateForUserDataChange(itemId, seriesIdHint)
                 },
             ),
-            // Video bookmarks (Wave 3.3): extracted player module over the
+            // Video bookmarks: extracted player module over the
             // core:data repository single + the detail-read seam.
             videoBookmarkModule = VideoBookmarkPlayerModule(
                 repository = get(),

@@ -146,7 +146,7 @@ internal fun StudioDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 pullToRefresh = false,
-                // The Seerr "More from this studio" strip (Wave 2.2) —
+                // The Seerr "More from this studio" strip —
                 // full-span above the library grid.
                 extraContent = {
                     item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {

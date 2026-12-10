@@ -128,7 +128,7 @@ class LibraryStore constructor(
         val DETAIL_HIDDEN_FRANCHISE_IDS = stringPreferencesKey(LibraryPreferenceSpecs.DETAIL_HIDDEN_FRANCHISE_IDS.keyName)
         val DETAIL_SIMILAR_LIMIT = intPreferencesKey(LibraryPreferenceSpecs.DETAIL_SIMILAR_LIMIT.keyName)
         val DETAIL_UPCOMING_LIMIT = intPreferencesKey(LibraryPreferenceSpecs.DETAIL_UPCOMING_LIMIT.keyName)
-        // The detail-screen QoL knobs, wave 2.
+        // The detail-screen QoL knobs, batch 2.
         val DETAIL_SECTION_ORDER = stringPreferencesKey(LibraryPreferenceSpecs.DETAIL_SECTION_ORDER.keyName)
         val DETAIL_STAGGER_STYLE = stringPreferencesKey(LibraryPreferenceSpecs.DETAIL_STAGGER_STYLE.keyName)
         val DETAIL_BACKDROP_RESOLUTION = stringPreferencesKey(LibraryPreferenceSpecs.DETAIL_BACKDROP_RESOLUTION.keyName)
@@ -204,7 +204,7 @@ class LibraryStore constructor(
         detailHiddenFranchiseIds = LibraryPreferenceSpecs.DETAIL_HIDDEN_FRANCHISE_IDS.readFrom(prefs),
         detailSimilarLimit = LibraryPreferenceSpecs.DETAIL_SIMILAR_LIMIT.readFrom(prefs),
         detailUpcomingLimit = LibraryPreferenceSpecs.DETAIL_UPCOMING_LIMIT.readFrom(prefs),
-        // The wave-2 knobs: the two declaration-only string rows via their
+        // The detail QoL knobs: the two declaration-only string rows via their
         // plain readStored (the downloads list-state precedent), the rest via
         // their row encodings.
         detailSectionOrder = LibraryPreferenceSpecs.DETAIL_SECTION_ORDER.readStored(prefs) ?: "",
@@ -459,7 +459,7 @@ class LibraryStore constructor(
         }
     }
 
-    // ── The wave-2 detail QoL setters ────────────────────────────────────
+    // ── The detail QoL setters ────────────────────────────────────
 
     /**
      * The detail body's section permutation: normalizes the token list
@@ -656,7 +656,7 @@ class LibraryStore constructor(
             LibraryPreferenceSpecs.DETAIL_HIDDEN_FRANCHISE_IDS.writeTo(prefs, slice.detailHiddenFranchiseIds)
             LibraryPreferenceSpecs.DETAIL_SIMILAR_LIMIT.writeTo(prefs, slice.detailSimilarLimit)
             LibraryPreferenceSpecs.DETAIL_UPCOMING_LIMIT.writeTo(prefs, slice.detailUpcomingLimit)
-            // The wave-2 knobs: the two declaration-only string rows keep
+            // The detail QoL knobs: the two declaration-only string rows keep
             // their hand-written plain slot writes (the confirm-reset
             // precedent), the rest delegate to their row encodings.
             prefs[Keys.DETAIL_SECTION_ORDER] = slice.detailSectionOrder
@@ -708,7 +708,7 @@ internal const val DETAIL_UPCOMING_LIMIT_MIN = 4
 internal const val DETAIL_UPCOMING_LIMIT_MAX = 24
 
 /**
- * The wave-2 detail QoL int knobs' bounds (catalog metadata on the rows; the
+ * The detail QoL int knobs' bounds (catalog metadata on the rows; the
  * setters are the clamp owners) and the validated string row's default.
  */
 internal const val DETAIL_REVIEWS_PREVIEW_LINES_DEFAULT = 6
@@ -815,7 +815,7 @@ data class LibrarySlice(
     val detailSimilarLimit: Int = LibraryPreferenceSpecs.DETAIL_SIMILAR_LIMIT.default,
     /** "Airing next" strip bound. */
     val detailUpcomingLimit: Int = LibraryPreferenceSpecs.DETAIL_UPCOMING_LIMIT.default,
-    // ── The detail-screen QoL knobs, wave 2 ──────────────────────────────
+    // ── The detail-screen QoL knobs, ──────────────────────────────
 
     /** The detail body's stored section permutation (CSV; empty = canonical order). */
     val detailSectionOrder: String = LibraryPreferenceSpecs.DETAIL_SECTION_ORDER.default ?: "",
@@ -848,8 +848,8 @@ data class LibrarySlice(
     val elsewhereConfig: ElsewhereConfig = LibraryPreferenceSpecs.ELSEWHERE_CONFIG.default,
     /** Persisted Upcoming Calendar view, presentation, first day & time config. */
     val calendarConfig: CalendarConfig = LibraryPreferenceSpecs.CALENDAR_CONFIG.default,
-    /** Persisted Poster & Media Tags studio config (Wave 4.1). */
+    /** Persisted Poster & Media Tags studio config. */
     val mediaTagConfig: MediaTagConfig = LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.default,
-    /** Persisted DoesTheDogDie tracked trigger names (Wave 4.3). */
+    /** Persisted DoesTheDogDie tracked trigger names. */
     val dtddTrackedTriggers: List<String> = LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.default,
 )

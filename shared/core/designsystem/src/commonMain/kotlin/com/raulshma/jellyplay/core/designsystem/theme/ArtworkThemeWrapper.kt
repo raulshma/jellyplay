@@ -32,7 +32,7 @@ fun ArtworkThemeWrapper(
     // `rememberArtworkColors` returns state, and when the async extraction
     // writes it the wrapper recomposes once, re-running this synchronous
     // remember — so the CompositionLocal update and the MaterialTheme remount
-    // below always apply together in the same frame, not as separate waves.
+    // below always apply together in the same frame, not as separate batches.
     val colorScheme: androidx.compose.material3.ColorScheme? = remember(
         colors, darkTheme, oledMode, colorStyle, accentColorSwatch,
     ) {

@@ -111,21 +111,21 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlis
  * extracted modules the screen drives directly, which would only gain
  * shallow pass-through events.
  */
-/** The Spoiler Guard combine group (Wave 3.1): enabled verdict + confirm visibility. */
+/** The Spoiler Guard combine group: enabled verdict + confirm visibility. */
 private data class SpoilerGuardUiState(
     val enabled: Boolean = false,
     val available: Boolean = false,
     val disableConfirmPending: Boolean = false,
 )
 
-/** The Hidden Content combine group (Wave 3.2): global-hide verdict + confirm visibility. */
+/** The Hidden Content combine group: global-hide verdict + confirm visibility. */
 private data class HiddenContentUiState(
     val enabled: Boolean = false,
     val available: Boolean = false,
     val hideConfirmPending: Boolean = false,
 )
 
-/** The Arr progress combine group (Wave 3.6): live fraction + import successor. */
+/** The Arr progress combine group: live fraction + import successor. */
 private data class ArrProgressUiState(
     val fraction: Float? = null,
     val successorItemId: String? = null,
@@ -268,7 +268,7 @@ class DetailViewModel internal constructor(
     /** Playlist mutations (move/remove/restore/rename/delete) on `MediaType.PLAYLIST` detail pages. */
     private val playlistRepository: PlaylistRepository? = null,
     /**
-     * Spoiler Guard state (Wave 3.1, `spoiler-guard` feature): the ⋮ toggle's
+     * Spoiler Guard state (`spoiler-guard` feature): the ⋮ toggle's
      * write seam + the snapshot the enabled fold reads. Nullable-with-default
      * like the bundles above — unwired constructions park the entry hidden
      * ([DetailUiState.spoilerGuardToggleAvailable] false); production passes
@@ -276,14 +276,14 @@ class DetailViewModel internal constructor(
      */
     private val spoilerGuardRepository: com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository? = null,
     /**
-     * Hidden Content state (Wave 3.2, `hidden-content` feature): the ⋮
+     * Hidden Content state (`hidden-content` feature): the ⋮
      * global-hide toggle's write seam + the snapshot its verdict folds.
      * Nullable-with-default like the spoiler seam above.
      */
     private val hiddenContentRepository: com.raulshma.jellyplay.core.data.repository.HiddenContentRepository? = null,
-    /** Arr progress/import-pickup store (Wave 3.6); null (unwired tests) parks the ring hidden. */
+    /** Arr progress/import-pickup store; null (unwired tests) parks the ring hidden. */
     private val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore? = null,
-    /** Leaving Soon actions (Wave 4.3); null (unwired tests) parks the ⋮ entries hidden. */
+    /** Leaving Soon actions; null (unwired tests) parks the ⋮ entries hidden. */
     private val leavingSoonRepository: com.raulshma.jellyplay.core.data.repository.LeavingSoonRepository? = null,
 ) : JellyPlayViewModel() {
 
@@ -438,7 +438,7 @@ class DetailViewModel internal constructor(
         clearRequestResult = seerrRequestState::clearRequestResult,
     )
 
-    // ── *arr item-menu surface (Wave 2.3): the release sheet + add sheet ──
+    // ── *arr item-menu surface: the release sheet + add sheet ──
     // VM-owned holders on the SeerrRequestStateHolder template — state the
     // screen collects directly, feedback onto the DetailMessage bus above.
     // The series-tvdb resolver reads the parent series' provider ids through
@@ -567,7 +567,7 @@ class DetailViewModel internal constructor(
         // so the four-way combine above stays the 4-flow shape.
         val titleIssues = seerrTitleIssuesHolder?.stateIn(scope)
             ?: MutableStateFlow(SeerrTitleIssuesState())
-        // Group 6 — Spoiler Guard (Wave 3.1): the enabled verdict folds the
+        // Group 6 — Spoiler Guard: the enabled verdict folds the
         // repository snapshot over the current session (target resolution is
         // core:model's one fold); the confirm slot is VM-owned UI state.
         val spoilerGuard = spoilerGuardRepository?.let { repo ->
@@ -587,7 +587,7 @@ class DetailViewModel internal constructor(
                 SpoilerGuardUiState(enabled = enabled, available = true, disableConfirmPending = pending)
             }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), SpoilerGuardUiState())
         } ?: MutableStateFlow(SpoilerGuardUiState())
-        // Group 7 — Hidden Content (Wave 3.2): the global-hide verdict folds
+        // Group 7 — Hidden Content: the global-hide verdict folds
         // the hidden snapshot over the current session's item.
         val hiddenContent = hiddenContentRepository?.let { repo ->
             combine(repo.snapshot, _session, hiddenHidePending) { snapshot, session, pending ->
@@ -603,7 +603,7 @@ class DetailViewModel internal constructor(
                 )
             }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), HiddenContentUiState())
         } ?: MutableStateFlow(HiddenContentUiState())
-        // Group 8 — Arr progress/import pickup (Wave 3.6): the fraction for
+        // Group 8 — Arr progress/import pickup: the fraction for
         // the current item + the successor redirect when an arrival lands.
         val arrProgress = arrProgressStore?.let { store ->
             combine(store.progress, store.arrivals, _session) { progress, arrival, session ->
@@ -654,10 +654,10 @@ class DetailViewModel internal constructor(
         when (event) {
             is DetailUiEvent.LoadItem -> {
                 loader.load(event.itemId, refresh = false)
-                // Spoiler Guard mirror refresh (Wave 3.1): a gated pull per
+                // Spoiler Guard mirror refresh: a gated pull per
                 // open item; silent no-op without the plugin/feature.
                 spoilerGuardRepository?.let { repo -> scope.launch { repo.refresh() } }
-                // Hidden Content mirror refresh (Wave 3.2): same cadence.
+                // Hidden Content mirror refresh: same cadence.
                 hiddenContentRepository?.let { repo -> scope.launch { repo.refresh() } }
             }
             is DetailUiEvent.ForceRefresh -> forceRefresh()
@@ -1410,7 +1410,7 @@ class DetailViewModel internal constructor(
         }
     }
 
-    // ── Leaving Soon actions (Wave 4.3): ⋮ Keep/Postpone/Mark/Request ──
+    // ── Leaving Soon actions: ⋮ Keep/Postpone/Mark/Request ──
 
     private fun keepLeavingSoon() {
         val repo = leavingSoonRepository ?: return

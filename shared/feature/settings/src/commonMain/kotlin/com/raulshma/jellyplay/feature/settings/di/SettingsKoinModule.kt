@@ -139,7 +139,7 @@ val settingsModule: Module = module {
 
     viewModelOf(::AppearanceSettingsViewModel)
 
-    // Poster & Media Tags studio (Wave 4.1): config writes ride the library
+    // Poster & Media Tags studio: config writes ride the library
     // slice; admin faces ride the hoisted media-tag store.
     viewModel {
         MediaTagSettingsViewModel(

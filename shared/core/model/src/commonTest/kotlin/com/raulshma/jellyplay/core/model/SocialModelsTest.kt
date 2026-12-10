@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Wave 3.4 folds: household average, rating validity, kind parsing. */
+/** Folds: household average, rating validity, kind parsing. */
 class SocialModelsTest {
 
     private fun review(id: String, rating: Double?) =

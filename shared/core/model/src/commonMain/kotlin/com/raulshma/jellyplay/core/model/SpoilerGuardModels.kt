@@ -3,7 +3,7 @@ package com.raulshma.jellyplay.core.model
 import kotlinx.serialization.Serializable
 
 /**
- * Spoiler Guard domain (Wave 3.1) — the client mirror of the plugin's
+ * Spoiler Guard domain — the client mirror of the plugin's
  * `spoiler-guard` contract area. The server middleware enforces the same
  * policy on library payloads; these types + folds are the local half:
  * repository state, Seerr-side pending pre-arms, per-user category reveals,

@@ -28,7 +28,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * Pins the "More from…" strip holder (Wave 2.2): genre rows resolve per-kind
+ * Pins the "More from…" strip holder: genre rows resolve per-kind
  * genre ids by name, studio falls back company→network, tag resolves its
  * keyword, person dedupes its credits, collection shows only missing parts —
  * and every degradation lands Hidden (never an error state).

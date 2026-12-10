@@ -1612,7 +1612,7 @@ object VideoPlayerPreferenceSpecs {
     )
 
     /**
-     * The second QoL wave's transport/HUD cadence + preset families: the TV
+     * The second QoL batch's transport/HUD cadence + preset families: the TV
      * timeout multiplier, the keyboard seek ladder, the hold-seek cadence,
      * the hold-speed pill clearance, the pause fade, the control layout,
      * the zoom ceiling, the poll cadence, the sleep-confirm threshold, the
@@ -2286,7 +2286,7 @@ object VideoPlayerPreferenceSpecs {
 
     val VIDEO_EPISODE_BROWSER_HIDE_WATCHED: PreferenceSpec<Boolean> get() = row("video_episode_browser_hide_watched")
 
-    // ── The second QoL wave's accessors (the chromeQol group). ──
+    // ── The second QoL batch's accessors (the chromeQol group). ──
 
     val VIDEO_TV_TIMEOUT_SCALE: PreferenceSpec<TvTimeoutScale> get() = row("video_tv_timeout_scale")
 

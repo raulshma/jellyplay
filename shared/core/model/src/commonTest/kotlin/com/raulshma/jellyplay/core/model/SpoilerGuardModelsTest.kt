@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Wave 3.1 folds: protection predicate, target resolution, placeholders, advanced-mode scope. */
+/** Folds: protection predicate, target resolution, placeholders, advanced-mode scope. */
 class SpoilerGuardModelsTest {
 
     private val seriesEntry = SpoilerGuardEntry(

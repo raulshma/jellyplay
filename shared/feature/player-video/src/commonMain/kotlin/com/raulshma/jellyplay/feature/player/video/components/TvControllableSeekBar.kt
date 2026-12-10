@@ -104,7 +104,7 @@ internal fun TvControllableSeekBar(
     showBufferedRange: Boolean = true,
     /** The chapter markers; off hides them. */
     showChapterMarkers: Boolean = true,
-    /** Video bookmark pins (Wave 3.3): exact pins primary, fallback pins amber. */
+    /** Video bookmark pins: exact pins primary, fallback pins amber. */
     bookmarkPins: List<com.raulshma.jellyplay.core.model.VideoBookmarkPin> = emptyList(),
     /** The elapsed/total labels under the bar; off renders the minimal bar. */
     showTimestamps: Boolean = true,
@@ -485,7 +485,7 @@ internal fun TvControllableSeekBar(
                     }
                 }
 
-                // Video bookmark pins (Wave 3.3): taller than chapter ticks;
+                // Video bookmark pins: taller than chapter ticks;
                 // exact matches primary, provider fallbacks amber.
                 if (bookmarkPins.isNotEmpty() && duration > 0) {
                     val exactColor = activeColor

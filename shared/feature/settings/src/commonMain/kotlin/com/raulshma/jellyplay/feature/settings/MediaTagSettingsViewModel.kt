@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /**
- * The Poster & Media Tags studio's view model (Wave 4.1): owns the
+ * The Poster & Media Tags studio's view model: owns the
  * `media_tag_config` writes (through [LibraryStore]'s derived spec) plus
  * the plugin-backed admin faces (facets, look overrides, rebuild) through
  * the hoisted [MediaTagStore]. Export/import JSON is a pure fold

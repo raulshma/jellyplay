@@ -362,7 +362,7 @@ fun PosterCard(
         null
     }
 
-    // Extended media tags (Wave 4.1): the hoisted store snapshot resolves
+    // Extended media tags: the hoisted store snapshot resolves
     // synchronously (server entry or local fallback inside the overlay);
     // when active, the overlay's quality chips supersede [QualityBadgeRow].
     val mediaTagHost = LocalMediaTags.current
@@ -517,7 +517,7 @@ fun PosterCard(
                 }
             }
 
-            // Extended media tags outside the top-left stack (Wave 4.1):
+            // Extended media tags outside the top-left stack:
             // other corners anchors, bands, caption strip, summary/minimal.
             if (mediaTagsActive && !mediaTagsInTopLeftStack) {
                 val edgePad = when (mediaTagConfig.edgeSpacing) {
@@ -548,7 +548,7 @@ fun PosterCard(
                 )
             }
 
-            // *arr download ring (Wave 3.6): reads the hoisted store map
+            // *arr download ring: reads the hoisted store map
             // synchronously — no per-card effects; absent progress renders nothing.
             ArrProgressRing(
                 progress = LocalArrProgress.current.progressFor(

@@ -91,7 +91,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmark
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_unknown_title
 
 /**
- * Cross-item video-bookmarks library (Wave 3.3): Movies / Series / Others
+ * Cross-item video-bookmarks library: Movies / Series / Others
  * tabs, search, per-row play/edit/delete, selection-driven batch offset,
  * merge-duplicates, and orphan re-linking via library search. Reached from
  * the detail ⋮ menu; playback jumps land on the exact tick.

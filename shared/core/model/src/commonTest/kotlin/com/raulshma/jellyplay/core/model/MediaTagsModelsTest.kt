@@ -6,7 +6,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Wave 4.1 chip derivation: group order/toggles, hidden values, minimum
+ * Chip derivation: group order/toggles, hidden values, minimum
  * resolution/score gates, distinct modes, MDBList scaling, language
  * ordering/flags, leaving labels, local fallback, locks/rules, presets.
  */

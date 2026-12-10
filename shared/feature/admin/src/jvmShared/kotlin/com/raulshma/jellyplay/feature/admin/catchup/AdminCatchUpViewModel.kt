@@ -21,7 +21,7 @@ data class AdminCatchUpUiState(
 )
 
 /**
- * Admin Catch Up feed + summary (Wave 4.3): reads the plugin log through
+ * Admin Catch Up feed + summary: reads the plugin log through
  * [CatchUpRepository] with action/search filters (admin sees every user).
  */
 class AdminCatchUpViewModel(

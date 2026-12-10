@@ -7,7 +7,7 @@ import com.raulshma.jellyplay.core.model.HiddenTargetType
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Hidden Content state seam (Wave 3.2): the signed-in user's global +
+ * Hidden Content state seam: the signed-in user's global +
  * scoped suppressions — server-owned via the plugin, mirrored locally so
  * folds work synchronously and offline. One-time migration copies the
  * legacy client-local sets (`hidden_cw_item_ids`,

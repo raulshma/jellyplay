@@ -40,7 +40,7 @@ sealed interface LeavingSoonUiState {
 }
 
 /**
- * Leaving Soon screen (Wave 4.3): the dated-removal snapshot soonest-first
+ * Leaving Soon screen: the dated-removal snapshot soonest-first
  * with the total reclaimable size; watched entries hide when the
  * `leavingSoonHideWatched` config is on. Actions ride the repository.
  */

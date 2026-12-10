@@ -285,7 +285,7 @@ data class RadarrMovieInfo(
     val hasFile: Boolean,
     /** Current monitored flag. Re-monitor is skipped when already true. */
     val monitored: Boolean,
-    /** Linked file's size in bytes (Wave 2.3); null without a file. */
+    /** Linked file's size in bytes; null without a file. */
     val fileSizeBytes: Long? = null,
     /** Linked file's quality display name; null without a file. */
     val quality: String? = null,

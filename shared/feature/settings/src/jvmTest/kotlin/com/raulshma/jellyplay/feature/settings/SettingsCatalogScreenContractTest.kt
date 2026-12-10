@@ -1588,7 +1588,7 @@ class SettingsCatalogScreenContractTest {
     @Test
     fun `home cards row total is the card-display toggles with the TV-gated trickplay fork`() {
         // The card-display toggles, the badge/spoiler/trickplay cluster, the
-        // QoL wave-3 badge-window/counter rows and the card-chrome trio
+        // QoL batch-3 badge-window/counter rows and the card-chrome trio
         // (ADR-0017's split moved scale/radius/animations off the former
         // display group): every row renders unconditionally on the Cards &
         // badges leaf except the two TV-only trickplay rows (the preview

@@ -1112,7 +1112,7 @@ object HomeDiscoveryPreferenceSpecs {
     )
 
     // ------------------------------------------------------------------
-    // Home QoL wave 3 (orderable pre-section items, badge/refresh/hero/
+    // Home QoL batch 3 (orderable pre-section items, badge/refresh/hero/
     // discover/newsletter/presence/trickplay/search/tiles/stats knobs).
     // The CSV rows' canonical token sets + shared normalizers are declared
     // FIRST (object initialization is declaration order — the rows below

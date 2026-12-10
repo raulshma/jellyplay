@@ -79,7 +79,7 @@ internal fun DetailExternalLinksRow(
     // overrides this to a start-aligned arrangement matching its chip rows.
     arrangement: Arrangement.Horizontal =
         Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-    /** Live *arr download fraction (Wave 3.6); null renders no chip. */
+    /** Live *arr download fraction; null renders no chip. */
     downloadProgressFraction: Float? = null,
 ) {
     if (links.isEmpty() && downloadProgressFraction == null) return
@@ -249,7 +249,7 @@ internal fun detailExternalLinksVisible(
 ): Boolean = showExternalLinks && origin?.isLocal != true && links.isNotEmpty()
 
 /**
- * The admin *arr status dropdown chip (Wave 2.3): one chip beside the
+ * The admin *arr status dropdown chip: one chip beside the
  * external links opening a per-instance menu — green/amber/gray dot,
  * downloaded/missing standing with episode counts or file size, the
  * path-mapping-folded on-disk path, and a tap-through to the instance's

@@ -76,17 +76,17 @@ import org.jetbrains.compose.resources.stringResource
  * [DetailSectionKind.delayIndex] stays on the enum (the render order's single
  * source of truth); a module renders into its kind's stagger slot, never
  * restating the index. The event projection a full module would also carry
- * still lives in [DetailContentCallbacks] — a later wave.
+ * still lives in [DetailContentCallbacks] — a later batch.
  *
- * The migration ran in waves — the two ratings-adjacent pilots
+ * The migration ran in batches — the two ratings-adjacent pilots
  * ([PluginRatingsSectionModule], [TmdbReviewsSectionModule]), the four
  * collection-family/strip rows ([SpecialFeaturesSectionModule],
  * [CollectionItemsSectionModule], [UpcomingEpisodesSectionModule],
- * [MoreInCollectionSectionModule]), then the final waves that moved the last
+ * [MoreInCollectionSectionModule]), then the final batches that moved the last
  * sections' fold rows and renderer branches verbatim — until every
  * [DetailSectionKind] is module-owned and the former hand fold and renderer
  * `when` retired. The event projection a full module would also carry still
- * lives in [DetailContentCallbacks] — a later wave.
+ * lives in [DetailContentCallbacks] — a later batch.
  */
 internal interface DetailSectionModule {
 
@@ -195,7 +195,7 @@ internal interface DetailPluginGateRole {
  * awards leg with its appearance toggle. Carried by the PLUGIN_RATINGS section
  * arm and the externalRatings / pluginSeasonRatings state arms.
  *
- * Like every wave-3 role these carry DEFAULT bodies with the unwired-seam
+ * Like every batch-3 role these carry DEFAULT bodies with the unwired-seam
  * contract the plugin arms document: an unoverridden role degrades to silent
  * absence (null / empty / false), so a test fake overrides only the roles its
  * arm exercises.
@@ -219,7 +219,7 @@ internal interface DetailRatingsRoles {
     /** The OMDb awards read. Null when the plugin seam is unwired — silent absence. */
     suspend fun omdbAwards(imdbId: String): JellyPlayPluginOmdbAwards? = null
 
-    /** DoesTheDogDie warnings (Wave 4.3). Null when unwired — silent absence. */
+    /** DoesTheDogDie warnings. Null when unwired — silent absence. */
     suspend fun dtddWarnings(mediaType: String, tmdbId: String): com.raulshma.jellyplay.core.model.DtddWarnings? = null
 
     /** DoesTheDogDie topic catalog (the tracked-triggers picker). Empty when unwired. */
@@ -228,10 +228,10 @@ internal interface DetailRatingsRoles {
     /** The user's tracked DTDD trigger names (library slice). Empty when unwired. */
     fun dtddTrackedTriggers(): List<String> = emptyList()
 
-    /** Wikidata title awards (Wave 4.3). Null when unwired — silent absence. */
+    /** Wikidata title awards. Null when unwired — silent absence. */
     suspend fun wikidataTitleAwards(mediaType: String, tmdbId: String): com.raulshma.jellyplay.core.model.WikidataAwards? = null
 
-    /** Chart ribbons (Wave 4.3). Null when unwired — silent absence. */
+    /** Chart ribbons. Null when unwired — silent absence. */
     suspend fun awardRibbons(mediaType: String, tmdbId: String, imdbId: String?): com.raulshma.jellyplay.core.model.AwardRibbons? = null
 
     /** The appearance toggle for award badges — the externalRatings awards leg. */
@@ -249,7 +249,7 @@ internal interface DetailRatingsRoles {
     /** Direct TMDB watch providers for a specific TV season across regions. */
     suspend fun tmdbSeasonWatchProviders(tmdbId: Int, seasonNumber: Int): Map<String, SeerrWatchProviderRegion>? = null
 
-    /** Optional companion-plugin Elsewhere proxy hook (Wave 3/4 server cache). */
+    /** Optional companion-plugin Elsewhere proxy hook (server cache). */
     suspend fun pluginElsewhere(
         itemId: String,
         tmdbId: Int,
@@ -366,7 +366,7 @@ internal interface DetailCollectionStripRoles {
  * The ambient side-effect roles: the arms whose "fetch" is a trigger rather
  * than a state payload — the theme-music start, the Sonarr/ARR server resolve
  * that latches the canManageSeries flag, and the Seerr companion discovery
- * trigger. Default no-op/success like the other wave-3 roles.
+ * trigger. Default no-op/success like the other batch-3 roles.
  */
 internal interface DetailAmbientRoles {
 
@@ -377,7 +377,7 @@ internal interface DetailAmbientRoles {
     suspend fun resolveArrServers(): Result<ArrServiceSummary> = Result.success(ArrServiceSummary())
 
     /**
-     * The tracked probe for a movie's tmdb id (Wave 2.3): true = tracked on
+     * The tracked probe for a movie's tmdb id: true = tracked on
      * some instance, false = tracked nowhere, null = unknown (probe failed /
      * seam unwired — the menu leaves both Manage and Add hidden).
      */
@@ -466,7 +466,7 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        // MDBList multi-scale (Wave 4.2): the studio's scale
+                        // MDBList multi-scale: the studio's scale
                         // preferences format every plugin chip (native scales
                         // pass through; Roger Ebert renders x/4 natively).
                         val mediaTagConfig = LocalMediaTags.current.config
@@ -621,7 +621,7 @@ private fun ReviewsSection(
 }
 
 /**
- * The SPECIAL_FEATURES section module (wave 2): the special features / extras
+ * The SPECIAL_FEATURES section module: the special features / extras
  * poster row (remote discovery only). Admission and the fetch arm moved
  * verbatim from DetailSectionAdmission's fold row and DetailViewModel's
  * hand-written entry; the renderer slot routes to the existing
@@ -671,7 +671,7 @@ internal object SpecialFeaturesSectionModule : DetailSectionModule {
 }
 
 /**
- * The COLLECTION_ITEMS section module (wave 2): the collection members row.
+ * The COLLECTION_ITEMS section module: the collection members row.
  * Admission is the media family alone (the empty-members gate is render-side,
  * exactly as the fold row had it); the fetch arm moved verbatim from
  * DetailViewModel's hand-written entry, and the renderer slot routes to the
@@ -774,7 +774,7 @@ internal object PlaylistItemsSectionModule : DetailSectionModule {
 }
 
 /**
- * The UPCOMING_EPISODES section module (wave 2): the "Airing next" strip,
+ * The UPCOMING_EPISODES section module: the "Airing next" strip,
  * SERIES detail only. Admission is content + the `show_upcoming_strip`
  * preference (the fold row's terms — content-driven, NOT media-type-driven;
  * the SERIES-only rule lives on the enrichment's gate). The fetch arm moved
@@ -830,7 +830,7 @@ internal object UpcomingEpisodesSectionModule : DetailSectionModule {
 }
 
 /**
- * The MORE_IN_COLLECTION section module (wave 2): the "More in {collection}"
+ * The MORE_IN_COLLECTION section module: the "More in {collection}"
  * franchise rows (BoxSet ancestors + members), declared just before the
  * similar rows and sharing their slot-10 band. Admission counts only VISIBLE
  * rows (a row the user eye-hid is excluded — not just render-side — so a
@@ -1133,7 +1133,7 @@ internal object DetailSectionRegistry {
     /**
      * The body's full admission — the modules' admitted kinds, re-sorted into
      * [DetailSectionKind] declaration order. Every kind is module-owned (the
-     * former hand fold retired with the last module wave), and the sort is
+     * former hand fold retired with the last module batch), and the sort is
      * the structural pin on "registry modules never reorder the emission".
      * [sectionOrder] then applies the user's stored permutation (the
      * `detail_section_order` pref, split by the projection) — an empty list

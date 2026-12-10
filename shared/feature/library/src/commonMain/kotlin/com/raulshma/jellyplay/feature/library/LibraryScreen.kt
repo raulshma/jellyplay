@@ -141,9 +141,9 @@ internal fun LibraryScreen(
     onBack: (() -> Unit)? = null,
     /** Opens the Library-Wide Random Picker sheet (the shell-rooted host). */
     onOpenRandomPicker: () -> Unit = {},
-    /** Seerr strip card tap (Wave 2.2) — opens the Seerr detail. */
+    /** Seerr strip card tap — opens the Seerr detail. */
     onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
-    /** Seerr strip "See all" (Wave 2.2) — opens the discover hub preset. */
+    /** Seerr strip "See all" — opens the discover hub preset. */
     onOpenDiscover: (com.raulshma.jellyplay.core.ui.navigation.Route.SeerrDiscover) -> Unit = {},
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
@@ -207,7 +207,7 @@ internal fun LibraryScreen(
         }
     }
 
-    // *arr download rings (Wave 3.6): one hoisted store read at the host;
+    // *arr download rings: one hoisted store read at the host;
     // cards consume the map synchronously (zero per-card effects).
     val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore = org.koin.compose.koinInject()
     val arrProgress by arrProgressStore.progress.collectAsStateWithLifecycle()
@@ -221,7 +221,7 @@ internal fun LibraryScreen(
             }.take(48),
         )
     }
-    // Extended media tags (Wave 4.1): one hoisted store read at the host.
+    // Extended media tags: one hoisted store read at the host.
     val mediaTagStore: com.raulshma.jellyplay.core.data.repository.MediaTagStore = org.koin.compose.koinInject()
     val mediaTagEntries by mediaTagStore.entries.collectAsStateWithLifecycle()
     val mediaTagEntriesByProvider by mediaTagStore.entriesByProvider.collectAsStateWithLifecycle()
@@ -230,7 +230,7 @@ internal fun LibraryScreen(
     LaunchedEffect(appendState) {
         mediaTagStore.refresh()
     }
-    // Tier-7 transcode probe (Wave 4.1, opt-in): once the page settles,
+    // Tier-7 transcode probe (opt-in): once the page settles,
     // PlaybackInfo-checks a bounded batch of visible ids off the idle path.
     LaunchedEffect(appendState, mediaTagConfig.transcodeProbeEnabled) {
         if (mediaTagConfig.transcodeProbeEnabled) {
@@ -366,7 +366,7 @@ internal fun LibraryScreen(
                             onOpenRandomPicker = onOpenRandomPicker,
                         )
 
-                        // The genre/tag "More from…" Seerr strip (Wave 2.2) —
+                        // The genre/tag "More from…" Seerr strip —
                         // section mode only, under the header. Renders
                         // nothing while hidden/loading, so non-genre/tag
                         // sections are untouched.

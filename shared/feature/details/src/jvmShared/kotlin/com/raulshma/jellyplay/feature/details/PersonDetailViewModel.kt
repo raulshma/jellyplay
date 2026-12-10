@@ -56,18 +56,18 @@ class PersonDetailViewModel constructor(
     private val mediaDownloadActions: MediaDownloadActions,
     /** Preference projections — the filmography gates (SeerrDetailViewModel's smallest pattern). */
     private val projections: PreferenceProjections,
-    /** The categorized-discover family seam — the "More from…" strip's reads (Wave 2.2). */
+    /** The categorized-discover family seam — the "More from…" strip's reads. */
     private val discover: SeerrCategorizedDiscover,
     /** The request-support seam — the strip holder's collection leg (unused by the person feed, one holder shape). */
     private val requestSupport: SeerrRequestSupport,
     /** TMDB name search — the strip's person-id fallback when the page carries no provider id. */
     private val tmdbApiClient: TmdbApiClient,
-    /** Wikidata person awards (Wave 4.3); null in unwired test graphs — section absent. */
+    /** Wikidata person awards; null in unwired test graphs — section absent. */
     private val wikidataRoutes: com.raulshma.jellyplay.core.network.api.JellyPlayWikidataRoutes? = null,
 ) : JellyPlayViewModel() {
 
     /**
-     * The "More from this person" strip (Wave 2.2): bound per successful
+     * The "More from this person" strip: bound per successful
      * fetch (TMDB id from the detail's provider ids, name search fallback),
      * rendered by the screen below the filmography header. Degrades hidden.
      */
@@ -160,7 +160,7 @@ class PersonDetailViewModel constructor(
             val itemsDeferred = async { libraryApiClient.getItemsByPerson(personId) }
 
             val detailResult = detailDeferred.await()
-            // Wikidata person awards (Wave 4.3): rides the landed detail's
+            // Wikidata person awards: rides the landed detail's
             // TMDB id; failure/absence leaves the section empty silently.
             val awardsDeferred = async {
                 val tmdbId = detailResult.getOrNull()?.let { resolveTmdbId(it) }

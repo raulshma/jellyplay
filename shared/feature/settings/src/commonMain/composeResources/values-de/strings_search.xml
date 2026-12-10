@@ -680,7 +680,7 @@
     <string name="ss_player_osd_ratings_enabled_subtitle">Altersfreigabe und Bewertungen in der Player-Kopfleiste</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">5-Sekunden-Hinweis zu Altersfreigabe und Inhalten beim Start</string>
 
-    <!-- Theme-Politur (JE-Parität): farbige Altersfreigaben, täglicher Themenwechsel, Symbolstil -->
+    <!-- Theme-Politur: farbige Altersfreigaben, täglicher Themenwechsel, Symbolstil -->
     <string name="ss_colored_ratings_title">Farbige Altersfreigaben</string>
     <string name="ss_colored_ratings_subtitle">Färbt Altersfreigabe-Pills auf Detailseiten und im Player nach Klassifizierungsstelle</string>
     <string name="ss_daily_theme_rotation_title">Täglicher Themenwechsel</string>

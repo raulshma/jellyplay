@@ -925,7 +925,7 @@
     <string name="ss_jellyplay_feature_analytics_subtitle">Das Wiedergabeverlauf-Dashboard im Admin-Bereich (nur Admin)</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="settings_jellyplay_sync_pending">%1$d ausstehend</string>
     <string name="settings_jellyplay_sync_error_title">Synchronisierungsproblem</string>
     <string name="settings_jellyplay_sync_rejected_keys">%1$d Schlüssel abgelehnt: %2$s</string>

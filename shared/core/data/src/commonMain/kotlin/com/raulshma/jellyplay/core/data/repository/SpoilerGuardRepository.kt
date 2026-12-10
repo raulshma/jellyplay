@@ -6,7 +6,7 @@ import com.raulshma.jellyplay.core.model.SpoilerProtectionKind
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Spoiler Guard state seam (Wave 3.1): the signed-in user's protections,
+ * Spoiler Guard state seam: the signed-in user's protections,
  * pending Seerr pre-arms, and category overrides — server-owned via the
  * plugin, mirrored locally so suppression folds work synchronously and
  * offline. Screens collect [snapshot] once at the root and pass the pure

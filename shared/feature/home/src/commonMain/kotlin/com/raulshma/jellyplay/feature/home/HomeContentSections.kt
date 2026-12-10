@@ -399,7 +399,7 @@ internal fun HomeContentList(
      */
     presenceChips: StateFlow<List<HomePresenceChip>>,
     /**
-     * Live sessions for the header Active Streams pill (Wave 4.4) — same
+     * Live sessions for the header Active Streams pill — same
      * dedicated-flow precedent as [presenceChips].
      */
     activeStreams: StateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>> =
@@ -669,7 +669,7 @@ internal fun HomeContentList(
                     )
                 }
             }
-            // Active Streams pill (Wave 4.4): plugin live sessions, IP-redacted
+            // Active Streams pill: plugin live sessions, IP-redacted
             // for non-admins server-side; tap opens the session list.
             item(key = "active_streams_pill") {
                 HomeActiveStreamsLeaf(
@@ -990,7 +990,7 @@ internal fun HomeContentList(
 }
 
 /**
- * Active Streams pill leaf (Wave 4.4): the plugin live-sessions count pill;
+ * Active Streams pill leaf: the plugin live-sessions count pill;
  * tap opens the session list dialog (user · device · title · progress).
  * Renders nothing while the endpoint is unavailable or nobody is playing.
  */

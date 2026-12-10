@@ -533,7 +533,7 @@ internal fun AppearanceThemeGroup(
                         viewModel.edit { it.appearance.setContrastLevel(next) }
                     },
                 )
-                // The theme-polish trio (JE parity): spec-advanced rows, so
+                // The theme-polish trio: spec-advanced rows, so
                 // they ride the advanced block beside the variant cluster.
                 SettingToggleItem(
                     icon = rowIcon(AppearanceRows.ColoredRatings),

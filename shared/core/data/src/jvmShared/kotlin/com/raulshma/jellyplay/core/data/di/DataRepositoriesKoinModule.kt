@@ -211,7 +211,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<BookmarksSyncRepository> { get<BookmarksSyncRepositoryImpl>() }
 
-    // Spoiler Guard state (Wave 3.1, `spoiler-guard` feature): server-owned
+    // Spoiler Guard state (`spoiler-guard` feature): server-owned
     // protections/pending/overrides mirrored into the shared user-preferences
     // DataStore (offline fallback) — the JellyPushRepository precedent.
     single {
@@ -225,7 +225,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<SpoilerGuardRepository> { get<SpoilerGuardRepositoryImpl>() }
 
-    // Hidden Content state (Wave 3.2, `hidden-content` feature): server-owned
+    // Hidden Content state (`hidden-content` feature): server-owned
     // suppressions mirrored into the shared preferences DataStore, with the
     // one-time legacy migration off the home-discovery store.
     single {
@@ -241,7 +241,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<HiddenContentRepository> { get<HiddenContentRepositoryImpl>() }
 
-    // Video bookmarks (Wave 3.3, `video-bookmarks` feature): server pins
+    // Video bookmarks (`video-bookmarks` feature): server pins
     // mirrored into the shared preferences DataStore (offline playback pins).
     single {
         VideoBookmarksRepositoryImpl(
@@ -254,7 +254,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<VideoBookmarksRepository> { get<VideoBookmarksRepositoryImpl>() }
 
-    // Household social (Wave 3.4): reviews + activity feed over the plugin
+    // Household social: reviews + activity feed over the plugin
     // routes, gated per feature (user-reviews / activity-feed).
     single {
         SocialRepositoryImpl(
@@ -265,7 +265,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<SocialRepository> { get<SocialRepositoryImpl>() }
 
-    // Maintenance Mode (Wave 3.5): window state mirror refreshed by SSE
+    // Maintenance Mode: window state mirror refreshed by SSE
     // transitions + a 60s countdown tick (events face from the profile-sync
     // module graph — same instance the session coordinator starts).
     single {
@@ -279,7 +279,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<MaintenanceRepository> { get<MaintenanceRepositoryImpl>() }
 
-    // Arr progress + import pickup (Wave 3.6): the hoisted ring store over
+    // Arr progress + import pickup: the hoisted ring store over
     // the arr-bridge routes; arrivals stream off the events repository.
     single {
         ArrProgressStoreImpl(
@@ -292,7 +292,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<ArrProgressStore> { get<ArrProgressStoreImpl>() }
 
-    // Extended media tags (Wave 4.1): the hoisted tag-cache store over the
+    // Extended media tags: the hoisted tag-cache store over the
     // tag-cache routes; config rides the library slice, identity comes from
     // the server-identity store, and deltas mirror into user preferences.
     single {
@@ -309,7 +309,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<MediaTagStore> { get<MediaTagStoreImpl>() }
 
-    // Catch Up triage (Wave 4.3): deck-action log + dismissed mirror + sampling.
+    // Catch Up triage: deck-action log + dismissed mirror + sampling.
     single {
         CatchUpRepositoryImpl(
             routes = get(),
@@ -322,7 +322,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<CatchUpRepository> { get<CatchUpRepositoryImpl>() }
 
-    // Leaving Soon (Wave 4.3): snapshot + provider actions over the plugin routes.
+    // Leaving Soon: snapshot + provider actions over the plugin routes.
     single {
         LeavingSoonRepositoryImpl(
             routes = get(),
@@ -332,7 +332,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<LeavingSoonRepository> { get<LeavingSoonRepositoryImpl>() }
 
-    // Server ops (Wave 4.4): branding mirror, active-streams reads, admin ops.
+    // Server ops: branding mirror, active-streams reads, admin ops.
     single {
         BrandingRepositoryImpl(routes = get(), statusStore = get(), featureGate = get())
     }
@@ -346,7 +346,7 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<OpsRepository> { get<OpsRepositoryImpl>() }
 
-    // Cache wipe coordinator (Wave 4.4): epoch compare at start + live
+    // Cache wipe coordinator: epoch compare at start + live
     // broadcasts; started by construction on the application scope.
     single {
         CacheInvalidationCoordinator(

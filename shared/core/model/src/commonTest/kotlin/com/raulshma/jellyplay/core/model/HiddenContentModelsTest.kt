@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Wave 3.2 folds: scope sets, series inheritance, list filtering, wire round-trips. */
+/** Folds: scope sets, series inheritance, list filtering, wire round-trips. */
 class HiddenContentModelsTest {
 
     private val snapshot = HiddenContentSnapshot(

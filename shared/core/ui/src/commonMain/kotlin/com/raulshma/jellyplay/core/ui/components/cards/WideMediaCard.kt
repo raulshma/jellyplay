@@ -97,7 +97,7 @@ fun WideMediaCard(
         null
     }
 
-    // Extended media tags (Wave 4.1): hoisted snapshot read; the episode
+    // Extended media tags: hoisted snapshot read; the episode
     // shape override applies to these landscape thumbs.
     val mediaTagHost = LocalMediaTags.current
     val mediaTagEntry = remember(item.id, mediaTagHost.entriesById, mediaTagHost.entriesByProvider) {

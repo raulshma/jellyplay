@@ -53,7 +53,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenanc
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_title
 
 /**
- * Admin → Maintenance Mode (Wave 3.5): the live window state plus manual /
+ * Admin → Maintenance Mode: the live window state plus manual /
  * daily window controls. Writes ride the plugin admin routes through the
  * repository; the scheduler applies and expires windows server-side.
  */

@@ -52,7 +52,7 @@ internal class JellyPlayHomeSectionSourcesImpl(
      * this adapter.
      */
     private val libraryClient: () -> LibraryApiClient,
-    /** Leaving Soon snapshot role (Wave 4.3); null in graphs predating the wave. */
+    /** Leaving Soon snapshot role; null in graphs predating the batch. */
     private val leavingSoonApi: JellyPlayLeavingSoonRoutes? = null,
 ) : JellyPlayHomeSectionSources {
 

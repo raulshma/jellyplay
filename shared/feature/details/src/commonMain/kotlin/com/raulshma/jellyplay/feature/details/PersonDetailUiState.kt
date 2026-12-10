@@ -29,7 +29,7 @@ sealed interface PersonDetailUiState {
         val costars: List<PersonRef> = emptyList(),
         val biography: String? = null,
         val profileImageUrl: String? = null,
-        /** Wikidata detailed awards (Wave 4.3); empty = section absent. */
+        /** Wikidata detailed awards; empty = section absent. */
         val awards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
     ) : PersonDetailUiState
     data class Error(val message: String) : PersonDetailUiState

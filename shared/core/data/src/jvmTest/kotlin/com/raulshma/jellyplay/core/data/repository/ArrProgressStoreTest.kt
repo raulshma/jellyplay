@@ -20,7 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Wave 3.6 store: refresh merges by key, finished downloads leave the map, gate closed = untouched. */
+/** Store: refresh merges by key, finished downloads leave the map, gate closed = untouched. */
 class ArrProgressStoreTest {
 
     private class FakeArrRoutes(

@@ -195,14 +195,14 @@ internal class HomeViewModel(
     private val quotaReader: SeerrQuotaReader? = null,
     /** Sonarr's manual-TVDB-match candidates; null leaves the match to manual entry. */
     private val requestSupport: SeerrRequestSupport? = null,
-    /** Maintenance Mode state (Wave 3.5); null (unwired tests) hides the banner. */
+    /** Maintenance Mode state; null (unwired tests) hides the banner. */
     private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
-    /** Library slice store — the Leaving Soon hide-watched flag rides the home query (Wave 4.3). */
+    /** Library slice store — the Leaving Soon hide-watched flag rides the home query. */
     private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore? = null,
-    /** Active-streams reads (Wave 4.4); null (unwired tests) parks the header pill hidden. */
+    /** Active-streams reads; null (unwired tests) parks the header pill hidden. */
     private val activeStreamsRepository: com.raulshma.jellyplay.core.data.repository.ActiveStreamsRepository? = null,
     /**
-     * Resolved for its construction side effect (Wave 4.4): the cache-wipe
+     * Resolved for its construction side effect: the cache-wipe
      * coordinator starts collecting the events stream + epoch compare on
      * init, so the home VM's construction is its start trigger.
      */
@@ -228,7 +228,7 @@ internal class HomeViewModel(
     /** The presence chips' source of truth — collected at the chip row (see the KDoc for why this is not [HomeUiState]). */
     val presenceChips: StateFlow<List<HomePresenceChip>> get() = _presenceChips.flow
 
-    /** Live sessions for the header Active Streams pill (Wave 4.4) — own flow, presence precedent. */
+    /** Live sessions for the header Active Streams pill — own flow, presence precedent. */
     private val _activeStreams = stateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>>(emptyList())
     val activeStreams: StateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>> get() = _activeStreams.flow
 
@@ -682,7 +682,7 @@ internal class HomeViewModel(
             }
         }
 
-        // Maintenance Mode mirror (Wave 3.5): the banner message folds off
+        // Maintenance Mode mirror: the banner message folds off
         // the repository state; the repository refreshes on SSE transitions.
         maintenanceRepository?.let { maintenance ->
             launch { maintenance.refresh() }
@@ -778,7 +778,7 @@ internal class HomeViewModel(
         }
 
         // Leaving Soon hide-watched flips re-stamp the query flag and refetch
-        // (Wave 4.3); the main collector applies the same flag on its reads.
+        //; the main collector applies the same flag on its reads.
         libraryStore?.let { store ->
             launch {
                 store.library
@@ -888,7 +888,7 @@ internal class HomeViewModel(
                     // wide-card trickplay peek, same snapshot posture.
                     focusBackdropEnabled = prefs.home.homeFocusBackdrop,
                     trickplayPreviewEnabled = prefs.home.homeTrickplayPreview,
-                    // The QoL wave-3 mirrors: the render knobs the screen and
+                    // The QoL batch-3 mirrors: the render knobs the screen and
                     // rows read (cadence / newsletter window / presence poll
                     // ride their own collectors below, not the render state).
                     homePreSectionOrder = prefs.home.homePreSectionOrder,
@@ -1090,7 +1090,7 @@ internal class HomeViewModel(
             _presenceChips.set(chips)
         }
 
-        // Active Streams pill poll (Wave 4.4): probe-once hide-forever per
+        // Active Streams pill poll: probe-once hide-forever per
         // user (a null first read means the endpoint/plugin is absent), then
         // a 30s cadence while online + foreground + signed in.
         activeStreamsRepository?.let { streamsRepo ->

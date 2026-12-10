@@ -291,7 +291,7 @@ val networkJvmModule: Module = module {
     single<SeerrApiClient> { get<SeerrApiClientImpl>() }
     single { TmdbApiClientImpl(get()) }
     single<TmdbApiClient> { get<TmdbApiClientImpl>() }
-    // *arr bridge (Wave 2.3): plugin-brokered servers rewrite to the plugin
+    // *arr bridge: plugin-brokered servers rewrite to the plugin
     // proxy with the JELLYFIN token — the same session reads the Seerr bridge
     // above uses; direct servers are untouched.
     single {

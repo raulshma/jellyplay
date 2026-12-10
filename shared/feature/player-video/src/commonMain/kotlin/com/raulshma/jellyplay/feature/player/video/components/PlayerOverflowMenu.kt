@@ -755,7 +755,7 @@ internal fun BoxScope.PlayerOverflowMenu(
                     onClick = menu.onScreenshotClick,
                 )
             }
-            // Video bookmark at the current position (Wave 3.3).
+            // Video bookmark at the current position.
             OverflowMenuItem(
                 icon = Tabler.Outline.Bookmark,
                 label = stringResource(Res.string.player_video_add_bookmark),

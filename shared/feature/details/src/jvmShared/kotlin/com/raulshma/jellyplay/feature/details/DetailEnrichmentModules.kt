@@ -9,7 +9,7 @@ import kotlinx.coroutines.delay
 /**
  * The VM-state enrichment module: an enrichment arm family that feeds
  * [DetailUiState] fields but owns no section slot — the section registry's
- * sibling. Wave 3 of the detail modularization: the twelve declarations that
+ * sibling. The detail-modularization pass: the twelve declarations that
  * lived inline in DetailViewModel's `enrichments` initializer moved here
  * verbatim (guards and comments included), their reads swapped to the
  * [DetailSectionEnrichmentHost] guard/funnel plus the per-family fetch roles
@@ -120,7 +120,7 @@ internal object ArrServerResolveEnrichmentModule {
         DetailEnrichment(
             name = "arrServerResolve",
             // SERIES/EPISODE with a tvdb id (the canManageSeries menu), or a
-            // MOVIE with a tmdb id (Wave 2.3's Manage/Add-to-Radarr entries +
+            // MOVIE with a tmdb id (Manage/Add-to-Radarr entries +
             // the admin status dropdown's retained summary).
             gate = {
                 it.remoteDiscoveryAllowed &&
@@ -573,7 +573,7 @@ internal object MovieReleaseDatesEnrichmentModule {
 }
 
 /**
- * DoesTheDogDie content warnings (Wave 4.3): fetches the cached verdicts
+ * DoesTheDogDie content warnings: fetches the cached verdicts
  * for Movie/Series items behind the `dtdd` feature gate and lands them
  * (plus the tracked-trigger names) as late leaves. Silent absence on any
  * failure — the section simply doesn't render.
@@ -605,7 +605,7 @@ internal object DtddEnrichmentModule {
 }
 
 /**
- * Wikidata detailed awards + chart ribbons (Wave 4.3): title awards and
+ * Wikidata detailed awards + chart ribbons: title awards and
  * RT/Letterboxd ribbons behind the `wikidata-awards` gate (Movie/Series,
  * TMDB-keyed). Silent absence on any failure.
  */

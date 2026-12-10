@@ -680,7 +680,7 @@
     <string name="ss_player_osd_ratings_enabled_subtitle">Mostra classificazione e valutazioni nell’intestazione del player</string>
     <string name="ss_playback_advisory_card_enabled_subtitle">Avviso di classificazione di 5 secondi all’avvio</string>
 
-    <!-- Rifiniture del tema (parità JE): badge di classificazione colorati, rotazione giornaliera del tema, stile delle icone -->
+    <!-- Rifiniture del tema: badge di classificazione colorati, rotazione giornaliera del tema, stile delle icone -->
     <string name="ss_colored_ratings_title">Badge di classificazione colorati</string>
     <string name="ss_colored_ratings_subtitle">Colora i badge di età in base alla classificazione su dettagli e lettore</string>
     <string name="ss_daily_theme_rotation_title">Rotazione giornaliera del tema</string>

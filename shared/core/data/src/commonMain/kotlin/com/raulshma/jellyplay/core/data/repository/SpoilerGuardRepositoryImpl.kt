@@ -229,7 +229,7 @@ class SpoilerGuardRepositoryImpl(
     }
 
     companion object {
-        /** 15-minute disable-confirmation snooze (the JE "Don't ask again" window). */
+        /** 15-minute disable-confirmation snooze (the "Don't ask again" window). */
         const val DISABLE_PROMPT_SNOOZE_MS: Long = 15 * 60 * 1000L
 
         private val KEY_SNAPSHOT_JSON = stringPreferencesKey("spoiler_guard.snapshot_json")

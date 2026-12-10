@@ -50,7 +50,7 @@ import com.raulshma.jellyplay.core.ui.components.MediaTagHostState
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPalette
 
 /**
- * The extended-media-tags overlay (Wave 4.1): renders [mediaTagChips] for
+ * The extended-media-tags overlay: renders [mediaTagChips] for
  * one card under the user's resolved layout. Reads are synchronous against
  * the hoisted [LocalMediaTags] snapshot (server entry or local fallback) —
  * zero per-card effects; the only effectful path is the opt-in artwork

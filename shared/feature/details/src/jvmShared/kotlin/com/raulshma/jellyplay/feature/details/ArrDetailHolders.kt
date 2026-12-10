@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The item-menu release sheet's state (Wave 2.3): the opened [target] plus
+ * The item-menu release sheet's state: the opened [target] plus
  * the shared [ReleaseSearchState] machine the queue sheet also drives. The
  * screen renders the core:ui sheet from this snapshot while [target] is
  * non-null.
@@ -256,7 +256,7 @@ internal data class ArrAddUiState(
 }
 
 /**
- * Drives the Add-to-*arr sheet (Wave 2.3): opens for a [ArrReleaseTarget]
+ * Drives the Add-to-*arr sheet: opens for a [ArrReleaseTarget]
  * (kind + provider ids + title), loads the target kind's per-server picker
  * vocabulary, owns the picks, and confirms through [ArrAddOperations] —
  * success acks onto the screen's message bus, fires [onAdded] (the VM flips

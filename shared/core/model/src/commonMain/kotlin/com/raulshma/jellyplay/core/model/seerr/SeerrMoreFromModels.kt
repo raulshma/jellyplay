@@ -1,7 +1,7 @@
 package com.raulshma.jellyplay.core.model.seerr
 
 /**
- * The "More from…" strip vocabulary (Wave 2.2) — the feed a host page binds,
+ * The "More from…" strip vocabulary — the feed a host page binds,
  * the rows it resolves to, and the state it renders in. The resolver lives
  * in core:data (`SeerrMoreFromStrip`); these types live here because the
  * strip composable (core:ui) renders them and core:ui does not depend on

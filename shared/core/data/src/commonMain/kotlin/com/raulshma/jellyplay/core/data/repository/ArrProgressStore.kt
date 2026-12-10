@@ -5,7 +5,7 @@ import com.raulshma.jellyplay.core.model.ArrItemProgress
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Hoisted *arr download-progress / import-pickup store (Wave 3.6): ONE
+ * Hoisted *arr download-progress / import-pickup store: ONE
  * owner for every poster ring and detail surface — screens collect
  * [progress] at the host and pass the map down synchronously (zero
  * per-card effects). [arrivals] carries the latest import-pickup broadcast

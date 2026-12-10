@@ -381,7 +381,7 @@ class SeerrApiClientModerationTest {
         assertEquals("/api/v1/discover/movies/upcoming?page=3", takeRequest().path)
     }
 
-    // ── person credits + filter options (Wave 2.2) ───────────────────────────
+    // ── person credits + filter options ───────────────────────────
 
     @Test
     fun `person credits hit the combined credits route and map cast then crew`() = runBlocking {

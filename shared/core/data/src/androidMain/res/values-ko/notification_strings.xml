@@ -29,7 +29,7 @@
     <string name="notification_plugin_new_media_subtitle">서버에 새 미디어가 추가되었습니다</string>
     <string name="notification_plugin_new_episodes_count">새 에피소드 %1$d개</string>
 
-    <!-- Companion-plugin UnifiedPush message (the push wave: broadcast/message
+    <!-- Companion-plugin UnifiedPush message (broadcast/message
          kinds — new-media rides the typed path above). -->
     <string name="notification_plugin_push_title">JellyPlay 서버</string>
 </resources>

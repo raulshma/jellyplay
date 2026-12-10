@@ -927,7 +927,7 @@
     <string name="ss_jellyplay_feature_analytics_subtitle">管理区域中的播放历史仪表板（仅管理员）</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="settings_jellyplay_sync_pending">%1$d 项待同步</string>
     <string name="settings_jellyplay_sync_error_title">同步出现问题</string>
     <string name="settings_jellyplay_sync_rejected_keys">%1$d 个键被拒绝：%2$s</string>
