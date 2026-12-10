@@ -47,6 +47,9 @@ interface ImageUrlProvider {
     fun getLogoUrlOrNull(itemId: String, logoTag: String?): String =
         if (logoTag != null) getLogoUrl(itemId, tag = logoTag) else ""
 
+    /** Disc artwork for the pause-details overlay (imageType = Disc). */
+    fun getDiscUrl(itemId: String, tag: String? = null): String = ""
+
     companion object {
         const val DEFAULT_MAX_WIDTH = 400
         const val MUSIC_MAX_WIDTH = 300

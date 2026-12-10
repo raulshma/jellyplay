@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,11 +18,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.tabler.Tabler
-import com.composables.icons.tabler.outline.Activity
-import com.composables.icons.tabler.outline.User
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.ActivityLogEntry
+import com.raulshma.jellyplay.core.ui.components.ActivityEventIcon
 import com.raulshma.jellyplay.feature.newsletter.generated.resources.Res
 import com.raulshma.jellyplay.feature.newsletter.generated.resources.newsletter_activity_digest
 import org.jetbrains.compose.resources.stringResource
@@ -68,13 +65,10 @@ private fun ActivityDigestItem(
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            val icon = when {
-                entry.type.contains("Session", ignoreCase = true) -> Tabler.Outline.User
-                else -> Tabler.Outline.Activity
-            }
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
+            // The shared activity glyph: the entry's kind, in the user's
+            // IconStyle, pinned to this container's content colour.
+            ActivityEventIcon(
+                entry = entry,
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )

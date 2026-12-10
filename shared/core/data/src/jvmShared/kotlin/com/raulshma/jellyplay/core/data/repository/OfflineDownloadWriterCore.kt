@@ -4,7 +4,6 @@ import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.playback.PlaybackIdentity
 import com.raulshma.jellyplay.core.data.sync.OfflineSyncComparator
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
-import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.TimeSource
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
@@ -14,7 +13,6 @@ import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
 import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.SyncBaselineDao
 import com.raulshma.jellyplay.core.database.entity.DownloadEntity
-import com.raulshma.jellyplay.core.database.entity.SeriesDownloadPolicyEntity
 import com.raulshma.jellyplay.core.database.entity.OfflineMediaEntity
 import com.raulshma.jellyplay.core.database.entity.SyncBaselineEntity
 import com.raulshma.jellyplay.core.model.DownloadFileInventory
@@ -111,6 +109,17 @@ public class OfflineDownloadWriterCore(
         json = json,
     )
 
+    // The series-policy leaf behind the implicit-arm funnel in startDownload
+    // below — constructed from this class's own constructor deps (the
+    // DownloadSidecarCore precedent), so the insert-if-absent / name-backfill
+    // arm body lives only in SeriesDownloadPolicyCore.armSeries.
+    private val policyCore = SeriesDownloadPolicyCore(
+        downloadPolicyDao = downloadPolicyDao,
+        downloadDao = downloadDao,
+        database = database,
+        timeSource = timeSource,
+    )
+
     private fun DownloadEntity.isCompletedOnDisk(): Boolean =
         status == DownloadStatus.COMPLETED.name &&
             downloadPath.isNotBlank() &&
@@ -200,18 +209,7 @@ public class OfflineDownloadWriterCore(
         // explicit sheet override; an existing arm with a blank display name
         // is backfilled when this request carries one.
         request.seriesId?.let { seriesId ->
-            val existingArm = downloadPolicyDao.getPolicyBySeriesId(seriesId)
-            if (existingArm == null) {
-                downloadPolicyDao.insertPolicyIfAbsent(
-                    SeriesDownloadPolicyEntity(
-                        seriesId = seriesId,
-                        mode = AutoDownloadMode.FOLLOW_GLOBAL.name,
-                        seriesName = request.seriesName.orEmpty(),
-                    ),
-                )
-            } else if (existingArm.seriesName.isBlank() && !request.seriesName.isNullOrBlank()) {
-                downloadPolicyDao.updatePolicySeriesName(seriesId, request.seriesName)
-            }
+            policyCore.armSeries(seriesId, request.seriesName.orEmpty())
         }
         entity.toDownloadItem()
     }

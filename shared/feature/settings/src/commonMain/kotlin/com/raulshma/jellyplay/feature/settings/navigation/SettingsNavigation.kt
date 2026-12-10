@@ -15,6 +15,7 @@ import com.raulshma.jellyplay.feature.settings.AmbientSettingsScreen
 import com.raulshma.jellyplay.feature.settings.AppearanceSettingsScreen
 import com.raulshma.jellyplay.feature.settings.ThemeSettingsScreen
 import com.raulshma.jellyplay.feature.settings.LibraryDisplaySettingsScreen
+import com.raulshma.jellyplay.feature.settings.MediaTagSettingsScreen
 import com.raulshma.jellyplay.feature.settings.DetailDisplaySettingsScreen
 import com.raulshma.jellyplay.feature.settings.NavigationDisplaySettingsScreen
 import com.raulshma.jellyplay.feature.settings.AudioSettingsScreen
@@ -145,6 +146,13 @@ fun EntryProviderScope<NavKey>.settingsSection(
 
     entry<Route.LibraryDisplaySettings> { entry ->
         LibraryDisplaySettingsScreen(
+            onBack = { navigator.goBack() },
+            highlightSettingId = entry.highlightSettingId,
+        )
+    }
+
+    entry<Route.MediaTagSettings> { entry ->
+        MediaTagSettingsScreen(
             onBack = { navigator.goBack() },
             highlightSettingId = entry.highlightSettingId,
         )

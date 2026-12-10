@@ -7,6 +7,7 @@ import org.jellyfin.sdk.model.api.AccessSchedule
 import org.jellyfin.sdk.model.api.DynamicDayOfWeek
 import org.jellyfin.sdk.model.api.SyncPlayUserAccessType
 import org.jellyfin.sdk.model.api.UnratedItem
+import org.jellyfin.sdk.model.api.UserDto
 import org.jellyfin.sdk.model.api.UserPolicy
 import java.util.UUID
 import kotlin.test.Test
@@ -139,6 +140,88 @@ class UserDtoMappingTest {
         val merged = serverPolicy.overlayWith(edited, testUserId)
 
         assertNull(merged.maxParentalRating)
+    }
+
+    // ── login mapping (AuthApiClientImpl.toUserInfo over the SDK DTO) ───────
+    // Migrated from the deleted commonMain `UserDtoWire.toUserInfo` copy in
+    // AuthWireDtoMapperTest: these pin the LIVE mapper the sign-in paths use.
+
+    private fun sdkUser(
+        id: UUID = UUID.randomUUID(),
+        name: String? = "alice",
+        primaryImageTag: String? = "img-tag",
+        policy: UserPolicy? = null,
+    ) = UserDto(
+        name = name,
+        serverId = "srv",
+        serverName = "Server",
+        id = id,
+        primaryImageTag = primaryImageTag,
+        hasPassword = true,
+        hasConfiguredPassword = true,
+        hasConfiguredEasyPassword = false,
+        policy = policy,
+    )
+
+    @Test
+    fun `toUserInfo mirrors the login mapping`() {
+        val userId = UUID.randomUUID()
+        val folder1 = UUID.randomUUID()
+        val folder2 = UUID.randomUUID()
+        val user = sdkUser(
+            id = userId,
+            policy = fullServerPolicy(isAdministrator = true).copy(
+                enableContentDeletion = true,
+                maxParentalRating = 12,
+                enableAllFolders = false,
+                enabledFolders = listOf(folder1, folder2),
+            ),
+        )
+
+        val userInfo = user.toUserInfo(
+            serverAddress = "https://jf.example",
+            accessToken = "tok-1",
+            fallbackName = "fallback",
+        )
+
+        assertEquals(userId.toString(), userInfo.id)
+        assertEquals("alice", userInfo.name)
+        assertEquals("https://jf.example", userInfo.serverAddress)
+        assertEquals("tok-1", userInfo.accessToken)
+        assertEquals(true, userInfo.isAdmin)
+        assertEquals(true, userInfo.canDeleteContent)
+        assertEquals(12, userInfo.maxParentalAgeRating)
+        assertEquals("img-tag", userInfo.primaryImageTag)
+        assertEquals(listOf(folder1.toString(), folder2.toString()), userInfo.enabledFolderIds)
+        assertNull(userInfo.serverId, "login mapping leaves serverId unset")
+    }
+
+    @Test
+    fun `toUserInfo folder restriction collapses when all folders are enabled`() {
+        val user = sdkUser(
+            name = "bob",
+            policy = fullServerPolicy().copy(
+                enableAllFolders = true,
+                enabledFolders = listOf(UUID.randomUUID()),
+            ),
+        )
+
+        val userInfo = user.toUserInfo("addr", "t", fallbackName = "bob")
+
+        assertEquals(emptyList(), userInfo.enabledFolderIds, "enableAllFolders=true ignores the list")
+    }
+
+    @Test
+    fun `toUserInfo missing policy and name fall back to non-admin defaults`() {
+        val user = sdkUser(name = null, policy = null)
+
+        val userInfo = user.toUserInfo("addr", "t", fallbackName = "fallback-name")
+
+        assertEquals("fallback-name", userInfo.name, "missing name falls back to the login name")
+        assertEquals(false, userInfo.isAdmin)
+        assertEquals(false, userInfo.canDeleteContent)
+        assertNull(userInfo.maxParentalAgeRating)
+        assertEquals(emptyList(), userInfo.enabledFolderIds)
     }
 
     @Test

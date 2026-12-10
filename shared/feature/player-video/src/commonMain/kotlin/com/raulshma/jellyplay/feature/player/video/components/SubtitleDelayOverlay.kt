@@ -60,6 +60,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.Minus
 import com.composables.icons.tabler.outline.Plus
+import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -67,6 +68,7 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_cue_search_button
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay_close
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_subtitle_delay_decrease
@@ -138,6 +140,7 @@ fun SubtitleDelayOverlay(
     currentDelayMs: Long,
     onChange: (Long) -> Unit,
     onDismiss: () -> Unit,
+    onOpenCueSearch: (() -> Unit)? = null,
 ) {
     JellyPlayBackHandler(enabled = true) { onDismiss() }
 
@@ -388,6 +391,52 @@ fun SubtitleDelayOverlay(
                 ) {
                     textMarkerMs = if (textMarkerMs == -1L) System.currentTimeMillis() else -1L
                     applySync()
+                }
+            }
+
+            if (onOpenCueSearch != null) {
+                Spacer(Modifier.height(10.dp))
+                val cueSearchFocus = rememberTvFocusState()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvFocusIndicator(cueSearchFocus, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .then(cueSearchFocus.focusModifier)
+                        .focusable()
+                        .onKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown &&
+                                (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter)
+                            ) {
+                                flushPendingOnChange()
+                                onOpenCueSearch()
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        .clickable {
+                            flushPendingOnChange()
+                            onOpenCueSearch()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .testTag("subtitle_delay_cue_search"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        Tabler.Outline.Search,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(Res.string.player_video_subtitle_cue_search_button),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                    )
                 }
             }
 

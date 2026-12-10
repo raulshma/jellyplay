@@ -310,4 +310,50 @@ class DetailExternalLinksTest {
             ),
         )
     }
+
+    @Test
+    fun `adds Letterboxd and SIMKL for movies and only SIMKL for series with host dedupe`() {
+        val movie = MediaDetail(
+            item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE),
+            providerIds = mapOf("tmdb" to "603", "imdb" to "tt0133093"),
+            externalUrls = listOf(ExternalUrl(name = "SIMKL Custom", url = "https://simkl.com/movies/53282")),
+        )
+        val movieLinks = buildDetailExternalLinks(
+            detail = movie,
+            mediaType = "movie",
+            tmdbLabel = "TMDB",
+            imdbLabel = "IMDb",
+            letterboxdLabel = "Letterboxd",
+            simklLabel = "SIMKL",
+        )
+        assertEquals(
+            listOf(
+                "https://simkl.com/movies/53282",
+                "https://www.themoviedb.org/movie/603",
+                "https://www.imdb.com/title/tt0133093",
+                "https://letterboxd.com/imdb/tt0133093",
+            ),
+            movieLinks.map { it.url },
+        )
+
+        val series = MediaDetail(
+            item = MediaItem(id = "s1", name = "Series", mediaType = MediaType.SERIES),
+            providerIds = mapOf("tmdb" to "1399"),
+        )
+        val seriesLinks = buildDetailExternalLinks(
+            detail = series,
+            mediaType = "tv",
+            tmdbLabel = "TMDB",
+            imdbLabel = "IMDb",
+            letterboxdLabel = "Letterboxd",
+            simklLabel = "SIMKL",
+        )
+        assertEquals(
+            listOf(
+                "https://www.themoviedb.org/tv/1399",
+                "https://api.simkl.com/redirect?to=simkl&tmdb=1399&type=tv",
+            ),
+            seriesLinks.map { it.url },
+        )
+    }
 }

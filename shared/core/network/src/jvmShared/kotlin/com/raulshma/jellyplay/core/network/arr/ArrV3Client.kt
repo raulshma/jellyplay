@@ -1,12 +1,15 @@
 package com.raulshma.jellyplay.core.network.arr
 
+import com.raulshma.jellyplay.core.model.arr.ARR_DOWNLOAD_HISTORY_WINDOW
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
+import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrHistoryItem
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.arrDownloadOutcomeOf
 import com.raulshma.jellyplay.core.network.api.ApiException
 import com.raulshma.jellyplay.core.network.seerr.SeerrApiClientImpl
 import kotlinx.serialization.KSerializer
@@ -96,6 +99,8 @@ internal class ArrV3Service(
 internal class ArrV3Client(
     okHttpClient: OkHttpClient,
     private val service: ArrV3Service,
+    /** The plugin-broker routing context (null = direct-only); adapters read it via [bridge] for their own request arms. */
+    internal val bridge: ArrBridge? = null,
 ) {
 
     /** Lenient wire JSON — shared with the adapters for their own body encoding. */
@@ -111,6 +116,7 @@ internal class ArrV3Client(
         okHttpClient = okHttpClient,
         json = json,
         serviceName = service.serviceName,
+        bridge = bridge,
     )
 
     // ── queue ───────────────────────────────────────────────────────────────
@@ -130,8 +136,8 @@ internal class ArrV3Client(
         id: Int,
         options: ArrQueueDeleteOptions,
     ): Result<Unit> {
-        val url = support.buildUrl(server.baseUrl, "/queue/$id").newBuilder().withDeleteOptions(options).build()
-        val request = Request.Builder().url(url).withApiKey(server.apiKey).delete().build()
+        val url = support.buildUrl(server, "/queue/$id").newBuilder().withDeleteOptions(options).build()
+        val request = Request.Builder().url(url).withArrAuth(server, support.bridge).delete().build()
         return support.parseUnit(request)
     }
 
@@ -142,7 +148,7 @@ internal class ArrV3Client(
         options: ArrQueueDeleteOptions,
     ): Result<Unit> {
         if (ids.isEmpty()) return Result.success(Unit)
-        val url = support.buildUrl(server.baseUrl, "/queue/bulk").newBuilder().withDeleteOptions(options).build()
+        val url = support.buildUrl(server, "/queue/bulk").newBuilder().withDeleteOptions(options).build()
         return deleteIdsBody(server, url, ids)
     }
 
@@ -159,10 +165,10 @@ internal class ArrV3Client(
      * the 16-field ManualImportResource.
      */
     suspend fun importQueueItem(server: ArrServerConfig, downloadId: String): Result<Unit> {
-        val getUrl = support.buildUrl(server.baseUrl, "/manualimport").newBuilder()
+        val getUrl = support.buildUrl(server, "/manualimport").newBuilder()
             .addQueryParameter("downloadId", downloadId)
             .build()
-        val getRequest = Request.Builder().url(getUrl).withApiKey(server.apiKey).get().build()
+        val getRequest = Request.Builder().url(getUrl).withArrAuth(server, support.bridge).get().build()
         val rows = support.executeRequest(getRequest).mapCatching { json.decodeFromString<JsonArray>(it) }
         val rowList = rows.getOrElse { return Result.failure(it) }
         if (rowList.isEmpty()) {
@@ -174,8 +180,8 @@ internal class ArrV3Client(
             )
         }
         val postRequest = Request.Builder()
-            .url(support.buildUrl(server.baseUrl, "/manualimport"))
-            .withApiKey(server.apiKey)
+            .url(support.buildUrl(server, "/manualimport"))
+            .withArrAuth(server, support.bridge)
             .post(rowList.toString().toRequestBody("application/json".toMediaType()))
             .build()
         return support.parseUnit(postRequest)
@@ -190,13 +196,16 @@ internal class ArrV3Client(
         end: String,
         row: KSerializer<W>,
         toModel: (W) -> M,
-    ): Result<List<M>> =
-        getList(
-            server,
-            "/calendar",
-            listOf("start" to start, "end" to end) + service.calendarIncludeParams,
-            row,
-        ).map { rows -> rows.map(toModel) }
+        unmonitored: Boolean = false,
+    ): Result<List<M>> {
+        val params = buildList {
+            add("start" to start)
+            add("end" to end)
+            addAll(service.calendarIncludeParams)
+            if (unmonitored) add("unmonitored" to "true")
+        }
+        return getList(server, "/calendar", params, row).map { rows -> rows.map(toModel) }
+    }
 
     // ── history ─────────────────────────────────────────────────────────────
 
@@ -212,6 +221,32 @@ internal class ArrV3Client(
         return parseEnvelope(getRequest(server, "/history", params), row)
             .map { page -> page.records.map(toModel) }
     }
+
+    /**
+     * `GET /history` for the Download History tab: the newest page of the
+     * merged window (the reference's 200 rows), date-descending, with the
+     * queue's identity params — Sonarr rows carry their `series` AND
+     * `episode` (the per-episode season-pack fold needs both), Radarr rows
+     * their `movie`. Only the event types the tab keeps survive here: every
+     * other record (grabs, renames, upgrades) is dropped at the seam.
+     */
+    suspend fun <W> getDownloadHistory(
+        server: ArrServerConfig,
+        row: KSerializer<W>,
+        toModel: (W) -> ArrDownloadEvent,
+    ): Result<List<ArrDownloadEvent>> =
+        parseEnvelope(
+            getRequest(
+                server,
+                "/history",
+                listOf(
+                    "pageSize" to ARR_DOWNLOAD_HISTORY_WINDOW.toString(),
+                    "sortKey" to "date",
+                    "sortDirection" to "descending",
+                ) + service.queueIncludeParams,
+            ),
+            row,
+        ).map { page -> page.records.map(toModel).filter { arrDownloadOutcomeOf(it.eventType) != null } }
 
     // ── blocklist ───────────────────────────────────────────────────────────
 
@@ -244,7 +279,7 @@ internal class ArrV3Client(
     /** `DELETE /blocklist/bulk` — remove multiple blocklist entries; empty list short-circuits. */
     suspend fun deleteBlocklistItems(server: ArrServerConfig, ids: List<Int>): Result<Unit> {
         if (ids.isEmpty()) return Result.success(Unit)
-        return deleteIdsBody(server, support.buildUrl(server.baseUrl, "/blocklist/bulk"), ids)
+        return deleteIdsBody(server, support.buildUrl(server, "/blocklist/bulk"), ids)
     }
 
     // ── wanted ──────────────────────────────────────────────────────────────
@@ -280,8 +315,8 @@ internal class ArrV3Client(
      */
     suspend fun postCommand(server: ArrServerConfig, bodyJson: String): Result<ArrCommand> {
         val request = Request.Builder()
-            .url(support.buildUrl(server.baseUrl, "/command"))
-            .withApiKey(server.apiKey)
+            .url(support.buildUrl(server, "/command"))
+            .withArrAuth(server, support.bridge)
             .post(bodyJson.toRequestBody("application/json".toMediaType()))
             .build()
         return support.parseRequest(request, ArrCommandResource.serializer()).map { it.toArrCommand() }
@@ -290,8 +325,8 @@ internal class ArrV3Client(
     /** `PUT {path}` with a JSON body — the monitor toggles (`/episode/monitor`, `/movie/monitor`). */
     suspend fun putJson(server: ArrServerConfig, path: String, bodyJson: String): Result<Unit> {
         val request = Request.Builder()
-            .url(support.buildUrl(server.baseUrl, path))
-            .withApiKey(server.apiKey)
+            .url(support.buildUrl(server, path))
+            .withArrAuth(server, support.bridge)
             .put(bodyJson.toRequestBody("application/json".toMediaType()))
             .build()
         return support.parseUnit(request)
@@ -304,8 +339,8 @@ internal class ArrV3Client(
     /** `GET /system/status` — connection probe. Succeeds iff 2xx. */
     suspend fun testConnection(server: ArrServerConfig): Result<Unit> {
         val request = Request.Builder()
-            .url(support.buildUrl(server.baseUrl, "/system/status"))
-            .withApiKey(server.apiKey)
+            .url(support.buildUrl(server, "/system/status"))
+            .withArrAuth(server, support.bridge)
             .get()
             .build()
         return support.parseUnit(request)
@@ -313,8 +348,8 @@ internal class ArrV3Client(
 
     // ── arms for the adapter-owned service-specific endpoints ───────────────
 
-    /** The /api/v3 URL join, for adapters building their own service-specific requests. */
-    fun buildUrl(baseUrl: String, path: String): HttpUrl = support.buildUrl(baseUrl, path)
+    /** The server-aware URL join (plugin route or direct /api/v3), for adapters building their own service-specific requests. */
+    fun buildUrl(server: ArrServerConfig, path: String): HttpUrl = support.buildUrl(server, path)
 
     /** Raw-text execution, for adapters decoding service-specific payloads. */
     suspend fun executeText(request: Request): Result<String> = support.executeRequest(request)
@@ -331,6 +366,37 @@ internal class ArrV3Client(
         element: KSerializer<T>,
     ): Result<List<T>> =
         support.parseRequest(getRequest(server, path, params), ListSerializer(element))
+
+    /**
+     * `GET {path}` decoding ONE bare object with [element]'s serializer —
+     * Radarr's `/movie/{id}` manage read. A 404 surfaces as the execute
+     * funnel's failure (callers fold it to null).
+     */
+    suspend fun <T> getObject(
+        server: ArrServerConfig,
+        path: String,
+        params: List<Pair<String, String>>,
+        element: KSerializer<T>,
+    ): Result<T> =
+        support.parseRequest(getRequest(server, path, params), element)
+
+    /**
+     * `POST {path}` with a JSON body decoding the bare-object response —
+     * the add arms (`POST /movie`, `POST /series` echo the created resource).
+     */
+    suspend fun <T> postJsonFor(
+        server: ArrServerConfig,
+        path: String,
+        bodyJson: String,
+        element: KSerializer<T>,
+    ): Result<T> {
+        val request = Request.Builder()
+            .url(support.buildUrl(server, path))
+            .withArrAuth(server, support.bridge)
+            .post(bodyJson.toRequestBody("application/json".toMediaType()))
+            .build()
+        return support.parseRequest(request, element)
+    }
 
     /**
      * `GET /release` — the interactive release-search rows: a bare JSON array
@@ -363,8 +429,8 @@ internal class ArrV3Client(
      */
     suspend fun postJson(server: ArrServerConfig, path: String, bodyJson: String): Result<Unit> {
         val request = Request.Builder()
-            .url(support.buildUrl(server.baseUrl, path))
-            .withApiKey(server.apiKey)
+            .url(support.buildUrl(server, path))
+            .withArrAuth(server, support.bridge)
             .post(bodyJson.toRequestBody("application/json".toMediaType()))
             .build()
         return support.parseUnit(request)
@@ -380,11 +446,11 @@ internal class ArrV3Client(
     ): Request =
         Request.Builder()
             .url(
-                support.buildUrl(server.baseUrl, path).newBuilder().apply {
+                support.buildUrl(server, path).newBuilder().apply {
                     params.forEach { (name, value) -> addQueryParameter(name, value) }
                 }.build(),
             )
-            .withApiKey(server.apiKey)
+            .withArrAuth(server, support.bridge)
             .get()
             .build()
 
@@ -397,7 +463,7 @@ internal class ArrV3Client(
         val body = json.encodeToString(ArrIdsBody(ids = ids))
         val request = Request.Builder()
             .url(url)
-            .withApiKey(server.apiKey)
+            .withArrAuth(server, support.bridge)
             .delete(body.toRequestBody("application/json".toMediaType()))
             .build()
         return support.parseUnit(request)

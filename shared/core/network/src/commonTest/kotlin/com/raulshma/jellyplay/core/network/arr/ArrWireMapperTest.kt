@@ -169,6 +169,31 @@ class ArrWireMapperTest {
     }
 
     @Test
+    fun `radarr history row maps into a download event with year and poster`() {
+        val record = json.decodeFromString<ArrRecords<RadarrHistoryRecord>>(
+            """
+            {"records":[{"id":77,"eventType":"downloadFolderImported","date":"2026-02-02T03:04:05Z",
+                         "movie":{"id":9,"title":"Fight Club","tmdbId":550,"year":1999,
+                                  "images":[{"coverType":"poster","remoteUrl":null,"url":"/Media/9/poster"}]}}]}
+            """.trimIndent(),
+        ).records[0].toArrDownloadEvent()
+        assertEquals(77, record.historyId)
+        assertEquals("downloadFolderImported", record.eventType, "the wire event type rides through verbatim")
+        assertEquals("2026-02-02T03:04:05Z", record.dateUtc)
+        assertEquals(550, record.tmdbId)
+        assertEquals("Fight Club", record.title)
+        assertEquals(1999, record.year)
+        assertEquals("/Media/9/poster", record.posterPath, "null remoteUrl falls back to url")
+
+        val bare = json.decodeFromString<ArrRecords<RadarrHistoryRecord>>("""{"records":[{"id":1}]}""")
+            .records[0].toArrDownloadEvent()
+        assertEquals("Unknown", bare.title)
+        assertEquals("", bare.eventType, "absent event type reads as the empty string")
+        assertNull(bare.year)
+        assertNull(bare.posterPath)
+    }
+
+    @Test
     fun `radarr command maps with queued-before-started-before-ended date preference`() {
         val cmd = json.decodeFromString<ArrCommandResource>(
             """{"id":42,"name":"SearchMovie","status":"queued","message":null,
@@ -307,19 +332,67 @@ class ArrWireMapperTest {
         val rows = json.decodeFromString<List<SonarrSeriesResource>>(
             """
             [{"id":2,"title":"Right Show","tvdbId":81189,"monitored":true,"path":"/tv/right",
-              "images":[],"UnknownFutureField":1},
+              "nextAiring":"2026-04-05T01:00:00Z","images":[],"UnknownFutureField":1},
              {"id":3,"title":"Paused Show","monitored":false}]
             """.trimIndent(),
         )
         assertEquals(
-            SonarrSeriesInfo(id = 2, title = "Right Show", tvdbId = 81189, monitored = true, path = "/tv/right"),
+            SonarrSeriesInfo(
+                id = 2,
+                title = "Right Show",
+                tvdbId = 81189,
+                monitored = true,
+                path = "/tv/right",
+                nextAiring = "2026-04-05T01:00:00Z",
+            ),
             rows[0].toSonarrSeriesInfo(),
         )
         val unmonitored = rows[1].toSonarrSeriesInfo()
         assertEquals(3, unmonitored.id)
         assertEquals(false, unmonitored.monitored)
         assertNull(unmonitored.path)
+        assertNull(unmonitored.nextAiring, "no announced next episode → null")
         assertEquals(0, unmonitored.tvdbId, "absent wire tvdbId degrades to the 0 sentinel, not a decode failure")
+    }
+
+    @Test
+    fun `sonarr history row maps into a download event with episode identity and download id`() {
+        val record = json.decodeFromString<ArrRecords<SonarrHistoryRecord>>(
+            """
+            {"records":[{"id":900,"eventType":"downloadFolderImported","date":"2026-02-02T03:04:05Z",
+                         "downloadId":"guid-pack",
+                         "series":{"id":4,"title":"Breaking Bad","tvdbId":81189,"tmdbId":1396,
+                                   "images":[{"coverType":"poster","remoteUrl":"http://abs/bb.jpg","url":"/rel/bb.jpg"}]},
+                         "episode":{"id":60,"title":"Pilot","seasonNumber":1,"episodeNumber":1,"tvdbId":349232}}]}
+            """.trimIndent(),
+        ).records[0].toArrDownloadEvent()
+        assertEquals(900, record.historyId)
+        assertEquals("downloadFolderImported", record.eventType, "the wire event type rides through verbatim")
+        assertEquals("2026-02-02T03:04:05Z", record.dateUtc)
+        assertEquals(1396, record.tmdbId)
+        assertEquals(81189, record.tvdbId)
+        assertEquals("Breaking Bad", record.title)
+        assertEquals("guid-pack", record.downloadId, "the season-pack fold keys off this")
+        assertEquals(1, record.seasonNumber)
+        assertEquals(1, record.episodeNumber)
+        assertEquals("Pilot", record.episodeTitle)
+        assertEquals(349232, record.episodeTvdbId)
+        assertEquals("http://abs/bb.jpg", record.posterPath, "absolute remoteUrl preferred over relative url")
+
+        // A blank episode title reads as absent, and a row without its
+        // sub-objects keeps only the Unknown title.
+        val blank = json.decodeFromString<ArrRecords<SonarrHistoryRecord>>(
+            """{"records":[{"id":1,"episode":{"id":60,"title":"  ","seasonNumber":2},"series":{"id":4,"title":"S"}}]}""",
+        ).records[0].toArrDownloadEvent()
+        assertEquals("S", blank.title)
+        assertNull(blank.episodeTitle)
+        assertEquals(2, blank.seasonNumber)
+        val bare = json.decodeFromString<ArrRecords<SonarrHistoryRecord>>("""{"records":[{"id":2}]}""")
+            .records[0].toArrDownloadEvent()
+        assertEquals("Unknown", bare.title)
+        assertEquals("", bare.eventType, "absent event type reads as the empty string")
+        assertNull(bare.downloadId)
+        assertNull(bare.posterPath)
     }
 
     @Test

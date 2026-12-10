@@ -122,6 +122,7 @@ public object HomeRowModules {
         RecentlyAdded,
         Recommendations,
         Discover,
+        LeavingSoon,
         // Non-configurable types: driven by their own gates, layout-blind.
         Favorites,
         LiveTv,
@@ -235,6 +236,13 @@ public object Recommendations : HomeRowModule {
 /** Discover — user-configured Jellyfin/Seerr rows; Jellyfin rows refresh, Seerr rows ride the batch group gate. */
 public object Discover : HomeRowModule {
     override val type = HomeSectionType.DISCOVER
+    override val descriptor = type.descriptor
+    override val edgeRefreshable = true
+}
+
+/** Leaving Soon — dated removals from the plugin snapshot; poster chassis, edge-refreshable. */
+public object LeavingSoon : HomeRowModule {
+    override val type = HomeSectionType.LEAVING_SOON
     override val descriptor = type.descriptor
     override val edgeRefreshable = true
 }

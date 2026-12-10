@@ -139,6 +139,12 @@ internal fun LibraryScreen(
     onOpenDownloadDetail: (itemId: String, openDownloadSheet: Boolean) -> Unit = { _, _ -> },
     sectionContext: LibrarySectionContext? = null,
     onBack: (() -> Unit)? = null,
+    /** Opens the Library-Wide Random Picker sheet (the shell-rooted host). */
+    onOpenRandomPicker: () -> Unit = {},
+    /** Seerr strip card tap — opens the Seerr detail. */
+    onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
+    /** Seerr strip "See all" — opens the discover hub preset. */
+    onOpenDiscover: (com.raulshma.jellyplay.core.ui.navigation.Route.SeerrDiscover) -> Unit = {},
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val folders by viewModel.folders.collectAsStateWithLifecycle()
@@ -162,6 +168,7 @@ internal fun LibraryScreen(
     // single source of truth (not the nav-arg). The nav-arg still drives the
     // LaunchedEffect below.
     val browser by viewModel.browserState.collectAsStateWithLifecycle()
+    val moreFromState by viewModel.moreFromState.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val showFilters by viewModel.showFilters.collectAsStateWithLifecycle()
@@ -199,6 +206,52 @@ internal fun LibraryScreen(
             viewModel.onEvent(LibraryUiEvent.PrefetchPhotoFolderChildUrls(snapshot.items))
         }
     }
+
+    // *arr download rings: one hoisted store read at the host;
+    // cards consume the map synchronously (zero per-card effects).
+    val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore = org.koin.compose.koinInject()
+    val arrProgress by arrProgressStore.progress.collectAsStateWithLifecycle()
+    LaunchedEffect(appendState) {
+        arrProgressStore.refresh(
+            pagedItems.itemSnapshotList.items.mapNotNull { item ->
+                com.raulshma.jellyplay.core.model.arrProgressKey(
+                    item.providerIds?.get("tmdb"),
+                    item.providerIds?.get("tvdb"),
+                )
+            }.take(48),
+        )
+    }
+    // Extended media tags: one hoisted store read at the host.
+    val mediaTagStore: com.raulshma.jellyplay.core.data.repository.MediaTagStore = org.koin.compose.koinInject()
+    val mediaTagEntries by mediaTagStore.entries.collectAsStateWithLifecycle()
+    val mediaTagEntriesByProvider by mediaTagStore.entriesByProvider.collectAsStateWithLifecycle()
+    val mediaTagConfig by mediaTagStore.config.collectAsStateWithLifecycle()
+    val mediaTagVerdicts by mediaTagStore.transcodeVerdicts.collectAsStateWithLifecycle()
+    LaunchedEffect(appendState) {
+        mediaTagStore.refresh()
+    }
+    // Tier-7 transcode probe (opt-in): once the page settles,
+    // PlaybackInfo-checks a bounded batch of visible ids off the idle path.
+    LaunchedEffect(appendState, mediaTagConfig.transcodeProbeEnabled) {
+        if (mediaTagConfig.transcodeProbeEnabled) {
+            kotlinx.coroutines.delay(1_500)
+            mediaTagStore.probeTranscodeVerdicts(pagedItems.itemSnapshotList.items.map { it.id })
+        }
+    }
+    val mediaTagHostState = androidx.compose.runtime.remember(
+        mediaTagEntries, mediaTagEntriesByProvider, mediaTagConfig, mediaTagVerdicts,
+    ) {
+        com.raulshma.jellyplay.core.ui.components.MediaTagHostState(
+            entriesById = mediaTagEntries,
+            entriesByProvider = mediaTagEntriesByProvider,
+            config = mediaTagConfig,
+            transcodeVerdicts = mediaTagVerdicts,
+        )
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.raulshma.jellyplay.core.ui.components.LocalArrProgress provides arrProgress,
+        com.raulshma.jellyplay.core.ui.components.LocalMediaTags provides mediaTagHostState,
+    ) {
 
     // Derives from the browser state (the single source of truth), not the
     // nav-arg parameter. The nav-arg still drives the
@@ -310,6 +363,17 @@ internal fun LibraryScreen(
                             hasActiveFilters = hasActiveFilters,
                             onBack = onBack,
                             openSheetState = openSheetState,
+                            onOpenRandomPicker = onOpenRandomPicker,
+                        )
+
+                        // The genre/tag "More from…" Seerr strip —
+                        // section mode only, under the header. Renders
+                        // nothing while hidden/loading, so non-genre/tag
+                        // sections are untouched.
+                        com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
+                            state = moreFromState,
+                            onItemClick = onSeerrItemClick,
+                            onSeeAll = onOpenDiscover,
                         )
 
                         LibraryContentSection(
@@ -349,4 +413,5 @@ internal fun LibraryScreen(
         resetDialogVisible = resetDialogVisible,
         openSheetState = openSheetState,
     )
+    }
 }

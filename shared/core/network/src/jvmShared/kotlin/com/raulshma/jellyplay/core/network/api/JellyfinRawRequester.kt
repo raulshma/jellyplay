@@ -208,9 +208,31 @@ internal class JellyfinRawRequester(
     }
 
     /**
+     * PUT JSON [bodyText] whose success BODY TEXT the caller needs (the
+     * tag-cache look-override write — the one plugin PUT). Mirrors
+     * [postForText]'s failure contract.
+     */
+    fun putForText(
+        path: String,
+        bodyText: String,
+        failureMessage: String,
+    ): String {
+        val session = requireSession()
+        val request = Request.Builder()
+            .url(session.base + path)
+            .tokenAuthHeader(session.token)
+            .put(bodyText.toRequestBody("application/json".toMediaType()))
+            .build()
+        return engine.okHttpClient.newCall(request).execute().useResponse { response ->
+            if (!response.isSuccessful) throw Exception("$failureMessage: ${response.code}")
+            response.body?.string().orEmpty()
+        }
+    }
+
+    /**
      * [postForText]'s optional-read twin — [getBodyText]'s contract on a POST:
      * null on ANY non-2xx, failure is "no data", never an error (the
-     * JellyPlay snapshots/import wave's degrade-to-hide reads). Same client as
+     * JellyPlay snapshots/import endpoints' degrade-to-hide reads). Same client as
      * [postForText] (no timeout clone — these are short calls).
      */
     fun postForTextOrNull(path: String, bodyText: String): String? {

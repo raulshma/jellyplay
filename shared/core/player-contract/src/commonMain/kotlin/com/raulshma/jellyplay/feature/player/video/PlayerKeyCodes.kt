@@ -52,6 +52,22 @@ public expect object PlayerKeyCodes {
     val KEYCODE_V: Int
     val KEYCODE_ESCAPE: Int
     val KEYCODE_BACK: Int
+    val KEYCODE_COMMA: Int
+    val KEYCODE_PERIOD: Int
+    val KEYCODE_Z: Int
+    val KEYCODE_S: Int
+    val KEYCODE_A: Int
+    val KEYCODE_C: Int
+    val KEYCODE_0: Int
+    val KEYCODE_1: Int
+    val KEYCODE_2: Int
+    val KEYCODE_3: Int
+    val KEYCODE_4: Int
+    val KEYCODE_5: Int
+    val KEYCODE_6: Int
+    val KEYCODE_7: Int
+    val KEYCODE_8: Int
+    val KEYCODE_9: Int
 }
 
 /**
@@ -72,6 +88,22 @@ public fun playerKeyCodeOf(key: PlayerInputKey): Int = when (key) {
     PlayerInputKey.H -> PlayerKeyCodes.KEYCODE_H
     PlayerInputKey.J -> PlayerKeyCodes.KEYCODE_J
     PlayerInputKey.L -> PlayerKeyCodes.KEYCODE_L
+    PlayerInputKey.COMMA -> PlayerKeyCodes.KEYCODE_COMMA
+    PlayerInputKey.PERIOD -> PlayerKeyCodes.KEYCODE_PERIOD
+    PlayerInputKey.Z -> PlayerKeyCodes.KEYCODE_Z
+    PlayerInputKey.S -> PlayerKeyCodes.KEYCODE_S
+    PlayerInputKey.A -> PlayerKeyCodes.KEYCODE_A
+    PlayerInputKey.C -> PlayerKeyCodes.KEYCODE_C
+    PlayerInputKey.DIGIT_0 -> PlayerKeyCodes.KEYCODE_0
+    PlayerInputKey.DIGIT_1 -> PlayerKeyCodes.KEYCODE_1
+    PlayerInputKey.DIGIT_2 -> PlayerKeyCodes.KEYCODE_2
+    PlayerInputKey.DIGIT_3 -> PlayerKeyCodes.KEYCODE_3
+    PlayerInputKey.DIGIT_4 -> PlayerKeyCodes.KEYCODE_4
+    PlayerInputKey.DIGIT_5 -> PlayerKeyCodes.KEYCODE_5
+    PlayerInputKey.DIGIT_6 -> PlayerKeyCodes.KEYCODE_6
+    PlayerInputKey.DIGIT_7 -> PlayerKeyCodes.KEYCODE_7
+    PlayerInputKey.DIGIT_8 -> PlayerKeyCodes.KEYCODE_8
+    PlayerInputKey.DIGIT_9 -> PlayerKeyCodes.KEYCODE_9
     PlayerInputKey.BRACKET_LEFT -> PlayerKeyCodes.KEYCODE_LEFT_BRACKET
     PlayerInputKey.BRACKET_RIGHT -> PlayerKeyCodes.KEYCODE_RIGHT_BRACKET
     PlayerInputKey.F1 -> PlayerKeyCodes.KEYCODE_F1
@@ -114,6 +146,22 @@ public fun playerInputKeyOf(code: Int): PlayerInputKey? = when (code) {
     PlayerKeyCodes.KEYCODE_H -> PlayerInputKey.H
     PlayerKeyCodes.KEYCODE_J -> PlayerInputKey.J
     PlayerKeyCodes.KEYCODE_L -> PlayerInputKey.L
+    PlayerKeyCodes.KEYCODE_COMMA -> PlayerInputKey.COMMA
+    PlayerKeyCodes.KEYCODE_PERIOD -> PlayerInputKey.PERIOD
+    PlayerKeyCodes.KEYCODE_Z -> PlayerInputKey.Z
+    PlayerKeyCodes.KEYCODE_S -> PlayerInputKey.S
+    PlayerKeyCodes.KEYCODE_A -> PlayerInputKey.A
+    PlayerKeyCodes.KEYCODE_C -> PlayerInputKey.C
+    PlayerKeyCodes.KEYCODE_0 -> PlayerInputKey.DIGIT_0
+    PlayerKeyCodes.KEYCODE_1 -> PlayerInputKey.DIGIT_1
+    PlayerKeyCodes.KEYCODE_2 -> PlayerInputKey.DIGIT_2
+    PlayerKeyCodes.KEYCODE_3 -> PlayerInputKey.DIGIT_3
+    PlayerKeyCodes.KEYCODE_4 -> PlayerInputKey.DIGIT_4
+    PlayerKeyCodes.KEYCODE_5 -> PlayerInputKey.DIGIT_5
+    PlayerKeyCodes.KEYCODE_6 -> PlayerInputKey.DIGIT_6
+    PlayerKeyCodes.KEYCODE_7 -> PlayerInputKey.DIGIT_7
+    PlayerKeyCodes.KEYCODE_8 -> PlayerInputKey.DIGIT_8
+    PlayerKeyCodes.KEYCODE_9 -> PlayerInputKey.DIGIT_9
     PlayerKeyCodes.KEYCODE_LEFT_BRACKET -> PlayerInputKey.BRACKET_LEFT
     PlayerKeyCodes.KEYCODE_RIGHT_BRACKET -> PlayerInputKey.BRACKET_RIGHT
     PlayerKeyCodes.KEYCODE_F1 -> PlayerInputKey.F1

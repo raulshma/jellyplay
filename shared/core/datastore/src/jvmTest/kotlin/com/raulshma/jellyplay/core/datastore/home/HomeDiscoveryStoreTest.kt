@@ -124,7 +124,7 @@ class HomeDiscoveryStoreTest {
         assertEquals(0, slice.homeAnnouncedVersion)
         assertTrue(slice.myMediaHiddenLibraryIds.isEmpty())
         assertTrue(slice.themeMusicMutedSeriesIds.isEmpty())
-        // The QoL wave-3 defaults (all opt-in — current behavior).
+        // The QoL batch-3 defaults (all opt-in — current behavior).
         assertEquals(listOf("stats_card", "genre_rail", "newsletter_banner"), slice.homePreSectionOrder)
         assertEquals(
             setOf(HomeSectionType.LATEST_MEDIA, HomeSectionType.RECENTLY_ADDED, HomeSectionType.UPCOMING),
@@ -220,7 +220,7 @@ class HomeDiscoveryStoreTest {
     @Test
     fun `home display QoL toggles round-trip`() = runTest {
         activate("userA")
-        // The display-QoL wave: opt-ins default off, defaults-on flip OFF.
+        // The display-QoL batch: opt-ins default off, defaults-on flip OFF.
         store.setHomeGreetingEnabled(true)
         store.setHomeHideSeeAll(true)
         store.setHomeShowModeSwitch(false) // default-on knob: flip OFF
@@ -505,6 +505,7 @@ class HomeDiscoveryStoreTest {
                 HomeSectionType.RECENTLY_ADDED,
                 HomeSectionType.RECOMMENDATIONS,
                 HomeSectionType.DISCOVER,
+                HomeSectionType.LEAVING_SOON,
             ),
             slice().homeSectionOrder,
         )
@@ -531,6 +532,7 @@ class HomeDiscoveryStoreTest {
                 HomeSectionType.LATEST_MEDIA,
                 HomeSectionType.RECENTLY_ADDED,
                 HomeSectionType.DISCOVER,
+                HomeSectionType.LEAVING_SOON,
             ),
             slice().homeSectionOrder,
         )
@@ -1002,6 +1004,7 @@ class HomeDiscoveryStoreTest {
                 HomeSectionType.RECENTLY_ADDED,
                 HomeSectionType.RECOMMENDATIONS,
                 HomeSectionType.DISCOVER,
+                HomeSectionType.LEAVING_SOON,
             ),
             aSlice.homeSectionOrder,
         )

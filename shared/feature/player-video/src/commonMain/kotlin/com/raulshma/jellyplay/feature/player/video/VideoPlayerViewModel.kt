@@ -174,7 +174,13 @@ class VideoPlayerViewModel(
      * persist side.
      */
     private val isAppExiting: () -> Boolean = { false },
+    /** Video bookmarks module; null in test graphs parks pins empty and add no-ops. */
+    private val videoBookmarkModule: VideoBookmarkPlayerModule? = null,
 ) : JellyPlayViewModel() {
+
+    /** Seek-bar bookmark pins for the playing item. */
+    val videoBookmarkPins: StateFlow<List<com.raulshma.jellyplay.core.model.VideoBookmarkPin>> =
+        videoBookmarkModule?.pins ?: MutableStateFlow(emptyList())
 
     private val castManager: CastManager = castManager
 
@@ -514,18 +520,23 @@ class VideoPlayerViewModel(
             // session's ONE advance verb (the variant mapping is the whole
             // arm — the engagement/binge-streak choreography lives on the
             // session).
-            is VideoPlayerUiEvent.Initialize -> playbackSession.userAdvance(
-                UserAdvance.FreshOpen(
-                    itemId = event.itemId,
-                    mediaSourceId = event.mediaSourceId,
-                    startPositionTicks = event.startPositionTicks,
-                    subtitleStreamIndex = event.subtitleStreamIndex,
-                    audioStreamIndex = event.audioStreamIndex,
-                    forceStream = event.forceStream,
-                ),
-            )
-            is VideoPlayerUiEvent.PlayEpisode ->
+            is VideoPlayerUiEvent.Initialize -> {
+                playbackSession.userAdvance(
+                    UserAdvance.FreshOpen(
+                        itemId = event.itemId,
+                        mediaSourceId = event.mediaSourceId,
+                        startPositionTicks = event.startPositionTicks,
+                        subtitleStreamIndex = event.subtitleStreamIndex,
+                        audioStreamIndex = event.audioStreamIndex,
+                        forceStream = event.forceStream,
+                    ),
+                )
+                videoBookmarkModule?.refreshFor(event.itemId)
+            }
+            is VideoPlayerUiEvent.PlayEpisode -> {
                 playbackSession.userAdvance(UserAdvance.Episode(event.episodeId, event.startPositionTicks))
+                videoBookmarkModule?.refreshFor(event.episodeId)
+            }
             is VideoPlayerUiEvent.RestartPlayback -> playbackSession.transport.restart()
             is VideoPlayerUiEvent.RetryPlayback -> retryPlayback()
             is VideoPlayerUiEvent.RetryWithEngine -> retryWithEngine(event.playerType)
@@ -556,6 +567,7 @@ class VideoPlayerViewModel(
             is VideoPlayerUiEvent.SetDialogueBoostStrength -> setDialogueBoostStrength(event.strength)
             is VideoPlayerUiEvent.ToggleVideoStats -> playbackSession.uiCommands.toggleVideoStats()
             is VideoPlayerUiEvent.ToggleAudioOnly -> toggleAudioOnly()
+            is VideoPlayerUiEvent.AddVideoBookmark -> addVideoBookmark()
             is VideoPlayerUiEvent.SetSubtitleDelay -> setSubtitleDelay(event.ms)
             is VideoPlayerUiEvent.SkipIntro -> playbackSession.skipIntro()
             is VideoPlayerUiEvent.SkipSegment -> playbackSession.skipSegment(event.segment)
@@ -1070,6 +1082,13 @@ class VideoPlayerViewModel(
 
     private fun toggleAudioOnly() {
         _uiState.update { it.copy(audioOnly = !it.audioOnly) }
+    }
+
+    /** Saves a bookmark at the live position on the playing item. */
+    private fun addVideoBookmark() {
+        val module = videoBookmarkModule ?: return
+        val itemId = playbackSession.playbackFacts().currentItemId ?: return
+        module.addAt(itemId, _currentPositionMs.value)
     }
 
     /**

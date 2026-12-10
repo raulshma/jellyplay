@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_playback_entry_chrome
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_off
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pause_details_delay_immediate
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_tv_zoom_none
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_tv_zoom_percent
 import org.koin.compose.viewmodel.koinViewModel
@@ -131,6 +132,91 @@ internal fun PlaybackPlayerChromeGroup(
                 highlighted = highlightSettingId == PlaybackRows.ShowPrevNextButtons.id,
                 onCheckedChange = { enabled ->
                     viewModel.edit { scope -> scope.videoPlayer.setVideoShowPrevNextButtons(enabled) }
+                },
+            )
+            SettingToggleItem(
+                icon = rowIcon(PlaybackRows.PipButtonEnabled),
+                title = rowTitle(PlaybackRows.PipButtonEnabled),
+                subtitle = rowSubtitle(PlaybackRows.PipButtonEnabled),
+                checked = preferences.videoPipButtonEnabled,
+                highlighted = highlightSettingId == PlaybackRows.PipButtonEnabled.id,
+                onCheckedChange = { enabled ->
+                    viewModel.edit { scope -> scope.videoPlayer.setVideoPipButtonEnabled(enabled) }
+                },
+            )
+            SettingToggleItem(
+                icon = rowIcon(PlaybackRows.JumpBackButtonEnabled),
+                title = rowTitle(PlaybackRows.JumpBackButtonEnabled),
+                subtitle = rowSubtitle(PlaybackRows.JumpBackButtonEnabled),
+                checked = preferences.videoJumpBackButtonEnabled,
+                highlighted = highlightSettingId == PlaybackRows.JumpBackButtonEnabled.id,
+                onCheckedChange = { enabled ->
+                    viewModel.edit { scope -> scope.videoPlayer.setVideoJumpBackButtonEnabled(enabled) }
+                },
+            )
+            if (SettingsScreenGroups.playbackPlayerChrome.rowAdmitted(PlaybackRows.DesktopAutoPipOnFocusLoss.id, rowFlags)) {
+                SettingToggleItem(
+                    icon = rowIcon(PlaybackRows.DesktopAutoPipOnFocusLoss),
+                    title = rowTitle(PlaybackRows.DesktopAutoPipOnFocusLoss),
+                    subtitle = rowSubtitle(PlaybackRows.DesktopAutoPipOnFocusLoss),
+                    checked = preferences.desktopAutoPipOnFocusLoss,
+                    highlighted = highlightSettingId == PlaybackRows.DesktopAutoPipOnFocusLoss.id,
+                    onCheckedChange = { enabled ->
+                        viewModel.edit { scope -> scope.videoPlayer.setDesktopAutoPipOnFocusLoss(enabled) }
+                    },
+                )
+            }
+            val pauseDetailsDelayTitle = rowTitle(PlaybackRows.PauseDetailsDelaySeconds)
+            val immediateLabel = stringResource(Res.string.settings_pause_details_delay_immediate)
+            SettingListItem(
+                icon = rowIcon(PlaybackRows.PauseDetailsDelaySeconds),
+                title = pauseDetailsDelayTitle,
+                subtitle = rowSubtitle(PlaybackRows.PauseDetailsDelaySeconds),
+                trailingText = if (preferences.pauseDetailsDelaySeconds <= 0) {
+                    immediateLabel
+                } else {
+                    "${preferences.pauseDetailsDelaySeconds}s"
+                },
+                highlighted = highlightSettingId == PlaybackRows.PauseDetailsDelaySeconds.id,
+                onClick = {
+                    val options = listOf(0, 1, 2, 3, 5, 10, 15, 30, 60)
+                    activePicker.value = pickerChip(
+                        title = pauseDetailsDelayTitle,
+                        values = options,
+                        current = preferences.pauseDetailsDelaySeconds,
+                        label = { sec -> if (sec <= 0) immediateLabel else "${sec}s" },
+                        onSelect = { sec -> viewModel.edit { it.videoPlayer.setPauseDetailsDelaySeconds(sec) } },
+                    )
+                },
+            )
+            SettingToggleItem(
+                icon = rowIcon(PlaybackRows.PauseDetailsTapToResume),
+                title = rowTitle(PlaybackRows.PauseDetailsTapToResume),
+                subtitle = rowSubtitle(PlaybackRows.PauseDetailsTapToResume),
+                checked = preferences.pauseDetailsTapToResume,
+                highlighted = highlightSettingId == PlaybackRows.PauseDetailsTapToResume.id,
+                onCheckedChange = { enabled ->
+                    viewModel.edit { scope -> scope.videoPlayer.setPauseDetailsTapToResume(enabled) }
+                },
+            )
+            SettingToggleItem(
+                icon = rowIcon(PlaybackRows.PlayerOsdRatingsEnabled),
+                title = rowTitle(PlaybackRows.PlayerOsdRatingsEnabled),
+                subtitle = rowSubtitle(PlaybackRows.PlayerOsdRatingsEnabled),
+                checked = preferences.playerOsdRatingsEnabled,
+                highlighted = highlightSettingId == PlaybackRows.PlayerOsdRatingsEnabled.id,
+                onCheckedChange = { enabled ->
+                    viewModel.edit { scope -> scope.videoPlayer.setPlayerOsdRatingsEnabled(enabled) }
+                },
+            )
+            SettingToggleItem(
+                icon = rowIcon(PlaybackRows.PlaybackAdvisoryCardEnabled),
+                title = rowTitle(PlaybackRows.PlaybackAdvisoryCardEnabled),
+                subtitle = rowSubtitle(PlaybackRows.PlaybackAdvisoryCardEnabled),
+                checked = preferences.playbackAdvisoryCardEnabled,
+                highlighted = highlightSettingId == PlaybackRows.PlaybackAdvisoryCardEnabled.id,
+                onCheckedChange = { enabled ->
+                    viewModel.edit { scope -> scope.videoPlayer.setPlaybackAdvisoryCardEnabled(enabled) }
                 },
             )
             val swipeSensitivityTitle = rowTitle(PlaybackRows.SwipeSensitivity)
@@ -307,7 +393,7 @@ internal fun PlaybackPlayerChromeGroup(
                 onCheckedChange = { viewModel.edit { scope -> scope.videoPlayer.setVideoEpisodeBrowserHideWatched(it) } },
             )
 
-            // ── The second QoL wave: transport/HUD cadence + ─────────
+            // ── The second QoL batch: transport/HUD cadence + ─────────
             // preset families. All advanced rows without extra gates (same
             // admission shape as the cluster above).
             val tvTimeoutScaleTitle = rowTitle(PlaybackRows.TvTimeoutScale)

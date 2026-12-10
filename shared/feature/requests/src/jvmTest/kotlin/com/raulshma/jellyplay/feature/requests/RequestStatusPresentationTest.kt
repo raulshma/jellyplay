@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrMediaStatus
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestStatus
 import com.raulshma.jellyplay.feature.requests.generated.resources.Res
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_available
+import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_blocklisted
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_declined
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_deleted
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_failed
@@ -60,6 +61,15 @@ class RequestStatusPresentationTest {
         )
     }
 
+    @Test
+    fun `pending request on blocklisted media shows pending not blocklisted`() {
+        // Same reasoning as deleted: a re-request is what lifts the blocklist.
+        assertEquals(
+            Res.string.requests_status_pending to StatusColors.pending,
+            presentation(SeerrRequestStatus.PENDING, SeerrMediaStatus.BLOCKLISTED),
+        )
+    }
+
     // ── Media-status arms (request status defers) ──────────────────────
 
     @Test
@@ -103,6 +113,14 @@ class RequestStatusPresentationTest {
     }
 
     @Test
+    fun `blocklisted media shows blocklisted in the warning color`() {
+        assertEquals(
+            Res.string.requests_status_blocklisted to StatusColors.warning,
+            presentation(SeerrRequestStatus.COMPLETED, SeerrMediaStatus.BLOCKLISTED),
+        )
+    }
+
+    @Test
     fun `unknown media shows unknown with the caller's theme color`() {
         // The one theme-role branch: the table passes the caller-resolved
         // onSurfaceVariant through untouched.
@@ -125,6 +143,7 @@ class RequestStatusPresentationTest {
                     SeerrMediaStatus.PROCESSING -> Res.string.requests_status_processing
                     SeerrMediaStatus.PARTIALLY_AVAILABLE -> Res.string.requests_status_partially_available
                     SeerrMediaStatus.PENDING -> Res.string.requests_status_pending
+                    SeerrMediaStatus.BLOCKLISTED -> Res.string.requests_status_blocklisted
                     SeerrMediaStatus.DELETED -> Res.string.requests_status_deleted
                     SeerrMediaStatus.UNKNOWN -> Res.string.requests_status_unknown
                 },

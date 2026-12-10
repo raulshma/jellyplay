@@ -330,6 +330,12 @@
     <string name="settings_video_resume_chip_ms_subtitle">\'탭하여 다시 시작\' 칩이 유지되는 시간(0 = 안 함)</string>
     <string name="settings_video_show_prev_next_buttons">이전/다음 버튼</string>
     <string name="settings_video_show_prev_next_buttons_subtitle">재생 버튼 옆에 에피소드 건너뛰기 버튼을 표시합니다</string>
+    <string name="settings_video_pip_button_enabled">PIP 버튼</string>
+    <string name="settings_video_pip_button_enabled_subtitle">플레이어 헤더에 화면 속 화면(PIP) 버튼을 표시합니다</string>
+    <string name="settings_video_jump_back_button_enabled">이전 위치로 이동 버튼</string>
+    <string name="settings_video_jump_back_button_enabled_subtitle">직전 탐색 위치로 되돌아가는 빠른 버튼을 표시합니다</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss">포커스 해제 시 자동 미니 플레이어</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss_subtitle">다른 창으로 전환하거나 최소화할 때 자동으로 플로팅 PIP 창을 엽니다</string>
     <string name="settings_video_playback_diagnostics">재생 진단</string>
     <string name="settings_video_playback_diagnostics_subtitle">실시간 네트워크 처리량 및 버퍼링 텔레메트리 표시</string>
     <string name="settings_video_swipe_sensitivity">스와이프 감도</string>
@@ -386,4 +392,15 @@
     <string name="settings_video_autoplay_wifi_only_subtitle">종량제 연결에서는 다음 에피소드 자동 재생을 건너뜁니다</string>
     <string name="settings_video_confirm_exit">종료 확인</string>
     <string name="settings_video_confirm_exit_subtitle">뒤로 가기를 누르면 플레이어를 닫기 전에 먼저 묻습니다</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="settings_pause_details_delay_seconds">일시정지 상세 정보 지연</string>
+    <string name="settings_pause_details_delay_seconds_subtitle">일시정지 상세 오버레이가 표시되기 전 대기 시간</string>
+    <string name="settings_pause_details_delay_immediate">즉시</string>
+    <string name="settings_pause_details_tap_to_resume">일시정지 상세 화면 탭하여 재개</string>
+    <string name="settings_pause_details_tap_to_resume_subtitle">일시정지 상세 패널을 탭하면 재생을 다시 시작합니다</string>
+    <string name="settings_player_osd_ratings_enabled">플레이어 OSD에 평점 표시</string>
+    <string name="settings_player_osd_ratings_enabled_subtitle">상단 바에 관람 등급, 별점 및 평론가 점수를 표시합니다</string>
+    <string name="settings_playback_advisory_card_enabled">재생 시작 콘텐츠 안내 카드</string>
+    <string name="settings_playback_advisory_card_enabled_subtitle">재생 시작 시 5초 동안 관람 등급 안내 카드를 표시합니다</string>
 </resources>

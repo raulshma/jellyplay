@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrMediaStatus
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestStatus
 import com.raulshma.jellyplay.feature.requests.generated.resources.Res
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_available
+import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_blocklisted
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_declined
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_deleted
 import com.raulshma.jellyplay.feature.requests.generated.resources.requests_status_failed
@@ -26,9 +27,10 @@ import org.jetbrains.compose.resources.StringResource
  *
  * Branch precedence (unchanged, just named now): the REQUEST status outranks
  * the media status for DECLINED and FAILED (an admin outcome always shows as
- * such), and a PENDING request on DELETED media shows "pending" — the request
- * is waiting for approval to re-request, so "deleted" would mislabel it.
- * Everything else defers to the effective media status.
+ * such), and a PENDING request on DELETED or BLOCKLISTED media shows
+ * "pending" — the request is waiting for approval to re-request, so the
+ * media label would mislabel it. Everything else defers to the effective
+ * media status.
  *
  * Placement (the topology call): the label strings are THIS feature's
  * compose-resources (the requests Res class), which core modules and sibling
@@ -51,13 +53,17 @@ internal fun requestStatusPresentation(
 ): Pair<StringResource, Color> = when {
     requestStatus == SeerrRequestStatus.DECLINED -> Res.string.requests_status_declined to StatusColors.error
     requestStatus == SeerrRequestStatus.FAILED -> Res.string.requests_status_failed to StatusColors.error
-    requestStatus == SeerrRequestStatus.PENDING && mediaStatus == SeerrMediaStatus.DELETED ->
+    requestStatus == SeerrRequestStatus.PENDING &&
+        (mediaStatus == SeerrMediaStatus.DELETED || mediaStatus == SeerrMediaStatus.BLOCKLISTED) ->
         Res.string.requests_status_pending to StatusColors.pending
     else -> when (mediaStatus) {
         SeerrMediaStatus.AVAILABLE -> Res.string.requests_status_available to StatusColors.available
         SeerrMediaStatus.PROCESSING -> Res.string.requests_status_processing to StatusColors.info
         SeerrMediaStatus.PARTIALLY_AVAILABLE -> Res.string.requests_status_partially_available to StatusColors.pendingLight
         SeerrMediaStatus.PENDING -> Res.string.requests_status_pending to StatusColors.pending
+        // The reference chips blocklisted in amber (the blocklist is lifted by
+        // a re-request, unlike a deletion).
+        SeerrMediaStatus.BLOCKLISTED -> Res.string.requests_status_blocklisted to StatusColors.warning
         SeerrMediaStatus.DELETED -> Res.string.requests_status_deleted to StatusColors.error
         SeerrMediaStatus.UNKNOWN -> Res.string.requests_status_unknown to unknownStatusColor
     }

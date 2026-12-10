@@ -107,6 +107,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_swit
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_episode_cd
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_unwatched
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_watched
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_season_search_releases
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_missing_badge
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_season_empty_description
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_season_empty_title
@@ -363,6 +364,8 @@ internal fun rememberDetailSeasonsBand(
             onEpisodeLongPress = callbacks.screen.onMediaQuickActions,
             onFocusedEpisodeChange = callbacks.screen.onFocusedMediaItem,
             onEpisodeDeleteClick = { episode -> callbacks.download.onDeleteEpisode(episode.id) },
+            canSearchSeasonReleases = callbacks.seasons.canSearchSeasonReleases,
+            onSearchSeasonReleases = callbacks.seasons.onSearchSeasonReleases,
         )
     }
     val selection = remember(item.id) { SeasonsBandSelection() }
@@ -824,6 +827,19 @@ internal fun SeasonsSectionHeader(
                     },
                     leadingIcon = { Icon(Tabler.Outline.EyeOff, contentDescription = null) },
                 )
+                if (callbacks.canSearchSeasonReleases) {
+                    val seasonNumber = season.indexNumber ?: season.seasonNumber
+                    if (seasonNumber != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.detail_season_search_releases)) },
+                            onClick = {
+                                menuExpanded = false
+                                callbacks.onSearchSeasonReleases(seasonNumber)
+                            },
+                            leadingIcon = { Icon(Tabler.Outline.Search, contentDescription = null) },
+                        )
+                    }
+                }
             }
         }
     }

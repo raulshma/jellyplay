@@ -83,6 +83,16 @@ private fun dayLabel(serial: String): String = when (serial) {
     else -> serial
 }
 
+/**
+ * The schedule adder's ONE time-picker slot — replaces the former
+ * `pickingStart` / `pickingEnd` boolean pair, whose both-true state stacked
+ * two time pickers over each other.
+ */
+internal enum class AccessScheduleTimePicker {
+    Start,
+    End,
+}
+
 /** Formats a Double hour (13.5) as "HH:mm". */
 private fun Double.toTimeString() =
     "%02d:%02d".format(Locale.ROOT, toInt(), ((this % 1) * 60).toInt())
@@ -151,8 +161,7 @@ private fun ScheduleAdderDialog(
     onSave: (UserAccessSchedule) -> Unit,
 ) {
     var day by remember { mutableStateOf("Everyday") }
-    var pickingStart by remember { mutableStateOf(false) }
-    var pickingEnd by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<AccessScheduleTimePicker?>(null) }
     var startHour by remember { mutableStateOf(8.0) }
     var endHour by remember { mutableStateOf(22.0) }
 
@@ -182,10 +191,10 @@ private fun ScheduleAdderDialog(
                     modifier = Modifier.padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    OutlinedButton(onClick = { pickingStart = true }) {
+                    OutlinedButton(onClick = { picking = AccessScheduleTimePicker.Start }) {
                         Text(stringResource(Res.string.admin_start_time, startHour.toTimeString()))
                     }
-                    OutlinedButton(onClick = { pickingEnd = true }) {
+                    OutlinedButton(onClick = { picking = AccessScheduleTimePicker.End }) {
                         Text(stringResource(Res.string.admin_end_time, endHour.toTimeString()))
                     }
                 }
@@ -202,25 +211,25 @@ private fun ScheduleAdderDialog(
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.admin_cancel)) } },
     )
 
-    if (pickingStart) {
+    if (picking == AccessScheduleTimePicker.Start) {
         TimePickerDialog(
             initialHour = startHour.toInt(),
             initialMinute = ((startHour % 1) * 60).toInt(),
-            onCancel = { pickingStart = false },
+            onCancel = { picking = null },
             onConfirm = { h, m ->
                 startHour = h + m / 60.0
-                pickingStart = false
+                picking = null
             },
         )
     }
-    if (pickingEnd) {
+    if (picking == AccessScheduleTimePicker.End) {
         TimePickerDialog(
             initialHour = endHour.toInt(),
             initialMinute = ((endHour % 1) * 60).toInt(),
-            onCancel = { pickingEnd = false },
+            onCancel = { picking = null },
             onConfirm = { h, m ->
                 endHour = h + m / 60.0
-                pickingEnd = false
+                picking = null
             },
         )
     }

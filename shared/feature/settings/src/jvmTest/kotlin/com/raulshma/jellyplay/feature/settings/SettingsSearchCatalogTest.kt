@@ -93,11 +93,11 @@ class SettingsSearchCatalogTest {
         // views 22 + Detail screen 17 visible + the advanced "Density &
         // limits" 13 — the phase-5 reclassification), and the Theme leaf's
         // expert groups.
-        assertEquals(4, SettingsScreenGroups.appearanceHub.items.size)
-        assertEquals(21, SettingsScreenGroups.appearanceTheme.items.size)
+        assertEquals(5, SettingsScreenGroups.appearanceHub.items.size)
+        assertEquals(24, SettingsScreenGroups.appearanceTheme.items.size)
         assertEquals(13, SettingsScreenGroups.appearanceNavigation.items.size)
         assertEquals(22, SettingsScreenGroups.appearanceLibraryViews.items.size)
-        assertEquals(17, SettingsScreenGroups.appearanceDetail.items.size)
+        assertEquals(18, SettingsScreenGroups.appearanceDetail.items.size)
         assertEquals(13, SettingsScreenGroups.appearanceDetailTuning.items.size)
         // The master level row lives in the hub's level group now; the
         // Theme leaf's Performance group keeps only the Reduce Motion toggle.
@@ -117,7 +117,7 @@ class SettingsSearchCatalogTest {
         assertEquals(8, SettingsScreenGroups.playbackHub.items.size)
         assertEquals(45, SettingsScreenGroups.playbackBasics.items.size)
         assertEquals(10, SettingsScreenGroups.playbackControls.items.size)
-        assertEquals(29, SettingsScreenGroups.playbackPlayerChrome.items.size)
+        assertEquals(36, SettingsScreenGroups.playbackPlayerChrome.items.size)
         // 26 + the issue #186 pair: the spec-backed performance-profile row
         // beside Streaming Quality and the residual Re-detect action row
         // (admitted only while the profile is AUTO, but always declared).
@@ -228,7 +228,7 @@ class SettingsSearchCatalogTest {
     /**
      * The video-performance-profile search entry (issue #186): the spec side
      * declares the semantics + resource keys in core:datastore, and the fused
-     * UI row (`PlaybackRows.VideoPerformanceProfile`, a separate wave) binds
+     * UI row (`PlaybackRows.VideoPerformanceProfile`, a separate batch) binds
      * them into the catalog — the binding's `verifyResourceKey` fails fast at
      * catalog init unless the declared keys match these generated resources.
      * Pinned here so the binding contract is stated and checked before the

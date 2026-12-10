@@ -270,6 +270,12 @@
     <string name="player_video_av_sync_decrease">减少 %1$s</string>
     <string name="player_video_av_sync_increase">增加 %1$s</string>
     <string name="player_video_picture_in_picture">画中画</string>
+    <string name="player_video_jump_back">返回上次位置</string>
+    <string name="player_video_pip_active_title">正在画中画播放</string>
+    <string name="player_video_pip_return_to_window">返回主窗口</string>
+    <string name="player_video_pip_close">关闭画中画</string>
+    <string name="player_video_pip_skip_back">快退</string>
+    <string name="player_video_pip_skip_forward">快进</string>
     <string name="player_video_play_next">播放下一集</string>
     <string name="player_video_turn_on_autoplay">开启自动播放</string>
     <string name="player_video_enter_pin">输入 PIN</string>
@@ -400,7 +406,7 @@
     <string name="player_video_preset_delete_a11y">删除预设 %1$s</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="player_video_transcode_switched">已切换到转码流 — 正在重新缓冲</string>
     <string name="player_video_direct_play_unavailable">此项目不支持直接播放 — 将回退到转码</string>
     <string name="player_video_vlc_client_cert_unsupported">VLC 引擎不支持客户端证书 — mTLS 服务器请改用 ExoPlayer 或 mpv</string>
@@ -494,4 +500,23 @@
     <string name="player_video_recovery_switch_engine">切换到 %1$s</string>
     <string name="player_video_recovery_switch_engine_generic">切换引擎</string>
     <string name="player_video_recovery_boost_buffer">增大缓冲（30 秒）</string>
+
+    <string name="player_video_subtitle_cue_search_title">按听到的台词同步</string>
+    <string name="player_video_subtitle_cue_search_button">按听到的台词同步</string>
+    <string name="player_video_subtitle_cue_search_placeholder">搜索听到的台词…</string>
+    <string name="player_video_subtitle_cue_search_heard_at">听到时间：%1$s</string>
+    <string name="player_video_subtitle_cue_search_matches">%1$d / %2$d 行</string>
+    <string name="player_video_subtitle_cue_search_loading">正在加载字幕行…</string>
+    <string name="player_video_subtitle_cue_search_image_notice">图形字幕（PGS/VOBSUB）不包含可搜索文本。请使用 +/− 按钮手动调节延迟。</string>
+    <string name="player_video_subtitle_cue_search_empty">当前字幕轨道没有可搜索的字幕行。</string>
+    <string name="player_video_subtitle_cue_search_no_matches">没有找到匹配“%1$s”的字幕行。</string>
+    <string name="player_video_subtitle_cue_search_jump">跳转到该行</string>
+    <string name="player_video_subtitle_cue_search_clamped">%1$s（已限制范围）</string>
+    <string name="player_video_subtitle_cue_search_hint">点击刚听到的台词即可自动同步字幕时间。</string>
+
+    <!-- Pause details enhancements & playback advisory card -->
+    <string name="pause_details_tap_to_resume">点击任意位置恢复播放</string>
+    <string name="pause_details_watched_percent">已观看 %1$d%%</string>
+    <string name="player_advisory_rated">分级 %1$s</string>
+    <string name="player_video_add_bookmark">在此添加书签</string>
 </resources>

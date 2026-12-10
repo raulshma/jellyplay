@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.data.di
 
+import com.raulshma.jellyplay.core.data.random.RandomPickerController
+import com.raulshma.jellyplay.core.data.random.RandomPickerControllerImpl
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.repository.AuthRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.BookTocCacheRepository
@@ -11,6 +13,19 @@ import com.raulshma.jellyplay.core.data.repository.ClientCertificateRepositoryIm
 import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceRepository
 import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepository
+import com.raulshma.jellyplay.core.data.repository.CatchUpRepository
+import com.raulshma.jellyplay.core.data.repository.CatchUpRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.ActiveStreamsRepository
+import com.raulshma.jellyplay.core.data.repository.ActiveStreamsRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.BrandingRepository
+import com.raulshma.jellyplay.core.data.repository.BrandingRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.CacheInvalidationCoordinator
+import com.raulshma.jellyplay.core.data.repository.LeavingSoonRepository
+import com.raulshma.jellyplay.core.data.repository.LeavingSoonRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.OpsRepository
+import com.raulshma.jellyplay.core.data.repository.OpsRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.MediaTagStore
+import com.raulshma.jellyplay.core.data.repository.MediaTagStoreImpl
 import com.raulshma.jellyplay.core.data.repository.MetadataEditorRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.MoodPlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
@@ -21,6 +36,8 @@ import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.PublicUserDirectory
+import com.raulshma.jellyplay.core.data.repository.PublicUserDirectoryImpl
 import com.raulshma.jellyplay.core.data.repository.RealtimeConnection
 import com.raulshma.jellyplay.core.data.repository.ReaderAnnotationsRepository
 import com.raulshma.jellyplay.core.data.repository.ReaderAnnotationsRepositoryImpl
@@ -33,7 +50,19 @@ import com.raulshma.jellyplay.core.data.repository.SelfSignedTrustRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.ServerBackupMetadataStore
 import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepository
 import com.raulshma.jellyplay.core.data.repository.ServerDiscoveryRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.HiddenContentRepository
+import com.raulshma.jellyplay.core.data.repository.HiddenContentRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.ArrProgressStore
+import com.raulshma.jellyplay.core.data.repository.ArrProgressStoreImpl
+import com.raulshma.jellyplay.core.data.repository.MaintenanceRepository
+import com.raulshma.jellyplay.core.data.repository.MaintenanceRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SmartPlaylistRepository
+import com.raulshma.jellyplay.core.data.repository.SocialRepository
+import com.raulshma.jellyplay.core.data.repository.SocialRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.VideoBookmarksRepository
+import com.raulshma.jellyplay.core.data.repository.VideoBookmarksRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository
+import com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.StoragePolicy
 import com.raulshma.jellyplay.core.data.repository.WatchHistoryRepository
 import com.raulshma.jellyplay.core.data.repository.WatchHistoryRepositoryImpl
@@ -99,6 +128,13 @@ internal val dataRepositoriesModule: Module = module {
     // granted set arrives per call — so the impl single takes no deps.
     single { SelfSignedTrustRepositoryImpl() }
     single<SelfSignedTrustRepository> { get<SelfSignedTrustRepositoryImpl>() }
+
+    // Another auth-cluster narrow seam (the same ratchet escape hatch): the
+    // anonymous public-user directory behind the login screen's avatar strip.
+    // One delegate over AuthApiClient's token-less client — the anonymous
+    // client rule is the network client's to keep — and no own state.
+    single { PublicUserDirectoryImpl(authApiClient = get()) }
+    single<PublicUserDirectory> { get<PublicUserDirectoryImpl>() }
 
     // The client-certificate half of the same Server Management screen: the
     // feature-visible seam over core:network's ClientCertificateManager (the
@@ -175,6 +211,153 @@ internal val dataRepositoriesModule: Module = module {
     }
     single<BookmarksSyncRepository> { get<BookmarksSyncRepositoryImpl>() }
 
+    // Spoiler Guard state (`spoiler-guard` feature): server-owned
+    // protections/pending/overrides mirrored into the shared user-preferences
+    // DataStore (offline fallback) — the JellyPushRepository precedent.
+    single {
+        SpoilerGuardRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<SpoilerGuardRepository> { get<SpoilerGuardRepositoryImpl>() }
+
+    // Hidden Content state (`hidden-content` feature): server-owned
+    // suppressions mirrored into the shared preferences DataStore, with the
+    // one-time legacy migration off the home-discovery store.
+    single {
+        HiddenContentRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+            homeDiscoveryStore = get(),
+            preferencesEditor = get(),
+        )
+    }
+    single<HiddenContentRepository> { get<HiddenContentRepositoryImpl>() }
+
+    // Video bookmarks (`video-bookmarks` feature): server pins
+    // mirrored into the shared preferences DataStore (offline playback pins).
+    single {
+        VideoBookmarksRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<VideoBookmarksRepository> { get<VideoBookmarksRepositoryImpl>() }
+
+    // Household social: reviews + activity feed over the plugin
+    // routes, gated per feature (user-reviews / activity-feed).
+    single {
+        SocialRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+        )
+    }
+    single<SocialRepository> { get<SocialRepositoryImpl>() }
+
+    // Maintenance Mode: window state mirror refreshed by SSE
+    // transitions + a 60s countdown tick (events face from the profile-sync
+    // module graph — same instance the session coordinator starts).
+    single {
+        MaintenanceRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            eventsRepository = getOrNull(),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<MaintenanceRepository> { get<MaintenanceRepositoryImpl>() }
+
+    // Arr progress + import pickup: the hoisted ring store over
+    // the arr-bridge routes; arrivals stream off the events repository.
+    single {
+        ArrProgressStoreImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            eventsRepository = getOrNull(),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<ArrProgressStore> { get<ArrProgressStoreImpl>() }
+
+    // Extended media tags: the hoisted tag-cache store over the
+    // tag-cache routes; config rides the library slice, identity comes from
+    // the server-identity store, and deltas mirror into user preferences.
+    single {
+        MediaTagStoreImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            identityStore = get(),
+            libraryStore = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+            playbackClient = get(),
+        )
+    }
+    single<MediaTagStore> { get<MediaTagStoreImpl>() }
+
+    // Catch Up triage: deck-action log + dismissed mirror + sampling.
+    single {
+        CatchUpRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+            libraryApiClient = get(),
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+    single<CatchUpRepository> { get<CatchUpRepositoryImpl>() }
+
+    // Leaving Soon: snapshot + provider actions over the plugin routes.
+    single {
+        LeavingSoonRepositoryImpl(
+            routes = get(),
+            statusStore = get(),
+            featureGate = get(),
+        )
+    }
+    single<LeavingSoonRepository> { get<LeavingSoonRepositoryImpl>() }
+
+    // Server ops: branding mirror, active-streams reads, admin ops.
+    single {
+        BrandingRepositoryImpl(routes = get(), statusStore = get(), featureGate = get())
+    }
+    single<BrandingRepository> { get<BrandingRepositoryImpl>() }
+    single {
+        ActiveStreamsRepositoryImpl(routes = get(), statusStore = get(), featureGate = get())
+    }
+    single<ActiveStreamsRepository> { get<ActiveStreamsRepositoryImpl>() }
+    single {
+        OpsRepositoryImpl(routes = get(), statusStore = get(), featureGate = get())
+    }
+    single<OpsRepository> { get<OpsRepositoryImpl>() }
+
+    // Cache wipe coordinator: epoch compare at start + live
+    // broadcasts; started by construction on the application scope.
+    single {
+        CacheInvalidationCoordinator(
+            opsRepository = get(),
+            invalidator = get(),
+            events = getOrNull<com.raulshma.jellyplay.core.data.repository.JellyPlayEventsRepository>()?.events,
+            dataStore = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.userPreferencesDataStore),
+            scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
+        )
+    }
+
     single { BookTocCacheRepositoryImpl(dao = get(), timeSource = get()) }
     single<BookTocCacheRepository> { get<BookTocCacheRepositoryImpl>() }
 
@@ -207,6 +390,17 @@ internal val dataRepositoriesModule: Module = module {
     single { SmartPlaylistRepository(get(), get()) }
 
     single { MoodPlaylistRepository(get(), get(), get()) }
+
+    single {
+        RandomPickerControllerImpl(
+            libraryApiClient = get(),
+            collectionApiClient = get(),
+            playlistApiClient = get(),
+            playlistEntriesApiClient = get(),
+            libraryStore = get(),
+        )
+    }
+    single<RandomPickerController> { get<RandomPickerControllerImpl>() }
 
     // The byte-cap rule previously built by DataModule.provideStoragePolicy —
     // same stores, same DAO-backed suspend aggregate.

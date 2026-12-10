@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.settings.di
 import com.raulshma.jellyplay.feature.settings.AboutViewModel
 import com.raulshma.jellyplay.feature.settings.AdvancedSettingsGate
 import com.raulshma.jellyplay.feature.settings.AppearanceSettingsViewModel
+import com.raulshma.jellyplay.feature.settings.MediaTagSettingsViewModel
 import com.raulshma.jellyplay.feature.settings.HomeSettingsViewModel
 import com.raulshma.jellyplay.feature.settings.ArrSettingsViewModel
 import com.raulshma.jellyplay.feature.settings.AudioSettingsViewModel
@@ -138,6 +139,15 @@ val settingsModule: Module = module {
 
     viewModelOf(::AppearanceSettingsViewModel)
 
+    // Poster & Media Tags studio: config writes ride the library
+    // slice; admin faces ride the hoisted media-tag store.
+    viewModel {
+        MediaTagSettingsViewModel(
+            libraryStore = get(),
+            mediaTagStore = get(),
+        )
+    }
+
     // The Performance hub (the master level dial + the granular overrides +
     // the ExoPlayer buffer quartet). Reads the appearance + playback stores
     // directly (the hub's fields live on their slices) and writes through the
@@ -168,7 +178,16 @@ val settingsModule: Module = module {
         )
     }
 
-    viewModelOf(::InputBindingsViewModel)
+    // Hand-written, not viewModelOf: syncRepository rides getOrNull so unit
+    // tests and plugin-absent environments stay seam-free while production
+    // surfaces admin-forced binding locks via ProfileSyncRepository.forcedKeys.
+    viewModel {
+        InputBindingsViewModel(
+            projections = get(),
+            editor = get(),
+            syncRepository = getOrNull(),
+        )
+    }
 
     viewModelOf(::AudioSettingsViewModel)
 

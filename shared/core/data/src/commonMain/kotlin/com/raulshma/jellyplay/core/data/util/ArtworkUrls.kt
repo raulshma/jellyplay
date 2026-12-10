@@ -54,6 +54,12 @@ interface ArtworkUrls {
     /** The item's clear-logo with its own tag (details title block). */
     fun logo(item: MediaItem): String
 
+    /** Clear-logo for an arbitrary id (e.g. parent series logo when an episode has no own logo). */
+    fun logoFor(itemId: String, tag: String? = null): String = ""
+
+    /** Disc artwork for an item when a server Disc image tag is present. */
+    fun disc(item: MediaItem, tag: String? = null): String = ""
+
     /**
      * A credited person's portrait with their own tag. Empty when the person
      * carries no portrait tag: the tag is what says the portrait exists
@@ -111,6 +117,12 @@ class DefaultArtworkUrls(
 
     override fun logo(item: MediaItem): String =
         provider.getLogoUrl(item.id, tag = item.imageTags.logo)
+
+    override fun logoFor(itemId: String, tag: String?): String =
+        provider.getLogoUrl(itemId, tag = tag)
+
+    override fun disc(item: MediaItem, tag: String?): String =
+        provider.getDiscUrl(item.id, tag = tag)
 
     override fun personPortrait(person: PersonInfo, maxWidth: Int): String =
         if (person.hasPortrait()) {

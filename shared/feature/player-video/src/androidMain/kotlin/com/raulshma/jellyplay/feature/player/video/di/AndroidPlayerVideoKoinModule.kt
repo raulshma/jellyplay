@@ -22,6 +22,7 @@ import com.raulshma.jellyplay.feature.player.video.PlayerStores
 import com.raulshma.jellyplay.feature.player.video.PlayerSubtitleSources
 import com.raulshma.jellyplay.feature.player.video.PlayerVideoMessageBus
 import com.raulshma.jellyplay.feature.player.video.PostPlaybackDeleteSources
+import com.raulshma.jellyplay.feature.player.video.VideoBookmarkPlayerModule
 import com.raulshma.jellyplay.feature.player.video.VideoMediaSessionFactory
 import com.raulshma.jellyplay.feature.player.video.VideoPlayerPlatform
 import com.raulshma.jellyplay.feature.player.video.VideoPlayerViewModel
@@ -279,6 +280,13 @@ fun androidPlayerVideoModule(context: Context): Module = module {
                 invalidateAfterDelete = { itemId, seriesIdHint ->
                     get<MediaRepositoryCacheInvalidation>().invalidateForUserDataChange(itemId, seriesIdHint)
                 },
+            ),
+            // Video bookmarks: extracted player module over the
+            // core:data repository single + the detail-read seam.
+            videoBookmarkModule = VideoBookmarkPlayerModule(
+                repository = get(),
+                detailFeed = get(),
+                scope = get(com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers.applicationScope),
             ),
         )
     }

@@ -6,10 +6,15 @@ import com.raulshma.jellyplay.core.data.repository.ArrReleaseOperations
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchEvent
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchState
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchStateMachine
+import com.raulshma.jellyplay.core.model.arr.ReleaseSort
+import com.raulshma.jellyplay.core.model.arr.needsOverride
 import com.raulshma.jellyplay.core.data.repository.ArrReleaseCacheUnavailable
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.Res
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.releaseSearch_grab_sent
+import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
+import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_grab_sent
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -103,7 +108,7 @@ class ReleaseSearchViewModel(
                 .fold(
                     onSuccess = {
                         messageChannel.trySend(
-                            ArrQueueMessage.Info(Res.string.releaseSearch_grab_sent, listOf(release.title)),
+                            ArrQueueMessage.Info(CoreUiRes.string.releaseSearch_grab_sent, listOf(release.title)),
                         )
                         apply(ReleaseSearchEvent.GrabSucceeded(release))
                         dismiss()

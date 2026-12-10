@@ -120,10 +120,9 @@ internal fun DesktopSoftwareVideoPane(
     effectiveZoom: Float,
     onSurfaceCreated: (Any?) -> Unit,
     onSurfaceUpdate: () -> Unit,
+    /** True while the floating desktop PiP window owns frame pulling. */
+    pausedForPip: Boolean = false,
 ) {
-    var surfaceSizePx by remember { mutableStateOf(IntSize.Zero) }
-    var frameBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-
     // Screen parity with the SwingPanel host: the factory/update callbacks run
     // exactly once when the surface attaches (the screen applies the subtitle
     // style snapshot inside onSurfaceCreated). The sw path has no platform
@@ -133,6 +132,55 @@ internal fun DesktopSoftwareVideoPane(
         onSurfaceUpdate()
         onDispose {
             onSurfaceCreated(null)
+        }
+    }
+
+    DesktopSoftwareFrameCanvas(
+        surface = surface,
+        playingFlow = playingFlow,
+        playbackStateFlow = playbackStateFlow,
+        effectiveZoom = effectiveZoom,
+        paused = pausedForPip,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+/**
+ * Public desktop PiP video canvas sharing the exact same software-frame pull
+ * pipeline as [DesktopSoftwareVideoPane] so the floating mini-window renders
+ * live mpv frames without restarting the engine or interrupting audio.
+ */
+@Composable
+fun DesktopPipVideoPane(
+    surface: SoftwareFrameVideoSurface,
+    playingFlow: StateFlow<Boolean>,
+    playbackStateFlow: StateFlow<EnginePlaybackState>,
+    modifier: Modifier = Modifier,
+) {
+    DesktopSoftwareFrameCanvas(
+        surface = surface,
+        playingFlow = playingFlow,
+        playbackStateFlow = playbackStateFlow,
+        effectiveZoom = 1f,
+        paused = false,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun DesktopSoftwareFrameCanvas(
+    surface: SoftwareFrameVideoSurface,
+    playingFlow: StateFlow<Boolean>,
+    playbackStateFlow: StateFlow<EnginePlaybackState>,
+    effectiveZoom: Float,
+    paused: Boolean,
+    modifier: Modifier,
+) {
+    var surfaceSizePx by remember { mutableStateOf(IntSize.Zero) }
+    var frameBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    DisposableEffect(surface) {
+        onDispose {
             frameBitmap = null
         }
     }
@@ -145,8 +193,8 @@ internal fun DesktopSoftwareVideoPane(
         }
     }
 
-    LaunchedEffect(surface, playingFlow, playbackStateFlow, sink) {
-        if (sink == null) return@LaunchedEffect
+    LaunchedEffect(surface, playingFlow, playbackStateFlow, sink, paused) {
+        if (sink == null || paused) return@LaunchedEffect
         while (isActive) {
             when (
                 val plan = SwPaneTicker.plan(
@@ -171,8 +219,7 @@ internal fun DesktopSoftwareVideoPane(
     }
 
     Canvas(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
             .background(Color.Black)
             .onSizeChanged { surfaceSizePx = it }
             .graphicsLayer {

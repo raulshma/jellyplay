@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.network.api
 
 import com.raulshma.jellyplay.core.model.ActiveSession
+import com.raulshma.jellyplay.core.model.PublicUser
 import com.raulshma.jellyplay.core.model.QuickConnectInfo
 import com.raulshma.jellyplay.core.model.QuickConnectState
 import com.raulshma.jellyplay.core.model.ServerInfo
@@ -25,6 +26,17 @@ interface AuthApiClient {
     suspend fun connectToServer(address: String): Result<ServerInfo>
 
     suspend fun getServerInfo(address: String): Result<ServerInfo>
+
+    /**
+     * The server's anonymous public-user directory (`GET /Users/Public`) at
+     * [serverAddress] — the pre-login avatar strip's data. Always a FRESH
+     * unauthenticated client bound to that address: the login screen is also
+     * reachable while a session is established (Settings → Add Server), so
+     * neither the engine's authenticated client nor its cached Quick Connect
+     * client may answer. A failed or refused call is a `Result.failure` the
+     * caller degrades on — the login form never depends on the directory.
+     */
+    suspend fun getPublicUsers(serverAddress: String): Result<List<PublicUser>>
 
     /**
      * Re-runs endpoint selection for the active server (probe the primary

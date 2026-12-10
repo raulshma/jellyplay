@@ -36,6 +36,11 @@ interface SeerrRepository {
      */
     suspend fun getTmdbReviews(tmdbId: Int, mediaType: MediaType): Result<List<TmdbReview>>
 
+    /**
+     * Requests a title. [tvdbId] is TheTVDB id Seerr hands Sonarr — resolved
+     * by Seerr itself unless the request dialog pins one for a manual TVDB
+     * match (a show TMDB maps to no TVDB id).
+     */
     suspend fun requestMedia(
         tmdbId: Int,
         mediaType: String,
@@ -44,6 +49,7 @@ interface SeerrRepository {
         profileId: Int? = null,
         rootFolder: String? = null,
         tags: List<Int>? = null,
+        tvdbId: Int? = null,
     ): Result<SeerrMediaRequest>
 
     // ── /service/ endpoints (used by request modal) ──
@@ -223,6 +229,10 @@ interface SeerrRequestLifecycle {
         rootFolder: String? = null,
         tags: List<Int>? = null,
         seasons: List<Int>? = null,
+        /** TV only — Sonarr's language profile. */
+        languageProfileId: Int? = null,
+        /** Reassigns the request to another user — only a manager may move a request. */
+        userId: Int? = null,
     ): Result<SeerrRequestItem>
 
     /** See [SeerrRepository.startPolling] for the refcount + cadence contract. */
@@ -248,4 +258,124 @@ interface SeerrAuthenticator {
     suspend fun loginLocal(email: String, password: String): Result<SeerrStatusResponse>
 
     suspend fun testApiKeyConnection(): Result<SeerrStatusResponse>
+}
+
+/**
+ * The issue family seam of [SeerrRepository]: the issue list, the report
+ * command and the moderation trio (comment / reopen / resolve). It rides the
+ * same single as the union — the over-the-impl pattern every Seerr family
+ * uses — and stays OFF the union: the list is global and the per-title badge
+ * and the Requests tab filter it client-side, so no wide-interface consumer
+ * ever needed these members. No member carries a default argument (the
+ * family-seam rule, kept for mockk captures) — seam-typed callers pass
+ * defaults explicitly.
+ */
+interface SeerrIssueTracker {
+
+    /**
+     * One page of the issues list — `GET /issue`. [filter] is Seerr's
+     * `all` / `open` / `resolved`; [sort] its `added` / `modified`. The list
+     * is global (every title), so callers filter rows by `media` client-side.
+     */
+    suspend fun getIssues(take: Int, skip: Int, filter: String, sort: String): Result<SeerrIssuePage>
+
+    /** One issue with its comments populated — `GET /issue/{id}`. */
+    suspend fun getIssue(id: Int): Result<SeerrIssue>
+
+    /**
+     * Reports an issue — `POST /issue`. [mediaId] is Seerr's INTERNAL media id
+     * (`/movie|tv/{tmdbId}` → `mediaInfo.id`), never the TMDB id; the season
+     * and episode numbers locate an episode-level problem (0 for none).
+     */
+    suspend fun reportIssue(
+        mediaId: Int,
+        issueType: SeerrIssueType,
+        problemSeason: Int,
+        problemEpisode: Int,
+        message: String,
+    ): Result<SeerrIssue>
+
+    /** Adds a comment — `POST /issue/{id}/comment`. */
+    suspend fun commentOnIssue(id: Int, message: String): Result<Unit>
+
+    /** Reopens (`POST /issue/{id}/open`) or resolves (`POST /issue/{id}/resolved`) an issue. */
+    suspend fun setIssueStatus(id: Int, open: Boolean): Result<Unit>
+}
+
+/**
+ * The request-support family seam of [SeerrRepository]: the reads that
+ * surround a request without being one — the user's quota (the request
+ * dialog's chip), the two request-relevant settings flags, the requester list
+ * behind edit-before-approve, a collection's member movies (the batch
+ * collection request) and Sonarr's candidates for a manual TVDB match. Same
+ * single as the union, off the union (no wide-interface consumer calls
+ * these); no default arguments (the family-seam rule).
+ */
+interface SeerrRequestSupport {
+
+    /** The user's rolling-window request quota — `GET /user/{id}/quota` (both sides null for admins). */
+    suspend fun getUserQuota(userId: Int): Result<SeerrQuota>
+
+    /** `GET /settings/main`, read for its two request-relevant flags. */
+    suspend fun getRequestSettings(): Result<SeerrRequestSettings>
+
+    /** `GET /user` — the requester list behind edit-before-approve (managers only). */
+    suspend fun getUsers(take: Int): Result<List<SeerrUser>>
+
+    /** A TMDB collection with its member movies — `GET /collection/{id}`. */
+    suspend fun getCollection(collectionId: Int): Result<SeerrCollectionDetails>
+
+    /**
+     * Sonarr's series candidates for a TV show — `GET /service/sonarr/lookup/{tmdbId}`,
+     * the manual TVDB match list. A 404 means Seerr has no Sonarr configured.
+     */
+    suspend fun lookupSonarrByTmdb(tmdbId: Int): Result<List<SeerrTvdbCandidate>>
+}
+
+/**
+ * The categorized-discover family seam of [SeerrRepository]: the
+ * `/discover/{movies|tv}/{category}/{id}` and `/upcoming` reads behind the
+ * "More from…" rows and the discover hub. Same single as the union, off the
+ * union (the surface ratchet keeps these off the wide interface); no
+ * default arguments (the family-seam rule).
+ */
+interface SeerrCategorizedDiscover {
+
+    /**
+     * Genre, studio, keyword (both kinds) and network (TV only) discovery —
+     * the "More from…" rows' read.
+     */
+    suspend fun discoverByCategory(
+        mediaType: String,
+        category: SeerrDiscoverCategory,
+        id: Int,
+        page: Int,
+    ): Result<List<SeerrSearchItem>>
+
+    /** The upcoming leg of the discover hub (`/discover/{movies|tv}/upcoming`). */
+    suspend fun getUpcomingDiscover(
+        mediaType: String,
+        page: Int,
+    ): Result<List<SeerrSearchItem>>
+
+    /**
+     * A person's combined credits — the person feed's read (cast then crew).
+     * [personId] is the TMDB person id.
+     */
+    suspend fun getPersonCredits(personId: Int): Result<List<SeerrPersonCredit>>
+
+    /** [country]'s content certifications for the hub's rating filter (`/certifications/{kind}`). */
+    suspend fun getCertifications(mediaType: String, country: String): Result<List<SeerrCertificationOption>>
+
+    /** [region]'s flatrate watch providers for the hub's services filter. */
+    suspend fun getWatchProviderOptions(
+        mediaType: String,
+        region: String,
+    ): Result<List<SeerrWatchProviderOption>>
+
+    /** The original-language option list for the hub's language filters. */
+    suspend fun getDiscoverLanguages(): Result<List<SeerrLanguageOption>>
+
+    /** TMDB keyword typeahead through Seerr (`/search/keyword`) for the hub's keyword picks. */
+    suspend fun searchKeywords(query: String): Result<List<SeerrKeywordRef>>
 }

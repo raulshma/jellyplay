@@ -318,7 +318,7 @@ enum class PlayerHoldSpeedPillStyle(override val displayName: String) : HasDispl
 }
 
 // ---------------------------------------------------------------------------
-// The second QoL wave's chrome-behavior enums: the transport/HUD cadence and
+// The second QoL batch's chrome-behavior enums: the transport/HUD cadence and
 // preset families. Same style as the block above — a `displayName` face for
 // the settings pickers, persistence is the enum NAME; the behavior folds
 // (which ms/step value each arm maps to) live beside the policy that consumes

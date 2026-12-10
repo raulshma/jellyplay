@@ -39,6 +39,9 @@ import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -92,6 +95,8 @@ import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrMediaCard
+import com.raulshma.jellyplay.core.model.seerr.CollectionRequestSlot
+import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCollectionRequestSheet
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialog
 import com.raulshma.jellyplay.core.ui.components.rememberVideoClickHandler
 import com.raulshma.jellyplay.core.ui.components.seerr.seerrCardClickHandler
@@ -108,23 +113,33 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowRight
 import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.Eye
+import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Hourglass
 import com.composables.icons.tabler.outline.Plus
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_available
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_spoiler_guard_pending
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_imdb
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_letterboxd
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_simkl
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tmdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_tvdb
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_request
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_cast
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_recommendations
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_similar
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_collection_quota_stopped
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_collection_request_missing
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_collection_requested
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_overview
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_pending
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_processing
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_requested
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_unknown_error
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -149,6 +164,21 @@ fun SeerrDetailScreen(
     val seerrDialogItem by viewModel.seerrDialogItem.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val seerrPrefs by viewModel.seerrPreferences.collectAsStateWithLifecycle()
+    val collectionSlot by viewModel.collectionSlot.collectAsStateWithLifecycle()
+    val collectionResult by viewModel.collectionResult.collectAsStateWithLifecycle()
+    val collectionSnackbarHostState = remember { SnackbarHostState() }
+
+    // The batch's outcome lands after the sheet closes — one snackbar per batch.
+    LaunchedEffect(collectionResult) {
+        val result = collectionResult ?: return@LaunchedEffect
+        val text = getString(
+            Res.string.detail_seerr_collection_requested,
+            result.requested,
+            result.attempted,
+        ) + if (result.quotaExceeded) getString(Res.string.detail_seerr_collection_quota_stopped) else ""
+        collectionSnackbarHostState.showSnackbar(text)
+        viewModel.clearCollectionResult()
+    }
 
     val selectedSeasonNumber = uiState.selectedSeasonNumber
     val episodesBySeason = uiState.episodesBySeason
@@ -218,6 +248,9 @@ fun SeerrDetailScreen(
                         },
                         onNavigate = onNavigate,
                         jellyfinItemId = jellyfinItemId,
+                        spoilerPendingArmed = uiState.spoilerPendingArmed,
+                        spoilerGuardAvailable = uiState.spoilerGuardAvailable,
+                        onToggleSpoilerPending = { viewModel.toggleSpoilerPending() },
                         onBack = onBack,
                         streamingRegion = seerrPrefs.streamingRegion,
                         discoverRegion = seerrPrefs.discoverRegion,
@@ -235,6 +268,9 @@ fun SeerrDetailScreen(
                             onPlayYouTube = { key -> activeTrailerKey = key },
                         ),
                         preferences = preferences,
+                        onRequestMissingFromCollection = { collectionId ->
+                            viewModel.openCollectionRequests(collectionId)
+                        },
                     )
                 }
             }
@@ -246,12 +282,32 @@ fun SeerrDetailScreen(
                 SeerrRequestDialog(
                     item = item,
                     snapshot = seerrSnapshot,
-                    onConfirm = { (serverId, profileId, rootFolder, tags, seasons) ->
-                        viewModel.requestMedia(item, seasons, serverId, profileId, rootFolder, tags)
+                    onConfirm = { (serverId, profileId, rootFolder, tags, seasons, tvdbId) ->
+                        viewModel.requestMedia(item, seasons, serverId, profileId, rootFolder, tags, tvdbId)
                     },
                     onDismiss = { viewModel.dismissRequestDialog() }
                 )
             }
+
+            // Batch collection-request sheet + its result snackbar.
+            SeerrCollectionRequestSheet(
+                slot = collectionSlot,
+                onToggle = { tmdbId, picked -> viewModel.setCollectionPicked(tmdbId, picked) },
+                onToggleAll = { viewModel.setAllCollectionPicked(it) },
+                onRequest = { viewModel.requestPickedCollection() },
+                onDismiss = { viewModel.dismissCollectionRequests() },
+                onRetry = {
+                    (collectionSlot as? CollectionRequestSlot.Open)?.collectionId?.let { collectionId ->
+                        viewModel.openCollectionRequests(collectionId)
+                    }
+                },
+            )
+            SnackbarHost(
+                hostState = collectionSnackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 24.dp),
+            )
 
             activeTrailerKey?.let { key ->
                 InlineTrailerDialog(
@@ -277,6 +333,10 @@ private fun SeerrDetailContent(
     onRequestClick: () -> Unit,
     onNavigate: (com.raulshma.jellyplay.core.ui.navigation.Route) -> Unit,
     jellyfinItemId: String?,
+    /** Spoiler Guard pending pre-arm: armed state + seam gate + intent. */
+    spoilerPendingArmed: Boolean = false,
+    spoilerGuardAvailable: Boolean = false,
+    onToggleSpoilerPending: () -> Unit = {},
     onBack: () -> Unit,
     streamingRegion: String = "US",
     discoverRegion: String = "US",
@@ -287,6 +347,8 @@ private fun SeerrDetailContent(
     onSeasonClick: (Int) -> Unit = {},
     onVideoClick: (SeerrRelatedVideo) -> Unit,
     preferences: SeerrDetailPreferences,
+    /** Opens the batch collection-request sheet for a TMDB collection id. */
+    onRequestMissingFromCollection: (Int) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -496,6 +558,7 @@ private fun SeerrDetailContent(
                             isLoadingEpisodes = isLoadingEpisodes,
                             onSeasonClick = onSeasonClick,
                             onVideoClick = onVideoClick,
+                            onRequestMissingFromCollection = onRequestMissingFromCollection,
                         )
                     }
                     if (isExpanded && adaptiveInfo.isLandscape) {
@@ -545,6 +608,9 @@ private fun SeerrDetailContent(
                                     onOpenInLibrary = { id ->
                                         onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.MediaDetail(id))
                                     },
+                                    spoilerPendingArmed = spoilerPendingArmed,
+                                    spoilerGuardAvailable = spoilerGuardAvailable,
+                                    onToggleSpoilerPending = onToggleSpoilerPending,
                                     modifier = Modifier.fillMaxWidth(),
                                     contentFocusRequester = contentFocusRequester,
                                 )
@@ -561,15 +627,35 @@ private fun SeerrDetailContent(
                                 val tmdbLabel = stringResource(Res.string.detail_link_tmdb)
                                 val imdbLabel = stringResource(Res.string.detail_link_imdb)
                                 val tvdbLabel = stringResource(Res.string.detail_link_tvdb)
+                                val letterboxdLabel = stringResource(Res.string.detail_link_letterboxd)
+                                val simklLabel = stringResource(Res.string.detail_link_simkl)
                                 // Memoized on exactly the id inputs the builder
                                 // reads (the media-detail externalLinks idiom)
                                 // so the list is not re-allocated per
                                 // recomposition of the rail.
-                                val externalLinks = remember(seerrMediaType, seerrTmdbId, seerrImdbId, seerrTvdbId) {
+                                val externalLinks = remember(
+                                    seerrMediaType,
+                                    seerrTmdbId,
+                                    seerrImdbId,
+                                    seerrTvdbId,
+                                    tmdbLabel,
+                                    imdbLabel,
+                                    tvdbLabel,
+                                    letterboxdLabel,
+                                    simklLabel,
+                                ) {
                                     buildList {
                                         add(ExternalUrl(name = tmdbLabel, url = "https://www.themoviedb.org/$seerrMediaType/$seerrTmdbId"))
                                         seerrImdbId?.let { add(ExternalUrl(name = imdbLabel, url = "https://www.imdb.com/title/$it")) }
                                         seerrTvdbId?.let { add(ExternalUrl(name = tvdbLabel, url = "https://thetvdb.com/dereferrer/series/$seerrTvdbId")) }
+                                        if (view.isMovie) {
+                                            val lbUrl = seerrImdbId?.let { "https://letterboxd.com/imdb/$it" }
+                                                ?: "https://letterboxd.com/tmdb/$seerrTmdbId"
+                                            add(ExternalUrl(name = letterboxdLabel, url = lbUrl))
+                                        }
+                                        val simklUrl = seerrImdbId?.let { "https://api.simkl.com/redirect?to=simkl&imdb=$it" }
+                                            ?: "https://api.simkl.com/redirect?to=simkl&tmdb=$seerrTmdbId&type=$seerrMediaType"
+                                        add(ExternalUrl(name = simklLabel, url = simklUrl))
                                     }
                                 }
                                 DetailExternalLinksRow(links = externalLinks)
@@ -657,6 +743,9 @@ private fun SeerrDetailContent(
                                 onOpenInLibrary = { id ->
                                     onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.MediaDetail(id))
                                 },
+                                spoilerPendingArmed = spoilerPendingArmed,
+                                spoilerGuardAvailable = spoilerGuardAvailable,
+                                onToggleSpoilerPending = onToggleSpoilerPending,
                                 modifier = Modifier.fillMaxWidth(),
                                 contentFocusRequester = contentFocusRequester,
                             )
@@ -748,6 +837,10 @@ private fun SeerrActionButtons(
     onOpenInLibrary: (String) -> Unit,
     modifier: Modifier = Modifier,
     contentFocusRequester: FocusRequester? = null,
+    /** Spoiler Guard pending pre-arm: armed state + seam gate + intent. */
+    spoilerPendingArmed: Boolean = false,
+    spoilerGuardAvailable: Boolean = false,
+    onToggleSpoilerPending: () -> Unit = {},
 ) {
     // The screen fold, passed down: only the mediaInfo the button state
     // reads — the movie/tv precedence is SeerrDetailView.of's, not this
@@ -760,6 +853,7 @@ private fun SeerrActionButtons(
     // screen's (label, icon, color) chrome below.
     val buttonState = remember(mediaInfo) { seerrRequestButtonState(mediaInfo) }
     val buttonFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val spoilerFocusState = rememberTvFocusState(focusedScale = 1.05f)
 
     Row(
         modifier = modifier,
@@ -852,6 +946,39 @@ private fun SeerrActionButtons(
                 }
             }
         }
+        // Spoiler Guard pending pre-arm: arms protection for this
+        // title before it arrives in the library; the plugin auto-promotes.
+        if (spoilerGuardAvailable) {
+            Button(
+                onClick = onToggleSpoilerPending,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(spoilerFocusState.focusModifier)
+                    .then(Modifier.tvFocusIndicator(spoilerFocusState, ShapeCache.smooth12)),
+                shape = ShapeCache.smooth12,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                contentPadding = PaddingValues(vertical = 12.dp)
+            ) {
+                Icon(
+                    if (spoilerPendingArmed) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
+                    contentDescription = null,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(
+                        if (spoilerPendingArmed) {
+                            Res.string.detail_option_spoiler_guard_pending
+                        } else {
+                            Res.string.detail_option_enable_spoiler_guard
+                        }
+                    ),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 
@@ -872,6 +999,8 @@ private fun SeerrDetailBody(
     isLoadingEpisodes: Boolean = false,
     onSeasonClick: (Int) -> Unit = {},
     onVideoClick: (SeerrRelatedVideo) -> Unit,
+    /** Opens the batch collection-request sheet for a TMDB collection id. */
+    onRequestMissingFromCollection: (Int) -> Unit = {},
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isTv = LocalTvMode.current
@@ -935,6 +1064,26 @@ private fun SeerrDetailBody(
                 }
             }
 
+
+            // Collection batch request (movie leg): the TMDB collection this
+            // movie belongs to, with the missing members requestable in batch.
+            view.collection?.let { collection ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = collection.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    OutlinedButton(
+                        onClick = { onRequestMissingFromCollection(collection.id) },
+                        shape = ShapeCache.smooth12,
+                        modifier = Modifier.focusIndicator(),
+                    ) {
+                        Text(stringResource(Res.string.detail_seerr_collection_request_missing))
+                    }
+                }
+            }
 
             if (isExpanded) {
                 // Two column layout for Cast/Videos and Media Details

@@ -16,6 +16,8 @@ import kotlin.test.assertTrue
  *    `Default` text when paired with the inline Default badge.
  *  - Effective active track (or Off) is highlighted even when no manual
  *    override has been tapped yet.
+ *  - Single-row pickers (a lone audio track, an item without subtitles) list
+ *    exactly one row — the count the pills key their affordance on (#239).
  */
 class MediaStreamPickerOptionsTest {
 
@@ -140,5 +142,81 @@ class MediaStreamPickerOptionsTest {
         assertEquals("Spanish - SRT", options[2].label)
         assertFalse(options[2].isDefault)
         assertFalse(options[2].isSelected)
+    }
+
+    // ── Single-row pickers: the row count is the pills' affordance rule (#239)
+
+    @Test
+    fun `a lone audio track without an override lists a single row`() {
+        val options = buildDetailStreamPickerOptions(
+            pickerType = StreamPickerType.AUDIO,
+            streams = listOf(audioStream(1, "English - Stereo", isDefault = true)),
+            explicitSelectedIndex = null,
+            effectiveActiveIndex = 1,
+            autoLabel = "Auto",
+            defaultLabel = "Default",
+            offLabel = "Off",
+            trackFallbackFormat = "Audio %d",
+        )
+
+        assertEquals(1, options.size)
+        assertEquals(1, options[0].index)
+        assertTrue(options[0].isSelected)
+    }
+
+    @Test
+    fun `a lone audio track with an explicit override keeps the Auto row to clear it`() {
+        val options = buildDetailStreamPickerOptions(
+            pickerType = StreamPickerType.AUDIO,
+            streams = listOf(audioStream(1, "English - Stereo", isDefault = true)),
+            explicitSelectedIndex = 1,
+            effectiveActiveIndex = 1,
+            autoLabel = "Auto",
+            defaultLabel = "Default",
+            offLabel = "Off",
+            trackFallbackFormat = "Audio %d",
+        )
+
+        assertEquals(2, options.size)
+        assertEquals(null, options[0].index)
+        assertEquals("Auto", options[0].label)
+        assertTrue(options[1].isSelected)
+    }
+
+    @Test
+    fun `subtitle picker lists only Off when the item has no subtitles`() {
+        val options = buildDetailStreamPickerOptions(
+            pickerType = StreamPickerType.SUBTITLE,
+            streams = emptyList(),
+            explicitSelectedIndex = null,
+            effectiveActiveIndex = -1,
+            autoLabel = "Auto",
+            defaultLabel = "Default",
+            offLabel = "Off",
+            trackFallbackFormat = "Subtitle %d",
+        )
+
+        assertEquals(1, options.size)
+        assertEquals("Off", options[0].label)
+        assertTrue(options[0].isSelected)
+    }
+
+    @Test
+    fun `a single subtitle track stays a real choice between Off and the track`() {
+        val options = buildDetailStreamPickerOptions(
+            pickerType = StreamPickerType.SUBTITLE,
+            streams = listOf(subtitleStream(2, "English - SRT")),
+            explicitSelectedIndex = null,
+            effectiveActiveIndex = -1,
+            autoLabel = "Auto",
+            defaultLabel = "Default",
+            offLabel = "Off",
+            trackFallbackFormat = "Subtitle %d",
+        )
+
+        assertEquals(2, options.size)
+        assertTrue(options[0].isSelected)
+        assertEquals("English - SRT", options[1].label)
+        assertFalse(options[1].isSelected)
     }
 }

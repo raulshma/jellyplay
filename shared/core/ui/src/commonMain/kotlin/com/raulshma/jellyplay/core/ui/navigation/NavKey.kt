@@ -126,6 +126,15 @@ sealed class Route : NavKey {
 
     @Serializable data object Search : Route()
 
+    /** Household activity feed: watched/favorited/reviewed sightings across the household. */
+    @Serializable data object ActivityFeed : Route()
+
+    /** Catch Up triage deck: swipe/keyboard unwatched-media deck. */
+    @Serializable data object CatchUp : Route()
+
+    /** Leaving Soon: dated removals from Maintainerr/Reclaimerr. */
+    @Serializable data object LeavingSoon : Route()
+
     // ───────────────────────── Details ─────────────────────────
 
     /**
@@ -163,8 +172,18 @@ sealed class Route : NavKey {
         override val isDetail = true
     }
 
+    /** Video bookmarks library: every pin across the library, grouped Movies/Series/Others. */
+    @Serializable data object VideoBookmarks : Route() {
+        override val isModal = true
+    }
+
     /** Sonarr-style series management screen (collapsible seasons, per-episode actions). */
     @Serializable data class ManageSeries(val seriesId: String) : Route() {
+        override val isDetail = true
+    }
+
+    /** Radarr movie management screen (monitor/profile/minimum-availability + search). */
+    @Serializable data class ManageMovie(val itemId: String) : Route() {
         override val isDetail = true
     }
 
@@ -315,6 +334,18 @@ sealed class Route : NavKey {
      * the `library_display_settings` route kind.
      */
     @Serializable data class LibraryDisplaySettings(val highlightSettingId: String? = null) : Route(),
+        HighlightableRoute {
+        override fun withHighlightSettingId(id: String) = copy(highlightSettingId = id)
+    }
+
+    /**
+     * Poster & Media Tags studio — the appearance sub-hub leaf
+     * holding the whole `media_tag_config` surface: layouts, group toggles,
+     * scales, distinct modes, language priority, hidden values/text
+     * overrides, conditional rules, item locks, presets and JSON
+     * export/import.
+     */
+    @Serializable data class MediaTagSettings(val highlightSettingId: String? = null) : Route(),
         HighlightableRoute {
         override fun withHighlightSettingId(id: String) = copy(highlightSettingId = id)
     }
@@ -851,6 +882,36 @@ sealed class Route : NavKey {
         override val isModal = true
     }
 
+    /** Admin cross-user Hidden Content editor (`hidden-content` feature). */
+    @Serializable data object AdminHiddenContent : Route() {
+        override val isModal = true
+    }
+
+    /** Admin Maintenance Mode controls (`maintenance-mode` feature). */
+    @Serializable data object AdminMaintenance : Route() {
+        override val isModal = true
+    }
+
+    /** Admin Seerr automations (`seerr-automations` feature): permission audit + import/sync runs. */
+    @Serializable data object AdminSeerrAutomations : Route() {
+        override val isModal = true
+    }
+
+    /** Admin Catch Up feed + summary (`catch-up` feature). */
+    @Serializable data object AdminCatchUp : Route() {
+        override val isModal = true
+    }
+
+    /** Admin What's New jump list. */
+    @Serializable data object AdminWhatsNew : Route() {
+        override val isModal = true
+    }
+
+    /** Admin usage-statistics preview (`usage-stats` feature). */
+    @Serializable data object AdminUsageStats : Route() {
+        override val isModal = true
+    }
+
     @Serializable data object UserStatistics : Route()
 
     @Serializable data class UserStatisticsDetail(val userId: String) : Route() {
@@ -917,6 +978,24 @@ sealed class Route : NavKey {
     @Serializable data object WatchProgressHeatmap : Route()
 
     @Serializable data object Requests : Route() {
+        override val isModal = true
+    }
+
+    /**
+     * The standalone Seerr discover hub: trending / popular /
+     * upcoming feeds, categorized feeds (genre / studio / network / keyword)
+     * and the person feed, with saved-filter profiles. The preset fields
+     * carry a "More from…" strip's see-all: [category] is a
+     * `SeerrDiscoverCategory` wire value, `"person"`, or null for the plain
+     * hub; [categoryId] is its TMDB id; [title] is its display name (the hub
+     * re-resolves genre ids per media tab from it).
+     */
+    @Serializable data class SeerrDiscover(
+        val mediaType: String = "movie",
+        val category: String? = null,
+        val categoryId: Int = 0,
+        val title: String = "",
+    ) : Route() {
         override val isModal = true
     }
 

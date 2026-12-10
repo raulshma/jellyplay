@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -47,12 +48,14 @@ import com.composables.icons.tabler.outline.HandClick
 import com.composables.icons.tabler.outline.HandFinger
 import com.composables.icons.tabler.outline.HandMove
 import com.composables.icons.tabler.outline.Keyboard
+import com.composables.icons.tabler.outline.Lock
 import com.composables.icons.tabler.outline.Maximize
 import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Settings
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -76,6 +79,8 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_clea
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_input_bindings_add_shortcut
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_input_bindings_add_shortcut_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_input_bindings_count
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_input_bindings_gesture_mode_locked_banner
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_input_bindings_locked_banner
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_input_bindings_modified_suffix
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_input_bindings_preset_label
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_input_bindings_reset
@@ -189,8 +194,8 @@ fun InputBindingsScreen(
         )
     }
     val queryActive = query.isNotBlank()
-    val items = remember(sections, queryActive, collapsedSections) {
-        buildInputBindingsLayout(sections, queryActive, collapsedSections)
+    val items = remember(sections, queryActive, collapsedSections, state.bindingsLocked) {
+        buildInputBindingsLayout(sections, queryActive, collapsedSections, state.bindingsLocked)
     }
     val highlightGroups = remember(items) { items.map { setOf(it.key) } }
 
@@ -217,12 +222,16 @@ fun InputBindingsScreen(
         focusTag = "input_bindings_init",
         pickerHost = true,
         pickerHostState = pickerHostState,
-        reset = PreferenceResetAction(
-            iconContentDescription = stringResource(Res.string.settings_input_bindings_reset),
-            dialogTitle = stringResource(Res.string.settings_input_bindings_reset_title),
-            dialogMessage = stringResource(Res.string.settings_input_bindings_reset_message),
-            onReset = viewModel::resetToDefaults,
-        ),
+        reset = if (state.bindingsLocked) {
+            null
+        } else {
+            PreferenceResetAction(
+                iconContentDescription = stringResource(Res.string.settings_input_bindings_reset),
+                dialogTitle = stringResource(Res.string.settings_input_bindings_reset_title),
+                dialogMessage = stringResource(Res.string.settings_input_bindings_reset_message),
+                onReset = viewModel::resetToDefaults,
+            )
+        },
         highlightSettingId = highlightId,
         highlightGroups = highlightGroups,
     ) { activePicker ->
@@ -242,6 +251,8 @@ fun InputBindingsScreen(
                             onQueryChange = { query = it },
                             gestureMode = state.gestureMode,
                             onGestureMode = viewModel::setGestureMode,
+                            bindingsLocked = state.bindingsLocked,
+                            gestureModeLocked = state.gestureModeLocked,
                         )
                     }
 
@@ -262,6 +273,7 @@ fun InputBindingsScreen(
                         row = item.row,
                         actionLabels = actionLabels,
                         highlighted = item.row.binding.id == highlightId,
+                        locked = state.bindingsLocked,
                         viewModel = viewModel,
                         activePicker = activePicker,
                     )
@@ -366,6 +378,7 @@ private fun buildInputBindingsLayout(
     sections: List<SectionSpec>,
     queryActive: Boolean,
     collapsedSections: Set<InputBindingsSection>,
+    bindingsLocked: Boolean,
 ): List<InputBindingsItem> = buildList {
     add(InputBindingsItem.Header)
     var anyRow = false
@@ -377,7 +390,7 @@ private fun buildInputBindingsLayout(
         // collapsed state — the query is the collapse override.
         if (!queryActive && spec.key in collapsedSections) continue
         for (row in spec.model.rows) add(InputBindingsItem.Row(row))
-        if (spec.key == InputBindingsSection.KEYBOARD) add(InputBindingsItem.AddShortcut)
+        if (spec.key == InputBindingsSection.KEYBOARD && !bindingsLocked) add(InputBindingsItem.AddShortcut)
     }
     if (queryActive && !anyRow) add(InputBindingsItem.EmptyResult)
 }
@@ -390,8 +403,11 @@ private fun InputBindingsHeader(
     onQueryChange: (String) -> Unit,
     gestureMode: GestureMode,
     onGestureMode: (GestureMode) -> Unit,
+    bindingsLocked: Boolean,
+    gestureModeLocked: Boolean,
 ) {
     val gestureModeLabels = GestureMode.entries.associateWith { it.localizedDisplayName() }
+    val presetLocked = bindingsLocked || gestureModeLocked
     // Same glass pill the settings screen shows as its top header search —
     // CircleShape over the grouped container color, hairline border, 18dp
     // magnifier — with the TV focus border/glow the settings search applies.
@@ -485,17 +501,65 @@ private fun InputBindingsHeader(
                 }
             }
         }
-        Text(
-            text = stringResource(Res.string.settings_input_bindings_preset_label),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (bindingsLocked || gestureModeLocked) {
+            Surface(
+                shape = ShapeCache.smooth16,
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, hairlineBorderColor()),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Tabler.Outline.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(
+                            if (bindingsLocked) {
+                                Res.string.settings_input_bindings_locked_banner
+                            } else {
+                                Res.string.settings_input_bindings_gesture_mode_locked_banner
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.settings_input_bindings_preset_label),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            if (presetLocked) {
+                Icon(
+                    imageVector = Tabler.Outline.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = if (presetLocked) Modifier.alpha(0.55f) else Modifier,
+        ) {
             for (mode in GestureMode.entries) {
                 GlassFilterChip(
                     label = gestureModeLabels.getValue(mode),
                     selected = gestureMode == mode,
-                    onClick = { onGestureMode(mode) },
+                    onClick = { if (!presetLocked) onGestureMode(mode) },
                 )
             }
         }
@@ -602,6 +666,7 @@ private fun BindingRow(
     row: InputBindingsRowModel,
     actionLabels: Map<PlayerAction, String>,
     highlighted: Boolean,
+    locked: Boolean,
     viewModel: InputBindingsViewModel,
     activePicker: MutableState<PickerState<*>?>,
 ) {
@@ -618,18 +683,27 @@ private fun BindingRow(
             subtitle = subtitle,
             checked = binding.enabled,
             highlighted = highlighted,
-            onCheckedChange = { enabled -> viewModel.setBindingEnabled(binding.id, enabled) },
-            onClick = {
-                activePicker.value = discreteActionPicker(
-                    title = title,
-                    actionLabels = actionLabels,
-                    selected = binding.action,
-                    onSelect = { action -> viewModel.setBindingAction(binding.id, action) },
-                )
+            enabled = !locked,
+            onCheckedChange = { enabled ->
+                if (!locked) viewModel.setBindingEnabled(binding.id, enabled)
+            },
+            onClick = if (locked) {
+                null
+            } else {
+                {
+                    activePicker.value = discreteActionPicker(
+                        title = title,
+                        actionLabels = actionLabels,
+                        selected = binding.action,
+                        onSelect = { action -> viewModel.setBindingAction(binding.id, action) },
+                    )
+                }
             },
         )
     }
     when {
+        locked -> rowContent()
+
         row.deletable -> SwipeActionBox(
             onAction = { viewModel.removeBinding(binding.id) },
             actionContentDescription = deleteLabel,

@@ -32,7 +32,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
 /**
- * The Wave-2 [ExternalBackupSlice] sources: the concrete slice readers/restorers
+ * The batch-2 [ExternalBackupSlice] sources: the concrete slice readers/restorers
  * for the config that lives OUTSIDE the 19 domain-store fan-out — Room-backed
  * rows (item prefs, playlists) and the allowlisted config surfaces (integration
  * settings, widget config). They live in core:data because the Room DAOs do;
@@ -274,7 +274,7 @@ internal class WidgetBackupSliceSource(
 }
 
 // ----------------------------------------------------------------------
-// Shared helpers (slash keying + lenient payload decode + the Wave-1
+// Shared helpers (slash keying + lenient payload decode + the batch-1
 // payload <-> Room entity mappers; these live beside the DAO-backed sources
 // that consume them, and the sync adapters in core.data.repository share
 // them instead of keeping private copies). The PLAYLIST families' mappers

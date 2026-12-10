@@ -77,6 +77,8 @@ sealed interface SearchUiEvent {
         val profileId: Int? = null,
         val rootFolder: String? = null,
         val tags: List<Int>? = null,
+        /** Manual TVDB match (TV only); null lets Seerr resolve it. */
+        val tvdbId: Int? = null,
     ) : SearchUiEvent
 
     /** Opens the Seerr request dialog (holder-owned cascade). */
@@ -94,4 +96,25 @@ sealed interface SearchUiEvent {
         val mediaType: String,
         val onDone: () -> Unit = {},
     ) : SearchUiEvent
+
+    /** Toggles Seerr-only mode: hides the library grid and on-device section. */
+    data class SetSeerrOnlyMode(val enabled: Boolean) : SearchUiEvent
+
+    /** Opens the batch collection-request sheet for a derived search collection. */
+    data class OpenCollectionRequests(val collectionId: Int) : SearchUiEvent
+
+    /** Closes the batch collection-request sheet. */
+    data object DismissCollectionRequests : SearchUiEvent
+
+    /** Picks or unpicks one member of the open collection batch. */
+    data class SetCollectionPicked(val tmdbId: Int, val picked: Boolean) : SearchUiEvent
+
+    /** Picks or unpicks every pickable member of the open collection batch. */
+    data class SetAllCollectionPicked(val picked: Boolean) : SearchUiEvent
+
+    /** Requests the picked collection members as one batch. */
+    data object RequestPickedCollection : SearchUiEvent
+
+    /** Clears the last batch result (after its snackbar showed). */
+    data object ClearCollectionResult : SearchUiEvent
 }

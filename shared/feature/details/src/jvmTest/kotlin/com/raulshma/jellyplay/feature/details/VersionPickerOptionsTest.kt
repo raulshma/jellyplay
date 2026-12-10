@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  * Pins [buildVersionPickerOptions] — the detail screen version picker's pure
  * option & selection-state projection: one rich card per media source, active
  * selection aligned with [com.raulshma.jellyplay.core.model.preferredMediaSource],
- * multi-line plugin names split cleanly, and probed specs surfaced.
+ * and multi-line plugin names split cleanly.
  */
 class VersionPickerOptionsTest {
 
@@ -78,7 +78,7 @@ class VersionPickerOptionsTest {
     }
 
     @Test
-    fun `a named source keeps its name as headline, quality as badge, and exposes spec chips`() {
+    fun `a named source keeps its name as headline with the quality as badge`() {
         val options = buildVersionPickerOptions(
             detail(
                 source(
@@ -97,7 +97,6 @@ class VersionPickerOptionsTest {
         val info = options.single().info
         assertEquals("Theatrical Cut", info.headline)
         assertEquals("4K SDR", info.qualityBadge)
-        assertEquals(listOf("HEVC", "MKV", "10.0 GB", "25.0 Mbps"), info.specChips)
     }
 
     @Test
@@ -127,7 +126,7 @@ class VersionPickerOptionsTest {
 
         assertEquals(MediaSourceType.GROUPING, options[0].info.sourceType)
         assertEquals("AIOS | RD+ | 4K", options[0].info.headline)
-        assertEquals("Movie.2024.2160p.WEB-DL · 18.4 GB", options[0].info.detailText)
+        assertEquals("Movie.2024.2160p.WEB-DL\n18.4 GB", options[0].info.detailText)
         assertNull(options[0].info.qualityBadge)
 
         assertEquals(MediaSourceType.PLACEHOLDER, options[1].info.sourceType)

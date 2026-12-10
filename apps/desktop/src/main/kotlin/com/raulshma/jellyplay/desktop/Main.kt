@@ -249,6 +249,26 @@ fun main(args: Array<String>) {
         val menuRefreshRequests = remember {
             kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         }
+        val randomPickRequests = remember {
+            kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        }
+
+        val desktopPipController = remember {
+            koinApp.koin.get<com.raulshma.jellyplay.feature.player.video.DesktopPipController>()
+        }
+        val pipWindowRef = remember { java.util.concurrent.atomic.AtomicReference<java.awt.Window?>(null) }
+
+        DisposableEffect(desktopPipController) {
+            desktopPipController.setRestoreMainWindowHandler {
+                java.awt.EventQueue.invokeLater {
+                    windowState.isMinimized = false
+                    DesktopTrayActions.showMainWindow(windowRef.get())
+                }
+            }
+            onDispose {
+                desktopPipController.setRestoreMainWindowHandler(null)
+            }
+        }
 
         // F11 fullscreen toggle — shared by the window key handler and the
         // title bar's View menu (the old MenuBar item's exact behavior).
@@ -302,6 +322,10 @@ fun main(args: Array<String>) {
                             // dead; an unreadable clipboard maps to the same
                             // miss via readText()'s null).
                             linkOpens.submitRaw(DesktopClipboard.readText() ?: "")
+                            true
+                        }
+                        DesktopAcceleratorAction.RandomPick -> {
+                            randomPickRequests.tryEmit(Unit)
                             true
                         }
                         null -> false
@@ -370,15 +394,30 @@ fun main(args: Array<String>) {
             DisposableEffect(Unit) {
                 val focusListener = object : java.awt.event.WindowAdapter() {
                     override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {
+                        desktopPipController.onMainWindowFocusGained()
                         runCatching {
                             koinApp.koin
                                 .get<com.raulshma.jellyplay.core.data.worker.DesktopSettingsSyncScheduler>()
                                 .onWindowFocus()
                         }
                     }
+
+                    override fun windowLostFocus(e: java.awt.event.WindowEvent?) {
+                        // Do not treat moving focus into our own PiP window as backgrounding.
+                        if (e?.oppositeWindow != null && e.oppositeWindow === pipWindowRef.get()) return
+                        desktopPipController.onMainWindowFocusLost(isMinimized = false)
+                    }
+
+                    override fun windowIconified(e: java.awt.event.WindowEvent?) {
+                        desktopPipController.onMainWindowFocusLost(isMinimized = true)
+                    }
                 }
                 window.addWindowFocusListener(focusListener)
-                onDispose { window.removeWindowFocusListener(focusListener) }
+                window.addWindowListener(focusListener)
+                onDispose {
+                    window.removeWindowFocusListener(focusListener)
+                    window.removeWindowListener(focusListener)
+                }
             }
 
             // Persist the floating geometry on window teardown. This covers
@@ -439,6 +478,7 @@ fun main(args: Array<String>) {
                             onPasteOpenLink = {
                                 linkOpens.submitRaw(DesktopClipboard.readText() ?: "")
                             },
+                            onRandomPick = { randomPickRequests.tryEmit(Unit) },
                         )
                     }
                     DesktopAppRoot(
@@ -449,6 +489,7 @@ fun main(args: Array<String>) {
                         // injection); unused on every normal boot path.
                         windowRef = windowRef,
                         menuRefreshRequests = menuRefreshRequests,
+                        randomPickRequests = randomPickRequests,
                         //  open-with: argv-seeded, clipboard-accelerator
                         // and second-instance-forwarded links drain here —
                         // the scaffold navigates parsed targets and snackbars
@@ -458,6 +499,13 @@ fun main(args: Array<String>) {
                 }
             }
         }
+
+        // Always-on-top frameless floating mini-PiP window (active only while
+        // DesktopPipController.isInPipMode is true with an attached software surface).
+        DesktopPipWindow(
+            controller = desktopPipController,
+            pipWindowRef = pipWindowRef,
+        )
 
         //  tray affordance. STRICTLY ADDITIVE semantics: closing the
         // window still quits (onCloseRequest above is unchanged) — there is no

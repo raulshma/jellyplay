@@ -565,7 +565,14 @@ class MainActivity : FragmentActivity() {
         if (intent == null) return null
         return IncomingIntentRequest.from(intent).classify().also { disposition ->
             when (disposition) {
-                is IncomingIntentDisposition.Shortcut -> viewModel.handleShortcutIntent(disposition)
+                is IncomingIntentDisposition.Shortcut -> {
+                    viewModel.handleShortcutIntent(disposition)
+                    if (disposition.armsRandomPickOnLaunch) {
+                        KoinPlatform.getKoinOrNull()
+                            ?.getOrNull<com.raulshma.jellyplay.core.data.random.RandomPickerController>()
+                            ?.requestExternalPick()
+                    }
+                }
                 IncomingIntentDisposition.DeepLink -> viewModel.handleDeepLink(intent)
                 is IncomingIntentDisposition.SharedText -> viewModel.handleSharedText(disposition.sharedText)
                 is IncomingIntentDisposition.Search -> viewModel.handleSearchQuery(disposition.query)

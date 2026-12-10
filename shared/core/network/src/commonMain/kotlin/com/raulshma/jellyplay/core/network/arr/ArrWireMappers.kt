@@ -2,7 +2,13 @@ package com.raulshma.jellyplay.core.network.arr
 
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
+import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
+import com.raulshma.jellyplay.core.model.arr.ArrMovieResolution
+import com.raulshma.jellyplay.core.model.arr.ArrQualityProfileOption
+import com.raulshma.jellyplay.core.model.arr.ArrRootFolderOption
+import com.raulshma.jellyplay.core.model.arr.ArrSeriesType
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
+import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrHistoryItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
@@ -74,6 +80,9 @@ internal fun RadarrMovieResource.toCalendarItem(): ArrCalendarItem {
         // Prefer remoteUrl (absolute); fall back to url, which behind a
         // reverse proxy is often the only field populated (relative path).
         posterPath = images.firstOrNull { it.coverType == "poster" }?.posterPreference(),
+        backdropPath = images.firstOrNull {
+            it.coverType == "fanart" || it.coverType == "backdrop"
+        }?.posterPreference(),
     )
 }
 
@@ -118,6 +127,22 @@ internal fun RadarrHistoryRecord.toArrHistoryItem(): ArrHistoryItem = ArrHistory
     title = movie?.title ?: "Unknown",
     dateUtc = date,
     data = data,
+)
+
+/**
+ * The same history row as a Download History input: the movie's identity,
+ * year and poster walk the same fields [toCalendarItem] reads. The outcome
+ * filter is NOT here — the client seam drops the event types that tab does
+ * not keep (see [arrDownloadOutcomeOf]).
+ */
+internal fun RadarrHistoryRecord.toArrDownloadEvent(): ArrDownloadEvent = ArrDownloadEvent(
+    historyId = id,
+    eventType = eventType ?: "",
+    dateUtc = date,
+    tmdbId = movie?.tmdbId,
+    title = movie?.title ?: "Unknown",
+    year = movie?.year,
+    posterPath = movie?.images?.firstOrNull { it.coverType == "poster" }?.posterPreference(),
 )
 
 /**
@@ -205,6 +230,7 @@ internal fun SonarrQueueResource.toArrQueueItem(): ArrQueueItem {
 internal fun SonarrEpisodeResource.toCalendarItem(): ArrCalendarItem {
     val series = series
     return ArrCalendarItem(
+        tmdbId = series?.tmdbId,
         tvdbId = series?.tvdbId,
         // The episode's own id: with series-level tvdbId/title, this is the
         // only field that separates two episodes airing in the same slot
@@ -214,11 +240,17 @@ internal fun SonarrEpisodeResource.toCalendarItem(): ArrCalendarItem {
         mediaType = ArrMediaType.SERIES,
         airDateUtc = airDateUtc,
         hasFile = hasFile,
-        monitored = series?.monitored ?: true,
+        monitored = (monitored ?: true) && (series?.monitored ?: true),
         overview = overview,
         // Prefer remoteUrl (absolute); fall back to url (relative path),
         // which behind a reverse proxy is often the only field populated.
         posterPath = series?.images?.firstOrNull { it.coverType == "poster" }?.posterPreference(),
+        backdropPath = series?.images?.firstOrNull {
+            it.coverType == "fanart" || it.coverType == "backdrop"
+        }?.posterPreference(),
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        episodeTitle = if (series != null) title.takeIf { it.isNotBlank() } else null,
     )
 }
 
@@ -230,6 +262,27 @@ internal fun SonarrHistoryRecord.toArrHistoryItem(): ArrHistoryItem = ArrHistory
     title = series?.title ?: "Unknown",
     dateUtc = date,
     data = data,
+)
+
+/**
+ * The same history row as a Download History input: the series' identity and
+ * poster plus the episode sub-object's season/episode/title/tvdbId — the
+ * fields the per-episode season-pack fold reads — and the shared download
+ * guid it folds by. A blank episode title reads as absent.
+ */
+internal fun SonarrHistoryRecord.toArrDownloadEvent(): ArrDownloadEvent = ArrDownloadEvent(
+    historyId = id,
+    eventType = eventType ?: "",
+    dateUtc = date,
+    tmdbId = series?.tmdbId,
+    tvdbId = series?.tvdbId,
+    title = series?.title ?: "Unknown",
+    seasonNumber = episode?.seasonNumber,
+    episodeNumber = episode?.episodeNumber,
+    episodeTitle = episode?.title?.takeIf { it.isNotBlank() },
+    episodeTvdbId = episode?.tvdbId,
+    downloadId = downloadId,
+    posterPath = series?.images?.firstOrNull { it.coverType == "poster" }?.posterPreference(),
 )
 
 /** `SonarrApiClientImpl.SonarrBlocklistRecord.toModel`. */
@@ -305,6 +358,43 @@ internal fun SonarrSeriesResource.toSonarrSeriesInfo(): SonarrSeriesInfo = Sonar
     tvdbId = tvdbId ?: 0,
     monitored = monitored,
     path = path,
+    nextAiring = nextAiring,
+    qualityProfileId = qualityProfileId,
+    seriesType = ArrSeriesType.fromWire(seriesType),
+    seasonFolder = seasonFolder,
+)
+
+/**
+ * The `/movie` row → [ArrMovieResolution] projection the Manage/Add surface
+ * maps through. [serverId] is the owning connection's id (the resource
+ * itself never carries it — the impl tags it, like queue rows).
+ */
+internal fun RadarrMovieResource.toArrMovieResolution(serverId: String): ArrMovieResolution =
+    ArrMovieResolution(
+        serverId = serverId,
+        movieId = id,
+        title = title,
+        monitored = monitored,
+        hasFile = hasFile,
+        movieFileId = movieFileId,
+        fileSizeBytes = movieFile?.size?.toLong(),
+        quality = movieFile?.quality?.name,
+        qualityProfileId = qualityProfileId,
+        path = path,
+        minimumAvailability = ArrMinimumAvailability.fromWire(minimumAvailability),
+    )
+
+/** `GET /rootfolder` row → picker option (the shared shape both services send). */
+internal fun ArrRootFolderResource.toOption(): ArrRootFolderOption = ArrRootFolderOption(
+    path = path,
+    freeSpaceBytes = freeSpace?.toLong(),
+    accessible = accessible,
+)
+
+/** `GET /qualityprofile` row → picker option. */
+internal fun ArrQualityProfileResource.toOption(): ArrQualityProfileOption = ArrQualityProfileOption(
+    id = id,
+    name = name,
 )
 
 /**

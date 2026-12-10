@@ -12,6 +12,7 @@ import com.raulshma.jellyplay.core.model.ContrastLevel
 import com.raulshma.jellyplay.core.model.DateFormatPreference
 import com.raulshma.jellyplay.core.model.HandMode
 import com.raulshma.jellyplay.core.model.HapticsIntensity
+import com.raulshma.jellyplay.core.model.IconStyle
 import com.raulshma.jellyplay.core.model.ImageDecodeCap
 import com.raulshma.jellyplay.core.model.ImageQualityPreset
 import com.raulshma.jellyplay.core.model.LayoutMode
@@ -86,6 +87,12 @@ object AppearancePreferenceSpecs {
      * id the feature layer maps to `Route.DetailDisplaySettings()`.
      */
     const val ROUTE_DETAIL_DISPLAY_SETTINGS = "detail_display_settings"
+
+    /**
+     * Route kind of the Poster & Media Tags studio rows: the
+     * plain id the feature layer maps to `Route.MediaTagSettings()`.
+     */
+    const val ROUTE_MEDIA_TAG_SETTINGS = "media_tag_settings"
 
     /**
      * Route kind of the navigation/global-chrome rows (ADR-0017): the plain
@@ -589,6 +596,69 @@ object AppearancePreferenceSpecs {
     )
 
     // ------------------------------------------------------------------
+    // Theme polish: colored rating pills, the daily theme
+    // rotation and the scoped icon style — the three rows the Theme & display
+    // leaf's advanced section renders beside the variant cluster.
+    // ------------------------------------------------------------------
+
+    /**
+     * Board-aware parental-rating pills (`ParentalRatingPalette`) on details
+     * and player overlays. Default on — the pills shipped colored, so the
+     * toggle only adds the quiet neutral chrome as the opt-out.
+     */
+    val COLORED_RATINGS_ENABLED: PreferenceSpec<Boolean> = PreferenceSpec.plainBoolean(
+        keyName = "colored_ratings_enabled",
+        default = true,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "colored_ratings",
+            titleKey = "ss_colored_ratings_title",
+            subtitleKey = "ss_colored_ratings_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("rating", "parental", "age", "pill", "color", "board", "fsk", "classified", "certificate"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    /**
+     * Opt-in daily random theme rotation: while on, the effective theme
+     * variant is a deterministic pick seeded by the local calendar day (the
+     * `dailyThemeVariant` fold in core:designsystem) over the stored variant.
+     * Default off — the stored variant applies.
+     */
+    val DAILY_THEME_ROTATION_ENABLED: PreferenceSpec<Boolean> = PreferenceSpec.plainBoolean(
+        keyName = "daily_theme_rotation_enabled",
+        default = false,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "daily_theme_rotation",
+            titleKey = "ss_daily_theme_rotation_title",
+            subtitleKey = "ss_daily_theme_rotation_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("theme", "daily", "random", "rotate", "rotation", "shuffle", "auto", "variant", "surprise"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    /** The scoped icon style (tags / badges / detail chips / activity icons). Persistence is the enum NAME. */
+    val ICON_STYLE: PreferenceSpec<IconStyle> = PreferenceSpec.enumRow(
+        keyName = "icon_style",
+        default = IconStyle.LUCIDE,
+        resetCategory = PreferenceResetCategory.APPEARANCE,
+        search = PreferenceSearchSpec(
+            id = "icon_style",
+            titleKey = "ss_icon_style_title",
+            subtitleKey = "ss_icon_style_subtitle",
+            categoryKey = "ss_cat_appearance",
+            keywords = listOf("icon", "style", "emoji", "lucide", "material", "glyph", "badge", "chip", "tag"),
+            routeKind = ROUTE_THEME_SETTINGS,
+            isAdvanced = true,
+        ),
+    )
+
+    // ------------------------------------------------------------------
     // Accessibility + comfort toggles
     // ------------------------------------------------------------------
 
@@ -1077,6 +1147,9 @@ object AppearancePreferenceSpecs {
         AURORA_ACCENT,
         SAKURA_ACCENT,
         VECTOR_POP_ACCENT,
+        COLORED_RATINGS_ENABLED,
+        DAILY_THEME_ROTATION_ENABLED,
+        ICON_STYLE,
         SHOW_ADVANCED_SETTINGS,
         REDUCE_MOTION_ENABLED,
         BLUE_LIGHT_FILTER_ENABLED,
@@ -1136,6 +1209,9 @@ object AppearancePreferenceSpecs {
         THEME_MODE.searchEntry(),
         THEME_VARIANT.searchEntry(),
         searchStyleAccent,
+        COLORED_RATINGS_ENABLED.searchEntry(),
+        DAILY_THEME_ROTATION_ENABLED.searchEntry(),
+        ICON_STYLE.searchEntry(),
         DYNAMIC_THEMING.searchEntry(),
         OLED_MODE.searchEntry(),
         CONTRAST_LEVEL.searchEntry(),

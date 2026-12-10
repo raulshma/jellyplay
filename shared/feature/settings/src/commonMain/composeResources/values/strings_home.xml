@@ -184,7 +184,7 @@
     <string name="settings_hide_top_header_on_scroll">Hide Top Header on Scroll</string>
     <string name="settings_hide_top_header_on_scroll_on">Header hides when scrolling down</string>
     <string name="settings_hide_top_header_on_scroll_off">Header stays visible</string>
-    <!-- The home-screen feature wave (H5-H21): hero video, focus backdrop, -->
+    <!-- The home-screen feature set (H5-H21): hero video, focus backdrop, -->
     <!-- stats card, genre rail, presence chips, announcements, active- -->
     <!-- session exclusion, layout auto-push, badge/spoiler/trickplay cards. -->
     <string name="settings_home_hero_video">Video Hero</string>

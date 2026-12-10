@@ -23,8 +23,8 @@ import kotlinx.coroutines.flow.stateIn
  * high-frequency [AudioPlayerViewModel.currentPositionState] holder).
  *
  * Deliberately NOT projected (their writers are choreography, not flows):
- * `isFavorite` (the favorite fetch on the VM), `albumArtBlurHash` (the
- * blur-hash cache), `lyrics.searchResults`/`isSearching` (the search
+ * `isFavorite` + `albumArtBlurHash` (the [CurrentTrackDetailHolder] detail
+ * landing), `lyrics.searchResults`/`isSearching` (the search
  * callbacks), `lyrics.karaokeMode` (the UI toggle), and the sleep timer's
  * controller-driven writes. `lyrics.currentLyricIndex` is likewise kept out —
  * it is position-derived (every lyric-line flip would re-run this whole tree

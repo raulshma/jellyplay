@@ -9,7 +9,7 @@ import kotlinx.coroutines.delay
 /**
  * The VM-state enrichment module: an enrichment arm family that feeds
  * [DetailUiState] fields but owns no section slot — the section registry's
- * sibling. Wave 3 of the detail modularization: the twelve declarations that
+ * sibling. The detail-modularization pass: the twelve declarations that
  * lived inline in DetailViewModel's `enrichments` initializer moved here
  * verbatim (guards and comments included), their reads swapped to the
  * [DetailSectionEnrichmentHost] guard/funnel plus the per-family fetch roles
@@ -81,7 +81,10 @@ internal object DetailEnrichmentRegistry {
             PluginAnimeMarkersEnrichmentModule.enrichments(host, pluginGate, plugin) +
             PluginSeasonRatingsEnrichmentModule.enrichments(host, pluginGate, ratings) +
             TrailersEnrichmentModule.enrichments(host, media) +
-            ThemeVideoEnrichmentModule.enrichments(host, media)
+            ThemeVideoEnrichmentModule.enrichments(host, media) +
+            MovieReleaseDatesEnrichmentModule.enrichments(host, ratings) +
+            DtddEnrichmentModule.enrichments(host, pluginGate, ratings) +
+            WikidataEnrichmentModule.enrichments(host, pluginGate, ratings)
 }
 
 /**
@@ -116,19 +119,43 @@ internal object ArrServerResolveEnrichmentModule {
     ) = listOf(
         DetailEnrichment(
             name = "arrServerResolve",
-            // SERIES/EPISODE only (the canManageSeries menu lives on series
-            // detail), and only when a Sonarr-resolvable tvdb id exists.
+            // SERIES/EPISODE with a tvdb id (the canManageSeries menu), or a
+            // MOVIE with a tmdb id (Manage/Add-to-Radarr entries +
+            // the admin status dropdown's retained summary).
             gate = {
                 it.remoteDiscoveryAllowed &&
-                    (it.mediaType == MediaType.SERIES || it.mediaType == MediaType.EPISODE) &&
-                    it.detail.providerIds["tvdb"]?.toIntOrNull() != null
+                    (
+                        ((it.mediaType == MediaType.SERIES || it.mediaType == MediaType.EPISODE) &&
+                            it.detail.providerIds["tvdb"]?.toIntOrNull() != null) ||
+                            (it.mediaType == MediaType.MOVIE && resolveTmdbId(it.detail) != null)
+                        )
             },
         ) { inputs ->
             val summary = ambient.resolveArrServers()
                 .getOrDefault(ArrServiceSummary())
-            // Guard: don't write sonarr resolution onto a different item's state.
+            // Tracked probes (only when the kind has at least one server, so
+            // an unconfigured install never pays the round trips).
+            val movieTracked = if (inputs.mediaType == MediaType.MOVIE && summary.radarrServers.isNotEmpty()) {
+                resolveTmdbId(inputs.detail)?.let { ambient.probeArrMovieTracked(it) }
+            } else {
+                null
+            }
+            val seriesTracked = if (inputs.mediaType == MediaType.SERIES && summary.sonarrServers.isNotEmpty()) {
+                inputs.detail.providerIds["tvdb"]?.toIntOrNull()?.let { ambient.probeArrSeriesTracked(it) }
+            } else {
+                null
+            }
+            // Guard: don't write arr resolution onto a different item's state.
             if (host.isCurrent(inputs.itemId)) {
-                host.updateState { it.copy(sonarrServersResolved = summary.sonarrServers.isNotEmpty()) }
+                host.updateState {
+                    it.copy(
+                        sonarrServersResolved = summary.sonarrServers.isNotEmpty(),
+                        radarrServersResolved = summary.radarrServers.isNotEmpty(),
+                        arrServersSummary = summary,
+                        arrMovieTracked = movieTracked ?: it.arrMovieTracked,
+                        arrSeriesTracked = seriesTracked ?: it.arrSeriesTracked,
+                    )
+                }
             }
         },
     )
@@ -519,6 +546,93 @@ internal object ThemeVideoEnrichmentModule {
             if (streamUrl.isBlank()) return@DetailEnrichment
             if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
             host.updateState { it.copy(themeVideoStreamUrl = streamUrl) }
+        },
+    )
+}
+
+/**
+ * Fetches Cinema (Theatrical) / Digital / Physical release dates from TMDB for
+ * `MOVIE` items so the detail header can surface all three dates cleanly.
+ */
+internal object MovieReleaseDatesEnrichmentModule {
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        ratings: DetailRatingsRoles,
+    ) = listOf(
+        DetailEnrichment(
+            name = "movieReleaseDates",
+            gate = { it.remoteDiscoveryAllowed && it.detail.item.mediaType == MediaType.MOVIE },
+        ) { inputs ->
+            val tmdbId = resolveTmdbId(inputs.detail)?.takeIf { it > 0 } ?: return@DetailEnrichment
+            val dates = ratings.tmdbMovieReleaseDates(tmdbId) ?: return@DetailEnrichment
+            if (!dates.hasAny) return@DetailEnrichment
+            if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+            host.updateState { it.copy(releaseDates = dates) }
+        },
+    )
+}
+
+/**
+ * DoesTheDogDie content warnings: fetches the cached verdicts
+ * for Movie/Series items behind the `dtdd` feature gate and lands them
+ * (plus the tracked-trigger names) as late leaves. Silent absence on any
+ * failure — the section simply doesn't render.
+ */
+internal object DtddEnrichmentModule {
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        pluginGate: DetailPluginGateRole,
+        ratings: DetailRatingsRoles,
+    ) = listOf(
+        DetailEnrichment(
+            name = "dtddWarnings",
+            gate = { it.remoteDiscoveryAllowed &&
+                (it.detail.item.mediaType == MediaType.MOVIE || it.detail.item.mediaType == MediaType.SERIES) },
+        ) { inputs ->
+            if (!pluginGate.pluginFeature(JellyPlayPluginFeatures.Dtdd, inputs.itemId)) return@DetailEnrichment
+            val tmdbId = resolveTmdbId(inputs.detail) ?: return@DetailEnrichment
+            val mediaType = if (inputs.detail.item.mediaType == MediaType.SERIES) "tv" else "movie"
+            val warnings = ratings.dtddWarnings(mediaType, tmdbId.toString()) ?: return@DetailEnrichment
+            if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+            host.updateState {
+                it.copy(
+                    contentWarnings = warnings,
+                    dtddTrackedTriggers = ratings.dtddTrackedTriggers(),
+                )
+            }
+        },
+    )
+}
+
+/**
+ * Wikidata detailed awards + chart ribbons: title awards and
+ * RT/Letterboxd ribbons behind the `wikidata-awards` gate (Movie/Series,
+ * TMDB-keyed). Silent absence on any failure.
+ */
+internal object WikidataEnrichmentModule {
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        pluginGate: DetailPluginGateRole,
+        ratings: DetailRatingsRoles,
+    ) = listOf(
+        DetailEnrichment(
+            name = "wikidataAwards",
+            gate = { it.remoteDiscoveryAllowed &&
+                (it.detail.item.mediaType == MediaType.MOVIE || it.detail.item.mediaType == MediaType.SERIES) },
+        ) { inputs ->
+            if (!pluginGate.pluginFeature(JellyPlayPluginFeatures.WikidataAwards, inputs.itemId)) return@DetailEnrichment
+            val tmdbId = resolveTmdbId(inputs.detail) ?: return@DetailEnrichment
+            val mediaType = if (inputs.detail.item.mediaType == MediaType.SERIES) "tv" else "movie"
+            val awards = ratings.wikidataTitleAwards(mediaType, tmdbId.toString())?.awards.orEmpty()
+            val ribbons = ratings.awardRibbons(mediaType, tmdbId.toString(), resolveImdbId(inputs.detail))
+            if (awards.isEmpty() && ribbons == null) return@DetailEnrichment
+            if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+            host.updateState {
+                it.copy(
+                    wikidataAwards = awards,
+                    awardRibbons = ribbons,
+                )
+            }
         },
     )
 }

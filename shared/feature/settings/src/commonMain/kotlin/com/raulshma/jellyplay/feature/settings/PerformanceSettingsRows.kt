@@ -87,7 +87,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.ss_performanc
  * ExoPlayer buffer rows ([PlaybackPreferenceSpecs] `exo_*`)). The two-home
  * contract holds exactly like every other converted domain: the SEMANTICS
  * (keywords, advanced flag, route kind — all
- * `ROUTE_PERFORMANCE_SETTINGS` since the hub wave) live on the datastore-side
+ * `ROUTE_PERFORMANCE_SETTINGS` since the hub landed) live on the datastore-side
  * [PreferenceSearchSpec] declarations, this file is the presentation tier
  * only, and the projection ([List.toSearchItems]/[List.asRowGroup]) fails
  * fast at catalog init on any row↔spec drift.

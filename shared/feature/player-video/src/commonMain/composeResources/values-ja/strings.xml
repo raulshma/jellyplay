@@ -270,6 +270,12 @@
     <string name="player_video_av_sync_decrease">%1$s を減らす</string>
     <string name="player_video_av_sync_increase">%1$s を増やす</string>
     <string name="player_video_picture_in_picture">ピクチャーインピクチャー</string>
+    <string name="player_video_jump_back">前の位置に戻る</string>
+    <string name="player_video_pip_active_title">ピクチャーインピクチャーで再生中</string>
+    <string name="player_video_pip_return_to_window">ウィンドウに戻る</string>
+    <string name="player_video_pip_close">ピクチャーインピクチャーを閉じる</string>
+    <string name="player_video_pip_skip_back">巻き戻し</string>
+    <string name="player_video_pip_skip_forward">早送り</string>
     <string name="player_video_play_next">次を再生</string>
     <string name="player_video_turn_on_autoplay">自動再生をオンにする</string>
     <string name="player_video_enter_pin">PIN を入力</string>
@@ -400,7 +406,7 @@
     <string name="player_video_preset_delete_a11y">プリセット %1$s を削除</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="player_video_transcode_switched">トランスコードされたストリームに切り替えました — バッファリングし直しています</string>
     <string name="player_video_direct_play_unavailable">このアイテムはダイレクト再生できません — トランスコードに切り替えます</string>
     <string name="player_video_vlc_client_cert_unsupported">クライアント証明書は VLC エンジンでサポートされていません — mTLS サーバーには ExoPlayer または mpv に切り替えてください</string>
@@ -494,4 +500,23 @@
     <string name="player_video_recovery_switch_engine">%1$s に切り替え</string>
     <string name="player_video_recovery_switch_engine_generic">エンジンを切り替え</string>
     <string name="player_video_recovery_boost_buffer">バッファを増加 (30秒)</string>
+
+    <string name="player_video_subtitle_cue_search_title">聞こえたセリフに同期</string>
+    <string name="player_video_subtitle_cue_search_button">聞こえたセリフに同期</string>
+    <string name="player_video_subtitle_cue_search_placeholder">セリフを検索…</string>
+    <string name="player_video_subtitle_cue_search_heard_at">%1$s で聞こえた位置</string>
+    <string name="player_video_subtitle_cue_search_matches">%1$d / %2$d 行</string>
+    <string name="player_video_subtitle_cue_search_loading">字幕を読み込み中…</string>
+    <string name="player_video_subtitle_cue_search_image_notice">画像字幕（PGS/VOBSUB）には検索可能なテキストが含まれていません。+/− ボタンで手動調整してください。</string>
+    <string name="player_video_subtitle_cue_search_empty">現在の字幕トラックに検索可能な行がありません。</string>
+    <string name="player_video_subtitle_cue_search_no_matches">「%1$s」に一致する字幕行がありません。</string>
+    <string name="player_video_subtitle_cue_search_jump">この行へ移動</string>
+    <string name="player_video_subtitle_cue_search_clamped">%1$s（上限適用）</string>
+    <string name="player_video_subtitle_cue_search_hint">聞こえたセリフをタップすると、字幕のタイミングを自動で合わせます。</string>
+
+    <!-- Pause details enhancements & playback advisory card -->
+    <string name="pause_details_tap_to_resume">画面をタップして再開</string>
+    <string name="pause_details_watched_percent">%1$d%% 視聴済み</string>
+    <string name="player_advisory_rated">レーティング %1$s</string>
+    <string name="player_video_add_bookmark">ここにブックマークを追加</string>
 </resources>

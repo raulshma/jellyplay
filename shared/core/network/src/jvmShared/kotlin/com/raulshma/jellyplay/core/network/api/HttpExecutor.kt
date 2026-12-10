@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.network.api
 
 import com.raulshma.jellyplay.core.network.RetryPolicy
+import com.raulshma.jellyplay.core.network.seerr.joinSetCookieHeader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -255,10 +256,7 @@ internal class HttpExecutor(
             if (body == null) {
                 Result.failure<Pair<String, String?>>(httpEmptyBodyFailure(response.code))
             } else {
-                val cookieHeader = response.headers("Set-Cookie").joinToString("; ") {
-                    it.substringBefore(";")
-                }
-                Result.success(body to cookieHeader.ifBlank { null })
+                Result.success(body to joinSetCookieHeader(response.headers("Set-Cookie")))
             }
         }
     }

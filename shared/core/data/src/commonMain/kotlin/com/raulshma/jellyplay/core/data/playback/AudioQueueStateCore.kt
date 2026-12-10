@@ -95,7 +95,7 @@ class AudioQueueStateCore(
      */
     private val onQueueShapeInvalidated: () -> Unit = {},
     /**
-     * End of queue under RepeatNone — the adapter's end-of-episode hook
+     * End of queue under repeat OFF — the adapter's end-of-episode hook
      * (desktop: sleep timer; Android: the same hook plus widget pushes).
      */
     private val onQueueExhausted: () -> Unit = {},
@@ -162,8 +162,8 @@ class AudioQueueStateCore(
     internal val _shuffleSeed = MutableStateFlow<Long?>(null)
     val shuffleSeed: StateFlow<Long?> = _shuffleSeed.asStateFlow()
 
-    internal val _repeatMode = MutableStateFlow(0)
-    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+    internal val _repeatMode = MutableStateFlow(AudioRepeatMode.OFF)
+    val repeatMode: StateFlow<AudioRepeatMode> = _repeatMode.asStateFlow()
 
     internal val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -230,10 +230,11 @@ class AudioQueueStateCore(
      * hand-roll cell-by-cell. An EMPTY [queue] writes nothing (the restored
      * queue only replaces the default when rows exist); a NULL [savedState]
      * leaves the five state cells untouched — both the historical guards.
-     * Repeat mode is coerced into 0..2 here, the only translation the sites
-     * performed. NOT a queue mutation: no undo snapshot, no shape
-     * invalidation, no transition — a restore rehydrates the last session,
-     * it does not change the current one.
+     * Repeat mode decodes through [AudioRepeatMode.fromPersistedCode] here
+     * (the persistence edge: corrupt values clamp into 0..2, the only
+     * translation the sites performed). NOT a queue mutation: no undo
+     * snapshot, no shape invalidation, no transition — a restore rehydrates
+     * the last session, it does not change the current one.
      */
     internal fun restorePersisted(queue: List<AudioQueueItem>, savedState: AudioQueueStateEntity?) {
         if (queue.isNotEmpty()) {
@@ -242,7 +243,7 @@ class AudioQueueStateCore(
         savedState?.let { saved ->
             _currentIndex.value = saved.currentIndex
             _currentPosition.value = saved.currentPositionMs
-            _repeatMode.value = saved.repeatMode.coerceIn(0, 2)
+            _repeatMode.value = AudioRepeatMode.fromPersistedCode(saved.repeatMode)
             _shuffleMode.value = saved.shuffleEnabled
             // Seed/flag consistency at the restore boundary: a seed only
             // means anything while shuffle is on (a legacy row — or a
@@ -492,11 +493,11 @@ class AudioQueueStateCore(
     }
 
     fun cycleRepeatMode() {
-        setRepeatMode((_repeatMode.value + 1) % 3)
+        setRepeatMode(_repeatMode.value.next())
     }
 
-    fun setRepeatMode(mode: Int) {
-        _repeatMode.value = mode.coerceIn(0, 2)
+    fun setRepeatMode(mode: AudioRepeatMode) {
+        _repeatMode.value = mode
         // Repeat mode decides which row auto-advance plays next.
         onQueueShapeInvalidated()
     }
@@ -589,19 +590,19 @@ class AudioQueueStateCore(
      * changes repeat from a notification/controller and the player informs
      * us). Guarded by the caller: only a CHANGED value is forwarded.
      */
-    fun onEngineRepeatModeChanged(mode: Int) {
+    fun onEngineRepeatModeChanged(mode: AudioRepeatMode) {
         _repeatMode.value = mode
     }
 
     /**
-     * Track end. Android: under repeat ≥ 1 the player never reaches ENDED
+     * Track end. Android: under repeat ALL/ONE the player never reaches ENDED
      * (ALL wraps, ONE replays); mid-queue advances are ordinary transitions.
      * Desktop: the same outcomes, driven from the single-item engine's ENDED.
      * The advance/wrap decision is [AudioQueuePolicy.nextIndex].
      */
     fun onEngineEnded() {
         val q = _queue.value
-        if (_repeatMode.value == AudioQueuePolicy.REPEAT_ONE) {
+        if (_repeatMode.value == AudioRepeatMode.ONE) {
             // RepeatOne: replay the same item — play() from ENDED seeks back
             // to 0 and unpauses (the keep-open replay path).
             dispatch.play()
@@ -611,7 +612,7 @@ class AudioQueueStateCore(
         if (next != null) {
             transitionTo(next, startPositionMs = 0L)
         } else {
-            // End of queue under RepeatNone — Android's STATE_ENDED path:
+            // End of queue under repeat OFF — Android's STATE_ENDED path:
             // isPlaying off, index stays on the ended item, metadata kept.
             parkPlayback()
             onQueueExhausted()

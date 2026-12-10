@@ -472,6 +472,7 @@ private class FakeSeerrRepository : SeerrRepository {
         profileId: Int?,
         rootFolder: String?,
         tags: List<Int>?,
+        tvdbId: Int?,
     ): Result<SeerrMediaRequest> = unused()
     override suspend fun getRequests(
         take: Int,

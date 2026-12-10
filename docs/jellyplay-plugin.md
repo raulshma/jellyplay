@@ -1,15 +1,17 @@
 # JellyPlay companion server plugin
 
 The companion Jellyfin **server plugin** lives in its own repo:
-`raulshma/jellyfin-plugin-jellyplay` (.NET 10, Jellyfin 10.11+ hosts). This
-doc covers the client side; the wire protocol is specified in the plugin
-repo's `docs/CONTRACT.md` and is the single source of truth for both sides.
+`raulshma/jellyfin-plugin-jellyplay` (.NET 10 / Jellyfin 12.x hosts; compiled
+against 10.11 reference assemblies, with the JF12 similar-items provider
+reflection-guarded). This doc covers the client side; the wire protocol is
+specified in the plugin repo's `docs/CONTRACT.md` and is the single source of
+truth for both sides.
 
 ## What it gives JellyPlay
 
 | Module | Client face |
 |---|---|
-| Settings/state sync | `ProfileSyncRepository` — opt-in per-user sync of six namespaces (`prefs`, `books`, `search`, `cw`, `reader`, `homelayout`) over adapter SPI (mirror-based dirty detection, server-side per-key LWW + tombstones, per-device profiles `desktop`/`phone` — TV binaries ride `phone` until a form-factor seam exists) |
+| Settings/state sync | `ProfileSyncRepository` — opt-in per-user sync of nine namespaces (`prefs`, `books`, `search`, `cw`, `reader`, `homelayout`, `integrations`, `itemprefs`, `playlists`) over adapter SPI (mirror-based dirty detection, server-side per-key LWW + tombstones, per-device profiles `desktop`/`phone` — TV binaries ride `phone` until a form-factor seam exists) |
 | Sync observability | Sync screen (`JellyPlaySyncScreen`): server status + quota bars, history ledger with per-key diffs, namespace toggles, conflicts, devices, restore points, export/import |
 | Background sync | `SettingsSyncWorker` (WorkManager) / `DesktopSettingsSyncScheduler` — app-background, reconnect, dirty-write and 12h-periodic flushes |
 | Silent push | `sync-nudge` data-only push (caps-gated) folded into a sync cycle — never a notification |
@@ -17,6 +19,7 @@ repo's `docs/CONTRACT.md` and is the single source of truth for both sides.
 | Seerr bridge | `seerrLogin/Status/Logout` on the api client — server-brokered Seerr SSO incl. Quick Connect; direct client mode remains the fallback |
 | Newsletter | The pre-existing `/newsletter/send` + `/newsletter/test` stubs in `MediaInfoApiClient` light up when the plugin is installed and SMTP configured |
 | Ratings / rows / anime markers / recommendations / bookmarks (legacy) / transcodes | Typed endpoints on `JellyPlayPluginApiClient`, gated via the capability registry — wired per feature |
+| Dec-wave modules | Spoiler guard, hidden content, video bookmarks, household reviews + activity feed, maintenance mode, media-tag cache + studio, Catch Up, Leaving Soon, DTDD content warnings, Wikidata awards, AniList reviews, branding, usage stats, Seerr automations, \*arr bridge, Shoko — typed endpoints gated on their capability keys (39 keys total, contract still v1), with local fallbacks where noted in each feature's README/docs entry |
 
 ## Client architecture (ADR 0010, ADR 0011)
 
@@ -27,9 +30,13 @@ shared/core/network
 shared/core/data
   session/JellyPlayPluginStatusStore     — the ONE probe/gate (UNKNOWN/AVAILABLE/UNAVAILABLE)
   repository/ProfileSyncRepository       — sync engine (adapter SPI, tombstones, selective sync, conflicts)
-  repository/JellyPlay*SyncAdapter       — one adapter per namespace (prefs/books/search/cw/reader/homelayout)
+  repository/JellyPlay*SyncAdapter       — one adapter per namespace (prefs/books/search/cw/reader/homelayout/integrations/itemprefs/playlists)
   repository/JellyPlayEventsRepository   — SSE stream + inbox + device registration
   repository/JellyPlayLiveResyncConnector — settings SSE stream folding into requestSync
+  repository/SpoilerGuardRepository, HiddenContentRepository, VideoBookmarksRepository,
+  SocialRepository (user-reviews/activity-feed), MaintenanceRepository,
+  CatchUpRepository, LeavingSoonRepository, MediaTagStore (tag-cache),
+  BrandingRepository — the Dec-wave feature repositories (each Impl + Noop)
   worker/SettingsSyncScheduler(/Worker)  — background flush family (Android WorkManager / desktop in-process)
 shared/core/model
   JellyPlayPluginStatus, JellyPlayPluginFeatures (wire-key mirror)
@@ -62,7 +69,7 @@ Gating rule: feature code checks `statusStore.hasFeature(JellyPlayPluginFeatures
 - Local dirty detection is mirror-based (`jpsync.mirror.<ns>.*` keys inside
   the user-prefs DataStore, reserved, never synced): current ≠ mirror ==
   dirty. Never wall-clock-based.
-- **Tombstones** (plugin schema v7): local removals roam out
+- **Tombstones** (introduced in plugin schema v7; current schema v23): local removals roam out
   (`deletedKeys`) and server deletions roam in (`deleteRemote` removes the
   local value AND its mirror entry). Default-off SPI — `prefs`/`homelayout`
   treat a removed key as "reset to default here"; `books`/`search`/`cw`/
@@ -74,9 +81,12 @@ Gating rule: feature code checks `statusStore.hasFeature(JellyPlayPluginFeatures
   | `prefs` | DataStore key | the pref value | 3 MB |
   | `books` | `{itemId}/{positionTicks}` | full bookmark payload incl. EPUB CFI | user total |
   | `search` | `sha1(query)` | `{query, searchedAt}` (client keeps its 50-entry cap) | 64 KB |
-  | `cw` | `hidden/{itemId}` | `true` (the home overlay the CW/Next-Up pipelines filter on) | 64 KB |
+  | `cw` | `hidden/{itemId}` | `true` (the home overlay the CW/Next-Up pipelines filter on; legacy CW-only, distinct from the `hidden-content` feature's unified list) | 64 KB |
   | `reader` | `ann/{itemId}` | the book's whole annotation array (opt-in, default off) | 1.5 MB |
   | `homelayout` | `home_enabled_section_types`, `home_section_order`, `home_library_section_overrides`, `pinned_home_sections`, `home_discover_rows`, `home_layout_presets` | the store's structured JSON (layout only — row content stays server-side) | 64 KB |
+  | `integrations` | allowlisted Seerr/\*arr/subtitle-provider settings keys | the pref values (non-secret, value-only) | per-key caps |
+  | `itemprefs` | `{scope}/{key}` playback prefs | the pref value (100-row roam cap) | 100 rows |
+  | `playlists` | `smart/{id}`, `mood/{id}`, `moodpref/{id}` | smart/mood playlist definitions | per-key caps |
 
 - **Selective sync**: per-namespace device-local toggles under the reserved
   `jpsync.ns.enabled.<ns>` prefs (missing = on; `reader` is the one
@@ -157,10 +167,11 @@ walks the `PreferenceSpec` declarations (the same rows the stores persist
 through) and writes `jellyfin-plugin-jellyplay/src/Jellyfin.Plugin.JellyPlay/
 Resources/jellyplay-settings-catalog.json`, which the plugin embeds and
 serves. `checkSettingsCatalog` (wired into `check`) fails CI when the
-committed artifact is stale. Coverage: the six spec-backed domains plus a
-small supplemental allowlist (`volume_profiles`,
-`remember_volume_per_content_type`) — stores still on hand-written `Keys`
-objects join the catalog as they migrate to specs. Secrets and identity keys
+committed artifact is stale. Coverage: every `PreferenceSpec`-backed domain
+(493 settings across 19 groups at time of writing) plus a small supplemental
+allowlist (`volume_profiles`, `remember_volume_per_content_type`) — stores
+still on hand-written `Keys` objects join the catalog as they migrate to
+specs. Secrets and identity keys
 are denylisted at the generator (hard error, not a skip); the denylist is
 DERIVED from the same `SyncExcludedKeys` sets the sync adapter excludes, and
 the excluded prefixes come from the same shared `PreferenceSyncPolicy`
@@ -189,7 +200,8 @@ decode tolerates unknown keys (`JellyPlayCapabilitiesWireDecodeTest`).
 `JellyPlayEventsRepository.start()` registers the device, then holds the
 events SSE stream with linear→60s backoff. Events decode into
 `JellyPlayPluginEvent` (NewMedia / Broadcast / SessionStarted /
-PlaybackStarted / UserLockedOut / Unknown-forward-compatible). A reconnect
+PlaybackStarted / UserLockedOut / Maintenance / MaintenanceReminder /
+Unknown-forward-compatible). A reconnect
 sends `Last-Event-ID` — the plugin replays what its per-user ring still
 holds (best-effort; the inbox reconcile stays the durable path). Durable
 alternatives: inbox messages (`inbox` StateFlow).
@@ -202,7 +214,7 @@ alternatives: inbox messages (`inbox` StateFlow).
 - Adapter tests (jvmTest) — real temp-file DataStore / Room: dirty
   semantics, kind preservation, reserved-key exclusion, per-namespace key
   schemas and delete roaming.
-- Server side: ~330 tests in the plugin repo (LWW + tombstones, quotas,
+- Server side: ~540 test methods in the plugin repo (LWW + tombstones, quotas,
   changelog cursor, SSE hub + ring replay, pagination, registry
   revoke/wipe, snapshots, export/import, season grouping, scrapers,
   circuit breaker, stream fold, strings) — `ContractTruthApiTests` pins
@@ -211,15 +223,23 @@ alternatives: inbox messages (`inbox` StateFlow).
 ## Status
 
 All planned client surfaces are wired and gated: capability gating, sync
-engine + six namespace adapters (settings screen section + dedicated sync
+engine + nine namespace adapters (settings screen section + dedicated sync
 screen with TV variant), events/messages inbox, Seerr bridge mode (with the
 data path riding the plugin proxy), details ratings/similar/anime faces,
 custom/seasonal home rows, newsletter, background sync family, silent push.
 
-Server plugin: all 12 modules, dashboard (localized config page with a
-tri-state client-defaults editor + backup/restore + the sync drill-down/
-live-monitor/preview pages), YAML editor, quotas (per-user + per-namespace),
-rate limits, scheduled tasks, JF12 reflection provider.
+Dec wave: spoiler guard, hidden content, video bookmarks, household reviews
++ activity feed, maintenance mode, media-tag cache + Poster & Media Tags
+studio, Catch Up, Leaving Soon, DTDD content warnings, Wikidata awards,
+AniList reviews, branding, usage stats, and Seerr automations — all
+capability-gated, with local fallbacks where the client can work without
+the plugin (Catch Up deck, local tag chips, offline bookmark mirrors).
 
-Known-good pairing: Jellyfin 10.11.x hosts; the plugin probes
+Server plugin: dashboard (localized config page with a tri-state
+client-defaults editor + backup/restore + the sync drill-down/
+live-monitor/preview pages, plus branding, maintenance, tags, and arr
+pages), YAML editor, quotas (per-user + per-namespace), rate limits,
+scheduled tasks, JF12 reflection provider. Plugin schema is at v23.
+
+Known-good pairing: Jellyfin 12.x / .NET 10 hosts; the plugin probes
 `jellyplay/capabilities` and everything degrades gracefully on its absence.

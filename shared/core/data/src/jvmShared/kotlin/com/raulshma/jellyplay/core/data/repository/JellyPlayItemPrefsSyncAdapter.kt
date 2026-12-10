@@ -12,7 +12,6 @@ import com.raulshma.jellyplay.core.database.entity.ItemPlaybackPreferenceEntity
 import com.raulshma.jellyplay.core.model.ItemPlaybackPreferencePayload
 import com.raulshma.jellyplay.core.model.PlaybackPrefScope
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.encodeToJsonElement
 
 /**
@@ -87,14 +86,8 @@ class JellyPlayItemPrefsSyncAdapter(
         // list IS the roam cap.
         dao.getRecentForRoam(ItemPlaybackPreferenceRoamCap.CAP).associate { keyOf(it) to valueOf(it) }
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         for ((key, value) in entries) {
-            if (value is JsonNull) {
-                // Defensive: the engine routes tombstones through
-                // [deleteRemote]; a null here is treated identically.
-                parseSlashKey(key)?.let { (scope, rowKey) -> dao.deleteByKey(scope, rowKey) }
-                continue
-            }
             if (!adopt(key, value)) {
                 // A REFUSED row (see [adopt]) must not sit in the mirror
                 // re-reading as a locally-deleted key — the same

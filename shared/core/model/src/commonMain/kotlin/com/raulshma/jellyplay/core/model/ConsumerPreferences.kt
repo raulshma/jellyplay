@@ -163,8 +163,8 @@ data class DetailPreferences(
     val similarItemsLimit: Int = 12,
     /** "Airing next" strip bound. */
     val upcomingEpisodesLimit: Int = 12,
-    // ── The detail-screen QoL knobs, wave 2 (D17–D28; the library domain owns
-    // their rows — same residual shape as the wave above) ─────────────────
+    // ── The detail-screen QoL knobs (D17–D28; the library domain owns
+    // their rows — same residual shape as the batch above) ─────────────────
 
     /**
      * The detail body's section order: the permutation over the detail
@@ -197,6 +197,8 @@ data class DetailPreferences(
     val promotedRailSource: PromotedRailSource = PromotedRailSource.DEFAULT,
     /** 2-line overview snippets on the season lists' episode rows. */
     val episodeOverviewPreview: Boolean = false,
+    /** Elsewhere streaming-provider settings on library Movie/Series/Season details. */
+    val elsewhereConfig: ElsewhereConfig = ElsewhereConfig(),
 ) {
     /** Whether [seriesId]'s theme music is per-series muted. */
     fun isThemeMusicMutedFor(seriesId: String): Boolean = seriesId in themeMusicMutedSeriesIds
@@ -409,6 +411,12 @@ data class MainPreferences(
     val onboardingCompleted: Boolean = false,
     val enabledExperimentalFeatures: Set<ExperimentalFeature> = emptySet(),
     val appLanguage: String? = null,
+    /** Board-aware colored parental-rating pills on details and player overlays. Default on. */
+    val coloredRatingsEnabled: Boolean = true,
+    /** Opt-in deterministic daily theme rotation over the theme variants. Default off. */
+    val dailyThemeRotationEnabled: Boolean = false,
+    /** The scoped icon style for tags / badges / detail chips / activity icons. */
+    val iconStyle: IconStyle = IconStyle.LUCIDE,
 ) : PerformancePosture
 
 /** Convenience helper mirroring the legacy `UserPreferences.isExperimentalEnabled`. */

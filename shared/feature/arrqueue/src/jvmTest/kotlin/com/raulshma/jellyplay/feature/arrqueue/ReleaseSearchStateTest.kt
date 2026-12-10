@@ -2,6 +2,12 @@ package com.raulshma.jellyplay.feature.arrqueue
 
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchEvent
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchPhase
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchState
+import com.raulshma.jellyplay.core.model.arr.ReleaseSearchStateMachine
+import com.raulshma.jellyplay.core.model.arr.ReleaseSort
+import com.raulshma.jellyplay.core.model.arr.needsOverride
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

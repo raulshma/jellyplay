@@ -20,7 +20,6 @@ import com.raulshma.jellyplay.core.model.MoodPlaylistPreferencePayload
 import com.raulshma.jellyplay.core.model.MoodPlaylistPayload
 import com.raulshma.jellyplay.core.model.SmartPlaylistPayload
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.encodeToJsonElement
 
 /**
@@ -94,14 +93,8 @@ class JellyPlayPlaylistsSyncAdapter(
         moodPlaylistDao.getAllPreferences().forEach { put(it.backupKey(), it.valueOf()) }
     }
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         for ((key, value) in entries) {
-            if (value is JsonNull) {
-                // Defensive: the engine routes tombstones through
-                // [deleteRemote]; a null here is treated identically.
-                parseSlashKey(key)?.let { deleteLocally(setOf(key)) }
-                continue
-            }
             if (!adopt(key, value)) {
                 // A REFUSED row (see [adopt]) must not sit in the mirror
                 // re-reading as a locally-deleted key — the same

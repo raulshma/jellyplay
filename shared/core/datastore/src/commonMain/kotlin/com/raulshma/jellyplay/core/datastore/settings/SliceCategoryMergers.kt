@@ -87,6 +87,9 @@ internal fun AppearanceSlice.mergeWith(
         appPressEffect = if (importAppearance) incoming.appPressEffect else appPressEffect,
         appFlatCards = if (importAppearance) incoming.appFlatCards else appFlatCards,
         appOverscrollStyle = if (importAppearance) incoming.appOverscrollStyle else appOverscrollStyle,
+        coloredRatingsEnabled = if (importAppearance) incoming.coloredRatingsEnabled else coloredRatingsEnabled,
+        dailyThemeRotationEnabled = if (importAppearance) incoming.dailyThemeRotationEnabled else dailyThemeRotationEnabled,
+        iconStyle = if (importAppearance) incoming.iconStyle else iconStyle,
         hapticsEnabled = if (importMisc) incoming.hapticsEnabled else hapticsEnabled,
         pullToRefreshEnabled = if (importMisc) incoming.pullToRefreshEnabled else pullToRefreshEnabled,
     )

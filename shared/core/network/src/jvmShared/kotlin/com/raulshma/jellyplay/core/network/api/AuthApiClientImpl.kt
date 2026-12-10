@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.network.api
 
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.model.ActiveSession
+import com.raulshma.jellyplay.core.model.PublicUser
 import com.raulshma.jellyplay.core.model.QuickConnectInfo
 import com.raulshma.jellyplay.core.model.QuickConnectState
 import com.raulshma.jellyplay.core.model.ServerInfo
@@ -154,6 +155,16 @@ class AuthApiClientImpl(
         }
     }
 
+    override suspend fun getPublicUsers(serverAddress: String): Result<List<PublicUser>> =
+        engine.apiResultWithRetry {
+            // Never the cached Quick Connect client: that one prefers
+            // `engine.api`, which is a signed-in session's client when the
+            // login screen opens behind one (Add Server) — the directory must
+            // be asked of THIS address, anonymously.
+            val client = engine.createApiClient(normalizeServerAddress(serverAddress), accessToken = null)
+            client.userApi.getPublicUsers().content.map { it.toPublicUser() }
+        }
+
     /**
      * Re-runs endpoint selection for the active server: probes the primary
      * first, then alternates, and routes all traffic to the first reachable
@@ -298,30 +309,16 @@ class AuthApiClientImpl(
     }
 
     /**
-     * Maps an authentication response's user DTO to the model [UserInfo].
-     * Shared by every auth path (name/password, Quick Connect) so policy
-     * fields can't drift between them.
+     * Maps a `GET /Users/Public` row to the model [PublicUser]. No credential
+     * rides along — the listing is anonymous, and so is the avatar URL the
+     * login screen builds from it.
      */
-    private fun org.jellyfin.sdk.model.api.UserDto.toUserInfo(
-        serverAddress: String,
-        accessToken: String,
-        fallbackName: String,
-    ): UserInfo {
-        val policy = policy
-        return UserInfo(
-            id = id.toString(),
-            name = name ?: fallbackName,
-            serverAddress = serverAddress,
-            accessToken = accessToken,
-            isAdmin = policy?.isAdministrator ?: false,
-            canDeleteContent = policy?.enableContentDeletion ?: false,
-            maxParentalAgeRating = policy?.maxParentalRating,
-            primaryImageTag = primaryImageTag,
-            enabledFolderIds = if (policy?.enableAllFolders == false) {
-                policy.enabledFolders?.map { it.toString() } ?: emptyList()
-            } else emptyList(),
-        )
-    }
+    private fun org.jellyfin.sdk.model.api.UserDto.toPublicUser(): PublicUser = PublicUser(
+        id = id.toString(),
+        name = name.orEmpty(),
+        primaryImageTag = primaryImageTag,
+        hasPassword = hasPassword,
+    )
 
     override suspend fun postCapabilities(): Result<Unit> = engine.withApi { api ->
         api.sessionApi.postFullCapabilities(data = engine.cachedCapabilities)
@@ -341,4 +338,32 @@ class AuthApiClientImpl(
     override fun getServerUrl(): String? = engine.activeServerAddress
 
     override fun getAccessToken(): String? = engine.currentUser.value?.accessToken
+}
+
+/**
+ * Maps an authentication response's user DTO to the model [UserInfo].
+ * Shared by every auth path (name/password, Quick Connect) so policy
+ * fields can't drift between them. Top-level (like the
+ * `JellyfinDtoMappers` SDK extensions) so the login-mapping contract is
+ * directly testable in jvmTest — there is no commonMain copy.
+ */
+internal fun org.jellyfin.sdk.model.api.UserDto.toUserInfo(
+    serverAddress: String,
+    accessToken: String,
+    fallbackName: String,
+): UserInfo {
+    val policy = policy
+    return UserInfo(
+        id = id.toString(),
+        name = name ?: fallbackName,
+        serverAddress = serverAddress,
+        accessToken = accessToken,
+        isAdmin = policy?.isAdministrator ?: false,
+        canDeleteContent = policy?.enableContentDeletion ?: false,
+        maxParentalAgeRating = policy?.maxParentalRating,
+        primaryImageTag = primaryImageTag,
+        enabledFolderIds = if (policy?.enableAllFolders == false) {
+            policy.enabledFolders?.map { it.toString() } ?: emptyList()
+        } else emptyList(),
+    )
 }

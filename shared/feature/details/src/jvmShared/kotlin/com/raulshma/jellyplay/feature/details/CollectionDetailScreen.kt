@@ -67,6 +67,7 @@ fun CollectionDetailScreen(
     collectionId: String,
     onItemClick: (String) -> Unit,
     onBack: () -> Unit,
+    onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
     viewModel: CollectionDetailViewModel = koinViewModel(),
 ) {
     LaunchedEffect(collectionId) {
@@ -76,6 +77,7 @@ fun CollectionDetailScreen(
     DeferredRefreshEffect(viewModel.deferredRefresher)
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val moreFromState by viewModel.moreFromState.collectAsStateWithLifecycle()
     val success = state as? CollectionDetailUiState.Success
     val items = success?.items ?: emptyList()
     val title = success?.detail?.item?.name ?: "Collection"
@@ -222,6 +224,16 @@ fun CollectionDetailScreen(
                             items = items,
                             key = { it.id },
                             columns = GridCells.Adaptive(gridMin),
+                            // The Seerr "Missing from this collection" strip
+                            // — full-span above the library items.
+                            extraContent = {
+                                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                                    com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
+                                        state = moreFromState,
+                                        onItemClick = onSeerrItemClick,
+                                    )
+                                }
+                            },
                             contentPadding = PaddingValues(
                                 horizontal = contentPad,
                                 vertical = 8.dp,

@@ -9,6 +9,7 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import com.raulshma.jellyplay.core.model.KeyboardSeekPreset
+import com.raulshma.jellyplay.core.model.MediaSegment
 import com.raulshma.jellyplay.core.model.PlaybackSpeedLadder
 import com.raulshma.jellyplay.core.model.PlayerAction
 import com.raulshma.jellyplay.core.model.PlayerInputKey
@@ -106,6 +107,16 @@ internal class PlayerActionExecutor(
     private val performConfirmHaptic: () -> Unit,
     private val onUserInteraction: () -> Unit,
     private val gestureController: GestureSeekController,
+    // ── Discrete frame-step, seek-undo, percent-jump, segment-skip & track ports ──
+    private val getVideoFrameRate: () -> Float? = { null },
+    private val getActiveSegment: () -> MediaSegment? = { null },
+    private val doFrameStep: (direction: Int, fps: Float?) -> Boolean = { _, _ -> false },
+    private val doJumpLastPosition: () -> Boolean = { false },
+    private val doJumpPercent: (percent: Int) -> Boolean = { false },
+    private val doCycleSubtitleTrack: () -> Unit = {},
+    private val doCycleAudioTrack: () -> Unit = {},
+    private val onOpenSubtitleMenu: () -> Unit = {},
+    private val onOpenAudioMenu: () -> Unit = {},
 ) {
     /**
      * The shared D-pad seek chip. The screen's `rememberDpadSeekState` moved
@@ -349,6 +360,58 @@ internal class PlayerActionExecutor(
                     false
                 }
             }
+            PlayerAction.FRAME_STEP_BACK -> {
+                doFrameStep(-1, getVideoFrameRate()).also { stepped ->
+                    if (stepped) chrome.show()
+                }
+            }
+            PlayerAction.FRAME_STEP_FORWARD -> {
+                doFrameStep(1, getVideoFrameRate()).also { stepped ->
+                    if (stepped) chrome.show()
+                }
+            }
+            PlayerAction.JUMP_LAST_POSITION -> {
+                doJumpLastPosition().also { jumped ->
+                    if (jumped) {
+                        chrome.show()
+                        performConfirmHaptic()
+                    }
+                }
+            }
+            PlayerAction.JUMP_PERCENT_0 -> executePercentJump(0)
+            PlayerAction.JUMP_PERCENT_1 -> executePercentJump(10)
+            PlayerAction.JUMP_PERCENT_2 -> executePercentJump(20)
+            PlayerAction.JUMP_PERCENT_3 -> executePercentJump(30)
+            PlayerAction.JUMP_PERCENT_4 -> executePercentJump(40)
+            PlayerAction.JUMP_PERCENT_5 -> executePercentJump(50)
+            PlayerAction.JUMP_PERCENT_6 -> executePercentJump(60)
+            PlayerAction.JUMP_PERCENT_7 -> executePercentJump(70)
+            PlayerAction.JUMP_PERCENT_8 -> executePercentJump(80)
+            PlayerAction.JUMP_PERCENT_9 -> executePercentJump(90)
+            PlayerAction.SKIP_ACTIVE_SEGMENT -> {
+                val segment = getActiveSegment() ?: return false
+                onUiEvent(VideoPlayerUiEvent.SkipSegment(segment))
+                performConfirmHaptic()
+                true
+            }
+            PlayerAction.CYCLE_SUBTITLE_TRACK -> {
+                doCycleSubtitleTrack()
+                chrome.show()
+                true
+            }
+            PlayerAction.CYCLE_AUDIO_TRACK -> {
+                doCycleAudioTrack()
+                chrome.show()
+                true
+            }
+            PlayerAction.OPEN_SUBTITLE_MENU -> {
+                onOpenSubtitleMenu()
+                true
+            }
+            PlayerAction.OPEN_AUDIO_MENU -> {
+                onOpenAudioMenu()
+                true
+            }
             // The continuous-class behaviors keep their own sites: the
             // swipe-class drags (SWIPE_*) belong to the drag detector, ZOOM
             // to the pinch tier, HOLD_SPEED to the long-press press/release
@@ -356,6 +419,14 @@ internal class PlayerActionExecutor(
             // binding them to a key is a no-op the editor's picker allows
             // but nothing executes.
             else -> false
+        }
+
+    private fun executePercentJump(percent: Int): Boolean =
+        doJumpPercent(percent).also { jumped ->
+            if (jumped) {
+                chrome.show()
+                performConfirmHaptic()
+            }
         }
 
     /**

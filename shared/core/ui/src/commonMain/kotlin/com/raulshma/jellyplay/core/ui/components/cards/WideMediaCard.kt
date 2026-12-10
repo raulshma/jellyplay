@@ -15,8 +15,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.model.MediaCardSurface
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaTagAnchor
+import com.raulshma.jellyplay.core.model.MediaTagLayout
+import com.raulshma.jellyplay.core.model.MediaTagSpacing
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.effectiveFor
+import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -89,6 +96,19 @@ fun WideMediaCard(
     } else {
         null
     }
+
+    // Extended media tags: hoisted snapshot read; the episode
+    // shape override applies to these landscape thumbs.
+    val mediaTagHost = LocalMediaTags.current
+    val mediaTagEntry = remember(item.id, mediaTagHost.entriesById, mediaTagHost.entriesByProvider) {
+        mediaTagHost.entryFor(item)
+    }
+    val mediaTagConfig = mediaTagHost.config.effectiveFor(mediaTagEntry, item)
+    val mediaTagLayout = mediaTagLayoutFor(mediaTagConfig, item, MediaCardSurface.GRID)
+    val mediaTagsActive = mediaTagConfig.enabled
+    val mediaTagsInTopLeftStack =
+        mediaTagsActive && mediaTagLayout == MediaTagLayout.CORNERS &&
+            mediaTagConfig.anchor == MediaTagAnchor.TOP_START
 
     // Same rule as PosterCard: when the host screen provides a quick-action
     // controller, long-press opens the action sheet. Wide cards never wired the
@@ -170,7 +190,38 @@ fun WideMediaCard(
                 if (item.communityRating != null) {
                     RatingBadge(rating = item.communityRating)
                 }
-                QualityBadgeRow(badges = qualityBadges)
+                QualityBadgeRow(badges = if (mediaTagsActive) null else qualityBadges)
+                if (mediaTagsInTopLeftStack) {
+                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = backdropUrl)
+                }
+            }
+            if (mediaTagsActive && !mediaTagsInTopLeftStack) {
+                val edgePad = when (mediaTagConfig.edgeSpacing) {
+                    MediaTagSpacing.TIGHT -> 4.dp
+                    MediaTagSpacing.DEFAULT -> 6.dp
+                    MediaTagSpacing.ROOMY -> 10.dp
+                }
+                val anchorAlignment = when (mediaTagConfig.anchor) {
+                    MediaTagAnchor.TOP_START -> Alignment.TopStart
+                    MediaTagAnchor.TOP_CENTER -> Alignment.TopCenter
+                    MediaTagAnchor.TOP_END -> Alignment.TopEnd
+                    MediaTagAnchor.CENTER_START -> Alignment.CenterStart
+                    MediaTagAnchor.CENTER -> Alignment.Center
+                    MediaTagAnchor.CENTER_END -> Alignment.CenterEnd
+                    MediaTagAnchor.BOTTOM_START -> Alignment.BottomStart
+                    MediaTagAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
+                    MediaTagAnchor.BOTTOM_END -> Alignment.BottomEnd
+                }
+                MediaTagOverlay(
+                    item = item,
+                    surface = MediaCardSurface.GRID,
+                    imageUrl = backdropUrl,
+                    modifier = when (mediaTagLayout) {
+                        MediaTagLayout.BANDS -> Modifier.matchParentSize()
+                        MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
+                        else -> Modifier.align(anchorAlignment).padding(edgePad)
+                    },
+                )
             }
         },
         footer = {

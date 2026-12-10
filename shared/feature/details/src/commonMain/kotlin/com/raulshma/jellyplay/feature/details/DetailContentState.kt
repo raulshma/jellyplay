@@ -367,6 +367,10 @@ internal data class SeasonsCallbacks(
     val onCompactEpisodeListChange: (Boolean) -> Unit = {},
     val onMarkSeasonPlayed: (seasonId: String) -> Unit = {},
     val onMarkSeasonUnplayed: (seasonId: String) -> Unit = {},
+    /** The season eye-menu's release-search entry gate (Sonarr resolved). */
+    val canSearchSeasonReleases: Boolean = false,
+    /** Opens the item-menu release sheet for the whole season [seasonNumber]. */
+    val onSearchSeasonReleases: (seasonNumber: Int) -> Unit = {},
 )
 
 /**
@@ -396,6 +400,32 @@ internal data class UserDataCallbacks(
      * POST_NOTIFICATIONS prompt beside the write).
      */
     val onToggleSeriesNotifications: (enabled: Boolean) -> Unit = {},
+    /**
+     * Spoiler Guard: whether the current item (or its series) is
+     * protected + whether the seam is wired (the ⋮ entry's gate/label), and
+     * the toggle intent (the VM owns the snooze-confirm state machine).
+     */
+    val spoilerGuardEnabled: Boolean = false,
+    val canToggleSpoilerGuard: Boolean = false,
+    val onToggleSpoilerGuard: () -> Unit = {},
+    /**
+     * Hidden Content: the global-hide verdict + seam gate and the
+     * toggle intent (the VM owns the snooze-confirm state machine).
+     */
+    val hiddenContentEnabled: Boolean = false,
+    val canToggleHiddenContent: Boolean = false,
+    val onToggleHiddenContent: () -> Unit = {},
+    /**
+     * Leaving Soon ⋮ actions: [leavingSoonEntry] non-null means
+     * this title is leaving (Keep/Postpone render); Mark/Request render
+     * for Movie/Series when [leavingSoonActionsAvailable].
+     */
+    val leavingSoonEntry: com.raulshma.jellyplay.core.model.TagLeaving? = null,
+    val leavingSoonActionsAvailable: Boolean = false,
+    val onKeepLeavingSoon: () -> Unit = {},
+    val onPostponeLeavingSoon: () -> Unit = {},
+    val onMarkLeavingSoon: () -> Unit = {},
+    val onRequestLeavingSoonRemoval: () -> Unit = {},
 )
 
 /**
@@ -410,6 +440,8 @@ internal data class SeerrCallbacks(
     val onSeerrRequest: (SeerrSearchItem) -> Unit = {},
     /** Click on a related video (trailer) card from the Seerr videos row. */
     val onVideoClick: (SeerrRelatedVideo) -> Unit = {},
+    /** Opens the per-title Seerr report modal (the ⋮ menu's Report issue entry). */
+    val onReportIssue: () -> Unit = {},
 )
 
 /**
@@ -494,7 +526,29 @@ internal data class NavigationCallbacks(
     val onSeeAllCast: () -> Unit = {},
     val onNavigateToSeries: (String) -> Unit = {},
     val onManageSeries: () -> Unit = {},
+    /** Opens Manage Movie for the current item (Radarr-tracked movies). */
+    val onManageMovie: () -> Unit = {},
+    /** Opens the cross-item video-bookmarks library. */
+    val onOpenVideoBookmarks: () -> Unit = {},
     val onEditClick: () -> Unit = {},
+)
+
+/**
+ * The *arr item-menu actions: Add-to-*arr and release-search
+ * openers for the current item. Targets are built screen-side from the
+ * loaded detail at tap time (the holder resolves episode/season tvdb ids).
+ *
+ * Grouping rule: the two sheet openers the ⋮ menu's *arr entries land on —
+ * navigation-shaped (Manage routes) stays in [NavigationCallbacks].
+ */
+@Immutable
+internal data class ArrCallbacks(
+    /** Opens the Add-to-*arr sheet for the current item. */
+    val onAddToArr: () -> Unit = {},
+    /** Opens the release-search sheet for the current item. */
+    val onSearchReleases: () -> Unit = {},
+    /** Lazily loads the admin status dropdown's rows (first open only). */
+    val onLoadTitleStatus: () -> Unit = {},
 )
 
 /**
@@ -543,4 +597,5 @@ internal data class DetailContentCallbacks(
     val screen: ScreenCallbacks = ScreenCallbacks(),
     val metadata: MetadataCallbacks = MetadataCallbacks(),
     val playlist: PlaylistCallbacks = PlaylistCallbacks(),
+    val arr: ArrCallbacks = ArrCallbacks(),
 )

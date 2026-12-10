@@ -237,10 +237,20 @@ class JellyPlaySearchHistorySyncAdapterTest {
     }
 
     @Test
-    fun applyRemote_jsonNullValue_isIgnored() = runTest {
-        adapter.applyRemote(mapOf(sha1Of("gone") to JsonNull))
+    fun applyRemote_jsonNullValue_deletesRowAndMirrorEntry() = runTest {
+        // The base partitions a JsonNull to deleteRemote: the seeded row
+        // goes AND its mirror entry clears, so the next cycle reads the
+        // key neither dirty nor deleted (no resurrection, no tombstone).
+        save("gone")
+        adapter.markSynced(adapter.snapshot())
+        val key = sha1Of("gone")
+
+        adapter.applyRemote(mapOf(key to JsonNull))
 
         assertTrue(rows().isEmpty())
+        assertNullMirror(key)
+        assertTrue(adapter.dirtyValues(adapter.snapshot()).isEmpty())
+        assertTrue(adapter.deletedKeys(adapter.snapshot()).isEmpty())
     }
 
     // ------------------------------------------------------------------

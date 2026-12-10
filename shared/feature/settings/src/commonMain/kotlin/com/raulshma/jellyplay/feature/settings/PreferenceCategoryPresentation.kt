@@ -58,6 +58,7 @@ import com.raulshma.jellyplay.core.model.EqualizerSettings
 import com.raulshma.jellyplay.core.model.GestureIndicatorSide
 import com.raulshma.jellyplay.core.model.GestureMode
 import com.raulshma.jellyplay.core.model.HasDisplayName
+import com.raulshma.jellyplay.core.model.IconStyle
 import com.raulshma.jellyplay.core.model.OrientationMode
 import com.raulshma.jellyplay.core.model.PerformanceLevel
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
@@ -432,7 +433,7 @@ private val appearanceDiffFields: List<DiffField<*>> = diffRows(
     hand(DiffField(Res.string.ss_style_accent_title, { it.appearance.accentColorSwatch }, ::identity))
     spec("settings_theme_style", { it.appearance.colorStyle }, { v -> v.enumDisplay() })
     // The master level (the row's search face kept the performance_mode key;
-    // the read is the level itself since the hub wave — the boolean is the
+    // the read is the level itself since the hub landed — the boolean is the
     // derived projection). Its face resolves through the PreferenceEnumNames
     // seam, the same localized words the settings pickers and the player
     // sheet's Level line render.
@@ -489,6 +490,12 @@ private val appearanceDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_app_press_effect_title", { it.appearance.appPressEffect }, { v -> v.enumDisplay() })
     spec("ss_app_flat_cards_title", { it.appearance.appFlatCards }, Boolean::onOff)
     spec("ss_app_overscroll_title", { it.appearance.appOverscrollStyle }, { v -> v.enumDisplay() })
+    // The Theme & display leaf's theme-polish trio: the colored rating pills
+    // and daily rotation toggles, and the scoped icon style (its face resolves
+    // through the PreferenceEnumNames seam, the picker's own words).
+    spec("ss_colored_ratings_title", { it.appearance.coloredRatingsEnabled }, Boolean::onOff)
+    spec("ss_daily_theme_rotation_title", { it.appearance.dailyThemeRotationEnabled }, Boolean::onOff)
+    spec("ss_icon_style_title", { it.appearance.iconStyle }, enumLabel = IconStyle::labelResource)
 }
 
 private val playbackDiffFields: List<DiffField<*>> = diffRows(
@@ -593,10 +600,17 @@ private val playbackDiffFields: List<DiffField<*>> = diffRows(
     // pins — the remembered levels blob beside it has no search face (its
     // user face IS this toggle).
     spec("ss_remember_volume_title", { it.volumeProfile.rememberVolumePerContentType }, Boolean::onOff)
-    // The video-player display/interaction QoL wave (one-key-family faces).
+    // The video-player display/interaction QoL batch (one-key-family faces).
     spec("settings_video_overlay_animations", { it.videoPlayer.videoOverlayAnimations }, Boolean::onOff)
     spec("settings_video_resume_chip_ms", { it.videoPlayer.videoResumeChipMs }, { v -> "${v}ms" })
     spec("settings_video_show_prev_next_buttons", { it.videoPlayer.videoShowPrevNextButtons }, Boolean::onOff)
+    spec("settings_video_pip_button_enabled", { it.videoPlayer.videoPipButtonEnabled }, Boolean::onOff)
+    spec("settings_video_jump_back_button_enabled", { it.videoPlayer.videoJumpBackButtonEnabled }, Boolean::onOff)
+    spec("settings_desktop_auto_pip_on_focus_loss", { it.videoPlayer.desktopAutoPipOnFocusLoss }, Boolean::onOff)
+    spec("settings_pause_details_delay_seconds", { it.videoPlayer.pauseDetailsDelaySeconds }, { v -> "${v}s" })
+    spec("settings_pause_details_tap_to_resume", { it.videoPlayer.pauseDetailsTapToResume }, Boolean::onOff)
+    spec("settings_player_osd_ratings_enabled", { it.videoPlayer.playerOsdRatingsEnabled }, Boolean::onOff)
+    spec("settings_playback_advisory_card_enabled", { it.videoPlayer.playbackAdvisoryCardEnabled }, Boolean::onOff)
     spec("settings_video_swipe_sensitivity", { it.videoPlayer.videoSwipeSensitivity }, { v -> v.enumDisplay() })
     spec("settings_video_gesture_overlay_linger_ms", { it.videoPlayer.videoGestureOverlayLingerMs }, { v -> "${v}ms" })
     spec("settings_video_center_double_tap_action", { it.videoPlayer.videoCenterDoubleTapAction }, { v -> v.enumDisplay() })
@@ -610,7 +624,7 @@ private val playbackDiffFields: List<DiffField<*>> = diffRows(
     spec("settings_video_seek_preview_time", { it.videoPlayer.videoSeekPreviewTime }, Boolean::onOff)
     spec("settings_video_show_engine_badge", { it.videoPlayer.videoShowEngineBadge }, Boolean::onOff)
     spec("settings_video_episode_browser_hide_watched", { it.videoPlayer.videoEpisodeBrowserHideWatched }, Boolean::onOff)
-    // The second QoL wave (the ss_video_*_title family — the ss_* twins).
+    // The second QoL batch (the ss_video_*_title family — the ss_* twins).
     spec("ss_video_tv_timeout_scale_title", { it.videoPlayer.videoTvTimeoutScale }, { v -> v.enumDisplay() })
     spec("ss_video_keyboard_seek_preset_title", { it.videoPlayer.videoKeyboardSeekPreset }, { v -> v.enumDisplay() })
     spec("ss_video_hold_seek_cadence_title", { it.videoPlayer.videoHoldSeekCadence }, { v -> v.enumDisplay() })
@@ -791,7 +805,7 @@ private val homeDiscoveryDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_discover_rows_title", { it.homeDiscovery.discoverRows.size }, Int::toString)
     spec("ss_classic_rows_title", { it.homeDiscovery.classicRows }, Boolean::onOff)
     spec("ss_hidden_libraries_title", { it.homeDiscovery.myMediaHiddenLibraryIds.size }, Int::toString)
-    // The home display-QoL wave (the title-key family these rows bind).
+    // The home display-QoL batch (the title-key family these rows bind).
     spec("ss_home_greeting_title", { it.homeDiscovery.homeGreetingEnabled }, Boolean::onOff)
     spec("ss_home_hide_see_all_title", { it.homeDiscovery.homeHideSeeAll }, Boolean::onOff)
     spec("ss_home_card_scale_title", { it.homeDiscovery.homeCardScale }, { v -> v.enumDisplay() })
@@ -806,7 +820,7 @@ private val homeDiscoveryDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_home_ask_continue_remember_title", { it.homeDiscovery.homeAskContinueRemember }, Boolean::onOff)
     spec("ss_home_rows_animations_title", { it.homeDiscovery.homeRowsAnimations }, Boolean::onOff)
     spec("ss_home_opaque_dock_title", { it.homeDiscovery.homeOpaqueDock }, Boolean::onOff)
-    // The home QoL wave-3 rows (the title-key family these rows bind).
+    // The home QoL batch-3 rows (the title-key family these rows bind).
     spec("ss_home_pre_section_order_title", { it.homeDiscovery.homePreSectionOrder.size }, Int::toString)
     spec("ss_home_new_badge_sections_title", { it.homeDiscovery.homeNewBadgeSections.size }, Int::toString)
     spec("ss_home_refresh_cadence_title", { it.homeDiscovery.homeRefreshCadence }, { v -> v.enumDisplay() })

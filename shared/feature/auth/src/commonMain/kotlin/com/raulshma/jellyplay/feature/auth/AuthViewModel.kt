@@ -1,23 +1,17 @@
 package com.raulshma.jellyplay.feature.auth
 
 import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
-import com.raulshma.jellyplay.core.concurrency.PollSpec
-import com.raulshma.jellyplay.core.concurrency.boundedPoll
 import com.raulshma.jellyplay.core.concurrency.mapConcurrent
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
-import com.raulshma.jellyplay.core.model.QuickConnectState
+import com.raulshma.jellyplay.core.data.repository.PublicUserDirectory
+import com.raulshma.jellyplay.core.model.PublicUser
 import com.raulshma.jellyplay.core.model.ServerHealth
 import com.raulshma.jellyplay.core.model.ServerInfo
 import com.raulshma.jellyplay.core.model.UserInfo
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.feature.auth.generated.resources.Res
 import com.raulshma.jellyplay.feature.auth.generated.resources.auth_login_failed
-import com.raulshma.jellyplay.feature.auth.generated.resources.auth_qc_error_auth
-import com.raulshma.jellyplay.feature.auth.generated.resources.auth_qc_error_check_availability
-import com.raulshma.jellyplay.feature.auth.generated.resources.auth_qc_error_initiate
-import com.raulshma.jellyplay.feature.auth.generated.resources.auth_qc_error_not_enabled
-import com.raulshma.jellyplay.feature.auth.generated.resources.auth_qc_error_polling
-import com.raulshma.jellyplay.feature.auth.generated.resources.auth_qc_error_timeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -30,15 +24,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Semaphore
 import kotlin.time.TimeSource
 import com.raulshma.jellyplay.core.ui.message.UiMessage
-
-sealed class QuickConnectUiState {
-    data object Idle : QuickConnectUiState()
-    data object Initiating : QuickConnectUiState()
-    data class WaitingForApproval(val code: String, val secret: String) : QuickConnectUiState()
-    data object Authenticating : QuickConnectUiState()
-    data object Success : QuickConnectUiState()
-    data class Error(val message: AuthMessage) : QuickConnectUiState()
-}
 
 /**
  * Which credential field (if any) a login error is attached to. Ambiguous auth
@@ -84,8 +69,52 @@ sealed interface LoginPhase {
  */
 data class LoginError(val field: LoginFieldError, val message: UiMessage)
 
+/**
+ * The public-user directory load behind [LoginScreen]'s avatar strip — a
+ * sealed phase, never a list-plus-flag pair:
+ *
+ *  - [Loading] — the anonymous `GET /Users/Public` round-trip is in flight.
+ *  - [Ready] — the server answered; `users` may be empty (every user hidden),
+ *    which is final for that address — no re-fetch on re-entry.
+ *  - [Unavailable] — the call failed or the server refused it; the strip
+ *    stays hidden and the NEXT [AuthViewModel.loadPublicUsers] for the same
+ *    address re-attempts.
+ *
+ * The phase is decoration for the form, never a gate: in every non-Ready
+ * phase the login form renders exactly as it did before the directory
+ * existed.
+ */
+sealed interface PublicUsersPhase {
+    data object Loading : PublicUsersPhase
+    data class Ready(val users: List<PublicUser>) : PublicUsersPhase
+    data object Unavailable : PublicUsersPhase
+}
+
+/** The login screen's branding probe phase — decoration, never a gate. */
+sealed interface BrandingPhase {
+    data object Loading : BrandingPhase
+    data class Ready(val branding: com.raulshma.jellyplay.core.model.Branding) : BrandingPhase
+    data object Unavailable : BrandingPhase
+}
+
+/** The login screen's maintenance probe phase — decoration, never a gate. */
+sealed interface MaintenancePhase {
+    data object Loading : MaintenancePhase
+    data class Ready(val state: com.raulshma.jellyplay.core.model.MaintenanceState) : MaintenancePhase
+    data object Unavailable : MaintenancePhase
+}
+
 class AuthViewModel(
     private val authRepository: AuthRepository,
+    // The auth-cluster narrow seam (AuthRepositorySurfaceTest's escape
+    // hatch): the anonymous public-user directory behind the login avatar
+    // strip. Pre-login by definition, so it is not — cannot be — an
+    // AuthRepository member.
+    private val publicUserDirectory: PublicUserDirectory,
+    /** Maintenance public-state seam; null (unwired tests) hides the banner. */
+    private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
+    /** Branding public-state seam; null (unwired tests) hides the branding. */
+    private val brandingRepository: com.raulshma.jellyplay.core.data.repository.BrandingRepository? = null,
 ) : JellyPlayViewModel() {
 
     /**
@@ -112,10 +141,105 @@ class AuthViewModel(
     private val _loginError = stateFlow<LoginError?>(null)
     val loginError = _loginError.flow
 
-    private val _quickConnectState = stateFlow<QuickConnectUiState>(QuickConnectUiState.Idle)
-    val quickConnectState = _quickConnectState.flow
+    /**
+     * `null` ONLY until the screen asks for an address (the [servers] null
+     * precedent): a directory nothing has requested yet.
+     */
+    private val _publicUsersPhase = stateFlow<PublicUsersPhase?>(null)
+    val publicUsersPhase = _publicUsersPhase.flow
 
-    private var quickConnectPollingJob: Job? = null
+    /** The address [publicUsersPhase] describes — another address re-loads. */
+    private var publicUsersAddress: String? = null
+
+    private val _maintenancePhase = stateFlow<MaintenancePhase?>(null)
+    val maintenancePhase = _maintenancePhase.flow
+
+    private var maintenanceAddress: String? = null
+
+    private val _brandingPhase = stateFlow<BrandingPhase?>(null)
+    val brandingPhase = _brandingPhase.flow
+
+    private var brandingAddress: String? = null
+
+    /** Anonymous branding probe for the login branding (same one-round-trip guard as [loadMaintenance]). */
+    fun loadBranding(serverAddress: String) {
+        if (brandingAddress == serverAddress && _brandingPhase.value !is BrandingPhase.Unavailable) {
+            return
+        }
+        brandingAddress = serverAddress
+        _brandingPhase.set(BrandingPhase.Loading)
+        launch {
+            val repo = brandingRepository
+            val result = if (repo == null) {
+                null
+            } else {
+                runCatchingRethrowingCancellation { repo.refreshPublic(serverAddress) }
+                    .getOrElse { null }
+            }
+            if (brandingAddress != serverAddress) return@launch
+            _brandingPhase.set(
+                result?.let { BrandingPhase.Ready(it) } ?: BrandingPhase.Unavailable,
+            )
+        }
+    }
+
+    /** Anonymous maintenance probe for the banner (same one-round-trip guard as [loadPublicUsers]). */
+    fun loadMaintenance(serverAddress: String) {
+        if (maintenanceAddress == serverAddress && _maintenancePhase.value !is MaintenancePhase.Unavailable) {
+            return
+        }
+        maintenanceAddress = serverAddress
+        _maintenancePhase.set(MaintenancePhase.Loading)
+        launch {
+            val repo = maintenanceRepository
+            val result = if (repo == null) {
+                null
+            } else {
+                runCatchingRethrowingCancellation { repo.refreshPublic(serverAddress) }
+                    .getOrElse { null }
+            }
+            if (maintenanceAddress != serverAddress) return@launch
+            _maintenancePhase.set(
+                result?.let { MaintenancePhase.Ready(it) } ?: MaintenancePhase.Unavailable,
+            )
+        }
+    }
+
+    fun loadPublicUsers(serverAddress: String) {
+        // Re-entry guard: one round-trip per address. A Ready answer is final
+        // (re-entering the screen must not re-fetch the same directory); only
+        // an Unavailable one is worth asking again.
+        if (publicUsersAddress == serverAddress && _publicUsersPhase.value !is PublicUsersPhase.Unavailable) {
+            return
+        }
+        publicUsersAddress = serverAddress
+        _publicUsersPhase.set(PublicUsersPhase.Loading)
+        launch {
+            // A call that throws instead of returning a failed Result
+            // degrades the same way; cancellation still propagates.
+            val result: Result<List<PublicUser>> =
+                runCatchingRethrowingCancellation { publicUserDirectory.getPublicUsers(serverAddress) }
+                    .getOrElse { Result.failure(it) }
+            // The screen moved to another address mid-flight: the stale
+            // answer is dropped, the newer round-trip owns the phase.
+            if (publicUsersAddress != serverAddress) return@launch
+            _publicUsersPhase.set(
+                result.fold(
+                    onSuccess = { PublicUsersPhase.Ready(it) },
+                    onFailure = { PublicUsersPhase.Unavailable },
+                ),
+            )
+        }
+    }
+
+    private val quickConnectSession = QuickConnectSession(scope, authRepository)
+
+    /**
+     * The [QuickConnectSession]'s flow, forwarded as-is: [QuickConnectScreen]
+     * already collects a `StateFlow`, and the session's read-through flow
+     * keeps synchronous `.value` reads current.
+     */
+    val quickConnectState: StateFlow<QuickConnectUiState> = quickConnectSession.state
 
     fun removeServer(serverId: String) {
         launch {
@@ -277,148 +401,21 @@ class AuthViewModel(
     }
 
     fun startQuickConnect(serverAddress: String) {
-        quickConnectPollingJob?.cancel()
-        _quickConnectState.set(QuickConnectUiState.Initiating)
-
-        launch {
-            val enabledResult = authRepository.isQuickConnectEnabled()
-            if (enabledResult.isFailure) {
-                _quickConnectState.set(
-                    QuickConnectUiState.Error(
-                        UiMessage.of(enabledResult, Res.string.auth_qc_error_check_availability)
-                    )
-                )
-                return@launch
-            }
-            if (enabledResult.getOrNull() != true) {
-                _quickConnectState.set(
-                    QuickConnectUiState.Error(
-                        UiMessage.Resource(Res.string.auth_qc_error_not_enabled)
-                    )
-                )
-                return@launch
-            }
-
-            val initiateResult = authRepository.initiateQuickConnect()
-            if (initiateResult.isFailure) {
-                _quickConnectState.set(
-                    QuickConnectUiState.Error(
-                        UiMessage.of(initiateResult, Res.string.auth_qc_error_initiate)
-                    )
-                )
-                return@launch
-            }
-
-            val qcInfo = initiateResult.getOrNull()!!
-            _quickConnectState.set(
-                QuickConnectUiState.WaitingForApproval(
-                    code = qcInfo.code,
-                    secret = qcInfo.secret,
-                )
-            )
-
-            quickConnectPollingJob = launch {
-                // The approval wait is a boundedPoll (a bounded
-                // wait-for-one-answer): a 3 s head start before the first
-                // probe — the user needs to read the code — then one probe
-                // per 3 s round, 40 rounds ≈ 2 minutes before the timeout
-                // error. Authenticated/Failed stop the poll (non-null); a
-                // pending round answers null; exhaustion maps to the timeout
-                // error below. Cancellation (cancel/clear/onCleared) unwinds
-                // through the poll's gaps.
-                val answer = boundedPoll(
-                    PollSpec(
-                        initialDelayMs = 3_000,
-                        intervalMs = 3_000,
-                        maxAttempts = 40,
-                    ),
-                ) { _ ->
-                    val pollResult = authRepository.pollQuickConnect(qcInfo.secret)
-                    when {
-                        pollResult.isFailure -> QuickConnectPollAnswer.Failed(pollResult)
-                        pollResult.getOrNull()?.authenticated == true ->
-                            QuickConnectPollAnswer.Authenticated
-                        else -> null
-                    }
-                }
-                when (answer) {
-                    null -> _quickConnectState.set(
-                        QuickConnectUiState.Error(
-                            UiMessage.Resource(Res.string.auth_qc_error_timeout)
-                        )
-                    )
-                    is QuickConnectPollAnswer.Failed -> _quickConnectState.set(
-                        QuickConnectUiState.Error(
-                            UiMessage.of(answer.result, Res.string.auth_qc_error_polling)
-                        )
-                    )
-                    QuickConnectPollAnswer.Authenticated -> {
-                        _quickConnectState.set(QuickConnectUiState.Authenticating)
-                        // Same fold as the password leg (login): persistSession
-                        // throws through the repo's .onSuccess on a cipher
-                        // failure (wiped/rotated Keystore) — an uncaught throw
-                        // here would kill the polling coroutine and crash the
-                        // process exactly when Quick Connect visibly succeeded.
-                        // Cancellation still propagates.
-                        val loginResult = try {
-                            authRepository.loginWithQuickConnect(
-                                serverAddress, qcInfo.secret
-                            )
-                        } catch (c: CancellationException) {
-                            throw c
-                        } catch (t: Throwable) {
-                            Result.failure(t)
-                        }
-                        _quickConnectState.set(
-                            if (loginResult.isSuccess) {
-                                QuickConnectUiState.Success
-                            } else {
-                                QuickConnectUiState.Error(
-                                    UiMessage.of(loginResult, Res.string.auth_qc_error_auth)
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-        }
+        quickConnectSession.start(serverAddress)
     }
 
     fun cancelQuickConnect() {
-        quickConnectPollingJob?.cancel()
-        quickConnectPollingJob = null
-        _quickConnectState.set(QuickConnectUiState.Idle)
+        quickConnectSession.cancel()
     }
 
     fun resetQuickConnectState() {
-        quickConnectPollingJob?.cancel()
-        quickConnectPollingJob = null
-        _quickConnectState.set(QuickConnectUiState.Idle)
+        quickConnectSession.cancel()
     }
 
     override fun onCleared() {
         super.onCleared()
-        quickConnectPollingJob?.cancel()
+        quickConnectSession.close()
         healthCheckJob?.cancel()
     }
 }
 
-/**
- * One round's answer for the QuickConnect approval poll in
- * [AuthViewModel.startQuickConnect] — the stop-or-wait vocabulary
- * [boundedPoll] asks for, where a pending round is a `null` answer and owns
- * no variant:
- *
- *  - **[QuickConnectPollAnswer.Authenticated]** — the user approved on their
- *    device; the poll stops and the login proceeds.
- *  - **[QuickConnectPollAnswer.Failed]** — the poll call itself errored; the
- *    poll stops too (a failing endpoint is not re-attempted today) and
- *    carries the failed [Result] so the error state keeps the
- *    exception-vs-resource fold ([UiMessage.of]) — distinguishable from the
- *    exhaustion timeout, which carries the bare resource.
- */
-private sealed interface QuickConnectPollAnswer {
-    data object Authenticated : QuickConnectPollAnswer
-
-    data class Failed(val result: Result<QuickConnectState>) : QuickConnectPollAnswer
-}

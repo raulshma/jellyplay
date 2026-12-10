@@ -14,9 +14,6 @@ import com.raulshma.jellyplay.core.network.api.JellyPlaySeerrRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlaySeerrStatus
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.MutableComposeState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -169,26 +166,32 @@ class SeerrSettingsViewModel(
     /** Set once the user (or a restore) expresses a mode choice this session; the init seed then defers. */
     private var userModeChanged = false
 
-    /** The plugin's last-reported Seerr bridge status (null before the first successful fetch). */
-    private val _bridgeStatus = composeState<JellyPlaySeerrStatus?>(null)
-    val bridgeStatus: JellyPlaySeerrStatus? get() = _bridgeStatus.value
-
     /**
-     * The bridge's operation/pairing machine ([SeerrBridgeQuickConnectPhase]).
-     * The four legacy flags below are its DERIVED projections, kept so the
-     * screen and the pins read the same surface as before.
+     * The via-server bridge lifecycle (status + Quick Connect pairing +
+     * logout) — extracted to [SeerrBridgeController], which owns the phase
+     * machine, the last-reported status and every bridge coroutine. The
+     * controller's snapshot state is read through synchronously below, so
+     * the screen's reads and the pins' `.value`-style reads keep the exact
+     * semantics the former in-VM compose fields provided.
      */
-    private val _bridgePhase =
-        composeState<SeerrBridgeQuickConnectPhase>(SeerrBridgeQuickConnectPhase.Idle)
+    private val bridgeController = SeerrBridgeController(
+        scope = scope,
+        pluginApiClient = pluginApiClient,
+        authRepository = authRepository,
+    )
+
+    /** The plugin's last-reported Seerr bridge status (null before the first successful fetch). */
+    val bridgeStatus: JellyPlaySeerrStatus? get() = bridgeController.bridgeStatus
 
     /**
      * A bridge operation (status fetch, link finalize, logout) is in flight.
      * Deliberately the LEGACY semantics — the pairing's Starting/Waiting arms
      * are NOT busy (the login/logout buttons stay enabled-but-guarded during
-     * them, exactly as before the machine landed).
+     * them, exactly as before the machine landed). DERIVED from the
+     * controller's phase machine, as before.
      */
     val bridgeBusy: Boolean
-        get() = when (_bridgePhase.value) {
+        get() = when (bridgeController.phase) {
             is SeerrBridgeQuickConnectPhase.StatusFetch,
             is SeerrBridgeQuickConnectPhase.Finalizing,
             is SeerrBridgeQuickConnectPhase.LoggingOut,
@@ -199,18 +202,15 @@ class SeerrSettingsViewModel(
 
     /** Quick Connect is starting (availability check + initiate in flight). */
     val bridgeQcStarting: Boolean
-        get() = _bridgePhase.value is SeerrBridgeQuickConnectPhase.Starting
+        get() = bridgeController.phase is SeerrBridgeQuickConnectPhase.Starting
 
     /** Non-null while the bridge link flow waits for the Quick Connect approval (the code to display). */
     val bridgeQcCode: String?
-        get() = (_bridgePhase.value as? SeerrBridgeQuickConnectPhase.WaitingForApproval)?.code
+        get() = (bridgeController.phase as? SeerrBridgeQuickConnectPhase.WaitingForApproval)?.code
 
     /** The last bridge operation's failure; cleared by the next operation. */
     val bridgeFailure: SeerrBridgeFailure?
-        get() = (_bridgePhase.value as? SeerrBridgeQuickConnectPhase.Failed)?.failure
-
-    /** The QC poll loop ([startBridgeQuickConnect]); cancelled on cancel/mode-exit/restart. */
-    private var bridgeQuickConnectJob: Job? = null
+        get() = (bridgeController.phase as? SeerrBridgeQuickConnectPhase.Failed)?.failure
 
     /**
      * Connection status via the shared [ConnectionProbe] board (single key —
@@ -431,6 +431,38 @@ class SeerrSettingsViewModel(
         launch { seerrPreferencesStore.setDiscoverUpcomingTv(enabled) }
     }
 
+    fun setShowReportButton(enabled: Boolean) {
+        launch { seerrPreferencesStore.setShowReportButton(enabled) }
+    }
+
+    fun setShowIssueIndicator(enabled: Boolean) {
+        launch { seerrPreferencesStore.setShowIssueIndicator(enabled) }
+    }
+
+    fun setShowQuotaInfo(enabled: Boolean) {
+        launch { seerrPreferencesStore.setShowQuotaInfo(enabled) }
+    }
+
+    fun setSingleSeasonRequestOnly(enabled: Boolean) {
+        launch { seerrPreferencesStore.setSingleSeasonRequestOnly(enabled) }
+    }
+
+    fun setSearchExcludeLibraryItems(enabled: Boolean) {
+        launch { seerrPreferencesStore.setSearchExcludeLibraryItems(enabled) }
+    }
+
+    fun setSearchExcludeBlocklistedItems(enabled: Boolean) {
+        launch { seerrPreferencesStore.setSearchExcludeBlocklistedItems(enabled) }
+    }
+
+    fun setSearchShowCollections(enabled: Boolean) {
+        launch { seerrPreferencesStore.setSearchShowCollections(enabled) }
+    }
+
+    fun setAvailablePosterLinksToJellyfin(enabled: Boolean) {
+        launch { seerrPreferencesStore.setAvailablePosterLinksToJellyfin(enabled) }
+    }
+
     fun setStreamingRegion(region: String) {
         launch { seerrPreferencesStore.setStreamingRegion(region) }
     }
@@ -470,10 +502,10 @@ class SeerrSettingsViewModel(
             store.refresh()
             if (store.status.value == JellyPlayPluginStatus.AVAILABLE &&
                 _useServerBridge.value &&
-                _bridgeStatus.value == null &&
+                bridgeController.bridgeStatus == null &&
                 bridgeGateOpen()
             ) {
-                fetchBridgeStatus()
+                bridgeController.refreshStatus()
             }
         }
     }
@@ -500,226 +532,45 @@ class SeerrSettingsViewModel(
         _useServerBridge.value = enabled
         launch { seerrPreferencesStore.setUseServerBridge(enabled) }
         if (enabled) {
-            cancelBridgeQuickConnect()
+            bridgeController.cancel()
             // A fresh mode entry clears a Failed banner too (the legacy
             // `_bridgeFailure = null`).
-            _bridgePhase.value = SeerrBridgeQuickConnectPhase.Idle
-            refreshBridgeStatus()
+            bridgeController.resetToIdle()
+            bridgeController.refreshStatus()
         } else {
-            cancelBridgeQuickConnect()
+            bridgeController.cancel()
         }
     }
 
     /** Public re-fetch of the bridge status (the pane's retry affordance). */
-    fun refreshBridgeStatus() {
-        if (pluginApiClient == null) return
-        launch { fetchBridgeStatus() }
-    }
+    fun refreshBridgeStatus() = bridgeController.refreshStatus()
 
     /**
-     * The status fetch: the pane's linked/unlinked/configured truth comes from
-     * the plugin (per-user session state), NOT from any client-side credential
-     * store — the bridge session lives server-side. A failure carries the
-     * transport text verbatim ([SeerrBridgeFailure.Reported]) or the declared
-     * [SeerrBridgeFailure.Fallback.StatusUnreachable] fallback; the previous
-     * status stays (a stale link state beats a blank pane) and the failure
-     * renders in the pane's banner. Phase exit is [Idle] on success and
-     * [SeerrBridgeQuickConnectPhase.Failed] on failure — the finalize path
-     * relies on that landing [Idle] (it skips its own terminal write).
+     * The Quick Connect link flow (availability check → initiate → code
+     * display → poll → plugin-login finalize) — delegated to
+     * [SeerrBridgeController.start]; failures land as
+     * [SeerrBridgeQuickConnectPhase.Failed], success re-fetches the status.
      */
-    private suspend fun fetchBridgeStatus() {
-        val client = pluginApiClient ?: return
-        _bridgePhase.value = SeerrBridgeQuickConnectPhase.StatusFetch
-        client.seerrStatus().fold(
-            onSuccess = { status ->
-                _bridgeStatus.value = status
-                _bridgePhase.value = SeerrBridgeQuickConnectPhase.Idle
-            },
-            onFailure = { failure ->
-                _bridgePhase.value = SeerrBridgeQuickConnectPhase.Failed(
-                    failure.message?.takeIf { it.isNotBlank() }
-                        ?.let(SeerrBridgeFailure::Reported)
-                        ?: SeerrBridgeFailure.Declared(SeerrBridgeFailure.Fallback.StatusUnreachable),
-                )
-            },
-        )
-    }
+    fun startBridgeQuickConnect() = bridgeController.start()
 
     /**
-     * The Quick Connect link flow — the AuthViewModel discipline (availability
-     * check → initiate → code display → poll → finalize) with the plugin's
-     * `JellyPlaySeerrRoutes.seerrLogin` as the finalize step: the plugin
-     * authorizes the JELLYFIN Quick Connect secret server-side and SSOs into
-     * Seerr with it, so the client never handles a Seerr credential. Failures
-     * land as [SeerrBridgeQuickConnectPhase.Failed]; success re-fetches the
-     * status (linked). The guard admits [Idle] and Failed only — a restart
-     * after a failure is the retry path; any live phase refuses.
+     * Cancels an in-flight Quick Connect flow — delegated to
+     * [SeerrBridgeController.cancel] (job-owned phases return to Idle; a
+     * Failed banner is kept).
      */
-    fun startBridgeQuickConnect() {
-        val client = pluginApiClient ?: return
-        val repo = authRepository ?: return
-        when (_bridgePhase.value) {
-            is SeerrBridgeQuickConnectPhase.Idle,
-            is SeerrBridgeQuickConnectPhase.Failed,
-                -> Unit
-
-            else -> return
-        }
-        cancelBridgeQuickConnect()
-        bridgeQuickConnectJob = launch {
-            _bridgePhase.value = SeerrBridgeQuickConnectPhase.Starting
-            val qcEnabled = repo.isQuickConnectEnabled().fold(
-                onSuccess = { it },
-                onFailure = { null },
-            )
-            if (qcEnabled != true) {
-                _bridgePhase.value =
-                    SeerrBridgeQuickConnectPhase.Failed(SeerrBridgeFailure.Declared(SeerrBridgeFailure.Fallback.QuickConnectDisabled))
-                return@launch
-            }
-            val qcInfo = repo.initiateQuickConnect().fold(
-                onSuccess = { it },
-                onFailure = { failure ->
-                    _bridgePhase.value = SeerrBridgeQuickConnectPhase.Failed(
-                        failure.message?.takeIf { it.isNotBlank() }
-                            ?.let(SeerrBridgeFailure::Reported)
-                            ?: SeerrBridgeFailure.Declared(SeerrBridgeFailure.Fallback.QuickConnectFailed),
-                    )
-                    null
-                },
-            ) ?: return@launch
-            _bridgePhase.value = SeerrBridgeQuickConnectPhase.WaitingForApproval(qcInfo.code)
-            pollBridgeQuickConnect(client, repo, qcInfo.code, qcInfo.secret)
-        }
-    }
+    fun cancelBridgeQuickConnect() = bridgeController.cancel()
 
     /**
-     * The approval poll (the AuthViewModel cadence: one poll per
-     * [QC_POLL_INTERVAL_MS], [QC_MAX_ATTEMPTS] total). Each tick re-arms
-     * [WaitingForApproval] first — a status fetch landing mid-poll (the
-     * retry button has no pairing guard) writes a terminal phase and would
-     * otherwise strand the machine out of the pairing while the loop runs.
-     * On approval the finalize runs (`JellyPlaySeerrRoutes.seerrLogin` with
-     * the secret) and lands Idle (via the nested status fetch) or Failed; on
-     * exhaustion the declared timeout fallback lands as Failed — which also
-     * clears the stranded code (declared v0.11.10 fix: the legacy write left
-     * `bridgeQcCode` standing, so the timed-out code stayed on screen and the
-     * start guard blocked a restart until the user found the cancel button).
+     * Unlinks the server-side Seerr session and re-fetches the status —
+     * delegated to [SeerrBridgeController.logout].
      */
-    private suspend fun pollBridgeQuickConnect(
-        client: JellyPlaySeerrRoutes,
-        repo: AuthRepository,
-        code: String,
-        secret: String,
-    ) {
-        repeat(QC_MAX_ATTEMPTS) {
-            delay(QC_POLL_INTERVAL_MS)
-            if (_bridgePhase.value !is SeerrBridgeQuickConnectPhase.WaitingForApproval) {
-                _bridgePhase.value = SeerrBridgeQuickConnectPhase.WaitingForApproval(code)
-            }
-            val authenticated = repo.pollQuickConnect(secret).fold(
-                onSuccess = { it.authenticated },
-                onFailure = { failure ->
-                    _bridgePhase.value = SeerrBridgeQuickConnectPhase.Failed(
-                        failure.message?.takeIf { it.isNotBlank() }
-                            ?.let(SeerrBridgeFailure::Reported)
-                            ?: SeerrBridgeFailure.Declared(SeerrBridgeFailure.Fallback.QuickConnectFailed),
-                    )
-                    return
-                },
-            )
-            if (authenticated) {
-                _bridgePhase.value = SeerrBridgeQuickConnectPhase.Finalizing
-                client.seerrLogin(
-                    authType = QC_AUTH_TYPE,
-                    username = null,
-                    password = null,
-                    quickConnectSecret = secret,
-                ).fold(
-                    onSuccess = { fetchBridgeStatus() },
-                    onFailure = { failure ->
-                        _bridgePhase.value = SeerrBridgeQuickConnectPhase.Failed(
-                            failure.message?.takeIf { it.isNotBlank() }
-                                ?.let(SeerrBridgeFailure::Reported)
-                                ?: SeerrBridgeFailure.Declared(SeerrBridgeFailure.Fallback.LoginFailed),
-                        )
-                    },
-                )
-                return
-            }
-        }
-        _bridgePhase.value =
-            SeerrBridgeQuickConnectPhase.Failed(SeerrBridgeFailure.Declared(SeerrBridgeFailure.Fallback.QuickConnectTimeout))
-    }
-
-    /**
-     * Cancels an in-flight Quick Connect flow (cancel button, mode exit,
-     * restart). The server-side QC request simply expires; nothing to revoke.
-     * Every phase whose writer was the just-cancelled job returns to [Idle]
-     * (including Finalizing — a dead finalize must not leave the legacy
-     * stuck-busy); a [SeerrBridgeQuickConnectPhase.Failed] banner is kept
-     * (cancel is not the failure's dismissal).
-     */
-    fun cancelBridgeQuickConnect() {
-        bridgeQuickConnectJob?.cancel()
-        bridgeQuickConnectJob = null
-        when (_bridgePhase.value) {
-            is SeerrBridgeQuickConnectPhase.Starting,
-            is SeerrBridgeQuickConnectPhase.WaitingForApproval,
-            is SeerrBridgeQuickConnectPhase.Finalizing,
-                -> _bridgePhase.value = SeerrBridgeQuickConnectPhase.Idle
-
-            else -> Unit
-        }
-    }
-
-    /**
-     * Unlinks the server-side Seerr session (the plugin deletes the per-user
-     * cookies — the client holds no session to clear) and re-fetches the
-     * status so the pane flips to unlinked. Failures surface as
-     * [SeerrBridgeQuickConnectPhase.Failed]; the status re-fetch only runs on
-     * success (it lands the terminal [Idle]).
-     */
-    fun bridgeLogout() {
-        val client = pluginApiClient ?: return
-        when (_bridgePhase.value) {
-            is SeerrBridgeQuickConnectPhase.Idle,
-            is SeerrBridgeQuickConnectPhase.Failed,
-                -> Unit
-
-            else -> return
-        }
-        launch {
-            _bridgePhase.value = SeerrBridgeQuickConnectPhase.LoggingOut
-            client.seerrLogout().fold(
-                onSuccess = { fetchBridgeStatus() },
-                onFailure = { failure ->
-                    _bridgePhase.value = SeerrBridgeQuickConnectPhase.Failed(
-                        failure.message?.takeIf { it.isNotBlank() }
-                            ?.let(SeerrBridgeFailure::Reported)
-                            ?: SeerrBridgeFailure.Declared(SeerrBridgeFailure.Fallback.LogoutFailed),
-                    )
-                },
-            )
-        }
-    }
+    fun bridgeLogout() = bridgeController.logout()
 
     /**
      * Connected details: the server's reported version ("" when restored from
      * the store at init without a probe).
      */
     data class SeerrConnectionDetails(val version: String)
-
-    private companion object {
-        /** The plugin login route's quick-connect authType (the wire contract's vocabulary). */
-        const val QC_AUTH_TYPE = "quickconnect"
-
-        /** The approval poll cadence (the AuthViewModel Quick Connect discipline). */
-        const val QC_POLL_INTERVAL_MS = 3_000L
-
-        /** Poll attempts before the declared timeout (~2 minutes of approval window). */
-        const val QC_MAX_ATTEMPTS = 40
-    }
 
     /**
      * One connection-test request, built from the live form fields at tap

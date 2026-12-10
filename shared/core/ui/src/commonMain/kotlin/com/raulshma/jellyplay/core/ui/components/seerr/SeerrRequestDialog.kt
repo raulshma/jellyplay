@@ -11,7 +11,18 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_loading_
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_loading_seasons
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quality_profile
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_request
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_exceeded_body
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_exceeded_title
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_remaining
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_reset_now
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_days
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_hours
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_quota_resets_in_minutes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_request_success
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_automatic
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_manual_hint
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_match_body
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tvdb_match_title
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_root_folder
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_season
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_tags
@@ -25,6 +36,7 @@ import com.raulshma.jellyplay.core.ui.components.logUiDebug
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,7 +73,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Switch
@@ -72,7 +87,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,13 +96,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.model.seerr.SeerrQuota
+import com.raulshma.jellyplay.core.model.seerr.SeerrQuotaReset
+import com.raulshma.jellyplay.core.model.seerr.SeerrQuotaSide
 import com.raulshma.jellyplay.core.model.seerr.SeerrRadarrServiceDetail
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestSnapshot
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.model.seerr.SeerrSeason
 import com.raulshma.jellyplay.core.model.seerr.SeerrSonarrServiceDetail
+import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
+import com.raulshma.jellyplay.core.model.seerr.seerrQuotaResetAt
+import kotlin.time.Clock
+import kotlin.time.Instant
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
@@ -116,6 +138,16 @@ data class SeerrRequestInputs(
     val sonarrServers: List<SeerrSonarrServiceDetail> = emptyList(),
     val seasons: List<SeerrSeason> = emptyList(),
     val tvIsAnime: Boolean = false,
+    /** The viewer's quota behind the chip; null hides it. */
+    val quota: SeerrQuota? = null,
+    /** Whether the quota chip shows at all (the `showQuotaInfo` preference). */
+    val showQuotaInfo: Boolean = true,
+    /** Caps partial TV requests at one season (the `singleSeasonRequestOnly` preference). */
+    val singleSeasonRequestOnly: Boolean = false,
+    /** Sonarr's candidates for the manual TVDB match. */
+    val tvdbCandidates: List<SeerrTvdbCandidate> = emptyList(),
+    /** Whether this TV item still needs a manual TVDB match. */
+    val needsTvdbMatch: Boolean = false,
 )
 
 /**
@@ -133,6 +165,8 @@ data class SeerrRequestSelection(
     val rootFolder: String? = null,
     val tags: List<Int>? = null,
     val seasons: List<Int>? = null,
+    /** Manual TVDB match (TV only): the id Seerr hands Sonarr; null lets Seerr resolve it. */
+    val tvdbId: Int? = null,
 )
 
 /**
@@ -161,6 +195,11 @@ fun SeerrRequestDialog(
         sonarrServers = snapshot.sonarrServers,
         seasons = snapshot.tvSeasons,
         tvIsAnime = snapshot.tvIsAnime,
+        quota = snapshot.quota,
+        showQuotaInfo = snapshot.showQuotaInfo,
+        singleSeasonRequestOnly = snapshot.singleSeasonRequestOnly,
+        tvdbCandidates = snapshot.tvdbCandidates,
+        needsTvdbMatch = snapshot.needsTvdbMatch,
     )
     val isRequesting = snapshot.requestResult?.isLoading == true
     val colorScheme = MaterialTheme.colorScheme
@@ -173,6 +212,7 @@ fun SeerrRequestDialog(
             isRequesting = isRequesting,
             requestSuccess = snapshot.requestResult?.success,
             requestError = snapshot.requestResult?.error,
+            quotaExceeded = snapshot.requestResult?.quotaExceeded == true,
             onConfirm = onConfirm,
             onDismiss = onDismiss,
         )
@@ -210,6 +250,7 @@ internal fun SeerrRequestPanel(
     requestError: String?,
     onConfirm: (SeerrRequestSelection) -> Unit,
     onDismiss: () -> Unit,
+    quotaExceeded: Boolean = false,
 ) {
     // Unpack the inputs once — the body below predates the [SeerrRequestInputs]
     // bundle and reads the same names it always has.
@@ -217,91 +258,30 @@ internal fun SeerrRequestPanel(
     val radarrServers = inputs.radarrServers
     val sonarrServers = inputs.sonarrServers
     val seasons = inputs.seasons
-    val tvIsAnime = inputs.tvIsAnime
+    val singleSeasonOnly = inputs.singleSeasonRequestOnly
 
-    // The media-type gates live HERE — the one place that owns item.mediaType —
-    // so callers pass the raw seasons list and tvIsAnime flag undecorated.
-    val isTv = item.mediaType.equals("tv", ignoreCase = true)
-    val isAnime = isTv && tvIsAnime
-    val effectiveSeasons = if (isTv) seasons else emptyList()
+    // Selection state lives in [SeerrRequestSelectionSession], remembered per
+    // item exactly as the former `remember(item.id)` vars were keyed (manual
+    // picks still die with the composition — no saved-state, unchanged). The
+    // media-type gates are derived inside the session from the fed inputs;
+    // callers still pass the raw seasons list and tvIsAnime flag undecorated.
+    val session = remember(item.id) { SeerrRequestSelectionSession(item) }
+    // Sync during composition, not in a LaunchedEffect (the HomeHeroController
+    // precedent): the single onInputs transition applies each field's default
+    // in the same frame the inputs change, and the session's per-field
+    // applied-keys make replays no-ops. INVARIANT: `inputs` never derives
+    // from session output (it is folded from the holder snapshot upstream),
+    // so the snapshot writes inside onInputs cannot feed back into this key.
+    // The pure default rules stay in [SeerrRequestDefaults]; the per-field
+    // re-application guards are preserved in the session (see its KDoc).
+    remember(inputs) { session.onInputs(inputs) }
 
-    // State for selections
-    var selectedServerIndex by remember(item.id) { mutableStateOf(0) }
-    var selectedProfileIndex by remember(item.id) { mutableStateOf(0) }
-    var selectedRootFolderIndex by remember(item.id) { mutableStateOf(0) }
-    val selectedTags = remember(item.id) { mutableStateListOf<Int>() }
-    var selectAllSeasons by remember(item.id) { mutableStateOf(true) }
-    val selectedSeasonNumbers = remember(item.id) { mutableStateListOf<Int>() }
-
-    // Current server details
-    val currentRadarrServer = radarrServers.getOrNull(selectedServerIndex)
-    val currentSonarrServer = sonarrServers.getOrNull(selectedServerIndex)
-    val currentProfiles = if (isTv) currentSonarrServer?.profiles else currentRadarrServer?.profiles
-    val currentRootFolders = if (isTv) currentSonarrServer?.rootFolders else currentRadarrServer?.rootFolders
-    val currentTags = if (isTv) currentSonarrServer?.tags else currentRadarrServer?.tags
-    val availableSeasonNumbers = remember(effectiveSeasons) {
-        effectiveSeasons.mapNotNull { season -> season.seasonNumber }
-    }
-    val sortedSeasons = remember(effectiveSeasons) {
-        effectiveSeasons.sortedBy { it.seasonNumber }
-    }
-
-    // Default server per Jellyseerr: isDefault && !is4k (the app never requests
-    // 4K), falling back to the first server — a 4K instance flagged default
-    // must not win over the regular one. [SeerrRequestDefaults] owns the rule.
-    LaunchedEffect(isTv, radarrServers, sonarrServers) {
-        selectedServerIndex = if (isTv) {
-            SeerrRequestDefaults.defaultSonarrServerIndex(sonarrServers)
-        } else {
-            SeerrRequestDefaults.defaultRadarrServerIndex(radarrServers)
-        }
-    }
-
-    // Auto-select defaults when server changes
-    // Prefer nested server.defaults (from /service/ endpoint) over top-level fields;
-    // anime series use the per-server anime defaults like Jellyseerr's requester
-    LaunchedEffect(currentProfiles, isAnime) {
-        selectedProfileIndex = if (isTv) {
-            SeerrRequestDefaults.defaultProfileIndex(currentSonarrServer, currentProfiles, isAnime)
-        } else {
-            SeerrRequestDefaults.defaultProfileIndex(currentRadarrServer, currentProfiles)
-        }
-    }
-
-    LaunchedEffect(currentRootFolders, isAnime) {
-        selectedRootFolderIndex = if (isTv) {
-            SeerrRequestDefaults.defaultRootFolderIndex(currentSonarrServer, currentRootFolders, isAnime)
-        } else {
-            SeerrRequestDefaults.defaultRootFolderIndex(currentRadarrServer, currentRootFolders)
-        }
-    }
-
-    // Auto-select default tags when server or anime-ness changes (Jellyseerr
-    // re-applies defaults on those transitions; manual edits within a server
-    // are preserved) — the appliedTagsKey fold against
-    // [SeerrRequestDefaults.tagsApplicationKey].
-    var appliedTagsKey by remember(item.id) { mutableStateOf<Pair<Int?, Boolean>?>(null) }
-    LaunchedEffect(currentTags, isAnime) {
-        val serverId = if (isTv) currentSonarrServer?.id else currentRadarrServer?.id
-        val key = SeerrRequestDefaults.tagsApplicationKey(serverId, isAnime)
-        if (key == appliedTagsKey) return@LaunchedEffect
-        appliedTagsKey = key
-        selectedTags.clear()
-        selectedTags.addAll(
-            if (isTv) {
-                SeerrRequestDefaults.defaultTags(currentSonarrServer, isAnime)
-            } else {
-                SeerrRequestDefaults.defaultTags(currentRadarrServer)
-            },
-        )
-    }
-
-    // Select all seasons by default when seasons become available
-    LaunchedEffect(effectiveSeasons) {
-        if (SeerrRequestDefaults.selectAllSeasonsByDefault(effectiveSeasons, selectedSeasonNumbers)) {
-            selectAllSeasons = true
-        }
-    }
+    val isTv = session.isTv
+    val effectiveSeasons = session.effectiveSeasons
+    val currentProfiles = session.currentProfiles
+    val currentRootFolders = session.currentRootFolders
+    val currentTags = session.currentTags
+    val sortedSeasons = session.sortedSeasons
 
     // Debug log
     LaunchedEffect(radarrServers, sonarrServers) {
@@ -317,6 +297,12 @@ internal fun SeerrRequestPanel(
 
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+
+    // The quota side this request draws from (movie or TV); a limited side
+    // only — an unlimited/absent side hides the chip.
+    val quotaSide = if (isTv) inputs.quota?.tv else inputs.quota?.movie
+    val quotaSideLimited = quotaSide?.takeIf { it.limit > 0 }
+    val quotaNow = remember(quotaSideLimited?.nextResetAt) { Clock.System.now() }
 
     MaterialTheme(
         colorScheme = colorScheme,
@@ -359,6 +345,13 @@ internal fun SeerrRequestPanel(
                     }
                 }
 
+                // ── Quota chip ──
+                if (inputs.showQuotaInfo && quotaSideLimited != null && requestSuccess == null && requestError == null) {
+                    item {
+                        QuotaChipRow(side = quotaSideLimited, now = quotaNow)
+                    }
+                }
+
                 // ── Success state ──
                 item {
                     AnimatedVisibility(
@@ -393,22 +386,57 @@ internal fun SeerrRequestPanel(
                         enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
                         exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(
-                                Tabler.Outline.X,
-                                contentDescription = null,
-                                tint = colorScheme.error,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = requestError ?: "",
-                                style = typography.bodySmall,
-                                color = colorScheme.error,
-                            )
+                        if (quotaExceeded) {
+                            // A spent quota gets the quota panel, not the raw refusal.
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Tabler.Outline.Clock,
+                                        contentDescription = null,
+                                        tint = StatusColors.warning,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = stringResource(Res.string.core_ui_seerr_quota_exceeded_title),
+                                        style = typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StatusColors.warning,
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(Res.string.core_ui_seerr_quota_exceeded_body),
+                                    style = typography.bodySmall,
+                                    color = colorScheme.error,
+                                )
+                                quotaSideLimited?.let { side ->
+                                    seerrQuotaResetLabel(side.nextResetAt, quotaNow)?.let { reset ->
+                                        Text(
+                                            text = reset,
+                                            style = typography.bodySmall,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    Tabler.Outline.X,
+                                    contentDescription = null,
+                                    tint = colorScheme.error,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = requestError ?: "",
+                                    style = typography.bodySmall,
+                                    color = colorScheme.error,
+                                )
+                            }
                         }
                     }
                 }
@@ -461,11 +489,8 @@ internal fun SeerrRequestPanel(
                             LabeledDropdown(
                                 label = if (isTv) stringResource(Res.string.core_ui_seerr_destination_server_sonarr) else stringResource(Res.string.core_ui_seerr_destination_server_radarr),
                                 options = serverNames,
-                                selectedIndex = selectedServerIndex,
-                                onSelected = {
-                                    selectedServerIndex = it
-                                    selectedTags.clear()
-                                },
+                                selectedIndex = session.selectedServerIndex,
+                                onSelected = { session.selectServer(it) },
                             )
                         }
                     }
@@ -476,8 +501,8 @@ internal fun SeerrRequestPanel(
                             LabeledDropdown(
                                 label = stringResource(Res.string.core_ui_seerr_quality_profile),
                                 options = currentProfiles.map { it.name },
-                                selectedIndex = selectedProfileIndex.coerceAtMost(currentProfiles.size - 1),
-                                onSelected = { selectedProfileIndex = it },
+                                selectedIndex = session.selectedProfileIndex.coerceAtMost(currentProfiles.size - 1),
+                                onSelected = { session.selectProfile(it) },
                             )
                         }
                     }
@@ -488,8 +513,8 @@ internal fun SeerrRequestPanel(
                             LabeledDropdown(
                                 label = stringResource(Res.string.core_ui_seerr_root_folder),
                                 options = currentRootFolders.map { it.path },
-                                selectedIndex = selectedRootFolderIndex.coerceAtMost(currentRootFolders.size - 1),
-                                onSelected = { selectedRootFolderIndex = it },
+                                selectedIndex = session.selectedRootFolderIndex.coerceAtMost(currentRootFolders.size - 1),
+                                onSelected = { session.selectRootFolder(it) },
                             )
                         }
                     }
@@ -508,13 +533,10 @@ internal fun SeerrRequestPanel(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     currentTags.forEach { tag ->
-                                        val isSelected = tag.id in selectedTags
+                                        val isSelected = tag.id in session.selectedTags
                                         FilterChip(
                                             selected = isSelected,
-                                            onClick = {
-                                                if (isSelected) selectedTags.remove(tag.id)
-                                                else selectedTags.add(tag.id)
-                                            },
+                                            onClick = { session.toggleTag(tag.id) },
                                             label = {
                                                 Text(
                                                     text = tag.label,
@@ -538,6 +560,7 @@ internal fun SeerrRequestPanel(
                     // Season Selection (TV only)
                     if (isTv) {
                         if (effectiveSeasons.isNotEmpty()) {
+                            if (!singleSeasonOnly) {
                             item {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -546,22 +569,12 @@ internal fun SeerrRequestPanel(
                                         .focusIndicator()
                                         .clip(ShapeCache.smooth12)
                                         .clickable {
-                                            selectAllSeasons = !selectAllSeasons
-                                            selectedSeasonNumbers.clear()
-                                            if (!selectAllSeasons) {
-                                                selectedSeasonNumbers.addAll(availableSeasonNumbers)
-                                            }
+                                            session.setAllSeasonsSelected(!session.selectAllSeasons)
                                         },
                                 ) {
                                     Switch(
-                                        checked = selectAllSeasons,
-                                        onCheckedChange = {
-                                            selectAllSeasons = it
-                                            selectedSeasonNumbers.clear()
-                                            if (!it) {
-                                                selectedSeasonNumbers.addAll(availableSeasonNumbers)
-                                            }
-                                        },
+                                        checked = session.selectAllSeasons,
+                                        onCheckedChange = { session.setAllSeasonsSelected(it) },
                                         colors = SwitchDefaults.colors(
                                             checkedTrackColor = colorScheme.primary,
                                         ),
@@ -576,36 +589,27 @@ internal fun SeerrRequestPanel(
                                     )
                                 }
                             }
+                            }
                             items(sortedSeasons, key = { it.seasonNumber }, contentType = { "season" }) { season ->
                                 val seasonNumber = season.seasonNumber
-                                val isSelected = selectAllSeasons || seasonNumber in selectedSeasonNumbers
+                                val isSelected = session.selectAllSeasons || seasonNumber in session.selectedSeasonNumbers
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .focusIndicator()
                                         .clip(ShapeCache.smooth12)
-                                        .clickable {
-                                            if (selectAllSeasons) {
-                                                selectAllSeasons = false
-                                                selectedSeasonNumbers.clear()
-                                                selectedSeasonNumbers.addAll(availableSeasonNumbers)
-                                            }
-                                            if (isSelected) selectedSeasonNumbers.remove(seasonNumber)
-                                            else selectedSeasonNumbers.add(seasonNumber)
-                                        }
+                                        // Under the cap the session treats this as a radio pick.
+                                        .clickable { session.toggleSeason(seasonNumber) }
                                         .padding(vertical = 4.dp),
                                 ) {
                                     Checkbox(
                                         checked = isSelected,
-                                        onCheckedChange = {
-                                            if (selectAllSeasons) {
-                                                selectAllSeasons = false
-                                                selectedSeasonNumbers.clear()
-                                                selectedSeasonNumbers.addAll(availableSeasonNumbers)
-                                            }
-                                            if (it == true) selectedSeasonNumbers.add(seasonNumber)
-                                            else selectedSeasonNumbers.remove(seasonNumber)
+                                        // The former checkbox callback's cap arm: only a check
+                                        // radio-picks under the cap — unchecking is a no-op there
+                                        // (the row tap above always re-picks). Guard stays here.
+                                        onCheckedChange = { checked ->
+                                            if (!singleSeasonOnly || checked) session.toggleSeason(seasonNumber)
                                         },
                                         colors = CheckboxDefaults.colors(
                                             checkedColor = colorScheme.primary,
@@ -641,6 +645,56 @@ internal fun SeerrRequestPanel(
                                 )
                             }
                         }
+
+                        // Manual TVDB match (TV items Seerr could not match to TheTVDB)
+                        if (inputs.needsTvdbMatch) {
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = stringResource(Res.string.core_ui_seerr_tvdb_match_title),
+                                        style = typography.labelLarge,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.core_ui_seerr_tvdb_match_body),
+                                        style = typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (inputs.tvdbCandidates.isNotEmpty()) {
+                                item {
+                                    LabeledDropdown(
+                                        label = stringResource(Res.string.core_ui_seerr_tvdb_match_title),
+                                        options = inputs.tvdbCandidates.map { candidate ->
+                                            candidate.year?.let { "${candidate.title} ($it)" } ?: candidate.title
+                                        },
+                                        selectedIndex = session.selectedTvdbIndex,
+                                        onSelected = { session.selectTvdbCandidate(it) },
+                                        emptyLabel = stringResource(Res.string.core_ui_seerr_tvdb_automatic),
+                                    )
+                                }
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = session.manualTvdbId,
+                                    onValueChange = { text -> session.setManualTvdb(text) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusIndicator(),
+                                    label = { Text(stringResource(Res.string.core_ui_seerr_tvdb_manual_hint)) },
+                                    singleLine = true,
+                                    enabled = !isRequesting,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    shape = ShapeCache.smooth12,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = colorScheme.primary,
+                                        unfocusedBorderColor = colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    ),
+                                    textStyle = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -669,31 +723,8 @@ internal fun SeerrRequestPanel(
                             }
                             Spacer(Modifier.width(12.dp))
                             Button(
-                                onClick = {
-                                    val serverId = if (isTv) currentSonarrServer?.id else currentRadarrServer?.id
-                                    val profileId = currentProfiles?.getOrNull(selectedProfileIndex)?.id
-                                    val rootFolder = currentRootFolders?.getOrNull(selectedRootFolderIndex)?.path
-                                    val tags = selectedTags.toList().ifEmpty { null }
-
-                                    val resolvedSeasons = if (isTv) {
-                                        if (selectAllSeasons) {
-                                            availableSeasonNumbers
-                                        } else {
-                                            selectedSeasonNumbers.toList()
-                                        }
-                                    } else null
-
-                                    onConfirm(
-                                        SeerrRequestSelection(
-                                            serverId = serverId,
-                                            profileId = profileId,
-                                            rootFolder = rootFolder,
-                                            tags = tags,
-                                            seasons = resolvedSeasons,
-                                        ),
-                                    )
-                                },
-                                enabled = !isRequesting && (!isTv || (effectiveSeasons.isNotEmpty() && (selectAllSeasons || selectedSeasonNumbers.isNotEmpty()))),
+                                onClick = { onConfirm(session.selection()) },
+                                enabled = !isRequesting && (!isTv || (effectiveSeasons.isNotEmpty() && (if (singleSeasonOnly) session.selectedSeasonNumbers.size == 1 else (session.selectAllSeasons || session.selectedSeasonNumbers.isNotEmpty())))),
                                 shape = ShapeCache.smooth12,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colorScheme.primary,
@@ -719,13 +750,20 @@ internal fun SeerrRequestPanel(
         }
     }
 
+/**
+ * The Seerr sheets' labelled picker: a caption over a chip that opens the
+ * [options] list, the [selectedIndex] entry highlighted. An index outside the
+ * list reads as nothing picked — [emptyLabel] where a sheet names that state
+ * ("Keep current"), else "Select…".
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LabeledDropdown(
+internal fun LabeledDropdown(
     label: String,
     options: List<String>,
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
+    emptyLabel: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -746,7 +784,7 @@ private fun LabeledDropdown(
                 onClick = { expanded = true },
                 label = {
                     Text(
-                        text = options.getOrNull(selectedIndex) ?: stringResource(Res.string.core_ui_select),
+                        text = options.getOrNull(selectedIndex) ?: emptyLabel ?: stringResource(Res.string.core_ui_select),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -786,3 +824,56 @@ private fun LabeledDropdown(
         }
     }
 }
+
+/**
+ * The request dialog's quota chip: how many requests of the rolling-window
+ * allowance remain, and when the next slot frees (the derived reset).
+ * A spent side reads in the warning accent; a null reset simply omits it.
+ */
+@Composable
+private fun QuotaChipRow(
+    side: SeerrQuotaSide,
+    now: Instant,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val spent = side.remaining <= 0
+    val reset = seerrQuotaResetLabel(side.nextResetAt, now)
+    val text = buildString {
+        append(stringResource(Res.string.core_ui_seerr_quota_remaining, side.remaining, side.limit))
+        if (reset != null) {
+            append(" · ")
+            append(reset)
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(ShapeCache.smooth12)
+            .background(colorScheme.onSurface.copy(alpha = 0.08f))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Icon(
+            Tabler.Outline.Clock,
+            contentDescription = null,
+            tint = if (spent) StatusColors.warning else colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (spent) StatusColors.warning else colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The quota reset copy for [resetAt] as seen [now]; null when no reset is known. */
+@Composable
+private fun seerrQuotaResetLabel(resetAt: String?, now: Instant): String? =
+    when (val reset = seerrQuotaResetAt(resetAt, now)) {
+        null -> null
+        SeerrQuotaReset.Now -> stringResource(Res.string.core_ui_seerr_quota_reset_now)
+        is SeerrQuotaReset.Minutes -> stringResource(Res.string.core_ui_seerr_quota_resets_in_minutes, reset.value)
+        is SeerrQuotaReset.Hours -> stringResource(Res.string.core_ui_seerr_quota_resets_in_hours, reset.value)
+        is SeerrQuotaReset.Days -> stringResource(Res.string.core_ui_seerr_quota_resets_in_days, reset.value)
+    }

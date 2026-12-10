@@ -468,11 +468,13 @@ internal fun PlayerSubtitleDelayOverlay(
     currentDelayMs: Long,
     onChange: (Long) -> Unit,
     onDismiss: () -> Unit,
+    onOpenCueSearch: (() -> Unit)? = null,
 ) {
     SubtitleDelayOverlay(
         currentDelayMs = currentDelayMs,
         onChange = onChange,
         onDismiss = onDismiss,
+        onOpenCueSearch = onOpenCueSearch,
     )
 }
 

@@ -1,7 +1,8 @@
 package com.raulshma.jellyplay.feature.requests.di
 
 import com.raulshma.jellyplay.feature.requests.RequestsViewModel
-import org.koin.compose.viewmodel.dsl.viewModel
+import com.raulshma.jellyplay.feature.requests.SeerrDiscoverViewModel
+import org.koin.compose.viewmodel.dsl.viewModelOf
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -10,20 +11,19 @@ import org.koin.dsl.module
  *,  eleventh conveyor item after search, library, music, livetv,
  * downloads, syncplay, settings, admin, editor and calendar). The
  * HiltViewModel/@Inject annotations were stripped at the move — Koin is the
- * single constructor owner (one framework per type). Both ctor deps were
- * already Koin-native before this feature moved (no Hilt interop at all):
+ * single constructor owner (one framework per type). Every ctor dep is
+ * Koin-native already:
  *  - SeerrRepository and ArrRepository resolve from dataJvmModule (the legacy
  *    SeerrModule/ArrModule @Provides are the reverse bridge, Hilt→Koin).
+ *  - The moderation seams (issue tracker, request support, approver,
+ *    delegate, processing board loader, history reader) from dataSeerrArrModule.
+ * Plain constructor wiring, so the registration is the one-liner.
  * The whole dep graph resolves on BOTH platforms — the desktop startKoin
  * (dataJvmModule + datastoreCommonModule) can instantiate it directly once a
  * desktop nav entry exists (calendar, landed just before, was the first with
  * this property; requests shares the same shape).
  */
 val requestsModule: Module = module {
-    viewModel {
-        RequestsViewModel(
-            seerrRepository = get(),
-            arrRepository = get(),
-        )
-    }
+    viewModelOf(::RequestsViewModel)
+    viewModelOf(::SeerrDiscoverViewModel)
 }

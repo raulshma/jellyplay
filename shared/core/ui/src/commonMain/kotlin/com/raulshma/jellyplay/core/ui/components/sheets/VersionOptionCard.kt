@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +33,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaSourceType
 import com.raulshma.jellyplay.core.model.MediaSourceVersionInfo
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
-import com.raulshma.jellyplay.core.ui.generated.resources.core_version_grouping_badge
 import com.raulshma.jellyplay.core.ui.generated.resources.core_version_placeholder_badge
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -46,11 +43,8 @@ import org.jetbrains.compose.resources.stringResource
  * screen's `VersionPickerSheet` and the in-player `PlayerSheet.Version`.
  *
  * Uses full horizontal width so multi-line plugin names (Gelato / AIOStreams)
- * and probed technical spec chips (resolution, video codec, audio, container,
- * size, bitrate) read cleanly on both mobile and TV without horizontal-card
- * truncation.
+ * read cleanly on both mobile and TV without horizontal-card truncation.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VersionOptionCard(
     info: MediaSourceVersionInfo,
@@ -74,9 +68,11 @@ fun VersionOptionCard(
     }
     val borderWidth = if (selected) 1.5.dp else 1.dp
 
+    // GROUPING is deliberately not badged: Jellyfin marks every merged
+    // *alternate* as Grouping and the item being viewed as Default, so the tag
+    // could never label the selected card consistently (#237).
     val sourceTypeLabel = when (info.sourceType) {
-        MediaSourceType.DEFAULT -> null
-        MediaSourceType.GROUPING -> stringResource(Res.string.core_version_grouping_badge)
+        MediaSourceType.DEFAULT, MediaSourceType.GROUPING -> null
         MediaSourceType.PLACEHOLDER -> stringResource(Res.string.core_version_placeholder_badge)
     }
 
@@ -152,30 +148,13 @@ fun VersionOptionCard(
         val detailText = info.detailText
         if (!detailText.isNullOrBlank()) {
             Spacer(Modifier.height(4.dp))
+            // Unbounded: plugin descriptors are published as short multi-line
+            // listings and are rendered line for line (#237).
             Text(
                 text = detailText,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
             )
-        }
-
-        if (info.specChips.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                info.specChips.forEach { chip ->
-                    VersionBadgePill(
-                        text = chip,
-                        containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
         }
     }
 }

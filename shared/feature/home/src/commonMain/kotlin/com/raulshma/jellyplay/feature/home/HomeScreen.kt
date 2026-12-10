@@ -186,6 +186,8 @@ data class HomeCallbacks(
      * call sites compiling.
      */
     val onShortcutAction: (com.raulshma.jellyplay.core.ui.navigation.ShortcutAction) -> Unit = {},
+    /** Open the Library-Wide Random Picker sheet from the Home header. */
+    val onOpenRandomPicker: () -> Unit = {},
 )
 
 /**
@@ -255,13 +257,53 @@ internal fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    MainHomeContent(
-        state = state,
-        viewModel = viewModel,
-        callbacks = callbacks,
-        musicContent = musicContent,
-        surpriseRequests = surpriseRequests,
-    )
+    // *arr download rings: ONE hoisted store read at the host;
+    // cards consume the map synchronously (zero per-card effects).
+    val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore = org.koin.compose.koinInject()
+    val arrProgress by arrProgressStore.progress.collectAsStateWithLifecycle()
+    LaunchedEffect(state.sections) {
+        val keys = state.sections.flatMap { it.items }.mapNotNull { item ->
+            com.raulshma.jellyplay.core.model.arrProgressKey(
+                item.providerIds?.get("tmdb"),
+                item.providerIds?.get("tvdb"),
+            )
+        }.take(48)
+        arrProgressStore.refresh(keys)
+    }
+
+    // Extended media tags: one hoisted store read at the host;
+    // cards resolve entries synchronously (zero per-card effects).
+    val mediaTagStore: com.raulshma.jellyplay.core.data.repository.MediaTagStore = org.koin.compose.koinInject()
+    val mediaTagEntries by mediaTagStore.entries.collectAsStateWithLifecycle()
+    val mediaTagEntriesByProvider by mediaTagStore.entriesByProvider.collectAsStateWithLifecycle()
+    val mediaTagConfig by mediaTagStore.config.collectAsStateWithLifecycle()
+    val mediaTagVerdicts by mediaTagStore.transcodeVerdicts.collectAsStateWithLifecycle()
+    LaunchedEffect(state.sections) {
+        mediaTagStore.refresh()
+    }
+    val mediaTagHostState = androidx.compose.runtime.remember(
+        mediaTagEntries, mediaTagEntriesByProvider, mediaTagConfig, mediaTagVerdicts,
+    ) {
+        com.raulshma.jellyplay.core.ui.components.MediaTagHostState(
+            entriesById = mediaTagEntries,
+            entriesByProvider = mediaTagEntriesByProvider,
+            config = mediaTagConfig,
+            transcodeVerdicts = mediaTagVerdicts,
+        )
+    }
+
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.raulshma.jellyplay.core.ui.components.LocalArrProgress provides arrProgress,
+        com.raulshma.jellyplay.core.ui.components.LocalMediaTags provides mediaTagHostState,
+    ) {
+        MainHomeContent(
+            state = state,
+            viewModel = viewModel,
+            callbacks = callbacks,
+            musicContent = musicContent,
+            surpriseRequests = surpriseRequests,
+        )
+    }
 }
 
 @Composable
@@ -1051,7 +1093,8 @@ private fun HomeSurfaceContent(
                             .filter { it.enabled && it.source == DiscoverRowSource.JELLYFIN && it.filters.sortBy == SortOption.RANDOM }
                             .mapTo(mutableSetOf()) { it.id }
                     },
-                    statusBanner = implicitOfflineBanner,
+                    // Maintenance outranks the implicit-offline notice.
+                    statusBanner = state.maintenanceBannerText ?: implicitOfflineBanner,
                 ),
                 callbacks = HomeContentCallbacks(
                     onRetrySectionLoad = remember(viewModel) { { viewModel.onEvent(HomeUiEvent.Refresh) } },
@@ -1125,6 +1168,7 @@ private fun HomeSurfaceContent(
                 // collected at the chip row inside the content list, never
                 // mirrored through the whole uiState.
                 presenceChips = viewModel.presenceChips,
+                activeStreams = viewModel.activeStreams,
             )
         }
     }
@@ -1270,6 +1314,7 @@ private fun HomeDockArea(
             onShowSyncDetails = dockOnShowSyncDetails,
             onShortcutClick = dockOnShortcutClick,
             onShortcutLongClick = dockOnShortcutLongClick,
+            onOpenRandomPicker = callbacks.onOpenRandomPicker,
         ),
         onHeroFocusDown = remember(heroFocusRequester) {
             { heroFocusRequester.tryRequestFocus("top_dock_down_hero") }
@@ -1353,8 +1398,8 @@ private fun HomeTailSheets(
         SeerrRequestDialog(
             item = item,
             snapshot = state.seerrRequestState.snapshot,
-            onConfirm = { (serverId, profileId, rootFolder, tags, seasons) ->
-                viewModel.onEvent(HomeUiEvent.RequestSeerrMedia(item, seasons, serverId, profileId, rootFolder, tags))
+            onConfirm = { (serverId, profileId, rootFolder, tags, seasons, tvdbId) ->
+                viewModel.onEvent(HomeUiEvent.RequestSeerrMedia(item, seasons, serverId, profileId, rootFolder, tags, tvdbId))
             },
             onDismiss = { dialogSession.dismissSeerrRequest() },
         )

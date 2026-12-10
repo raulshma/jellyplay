@@ -57,6 +57,13 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsMonochromeTheme
+import com.raulshma.jellyplay.core.model.MediaCardSurface
+import com.raulshma.jellyplay.core.model.MediaTagAnchor
+import com.raulshma.jellyplay.core.model.MediaTagLayout
+import com.raulshma.jellyplay.core.model.MediaTagSpacing
+import com.raulshma.jellyplay.core.model.effectiveFor
+import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
 import com.raulshma.jellyplay.core.designsystem.theme.LocalPerformanceConfig
@@ -68,6 +75,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import coil3.compose.LocalPlatformContext
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.progressFor
 
 import com.raulshma.jellyplay.core.ui.animation.fastEffectsSpec
 import com.raulshma.jellyplay.core.ui.animation.pressScale
@@ -354,6 +362,20 @@ fun PosterCard(
         null
     }
 
+    // Extended media tags: the hoisted store snapshot resolves
+    // synchronously (server entry or local fallback inside the overlay);
+    // when active, the overlay's quality chips supersede [QualityBadgeRow].
+    val mediaTagHost = LocalMediaTags.current
+    val mediaTagEntry = remember(item.id, mediaTagHost.entriesById, mediaTagHost.entriesByProvider) {
+        mediaTagHost.entryFor(item)
+    }
+    val mediaTagConfig = mediaTagHost.config.effectiveFor(mediaTagEntry, item)
+    val mediaTagLayout = mediaTagLayoutFor(mediaTagConfig, item, MediaCardSurface.GRID)
+    val mediaTagsActive = mediaTagConfig.enabled
+    val mediaTagsInTopLeftStack =
+        mediaTagsActive && mediaTagLayout == MediaTagLayout.CORNERS &&
+            mediaTagConfig.anchor == MediaTagAnchor.TOP_START
+
     // For episode cards in Latest Media rows, show the series name as the title
     // (the episode title alone doesn't identify the show); the season/episode
     // chip on the image carries the S# E# context. Seasons use displayTitle so a
@@ -489,8 +511,54 @@ fun PosterCard(
                 if (item.communityRating != null) {
                     RatingBadge(rating = item.communityRating)
                 }
-                QualityBadgeRow(badges = qualityBadges)
+                QualityBadgeRow(badges = if (mediaTagsActive) null else qualityBadges)
+                if (mediaTagsInTopLeftStack) {
+                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = imageUrl)
+                }
             }
+
+            // Extended media tags outside the top-left stack:
+            // other corners anchors, bands, caption strip, summary/minimal.
+            if (mediaTagsActive && !mediaTagsInTopLeftStack) {
+                val edgePad = when (mediaTagConfig.edgeSpacing) {
+                    MediaTagSpacing.TIGHT -> 4.dp
+                    MediaTagSpacing.DEFAULT -> 6.dp
+                    MediaTagSpacing.ROOMY -> 10.dp
+                }
+                val anchorAlignment = when (mediaTagConfig.anchor) {
+                    MediaTagAnchor.TOP_START -> Alignment.TopStart
+                    MediaTagAnchor.TOP_CENTER -> Alignment.TopCenter
+                    MediaTagAnchor.TOP_END -> Alignment.TopEnd
+                    MediaTagAnchor.CENTER_START -> Alignment.CenterStart
+                    MediaTagAnchor.CENTER -> Alignment.Center
+                    MediaTagAnchor.CENTER_END -> Alignment.CenterEnd
+                    MediaTagAnchor.BOTTOM_START -> Alignment.BottomStart
+                    MediaTagAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
+                    MediaTagAnchor.BOTTOM_END -> Alignment.BottomEnd
+                }
+                MediaTagOverlay(
+                    item = item,
+                    surface = MediaCardSurface.GRID,
+                    imageUrl = imageUrl,
+                    modifier = when (mediaTagLayout) {
+                        MediaTagLayout.BANDS -> Modifier.matchParentSize()
+                        MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
+                        else -> Modifier.align(anchorAlignment).padding(edgePad)
+                    },
+                )
+            }
+
+            // *arr download ring: reads the hoisted store map
+            // synchronously — no per-card effects; absent progress renders nothing.
+            ArrProgressRing(
+                progress = LocalArrProgress.current.progressFor(
+                    item.providerIds?.get("tmdb"),
+                    item.providerIds?.get("tvdb"),
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp, bottom = 6.dp),
+            )
 
             // Bottom-left season/episode chip for episode cards surfaced in
             // Latest Media rows; the series name is shown as the card title.

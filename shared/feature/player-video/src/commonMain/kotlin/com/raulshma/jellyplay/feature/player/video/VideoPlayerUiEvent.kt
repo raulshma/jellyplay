@@ -154,6 +154,9 @@ sealed interface VideoPlayerUiEvent {
     /** Toggles audio-only playback (video surface off). */
     data object ToggleAudioOnly : VideoPlayerUiEvent
 
+    /** Saves a video bookmark at the current playback position. */
+    data object AddVideoBookmark : VideoPlayerUiEvent
+
     /** Offsets the subtitle delay (the AV-sync slider — persisted per item). */
     data class SetSubtitleDelay(val ms: Long) : VideoPlayerUiEvent
 

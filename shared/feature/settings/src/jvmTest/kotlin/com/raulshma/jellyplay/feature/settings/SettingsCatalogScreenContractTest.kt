@@ -1588,7 +1588,7 @@ class SettingsCatalogScreenContractTest {
     @Test
     fun `home cards row total is the card-display toggles with the TV-gated trickplay fork`() {
         // The card-display toggles, the badge/spoiler/trickplay cluster, the
-        // QoL wave-3 badge-window/counter rows and the card-chrome trio
+        // QoL batch-3 badge-window/counter rows and the card-chrome trio
         // (ADR-0017's split moved scale/radius/animations off the former
         // display group): every row renders unconditionally on the Cards &
         // badges leaf except the two TV-only trickplay rows (the preview
@@ -2345,6 +2345,7 @@ class SettingsCatalogScreenContractTest {
         Route.About::class to "AboutScreen (bespoke body) — migrate onto the shell",
         Route.ExperimentalSettings::class to "ExperimentalSettingsScreen (the spec-direct hold-out, inline body)",
         Route.ArrSettings::class to "ArrSettingsScreen (bespoke body) — migrate onto the shell",
+        Route.MediaTagSettings::class to "MediaTagSettingsScreen (inline body) — migrate onto the shell",
     )
 
     /**
@@ -2374,6 +2375,7 @@ class SettingsCatalogScreenContractTest {
         Route.AppearanceSettings::class to setOf(
             AppearanceRows.ThemeEntrance.id, // → Route.ThemeSettings
             AppearanceRows.LibraryViewsEntrance.id, // → Route.LibraryDisplaySettings
+            AppearanceRows.MediaTagsEntrance.id, // → Route.MediaTagSettings
             AppearanceRows.DetailDisplayEntrance.id, // → Route.DetailDisplaySettings
             AppearanceRows.NavigationEntrance.id, // → Route.NavigationDisplaySettings
         ),
@@ -2574,6 +2576,7 @@ class SettingsCatalogScreenContractTest {
         PlaybackRows.LiveTvDvrEntrance.id to Route.LiveTvDvrSettings::class,
         AppearanceRows.ThemeEntrance.id to Route.ThemeSettings::class,
         AppearanceRows.LibraryViewsEntrance.id to Route.LibraryDisplaySettings::class,
+        AppearanceRows.MediaTagsEntrance.id to Route.MediaTagSettings::class,
         AppearanceRows.DetailDisplayEntrance.id to Route.DetailDisplaySettings::class,
         AppearanceRows.NavigationEntrance.id to Route.NavigationDisplaySettings::class,
         HomeRows.DisplayEntrance.id to Route.HomeDisplaySettings::class,

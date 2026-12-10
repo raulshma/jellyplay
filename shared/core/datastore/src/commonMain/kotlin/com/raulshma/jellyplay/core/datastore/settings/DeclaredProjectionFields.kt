@@ -470,6 +470,9 @@ internal fun AppearanceCoreValues.toAppearanceScreenPreferences(
         appPressEffect = appearance.appPressEffect,
         appFlatCards = appearance.appFlatCards,
         appOverscrollStyle = appearance.appOverscrollStyle,
+        coloredRatingsEnabled = appearance.coloredRatingsEnabled,
+        dailyThemeRotationEnabled = appearance.dailyThemeRotationEnabled,
+        iconStyle = appearance.iconStyle,
     )
 
 /**
@@ -549,6 +552,9 @@ internal fun mainScreenPreferences(
         appPressEffect = appearance.appPressEffect,
         appFlatCards = appearance.appFlatCards,
         appOverscrollStyle = appearance.appOverscrollStyle,
+        coloredRatingsEnabled = appearance.coloredRatingsEnabled,
+        dailyThemeRotationEnabled = appearance.dailyThemeRotationEnabled,
+        iconStyle = appearance.iconStyle,
         dataSaverEnabled = networkOffline.dataSaverEnabled,
         preferredPlayer = playback.preferredPlayer,
         preferredExternalPlayer = playback.preferredExternalPlayer,
@@ -640,6 +646,13 @@ internal fun toPlaybackPlayerChromePreferences(video: VideoPlayerSlice): Playbac
         videoOverlayAnimations = video.videoOverlayAnimations,
         videoResumeChipMs = video.videoResumeChipMs,
         videoShowPrevNextButtons = video.videoShowPrevNextButtons,
+        videoPipButtonEnabled = video.videoPipButtonEnabled,
+        videoJumpBackButtonEnabled = video.videoJumpBackButtonEnabled,
+        desktopAutoPipOnFocusLoss = video.desktopAutoPipOnFocusLoss,
+        pauseDetailsDelaySeconds = video.pauseDetailsDelaySeconds,
+        pauseDetailsTapToResume = video.pauseDetailsTapToResume,
+        playerOsdRatingsEnabled = video.playerOsdRatingsEnabled,
+        playbackAdvisoryCardEnabled = video.playbackAdvisoryCardEnabled,
         videoPlaybackDiagnostics = video.videoPlaybackDiagnostics,
         videoSwipeSensitivity = video.videoSwipeSensitivity,
         videoGestureOverlayLingerMs = video.videoGestureOverlayLingerMs,

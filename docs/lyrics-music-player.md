@@ -17,36 +17,37 @@ The **Music** home section is a Spotify-style browse experience with:
 Mood and smart playlists live on their own screens, reachable from the
 music browse tabs (see below).
 
-To switch the home to **music-first** layout, open
-**Settings → Onboarding → Home Layout** (or in
-**Settings → Home** on the fly).
+To make music your landing experience, pick the **Music** home layout
+during onboarding, or adjust your layout anytime under
+**Settings → Home**.
 
 ## Mood playlists
 
 JellyPlay ships with 10 mood presets that auto-generate from your
-library:
+library. Moods match on track **genre keywords** plus a minimum
+community rating (3.5 stars; Sleep uses 3.0), capped at 50 tracks and
+shuffled — they don't analyze tempo, key, energy, or lyrics:
 
 | Mood | What it picks |
 | ---- | ------------- |
-| 😄 Happy Vibes | High-energy, major-key, recently added |
-| 🛋️ Chill Out | Acoustic, downtempo, low BPM |
-| ⚡ Energetic | Electronic, dance, high BPM |
-| 🧠 Deep Focus | Instrumental, ambient, no lyrics |
-| 💪 Workout | 140+ BPM, electronic / hip-hop / rock |
-| 😢 Melancholy | Minor key, slow, low energy |
-| 💖 Romantic | Love songs, mid-tempo, classic |
-| 🎉 Party Time | Dance, pop, high energy |
-| 😴 Sleep | Ambient, classical, <60 BPM |
-| 🌃 Late Night Drive | Synthwave, lo-fi, chillhop |
+| 🌟 Happy Vibes | pop / dance / disco / funk / soul / happy… |
+| 🌤️ Chill Out | chill / lo-fi / ambient / downtempo / lounge / acoustic… |
+| ⚡ Energetic | rock / metal / punk / edm / electronic / dance… |
+| 🧠 Deep Focus | classical / ambient / instrumental / soundtrack… (metal/punk excluded) |
+| 💪 Workout | hip-hop / trap / edm / rock / metal / pop / dance… |
+| 🎵 Melancholy | blues / sad / indie folk / ballad / piano… |
+| 💖 Romantic | r&b / soul / romantic / love / ballad / jazz… |
+| 🎉 Party Time | pop / dance / hip-hop / disco / funk / house… |
+| 🌙 Sleep | ambient / classical / new age / meditation / piano… (rock/metal/hip-hop excluded) |
+| 🚗 Late Night Drive | synthwave / indie / alternative / rock / dream pop / shoegaze… |
 
 ## Smart playlists
 
-Build your own playlists with rule-based criteria:
-
-- **Criteria** — combine rules like Genre is *Rock*, Year is
-  *≥ 2010*, or Tag is *workout*; every rule must match
-- **Sort by**: Play count (descending), Recently added, Random shuffle
-- **Limit**: cap the result count (50 by default)
+Four ready-made smart playlists ship out of the box — **Top Rated**,
+**Recently Added**, **Unplayed Tracks**, and **Favorites** — each built
+live from rules like genre, artist, album, year, rating, play count, or
+tag (every rule must match), capped at 50 tracks. (The rule builder
+itself isn't exposed in the UI yet.)
 
 Results are computed from your live library, so a smart playlist always
 reflects the music currently on your server.
@@ -57,8 +58,10 @@ Seed an endless mix from **any track, album, or artist** — the ⋮ menu's
 "Start radio" on a music detail screen. JellyPlay plays a Jellyfin
 instant mix for the seed, then keeps the music going: when you're within
 3 tracks of the queue's end it fetches a fresh batch (up to 20 tracks
-you haven't heard in this radio yet) and appends it, so playback never
-runs dry at the end of the queue.
+you haven't heard in this radio yet) and appends it, so playback keeps
+refilling as you near the end of the queue. Radios stop growing once
+the queue reaches 300 tracks — playback continues, it just stops
+refilling.
 
 Details worth knowing:
 
@@ -71,31 +74,36 @@ Details worth knowing:
 
 ## Synced lyrics
 
-JellyPlay fetches **time-synced lyrics** from the
-[LRCLIB](https://lrclib.net/) open-source database. When lyrics are
-available, they appear in a karaoke-style view with the current line
-highlighted.
+Lyrics come from your library first — embedded lyrics, an `.lrc` file,
+or external lyrics served by Jellyfin. If none exist, JellyPlay falls
+back to the [LRCLIB](https://lrclib.net/) database (not on
+local-network-only connections) and caches the result for 30 days.
 
-- 🟢 **Synced lyrics** — words highlight in time with playback
-- 🟡 **Plain lyrics** — unsynced lyrics display as a static text
-- 🔴 **No lyrics** — the lyrics button is hidden
+- 🟢 **Synced lyrics** — lines highlight in time with playback,
+  word-by-word when the file has word timings (Enhanced LRC)
+- 🟡 **Plain lyrics** — unsynced lyrics display as static text
+- 🔴 **No lyrics** — you see a "no lyrics found" panel with a **Search**
+  button to pick an LRCLIB match yourself (the lyrics button itself is
+  always shown)
 
-Tap the **Lyrics** icon in the audio player to toggle the view. Tap
-any line to seek to that point in the track.
+Tap the **Lyrics** icon in the audio player to toggle the view. The
+lyrics view has a timing-offset slider (±0.5 s; synced lyrics start
+0.3 s early by default, remembered per track for the session).
 
-On the audio player's **Karaoke Mode** (in the more menu), the lyrics
-take the full screen and the album art fades to a background blur.
+**Karaoke Mode** (player ⋯ menu, only when word timings are present)
+highlights each word as it's sung, overlaid inside the artwork card.
 
 ## Equalizer & audio effects
 
-Open **Settings → Audio** to access:
+Open **Settings → Audio Player** to access (the equalizer itself also
+lives in the player's effects sheet):
 
 ### 10-band equalizer
 
 - 10 frequency bands (60 Hz to 16 kHz)
 - 13 presets: Flat, Bass Boost, Treble Boost, Rock, Pop, Jazz,
   Classical, Electronic, Hip Hop, Vocal, Acoustic, Podcast, Latin
-- **Save as custom** — name your own preset
+- Adjusting any band switches you to **Custom**
 
 ### Night Mode
 
@@ -114,19 +122,26 @@ audio player's menu. Strength: Off / Low / Moderate / High.
 Matches perceived volume across tracks so you don't have to constantly
 adjust the volume when an old quiet album is followed by a modern loud
 one. Supports both track-level and album-level ReplayGain tags, with
-a fallback to computed loudness analysis.
+an optional ReplayGain pre-amp. Modes: off, dynamic compression,
+per-track, or per-album.
 
 ### Channel mix
 
-- Stereo (default)
-- Mono (useful for one-ear listening)
-- Invert left / invert right (great for verifying channel mapping)
+Auto (default) / Stereo Downmix / Surround Upmix / Mono — off unless
+you enable Channel Mixing.
 
 ### Virtualizer & Reverb
 
-3D-audio virtualizer (Off / Low / Moderate / High strength), plus six
+3D-audio virtualizer with a percentage strength (0–100%), plus six
 reverb presets (Small Room, Medium Room, Large Room, Medium Hall,
 Large Hall, Plate) for headphones.
+
+### More effects
+
+**Bass Boost** (with strength), **Volume Boost** (with gain), and
+**Auto-EQ by Genre** round out the effects sheet; finer tools —
+L/R balance and pitch shift — live in the Audio Player fine-tuning
+group.
 
 ### Gapless playback & crossfade
 
@@ -149,7 +164,20 @@ From the audio player, tap the moon icon to set a sleep timer:
 - 15, 30, 45, 60, or 90 minutes
 - End of episode
 
-JellyPlay fades out smoothly in the last 10 seconds.
+JellyPlay fades out smoothly in the last 10 seconds. The sheet shows
+when playback will stop, remembers your last-used duration, and asks
+before cancelling a timer with more than 5 minutes left. The fade
+applies to timed timers; End of episode stops without fading.
+
+## Volume memory & playback focus
+
+- **Volume memory** remembers one volume level each for video, music,
+  and audiobooks (master toggle in Audio Player settings; written by
+  the desktop mpv player and the audio players — Android video stays
+  on the system stream).
+- **Playback focus** — music, book read-aloud, video, and Live TV
+  never talk over each other: starting one pauses the others, and the
+  interrupted side stays paused for you to resume manually.
 
 ## Widgets & shortcuts
 
@@ -168,6 +196,7 @@ App shortcuts (long-press the launcher icon):
 - Play music
 - Downloads
 - Surprise me
+- Random pick
 - Settings
 
 After you listen, a dynamic **Continue listening** shortcut appears

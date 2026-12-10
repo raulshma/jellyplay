@@ -135,6 +135,42 @@ class AdminDashboardViewModel(
         pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.Analytics)
 
     /**
+     * Whether the dashboard may offer the cross-user Hidden Content editor
+     * tile: the analytics tile's gate shape over the `hidden-content` key.
+     */
+    val jellyPlayHiddenContentEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.HiddenContent)
+
+    /**
+     * Whether the dashboard may offer the Maintenance Mode tile: the
+     * hidden-content tile's gate shape over the `maintenance-mode` key.
+     */
+    val jellyPlayMaintenanceEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.MaintenanceMode)
+
+    /**
+     * Whether the dashboard may offer the Seerr automations tile: the
+     * maintenance tile's gate shape over the `seerr-automations` key.
+     */
+    val jellyPlaySeerrAutomationsEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.SeerrAutomations)
+
+    /**
+     * Whether the dashboard may offer the Catch Up admin tile: the
+     * seerr-automations tile's gate shape over the `catch-up` key.
+     */
+    val jellyPlayCatchUpEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.CatchUp)
+
+    /** What's New tile: rides plugin presence via the settings-sync meta key. */
+    val jellyPlayWhatsNewEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.SettingsSync)
+
+    /** Usage Stats tile: the `usage-stats` opt-in gate. */
+    val jellyPlayUsageStatsEnabled: StateFlow<Boolean> =
+        pluginFeatureEnabled(com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures.UsageStats)
+
+    /**
      * The plugin's own version from the last decoded probe (null before it) —
      * the dashboard's contract-mismatch line names it.
      */

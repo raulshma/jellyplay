@@ -70,7 +70,10 @@ class AuthViewModelHealthAndSessionTest {
         authRepository = mockk(relaxed = true)
         every { authRepository.servers } returns MutableStateFlow(emptyList())
         every { authRepository.currentServerUsers } returns MutableStateFlow(emptyList())
-        viewModel = AuthViewModel(authRepository)
+        viewModel = AuthViewModel(
+            authRepository = authRepository,
+            publicUserDirectory = mockk(relaxed = true),
+        )
     }
 
     private fun server(id: String, address: String, vararg alternates: String) = ServerInfo(

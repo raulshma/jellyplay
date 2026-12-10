@@ -57,6 +57,28 @@ class PlatformTimeJvmTest {
     }
 
     @Test
+    fun epochDayAt_resolvesEpochInSystemZone() {
+        val zone = ZoneId.systemDefault()
+        val epoch = LocalDateTime.of(2024, 1, 15, 15, 30)
+            .toInstant(ZoneOffset.UTC)
+            .toEpochMilli()
+        val expectedDay = Instant.ofEpochMilli(epoch).atZone(zone).toLocalDate().toEpochDay()
+
+        assertEquals(expectedDay, epochDayAt(epoch))
+        // The day the daily theme rotation pins its spread pins against.
+        assertEquals(20_795L, epochDayAt(LocalDateTime.of(2026, 12, 8, 12, 0).atZone(zone).toInstant().toEpochMilli()))
+    }
+
+    @Test
+    fun epochDayAt_nullOrNonPositive_fallsBackToNow() {
+        val expectedNow = LocalDate.now().toEpochDay()
+
+        assertEquals(expectedNow, epochDayAt(null))
+        assertEquals(expectedNow, epochDayAt(0L))
+        assertEquals(expectedNow, epochDayAt(-12345L))
+    }
+
+    @Test
     fun isoDateIsAfterToday_isStrictlyAfter() {
         val today = LocalDate.now()
         val tomorrow = today.plusDays(1).toString()

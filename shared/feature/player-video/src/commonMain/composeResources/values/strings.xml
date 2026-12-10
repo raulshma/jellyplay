@@ -289,6 +289,12 @@
     <string name="player_video_subtitle_delay_show_controls">Show delay controls</string>
     <string name="player_video_subtitle_delay_hub_hint">Adjust the timing of subtitles against the video. Use the overlay so you can see the subtitles shift as you tweak.</string>
     <string name="player_video_picture_in_picture">Picture in Picture</string>
+    <string name="player_video_jump_back">Jump back to previous position</string>
+    <string name="player_video_pip_active_title">Playing in Picture-in-Picture</string>
+    <string name="player_video_pip_return_to_window">Return to window</string>
+    <string name="player_video_pip_close">Close Picture-in-Picture</string>
+    <string name="player_video_pip_skip_back">Skip back</string>
+    <string name="player_video_pip_skip_forward">Skip forward</string>
     <string name="player_video_play_next">Play Next</string>
     <string name="player_video_turn_on_autoplay">Turn on autoplay</string>
     <string name="player_video_enter_pin">Enter PIN</string>
@@ -535,4 +541,24 @@
     <string name="player_video_recovery_switch_engine">Switch to %1$s</string>
     <string name="player_video_recovery_switch_engine_generic">Switch Engine</string>
     <string name="player_video_recovery_boost_buffer">Boost Buffer (30s)</string>
+
+    <!-- Searchable "Sync to Heard Line" subtitle cue sheet -->
+    <string name="player_video_subtitle_cue_search_title">Sync to Heard Line</string>
+    <string name="player_video_subtitle_cue_search_button">Sync to Heard Line</string>
+    <string name="player_video_subtitle_cue_search_placeholder">Search spoken dialogue…</string>
+    <string name="player_video_subtitle_cue_search_heard_at">Heard at %1$s</string>
+    <string name="player_video_subtitle_cue_search_matches">%1$d of %2$d lines</string>
+    <string name="player_video_subtitle_cue_search_loading">Loading subtitle lines…</string>
+    <string name="player_video_subtitle_cue_search_image_notice">Image subtitles (PGS/VOBSUB) don’t contain searchable text. Use the +/− controls to adjust delay manually.</string>
+    <string name="player_video_subtitle_cue_search_empty">No searchable subtitle lines available for the active track.</string>
+    <string name="player_video_subtitle_cue_search_no_matches">No subtitle lines match “%1$s”.</string>
+    <string name="player_video_subtitle_cue_search_jump">Jump to line</string>
+    <string name="player_video_subtitle_cue_search_clamped">%1$s (clamped)</string>
+    <string name="player_video_subtitle_cue_search_hint">Tap the line you just heard to sync subtitles automatically.</string>
+
+    <!-- Pause details enhancements & playback advisory card -->
+    <string name="pause_details_tap_to_resume">Tap anywhere to resume</string>
+    <string name="pause_details_watched_percent">%1$d%% watched</string>
+    <string name="player_advisory_rated">Rated %1$s</string>
+    <string name="player_video_add_bookmark">Add bookmark here</string>
 </resources>

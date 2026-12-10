@@ -261,6 +261,13 @@ private val pinnedRefreshArm = HomeRowRefreshArm { ctx, section ->
  * removed mid-session) yields null — the row drops, matching the batch's
  * zero-items policy.
  */
+/** LEAVING_SOON's refresh arm: the gated snapshot read + hide-watched fold, identity preserved. */
+private val leavingSoonRefreshArm = HomeRowRefreshArm { ctx, section ->
+    val items = ctx.fetchLeavingSoonItems(20).getOrThrow()
+    val visible = if (ctx.query.leavingSoonHideWatched) items.filterNot { it.isPlayed } else items
+    refreshedOrNull(section, visible)
+}
+
 private val pluginRowRefreshArm = HomeRowRefreshArm { ctx, section ->
     val instanceId = HomeSectionType.PLUGIN_ROW.descriptor.instanceIdFor(section.id)
         ?: error("Plugin row ${section.id} carries no instance id")
@@ -338,6 +345,10 @@ internal val HomeRowTransports: Map<HomeSectionType, HomeRowTransportRegistratio
         HomeSectionType.PLUGIN_ROW,
         refreshArm = pluginRowRefreshArm,
     ),
+    HomeRowTransportRegistration(
+        HomeSectionType.LEAVING_SOON,
+        refreshArm = leavingSoonRefreshArm,
+    ),
 ).associateBy { it.type }
 
 /**
@@ -400,6 +411,10 @@ internal class HomeRowRefreshContext(
     val fetchSeasonalPluginRow: suspend (force: Boolean) -> List<HomeSection>,
     /** The pin's item resolution — the same routing table the batch runs. */
     val pinnedSectionItems: suspend (PinnedHomeSection) -> List<MediaItem>,
+    /** The Leaving Soon row read — gated snapshot → hydrated items. */
+    val fetchLeavingSoonItems: suspend (limit: Int) -> Result<List<MediaItem>> = {
+        Result.failure(UnsupportedOperationException("unwired"))
+    },
 )
 
 /** One single-row refresh arm: the section → fresh items (or null = row drops). */

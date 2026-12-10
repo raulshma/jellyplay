@@ -535,18 +535,6 @@ class SearchViewModelTest {
         assertEquals("https://img/item-1", viewModel.getImageUrl("item-1"))
     }
 
-    @Test
-    fun `getSeerrPosterUrl builds a url for a non-null path`() {
-        val url = viewModel.getSeerrPosterUrl("/abc.jpg")
-        assertNotNull(url)
-        assertTrue(url!!.contains("/abc.jpg"))
-    }
-
-    @Test
-    fun `getSeerrPosterUrl returns null for a null path`() {
-        assertNull(viewModel.getSeerrPosterUrl(null))
-    }
-
     // ── Seerr request delegation (SeerrRequestStateHolder) ─────────────
 
     @Test

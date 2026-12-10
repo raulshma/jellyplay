@@ -85,4 +85,22 @@
     <string name="library_filter_has_subtitles">Con sottotitoli</string>
     <string name="library_filter_has_trailer">Con trailer</string>
     <string name="library_filter_subtitles">Sottotitoli</string>
+    <string name="random_picker_title">Scelta casuale</string>
+    <string name="random_picker_subtitle">Scegli un film o una serie a caso e apri i dettagli</string>
+    <string name="random_picker_source_title">Da dove scegliere</string>
+    <string name="random_picker_source_whole_library">Tutta la libreria</string>
+    <string name="random_picker_source_pinned">Playlist o collezione</string>
+    <string name="random_picker_source_current_first">Prima la lista corrente</string>
+    <string name="random_picker_pinned_choose">Scegli una playlist o una collezione</string>
+    <string name="random_picker_current_first_hint">Usa prima la playlist o la collezione che stai guardando, poi ripiega sulla tua libreria.</string>
+    <string name="random_picker_filters_title">Filtri</string>
+    <string name="random_picker_include_movies">Film</string>
+    <string name="random_picker_include_shows">Serie</string>
+    <string name="random_picker_unwatched_only">Solo non visti</string>
+    <string name="random_picker_pick">Scegli</string>
+    <string name="random_picker_picking">Selezione…</string>
+    <string name="random_picker_no_match">Nessun elemento corrispondente. Prova ad allargare i filtri.</string>
+    <string name="random_picker_open">Scelta casuale</string>
+    <string name="random_picker_kind_collection">Collezione</string>
+    <string name="random_picker_kind_playlist">Playlist</string>
 </resources>

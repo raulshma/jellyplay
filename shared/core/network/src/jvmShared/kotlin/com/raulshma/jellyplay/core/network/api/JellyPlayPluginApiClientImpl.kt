@@ -5,6 +5,42 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.HiddenContentEntry
+import com.raulshma.jellyplay.core.model.HiddenScope
+import com.raulshma.jellyplay.core.model.HiddenTargetType
+import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.ArrItemProgress
+import com.raulshma.jellyplay.core.model.MaintenanceLockMode
+import com.raulshma.jellyplay.core.model.MaintenanceMode
+import com.raulshma.jellyplay.core.model.MaintenanceState
+import com.raulshma.jellyplay.core.model.normalizeServerAddress
+import com.raulshma.jellyplay.core.model.HouseholdReviews
+import com.raulshma.jellyplay.core.model.CatchUpAction
+import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.LiveSession
+import com.raulshma.jellyplay.core.model.AniListReviews
+import com.raulshma.jellyplay.core.model.Branding
+import com.raulshma.jellyplay.core.model.UsagePreview
+import com.raulshma.jellyplay.core.model.AdminWhatsNewEntry
+import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
+import com.raulshma.jellyplay.core.model.AwardRibbons
+import com.raulshma.jellyplay.core.model.DtddWarnings
+import com.raulshma.jellyplay.core.model.WikidataAwards
+import com.raulshma.jellyplay.core.model.MediaTagEntry
+import com.raulshma.jellyplay.core.model.TagCacheDelta
+import com.raulshma.jellyplay.core.model.TagLookOverride
+import com.raulshma.jellyplay.core.model.UserReview
+import com.raulshma.jellyplay.core.model.VideoBookmark
+import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
+import com.raulshma.jellyplay.core.model.SpoilerOverrides
+import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
+import com.raulshma.jellyplay.core.model.SpoilerProtectionKind
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
+import com.raulshma.jellyplay.core.model.arr.ArrPathMapping
+import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
+import com.raulshma.jellyplay.core.model.arr.ShokoCalendarEpisode
 import com.raulshma.jellyplay.core.network.auth.tokenAuthHeader
 import java.io.BufferedReader
 import java.util.concurrent.TimeUnit
@@ -74,7 +110,7 @@ class JellyPlayPluginApiClientImpl(
         limit: Int?,
         cursor: Long?,
     ): Result<JellyPlaySettingsSnapshot> = runCatchingIO {
-        // limit/cursor are additive (the pagination wave): omitted when null so
+        // limit/cursor are additive (the pagination endpoints): omitted when null so
         // the wire to a pre-pagination plugin stays byte-identical.
         val path = buildString {
             append("/jellyplay/settings/changed?since=").append(since)
@@ -294,6 +330,67 @@ class JellyPlayPluginApiClientImpl(
     }
 
     // ------------------------------------------------------------------
+    // *arr bridge + Shoko
+    // ------------------------------------------------------------------
+
+    override suspend fun getPluginArrServers(): Result<List<ArrServerConfig>> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/arr/servers", "JellyPlay arr servers fetch failed")
+        json.decodeFromString<JellyPlayArrServersResult>(text).servers.mapNotNull { it.toArrServerConfig() }
+    }
+
+    override suspend fun getPluginExternalServers(): Result<List<ArrBridgeExternalServer>> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/arr/servers", "JellyPlay arr servers fetch failed")
+        json.decodeFromString<JellyPlayArrServersResult>(text).servers
+            .filter { it.enabled && (it.kind.equals("bazarr", ignoreCase = true) || it.kind.equals("shoko", ignoreCase = true)) }
+            .map { entry ->
+                ArrBridgeExternalServer(
+                    pluginServerId = entry.id.toString(),
+                    kind = entry.kind.lowercase(),
+                    name = entry.name,
+                    baseUrl = entry.baseUrl,
+                )
+            }
+    }
+
+    override suspend fun getArrPathMappings(): Result<List<ArrPathMapping>> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/arr/pathMappings", "JellyPlay arr path mappings fetch failed")
+        json.decodeFromString<JellyPlayArrPathMappingsResult>(text).mappings.map { entry ->
+            ArrPathMapping(
+                serverId = entry.serverId.toString(),
+                jellyfinPath = entry.jellyfinPath,
+                arrPath = entry.arrPath,
+            )
+        }
+    }
+
+    override suspend fun getShokoEpisodes(
+        pluginServerId: String,
+        from: String,
+        to: String,
+    ): Result<List<ShokoCalendarEpisode>> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/shoko/$pluginServerId/Episode?includeXref=true&pageSize=1000"
+        ) ?: return@runCatchingIO emptyList()
+        json.decodeFromString<List<JellyPlayShokoEpisodeEntry>>(text)
+            .mapNotNull { it.toShokoCalendarEpisode(pluginServerId, from, to) }
+    }
+
+    override suspend fun probeArrServer(pluginServerId: String): Result<JellyPlayArrProbe> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/arr/servers/$pluginServerId/status", "JellyPlay arr probe failed")
+        json.decodeFromString<JellyPlayArrProbe>(text)
+    }
+
+    override suspend fun getArrProgress(keys: List<String>): Result<List<ArrItemProgress>> = runCatchingIO {
+        if (keys.isEmpty()) return@runCatchingIO emptyList()
+        val joined = keys.joinToString(",") { java.net.URLEncoder.encode(it, "UTF-8") }
+        val text = requester.getBodyText("/jellyplay/arr/progress?keys=$joined")
+            ?: return@runCatchingIO emptyList()
+        json.decodeFromString<JellyPlayArrProgressResult>(text).progress.map { entry ->
+            ArrItemProgress(key = entry.key, fraction = entry.fraction, state = entry.state, kind = entry.kind)
+        }
+    }
+
+    // ------------------------------------------------------------------
     // ratings
     // ------------------------------------------------------------------
 
@@ -457,6 +554,760 @@ class JellyPlayPluginApiClientImpl(
     }
 
     // ------------------------------------------------------------------
+    // spoiler guard
+    // ------------------------------------------------------------------
+
+    override suspend fun getSpoilerGuard(): Result<List<SpoilerGuardEntry>?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/spoiler/guard") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlaySpoilerGuardResult>(text).guard.mapNotNull { it.toModel() }
+    }
+
+    override suspend fun protectSpoilerGuard(
+        itemId: String,
+        kind: SpoilerProtectionKind,
+        tmdbId: String?,
+        tvdbId: String?,
+        enabled: Boolean?,
+    ): Result<SpoilerGuardEntry> = runCatchingIO {
+        val body = buildJsonObject {
+            put("itemId", itemId)
+            put("kind", kind.wireKey)
+            tmdbId?.let { put("tmdbId", it) }
+            tvdbId?.let { put("tvdbId", it) }
+            enabled?.let { put("enabled", it) }
+        }
+        val text = requester.postForText("/jellyplay/spoiler/guard", body.toString(), "JellyPlay spoiler guard save failed")
+        json.decodeFromString<JellyPlaySpoilerEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay spoiler guard save failed: missing entry")
+    }
+
+    override suspend fun unprotectSpoilerGuard(itemId: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/spoiler/guard/" + java.net.URLEncoder.encode(itemId, "UTF-8"),
+            "JellyPlay spoiler guard delete failed",
+        )
+    }
+
+    override suspend fun getSpoilerPending(): Result<List<SpoilerPendingEntry>?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/spoiler/pending") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlaySpoilerPendingResult>(text).pending.map { it.toModel() }
+    }
+
+    override suspend fun addSpoilerPending(
+        mediaType: String,
+        tmdbId: String?,
+        tvdbId: String?,
+        title: String?,
+    ): Result<List<SpoilerPendingEntry>> = runCatchingIO {
+        val body = buildJsonObject {
+            put("mediaType", mediaType)
+            tmdbId?.let { put("tmdbId", it) }
+            tvdbId?.let { put("tvdbId", it) }
+            title?.let { put("title", it) }
+        }
+        val text = requester.postForText("/jellyplay/spoiler/pending", body.toString(), "JellyPlay spoiler pending save failed")
+        json.decodeFromString<JellyPlaySpoilerPendingResult>(text).pending.map { it.toModel() }
+    }
+
+    override suspend fun removeSpoilerPending(providerKey: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/spoiler/pending/" + java.net.URLEncoder.encode(providerKey, "UTF-8"),
+            "JellyPlay spoiler pending delete failed",
+        )
+    }
+
+    override suspend fun getSpoilerOverrides(): Result<SpoilerOverrides?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/spoiler/overrides") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlaySpoilerOverridesResult>(text).toModel()
+    }
+
+    override suspend fun setSpoilerOverride(category: SpoilerOverrideCategory, reveal: Boolean): Result<SpoilerOverrides> = runCatchingIO {
+        val body = buildJsonObject {
+            put("category", category.wireKey)
+            put("reveal", reveal)
+        }
+        val text = requester.postForText("/jellyplay/spoiler/overrides", body.toString(), "JellyPlay spoiler override save failed")
+        json.decodeFromString<JellyPlaySpoilerOverridesResult>(text).toModel()
+    }
+
+    // ------------------------------------------------------------------
+    // hidden content
+    // ------------------------------------------------------------------
+
+    override suspend fun getHiddenContent(scope: HiddenScope?): Result<List<HiddenContentEntry>?> = runCatchingIO {
+        val suffix = scope?.let { "?scope=" + it.wireKey } ?: ""
+        val text = requester.getBodyText("/jellyplay/hidden$suffix") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayHiddenResult>(text).hidden.mapNotNull { it.toModel() }
+    }
+
+    override suspend fun hideContent(
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope,
+        seriesId: String?,
+    ): Result<HiddenContentEntry> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/hidden",
+            hiddenRequestBody(itemId, targetType, scope, seriesId).toString(),
+            "JellyPlay hidden save failed",
+        )
+        json.decodeFromString<JellyPlayHiddenEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay hidden save failed: missing entry")
+    }
+
+    override suspend fun unhideContent(itemId: String, scope: HiddenScope?): Result<Unit> = runCatchingIO {
+        val suffix = scope?.let { "?scope=" + it.wireKey } ?: ""
+        requester.deleteStatusOnly(
+            "/jellyplay/hidden/" + java.net.URLEncoder.encode(itemId, "UTF-8") + suffix,
+            "JellyPlay hidden delete failed",
+        )
+    }
+
+    override suspend fun clearHiddenContent(scope: HiddenScope?): Result<Int> = runCatchingIO {
+        val body = buildJsonObject { scope?.let { put("scope", it.wireKey) } }
+        val text = requester.postForText("/jellyplay/hidden/clear", body.toString(), "JellyPlay hidden clear failed")
+        json.decodeFromString<JellyPlayHiddenClearedResult>(text).cleared
+    }
+
+    override suspend fun adminGetHiddenContent(userId: String, scope: HiddenScope?): Result<List<HiddenContentEntry>?> = runCatchingIO {
+        val suffix = scope?.let { "?scope=" + it.wireKey } ?: ""
+        val text = requester.getBodyText(
+            "/jellyplay/hidden/admin/" + java.net.URLEncoder.encode(userId, "UTF-8") + suffix,
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayHiddenResult>(text).hidden.mapNotNull { it.toModel() }
+    }
+
+    override suspend fun adminHideContent(
+        userId: String,
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope,
+        seriesId: String?,
+    ): Result<HiddenContentEntry> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/hidden/admin/" + java.net.URLEncoder.encode(userId, "UTF-8"),
+            hiddenRequestBody(itemId, targetType, scope, seriesId).toString(),
+            "JellyPlay hidden admin save failed",
+        )
+        json.decodeFromString<JellyPlayHiddenEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay hidden admin save failed: missing entry")
+    }
+
+    override suspend fun adminUnhideContent(userId: String, itemId: String, scope: HiddenScope?): Result<Unit> = runCatchingIO {
+        val suffix = scope?.let { "?scope=" + it.wireKey } ?: ""
+        requester.deleteStatusOnly(
+            "/jellyplay/hidden/admin/" + java.net.URLEncoder.encode(userId, "UTF-8") +
+                "/" + java.net.URLEncoder.encode(itemId, "UTF-8") + suffix,
+            "JellyPlay hidden admin delete failed",
+        )
+    }
+
+    override suspend fun adminClearHiddenContent(userId: String, scope: HiddenScope?): Result<Int> = runCatchingIO {
+        val body = buildJsonObject { scope?.let { put("scope", it.wireKey) } }
+        val text = requester.postForText(
+            "/jellyplay/hidden/admin/" + java.net.URLEncoder.encode(userId, "UTF-8") + "/clear",
+            body.toString(),
+            "JellyPlay hidden admin clear failed",
+        )
+        json.decodeFromString<JellyPlayHiddenClearedResult>(text).cleared
+    }
+
+    private fun hiddenRequestBody(
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope,
+        seriesId: String?,
+    ) = buildJsonObject {
+        put("itemId", itemId)
+        put("targetType", targetType.wireKey)
+        put("scope", scope.wireKey)
+        seriesId?.let { put("seriesId", it) }
+    }
+
+    // ------------------------------------------------------------------
+    // video bookmarks
+    // ------------------------------------------------------------------
+
+    override suspend fun getVideoBookmarks(
+        itemId: String?,
+        tmdbId: String?,
+        tvdbId: String?,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+    ): Result<List<VideoBookmark>?> = runCatchingIO {
+        val params = buildList {
+            itemId?.let { add("itemId=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            tmdbId?.let { add("tmdbId=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            tvdbId?.let { add("tvdbId=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            seasonNumber?.let { add("season=$it") }
+            episodeNumber?.let { add("episode=$it") }
+        }
+        val suffix = if (params.isEmpty()) "" else "?" + params.joinToString("&")
+        val text = requester.getBodyText("/jellyplay/video-bookmarks$suffix") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayVideoBookmarksResult>(text).bookmarks.map { it.toModel() }
+    }
+
+    override suspend fun upsertVideoBookmark(
+        id: String?,
+        itemId: String,
+        timestampTicks: Long,
+        label: String,
+        tmdbId: String?,
+        tvdbId: String?,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+    ): Result<VideoBookmark> = runCatchingIO {
+        val body = buildJsonObject {
+            id?.let { put("id", it) }
+            put("itemId", itemId)
+            put("timestampTicks", timestampTicks)
+            put("label", label)
+            tmdbId?.let { put("tmdbId", it) }
+            tvdbId?.let { put("tvdbId", it) }
+            seasonNumber?.let { put("seasonNumber", it) }
+            episodeNumber?.let { put("episodeNumber", it) }
+        }
+        val text = requester.postForText(
+            "/jellyplay/video-bookmarks",
+            body.toString(),
+            "JellyPlay video bookmark save failed",
+        )
+        json.decodeFromString<JellyPlayVideoBookmarkEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay video bookmark save failed: missing entry")
+    }
+
+    override suspend fun deleteVideoBookmark(id: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/video-bookmarks/" + java.net.URLEncoder.encode(id, "UTF-8"),
+            "JellyPlay video bookmark delete failed",
+        )
+    }
+
+    override suspend fun mergeVideoBookmarks(ids: List<String>): Result<VideoBookmark> = runCatchingIO {
+        val body = buildJsonObject { put("ids", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) })) }
+        val text = requester.postForText(
+            "/jellyplay/video-bookmarks/merge",
+            body.toString(),
+            "JellyPlay video bookmark merge failed",
+        )
+        json.decodeFromString<JellyPlayVideoBookmarkEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay video bookmark merge failed: missing entry")
+    }
+
+    override suspend fun offsetVideoBookmarks(
+        ids: List<String>,
+        itemId: String?,
+        deltaTicks: Long,
+    ): Result<List<VideoBookmark>> = runCatchingIO {
+        val body = buildJsonObject {
+            put("ids", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            itemId?.let { put("itemId", it) }
+            put("deltaTicks", deltaTicks)
+        }
+        val text = requester.postForText(
+            "/jellyplay/video-bookmarks/offset",
+            body.toString(),
+            "JellyPlay video bookmark offset failed",
+        )
+        json.decodeFromString<JellyPlayVideoBookmarksResult>(text).bookmarks.map { it.toModel() }
+    }
+
+    override suspend fun relinkVideoBookmark(
+        id: String,
+        itemId: String,
+        tmdbId: String?,
+        tvdbId: String?,
+    ): Result<VideoBookmark> = runCatchingIO {
+        val body = buildJsonObject {
+            put("itemId", itemId)
+            tmdbId?.let { put("tmdbId", it) }
+            tvdbId?.let { put("tvdbId", it) }
+        }
+        val text = requester.postForText(
+            "/jellyplay/video-bookmarks/" + java.net.URLEncoder.encode(id, "UTF-8") + "/relink",
+            body.toString(),
+            "JellyPlay video bookmark relink failed",
+        )
+        json.decodeFromString<JellyPlayVideoBookmarkEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay video bookmark relink failed: missing entry")
+    }
+
+    // ------------------------------------------------------------------
+    // household social (reviews + activity feed)
+    // ------------------------------------------------------------------
+
+    override suspend fun getReviews(itemId: String): Result<HouseholdReviews?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/reviews?itemId=" + java.net.URLEncoder.encode(itemId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayReviewsResult>(text).toModel()
+    }
+
+    override suspend fun upsertReview(itemId: String, rating: Double?, body: String?): Result<UserReview> = runCatchingIO {
+        val requestBody = buildJsonObject {
+            put("itemId", itemId)
+            rating?.let { put("rating", it) }
+            body?.let { put("body", it) }
+        }
+        val text = requester.postForText(
+            "/jellyplay/reviews",
+            requestBody.toString(),
+            "JellyPlay review save failed",
+        )
+        json.decodeFromString<JellyPlayUserReviewEntryResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay review save failed: missing entry")
+    }
+
+    override suspend fun deleteReview(id: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/reviews/" + java.net.URLEncoder.encode(id, "UTF-8"),
+            "JellyPlay review delete failed",
+        )
+    }
+
+    override suspend fun adminDeleteReview(id: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/reviews/admin/" + java.net.URLEncoder.encode(id, "UTF-8"),
+            "JellyPlay review admin delete failed",
+        )
+    }
+
+    override suspend fun getActivity(limit: Int, since: Long?): Result<List<ActivityEntry>?> = runCatchingIO {
+        val params = buildList {
+            add("limit=$limit")
+            since?.let { add("since=$it") }
+        }
+        val text = requester.getBodyText("/jellyplay/activity?" + params.joinToString("&"))
+            ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayActivityResult>(text).activity.mapNotNull { it.toModel() }
+    }
+
+    // ------------------------------------------------------------------
+    // extended media tags (tag-cache)
+    // ------------------------------------------------------------------
+
+    override suspend fun getTagCache(
+        userId: String,
+        since: Long,
+        filterRevision: String?,
+        knownStrip: String?,
+        facets: Boolean,
+        limit: Int,
+    ): Result<TagCacheDelta?> = runCatchingIO {
+        val params = buildList {
+            add("since=$since")
+            add("limit=$limit")
+            filterRevision?.let { add("filterRevision=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            knownStrip?.let { add("knownStrip=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            if (facets) add("facets=true")
+        }
+        val text = requester.getBodyText(
+            "/jellyplay/tag-cache/" + java.net.URLEncoder.encode(userId, "UTF-8") + "?" + params.joinToString("&"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayTagCacheDeltaResult>(text).toModel()
+    }
+
+    override suspend fun getTagCacheItem(itemId: String): Result<MediaTagEntry?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/tag-cache/item/" + java.net.URLEncoder.encode(itemId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayTagCacheItemResult>(text).entry?.toModel()
+    }
+
+    override suspend fun getTagLookOverrides(): Result<List<TagLookOverride>> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/tag-cache/look-overrides")
+            ?: throw Exception("JellyPlay tag look overrides fetch failed")
+        json.decodeFromString<JellyPlayTagLookOverridesResult>(text).overrides.map { it.toModel() }
+    }
+
+    override suspend fun putTagLookOverride(
+        itemId: String,
+        scope: String,
+        lookJson: String,
+    ): Result<TagLookOverride> = runCatchingIO {
+        val body = buildJsonObject {
+            put("itemId", itemId)
+            put("scope", scope)
+            put("lookJson", lookJson)
+        }
+        val text = requester.putForText(
+            "/jellyplay/tag-cache/look-overrides",
+            body.toString(),
+            "JellyPlay tag look override save failed",
+        )
+        json.decodeFromString<JellyPlayTagLookOverrideResult>(text).entry?.toModel()
+            ?: throw Exception("JellyPlay tag look override save failed: missing entry")
+    }
+
+    override suspend fun deleteTagLookOverride(itemId: String, scope: String): Result<Unit> = runCatchingIO {
+        requester.deleteStatusOnly(
+            "/jellyplay/tag-cache/look-overrides/" +
+                java.net.URLEncoder.encode(itemId, "UTF-8") +
+                "?scope=" + java.net.URLEncoder.encode(scope, "UTF-8"),
+            "JellyPlay tag look override delete failed",
+        )
+    }
+
+    override suspend fun rebuildTagCache(): Result<Int> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/tag-cache/rebuild",
+            "{}",
+            "JellyPlay tag cache rebuild failed",
+        )
+        json.decodeFromString<JellyPlayTagCacheRebuildResult>(text).built
+    }
+
+    // ------------------------------------------------------------------
+    // catch up (triage deck)
+    // ------------------------------------------------------------------
+
+    override suspend fun recordCatchUp(
+        itemId: String,
+        action: CatchUpAction,
+        itemName: String?,
+    ): Result<Unit> = runCatchingIO {
+        val body = buildJsonObject {
+            put("itemId", itemId)
+            put("action", action.wireKey)
+            itemName?.let { put("itemName", it) }
+        }
+        requester.postForText("/jellyplay/catchup", body.toString(), "JellyPlay catch-up record failed")
+        Unit
+    }
+
+    override suspend fun undoCatchUp(): Result<Unit> = runCatchingIO {
+        requester.postForText("/jellyplay/catchup/undo", "{}", "JellyPlay catch-up undo failed")
+        Unit
+    }
+
+    override suspend fun getCatchUpDismissed(): Result<List<String>?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/catchup/dismissed") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayCatchUpDismissedResult>(text).itemIds
+    }
+
+    override suspend fun getCatchUpFeed(
+        userId: String?,
+        action: CatchUpAction?,
+        search: String?,
+        since: Long?,
+        limit: Int,
+    ): Result<List<com.raulshma.jellyplay.core.model.CatchUpEntry>?> = runCatchingIO {
+        val params = buildList {
+            add("limit=$limit")
+            userId?.let { add("userId=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            action?.let { add("action=" + it.wireKey) }
+            search?.let { add("search=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+            since?.let { add("since=$it") }
+        }
+        val text = requester.getBodyText("/jellyplay/catchup/feed?" + params.joinToString("&"))
+            ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayCatchUpFeedResult>(text).entries.mapNotNull { it.toModel() }
+    }
+
+    override suspend fun getCatchUpSummary(): Result<com.raulshma.jellyplay.core.model.CatchUpSummary?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/catchup/summary") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayCatchUpSummaryResult>(text).summary?.toModel()
+    }
+
+    // ------------------------------------------------------------------
+    // DoesTheDogDie content warnings
+    // ------------------------------------------------------------------
+
+    override suspend fun getDtddWarnings(mediaType: String, tmdbId: String): Result<DtddWarnings?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/dtdd/warnings?mediaType=" + java.net.URLEncoder.encode(mediaType, "UTF-8") +
+                "&tmdbId=" + java.net.URLEncoder.encode(tmdbId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayDtddWarningsResult>(text).warnings?.toModel()
+    }
+
+    override suspend fun getDtddCatalog(): Result<List<DtddCatalogTopic>> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/dtdd/catalog")
+            ?: throw Exception("JellyPlay DTDD catalog fetch failed")
+        json.decodeFromString<JellyPlayDtddCatalogResult>(text).topics.map { it.toModel() }
+    }
+
+    // ------------------------------------------------------------------
+    // Wikidata awards & ribbons
+    // ------------------------------------------------------------------
+
+    override suspend fun getTitleAwards(mediaType: String, tmdbId: String): Result<WikidataAwards?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/wikidata/awards?mediaType=" + java.net.URLEncoder.encode(mediaType, "UTF-8") +
+                "&tmdbId=" + java.net.URLEncoder.encode(tmdbId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayWikidataAwardsResult>(text).awards?.toModel()
+    }
+
+    override suspend fun getPersonAwards(tmdbId: String): Result<WikidataAwards?> = runCatchingIO {
+        val text = requester.getBodyText(
+            "/jellyplay/wikidata/person-awards?tmdbId=" + java.net.URLEncoder.encode(tmdbId, "UTF-8"),
+        ) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayWikidataAwardsResult>(text).awards?.toModel()
+    }
+
+    override suspend fun getRibbons(mediaType: String, tmdbId: String, imdbId: String?): Result<AwardRibbons?> = runCatchingIO {
+        val path = buildString {
+            append("/jellyplay/wikidata/ribbons?mediaType=")
+            append(java.net.URLEncoder.encode(mediaType, "UTF-8"))
+            append("&tmdbId=")
+            append(java.net.URLEncoder.encode(tmdbId, "UTF-8"))
+            imdbId?.let { append("&imdbId=").append(java.net.URLEncoder.encode(it, "UTF-8")) }
+        }
+        val text = requester.getBodyText(path) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayAwardRibbonsResult>(text).ribbons?.toModel()
+    }
+
+    // ------------------------------------------------------------------
+    // AniList reviews & translation
+    // ------------------------------------------------------------------
+
+    override suspend fun getAniListReviews(anilistId: Int): Result<AniListReviews?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/anilist/reviews?anilistId=$anilistId")
+            ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayAniListReviewsResult>(text).reviews?.toModel()
+    }
+
+    override suspend fun translateReview(text: String, target: String): Result<String?> = runCatchingIO {
+        val body = buildJsonObject {
+            put("text", text)
+            put("target", target)
+        }
+        val response = requester.postForTextOrNull("/jellyplay/translation", body.toString())
+            ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayTranslationResult>(response).result?.translated
+    }
+
+    override suspend fun getTranslationLanguages(): Result<List<String>> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/translation/languages")
+            ?: throw Exception("JellyPlay translation languages fetch failed")
+        json.decodeFromString<JellyPlayTranslationLanguagesResult>(text).languages
+    }
+
+    // ------------------------------------------------------------------
+    // Leaving Soon (Maintainerr / Reclaimerr)
+    // ------------------------------------------------------------------
+
+    override suspend fun getLeavingSoon(): Result<LeavingSoonSnapshot?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/leaving-soon") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayLeavingSoonResult>(text).toModel()
+    }
+
+    override suspend fun refreshLeavingSoon(): Result<Int> = runCatchingIO {
+        val text = requester.postForText("/jellyplay/leaving-soon/refresh", "{}", "JellyPlay leaving-soon refresh failed")
+        json.decodeFromString<JellyPlayLeavingSoonRefreshResult>(text).count
+    }
+
+    override suspend fun keepLeavingSoon(jellyfinItemId: String): Result<Unit> = runCatchingIO {
+        requester.postForText("/jellyplay/leaving-soon/keep", leavingSoonBody(jellyfinItemId), "JellyPlay leaving-soon keep failed")
+        Unit
+    }
+
+    override suspend fun postponeLeavingSoon(jellyfinItemId: String, days: Int?): Result<Unit> = runCatchingIO {
+        val body = buildJsonObject {
+            put("jellyfinItemId", jellyfinItemId)
+            days?.let { put("days", it) }
+        }
+        requester.postForText("/jellyplay/leaving-soon/postpone", body.toString(), "JellyPlay leaving-soon postpone failed")
+        Unit
+    }
+
+    override suspend fun markLeavingSoon(jellyfinItemId: String): Result<Unit> = runCatchingIO {
+        requester.postForText("/jellyplay/leaving-soon/mark", leavingSoonBody(jellyfinItemId), "JellyPlay leaving-soon mark failed")
+        Unit
+    }
+
+    override suspend fun requestLeavingSoonRemoval(jellyfinItemId: String, reason: String?): Result<Unit> = runCatchingIO {
+        val body = buildJsonObject {
+            put("jellyfinItemId", jellyfinItemId)
+            reason?.let { put("reason", it) }
+        }
+        requester.postForText("/jellyplay/leaving-soon/request-removal", body.toString(), "JellyPlay leaving-soon request removal failed")
+        Unit
+    }
+
+    private fun leavingSoonBody(jellyfinItemId: String) = buildJsonObject {
+        put("jellyfinItemId", jellyfinItemId)
+    }.toString()
+
+    // ------------------------------------------------------------------
+    // server ops (branding / sessions / cache epoch / whatsnew / usage)
+    // ------------------------------------------------------------------
+
+    override suspend fun getBranding(): Result<Branding?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/branding") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayBrandingResult>(text).branding?.toModel()
+    }
+
+    override suspend fun getPublicBranding(serverAddress: String?): Result<Branding?> = runCatchingIO {
+        // With a session the authed transport serves the anonymous route;
+        // pre-login (no session) the address is asked token-free instead —
+        // the getPublicMaintenance precedent.
+        val text = (if (engine.session.value != null) {
+            requester.getBodyText("/jellyplay/branding/public")
+        } else if (serverAddress != null) {
+            anonymousGetText(normalizeServerAddress(serverAddress) + "/jellyplay/branding/public")
+        } else {
+            null
+        }) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayBrandingResult>(text).branding?.toModel()
+    }
+
+    override suspend fun setBranding(branding: Branding): Result<Branding> = runCatchingIO {
+        val body = buildJsonObject {
+            put("enabled", branding.enabled)
+            branding.logoUrl?.let { put("logoUrl", it) }
+            branding.splashUrl?.let { put("splashUrl", it) }
+            branding.bannerUrl?.let { put("bannerUrl", it) }
+            branding.serverName?.let { put("serverName", it) }
+        }
+        val text = requester.putForText("/jellyplay/branding", body.toString(), "JellyPlay branding save failed")
+        json.decodeFromString<JellyPlayBrandingResult>(text).branding?.toModel()
+            ?: throw Exception("JellyPlay branding save failed: missing branding")
+    }
+
+    override suspend fun getLiveSessions(): Result<List<LiveSession>?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/sessions/active") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayActiveSessionsResult>(text).sessions.map { it.toModel() }
+    }
+
+    override suspend fun getCacheEpoch(): Result<Long?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/cache/epoch") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayCacheEpochResult>(text).epoch
+    }
+
+    override suspend fun invalidateCache(): Result<Long> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/admin/cache/invalidate",
+            "{}",
+            "JellyPlay cache invalidate failed",
+        )
+        json.decodeFromString<JellyPlayCacheEpochResult>(text).epoch
+    }
+
+    override suspend fun getWhatsNew(): Result<List<AdminWhatsNewEntry>> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/admin/whatsnew")
+            ?: throw Exception("JellyPlay What's New fetch failed")
+        json.decodeFromString<JellyPlayWhatsNewResult>(text).entries.map { it.toModel() }
+    }
+
+    override suspend fun getUsagePreview(): Result<UsagePreview?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/admin/usage/preview") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayUsagePreviewResult>(text).preview?.toModel()
+    }
+
+    override suspend fun sendUsage(): Result<Boolean> = runCatchingIO {
+        val text = requester.postForText("/jellyplay/admin/usage/send", "{}", "JellyPlay usage send failed")
+        json.decodeFromString<JellyPlayUsageSendResult>(text).sent
+    }
+
+    override suspend fun recordUsageEvent(name: String): Result<Unit> = runCatchingIO {
+        val body = buildJsonObject { put("name", name) }
+        requester.postForTextOrNull("/jellyplay/usage/event", body.toString())
+        Unit
+    }
+
+    // ------------------------------------------------------------------
+    // maintenance mode
+    // ------------------------------------------------------------------
+
+    override suspend fun getPublicMaintenance(serverAddress: String?): Result<MaintenanceState?> = runCatchingIO {
+        // With a session the authed transport serves the anonymous route;
+        // pre-login (no session) the address is asked token-free instead.
+        val text = (if (engine.session.value != null) {
+            requester.getBodyText("/jellyplay/maintenance/public")
+        } else if (serverAddress != null) {
+            anonymousGetText(normalizeServerAddress(serverAddress) + "/jellyplay/maintenance/public")
+        } else {
+            null
+        }) ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayMaintenanceEntry>(text).toModel()
+    }
+
+    override suspend fun getMaintenance(): Result<MaintenanceState?> = runCatchingIO {
+        val text = requester.getBodyText("/jellyplay/maintenance") ?: return@runCatchingIO null
+        json.decodeFromString<JellyPlayMaintenanceResult>(text).state?.toModel()
+    }
+
+    override suspend fun setMaintenanceWindow(
+        enabled: Boolean,
+        mode: MaintenanceMode,
+        message: String?,
+        endsAtMs: Long?,
+        dailyStartMinute: Int?,
+        dailyEndMinute: Int?,
+        lockMode: MaintenanceLockMode?,
+        userIds: List<String>,
+    ): Result<MaintenanceState> = runCatchingIO {
+        val body = buildJsonObject {
+            put("enabled", enabled)
+            put("mode", mode.wireKey)
+            message?.let { put("message", it) }
+            endsAtMs?.let { put("endsAt", it) }
+            dailyStartMinute?.let { put("dailyStartMinute", it) }
+            dailyEndMinute?.let { put("dailyEndMinute", it) }
+            lockMode?.let { put("lockMode", it.wireKey) }
+            put(
+                "userIds",
+                kotlinx.serialization.json.JsonArray(userIds.map { kotlinx.serialization.json.JsonPrimitive(it) }),
+            )
+        }
+        val text = requester.postForText(
+            "/jellyplay/maintenance",
+            body.toString(),
+            "JellyPlay maintenance save failed",
+        )
+        json.decodeFromString<JellyPlayMaintenanceResult>(text).state?.toModel()
+            ?: throw Exception("JellyPlay maintenance save failed: missing state")
+    }
+
+    override suspend fun clearMaintenanceWindow(): Result<MaintenanceState> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/maintenance/clear",
+            "{}",
+            "JellyPlay maintenance clear failed",
+        )
+        json.decodeFromString<JellyPlayMaintenanceResult>(text).state?.toModel()
+            ?: throw Exception("JellyPlay maintenance clear failed: missing state")
+    }
+
+    // ------------------------------------------------------------------
+    // seerr automations (admin)
+    // ------------------------------------------------------------------
+
+    override suspend fun getSeerrPermissionAudit(): Result<List<JellyPlaySeerrAuditEntry>> = runCatchingIO {
+        val text = getBodyTextOr404("/jellyplay/seerrautomation/audit", "JellyPlay seerr automation audit failed")
+        json.decodeFromString<JellyPlaySeerrAuditResult>(text).audit
+    }
+
+    override suspend fun importSeerrUsers(): Result<Int> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/seerrautomation/import-users",
+            "{}",
+            "JellyPlay seerr user import failed",
+        )
+        json.decodeFromString<JellyPlaySeerrImportResult>(text).created
+    }
+
+    override suspend fun syncSeerrWatchlist(): Result<Pair<Int, Int>> = runCatchingIO {
+        val text = requester.postForText(
+            "/jellyplay/seerrautomation/sync-watchlist",
+            "{}",
+            "JellyPlay seerr watchlist sync failed",
+        )
+        val result = json.decodeFromString<JellyPlaySeerrWatchlistSyncResult>(text)
+        result.added to result.removed
+    }
+
+    /** Token-free GET for the login screen's pre-session probe (blocking — always inside [runCatchingIO]). */
+    private fun anonymousGetText(url: String): String? {
+        val request = Request.Builder().url(url).get().build()
+        return engine.okHttpClient.newCall(request).execute().useResponse { response ->
+            if (response.isSuccessful) response.body?.string() else null
+        }
+    }
+
+    // ------------------------------------------------------------------
     // plumbing
     // ------------------------------------------------------------------
 
@@ -468,7 +1319,7 @@ class JellyPlayPluginApiClientImpl(
     /**
      * The one GET → body-text shape every mandatory-plugin-payload endpoint
      * shares: a null body (the requester's 404 mapping — plugin absent or the
-     * route predates the installed wave) surfaces as the endpoint's failure,
+     * route predates the installed plugin version) surfaces as the endpoint's failure,
      * so the typed decode never sees a null. Optional reads (the nullable
      * result shapes) use [JellyfinRawRequester.getBodyText] directly.
      */
@@ -550,4 +1401,56 @@ class JellyPlayPluginApiClientImpl(
             readerJob.cancel()
         }
     }
+}
+
+/**
+ * The wire→model fold for one bridge server row: enabled Sonarr/Radarr rows
+ * become ready-to-use configs (key empty — the credential stays server-side);
+ * everything else (disabled, Bazarr/Shoko, unknown kinds) stops here.
+ */
+private fun JellyPlayArrServerEntry.toArrServerConfig(): ArrServerConfig? {
+    if (!enabled) return null
+    val kind = when (kind.lowercase()) {
+        "radarr" -> ArrServiceKind.RADARR
+        "sonarr" -> ArrServiceKind.SONARR
+        else -> return null
+    }
+    return ArrServerConfig(
+        id = "plugin:$id",
+        baseUrl = baseUrl,
+        apiKey = "",
+        name = name,
+        kind = kind,
+        isManual = false,
+        viaPluginServerId = id.toString(),
+    )
+}
+
+/**
+ * The Shoko window fold: an episode lands only with both ids AND an air date
+ * inside `[from]..[to]` (the date-prefix day fold the calendar reads) —
+ * undated rows have no calendar day and stop here.
+ */
+private fun JellyPlayShokoEpisodeEntry.toShokoCalendarEpisode(
+    pluginServerId: String,
+    from: String,
+    to: String,
+): ShokoCalendarEpisode? {
+    val episodeId = id ?: return null
+    val series = seriesID ?: return null
+    // ISO yyyy-MM-dd prefixes compare lexicographically; the model's day fold
+    // re-parses strictly downstream, so a malformed prefix still drops there.
+    val day = airDate?.take(10)?.takeIf { it.length == 10 } ?: return null
+    if (day < from || day > to) return null
+    return ShokoCalendarEpisode(
+        pluginServerId = pluginServerId,
+        episodeId = episodeId,
+        seriesId = series,
+        seriesTitle = seriesTitle?.takeIf { it.isNotBlank() },
+        episodeTitle = (title ?: name)?.takeIf { it.isNotBlank() },
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        episodeType = episodeType?.takeIf { it.isNotBlank() } ?: "Episodes",
+        airDateUtc = airDate,
+    )
 }

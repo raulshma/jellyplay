@@ -194,7 +194,10 @@ internal class DetailLoadOrchestratorTestGraph(
             remoteDiscovery = RemoteDiscoveryClients(
                 seerrRepository = seerrRepository,
                 seerrRequestDelegate = mockk<SeerrRequestDelegate>(relaxed = true),
-                arrRepository = mockk<ArrRepository>(relaxed = true),
+                arrRepository = mockk<ArrRepository>(relaxed = true) {
+                    coEvery { resolveServers() } returns
+                        Result.success(com.raulshma.jellyplay.core.model.arr.ArrServiceSummary())
+                },
                 offlineModeManager = offlineModeManager,
             ),
             pluginArms = DetailPluginArms(),

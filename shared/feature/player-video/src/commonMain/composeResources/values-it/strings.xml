@@ -270,6 +270,12 @@
     <string name="player_video_av_sync_decrease">Diminuisci %1$s</string>
     <string name="player_video_av_sync_increase">Aumenta %1$s</string>
     <string name="player_video_picture_in_picture">Picture-in-picture</string>
+    <string name="player_video_jump_back">Torna alla posizione precedente</string>
+    <string name="player_video_pip_active_title">Riproduzione in Picture-in-Picture</string>
+    <string name="player_video_pip_return_to_window">Torna alla finestra</string>
+    <string name="player_video_pip_close">Chiudi Picture-in-Picture</string>
+    <string name="player_video_pip_skip_back">Indietro</string>
+    <string name="player_video_pip_skip_forward">Avanti</string>
     <string name="player_video_play_next">Riproduci successivo</string>
     <string name="player_video_turn_on_autoplay">Attiva riproduzione automatica</string>
     <string name="player_video_enter_pin">Inserisci PIN</string>
@@ -402,7 +408,7 @@
     <string name="player_video_preset_delete_a11y">Elimina preimpostazione %1$s</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="player_video_transcode_switched">Passato al flusso transcodificato — nuovo buffering</string>
     <string name="player_video_direct_play_unavailable">Riproduzione diretta non disponibile per questo elemento — si passa alla transcodifica</string>
     <string name="player_video_vlc_client_cert_unsupported">Il certificato client non è supportato dal motore VLC — passa a ExoPlayer o mpv per i server mTLS</string>
@@ -496,4 +502,23 @@
     <string name="player_video_recovery_switch_engine">Passa a %1$s</string>
     <string name="player_video_recovery_switch_engine_generic">Cambia motore</string>
     <string name="player_video_recovery_boost_buffer">Aumenta il buffer (30s)</string>
+
+    <string name="player_video_subtitle_cue_search_title">Sincronizza con battuta udita</string>
+    <string name="player_video_subtitle_cue_search_button">Sincronizza con battuta udita</string>
+    <string name="player_video_subtitle_cue_search_placeholder">Cerca dialogo parlato…</string>
+    <string name="player_video_subtitle_cue_search_heard_at">Udito a %1$s</string>
+    <string name="player_video_subtitle_cue_search_matches">%1$d di %2$d righe</string>
+    <string name="player_video_subtitle_cue_search_loading">Caricamento righe sottotitoli…</string>
+    <string name="player_video_subtitle_cue_search_image_notice">I sottotitoli immagine (PGS/VOBSUB) non contengono testo ricercabile. Usa i controlli +/− per regolare manualmente il ritardo.</string>
+    <string name="player_video_subtitle_cue_search_empty">Nessuna riga di sottotitoli ricercabile disponibile per la traccia attiva.</string>
+    <string name="player_video_subtitle_cue_search_no_matches">Nessuna riga corrisponde a “%1$s”.</string>
+    <string name="player_video_subtitle_cue_search_jump">Vai alla riga</string>
+    <string name="player_video_subtitle_cue_search_clamped">%1$s (limitato)</string>
+    <string name="player_video_subtitle_cue_search_hint">Tocca la battuta appena udita per sincronizzare automaticamente i sottotitoli.</string>
+
+    <!-- Pause details enhancements & playback advisory card -->
+    <string name="pause_details_tap_to_resume">Tocca ovunque per riprendere</string>
+    <string name="pause_details_watched_percent">%1$d%% visto</string>
+    <string name="player_advisory_rated">Classificazione %1$s</string>
+    <string name="player_video_add_bookmark">Aggiungi segnalibro qui</string>
 </resources>

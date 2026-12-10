@@ -1,15 +1,21 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
+import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
+import com.raulshma.jellyplay.core.model.arr.ArrTitleStatusRow
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestSnapshot
+import com.raulshma.jellyplay.core.model.seerr.SeerrTitleIssuesState
 import com.raulshma.jellyplay.core.model.DetailAssets
 import com.raulshma.jellyplay.core.model.DetailCapabilities
 import com.raulshma.jellyplay.core.model.DetailContext
 import com.raulshma.jellyplay.core.model.DetailOrigin
+import com.raulshma.jellyplay.core.model.ElsewhereAvailability
 import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
@@ -105,6 +111,10 @@ data class DetailUiState(
     /** True when the resolved item has an OUTRO (credits) media segment. Paired
      *  with [hasIntroSegment] to drive the detail-side skip chip. Remote-only. */
     val hasCreditSegment: Boolean = false,
+    /** Cinema / Digital / Physical release dates from TMDB (`MOVIE` only). */
+    val releaseDates: TmdbReleaseDates? = null,
+    /** Cross-region TMDB streaming availability ("Where to Watch / Elsewhere"). */
+    val elsewhere: ElsewhereAvailability? = null,
     // ── jellyfin-plugin-jellyplay companion sections (ADR 0010) ──
     // All three reset to empty on navigation/refresh (the clearedForReload
     // defaults) and stay empty on ANY plugin failure — silent absence, never
@@ -112,6 +122,14 @@ data class DetailUiState(
     /** Aggregated external ratings (mdblist) for the item's IMDb id, as the
      *  server sent them (source + score entries). Empty = section absent. */
     val pluginRatings: List<com.raulshma.jellyplay.core.model.JellyPlayPluginRating> = emptyList(),
+    /** DoesTheDogDie warnings for this title; null = section absent. */
+    val contentWarnings: com.raulshma.jellyplay.core.model.DtddWarnings? = null,
+    /** The user's tracked DTDD trigger names. */
+    val dtddTrackedTriggers: List<String> = emptyList(),
+    /** Wikidata detailed awards for this title; empty = section absent. */
+    val wikidataAwards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
+    /** Chart ribbons for this title; null = no ribbons. */
+    val awardRibbons: com.raulshma.jellyplay.core.model.AwardRibbons? = null,
     /** Server-scored "More like this" ([JellyPlayPluginFeatures.Recommendations]),
      *  hydrated into displayable items the shared poster row renders. Empty =
      *  section absent; the stock relatedItems row stays in place beside it. */
@@ -161,6 +179,23 @@ data class DetailUiState(
      *  mute chip's visibility gate (folded from the theme-music seam's
      *  playing flow). False on desktop (the no-op seam never plays). */
     val themeMusicPlaying: Boolean = false,
+    // Spoiler Guard: folded from the repository snapshot + the
+    // current session by the VM's combine (the themeMusicPlaying precedent).
+    // The toggle entry renders only when [spoilerGuardToggleAvailable].
+    /** Whether the current item (or its series) is spoiler-protected for this user. */
+    val spoilerGuardEnabled: Boolean = false,
+    /** Whether the repository seam is wired (unwired tests park the entry hidden). */
+    val spoilerGuardToggleAvailable: Boolean = false,
+    /** The disable-confirmation dialog is up (cleared before the write dispatches). */
+    val spoilerDisableConfirmPending: Boolean = false,
+    // Hidden Content: the global-hide verdict for the current
+    // item, folded from the hidden repository snapshot like the spoiler leaf.
+    /** Whether the current item is hidden everywhere for this user. */
+    val hiddenContentEnabled: Boolean = false,
+    /** Whether the hidden seam is wired (the ⋮ entry's gate). */
+    val hiddenToggleAvailable: Boolean = false,
+    /** The hide-confirmation dialog is up (cleared before the write dispatches). */
+    val hiddenHideConfirmPending: Boolean = false,
     /** The franchise rows the user eye-hid, keyed per detail item
      *  (itemId → the hidden collection ids). Session memory: it survives
      *  navigation and pull-to-refresh (a surviving leaf of [clearedForReload])
@@ -198,6 +233,12 @@ data class DetailUiState(
     val tmdbReviews: List<TmdbReview> = emptyList(),
     val isSeerrConnected: Boolean = false,
     val isSeerrRecommendationsEnabled: Boolean = false,
+    /** The report-issue menu entry's master switch (the `showReportButton` preference). */
+    val showSeerrReportButton: Boolean = false,
+    /** Badges/tints the report entry with its open-issue count (the `showIssueIndicator` preference). */
+    val showSeerrIssueIndicator: Boolean = false,
+    /** The per-title issue surface's snapshot (badge + report modal), folded from the VM's holder. */
+    val seerrTitleIssues: SeerrTitleIssuesState = SeerrTitleIssuesState(),
     // Seerr request flow (radarr/sonarr picker + result banner) — the holder's
     // single snapshot, folded in as-is so a new holder field never re-adds a
     // mirror here.
@@ -206,6 +247,24 @@ data class DetailUiState(
     // canManageSeries combine stays a pure derivation over snapshot state
     // instead of issuing network I/O on every identity tick.
     val sonarrServersResolved: Boolean = false,
+    // *arr menu state, written by the widened arrServerResolve arm:
+    // the Radarr twin of the latch above, the retained resolved summary (the
+    // admin status dropdown's instance list), and the tracked probes
+    // (true/false once probed; null = not probed yet / probe failed).
+    val radarrServersResolved: Boolean = false,
+    val arrServersSummary: ArrServiceSummary? = null,
+    val arrMovieTracked: Boolean? = null,
+    val arrSeriesTracked: Boolean? = null,
+    // The admin status dropdown's rows (title-status fold + Bazarr instances),
+    // loaded lazily on first open via DetailUiEvent.LoadArrTitleStatus.
+    val arrTitleStatusRows: List<ArrTitleStatusRow> = emptyList(),
+    val arrTitleStatusLoaded: Boolean = false,
+    val bazarrBridgeServers: List<ArrBridgeExternalServer> = emptyList(),
+    // Live *arr download progress for the current item, folded
+    // from the hoisted ArrProgressStore in the VM's combine; null = not downloading.
+    val arrProgressFraction: Float? = null,
+    /** Import-pickup successor for the current item — the screen redirects to it. */
+    val arrSuccessorItemId: String? = null,
     // Book-only extras (BOOK media type, null otherwise): the resolved format,
     // the local TOC cache (contents + page count), and the reader marks
     // counts. Written by the VM's loadBookExtras — the cache row comes from
@@ -297,6 +356,9 @@ data class DetailUiState(
         loadState = if (keepDetail) DetailUiLoadState.Refreshing else DetailUiLoadState.Loading,
         isSeerrConnected = isSeerrConnected,
         isSeerrRecommendationsEnabled = isSeerrRecommendationsEnabled,
+        showSeerrReportButton = showSeerrReportButton,
+        showSeerrIssueIndicator = showSeerrIssueIndicator,
+        seerrTitleIssues = seerrTitleIssues,
         seerrRequest = seerrRequest,
         hiddenFranchiseCollections = hiddenFranchiseCollections,
     )
@@ -468,7 +530,7 @@ internal fun List<DetailUiState.TrailerEntry>.localTrailerItems(): List<MediaIte
  * hero mounts, under the `preferLocalTrailers` pref:
  *
  *  - pref ON + a local trailer exists → the FIRST local entry (the later
- *    video-hero wave mounts it; the current YouTube-embed mount cannot play
+ *    video-hero batch mounts it; the current YouTube-embed mount cannot play
  *    a local file),
  *  - otherwise → today's remote pick rule over the merged list's remote
  *    entries: a YouTube trailer/teaser first, else any YouTube entry.

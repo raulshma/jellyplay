@@ -2,7 +2,11 @@ package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.data.download.MediaDownloadActions
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
+import com.raulshma.jellyplay.core.data.repository.SeerrCategorizedDiscover
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
+import com.raulshma.jellyplay.core.data.seerr.SeerrMoreFromStrip
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
+import com.raulshma.jellyplay.core.network.api.TmdbApiClient
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.UserDataContainer
@@ -14,6 +18,8 @@ import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.model.PersonRef
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromFeed
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredFetchCoordinator
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredFetchState
 import com.raulshma.jellyplay.core.ui.viewmodel.DeferredUserDataRefresher
@@ -34,6 +40,7 @@ private data class PersonDetailContent(
     val costars: List<PersonRef> = emptyList(),
     val biography: String? = null,
     val profileImageUrl: String? = null,
+    val awards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
 )
 
 class PersonDetailViewModel constructor(
@@ -49,7 +56,25 @@ class PersonDetailViewModel constructor(
     private val mediaDownloadActions: MediaDownloadActions,
     /** Preference projections — the filmography gates (SeerrDetailViewModel's smallest pattern). */
     private val projections: PreferenceProjections,
+    /** The categorized-discover family seam — the "More from…" strip's reads. */
+    private val discover: SeerrCategorizedDiscover,
+    /** The request-support seam — the strip holder's collection leg (unused by the person feed, one holder shape). */
+    private val requestSupport: SeerrRequestSupport,
+    /** TMDB name search — the strip's person-id fallback when the page carries no provider id. */
+    private val tmdbApiClient: TmdbApiClient,
+    /** Wikidata person awards; null in unwired test graphs — section absent. */
+    private val wikidataRoutes: com.raulshma.jellyplay.core.network.api.JellyPlayWikidataRoutes? = null,
 ) : JellyPlayViewModel() {
+
+    /**
+     * The "More from this person" strip: bound per successful
+     * fetch (TMDB id from the detail's provider ids, name search fallback),
+     * rendered by the screen below the filmography header. Degrades hidden.
+     */
+    private val moreFrom = SeerrMoreFromStrip(scope, discover, requestSupport, tmdbApiClient)
+
+    /** The strip state the screen renders (cold until collected). */
+    val moreFromState: StateFlow<SeerrMoreFromState> = moreFrom.state
 
     /**
      * The filmography gates ([DetailPreferences.showFilmographyRoles] /
@@ -93,6 +118,7 @@ class PersonDetailViewModel constructor(
                     costars = content.costars,
                     biography = content.biography,
                     profileImageUrl = content.profileImageUrl,
+                    awards = content.awards,
                 )
             },
         )
@@ -134,7 +160,18 @@ class PersonDetailViewModel constructor(
             val itemsDeferred = async { libraryApiClient.getItemsByPerson(personId) }
 
             val detailResult = detailDeferred.await()
+            // Wikidata person awards: rides the landed detail's
+            // TMDB id; failure/absence leaves the section empty silently.
+            val awardsDeferred = async {
+                val tmdbId = detailResult.getOrNull()?.let { resolveTmdbId(it) }
+                if (tmdbId == null || wikidataRoutes == null) {
+                    emptyList()
+                } else {
+                    wikidataRoutes.getPersonAwards(tmdbId.toString()).getOrNull()?.awards.orEmpty()
+                }
+            }
             val itemsResult = itemsDeferred.await()
+            val awards = awardsDeferred.await()
 
             // All-or-nothing: a failed half fails the whole fetch (the
             // filmography error wins when both fail), keeping whatever is
@@ -159,11 +196,23 @@ class PersonDetailViewModel constructor(
                 emptyList()
             }
 
+            // The Seerr strip binds off the landed detail (its TMDB id rides
+            // the provider ids when the server fetched them; the holder
+            // falls back to a name search). Fire-and-forget by design — the
+            // strip's own state machine owns loading/hidden.
+            moreFrom.bind(
+                SeerrMoreFromFeed.Person(
+                    tmdbId = resolveTmdbId(detail),
+                    name = detail.item.name,
+                ),
+            )
+
             PersonDetailContent(
                 name = detail.item.name,
                 filmography = items,
                 filmographyCredits = filmographyCredits(items, personId),
                 costars = costars,
+                awards = awards,
                 biography = detail.item.overview?.takeIf { it.isNotBlank() },
                 profileImageUrl = imageUrlProvider.getImageUrl(personId).takeIf { it.isNotBlank() },
             )

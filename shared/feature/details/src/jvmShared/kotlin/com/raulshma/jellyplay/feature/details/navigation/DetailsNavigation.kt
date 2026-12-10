@@ -6,12 +6,17 @@ import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.feature.details.CollectionDetailScreen
 import com.raulshma.jellyplay.feature.details.CastAndCrewScreen
+import com.raulshma.jellyplay.feature.details.ManageMovieScreen
 import com.raulshma.jellyplay.feature.details.ManageSeriesScreen
 import com.raulshma.jellyplay.feature.details.MediaDetailScreen
 import com.raulshma.jellyplay.feature.details.MediaInfoScreen
 import com.raulshma.jellyplay.feature.details.PersonDetailScreen
 import com.raulshma.jellyplay.feature.details.ReviewsScreen
+import com.raulshma.jellyplay.feature.details.VideoBookmarksScreen
 import com.raulshma.jellyplay.feature.details.SeerrDetailScreen
+import com.raulshma.jellyplay.feature.details.rememberMediaTagHostState
+import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
+import androidx.compose.runtime.CompositionLocalProvider
 
 fun EntryProviderScope<NavKey>.detailsSection(
     navigator: Navigator,
@@ -26,6 +31,7 @@ fun EntryProviderScope<NavKey>.detailsSection(
     }
 
     entry<Route.MediaDetail> { key ->
+        CompositionLocalProvider(LocalMediaTags provides rememberMediaTagHostState()) {
         MediaDetailScreen(
             itemId = key.itemId,
             onPlayClick = { itemId, mediaSourceId, startPosition, subtitleStreamIndex, audioStreamIndex ->
@@ -49,16 +55,25 @@ fun EntryProviderScope<NavKey>.detailsSection(
             onPersonClick = { personId -> navigator.navigate(Route.PersonDetail(personId)) },
             onNavigateToSeries = { seriesId -> navigator.navigate(Route.MediaDetail(seriesId)) },
             onManageSeries = { seriesId -> navigator.navigate(Route.ManageSeries(seriesId)) },
+            onManageMovie = { itemId -> navigator.navigate(Route.ManageMovie(itemId)) },
             onNavigate = { route -> navigator.navigate(route) },
             onEditClick = { itemId -> navigator.navigate(Route.MetadataEditor(itemId)) },
             openDownloadSheetOnEntry = key.openDownloadSheet,
             onBack = { navigator.goBack() },
         )
+        }
     }
 
     entry<Route.ManageSeries> { key ->
         ManageSeriesScreen(
             seriesId = key.seriesId,
+            onBack = { navigator.goBack() },
+        )
+    }
+
+    entry<Route.ManageMovie> { key ->
+        ManageMovieScreen(
+            itemId = key.itemId,
             onBack = { navigator.goBack() },
         )
     }
@@ -71,21 +86,29 @@ fun EntryProviderScope<NavKey>.detailsSection(
     }
 
     entry<Route.PersonDetail> { key ->
+        CompositionLocalProvider(LocalMediaTags provides rememberMediaTagHostState()) {
         PersonDetailScreen(
             personId = key.personId,
             onItemClick = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
             // Co-star tap-through: same person jump the detail cast row takes.
             onPersonClick = { personId -> navigator.navigate(Route.PersonDetail(personId)) },
             onBack = { navigator.goBack() },
+            onSeerrItemClick = { tmdbId, mediaType ->
+                navigator.navigate(Route.SeerrDetail(tmdbId, mediaType))
+            },
+            onOpenDiscover = { route -> navigator.navigate(route) },
         )
+        }
     }
 
     entry<Route.CastAndCrew> { key ->
+        CompositionLocalProvider(LocalMediaTags provides rememberMediaTagHostState()) {
         CastAndCrewScreen(
             itemId = key.itemId,
             onPersonClick = { personId -> navigator.navigate(Route.PersonDetail(personId)) },
             onBack = { navigator.goBack() },
         )
+        }
     }
 
     entry<Route.Reviews> { key ->
@@ -95,11 +118,21 @@ fun EntryProviderScope<NavKey>.detailsSection(
         )
     }
 
+    entry<Route.VideoBookmarks> {
+        VideoBookmarksScreen(
+            onBack = { navigator.goBack() },
+            onNavigate = { route -> navigator.navigate(route) },
+        )
+    }
+
     entry<Route.CollectionDetail> { key ->
         CollectionDetailScreen(
             collectionId = key.collectionId,
             onItemClick = { itemId -> navigator.navigate(Route.MediaDetail(itemId)) },
             onBack = { navigator.goBack() },
+            onSeerrItemClick = { tmdbId, mediaType ->
+                navigator.navigate(Route.SeerrDetail(tmdbId, mediaType))
+            },
         )
     }
 }

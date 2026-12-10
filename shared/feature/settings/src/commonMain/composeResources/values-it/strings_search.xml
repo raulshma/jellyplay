@@ -628,6 +628,9 @@
     <string name="ss_video_overlay_animations_subtitle">Animazione della sovrimpressione dei comandi in entrata e uscita</string>
     <string name="ss_video_resume_chip_ms_subtitle">Quanto resta il chip «tocca per riavviare» (0 = mai)</string>
     <string name="ss_video_show_prev_next_buttons_subtitle">Mostra i pulsanti di salto episodio accanto a Riproduci</string>
+    <string name="ss_video_pip_button_enabled_subtitle">Mostra il pulsante Picture-in-Picture nell’intestazione del lettore</string>
+    <string name="ss_video_jump_back_button_enabled_subtitle">Mostra un pulsante rapido per tornare alla posizione precedente</string>
+    <string name="ss_desktop_auto_pip_on_focus_loss_subtitle">Apre automaticamente la finestra flottante Picture-in-Picture quando cambi finestra o riduci a icona</string>
     <string name="ss_video_swipe_sensitivity_subtitle">Quanto rapidamente rispondono gli scorrimenti di luminosità/volume</string>
     <string name="ss_video_gesture_overlay_linger_ms_subtitle">Quanto tempo restano sullo schermo gli indicatori di gesto</string>
     <string name="ss_video_center_double_tap_action_subtitle">Cosa fa un doppio tocco al centro del video</string>
@@ -670,4 +673,19 @@
     <string name="ss_video_confirm_exit_title">Conferma uscita</string>
     <string name="ss_video_confirm_exit_subtitle">Premere indietro chiede prima di chiudere il player</string>
     <string name="ss_tv_ui_scale_subtitle">Dimensione complessiva dell'interfaccia del televisore (Compatta / Piccola / Predefinita / Più grande)</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="ss_pause_details_delay_seconds_subtitle">Ritardo in secondi prima dei dettagli in pausa</string>
+    <string name="ss_pause_details_tap_to_resume_subtitle">Tocca i dettagli in pausa per riprendere la riproduzione</string>
+    <string name="ss_player_osd_ratings_enabled_subtitle">Mostra classificazione e valutazioni nell’intestazione del player</string>
+    <string name="ss_playback_advisory_card_enabled_subtitle">Avviso di classificazione di 5 secondi all’avvio</string>
+
+    <!-- Rifiniture del tema: badge di classificazione colorati, rotazione giornaliera del tema, stile delle icone -->
+    <string name="ss_colored_ratings_title">Badge di classificazione colorati</string>
+    <string name="ss_colored_ratings_subtitle">Colora i badge di età in base alla classificazione su dettagli e lettore</string>
+    <string name="ss_daily_theme_rotation_title">Rotazione giornaliera del tema</string>
+    <string name="ss_daily_theme_rotation_subtitle">Uno stile di tema diverso ogni giorno</string>
+    <string name="ss_daily_theme_rotation_today">Attiva — tema di oggi: %1$s</string>
+    <string name="ss_icon_style_title">Stile delle icone</string>
+    <string name="ss_icon_style_subtitle">Set di glifi per tag, badge, chip di dettaglio e icone di attività</string>
 </resources>

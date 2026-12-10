@@ -31,6 +31,10 @@
 
     <!-- Seerr -->
     <string name="search_request_via_seerr">Request via Seerr</string>
+    <string name="search_seerr_only">Seerr only</string>
+    <string name="search_seerr_collections">Collections</string>
+    <string name="search_seerr_collection_requested">Requested %1$d of %2$d movies</string>
+    <string name="search_seerr_collection_quota_stopped"> — stopped: quota reached</string>
     <string name="search_seerr_search_failed">Seerr search failed</string>
     <string name="search_retry">Retry</string>
 

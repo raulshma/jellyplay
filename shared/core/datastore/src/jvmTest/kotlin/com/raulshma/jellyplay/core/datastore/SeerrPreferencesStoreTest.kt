@@ -4,8 +4,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.raulshma.jellyplay.core.model.seerr.SEERR_SAVED_FILTERS_MAX
 import com.raulshma.jellyplay.core.model.seerr.SeerrAuthMethod
+import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
 import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
+import com.raulshma.jellyplay.core.model.seerr.SeerrSavedFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -120,6 +123,61 @@ class SeerrPreferencesStoreTest {
     }
 
     @Test
+    fun `the moderation and search toggles persist, roam and reset`() = runTest {
+        // Defaults: the quota chip and the collection cards are on, the rest off.
+        val defaults = store.preferences.first()
+        assertFalse(defaults.showReportButton)
+        assertFalse(defaults.showIssueIndicator)
+        assertTrue(defaults.showQuotaInfo)
+        assertFalse(defaults.singleSeasonRequestOnly)
+        assertFalse(defaults.searchExcludeLibraryItems)
+        assertTrue(defaults.searchShowCollections)
+        assertFalse(defaults.availablePosterLinksToJellyfin)
+
+        store.setShowReportButton(true)
+        store.setShowIssueIndicator(true)
+        store.setShowQuotaInfo(false)
+        store.setSingleSeasonRequestOnly(true)
+        store.setSearchExcludeLibraryItems(true)
+        store.setSearchShowCollections(false)
+        store.setAvailablePosterLinksToJellyfin(true)
+
+        val changed = store.preferences.first()
+        assertTrue(changed.showReportButton)
+        assertTrue(changed.showIssueIndicator)
+        assertFalse(changed.showQuotaInfo)
+        assertTrue(changed.singleSeasonRequestOnly)
+        assertTrue(changed.searchExcludeLibraryItems)
+        assertFalse(changed.searchShowCollections)
+        assertTrue(changed.availablePosterLinksToJellyfin)
+
+        // Every toggle is on the sync allowlist — a value change roams.
+        val roam = listOf(
+            "seerr_show_report_button" to "true",
+            "seerr_show_issue_indicator" to "true",
+            "seerr_show_quota_info" to "false",
+            "seerr_single_season_request_only" to "true",
+            "seerr_search_exclude_library_items" to "true",
+            "seerr_search_show_collections" to "false",
+            "seerr_available_poster_links_to_jellyfin" to "true",
+        )
+        val snapshot = store.syncSnapshot()
+        roam.forEach { (key, value) ->
+            assertTrue(key in store.SyncKeys, "$key")
+            assertEquals(value, snapshot.getValue(key), key)
+        }
+        // A sync reset writes each default back.
+        roam.forEach { (key, _) -> store.syncApply(key, null) }
+        assertEquals(SeerrPreferences(), store.preferences.first())
+
+        // And a direct disconnect resets them with every other toggle.
+        store.setShowReportButton(true)
+        store.setSearchShowCollections(false)
+        store.disconnect()
+        assertEquals(SeerrPreferences(), store.preferences.first())
+    }
+
+    @Test
     fun `disconnect resets preferences and clears secure credentials`() = runTest {
         // Seed credentials in the secure store and connect the prefs.
         secureCredentialsStore.setApiKey("secret-key")
@@ -164,5 +222,55 @@ class SeerrPreferencesStoreTest {
 
         store.setUseServerBridge(false)
         assertFalse(store.preferences.first().useServerBridge)
+    }
+
+    private fun savedFilter(id: String) = SeerrSavedFilter(
+        id = id,
+        name = "Profile $id",
+        mediaType = "tv",
+        params = SeerrDiscoverParams(genreIds = listOf(18), minVoteAverage = 7.5f),
+    )
+
+    @Test
+    fun `saved discover filters round-trip as derived JSON`() = runTest {
+        assertEquals(emptyList(), store.savedDiscoverFilters.first())
+
+        store.setSavedDiscoverFilters(listOf(savedFilter("a"), savedFilter("b")))
+
+        val read = store.savedDiscoverFilters.first()
+        assertEquals(listOf("a", "b"), read.map { it.id })
+        assertEquals(listOf(18), read.first().params.genreIds)
+        assertEquals(7.5f, read.first().params.minVoteAverage)
+        assertEquals("tv", read.first().mediaType)
+    }
+
+    @Test
+    fun `saved discover filters write clamps at the cap`() = runTest {
+        val over = (1..SEERR_SAVED_FILTERS_MAX + 5).map { savedFilter("f$it") }
+        store.setSavedDiscoverFilters(over)
+        assertEquals(SEERR_SAVED_FILTERS_MAX, store.savedDiscoverFilters.first().size)
+    }
+
+    @Test
+    fun `corrupt saved filters blob reads empty`() = runTest {
+        dataStore.edit { it[stringPreferencesKey("seerr_discover_saved_filters")] = "{not json" }
+        assertEquals(emptyList(), store.savedDiscoverFilters.first())
+    }
+
+    @Test
+    fun `saved filters ride the sync allowlist and survive disconnect`() = runTest {
+        store.setSavedDiscoverFilters(listOf(savedFilter("a")))
+
+        val snapshot = store.syncSnapshot()
+        assertTrue(snapshot["seerr_discover_saved_filters"]?.contains("Profile a") == true)
+
+        // Disconnect resets the connection pane, not the user's profiles.
+        store.disconnect()
+        assertEquals(listOf("a"), store.savedDiscoverFilters.first().map { it.id })
+
+        // A sync reset writes the empty-list default (value-presence reset).
+        store.syncApply("seerr_discover_saved_filters", null)
+        assertEquals(emptyList(), store.savedDiscoverFilters.first())
+        assertTrue("seerr_discover_saved_filters" in store.SyncKeys)
     }
 }

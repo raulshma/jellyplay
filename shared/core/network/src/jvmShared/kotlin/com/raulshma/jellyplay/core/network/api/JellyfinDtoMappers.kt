@@ -339,6 +339,9 @@ internal fun BaseItemDto.toMediaDetail() = MediaDetail(
     customRating = customRating,
     criticRating = criticRating?.toFloat(),
     taglines = taglines ?: emptyList(),
+    // Synced tags (the plugin's arr-tag / audio-language metadata tags) ride
+    // the same clickable tag-chip row as user tags.
+    tagItems = (tags ?: emptyList()).map { com.raulshma.jellyplay.core.model.TagInfo(name = it, id = it) },
     productionLocations = productionLocations ?: emptyList(),
     lockData = lockData ?: false,
     lockedFields = lockedFields?.map { it.toString() } ?: emptyList(),
@@ -349,6 +352,7 @@ internal fun BaseItemDto.toMediaDetail() = MediaDetail(
     preferredMetadataLanguage = preferredMetadataLanguage,
     preferredMetadataCountryCode = preferredMetadataCountryCode,
     dateCreated = dateCreated?.toString(),
+    endDate = endDate?.toString(),
     canDelete = canDelete,
     people = (people?.map { person ->
         PersonInfo(

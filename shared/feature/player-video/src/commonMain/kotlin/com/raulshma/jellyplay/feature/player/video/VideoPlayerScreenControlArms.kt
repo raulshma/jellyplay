@@ -31,7 +31,9 @@ internal class PlayerScreenControlArms(
     val onDeinterlaceCycle: () -> Unit,
     val onVersionClick: () -> Unit,
     val onQueueClick: () -> Unit,
+    val onJumpBackClick: () -> Unit,
     val onControlRowScrolled: () -> Unit,
+    val onAddVideoBookmark: () -> Unit,
 )
 
 @Composable
@@ -58,6 +60,8 @@ internal fun rememberPlayerScreenControlArms(
         onDeinterlaceCycle = { viewModel.onEvent(VideoPlayerUiEvent.CycleDeinterlace) },
         onVersionClick = { openSheet(PlayerSheet.Version) },
         onQueueClick = { openSheet(PlayerSheet.Queue) },
+        onJumpBackClick = { controls.jumpToLastPosition() },
         onControlRowScrolled = onControlRowInteraction,
+        onAddVideoBookmark = { viewModel.onEvent(VideoPlayerUiEvent.AddVideoBookmark) },
     )
 }

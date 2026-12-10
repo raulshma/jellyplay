@@ -6,12 +6,15 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.datastore.toEnumOrNull
+import com.raulshma.jellyplay.core.model.seerr.SEERR_SAVED_FILTERS_MAX
 import com.raulshma.jellyplay.core.model.seerr.SeerrAuthMethod
 import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
+import com.raulshma.jellyplay.core.model.seerr.SeerrSavedFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
 
 
 class SeerrPreferencesStore constructor(
@@ -37,6 +40,21 @@ class SeerrPreferencesStore constructor(
         val DISCOVER_UPCOMING_TV = booleanPreferencesKey("seerr_discover_upcoming_tv")
         val STREAMING_REGION = stringPreferencesKey("seerr_streaming_region")
         val DISCOVER_REGION = stringPreferencesKey("seerr_discover_region")
+        val SHOW_REPORT_BUTTON = booleanPreferencesKey("seerr_show_report_button")
+        val SHOW_ISSUE_INDICATOR = booleanPreferencesKey("seerr_show_issue_indicator")
+        val SHOW_QUOTA_INFO = booleanPreferencesKey("seerr_show_quota_info")
+        val SINGLE_SEASON_REQUEST_ONLY = booleanPreferencesKey("seerr_single_season_request_only")
+        val SEARCH_EXCLUDE_LIBRARY_ITEMS = booleanPreferencesKey("seerr_search_exclude_library_items")
+        val SEARCH_EXCLUDE_BLOCKLISTED_ITEMS = booleanPreferencesKey("seerr_search_exclude_blocklisted_items")
+        val SEARCH_SHOW_COLLECTIONS = booleanPreferencesKey("seerr_search_show_collections")
+        val AVAILABLE_POSTER_LINKS_TO_JELLYFIN = booleanPreferencesKey("seerr_available_poster_links_to_jellyfin")
+
+        /**
+         * The discover hub's saved filter profiles as one derived-JSON blob
+         * (the `input_bindings` shape: a list encoded into a single string
+         * pref, lenient decode, capped at [SEERR_SAVED_FILTERS_MAX] on write).
+         */
+        val SAVED_DISCOVER_FILTERS = stringPreferencesKey("seerr_discover_saved_filters")
 
         /**
          * The Seerr settings-surface connection MODE (direct fields vs the
@@ -75,6 +93,14 @@ class SeerrPreferencesStore constructor(
         put(Keys.DISCOVER_POPULAR_TV, true)
         put(Keys.DISCOVER_UPCOMING_MOVIES, true)
         put(Keys.DISCOVER_UPCOMING_TV, true)
+        put(Keys.SHOW_REPORT_BUTTON, false)
+        put(Keys.SHOW_ISSUE_INDICATOR, false)
+        put(Keys.SHOW_QUOTA_INFO, true)
+        put(Keys.SINGLE_SEASON_REQUEST_ONLY, false)
+        put(Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS, false)
+        put(Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS, false)
+        put(Keys.SEARCH_SHOW_COLLECTIONS, true)
+        put(Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN, false)
     }
 
     private val STRING_DEFAULTS: Map<Preferences.Key<String>, String> = buildMap {
@@ -86,6 +112,34 @@ class SeerrPreferencesStore constructor(
         dataStore.sliceStateFlow(scope, seed = SeerrPreferences(), read = ::readSeerrPreferences)
 
     val isConnected: Flow<Boolean> = preferences.map { it.serverUrl.isNotBlank() }
+
+    /**
+     * The discover hub's saved filter profiles — decoded leniently
+     * from [Keys.SAVED_DISCOVER_FILTERS]; a corrupt or absent blob reads as
+     * no profiles. The cap is enforced on WRITE ([setSavedDiscoverFilters]);
+     * the read-side `take` additionally bounds a blob adopted over sync from
+     * a build without the clamp.
+     */
+    val savedDiscoverFilters: StateFlow<List<SeerrSavedFilter>> =
+        dataStore.sliceStateFlow(scope, seed = emptyList(), read = ::readSavedDiscoverFilters)
+
+    private fun readSavedDiscoverFilters(prefs: Preferences): List<SeerrSavedFilter> {
+        val raw = prefs[Keys.SAVED_DISCOVER_FILTERS] ?: return emptyList()
+        return runCatching { PreferenceCodec.json.decodeFromString<List<SeerrSavedFilter>>(raw) }
+            .getOrDefault(emptyList())
+            .take(SEERR_SAVED_FILTERS_MAX)
+    }
+
+    /**
+     * Persists the saved discover-filter profiles. The visible clamp: at
+     * most [SEERR_SAVED_FILTERS_MAX] profiles are ever written — the hub's
+     * save algebra refuses the 31st before it gets here; this store-side
+     * `take` is the belt for every other caller (and sync adopts).
+     */
+    suspend fun setSavedDiscoverFilters(filters: List<SeerrSavedFilter>) {
+        val clamped = filters.take(SEERR_SAVED_FILTERS_MAX)
+        dataStore.edit { it[Keys.SAVED_DISCOVER_FILTERS] = PreferenceCodec.json.encodeToString(clamped) }
+    }
 
     private fun readSeerrPreferences(prefs: Preferences): SeerrPreferences = SeerrPreferences(
         serverUrl = prefs[Keys.SERVER_URL] ?: "",
@@ -104,6 +158,14 @@ class SeerrPreferencesStore constructor(
         discoverUpcomingTv = prefs.booleanWithDefault(Keys.DISCOVER_UPCOMING_TV),
         streamingRegion = prefs.stringWithDefault(Keys.STREAMING_REGION),
         discoverRegion = prefs.stringWithDefault(Keys.DISCOVER_REGION),
+        showReportButton = prefs.booleanWithDefault(Keys.SHOW_REPORT_BUTTON),
+        showIssueIndicator = prefs.booleanWithDefault(Keys.SHOW_ISSUE_INDICATOR),
+        showQuotaInfo = prefs.booleanWithDefault(Keys.SHOW_QUOTA_INFO),
+        singleSeasonRequestOnly = prefs.booleanWithDefault(Keys.SINGLE_SEASON_REQUEST_ONLY),
+        searchExcludeLibraryItems = prefs.booleanWithDefault(Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS),
+        searchExcludeBlocklistedItems = prefs.booleanWithDefault(Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS),
+        searchShowCollections = prefs.booleanWithDefault(Keys.SEARCH_SHOW_COLLECTIONS),
+        availablePosterLinksToJellyfin = prefs.booleanWithDefault(Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN),
     )
 
     private fun Preferences.booleanWithDefault(key: Preferences.Key<Boolean>): Boolean =
@@ -183,6 +245,38 @@ class SeerrPreferencesStore constructor(
         dataStore.edit { it[Keys.DISCOVER_REGION] = region }
     }
 
+    suspend fun setShowReportButton(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_REPORT_BUTTON] = enabled }
+    }
+
+    suspend fun setShowIssueIndicator(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_ISSUE_INDICATOR] = enabled }
+    }
+
+    suspend fun setShowQuotaInfo(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_QUOTA_INFO] = enabled }
+    }
+
+    suspend fun setSingleSeasonRequestOnly(enabled: Boolean) {
+        dataStore.edit { it[Keys.SINGLE_SEASON_REQUEST_ONLY] = enabled }
+    }
+
+    suspend fun setSearchExcludeLibraryItems(enabled: Boolean) {
+        dataStore.edit { it[Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS] = enabled }
+    }
+
+    suspend fun setSearchExcludeBlocklistedItems(enabled: Boolean) {
+        dataStore.edit { it[Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS] = enabled }
+    }
+
+    suspend fun setSearchShowCollections(enabled: Boolean) {
+        dataStore.edit { it[Keys.SEARCH_SHOW_COLLECTIONS] = enabled }
+    }
+
+    suspend fun setAvailablePosterLinksToJellyfin(enabled: Boolean) {
+        dataStore.edit { it[Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN] = enabled }
+    }
+
     /**
      * Resets every direct-connection preference to its default and clears the
      * secure credentials. Every reset WRITES its default value instead of
@@ -255,6 +349,30 @@ class SeerrPreferencesStore constructor(
             "seerr_discover_upcoming_tv" to booleanEntry(Keys.DISCOVER_UPCOMING_TV, BOOLEAN_DEFAULTS.getValue(Keys.DISCOVER_UPCOMING_TV)),
             "seerr_streaming_region" to stringEntry(Keys.STREAMING_REGION, STRING_DEFAULTS.getValue(Keys.STREAMING_REGION)),
             "seerr_discover_region" to stringEntry(Keys.DISCOVER_REGION, STRING_DEFAULTS.getValue(Keys.DISCOVER_REGION)),
+            "seerr_show_report_button" to booleanEntry(Keys.SHOW_REPORT_BUTTON, BOOLEAN_DEFAULTS.getValue(Keys.SHOW_REPORT_BUTTON)),
+            "seerr_show_issue_indicator" to booleanEntry(Keys.SHOW_ISSUE_INDICATOR, BOOLEAN_DEFAULTS.getValue(Keys.SHOW_ISSUE_INDICATOR)),
+            "seerr_show_quota_info" to booleanEntry(Keys.SHOW_QUOTA_INFO, BOOLEAN_DEFAULTS.getValue(Keys.SHOW_QUOTA_INFO)),
+            "seerr_single_season_request_only" to booleanEntry(
+                Keys.SINGLE_SEASON_REQUEST_ONLY,
+                BOOLEAN_DEFAULTS.getValue(Keys.SINGLE_SEASON_REQUEST_ONLY),
+            ),
+            "seerr_search_exclude_library_items" to booleanEntry(
+                Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS,
+                BOOLEAN_DEFAULTS.getValue(Keys.SEARCH_EXCLUDE_LIBRARY_ITEMS),
+            ),
+            "seerr_search_exclude_blocklisted_items" to booleanEntry(
+                Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS,
+                BOOLEAN_DEFAULTS.getValue(Keys.SEARCH_EXCLUDE_BLOCKLISTED_ITEMS),
+            ),
+            "seerr_search_show_collections" to booleanEntry(Keys.SEARCH_SHOW_COLLECTIONS, BOOLEAN_DEFAULTS.getValue(Keys.SEARCH_SHOW_COLLECTIONS)),
+            "seerr_available_poster_links_to_jellyfin" to booleanEntry(
+                Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN,
+                BOOLEAN_DEFAULTS.getValue(Keys.AVAILABLE_POSTER_LINKS_TO_JELLYFIN),
+            ),
+            // The saved-filter profiles roam as their derived-JSON blob; the
+            // read clamps to the cap, so a stale/hostile blob can never
+            // resurrect more than SEERR_SAVED_FILTERS_MAX profiles.
+            "seerr_discover_saved_filters" to stringEntry(Keys.SAVED_DISCOVER_FILTERS, default = "[]"),
         ),
     )
 

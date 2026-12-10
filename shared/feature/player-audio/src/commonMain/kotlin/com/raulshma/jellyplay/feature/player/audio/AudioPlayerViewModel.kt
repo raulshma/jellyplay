@@ -24,7 +24,6 @@ import com.raulshma.jellyplay.core.model.EqualizerPreset
 import com.raulshma.jellyplay.core.model.LrcLibTrack
 import com.raulshma.jellyplay.core.model.LyricsSource
 import com.raulshma.jellyplay.core.model.ReverbPreset
-import com.raulshma.jellyplay.core.model.lruMapOf
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -179,10 +178,32 @@ class AudioPlayerViewModel(
         currentItemId = { currentPlayingItemId },
     )
 
-    private var downloadJob: Job? = null
+    /**
+     * Owns the per-track favorite + blur-hash detail landing (one fetch per
+     * track, cache included); the VM only primes it from play() and applies
+     * each landing to uiState in the callback — one atomic update per track.
+     * A null landing is the stopped-playback arm: favorite resets, the blur
+     * hash stays (the former favorite collector's null write).
+     */
+    private val currentTrackDetail = CurrentTrackDetailHolder(
+        scope = scope,
+        currentPlayingItemId = { queueManager.currentPlayingItemId },
+        detailFeed = detailFeed,
+        onTrackDetail = { itemId, favorite, blurHash ->
+            _uiState.update { state ->
+                if (itemId == null) {
+                    state.copy(isFavorite = false)
+                } else {
+                    state.copy(
+                        isFavorite = favorite ?: state.isFavorite,
+                        albumArtBlurHash = blurHash,
+                    )
+                }
+            }
+        },
+    )
 
-    /** At most one favorite-state fetch in flight (the favorite collector below). */
-    private var favoriteJob: Job? = null
+    private var downloadJob: Job? = null
 
     private val _currentDownloadItem = stateFlow<com.raulshma.jellyplay.core.model.DownloadItem?>(null)
     val currentDownloadItem: StateFlow<com.raulshma.jellyplay.core.model.DownloadItem?> = _currentDownloadItem.flow
@@ -228,26 +249,6 @@ class AudioPlayerViewModel(
         // Position is high-frequency; keep it in its own state holder (not in uiState).
         launch {
             engine.currentPosition.collect { currentPosition = it }
-        }
-        launch {
-            queueManager.currentPlayingItemId.collect { itemId ->
-                favoriteJob?.cancel()
-                if (itemId != null) {
-                    // One fetch in flight, launched off the collect body so a
-                    // burst of skips coalesces; itemId is captured per fetch and
-                    // the write is dropped if another track took over meanwhile.
-                    favoriteJob = launch {
-                        detailFeed.getMediaDetail(itemId, force = false)
-                            .onSuccess { d ->
-                                if (queueManager.currentPlayingItemId.value == itemId) {
-                                    _uiState.update { it.copy(isFavorite = d.item.isFavorite) }
-                                }
-                            }
-                    }
-                } else {
-                    _uiState.update { it.copy(isFavorite = false) }
-                }
-            }
         }
     }
 
@@ -331,25 +332,7 @@ class AudioPlayerViewModel(
             effects.seedForPlayback(audio, fx)
         }
 
-        fetchBlurHash(itemId)
-    }
-
-    private val blurHashCache = lruMapOf<String, String?>(50)
-
-    private fun fetchBlurHash(itemId: String) {
-        if (blurHashCache.get(itemId) != null || blurHashCache[keySentinel(itemId)] != null) {
-            _uiState.update { it.copy(albumArtBlurHash = blurHashCache.get(itemId)) }
-            return
-        }
-        launch {
-            detailFeed.getMediaDetail(itemId, force = false)
-                .onSuccess { detail ->
-                    val hash = detail.item.blurHashes.primary
-                    if (hash != null) blurHashCache.put(itemId, hash)
-                    else blurHashCache.put(keySentinel(itemId), "")
-                    _uiState.update { it.copy(albumArtBlurHash = hash) }
-                }
-        }
+        currentTrackDetail.prime(itemId)
     }
 
     private fun removeFromQueue(index: Int) {
@@ -507,7 +490,10 @@ class AudioPlayerViewModel(
             // list); the resolved target drives the scalar flip.
             userDataMutator.setFavorite(itemId)
                 .onSuccess { applied ->
-                    applied.favorite?.let { fav -> _uiState.update { it.copy(isFavorite = fav) } }
+                    applied.favorite?.let { fav ->
+                        currentTrackDetail.noteFavorite(itemId, fav)
+                        _uiState.update { it.copy(isFavorite = fav) }
+                    }
                 }
         }
     }
@@ -542,8 +528,6 @@ class AudioPlayerViewModel(
     private fun setLyricsVisible(enabled: Boolean) {
         launch { audioStore.setAudioLyricsVisible(enabled) }
     }
-
-    private fun keySentinel(id: String) = "§null§$id"
 
     /** Whether this platform carries a download pipeline; gates the track CTA. */
     val isDownloadSupported: Boolean get() = downloads.isSupported

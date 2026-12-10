@@ -33,10 +33,13 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Archive
 import com.composables.icons.tabler.outline.Broadcast
+import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.DeviceDesktop
 import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.Graph
+import com.composables.icons.tabler.outline.Sparkles
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.composables.icons.tabler.outline.Puzzle
 import com.composables.icons.tabler.outline.Transform
 import com.composables.icons.tabler.outline.Users
 import com.composables.icons.tabler.outline.Trash
@@ -55,6 +58,12 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_qa_watched
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_quick_access
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_stale_media_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_users_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_hidden_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_maintenance_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_seerrautomation_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_catchup_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_ops_usage_title
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_ops_whatsnew_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_an_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_bc_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.jellyplay_tr_title
@@ -93,6 +102,24 @@ fun QuickActionsSection(
      */
     showAnalytics: Boolean = false,
     onAnalytics: () -> Unit = {},
+    /** The cross-user Hidden Content editor tile, gated on `hidden-content`. */
+    showHiddenContent: Boolean = false,
+    onHiddenContent: () -> Unit = {},
+    /** The Maintenance Mode tile, gated on `maintenance-mode`. */
+    showMaintenance: Boolean = false,
+    onMaintenance: () -> Unit = {},
+    /** The Seerr automations tile, gated on `seerr-automations`. */
+    showSeerrAutomations: Boolean = false,
+    onSeerrAutomations: () -> Unit = {},
+    /** The Catch Up admin tile, gated on `catch-up`. */
+    showCatchUp: Boolean = false,
+    onCatchUp: () -> Unit = {},
+    /** What's New tile, gated on plugin presence. */
+    showWhatsNew: Boolean = false,
+    onWhatsNew: () -> Unit = {},
+    /** Usage Stats tile, gated on `usage-stats`. */
+    showUsageStats: Boolean = false,
+    onUsageStats: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -195,7 +222,7 @@ fun QuickActionsSection(
         // The JellyPlay companion-plugin tiles — each gated by its
         // own feature key, so the row composes only where the plugin exposes
         // at least one of them (a stock server never renders it).
-        if (showTranscodes || showBroadcast || showAnalytics) {
+        if (showTranscodes || showBroadcast || showAnalytics || showHiddenContent || showMaintenance || showSeerrAutomations || showCatchUp || showWhatsNew || showUsageStats) {
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -228,6 +255,66 @@ fun QuickActionsSection(
                         iconBackgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = onAnalytics,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showHiddenContent) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.EyeOff,
+                        label = stringResource(Res.string.admin_hidden_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = onHiddenContent,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showMaintenance) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Tool,
+                        label = stringResource(Res.string.admin_maintenance_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = onMaintenance,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showSeerrAutomations) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Puzzle,
+                        label = stringResource(Res.string.admin_seerrautomation_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = onSeerrAutomations,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showCatchUp) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Clock,
+                        label = stringResource(Res.string.admin_catchup_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = onCatchUp,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showWhatsNew) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Sparkles,
+                        label = stringResource(Res.string.admin_ops_whatsnew_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = onWhatsNew,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showUsageStats) {
+                    QuickActionButton(
+                        icon = Tabler.Outline.Graph,
+                        label = stringResource(Res.string.admin_ops_usage_title),
+                        iconBackgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        onClick = onUsageStats,
                         modifier = Modifier.weight(1f),
                     )
                 }

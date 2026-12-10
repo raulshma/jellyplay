@@ -38,7 +38,7 @@ class QueuePersistenceHelperTest {
     private lateinit var currentIndex: MutableStateFlow<Int>
     private lateinit var currentPositionMs: MutableStateFlow<Long>
     private lateinit var isPlaying: MutableStateFlow<Boolean>
-    private lateinit var repeatMode: MutableStateFlow<Int>
+    private lateinit var repeatMode: MutableStateFlow<AudioRepeatMode>
     private lateinit var shuffleEnabled: MutableStateFlow<Boolean>
     private lateinit var playbackSpeed: MutableStateFlow<Float>
     private lateinit var shuffleSeed: MutableStateFlow<Long?>
@@ -51,7 +51,7 @@ class QueuePersistenceHelperTest {
         currentIndex = MutableStateFlow(-1)
         currentPositionMs = MutableStateFlow(0L)
         isPlaying = MutableStateFlow(false)
-        repeatMode = MutableStateFlow(0)
+        repeatMode = MutableStateFlow(AudioRepeatMode.OFF)
         shuffleEnabled = MutableStateFlow(false)
         playbackSpeed = MutableStateFlow(1.0f)
         shuffleSeed = MutableStateFlow(null)
@@ -130,6 +130,7 @@ class QueuePersistenceHelperTest {
         queue.value = listOf(item("a"))
         currentIndex.value = 0
         currentPositionMs.value = 12_345L
+        repeatMode.value = AudioRepeatMode.ONE
         runCurrent()
 
         isPlaying.value = true
@@ -142,6 +143,7 @@ class QueuePersistenceHelperTest {
         assertEquals(0, persisted.currentIndex)
         assertEquals(12_345L, persisted.currentPositionMs)
         assertEquals(true, persisted.isPlaying)
+        assertEquals(2, persisted.repeatMode, "the enum encodes to its historical persisted code at this edge")
         assertEquals(false, persisted.shuffleEnabled)
         assertEquals(null, persisted.shuffleSeed)
         assertEquals(1.0f, persisted.playbackSpeed)

@@ -31,7 +31,7 @@
 
 One app for every screen: **phones, tablets, foldables, Android TV, and Amazon Fire TV**. Stream movies and shows, play music with synced lyrics, read comics and ebooks, request content via **Jellyseerr/Overseerr**, manage your **Radarr/Sonarr** queues, download for offline, and run your server from a built-in **admin dashboard** — with three switchable video engines (**ExoPlayer, libmpv, LibVLC**), in-app **self-update** via GitHub Releases, no accounts, and no tracking.
 
-**Also growing beyond Android:** the codebase is now Kotlin Multiplatform — an early **Windows desktop** build (Compose Multiplatform + libmpv) runs browsing, search, details, home, settings, music with real audio playback (full effect stack: equalizer, bass boost, night mode, ReplayGain, …), in-player video with working keyboard media keys, the video effect stack (brightness/contrast/saturation/hue/sharpen/blur/rotate), **render profiles with Anime4K upscaling**, frame capture to `~/Pictures/JellyPlay`, live subtitle cues, the full metadata editor, and the in-app book reader (CBZ/CBR/PDF/EPUB — read-aloud excepted); sign-in uses the shared auth flow (Quick Connect, remembered users, server-address alternates). The KMP migration itself is complete (docs/kmp-migration-plan.md). Player polish, and macOS/Linux (build-from-source, untested), are still landing — treat the desktop build as a preview, not a release; the auto-update client and release checklist have landed, signing and per-OS passes remain.
+**Also growing beyond Android:** the codebase is now Kotlin Multiplatform — an early **desktop** build (Compose Multiplatform + libmpv) runs browsing, search, details, home, settings, music with real audio playback (full effect stack: equalizer, bass boost, night mode, ReplayGain, …), in-player video with working keyboard media keys, the video effect stack (brightness/contrast/saturation/hue/sharpen/blur/rotate), **render profiles with Anime4K upscaling**, frame capture to `~/Pictures/JellyPlay`, live subtitle cues, the full metadata editor, and the in-app book reader (CBZ/CBR/PDF/EPUB); sign-in uses the shared auth flow (Quick Connect, remembered users, server-address alternates). The KMP migration itself is complete (docs/kmp-migration-plan.md). Desktop installers (Windows MSI, macOS DMG, Linux DEB/RPM) are built by CI as alpha pre-releases; builds are unsigned and macOS/Linux have no real-hardware pass yet — treat the desktop build as a preview, not a release.
 
 If you self-host Jellyfin and want a truly native, beautiful, capable client — or a **Plex/Kodi alternative** — give JellyPlay a try.
 
@@ -49,11 +49,11 @@ If you self-host Jellyfin and want a truly native, beautiful, capable client —
 | 🎵 **Rich audio player**         | Synced lyrics via LRCLIB, 10-band equalizer, Night Mode & Dialogue Boost, ambient visualizer, mood playlists, and gapless playback.                                                                                                                                                                                                                                               |
 | 📚 **In-app book reader**        | Read comics (CBZ/CBR), PDFs, and EPUBs with bookmarks, highlights & notes, in-book search, EPUB typography, read-aloud with sleep timer, and server-synced reading position.                                                                                                                                                                                                      |
 | ⬇️ **Offline downloads & sync**  | WorkManager-backed downloads with HTTP Range resumption, multi-connection acceleration, bundled subtitles & trickplay tiles, dedicated offline library, and durable watch-progress sync outbox.                                                                                                                                                                                   |
-| 📡 **Seerr + Arr integration**   | Discover and request via **Jellyseerr/Overseerr**, manage **Radarr/Sonarr** queues, and track an upcoming-releases calendar — all in-app.                                                                                                                                                                                                                                         |
-| 👯 **SyncPlay & Play On**        | Real-time watch parties with speed/skip-to-sync correction and in-player chat, plus cast-to and control other Jellyfin sessions.                                                                                                                                                                                                                                                  |
+| 📡 **Seerr + Arr integration**   | Discover and request via **Jellyseerr/Overseerr** (direct or via the companion plugin), manage **Radarr/Sonarr** queues, and track an upcoming-releases calendar — all in-app.                                                                                                                                                                                                                                         |
+| 👯 **SyncPlay & Play On**        | Real-time watch parties with speed/skip-to-sync correction, plus cast-to and control other Jellyfin sessions.                                                                                                                                                                                                                                                  |
 | 🛠️ **Server admin dashboard**    | System health, active sessions, scheduled tasks, server logs, user stats, and stale-media cleanup — without leaving the app.                                                                                                                                                                                                                                                      |
 | 📺 **Live TV & DVR**             | Browse live channels, an Electronic Program Guide, **delivery-method selection** (Auto / Direct Stream / Transcode), and manage DVR recordings.                                                                                                                                                                                                                                   |
-| 🎨 **Fully customizable**        | 8 themes (Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop), OLED mode, **390+ settings**, 4 home-screen widgets, and a 10-step onboarding wizard.                                                                                                                                                                                                    |
+| 🎨 **Fully customizable**        | 8 themes (Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop), OLED mode, **500+ settings** searchable from one catalog, 4 home-screen widgets, and a 10-step onboarding wizard.                                                                                                                                                                                                    |
 
 <table align="center" cellpadding="0" cellspacing="0" style="border-collapse: collapse; border-spacing: 0;">
 	<tr>
@@ -128,7 +128,7 @@ on every screen — phone, tablet, foldable, Android TV, and Amazon Fire TV.
 | **Offline Downloads**           | ⚠️ Basic browser save (Mobile only, no TV, no background queue)       | ✅ **WorkManager Engine** (HTTP Range, multi-connection, bundled subtitles & trickplay)       |
 | **Watch-Progress Sync**         | ❌ No offline progress tracking or sync                               | ✅ **Durable Outbox** (Captures progress offline; auto-reconciles on reconnect)               |
 | **Freshness Resync**            | ❌ Full re-download required                                          | ✅ **Selective SHA-256 hash diff** (Refreshes metadata/artwork/subs with zero media download) |
-| **SyncPlay (Watch Parties)**    | ⚠️ Web-based SyncPlay only (limited on TV)                            | ✅ **Native multi-screen sync** (Real-time speed/skip sync, in-player chat, Mobile + TV)      |
+| **SyncPlay (Watch Parties)**    | ⚠️ Web-based SyncPlay only (limited on TV)                            | ✅ **Native multi-screen sync** (Real-time speed/skip sync, Mobile + TV)      |
 | **Rich Music Player & DSP**     | ❌ Basic web audio playback                                           | ✅ **Full audio DSP suite** (10-band EQ, LRCLIB lyrics, ReplayGain, visualizer)               |
 | **Seerr & \*Arr Integration**   | ❌ Not supported                                                      | ✅ **Jellyseerr / Overseerr** with Sonarr/Radarr queues & release calendar                    |
 | **Server Administration**       | ⚠️ Web UI (Mobile only, not on TV)                                    | ✅ **Native dashboard** (Mobile, Tablet, and TV with D-pad navigation)                        |
@@ -153,46 +153,45 @@ Click any section to expand. The full feature list is preserved — collapsed on
 - **Force direct play** profile with automatic transcode fallback
 - **Transcode-reason surfacing** — the Stats-for-Nerds overlay, playback error dialogs, and the Live TV banner explain _why_ the server is transcoding, with localized reasons and remedy hints
 - **Server-side audio/subtitle switching** on transcode (no restart needed)
-- **FFmpeg software decoder** fallback for unsupported codecs
-- Video filter controls: Adjust brightness, contrast, saturation, and sharpness in-player (libmpv & LibVLC)
+- **FFmpeg audio decoder** fallback for codecs MediaCodec lacks (DTS, TrueHD, …)
+- Video filter controls: adjust brightness, contrast, saturation, sharpness, hue, rotation, color gains, and blur in-player (libmpv & LibVLC)
 - Enhanced Video Stats Overlay presenting real-time stream bitrate, frame rate, and dropped frames
 - External player launching (MX Player, VLC, etc.)
 - Direct play, direct stream, and transcoding support with quality/transcoding picker
 - Resume playback and progress reporting
 - Audio and subtitle track selection with language matching and reset functionality — selections preserved across transcodes and engine reloads
 - Per-item playback preferences
-- Playback speed control (0.25x–4x) with current speed display and estimated end time
+- Playback speed control (0.25x–5x) with current speed display and estimated end time
 - **Hold speed** — press and hold to temporarily increase playback speed
 - Gesture controls for seek, brightness, and volume
 - Chapter and episode navigation
 - HDR badge indicator
 - Picture-in-Picture via a dedicated player activity that floats over the browse UI — transport remote actions, auto-enter on home, aspect-ratio handling, and auto-exit
-- Mini player overlay
+- Mini player overlay (ExoPlayer)
 - Trickplay thumbnail seeking (Jellyfin trickplay sprite sheets) with offline caching support
 - **Refresh rate & resolution matching** — 3 modes (Off / Frame Rate Only / Frame Rate + Resolution) with judder-free cadence matching (24→60/120, etc.) and ±0.5 Hz tolerance
 - Cross-episode audio/subtitle **track memory** with role-aware scoring and remembered container codec (re-matches when track labels churn), plus **track-selection presets & language rules** — ordered rules with language preferences and title patterns under _Settings → Language → Track Selection_
 - **Rendering sheet (render profiles)** — pick a shader pack (**Anime4K** modes A/B/C on desktop, user shaders supported), HDR→SDR tone mapping, and render quality in-player; apply for this session only or save as a per-item / per-series override
 - **Multi-range buffered seek bar** — the seek bar visualizes every buffered range (not just the contiguous band), and a stalled-at-end detector completes the item cleanly when the stream freezes near the finish
 - **A/B repeat** — loop any segment of the video, visualized as a highlighted seek-bar region with repeat badges
-- **Video byte cache** — direct-play/direct-stream segments are cached to disk so backward seeks don't re-fetch
-- **Screenshot capture** — save the current frame via PixelCopy
-- **Subtitle AV-sync measurement** — press-and-hold to measure and correct audio/video/subtitle sync offset
+- **Video byte cache** (ExoPlayer on Android, direct-play/direct-stream only) — segments are cached to disk so backward seeks don't re-fetch
+- **Screenshot capture** — save the current frame (PixelCopy on Android, mpv frame capture on desktop)
+- **A/V sync sheet** — audio-delay adjustment (±30 s) with reset, on engines that support audio delay (mpv/LibVLC); subtitle delay is in the subtitle hub's Delay tab
 - **Subtitle sync preview** — live bidirectional preview with a cue stack of the played range and an offset slider (±30 s); malformed-track detection gates cue accumulation until a valid track is active
 - Per-item subtitle delay persistence
 - Free-form `mpv.conf` option parsing for power users
-- Adaptive bitrate streaming
+- Adaptive bitrate streaming (ExoPlayer live quality switching)
 - Intro skip and next episode auto-play with segment auto-skip (intro/outro/recap)
 - **Play On** — cast to and control other Jellyfin sessions, with a full-screen companion transport screen
-- Chromecast support via Google Cast SDK
-- Media session integration for lock screen and notifications
+- Chromecast support via Google Cast SDK (store builds)
+- Media session integration for lock screen and notifications (Android)
 - Sleep timer with configurable duration
 - Aspect ratio selection
 - Hardware/software decoder selection
 - Audio delay adjustment (ms)
 - Screen orientation toggle
 - Player lock screen overlay to prevent accidental touches
-- **Companion Dashboard** — view lyrics and transport controls alongside video playback
-- Tap-to-translate subtitle feature
+- **Companion Dashboard** — while casting, lyrics and transport controls replace the video surface
 
 **Subtitle system**
 
@@ -223,12 +222,12 @@ Click any section to expand. The full feature list is preserved — collapsed on
 - Shuffle and repeat modes
 - Playback speed control
 - Waveform-style seek bar
-- Real-time FFT audio visualizer
-- Synced and unsynced lyrics via LRCLIB API
-- 10-band equalizer with presets
+- Real-time FFT audio visualizer (Android)
+- Synced and unsynced lyrics — from your library first, LRCLIB as fallback
+- 10-band equalizer with presets, plus Bass Boost
 - Night Mode (loudness enhancement with configurable strength)
 - Dialogue Boost (vocal frequency equalization with configurable strength)
-- Audio normalization (ReplayGain), channel mix modes, dynamics compression, and dialogue de-noise
+- Audio normalization (ReplayGain), channel mix modes, dynamics compression (inside Night Mode); dialogue de-noise rides along with Dialogue Boost
 - Virtualizer (3D audio) and Reverb effect presets
 - Gapless playback and crossfade between tracks
 - Ambient Mode with animated color blobs derived from album art
@@ -282,12 +281,12 @@ Click any section to expand. The full feature list is preserved — collapsed on
 <summary><strong>Book reader</strong></summary>
 
 - Read comics (**CBZ/CBR**), **PDF**, and **EPUB** books in-app, straight from the detail screen (**Read** / **Continue**) — on Android, Android TV, and desktop
-- **Bookmarks** — save any position (page or exact EPUB spot) with per-book counts on the detail screen
+- **Bookmarks** — save any position (page or exact EPUB spot) with per-book counts on the detail screen; bookmarks roam across devices via companion-plugin profile sync, annotations back up with the opt-in `reader` namespace
 - **Highlights & notes** — select EPUB text to highlight in four colors (or underline), attach notes, and export everything to Markdown or JSON
 - **In-book search** — full-text EPUB search with jump-to-hit; PDF outline (table of contents) with page jumps
 - **EPUB typography** — light/sepia/dark themes, type size, font family, line height, margins, justification, and continuous-scroll mode; theme and type size settable per book
 - **Paged zoom & fit** — pinch-zoom with pan, double-tap toggle, and fit modes; zoomed PDF pages re-raster sharply (up to 3×)
-- **Read aloud (Android)** — system TTS with paragraph highlighting, auto chapter advance, sentence-level skip, and adjustable speed/pitch
+- **Read aloud (Android + Windows)** — system TTS / SAPI with paragraph highlighting, auto chapter advance, sentence-level skip, and adjustable speed (pitch on Android); macOS/Linux report it unavailable
 - **Sleep timer & auto-scroll** — stop read-aloud/auto-scroll after 5–60 minutes or at chapter end
 - **Chapter tick rail** — opt-in side ticks showing the current chapter in the table of contents; tap to jump, press-drag to scrub
 - **Book-aware detail screen** — cover hero, format badge, reading-progress card, chapter **Contents** row that deep-links into the reader, and "Mark as finished"
@@ -304,36 +303,36 @@ See [Book reader](./docs/book-reader.md) for the full guide.
 
 **Seerr integration**
 
-- Jellyseerr and Overseerr connection support
-- Discover trending, popular, and upcoming content
-- Request content via Radarr/Sonarr directly from the app
+- Jellyseerr/Overseerr connection — API key, Jellyfin, or Local sign-in, or **Via JellyPlay server** (the companion plugin brokers your Seerr session; no key on-device)
+- **Discover hub** — trending, popular, and upcoming feeds, category & person feeds, a full filter sheet, and saved filters
+- Request via Seerr — it routes to your Radarr/Sonarr services; on detail pages you can also **Add to Radarr/Sonarr** directly
 - **Full request management screen** with:
-  - Filter by request status (Pending, Approved, Declined, Processing, etc.)
-  - Filter by media type (All, Movies, TV)
-  - Sort by Recent or Modified, with ascending/descending toggle
-  - "My Requests Only" filter for admins
-  - Paginated request list with prev/next navigation
-- **Admin actions**: Approve, Decline, Retry, Delete requests (with confirmation timer)
-- **Remove from Radarr/Sonarr** action for processed requests
+  - Filter by status (All, Pending, Approved, Processing, Available, Unavailable, Failed) and media type (All, Movies, TV)
+  - Sort by Recent or Modified, with ascending/descending toggle, plus free-text search
+  - Admin-only **Mine** switch and **Coming Soon**, **Issues**, and **History** sections
+  - Paginated request list with prev/next navigation, and bulk select
+- **Admin actions**: Approve (including **Approve with options** — server/profile/folder/tags up front), Decline, Retry, Delete (two-tap timed confirm), **Remove from Radarr/Sonarr** when Seerr marks the media removable, plus bulk approve/decline
 - **Request Detail Bottom Sheet** — full metadata: poster, title, status badge, overview, request ID, TMDB ID, requester, date, quality profile, root folder, seasons, and download status
 - Per-request TMDB metadata enrichment (title, poster, year, overview)
 - **Anime-aware TV requests** — TMDB keyword detection auto-selects your Sonarr anime quality profile, root folder, and tags
-- Seerr detail pages for unavailable media
+- Seerr detail pages for any Seerr title (available titles link through to your Jellyfin copy when enabled)
 - Region configuration for streaming and discover content
-- **Radarr/Sonarr connection testing** with server discovery and force-import flows
+- **Radarr/Sonarr connection testing** — Seerr auto-discovery (admin account), manual servers, and plugin-brokered servers merged into one server list
 
 **Arr queue management**
 
-- Browse and manage **Radarr** and **Sonarr** queues directly in the app
-- Delete and re-download flow via the \*arr file-delete API
-- Per-series management screen (replaces per-episode redownload dialogs)
+Queue, calendar, and download-progress features need at least one configured Radarr/Sonarr (Seerr-discovered, manual, or plugin-brokered).
+
+- Browse and manage **Radarr** and **Sonarr** queues directly in the app (the **Activity Queue** screen)
+- Delete (remove / remove+search / blocklist+search, including bulk), **Grab**, **force-Import**, and an interactive **release search sheet** per queue row
 - Queue status, progress, and quality tracking
+- Per-series/per-movie **Manage** screens on details handle episode-file delete & re-download (the \*arr file-delete ladder), monitor toggles, and refresh/rescan/search
 
 **Calendar**
 
-- **Upcoming releases calendar** for movies and shows from your Radarr/Sonarr libraries
-- Month view with release badges and filtering by media type
-- Tap any date to see what's premiering
+- **Upcoming releases calendar** (Day/Week/Month/Agenda views; List/Backdrop/Cards presentations) merging Radarr/Sonarr — and, via the companion plugin, **Shoko** anime episodes
+- AND/OR tag filters (watchlist, watched, requested, in-library, monitored, downloaded, missing…), an unmonitored toggle, and first-day-of-week / 12–24 h preferences — all set on the calendar screen itself
+- Tap a date (or month cell) to see that day's premieres
 
 </details>
 
@@ -342,16 +341,21 @@ See [Book reader](./docs/book-reader.md) for the full guide.
 
 - Video downloads via WorkManager with progress tracking
 - Series downloads with episode selection (seasons pre-fetched when opening the sheet)
+- **Playlist downloads** — a playlist's Download opens a checklist sheet (Select all / Deselect all, quality chips, a size estimate and a not-enough-storage gate); the saved offline copy always holds every entry in order, the selection only narrows the queue
 - Queued, paused, resumed, and retried downloads with HTTP Range resumption
 - **Auto-retry budget** (3 attempts) with pause-reason tracking — network interruptions auto-resume; user-paused downloads stay paused
 - **Notification actions** — pause, resume, or cancel transfers straight from the progress notification
-- Offline playback for completed downloads
-- Offline Library browser organized by series
-- Offline Series view for downloaded episode browsing
+- **Smart auto-downloads** — a tri-state **Auto-Download New Episodes** mode (Instantly / Ask before download / Never — Never by default) with per-series policy chips, a download lookahead, a keep-downloads-for sweep, allowed servers, auto-delete after watching, and a check-now action
+- **Ask mode** — a "New episodes ready to download" card on the Downloads screen with per-item Download / Dismiss and Download all (dismissed prompts are not re-asked)
+- **Arm a series** — implicit when you download its episodes, or explicit from the "Arm a series" picker; armed series keep watching for new episodes even with nothing downloaded, and **Auto-Arm Series Tracked in Sonarr** arms Sonarr-monitored series for you
+- **Queue controls** — a persisted status filter (All / Active / Completed / Failed), bulk Pause all / Resume all / Cancel all / Retry all failed, series-grouped headers with artwork and an aggregate transfer bar, a per-row "More actions" menu, "Stream instead", and a storage quota bar
+- Offline playback for completed downloads — on Android and desktop
+- Offline Library browser organized by series; downloaded playlists open from their on-device copy
 - **Download details sheet** — full on-disk file inventory with sizes and a storage breakdown
 - **Freshness check & selective resync** — per-axis sync baselines (metadata, artwork, subtitles, trickplay, segments) with granular force-resync options
 - **Offline state sync** — favorite changes made offline sync back via an outbox with fan-out
 - Foreground notification with speed and ETA
+- **Download rings** _(companion plugin, arr-bridge)_ — live Radarr/Sonarr progress arcs on Home/Library posters and the detail hero for titles downloading server-side
 
 </details>
 
@@ -364,21 +368,20 @@ See [Book reader](./docs/book-reader.md) for the full guide.
 - Start a **watch party from any detail screen** — group creation, join, and queue seeding in one tap
 - Real-time playback sync with speed-to-sync and skip-to-sync correction
 - Server time synchronization for precise coordination
-- Player opens app-wide automatically when a joined group starts playing
-- In-player group chat
-- Group settings for repeat and shuffle modes
+- Player opens app-wide automatically when a joined group starts playing (Android)
+- Group settings for repeat and shuffle modes, plus an Ignore Wait toggle (don't pause for buffering members)
 
 **Play On / casting**
 
 - Cast to and control other Jellyfin sessions from the player
-- Chromecast support via Google Cast SDK
-- Media session integration for lock screen and notifications
+- Chromecast support via Google Cast SDK (store builds; Play On to Jellyfin sessions everywhere)
+- Media session integration for lock screen and notifications (Android)
 
 **Live TV & DVR**
 
 - Live TV channel browsing with current program info
 - Electronic Program Guide (EPG) with program timeline
-- **Delivery method selection** — choose Auto, Direct Stream, or Transcode per channel, with a live play-method badge (DIRECT/TRANSCODE) and on-error delivery-method fallback
+- **Delivery method selection** — one global Auto / Direct Stream / Transcode preference (Settings → Playback → Video & transcoding, or the in-player sheet), with a live play-method badge (DIRECT/TRANSCODE) and automatic transcode fallback on direct-stream errors
 - Direct Stream support for HTSP/HLS tuners (raw MPEG-TS passthrough)
 - DVR recording management
 
@@ -399,6 +402,7 @@ See [Book reader](./docs/book-reader.md) for the full guide.
 - User Statistics: Per-user playback history and statistics with charts
 - Stale Media Scanner: Detect unwatched/stale media with background scan worker
 - Watched Media Cleanup: Bulk cleanup of watched media with audit history log
+- **Companion-plugin admin tiles** _(plugin)_ — live transcode monitor with cancel, playback analytics, config backups, cross-user Hidden Content editor, Maintenance window controls, Seerr automations, Catch Up activity feed/summary, What's New jump links, and a usage-stats preview (tag-cache admin lives in the Poster & Media Tags studio; branding is configured in the plugin dashboard)
 
 **Plugin management**
 
@@ -439,15 +443,25 @@ then install **JellyPlay** from the catalog and restart.
 
 What it unlocks:
 
-- **Settings & profile sync** — opt-in per-user sync of preferences, search history, hidden-content (continue-watching) filters, book bookmarks/annotations and home layout across your devices: last-write-wins with server-side conflict previews (keep mine / take theirs), deletions that roam both ways, per-namespace selective sync with pending counts, restore points and export/import — live via SSE with background flushes and a silent push nudge when no live connection exists
+- **Settings & profile sync** — opt-in per-user sync of preferences, search history, continue-watching filters, book bookmarks/annotations, integrations, per-item playback prefs, smart/mood playlist definitions and home layout across your devices: last-write-wins with server-side conflict previews (keep mine / take theirs), deletions that roam both ways, per-namespace selective sync with pending counts, restore points and export/import — live via SSE with background flushes and a silent push nudge when no live connection exists
 - **Admin defaults** — tri-state (unset / suggested / forced) client defaults pushed to users from the plugin dashboard, with config backup/restore
 - **Events & messages** — new-media events, admin broadcasts and a rich inbox message system over per-user SSE streams
 - **Seerr bridge** — server-brokered Seerr single sign-on (password + Quick Connect) with a full catch-all API proxy, so no per-user Seerr tokens live on devices
 - **Newsletter** — the weekly server digest gets a real SMTP backend
-- **Ratings** — MDBList aggregates, TMDB episode/season ratings, and IMDb charts with server-held API keys and caching
+- **Ratings & detail enrichments** — MDBList aggregates, TMDB episode/season scores, OMDb awards/box office, Wikidata awards (titles and people), DoesTheDogDie content warnings, AniList reviews, and household reviews — server-held API keys, cached
 - **Custom & seasonal home rows** — Letterboxd / IMDb / MDBList lists and seasonal keyword rows resolved against your library
-- **Anime markers** — filler / recap / canon badges (AnimeFillerList + Tenrai) with MAL↔AniList mapping
+- **Anime markers** — filler / mixed / recap badges on episode lists (canon episodes show none; AnimeFillerList + Tenrai, MAL↔AniList mapping)
 - **Recommendations** — server-scored similar items (genres / tags / people / studios / franchise)
+- **Leaving Soon** — a dedicated screen and home row listing titles expiring soonest-first, with a reclaimable-size total and Keep / Postpone / Request-removal actions
+- **Catch Up** — a swipe/D-pad triage deck for unwatched backlog (Watched / Dismiss / Watchlist / Details, with Undo), plus an admin Catch Up feed
+- **Seerr automations (admin)** — a Jellyfin↔Seerr permission audit with one-tap Import users and Sync watchlist
+- **\*Arr bridge** — plugin-brokered Radarr/Sonarr servers (keys never leave the server) feeding the Activity Queue, calendar, Shoko calendar episodes, Bazarr links, and poster download rings
+- **Poster & Media Tags** — extended poster tags in five layouts (Corners/Bands/Caption/Summary/Minimal) covering quality, genres, languages, age rating, named ratings, awards, status, logos, custom rules, and people tags, with presets and JSON export/import; server tag-cache deltas via the plugin, local quality chips without it
+- **Video bookmarks** — "Add bookmark here" from the player overflow pins the timestamp on the seek bar; the Video bookmarks library (Movies/Series/Others) supports edit, merge-duplicates, batch time-offset, and orphan re-linking; pins roam via the plugin and mirror offline
+- **Spoiler Guard & Hidden Content** — enable/disable Spoiler Guard from any detail screen (15-minute snooze; pre-arm from Seerr details) while the plugin blurs artwork and strips spoilers server-side; one unified Hidden Content list (Everywhere / Continue Watching / Next Up / Home scopes) with search, Undo, and an admin cross-user editor
+- **Household reviews & Activity** — write your ½-star household review on any detail screen, and browse the household Activity feed (watched/favorited/reviewed) from the rail
+- **Maintenance mode** — manual or daily maintenance windows with a live countdown banner on Home and the login screen; admins control windows from the dashboard
+- **Branding** — server logo, splash, banner, and name on the login screen, configured in the plugin dashboard
 - **User data & transcode insights** — one-response personal ratings plus book-reader bookmark/notes sync, admin transcode dashboard data and per-user download progress
 
 Client-side architecture, sync semantics and the wire contract are documented in the [plugin guide](./docs/jellyplay-plugin.md).
@@ -510,37 +524,31 @@ Client-side architecture, sync semantics and the wire contract are documented in
 </details>
 
 <details>
-<summary><strong>Settings — 390+ options across 19 top-level sections</strong></summary>
+<summary><strong>Settings — 500+ options under 24 entrances in 7 categories</strong></summary>
 
-- **Player**: engine selection, decoder mode, audio passthrough, orientation, seek duration, gesture toggles, autoplay, controls timeout, preload buffer, force direct play, refresh rate/resolution matching, A/B repeat, AV-sync
-- **Audio**: default speed, gapless playback, crossfade, night mode, dialogue boost, equalizer, audio normalization, channel mix, dynamics compression, dialogue de-noise, virtualizer, reverb, volume memory, output device _(desktop)_
-- **Language**: app language, preferred audio & subtitle languages, **track-selection presets & language rules**, subtitle tester
-- **Subtitles**: language, style, trickplay, intro/outro skip (manual and auto), tap-to-translate, per-series role preferences
-- **SyncPlay**: progress reporting, auto-join, sync correction parameters
-- **Downloads**: connections preference, max cache size (with unlimited/0 option support)
-- **Storage**: offline media management, cache size, download location
-- **Visual**: dynamic theming, theme variant (Standard/Synthwave/Soothing/Monochrome/Vivid/Aurora/Sakura/Vector Pop), accent color, contrast level, OLED mode, streaming quality, performance mode, home backdrop
-- **Navigation**: overflow menu visibility, tablet navigation-rail toggle, hide header on scroll
-- **Account**: switch user, sign out / sign out from server, **server management** (primary & alternate addresses, failover, client certificates)
-- **Activity & insights**: favorites, watch-progress heatmap, Radarr/Sonarr activity queue, upcoming releases, Seerr requests
-- **Security**: PIN lock, biometric lock, auto-lock timer
+Settings opens on a flat, media-first root: 24 entrances grouped under seven non-clickable category headers (**Account**, **Activity & Insights**, **Media & Playback**, **Look & Feel**, **System & Data**, **Integrations**, **About**), with the account pinned on top. The big domains are hubs that split into leaf screens — **Playback** into Basics, Controls & gestures, Player chrome, Video & transcoding, Player engines, Skipping & segments, SyncPlay & casting, and Live TV & DVR; **Appearance** into Theme & display, Library views, Detail screen, Navigation & haptics, and Poster & Media Tags; **Home Screen** into Home display, Rows & layout, and Cards & badges. Expert rows (network diagnostics, audio fine-tuning, home/appearance tuning) sit behind the **Power User Mode** gate, and every row is findable from settings search, which deep-links straight to it with highlighting. In brief, per entrance:
+
+- **Profile / Power User Mode / Active Devices / Account**: server & user switching, sign out, **server management** (primary & alternate addresses, failover, client certificates), active sessions, and the advanced-rows gate itself
+- **Activity & Insights**: favorites, watch-progress heatmap, your activity feed, Radarr/Sonarr queue, upcoming releases, Seerr requests, household reviews
+- **Playback**: engine selection, decoder mode, audio passthrough, orientation, seek duration, gesture toggles, autoplay, controls timeout, preload buffer, force direct play, refresh rate/resolution matching, A/B repeat, AV-sync, intro/outro/recap skipping, SyncPlay & casting, Live TV/DVR recording defaults
+- **Audio Player**: default speed, gapless playback, crossfade, night mode, dialogue boost, equalizer, audio normalization, channel mix, dynamics compression, dialogue de-noise, virtualizer, reverb, volume memory, output device _(desktop)_
+- **Language & Subtitles**: app language, preferred audio & subtitle languages, subtitle style & tester, **track-selection presets & language rules**, per-series role preferences
+- **Appearance**: dynamic theming, theme variant (Standard/Synthwave/Soothing/Monochrome/Vivid/Aurora/Sakura/Vector Pop), accent color, contrast level, OLED mode, home backdrop, navigation customization, **Poster & Media Tags** studio (layouts, tag groups, rules & presets)
+- **Home Screen**: hero & layout, rows & sections, cards & badges, hidden content, pinned sections
+- **Performance**: performance profile/level, motion, image quality, ambient tuning
+- **Ambient**: TV screensaver and desktop idle screen — interval, Ken Burns effect, transition style, image categories, title overlay
+- **Storage & network**: used-space breakdown, cache clearing, Wi-Fi-only, concurrency/connections, offline mode, bandwidth & data-saver tuning (advanced rows behind Power User Mode)
+- **Downloads**: download quality, **smart auto-downloads** (tri-state mode, lookahead, keep-for sweep, Sonarr auto-arm), schedule, storage cap & location, Live Updates
+- **Notifications**: new-media notifications, quiet hours, per-library channels, newsletter delivery
+- **Security**: PIN lock, biometric lock, auto-lock timer, Kids Mode content filtering
 - **Privacy & Data**: clear cache/image cache/search history, sign out, factory reset
-- **Kids**: mode toggle, max content rating
-- **Screensaver**: interval, Ken Burns effect, transition style, image categories, title overlay
-- **Newsletter**: enable/disable, delivery day, notification badge
-- **Notifications**: new media notifications, quiet hours, per-library channels
-- **System**: admin dashboard entry, setup wizard, and the **desktop idle screen** (ambient "Ready to play" overlay)
-- **Live TV/DVR**: channel sources, EPG refresh, recording defaults
-- **Widget**: per-widget source configuration, refresh interval
-- **Accessibility**: color blind modes, blue light filter, reduce motion, haptic intensity, font scaling
+- **Backup & Restore**: export/import settings, per-category or full factory reset with a changed-count diff preview
+- **System**: admin dashboard entry, onboarding wizard, desktop idle-screen consent
+- **JellyPlay plugin**: companion-plugin features & settings/profile sync (only when the server plugin is present)
+- **Integrations**: **Seerr Integration** (direct API Key/Jellyfin/Local sign-in or Via JellyPlay server, feature toggles, Content Regions), **Radarr / Sonarr** (merged server list — plugin-brokered, manual, Seerr-discovered — auto-discovery, and connection testing; queue management lives on the Activity Queue screen), subtitle providers (Jellyfin/Wyzie/OpenSubtitles), Discord Rich Presence (calendar preferences live on the calendar screen itself)
 - **Experimental**: feature flags for in-development capabilities
-- **Seerr**: server URL, API key, feature toggles, regions
-- **Arr (Radarr/Sonarr)**: server URLs, API keys, connection testing, queue management
-- **Calendar**: enabled libraries, media-type filters
-- **About**: auto-generated open-source licenses (AboutLibraries), in-app update checker (auto-check toggle + manual check)
-- **Backup & Reset**: export/import settings, per-category or full factory reset
-- **Onboarding**: re-run setup wizard anytime
-- **Settings search**: find any setting instantly by name
+- **About**: version, auto-generated open-source licenses (AboutLibraries), in-app update checker (auto-check toggle + manual check, beta channel opt-in), What's New
+- **Settings search**: find any of the 540 searchable settings rows instantly by name
 
 </details>
 
@@ -551,33 +559,33 @@ Client-side architecture, sync semantics and the wire contract are documented in
 <details>
 <summary><strong>Tech Stack</strong></summary>
 
-| Category         | Technologies                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ |
-| Language         | Kotlin 2.3.21, Java 17                                                                                       |
-| UI               | Jetpack Compose (BOM 2026.06.01), Material 3, Material 3 Expressive                                          |
-| Build            | AGP 9.4.1, Gradle, KSP2                                                                                      |
-| TV               | Android TV Material, Leanback                                                                                |
-| Navigation       | Navigation 3                                                                                                 |
-| DI               | Koin 4.2.2 (Kotlin Multiplatform)                                                                            |
-| Multiplatform    | Compose Multiplatform 1.11.1 (shared core/features), libmpv via JNA (desktop)                                |
-| Storage          | Room 3.0.3 (androidx.room3), DataStore Preferences, AndroidX Security-Crypto                                 |
-| Background       | WorkManager, Coroutines, StateFlow                                                                           |
-| Video Players    | Media3/ExoPlayer 1.10.1, libmpv, LibVLC                                                                      |
-| Subtitles        | libass (ExoPlayer ASS/SSA), ASS/SSA & VTT parsing                                                            |
-| Book Reader      | PDFBox 3.0.5 (desktop) / pdfbox-android 2.0.27.0, junrar 8.1.1 (CBR), vendored epub.js 0.3.93 + JSZip 3.10.1 |
-| Audio Effects    | Android Equalizer, LoudnessEnhancer, Virtualizer, Reverb                                                     |
-| Media Session    | Media3 Session, Media3 Cast                                                                                  |
-| Casting          | Google Play Services Cast, DLNA/UPnP                                                                         |
-| Networking       | OkHttp 5.4.0, Jellyfin SDK 1.8.12, kotlinx.serialization 1.11.0                                              |
-| Images           | Coil 3.4.0 (3.5.0 on Android, with BlurHash), Palette (color extraction)                                     |
-| Typography       | Google Fonts (Compose integration)                                                                           |
-| Markdown         | multiplatform-markdown-renderer (release notes, plugin changelogs)                                           |
-| Pagination       | Paging 3                                                                                                     |
-| Text Recognition | ML Kit                                                                                                       |
-| Biometrics       | AndroidX Biometric                                                                                           |
-| Testing          | JUnit 4, MockK, Espresso, Compose UI Test, Robolectric, UIAutomator, OkHttp MockWebServer, Room Testing      |
-| Code Quality     | Kover (coverage), R8 Full Mode, KSP2, CodeQL                                                                 |
-| Performance      | Baseline Profiles (Macro Benchmark, phone & TV generators)                                                   |
+| Category         | Technologies                                                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Language         | Kotlin 2.4.21, Java 17                                                                                                  |
+| UI               | Jetpack Compose (BOM 2026.09.00), Material 3, Material 3 Expressive                                                     |
+| Build            | AGP 9.5.3, Gradle 9.9.2, KSP 2.3.14 (KSP2)                                                                              |
+| TV               | Android TV Material, Leanback                                                                                          |
+| Navigation       | Navigation 3 (1.2.2)                                                                                                   |
+| DI               | Koin 4.2.2 (Kotlin Multiplatform)                                                                                      |
+| Multiplatform    | Compose Multiplatform 1.12.2 (shared core/features), libmpv via JNA (desktop)                                          |
+| Storage          | Room 3.0.3 (androidx.room3), DataStore Preferences, AndroidX Security-Crypto                                           |
+| Background       | WorkManager, Coroutines, StateFlow                                                                                     |
+| Video Players    | Media3/ExoPlayer 1.11.1, libmpv, LibVLC 3.7.8                                                                           |
+| Subtitles        | libass via ass-media (ExoPlayer ASS/SSA), ASS/SSA & VTT parsing                                                         |
+| Book Reader      | PDFBox 3.0.8 (desktop) / pdfbox-android 2.0.27.0, junrar 8.1.2 (CBR), vendored epub.js 0.3.93 + JSZip 3.10.1, KCEF (desktop EPUB host) |
+| Audio Effects    | Android Equalizer, LoudnessEnhancer, Virtualizer, Reverb                                                               |
+| Media Session    | Media3 Session, Media3 Cast                                                                                            |
+| Casting          | Google Play Services Cast, DLNA/UPnP                                                                                   |
+| Networking       | OkHttp 5.5.1, Jellyfin SDK 1.8.12, kotlinx.serialization 1.13.0                                                        |
+| Images           | Coil 3.6.3 (with BlurHash), Palette (color extraction)                                                                 |
+| Typography       | Google Fonts (Compose integration); OFL-licensed fonts bundled in the F-Droid flavor                                   |
+| Markdown         | multiplatform-markdown-renderer (release notes, plugin changelogs)                                                     |
+| Pagination       | Paging 3                                                                                                               |
+| Push             | UnifiedPush connector (Android) — companion-plugin push through any UnifiedPush distributor app                       |
+| Biometrics       | AndroidX Biometric                                                                                                     |
+| Testing          | JUnit 4, MockK, Espresso, Compose UI Test, Robolectric, UIAutomator, OkHttp MockWebServer, Room Testing                |
+| Code Quality     | Kover (coverage), R8 Full Mode, CodeQL, LeakCanary (debug builds)                                                      |
+| Performance      | Baseline Profiles (Macrobenchmark generator for the phone flavor; TV is a tracked gap)                                 |
 
 </details>
 
@@ -586,7 +594,7 @@ Client-side architecture, sync semantics and the wire contract are documented in
 ## Requirements
 
 - Android 9.0 (API 28) or later
-- JDK 17
+- JDK 17 as the build toolchain — Gradle's daemon itself runs on JDK 21 (`gradle/gradle-daemon-jvm.properties` pins it and Gradle provisions it automatically when it is missing)
 - Android Studio with Android SDK (compileSdk 37)
 - A Jellyfin server (10.x or 12.x) for authentication and playback
 - Optional: the [JellyPlay companion server plugin](https://github.com/raulshma/jellyfin-plugin-jellyplay) (Jellyfin 12.x / .NET 10 hosts) — unlocks settings sync, Seerr SSO, the newsletter backend, ratings, custom home rows and more; everything degrades gracefully without it
@@ -602,7 +610,8 @@ Client-side architecture, sync semantics and the wire contract are documented in
 <summary><strong>Prerequisites</strong></summary>
 
 - Android Studio or Gradle CLI
-- JDK 17
+- JDK 17 (build toolchain); the Gradle daemon runs on JDK 21 and is provisioned automatically when missing
+- 7-Zip on PATH for the desktop build's bundled-libmpv fetch (Windows)
 </details>
 
 ### Build Commands
@@ -612,7 +621,8 @@ Client-side architecture, sync semantics and the wire contract are documented in
 ./gradlew assemblePhoneStoreDebug
 ./gradlew assembleTvStoreDebug
 
-# Release builds (store line; ships arm64-v8a + universal APKs).
+# Release builds (store line; the release lane adds the universal APK
+# with -PbuildUniversal=true).
 # -PversionName=X.Y.Z or X.Y.Z-beta.N names the release and sets its versionCode
 ./gradlew assemblePhoneStoreRelease
 ./gradlew assembleTvStoreRelease
@@ -622,11 +632,12 @@ Client-side architecture, sync semantics and the wire contract are documented in
 ./gradlew assemblePhoneFdroidDebug
 ./gradlew :app:assemblePhoneFdroidRelease -PabiFilter=arm64-v8a
 
-# Desktop (JVM; Windows tested, macOS/Linux build-from-source and untested)
+# Desktop (JVM): run, or package the native installer for the current OS
 ./gradlew :apps:desktop:run
+./gradlew :apps:desktop:packageDistributionForCurrentOS   # MSI / DMG / deb / rpm
 ```
 
-The project uses two product-flavor dimensions — `platform` (`phone`, standard mobile, or `tv`, Android TV with Leanback launcher) × `distribution` (`store`, the Play/GMS line, or `fdroid`, the GMS-free F-Droid line; tv×fdroid is disabled). Store release builds ship `arm64-v8a` and universal APKs; debug builds additionally produce `x86_64` and `x86` APKs for emulators and legacy Android TV system images. F-Droid release builds are per-ABI with an abiIndex-bumped versionCode (see `tools/fdroid/README.md`).
+The project uses two product-flavor dimensions — `platform` (`phone`, standard mobile, or `tv`, Android TV with Leanback launcher) × `distribution` (`store`, the Play/GMS line, or `fdroid`, the GMS-free F-Droid line; tv×fdroid is disabled). Every build is `arm64-v8a`-only by default: add the emulator ABIs with `-PextraAbis=x86_64,x86` (`x86` is for 32-bit-only Android TV system images, API 30 and older), and opt into the sideload-only universal APK — every ABI of every native player stack — with `-PbuildUniversal=true`. F-Droid release builds are per-ABI with an abiIndex-bumped versionCode (see `tools/fdroid/README.md`).
 
 <details>
 <summary><strong>Desktop playback: bundled libmpv (Windows)</strong></summary>
@@ -662,8 +673,8 @@ dialog instead of a silent black screen.
 
 ### Setup
 
-1. Install the [Requirements](#requirements): JDK 17, Android Studio with SDK 37 (compileSdk), and a Jellyfin server (10.x or 12.x) to develop against.
-2. Clone the repo and open it in Android Studio — Gradle sync pulls the wrapper, KMP toolchains, and the bundled libmpv fetch (see below).
+1. Install the [Requirements](#requirements): JDK 17 (plus the auto-provisioned JDK 21 daemon), Android Studio with SDK 37 (compileSdk), and a Jellyfin server (10.x or 12.x) to develop against.
+2. Clone with submodules and open the repo in Android Studio — `git clone --recurse-submodules` (the `jellyfin-plugin-jellyplay` submodule carries the committed settings catalog a datastore golden-file test opens). Gradle sync pulls the wrapper, KMP toolchains, and the bundled libmpv fetch (see below).
 3. Point the app at a local server (e.g. `http://<LAN-IP>:8096`) during onboarding, or use the seeded Docker server from `tools/e2e/bootstrap-jellyfin.sh`.
 
 > The repo is Kotlin Multiplatform: day-to-day feature work happens in `shared/` (commonMain + platform `androidMain`/`jvmMain` actuals). `app/` is the only Android-only module.
@@ -674,31 +685,41 @@ dialog instead of a silent black screen.
 | :-------------- | :--------------------------------- | :------------------------------------------------------------------------------------------ |
 | Android phone   | `./gradlew :app:installPhoneStoreDebug` | Needs a device/emulator connected via adb, or run the `app` config from Android Studio      |
 | Android TV      | `./gradlew :app:installTvStoreDebug`    | Same, on a TV device/emulator                                                               |
-| Windows desktop | `./gradlew :apps:desktop:run`      | First run fetches a pinned `libmpv-2.dll` — needs 7-Zip on PATH (see [Building](#building)) |
+| Desktop         | `./gradlew :apps:desktop:run`      | On Windows the first run fetches a pinned `libmpv-2.dll` — needs 7-Zip on PATH (see [Building](#building)); macOS/Linux load the system libmpv |
 
 ### Tests & verification
 
+CI runs on PRs and `main`/`kmp-alpha` pushes only — pushes to `dev/*` branches are unverified, so run the lanes for the modules you touched:
+
 ```bash
-# JVM tests for a shared KMP module
+# JVM tests for a shared KMP module (commonTest included)
 ./gradlew :shared:core:data:jvmTest
 
-# Android unit tests (flavor-aware)
-./gradlew :app:testPhoneStoreDebugUnitTest
+# Android-side code: the Robolectric host-test lane plus a compile check
+./gradlew :shared:feature:settings:testAndroidHostTest :shared:feature:settings:compileAndroidMain
+
+# App unit suites (flavor-aware)
+./gradlew :app:testPhoneStoreDebugUnitTest :app:testTvStoreDebugUnitTest
 
 # Desktop unit tests (includes the Koin-registration guard)
 ./gradlew :apps:desktop:test
+
+# Repo-wide guards: compose-resource string parity, settings catalog freshness
+./gradlew checkStrings checkSettingsCatalog
 
 # Coverage report (opt-in flag required)
 ./gradlew koverHtmlReport -PenableCoverage
 ```
 
+Combine two or three touched module tasks in a single `./gradlew` call to amortize startup, but run at most two heavy lanes at once — four heavy lanes together can OOM-kill the Gradle daemon. Narrow a failing test with `--tests '*TestName*'` before running the full module lane.
+
 ### Local E2E & verification lanes
 
-`tools/e2e/` ships the driver scripts used by the project's verification passes:
+`tools/e2e/` ships the driver scripts used by the project's verification passes (read `docs/e2e/device-qa-protocol.md` before the first adb tap of a device pass; pass reports land in `docs/e2e/`):
 
 - `bootstrap-jellyfin.sh` — spins up a local Jellyfin in Docker at `http://localhost:8096` (user `harness` / `harness-e2e-pass`) seeded with generated test media; requires Docker and ffmpeg.
 - Desktop lanes: `desktop-session-pass.sh`, `msi-boot-pass.sh`, `desktop-native-dialog-pass.sh`, `desktop-native-dialog-flows-pass.sh`.
-- Physical-device lanes (adb + UiAutomator): `device-locale-pass.sh`, `device-pip-pass.sh`.
+- Physical-device lanes (adb + UiAutomator): `device-locale-pass.sh`, `device-pip-pass.sh`, and `device-settings-smoke-pass.sh` (the release gate that walks every settings sub-screen on a release build).
 
 ### Tips
 
@@ -713,21 +734,26 @@ dialog instead of a silent black screen.
 <details>
 <summary><strong>CI/CD</strong></summary>
 
-A GitHub Actions workflow (`.github/workflows/release.yml`) automates release builds:
+Ten GitHub Actions workflows under `.github/workflows/` build, verify and ship JellyPlay:
 
-- Triggered on push to `v[0-9]+*` or `release/**` branches
-- Auto-calculates version from branch name with git tag-based patch incrementing
-- Builds signed release APKs for both phone and TV flavors
-- Publishes APKs to GitHub Releases with auto-generated release notes
+**Continuous integration**
 
-Two more workflows run alongside it:
+- `kmp-build.yml` — the gate. On pushes to `main`/`master`/`kmp-alpha`, every PR (doc-only PRs are skipped) and callable from other workflows: builds every `shared/` module's JVM + Android targets and runs its `jvmTest` suite (Ubuntu — the task lists are derived from `settings.gradle.kts` and ratcheted by `SharedModuleCiLaneGuardTest`), runs the app's phone/TV unit suites plus every `androidHostTest` lane and a compose-resources guard on the built APK, runs `:apps:desktop:test` (home of the Koin-registration guard), and packages the desktop app on Ubuntu, Windows and macOS. A full R8 F-Droid release smoke build runs on non-PR events.
+- `codeql.yml` — CodeQL security analysis on pushes/PRs to `main`, plus a weekly scheduled scan.
 
-- `.github/workflows/codeql.yml` — CodeQL security analysis on pushes/PRs to `main`, plus a weekly scheduled scan
-- `.github/workflows/deploy-pages.yml` — publishes the landing page to GitHub Pages on pushes to `release-web`
+**Release channels**
 
-A fourth workflow keeps the Kotlin Multiplatform tree honest:
+- `release.yml` — stable releases. Triggered on push to `v[0-9]+*` or `release/**` branches (dashed pre-release names are excluded); auto-calculates the version from the branch name with git tag-based patch incrementing, builds signed release APKs for the phone and TV flavors plus desktop installers for Linux, Windows and macOS, and opens a **draft** GitHub Release with auto-generated release notes for manual review and publishing. The same run cuts the matching desktop alpha pre-release.
+- `kmp-release.yml` — desktop alpha channel: a push to `release-alpha/**` packages the desktop installers and publishes them as a pre-release that is never marked "latest".
+- `beta-release.yml` — Android beta channel: a push to `release-beta/**` runs the `kmp-build` gate, builds the phone and TV APKs, checks every APK's `versionCode` against the version scheme and publishes a pre-release that is never marked "latest".
+- `fdroid-release.yml` — when a stable release is published, builds the reproducible F-Droid APKs and attaches the developer-signed binaries to that release.
+- `fdroid-determinism.yml` — weekly double build on the F-Droid buildserver toolchain that byte-compares the two APK sets.
 
-- `.github/workflows/kmp-build.yml` — on pushes to `main`/`master`/`kmp-alpha` and every PR, compiles all configured targets of the `shared/` tree (JVM + Android) on Ubuntu, Windows, and macOS, runs the full `jvmTest` suite per shared module, and runs `:apps:desktop:test` (home of the Koin-registration guard)
+**Maintenance**
+
+- `generate-baseline-profiles.yml` — weekly (or manual) Gradle Managed Device run that regenerates the baseline profiles and opens a refresh PR.
+- `startup-benchmark.yml` — weekly (or manual) startup benchmark report.
+- `deploy-pages.yml` — publishes the landing page to GitHub Pages on pushes to `release-web`.
 
 </details>
 
@@ -739,23 +765,26 @@ A fourth workflow keeps the Kotlin Multiplatform tree honest:
 <summary><strong>Permissions</strong></summary>
 
 | Permission                          | Purpose                                                                                               |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `INTERNET`                          | Jellyfin API access and media playback                                                                |
-| `ACCESS_NETWORK_STATE`              | Network connectivity monitoring                                                                       |
-| `ACCESS_WIFI_STATE`                 | WiFi state for server discovery and streaming                                                         |
-| `ACCESS_LOCAL_NETWORK`              | Android 17+ (API 37) runtime permission for LAN server discovery and direct local-network connections |
-| `CHANGE_WIFI_MULTICAST_STATE`       | Jellyfin server auto-discovery                                                                        |
-| `WAKE_LOCK`                         | Keeps CPU/Wi-Fi awake during backgrounded streaming playback                                          |
-| `FOREGROUND_SERVICE`                | Foreground service for playback and downloads                                                         |
-| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Media playback foreground service type                                                                |
-| `FOREGROUND_SERVICE_DATA_SYNC`      | Download worker foreground service type                                                               |
-| `POST_NOTIFICATIONS`                | Playback, download, and widget notifications                                                          |
-| `MODIFY_AUDIO_SETTINGS`             | Audio effects (equalizer, loudness, virtualizer)                                                      |
-| `RECORD_AUDIO`                      | Required by the real-time audio visualizer                                                            |
-| `USE_BIOMETRIC`                     | Biometric authentication (fingerprint/face)                                                           |
-| `REQUEST_INSTALL_PACKAGES`          | In-app self-update from GitHub Releases                                                               |
-| `SYSTEM_ALERT_WINDOW`               | Overlay media-controller card                                                                         |
-| `WRITE_EPG_INPUT`                   | Publishes Watch Next / EPG rows on Android TV                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `INTERNET`                          | Jellyfin API access and media playback                                                                 |
+| `ACCESS_NETWORK_STATE`              | Network connectivity monitoring                                                                        |
+| `ACCESS_WIFI_STATE`                 | WiFi state for server discovery and streaming                                                          |
+| `ACCESS_LOCAL_NETWORK`              | Android 17+ (API 37) runtime permission for LAN server discovery and direct local-network connections  |
+| `CHANGE_WIFI_MULTICAST_STATE`       | Jellyfin server auto-discovery                                                                         |
+| `WAKE_LOCK`                         | Keeps CPU/Wi-Fi awake during backgrounded streaming playback                                           |
+| `FOREGROUND_SERVICE`                | Foreground service for playback and downloads                                                          |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Media playback foreground service type                                                                 |
+| `FOREGROUND_SERVICE_DATA_SYNC`      | Download worker foreground service type                                                                |
+| `POST_NOTIFICATIONS`                | Playback, download, and widget notifications                                                           |
+| `UPDATE_OWN_LIVE_UPDATE`            | Android 16 "Live Updates": opt-in special access that promotes the download-progress notification to the top of the shade |
+| `MODIFY_AUDIO_SETTINGS`             | Audio effects (equalizer, loudness, virtualizer)                                                       |
+| `RECORD_AUDIO`                      | Required by the real-time audio visualizer                                                             |
+| `USE_BIOMETRIC`                     | Biometric authentication (fingerprint/face)                                                            |
+| `REQUEST_INSTALL_PACKAGES`          | In-app self-update from GitHub Releases (removed in the F-Droid flavor — F-Droid delivers updates)    |
+| `SYSTEM_ALERT_WINDOW`               | Overlay media-controller card                                                                          |
+| `WRITE_EPG_INPUT`                   | Publishes Watch Next / EPG rows on Android TV                                                          |
+
+Most rows are declared by hand in `app/src/main/AndroidManifest.xml` and the data module's manifest; `USE_BIOMETRIC` and a few unlisted ones (`RECEIVE_BOOT_COMPLETED`, legacy external-storage and fingerprint aliases) arrive through merged library manifests.
 
 </details>
 
@@ -770,19 +799,21 @@ The codebase is Kotlin Multiplatform: features and core live in the `shared/` KM
 
 ```
 apps/
-  desktop/                Windows desktop shell (Compose Multiplatform; libmpv engine via JNA) — preview
+  desktop/                Desktop shell (Compose Multiplatform; libmpv engine via JNA; MSI / DMG / deb / rpm packaging) — preview
 app/                      Android application module (deep links, widgets, Cast, PiP host activity, shortcuts, TV)
 shared/
   core/
     concurrency/          Coroutine utilities (map-concurrent, task bundling, cancellation-safe runCatching)
-    model/                Pure Kotlin data models (111 model files)
+    model/                Pure Kotlin data models (183 model files)
     designsystem/         Theming (8 variants), colors, shapes, typography, motion
-    datastore/            DataStore preferences (390+ settings), encrypted credentials, OS keyring seam
-    database/             Room KMP database (20 DAOs), v57 migration chain
-    network/              Jellyfin API clients, Radarr/Sonarr (Arr) clients, Seerr client, TMDB, LRCLIB, Wyzie/OpenSubtitles, GitHub Releases, server discovery, address failover
+    datastore/            DataStore preferences (500+ settings), encrypted credentials, OS keyring seam
+    database/             Room KMP database (25 entities, 22 DAOs), v65 migration chain
+    network/              Jellyfin API clients, Radarr/Sonarr (Arr) clients, Seerr client, TMDB, LRCLIB, Wyzie/OpenSubtitles, GitHub Releases, server discovery, address failover, companion-plugin routes
     data/                 Repositories, playback managers, audio effects, SyncPlay, downloads; Android-only machinery (workers, receivers, media session, Cast, notifications) lives in its androidMain
     ui/                   Shared UI components, adaptive layouts, TV focus, animations, navigation; Android shims (biometric, WebView trailer, TV bits) in its androidMain
     player-contract/      Engine-agnostic MediaEngine contract + engine-shared machinery
+    i18n-tools/           Plain-JVM leaf for the string-table tooling: counted-key grammar, locale propagation, resource-tree discovery behind the string-parity ratchet (no module depends on it)
+    test-fixtures/        Test doubles shared across feature `jvmTest` lanes (test-scoped only — never a main source set dependency)
   feature/
     auth/                 Server selection and authentication
     onboarding/           First-run setup wizard (10-step preferences)
@@ -810,10 +841,10 @@ shared/
     shortcuts/            App shortcuts (static + dynamic, e.g. Continue Listening)
     subtitle-tester/      Subtitle parser & styling test harness (dev/diagnostic tool, Android-only)
     shell/                Shell-graph aggregator (appSections nav graph + ShellHostHooks shared by the Android and desktop shells)
-baselineprofile/         Baseline profile generator for phone startup optimization
-tools/                   Dev/CI drivers: e2e/ (bootstrap-jellyfin; desktop-session / msi-boot / native-dialog passes — desktop lane scripts; device-locale / device-pip passes — physical-phone adb+uiautomator lanes), perf/ (desktop-baseline.sh), and the gitignored mpv/ drop-in dir for libmpv-2.dll (wired into :apps:desktop:test, see Building)
+baselineprofile/         Baseline profile + startup/scroll macrobenchmark generator for the phone flavor (TV is a tracked gap)
+tools/                   Dev/CI drivers: e2e/ (bootstrap-jellyfin; desktop-session / msi-boot / native-dialog passes — desktop lane scripts; device-locale / device-pip / device-settings-smoke passes — physical-phone adb+uiautomator lanes), fdroid/ (APK policy checks, reproducibility and buildserver drivers), perf/ (desktop-baseline.sh), font/ (fetch/subset tooling for the F-Droid flavor's bundled fonts), and the gitignored mpv/ drop-in dir for libmpv-2.dll (wired into :apps:desktop:test, see Building)
 website/                 Landing page (GitHub Pages)
-docs/                    Documentation guides
+docs/                    User guides, decision records (docs/adr), domain context (docs/context), device and desktop QA passes (docs/e2e), the F-Droid runbook (docs/fdroid) and performance baselines (docs/perf)
 ```
 
 </details>
@@ -831,6 +862,7 @@ Looking for setup, integration, or troubleshooting guides?
 - [SyncPlay watch parties](./docs/syncplay-guide.md) — synchronized group playback
 - [Offline downloads](./docs/offline-downloads.md) — download media for travel
 - [Music player & synced lyrics](./docs/lyrics-music-player.md) — get the most out of your library
+- [Android Auto](./docs/android-auto.md) — browse and play music from the car
 - [Book reader](./docs/book-reader.md) — read comics, PDFs, and EPUBs in-app
 - [Player engines comparison](./docs/player-engines.md) — ExoPlayer vs libmpv vs LibVLC
 - [Playback progress sync](./docs/playback-progress-sync.md) — how watch progress is reported and synced
@@ -862,18 +894,19 @@ Other open-source projects in the Jellyfin ecosystem:
 <details>
 <summary><strong>At a Glance</strong></summary>
 
-| Metric                | Value                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Gradle modules        | 37 (app + 9 shared core + 25 shared feature + desktop shell + baseline profile)                                                |
-| Feature modules       | 25 (KMP, under `shared/feature/`)                                                                                              |
-| Configurable settings | 390+                                                                                                                           |
-| Data models           | 111                                                                                                                            |
-| API clients           | 20+                                                                                                                            |
-| Room DAOs             | 20                                                                                                                             |
-| Supported languages   | 9 (English, Deutsch, Español, Français, Italiano, Português, 日本語, 한국어, 中文)                                             |
-| External integrations | Jellyfin, Jellyseerr/Overseerr, Radarr, Sonarr, LRCLIB, TMDB, Wyzie, OpenSubtitles, GitHub Releases (self-update), Google Cast |
-| Min SDK               | 28 (Android 9.0)                                                                                                               |
-| Target/Compile SDK    | 37                                                                                                                             |
+| Metric                | Value                                                                                                                                                                  |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gradle modules        | 40 (app + 9 shared core + 2 core tooling + 26 shared feature + desktop shell + baseline profile)                                                                      |
+| Feature modules       | 26 (KMP, under `shared/feature/`)                                                                                                                                      |
+| Configurable settings | 500+ (540 searchable settings rows under 24 entrances in 7 categories)                                                                                                 |
+| Data models           | 183                                                                                                                                                                    |
+| API clients           | 23+                                                                                                                                                                    |
+| Room schema           | v65 — 25 entities, 22 DAOs                                                                                                                                             |
+| Theme variants        | 8, plus 9 accent swatches and 3 contrast levels                                                                                                                        |
+| Supported languages   | 9 (English, Deutsch, Español, Français, Italiano, Português, 日本語, 한국어, 中文)                                                                                     |
+| External integrations | Jellyfin, Jellyseerr/Overseerr, Radarr, Sonarr, Shoko, Bazarr, LRCLIB, TMDB, AniList, MDBList, IMDb charts, Wikidata, DoesTheDogDie, Wyzie, OpenSubtitles, GitHub Releases (self-update), Google Cast, UnifiedPush |
+| Min SDK               | 28 (Android 9.0)                                                                                                                                                       |
+| Target/Compile SDK    | 37                                                                                                                                                                     |
 
 </details>
 

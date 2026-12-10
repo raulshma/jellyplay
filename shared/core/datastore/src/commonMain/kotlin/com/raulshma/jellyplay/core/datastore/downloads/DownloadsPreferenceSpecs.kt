@@ -202,7 +202,7 @@ object DownloadsPreferenceSpecs {
          * The gh-225 follow-up opt-in: when ON, the auto-download pass ARMS
          * every Sonarr-monitored series (ADR-0015 arm rows) even with zero
          * downloaded episodes, so the pass keeps checking them like any
-         * other armed series. The consumer wave reads the slice field; the
+         * other armed series. The consumer batch reads the slice field; the
          * flag itself is a plain boolean like [WIFI_ONLY_DOWNLOADS] — no
          * cross-key invariant, no band, no namespacing.
          */

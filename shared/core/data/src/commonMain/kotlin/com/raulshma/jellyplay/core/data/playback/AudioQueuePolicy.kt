@@ -7,7 +7,7 @@ package com.raulshma.jellyplay.core.data.playback
  * and desktop's mpv `DesktopAudioQueueManager`
  * (apps/desktop), whose class-KDoc parity table was the semantic pin until
  * this extraction (it now points HERE). Every function takes plain inputs
- * (sizes, indices, the Int repeat-mode encoding, positions, timestamps) and
+ * (sizes, indices, the [AudioRepeatMode], positions, timestamps) and
  * returns a decision; NO ExoPlayer, NO mpv, NO Android imports, no side
  * effects — the adapters keep the effects (engine writes, StateFlow
  * publishes, undo-snapshot pushes).
@@ -16,7 +16,7 @@ package com.raulshma.jellyplay.core.data.playback
  * (`PlaybackVolumePolicy` precedent): cross-module callers are exactly the
  * two queue-manager adapters, nothing else.
  *
- * ## Invariants (each pinned by `AudioQueuePolicyTest`, jvmTest)
+ * ## Invariants (each pinned by `AudioQueuePolicyTest`, commonTest)
  *  - ADVANCE RULE ([nextIndex]): mid-queue → +1; at the tail → 0 under
  *    repeat ALL or ONE, else null (blocked). An empty queue is always null.
  *    Desktop called this rule in THREE places (manual skipToNext, ENDED
@@ -25,7 +25,7 @@ package com.raulshma.jellyplay.core.data.playback
  *    null` head subsumes that guard, so all three copies reduce to this
  *    one function with zero behavior drift.
  *  - RETREAT RULE ([previousIndex]): mirror image — mid-queue → -1; at the
- *    head → lastIndex under repeat ≥ ALL, else null.
+ *    head → lastIndex under repeat ALL/ONE, else null.
  *  - SKIP-PREVIOUS RESTART ([skipsPreviousRestart]): strictly greater than
  *    the threshold — position == threshold does NOT restart (both adapters
  *    pinned `>`; default [SKIP_PREVIOUS_RESTART_THRESHOLD_MS] = 3 s).
@@ -47,20 +47,6 @@ package com.raulshma.jellyplay.core.data.playback
  *    ended); ticks are 100-ns units; total, 0/0 → 0.
  */
 object AudioQueuePolicy {
-
-    /** [AudioQueueManager.repeatMode] encoding: 0 = off, 1 = all, 2 = one. */
-    const val REPEAT_NONE: Int = 0
-
-    /** Wrap-to-head boundary for both [nextIndex] and [previousIndex]. */
-    const val REPEAT_ALL: Int = 1
-
-    /**
-     * Repeat-one. Manual/auto advance treats it like [REPEAT_ALL] for
-     * wrapping (the engine replays the row itself under media3); the desktop
-     * ENDED path short-circuits to an engine replay before consulting
-     * [nextIndex].
-     */
-    const val REPEAT_ONE: Int = 2
 
     /** Production default for [skipsPreviousRestart]'s threshold. */
     const val SKIP_PREVIOUS_RESTART_THRESHOLD_MS: Long = 3_000L
@@ -113,27 +99,30 @@ object AudioQueuePolicy {
     /**
      * The advance/wrap rule shared by manual skip-to-next, natural-end
      * auto-advance and next-item prefetch: +1 mid-queue; wrap to 0 at the
-     * tail under repeat ALL/ONE; null = blocked (RepeatNone at the tail, or
+     * tail under repeat ALL/ONE; null = blocked (repeat OFF at the tail, or
      * an empty queue — total, so callers need no separate emptiness guard).
-     * A null result pushes NO undo snapshot in the adapters.
+     * A null result pushes NO undo snapshot in the adapters. Repeat-one
+     * wraps here like repeat-all for manual advance (the engine replays the
+     * row itself under media3); the desktop ENDED path short-circuits to an
+     * engine replay before consulting this rule.
      */
-    fun nextIndex(index: Int, queueSize: Int, repeatMode: Int): Int? = when {
+    fun nextIndex(index: Int, queueSize: Int, repeatMode: AudioRepeatMode): Int? = when {
         queueSize <= 0 -> null
         index < queueSize - 1 -> index + 1
-        repeatMode >= REPEAT_ALL -> 0
+        repeatMode != AudioRepeatMode.OFF -> 0
         else -> null
     }
 
     /**
      * Mirror of [nextIndex] for skip-to-previous: -1 mid-queue; wrap to the
-     * last row at the head under repeat ≥ ALL; null = blocked (callers
+     * last row at the head under repeat ALL/ONE; null = blocked (callers
      * no-op without an undo snapshot). ALWAYS consulted after
      * [skipsPreviousRestart] — the restart branch never moves the cursor.
      */
-    fun previousIndex(index: Int, queueSize: Int, repeatMode: Int): Int? = when {
+    fun previousIndex(index: Int, queueSize: Int, repeatMode: AudioRepeatMode): Int? = when {
         queueSize <= 0 -> null
         index > 0 -> index - 1
-        repeatMode >= REPEAT_ALL -> queueSize - 1
+        repeatMode != AudioRepeatMode.OFF -> queueSize - 1
         else -> null
     }
 

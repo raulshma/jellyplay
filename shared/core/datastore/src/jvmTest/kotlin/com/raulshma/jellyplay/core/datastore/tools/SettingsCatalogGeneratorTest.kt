@@ -138,6 +138,7 @@ class SettingsCatalogGeneratorTest {
                 "force_transcode_above_height",
                 "autoplay_episode_limit",
                 "pause_screensaver_after_minutes",
+                "pause_details_delay_seconds",
                 "next_up_button_preroll_sec",
                 "home_hero_slideshow_interval_sec",
                 "home_card_corner_radius",

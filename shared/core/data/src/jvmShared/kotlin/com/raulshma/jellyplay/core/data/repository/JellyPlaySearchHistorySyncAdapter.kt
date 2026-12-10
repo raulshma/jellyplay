@@ -7,7 +7,6 @@ import com.raulshma.jellyplay.core.database.entity.SearchHistoryEntity
 import java.security.MessageDigest
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -73,10 +72,9 @@ class JellyPlaySearchHistorySyncAdapter(
         return historyDao.getRecent(userId, CAP).first().associate { keyOf(it) to valueOf(it) }
     }
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         val userId = userIdProvider() ?: return
         for ((key, value) in entries) {
-            if (value is JsonNull) continue // defensive: tombstones route through [deleteRemote]
             val query = value.toQueryOrNull() ?: continue
             // The payload must agree with its own key — the key IS the
             // query's hash, so a mismatched pair is a garbage row, skipped

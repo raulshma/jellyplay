@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.home.di
 
+import com.raulshma.jellyplay.feature.home.HomeActiveStreamsController
 import com.raulshma.jellyplay.feature.home.HomeGenreRailCache
 import com.raulshma.jellyplay.feature.home.HomeHeroVideoLoader
 import com.raulshma.jellyplay.feature.home.HomeClock
@@ -10,7 +11,10 @@ import com.raulshma.jellyplay.feature.home.HomeRefresherFactory
 import com.raulshma.jellyplay.feature.home.HomeSheetsFactory
 import com.raulshma.jellyplay.feature.home.HomeViewModel
 import com.raulshma.jellyplay.feature.home.MyMediaHiddenViewModel
-import com.raulshma.jellyplay.feature.home.NextUpExcludedViewModel
+import com.raulshma.jellyplay.feature.home.ActivityFeedViewModel
+import com.raulshma.jellyplay.feature.home.CatchUpViewModel
+import com.raulshma.jellyplay.feature.home.LeavingSoonViewModel
+import com.raulshma.jellyplay.feature.home.HiddenContentViewModel
 import org.koin.compose.viewmodel.dsl.viewModel
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -113,6 +117,16 @@ val homeModule: Module = module {
             syncPlayManager = get(),
         )
     }
+    // Active streams pill: the VM-scoped controller (probe-once verdict —
+    // see its KDoc), FACTORY for the same reason as the presence controller
+    // above: the probe memory must die with the home session, never leak
+    // across user switches. Consumes the core:data ActiveStreamsRepository
+    // single as-is.
+    factory {
+        HomeActiveStreamsController(
+            repository = get(),
+        )
+    }
     viewModel {
         HomeViewModel(
             episodeCatalogue = get(),
@@ -150,14 +164,37 @@ val homeModule: Module = module {
             statsCardLoader = get(),
             genreRailCache = get(),
             presenceChipsController = get(),
+            quotaReader = get(),
+            requestSupport = get(),
+            maintenanceRepository = get(),
+            libraryStore = get(),
+            activeStreamsController = get(),
+            cacheInvalidationCoordinator = get(),
         )
     }
     viewModel {
-        NextUpExcludedViewModel(
-            homeDiscoveryStore = get(),
-            editor = get(),
+        HiddenContentViewModel(
+            hiddenRepository = get(),
             detailFeed = get(),
             artworkUrls = get(),
+        )
+    }
+    viewModel {
+        ActivityFeedViewModel(
+            socialRepository = get(),
+        )
+    }
+    viewModel {
+        CatchUpViewModel(
+            catchUpRepository = get(),
+            userDataMutator = get(),
+        )
+    }
+    viewModel {
+        LeavingSoonViewModel(
+            leavingSoonRepository = get(),
+            detailFeed = get(),
+            mediaTagStore = get(),
         )
     }
     viewModel {

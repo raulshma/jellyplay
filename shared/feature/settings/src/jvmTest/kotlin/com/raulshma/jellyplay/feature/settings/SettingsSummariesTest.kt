@@ -407,7 +407,7 @@ class SettingsSummariesTest {
     @Test
     fun `home root - mode, hero state, visible-sections count`() {
         assertEquals(
-            "settings_home_mode_video, settings_show_hero_on, settings_home_sections_visible(9, 9)",
+            "settings_home_mode_video, settings_show_hero_on, settings_home_sections_visible(10, 10)",
             render(homeSummaryParts(HomeScreenPreferences())),
         )
         val tuned = HomeScreenPreferences(
@@ -416,7 +416,7 @@ class SettingsSummariesTest {
             enabledHomeSectionTypes = HomeSectionType.CONFIGURABLE.take(3).toSet(),
         )
         assertEquals(
-            "settings_home_mode_music, settings_show_hero_off, settings_home_sections_visible(3, 9)",
+            "settings_home_mode_music, settings_show_hero_off, settings_home_sections_visible(3, 10)",
             render(homeSummaryParts(tuned)),
         )
     }

@@ -168,7 +168,7 @@ class AudioQueueStateCoreTest {
         assertEquals(-1, h.core.currentIndex.value)
         assertNull(h.core.nowPlayingTracker.currentPlayingItemId.value)
         assertFalse(h.core.shuffleMode.value)
-        assertEquals(0, h.core.repeatMode.value)
+        assertEquals(AudioRepeatMode.OFF, h.core.repeatMode.value)
         assertFalse(h.core.isPlaying.value)
         assertEquals(0L, h.core.currentPosition.value)
         assertEquals(0L, h.core.duration.value)
@@ -229,7 +229,7 @@ class AudioQueueStateCoreTest {
         assertEquals(undoCount, h.undoEvents.size, "blocked no-op: no snapshot, no event")
         assertEquals(1, h.dispatch.prepared.size, "and no prepare")
 
-        h.core.setRepeatMode(AudioQueuePolicy.REPEAT_ALL)
+        h.core.setRepeatMode(AudioRepeatMode.ALL)
         h.core.skipToNext() // wraps to head
         assertEquals(0, h.core.currentIndex.value)
         assertEquals("a", h.dispatch.prepared.last().first.id)
@@ -256,7 +256,7 @@ class AudioQueueStateCoreTest {
         h.core.skipToPrevious() // head under RepeatNone → blocked
         assertEquals(0, h.core.currentIndex.value)
 
-        h.core.setRepeatMode(AudioQueuePolicy.REPEAT_ALL)
+        h.core.setRepeatMode(AudioRepeatMode.ALL)
         h.core.skipToPrevious() // wraps head→tail
         assertEquals(1, h.core.currentIndex.value)
         assertEquals("b", h.dispatch.prepared.last().first.id)
@@ -394,19 +394,21 @@ class AudioQueueStateCoreTest {
     }
 
     @Test
-    fun shuffleModeDedupesAndRepeatCyclesWithCoercion() {
+    fun shuffleModeDedupesAndRepeatCycles() {
         val h = newHarness()
         h.core.setShuffleMode(false) // already off → no-op
         assertFalse(h.core.shuffleMode.value)
         assertEquals(0, h.shuffleNotifications)
         h.core.cycleRepeatMode()
+        assertEquals(AudioRepeatMode.ALL, h.core.repeatMode.value)
         h.core.cycleRepeatMode()
+        assertEquals(AudioRepeatMode.ONE, h.core.repeatMode.value)
         h.core.cycleRepeatMode()
-        assertEquals(0, h.core.repeatMode.value, "(mode+1)%3 wraps")
-        h.core.setRepeatMode(7)
-        assertEquals(2, h.core.repeatMode.value)
-        h.core.setRepeatMode(-4)
-        assertEquals(0, h.core.repeatMode.value)
+        assertEquals(AudioRepeatMode.OFF, h.core.repeatMode.value, "the cycle wraps ONE → OFF")
+        h.core.setRepeatMode(AudioRepeatMode.ONE)
+        assertEquals(AudioRepeatMode.ONE, h.core.repeatMode.value)
+        h.core.setRepeatMode(AudioRepeatMode.OFF)
+        assertEquals(AudioRepeatMode.OFF, h.core.repeatMode.value)
     }
 
     // ── seeded shuffle ──────────────────────────────────────────────────
@@ -513,6 +515,22 @@ class AudioQueueStateCoreTest {
             shuffledOff.core.shuffleSeed.value,
             "a seed never survives a restore whose persisted flag says shuffle is OFF",
         )
+
+        // Repeat mode decodes at the persistence edge with clamping: a
+        // corrupt persisted code lands on the nearest bound, never a crash.
+        val corruptHigh = newHarness()
+        corruptHigh.core.restorePersisted(
+            queue = items("a"),
+            savedState = AudioQueueStateEntity(currentIndex = 0, repeatMode = 7),
+        )
+        assertEquals(AudioRepeatMode.ONE, corruptHigh.core.repeatMode.value, "persisted 7 clamps to ONE")
+
+        val corruptLow = newHarness()
+        corruptLow.core.restorePersisted(
+            queue = items("a"),
+            savedState = AudioQueueStateEntity(currentIndex = 0, repeatMode = -4),
+        )
+        assertEquals(AudioRepeatMode.OFF, corruptLow.core.repeatMode.value, "persisted -4 clamps to OFF")
     }
 
     // ── playFromQueue / ended matrix ────────────────────────────────────────
@@ -535,12 +553,12 @@ class AudioQueueStateCoreTest {
         val h = newHarness()
         h.seed(items("a", "b"), index = 0)
 
-        h.core.setRepeatMode(AudioQueuePolicy.REPEAT_ONE)
+        h.core.setRepeatMode(AudioRepeatMode.ONE)
         h.core.onEngineEnded()
         assertEquals(listOf("play"), h.dispatch.commands, "repeat-one replays via play(), never prepare")
         assertTrue(h.dispatch.prepared.isEmpty())
 
-        h.core.setRepeatMode(AudioQueuePolicy.REPEAT_NONE)
+        h.core.setRepeatMode(AudioRepeatMode.OFF)
         h.core.onEngineEnded()
         assertEquals("b", h.dispatch.prepared.single().first.id, "mid-queue natural EOF advances")
 

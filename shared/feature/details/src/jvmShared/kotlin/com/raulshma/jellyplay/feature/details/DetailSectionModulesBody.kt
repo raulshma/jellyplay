@@ -6,7 +6,7 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.isAudioType
 
 /**
- * The detail body's structural-section modules (the wave that retired the
+ * The detail body's structural-section modules (the batch that retired the
  * dual admission path): the sections every snapshot opens with — the title
  * block, the play/download action row, the book reading card, and the stream
  * info slot — as [DetailSectionModule]s. Each module is a verbatim move of
@@ -156,6 +156,7 @@ internal object OverviewSectionModule : DetailSectionModule {
         DetailOverviewSection(
             delayIndex = kind.delayIndex,
             state = scope.state,
+            callbacks = scope.callbacks,
             detail = scope.detail,
             item = scope.item,
             bodyContentPad = scope.bodyContentPad,

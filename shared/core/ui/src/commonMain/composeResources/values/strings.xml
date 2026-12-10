@@ -116,6 +116,57 @@
     <string name="core_ui_seerr_episodes">%1$d episodes</string>
     <string name="core_ui_seerr_loading_seasons">Loading seasons…</string>
     <string name="core_ui_seerr_request">Request</string>
+    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
+    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
+    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
+    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
+    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
+    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
+    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
+    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
+    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
+    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
+    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">Available</string>
+    <string name="core_ui_seerr_collection_status_pending">Pending</string>
+    <string name="core_ui_seerr_collection_status_processing">Processing</string>
+
+    <!-- core/ui issue thread (Seerr issues) -->
+    <string name="core_ui_seerr_issue_status_open">Open</string>
+    <string name="core_ui_seerr_issue_status_resolved">Resolved</string>
+    <string name="core_ui_seerr_issue_status_unknown">Unknown</string>
+    <string name="core_ui_seerr_issue_type_video">Video</string>
+    <string name="core_ui_seerr_issue_type_audio">Audio</string>
+    <string name="core_ui_seerr_issue_type_subtitles">Subtitles</string>
+    <string name="core_ui_seerr_issue_type_other">Other</string>
+    <string name="core_ui_seerr_issue_type_unknown">Unknown</string>
+    <string name="core_ui_seerr_issue_no_description">No description</string>
+    <string name="core_ui_seerr_issue_reported_by">Reported by %1$s</string>
+    <string name="core_ui_seerr_issue_unknown_user">Unknown user</string>
+    <string name="core_ui_seerr_issue_comments">Comments</string>
+    <string name="core_ui_seerr_issue_no_comments">No comments yet</string>
+    <string name="core_ui_seerr_issue_comment_hint">Add a comment…</string>
+    <string name="core_ui_seerr_issue_comment_send">Send</string>
+    <string name="core_ui_seerr_issue_close">Close issue</string>
+    <string name="core_ui_seerr_issue_reopen">Reopen issue</string>
+    <string name="core_ui_seerr_issue_view_media">View media</string>
+    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
+    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
+    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
+    <string name="core_ui_seerr_issue_season">Season</string>
+    <string name="core_ui_seerr_issue_episode">Episode</string>
+    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
+    <string name="core_ui_seerr_issue_submit">Report issue</string>
+    <string name="core_ui_seerr_issue_sending">Reporting…</string>
+
+    <!-- core/ui approve with options (Seerr edit-before-approve) -->
+    <string name="core_ui_seerr_approve_options_title">Approve with options</string>
+    <string name="core_ui_seerr_approve_request_as">Request as</string>
+    <string name="core_ui_seerr_approve_keep_current">Keep current</string>
+    <string name="core_ui_seerr_approve">Approve</string>
 
     <!-- core/ui accent / color pickers -->
     <string name="core_ui_accent_color_title">Accent Color</string>
@@ -342,6 +393,9 @@
     <string name="core_performance_level_standard">Standard</string>
     <string name="core_performance_level_balanced">Streamlined</string>
     <string name="core_performance_level_performance">Essential</string>
+    <string name="core_icon_style_lucide">Lucide (outline)</string>
+    <string name="core_icon_style_material">Material (filled)</string>
+    <string name="core_icon_style_emoji">Emoji</string>
 
     <!-- SubtitleFreeFormColorPickerDialog -->
     <string name="core_ui_color_picker_title">Pick a color</string>
@@ -358,6 +412,20 @@
     <string name="core_input_action_pause">Pause</string>
     <string name="core_input_action_seek_forward">Seek forward</string>
     <string name="core_input_action_seek_back">Seek back</string>
+    <string name="core_input_action_frame_step_back">Step back 1 frame</string>
+    <string name="core_input_action_frame_step_forward">Step forward 1 frame</string>
+    <string name="core_input_action_jump_last_position">Jump to last position</string>
+    <string name="core_input_action_jump_percent_0">Jump to 0%</string>
+    <string name="core_input_action_jump_percent_1">Jump to 10%</string>
+    <string name="core_input_action_jump_percent_2">Jump to 20%</string>
+    <string name="core_input_action_jump_percent_3">Jump to 30%</string>
+    <string name="core_input_action_jump_percent_4">Jump to 40%</string>
+    <string name="core_input_action_jump_percent_5">Jump to 50%</string>
+    <string name="core_input_action_jump_percent_6">Jump to 60%</string>
+    <string name="core_input_action_jump_percent_7">Jump to 70%</string>
+    <string name="core_input_action_jump_percent_8">Jump to 80%</string>
+    <string name="core_input_action_jump_percent_9">Jump to 90%</string>
+    <string name="core_input_action_skip_active_segment">Skip active segment</string>
     <string name="core_input_action_toggle_controls">Toggle controls</string>
     <string name="core_input_action_back_or_hide">Back / hide controls</string>
     <string name="core_input_action_exit_player">Exit player</string>
@@ -370,6 +438,10 @@
     <string name="core_input_action_swipe_volume">Volume (drag)</string>
     <string name="core_input_action_swipe_brightness">Brightness (drag)</string>
     <string name="core_input_action_toggle_subtitles">Toggle subtitles</string>
+    <string name="core_input_action_cycle_subtitle_track">Cycle subtitle track</string>
+    <string name="core_input_action_cycle_audio_track">Cycle audio track</string>
+    <string name="core_input_action_open_subtitle_menu">Open subtitle menu</string>
+    <string name="core_input_action_open_audio_menu">Open audio menu</string>
     <string name="core_input_action_lock_controls">Lock controls</string>
     <string name="core_input_action_sub_delay_decrease">Subtitle delay -</string>
     <string name="core_input_action_sub_delay_increase">Subtitle delay +</string>
@@ -415,6 +487,22 @@
     <string name="core_input_key_h">H</string>
     <string name="core_input_key_j">J</string>
     <string name="core_input_key_l">L</string>
+    <string name="core_input_key_comma">,</string>
+    <string name="core_input_key_period">.</string>
+    <string name="core_input_key_z">Z</string>
+    <string name="core_input_key_s">S</string>
+    <string name="core_input_key_a">A</string>
+    <string name="core_input_key_c">C</string>
+    <string name="core_input_key_0">0</string>
+    <string name="core_input_key_1">1</string>
+    <string name="core_input_key_2">2</string>
+    <string name="core_input_key_3">3</string>
+    <string name="core_input_key_4">4</string>
+    <string name="core_input_key_5">5</string>
+    <string name="core_input_key_6">6</string>
+    <string name="core_input_key_7">7</string>
+    <string name="core_input_key_8">8</string>
+    <string name="core_input_key_9">9</string>
     <string name="core_input_key_bracket_left">[</string>
     <string name="core_input_key_bracket_right">]</string>
     <string name="core_input_key_f1">F1</string>
@@ -448,7 +536,34 @@
     <string name="core_input_dpad_fast_forward">Fast-forward</string>
     <string name="core_input_dpad_rewind">Rewind</string>
 
-    <!-- VersionOptionCard: non-normal MediaSourceType badges. -->
-    <string name="core_version_grouping_badge">Grouping</string>
+    <!-- VersionOptionCard: placeholder media-source badge. -->
     <string name="core_version_placeholder_badge">Placeholder</string>
+
+    <string name="core_ui_see_all">See all</string>
+    <string name="core_ui_seerr_discover_movies">Movies</string>
+    <string name="core_ui_seerr_discover_tv">TV shows</string>
+    <string name="core_ui_seerr_more_from_name">More from %1$s</string>
+    <string name="core_ui_seerr_more_from_collection">Missing from this collection</string>
+    <string name="releaseSearch_title">Search releases</string>
+    <string name="releaseSearch_loading">Searching indexers — this can take up to a minute.</string>
+    <string name="releaseSearch_empty">No releases found</string>
+    <string name="releaseSearch_cache_miss_body">The server\'s cached search results have expired. Run the search again.</string>
+    <string name="releaseSearch_search_again">Search again</string>
+    <string name="releaseSearch_retry">Retry</string>
+    <string name="releaseSearch_sort_score">Score</string>
+    <string name="releaseSearch_sort_seeders">Seeders</string>
+    <string name="releaseSearch_sort_age">Age</string>
+    <string name="releaseSearch_approved">Approved</string>
+    <string name="releaseSearch_rejected">Rejected</string>
+    <string name="releaseSearch_grab_anyway">Grab anyway</string>
+    <string name="releaseSearch_grab_title">Grab release?</string>
+    <string name="releaseSearch_grab_message">Send "%1$s" to the download client?</string>
+    <string name="releaseSearch_grab_rejected_message">"%1$s" was rejected: %2$s. Grab anyway?</string>
+    <string name="releaseSearch_grab_sent">Grab sent for "%1$s"</string>
+    <string name="releaseSearch_history_grabbed">Previously grabbed</string>
+    <string name="releaseSearch_history_failed">Previously failed</string>
+    <string name="releaseSearch_full_season">Full season</string>
+    <string name="releaseSearch_seeders_leechers">%1$d seeders · %2$d leechers</string>
+    <string name="arrRelease_grab">Grab</string>
+    <string name="arrRelease_unknown_error">Unknown error</string>
 </resources>

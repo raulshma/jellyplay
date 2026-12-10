@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +21,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.filled.Star
+import com.composables.icons.tabler.outline.Star
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.CollectionOperations
@@ -27,22 +31,31 @@ import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.CollectionSummary
 import com.raulshma.jellyplay.core.model.DetailPreferences
+import com.raulshma.jellyplay.core.model.ElsewhereAvailability
+import com.raulshma.jellyplay.core.model.ElsewhereResolver
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
 import com.raulshma.jellyplay.core.model.MediaDetail
+import com.raulshma.jellyplay.core.model.TagNamedRating
+import com.raulshma.jellyplay.core.model.formatNamedRating
+import com.raulshma.jellyplay.core.model.mdbListScaleMax
+import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSegment
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.SearchResult
+import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.seerr.SeerrRatings
+import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderRegion
 import com.raulshma.jellyplay.core.model.seerr.TmdbDetails
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.components.ScopedIcon
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -63,17 +76,17 @@ import org.jetbrains.compose.resources.stringResource
  * [DetailSectionKind.delayIndex] stays on the enum (the render order's single
  * source of truth); a module renders into its kind's stagger slot, never
  * restating the index. The event projection a full module would also carry
- * still lives in [DetailContentCallbacks] — a later wave.
+ * still lives in [DetailContentCallbacks] — a later batch.
  *
- * The migration ran in waves — the two ratings-adjacent pilots
+ * The migration ran in batches — the two ratings-adjacent pilots
  * ([PluginRatingsSectionModule], [TmdbReviewsSectionModule]), the four
  * collection-family/strip rows ([SpecialFeaturesSectionModule],
  * [CollectionItemsSectionModule], [UpcomingEpisodesSectionModule],
- * [MoreInCollectionSectionModule]), then the final waves that moved the last
+ * [MoreInCollectionSectionModule]), then the final batches that moved the last
  * sections' fold rows and renderer branches verbatim — until every
  * [DetailSectionKind] is module-owned and the former hand fold and renderer
  * `when` retired. The event projection a full module would also carry still
- * lives in [DetailContentCallbacks] — a later wave.
+ * lives in [DetailContentCallbacks] — a later batch.
  */
 internal interface DetailSectionModule {
 
@@ -182,7 +195,7 @@ internal interface DetailPluginGateRole {
  * awards leg with its appearance toggle. Carried by the PLUGIN_RATINGS section
  * arm and the externalRatings / pluginSeasonRatings state arms.
  *
- * Like every wave-3 role these carry DEFAULT bodies with the unwired-seam
+ * Like every batch-3 role these carry DEFAULT bodies with the unwired-seam
  * contract the plugin arms document: an unoverridden role degrades to silent
  * absence (null / empty / false), so a test fake overrides only the roles its
  * arm exercises.
@@ -206,11 +219,49 @@ internal interface DetailRatingsRoles {
     /** The OMDb awards read. Null when the plugin seam is unwired — silent absence. */
     suspend fun omdbAwards(imdbId: String): JellyPlayPluginOmdbAwards? = null
 
+    /** DoesTheDogDie warnings. Null when unwired — silent absence. */
+    suspend fun dtddWarnings(mediaType: String, tmdbId: String): com.raulshma.jellyplay.core.model.DtddWarnings? = null
+
+    /** DoesTheDogDie topic catalog (the tracked-triggers picker). Empty when unwired. */
+    suspend fun dtddCatalog(): List<com.raulshma.jellyplay.core.model.DtddCatalogTopic> = emptyList()
+
+    /** The user's tracked DTDD trigger names (library slice). Empty when unwired. */
+    fun dtddTrackedTriggers(): List<String> = emptyList()
+
+    /** Wikidata title awards. Null when unwired — silent absence. */
+    suspend fun wikidataTitleAwards(mediaType: String, tmdbId: String): com.raulshma.jellyplay.core.model.WikidataAwards? = null
+
+    /** Chart ribbons. Null when unwired — silent absence. */
+    suspend fun awardRibbons(mediaType: String, tmdbId: String, imdbId: String?): com.raulshma.jellyplay.core.model.AwardRibbons? = null
+
     /** The appearance toggle for award badges — the externalRatings awards leg. */
     fun awardsBadgesEnabled(): Boolean = false
 
     /** The per-season TMDB scores. Null when the plugin seam is unwired — silent absence. */
     suspend fun tmdbSeasonRatings(tmdbId: String, seasonNumber: Int): Map<Int, JellyPlayEpisodeScore>? = null
+
+    /** TMDB Cinema/Digital/Physical release dates for a movie. Null when unwired/empty. */
+    suspend fun tmdbMovieReleaseDates(tmdbId: Int): TmdbReleaseDates? = null
+
+    /** Direct TMDB watch providers for a movie or TV series across regions. */
+    suspend fun tmdbWatchProviders(tmdbId: Int, mediaType: MediaType): Map<String, SeerrWatchProviderRegion>? = null
+
+    /** Direct TMDB watch providers for a specific TV season across regions. */
+    suspend fun tmdbSeasonWatchProviders(tmdbId: Int, seasonNumber: Int): Map<String, SeerrWatchProviderRegion>? = null
+
+    /** Optional companion-plugin Elsewhere proxy hook (server cache). */
+    suspend fun pluginElsewhere(
+        itemId: String,
+        tmdbId: Int,
+        mediaType: MediaType,
+        region: String,
+    ): ElsewhereAvailability? = null
+
+    /** Resolves a parent series' TMDB id when a SEASON detail lacks its own TMDB id. */
+    suspend fun seriesTmdbId(seriesId: String): Int? = null
+
+    /** Currently configured Seerr streaming region (defaults to `"US"`). */
+    fun seerrStreamingRegion(): String = "US"
 }
 
 /**
@@ -315,7 +366,7 @@ internal interface DetailCollectionStripRoles {
  * The ambient side-effect roles: the arms whose "fetch" is a trigger rather
  * than a state payload — the theme-music start, the Sonarr/ARR server resolve
  * that latches the canManageSeries flag, and the Seerr companion discovery
- * trigger. Default no-op/success like the other wave-3 roles.
+ * trigger. Default no-op/success like the other batch-3 roles.
  */
 internal interface DetailAmbientRoles {
 
@@ -324,6 +375,16 @@ internal interface DetailAmbientRoles {
 
     /** The ARR servers resolve ([ArrRepository.resolveServers]) — the arrServerResolve arm. */
     suspend fun resolveArrServers(): Result<ArrServiceSummary> = Result.success(ArrServiceSummary())
+
+    /**
+     * The tracked probe for a movie's tmdb id: true = tracked on
+     * some instance, false = tracked nowhere, null = unknown (probe failed /
+     * seam unwired — the menu leaves both Manage and Add hidden).
+     */
+    suspend fun probeArrMovieTracked(tmdbId: Int): Boolean? = null
+
+    /** The tracked probe for a series' tvdb id — the [probeArrMovieTracked] twin. */
+    suspend fun probeArrSeriesTracked(tvdbId: Int): Boolean? = null
 
     /** The Seerr companion trigger (the VM's loadSeerrDataIfNeeded) — the seerrDiscovery arm. No-op by default. */
     suspend fun triggerSeerrDiscovery(detail: MediaDetail) {}
@@ -405,13 +466,30 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        // MDBList multi-scale: the studio's scale
+                        // preferences format every plugin chip (native scales
+                        // pass through; Roger Ebert renders x/4 natively).
+                        val mediaTagConfig = LocalMediaTags.current.config
                         ratings.forEach { entry ->
                             val score = entry.score ?: return@forEach
+                            val scaled = formatNamedRating(
+                                TagNamedRating(entry.source, score, mdbListScaleMax(entry.source)),
+                                mediaTagConfig,
+                            )
                             TagChip(
-                                label = "${entry.source} ${formatPluginScore(score)}",
+                                label = "${entry.source} $scaled",
                                 containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
                                 contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
                                 enabled = false,
+                                leadingIcon = {
+                                    ScopedIcon(
+                                        lucide = Tabler.Outline.Star,
+                                        material = Tabler.Filled.Star,
+                                        emoji = "⭐",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
+                                    )
+                                },
                             )
                         }
                         // The external-ratings chips, after the plugin sources (the merge
@@ -543,7 +621,7 @@ private fun ReviewsSection(
 }
 
 /**
- * The SPECIAL_FEATURES section module (wave 2): the special features / extras
+ * The SPECIAL_FEATURES section module: the special features / extras
  * poster row (remote discovery only). Admission and the fetch arm moved
  * verbatim from DetailSectionAdmission's fold row and DetailViewModel's
  * hand-written entry; the renderer slot routes to the existing
@@ -593,7 +671,7 @@ internal object SpecialFeaturesSectionModule : DetailSectionModule {
 }
 
 /**
- * The COLLECTION_ITEMS section module (wave 2): the collection members row.
+ * The COLLECTION_ITEMS section module: the collection members row.
  * Admission is the media family alone (the empty-members gate is render-side,
  * exactly as the fold row had it); the fetch arm moved verbatim from
  * DetailViewModel's hand-written entry, and the renderer slot routes to the
@@ -696,7 +774,7 @@ internal object PlaylistItemsSectionModule : DetailSectionModule {
 }
 
 /**
- * The UPCOMING_EPISODES section module (wave 2): the "Airing next" strip,
+ * The UPCOMING_EPISODES section module: the "Airing next" strip,
  * SERIES detail only. Admission is content + the `show_upcoming_strip`
  * preference (the fold row's terms — content-driven, NOT media-type-driven;
  * the SERIES-only rule lives on the enrichment's gate). The fetch arm moved
@@ -752,7 +830,7 @@ internal object UpcomingEpisodesSectionModule : DetailSectionModule {
 }
 
 /**
- * The MORE_IN_COLLECTION section module (wave 2): the "More in {collection}"
+ * The MORE_IN_COLLECTION section module: the "More in {collection}"
  * franchise rows (BoxSet ancestors + members), declared just before the
  * similar rows and sharing their slot-10 band. Admission counts only VISIBLE
  * rows (a row the user eye-hid is excluded — not just render-side — so a
@@ -862,6 +940,145 @@ internal object MoreInCollectionSectionModule : DetailSectionModule {
 }
 
 /**
+ * The ELSEWHERE ("Where to Watch") section module for Movie, Series, and Season
+ * details: resolves multi-region streaming providers directly from TMDB (or via
+ * the companion plugin proxy when available), grouping matching consecutive
+ * series seasons cleanly.
+ */
+internal object ElsewhereSectionModule : DetailSectionModule {
+
+    override val kind: DetailSectionKind = DetailSectionKind.ELSEWHERE
+
+    override fun isAdmitted(
+        state: DetailContentState,
+        detail: MediaDetail,
+        showActionButtons: Boolean,
+        showMediaInfo: Boolean,
+    ): Boolean {
+        val elsewhere = state.core.elsewhere ?: return false
+        val config = state.preferences.elsewhereConfig
+        if (!config.enabled) return false
+        val mediaType = detail.item.mediaType
+        if (mediaType != MediaType.MOVIE && mediaType != MediaType.SERIES && mediaType != MediaType.SEASON) {
+            return false
+        }
+        return elsewhere.providers.isNotEmpty() ||
+            elsewhere.seasonGroups.isNotEmpty() ||
+            elsewhere.allRegions.isNotEmpty() ||
+            config.customNotAvailableMessage.isNotBlank()
+    }
+
+    fun enrichments(
+        host: DetailSectionEnrichmentHost,
+        ratings: DetailRatingsRoles,
+    ) = listOf(
+        DetailEnrichment(
+            name = "elsewhere",
+            gate = {
+                it.remoteDiscoveryAllowed && (
+                    it.detail.item.mediaType == MediaType.MOVIE ||
+                        it.detail.item.mediaType == MediaType.SERIES ||
+                        it.detail.item.mediaType == MediaType.SEASON
+                    )
+            },
+        ) { inputs ->
+            val config = host.detailPreferences().elsewhereConfig
+            if (!config.enabled) return@DetailEnrichment
+            val item = inputs.detail.item
+            val tmdbMediaType = when (item.mediaType) {
+                MediaType.MOVIE -> MediaType.MOVIE
+                MediaType.SERIES, MediaType.SEASON -> MediaType.SERIES
+                else -> return@DetailEnrichment
+            }
+            val tmdbId = resolveTmdbId(inputs.detail)?.takeIf { it > 0 }
+                ?: if (item.mediaType == MediaType.SEASON) {
+                    item.seriesId?.let { ratings.seriesTmdbId(it) }?.takeIf { it > 0 }
+                } else {
+                    null
+                }
+                ?: return@DetailEnrichment
+
+            val rawRegion = if (config.useSeerrRegion) {
+                ratings.seerrStreamingRegion().ifBlank { config.preferredRegion }
+            } else {
+                config.preferredRegion
+            }
+            val activeRegion = rawRegion.trim().uppercase().ifEmpty { "US" }
+
+            val pluginResolved = ratings.pluginElsewhere(inputs.itemId, tmdbId, tmdbMediaType, activeRegion)
+            if (pluginResolved != null) {
+                if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+                host.updateState { it.copy(elsewhere = pluginResolved) }
+                return@DetailEnrichment
+            }
+
+            val seriesRegions = ratings.tmdbWatchProviders(tmdbId, tmdbMediaType).orEmpty()
+            val seasonRegions: Map<Int, Map<String, SeerrWatchProviderRegion>> = when (item.mediaType) {
+                MediaType.SERIES -> {
+                    val numberedSeasons = inputs.snapshot.seasons
+                        .mapNotNull { it.indexNumber?.takeIf { n -> n > 0 } }
+                        .distinct()
+                        .sorted()
+                    if (numberedSeasons.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        host.mapConcurrent(numberedSeasons) { seasonNumber ->
+                            ratings.tmdbSeasonWatchProviders(tmdbId, seasonNumber)
+                                ?.takeIf { it.isNotEmpty() }
+                                ?.let { regions -> seasonNumber to regions }
+                        }.filterNotNull().toMap()
+                    }
+                }
+                MediaType.SEASON -> {
+                    val seasonNumber = (item.indexNumber ?: item.seasonNumber)?.takeIf { it > 0 }
+                    if (seasonNumber != null) {
+                        val seasonMap = ratings.tmdbSeasonWatchProviders(tmdbId, seasonNumber).orEmpty()
+                        if (seasonMap.isNotEmpty()) mapOf(seasonNumber to seasonMap) else emptyMap()
+                    } else {
+                        emptyMap()
+                    }
+                }
+                else -> emptyMap()
+            }
+
+            val resolvedAllRegions = if (item.mediaType == MediaType.SEASON && seasonRegions.isNotEmpty()) {
+                seasonRegions.values.first()
+            } else {
+                seriesRegions
+            }
+            if (
+                resolvedAllRegions.isEmpty() &&
+                seasonRegions.isEmpty() &&
+                config.customNotAvailableMessage.isBlank()
+            ) {
+                return@DetailEnrichment
+            }
+            val resolved = ElsewhereResolver.resolve(
+                regionCode = activeRegion,
+                allRegions = resolvedAllRegions,
+                seasonRegions = seasonRegions,
+                config = config,
+            )
+            if (!host.isCurrent(inputs.itemId)) return@DetailEnrichment
+            host.updateState { it.copy(elsewhere = resolved) }
+        },
+    )
+
+    @Composable
+    override fun Content(scope: DetailSectionRenderScope) {
+        val elsewhere = scope.state.core.elsewhere ?: return
+        StaggeredDetailSection(visible = true, delayIndex = kind.delayIndex) {
+            ElsewhereSection(
+                delayIndex = kind.delayIndex,
+                elsewhere = elsewhere,
+                config = scope.state.preferences.elsewhereConfig,
+                bodyContentPad = scope.bodyContentPad,
+            )
+        }
+    }
+}
+
+/**
  * The detail section registry: the ordered list of [DetailSectionModule]s —
  * one per [DetailSectionKind] (the completeness pin lives in
  * DetailSectionRegistryTest). [admittedSections] re-sorts the admitted kinds
@@ -879,6 +1096,7 @@ internal object DetailSectionRegistry {
         ChaptersOrTocSectionModule,
         AlbumTracksSectionModule,
         PluginRatingsSectionModule,
+        ElsewhereSectionModule,
         UpNextSectionModule,
         UpcomingEpisodesSectionModule,
         SeasonsSectionModule,
@@ -915,7 +1133,7 @@ internal object DetailSectionRegistry {
     /**
      * The body's full admission — the modules' admitted kinds, re-sorted into
      * [DetailSectionKind] declaration order. Every kind is module-owned (the
-     * former hand fold retired with the last module wave), and the sort is
+     * former hand fold retired with the last module batch), and the sort is
      * the structural pin on "registry modules never reorder the emission".
      * [sectionOrder] then applies the user's stored permutation (the
      * `detail_section_order` pref, split by the projection) — an empty list
@@ -952,6 +1170,7 @@ internal object DetailSectionRegistry {
         similar: DetailSimilarRoles,
     ): List<DetailEnrichment> =
         PluginRatingsSectionModule.enrichments(host, pluginGate, ratings) +
+            ElsewhereSectionModule.enrichments(host, ratings) +
             UpcomingEpisodesSectionModule.enrichments(host, strip) +
             CollectionItemsSectionModule.enrichments(host, strip) +
             PlaylistItemsSectionModule.enrichments(host, strip) +

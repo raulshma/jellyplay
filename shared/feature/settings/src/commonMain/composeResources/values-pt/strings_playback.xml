@@ -330,6 +330,12 @@
     <string name="settings_video_resume_chip_ms_subtitle">Quanto permanece o chip de “toque para reiniciar” (0 = nunca)</string>
     <string name="settings_video_show_prev_next_buttons">Botões Anterior/Próximo</string>
     <string name="settings_video_show_prev_next_buttons_subtitle">Mostra os botões de pular episódio ao lado de Reproduzir</string>
+    <string name="settings_video_pip_button_enabled">Botão Picture-in-Picture</string>
+    <string name="settings_video_pip_button_enabled_subtitle">Mostra o botão Picture-in-Picture no cabeçalho do player</string>
+    <string name="settings_video_jump_back_button_enabled">Botão Voltar posição</string>
+    <string name="settings_video_jump_back_button_enabled_subtitle">Mostra um botão rápido para voltar à posição anterior</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss">Miniplayer automático ao perder foco</string>
+    <string name="settings_desktop_auto_pip_on_focus_loss_subtitle">Abre automaticamente a janela flutuante Picture-in-Picture ao alternar janelas ou minimizar</string>
     <string name="settings_video_playback_diagnostics">Diagnóstico de reprodução</string>
     <string name="settings_video_playback_diagnostics_subtitle">Mostra o rendimento da rede e a telemetria de armazenamento em buffer em tempo real</string>
     <string name="settings_video_swipe_sensitivity">Sensibilidade do deslize</string>
@@ -386,4 +392,15 @@
     <string name="settings_video_autoplay_wifi_only_subtitle">Pula a reprodução automática do próximo em conexão limitada</string>
     <string name="settings_video_confirm_exit">Confirmar saída</string>
     <string name="settings_video_confirm_exit_subtitle">Pressionar voltar pergunta primeiro antes de fechar o player</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="settings_pause_details_delay_seconds">Atraso dos detalhes na pausa</string>
+    <string name="settings_pause_details_delay_seconds_subtitle">Tempo de espera antes de exibir o painel de detalhes na pausa</string>
+    <string name="settings_pause_details_delay_immediate">Imediato</string>
+    <string name="settings_pause_details_tap_to_resume">Tocar nos detalhes na pausa para retomar</string>
+    <string name="settings_pause_details_tap_to_resume_subtitle">Tocar no painel de detalhes na pausa retoma a reprodução</string>
+    <string name="settings_player_osd_ratings_enabled">Mostrar avaliações no OSD</string>
+    <string name="settings_player_osd_ratings_enabled_subtitle">Exibir classificação etária, nota e crítica na barra superior</string>
+    <string name="settings_playback_advisory_card_enabled">Cartão de aviso de conteúdo</string>
+    <string name="settings_playback_advisory_card_enabled_subtitle">Exibir um cartão de classificação por 5 segundos ao iniciar a reprodução</string>
 </resources>

@@ -21,7 +21,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- UnifiedPush connector receiver (the plugin's push wave): the user's
+        <!-- UnifiedPush connector receiver (the plugin's push support): the user's
              distributor app (ntfy & co) delivers NEW_ENDPOINT / MESSAGE /
              UNREGISTERED / REGISTRATION_FAILED broadcasts. Exported by
              necessity — the sender is another app; the connector's token

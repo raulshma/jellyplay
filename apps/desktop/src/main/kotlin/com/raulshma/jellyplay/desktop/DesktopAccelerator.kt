@@ -48,6 +48,9 @@ internal enum class DesktopAcceleratorAction {
      * owns the miss feedback).
      */
     PasteOpenLink,
+
+    /** Trigger a Library-Wide Random Pick (Ctrl+Shift+R / File menu). */
+    RandomPick,
 }
 
 /** One accelerator row: how to match it and how the menus render it. */
@@ -110,8 +113,16 @@ internal object DesktopAccelerators {
         requiresShift = true,
     )
 
-    /** The whole table, in the old chain's check order. */
-    val All = listOf(Refresh, Exit, ToggleFullscreen, PasteOpenLink)
+    val RandomPick = DesktopAccelerator(
+        action = DesktopAcceleratorAction.RandomPick,
+        displayLabel = "Ctrl+Shift+R",
+        key = Key.R,
+        requiresCtrl = true,
+        requiresShift = true,
+    )
+
+    /** The whole table, with Shift-qualified rows ahead of bare-Ctrl peers on the same key. */
+    val All = listOf(RandomPick, Refresh, Exit, ToggleFullscreen, PasteOpenLink)
 
     /**
      * The preview handler's fold: the first row matching this key/modifier

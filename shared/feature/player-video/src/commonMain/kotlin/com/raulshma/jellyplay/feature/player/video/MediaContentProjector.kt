@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video
 
 import com.raulshma.jellyplay.core.data.repository.LyricsRepository
+import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.datastore.volume.VolumeProfileStore
 import com.raulshma.jellyplay.core.model.ChapterInfo
 import com.raulshma.jellyplay.core.model.LyricsLine
@@ -89,6 +90,8 @@ internal class MediaContentProjector(
     private val setChapters: (List<ChapterInfo>) -> Unit,
     /** The media slice's artwork URL (the [ArtworkUrls] poster slot — item in, tagged URL out). */
     private val artworkUrl: (item: MediaItem) -> String,
+    /** Optional clear-logo & disc art URL resolver for Pause Details. */
+    private val resolveDetailArtwork: (detail: MediaDetail) -> PlayerDetailArtwork = { PlayerDetailArtwork() },
     /** The episode-slice adoption ([UpNextController.adoptSeasonOf]). */
     private val adoptSeasonOf: (MediaDetail) -> Unit,
     /** The active engine (volume-memory restore + capture arm). */
@@ -106,8 +109,9 @@ internal class MediaContentProjector(
         volumeProfileStore = volumeProfileStore,
         setDetail = setDetail,
         setChapters = setChapters,
-        onDetail = { detail, url -> onDetail(detail, url) },
+        onDetail = { detail, url, extraArt -> onDetail(detail, url, extraArt) },
         artworkUrl = artworkUrl,
+        resolveDetailArtwork = resolveDetailArtwork,
         adoptSeasonOf = adoptSeasonOf,
         onLyrics = { lines -> onLyrics(lines) },
         onDetailRefreshed = { refresh -> onDetailRefreshed(refresh) },
@@ -200,16 +204,29 @@ internal class MediaContentProjector(
     }
 
     /**
-     * Applies a detail's media fields (overview, people, artwork, series id).
+     * Applies a detail's media fields (overview, people, artwork, ratings,
+     * genres, logo/disc art, advisory tags, series id).
      * [artworkUrl] is resolved by the caller (the ArtworkUrls resolver is a VM
      * dependency); chapters and the episode-navigator/lyrics fan-outs stay
      * with [applyDetail].
      */
-    fun onDetail(detail: MediaDetail, artworkUrl: String) {
+    fun onDetail(
+        detail: MediaDetail,
+        artworkUrl: String,
+        detailArtwork: PlayerDetailArtwork = PlayerDetailArtwork(),
+    ) {
         updateMedia { it.copy(
             overview = detail.item.overview ?: "",
             people = detail.people,
             artworkUrl = artworkUrl,
+            productionYear = detail.item.year,
+            officialRating = detail.item.officialRating?.trim()?.takeIf { r -> r.isNotEmpty() },
+            logoImageUrl = detailArtwork.logoUrl,
+            discImageUrl = detailArtwork.discUrl,
+            communityRating = detail.item.communityRating?.takeIf { r -> r > 0f },
+            criticRating = detail.criticRating?.takeIf { r -> r > 0f },
+            genres = detail.item.genres.filter { g -> g.isNotBlank() },
+            advisoryTags = extractAdvisoryTags(detail),
             seriesId = detail.item.seriesId,
         ) }
     }
@@ -238,4 +255,80 @@ internal class MediaContentProjector(
     fun onLyrics(lines: List<LyricsLine>) {
         updateMedia { it.copy(lyricsLines = lines) }
     }
+}
+
+/** Optional extra artwork URLs resolved from a [MediaDetail] for Pause Details. */
+internal data class PlayerDetailArtwork(
+    val logoUrl: String? = null,
+    val discUrl: String? = null,
+)
+
+/**
+ * Resolves clear-logo and disc artwork URLs for the playing [detail].
+ * Uses explicit server image tags whenever present to avoid unnecessary 404s;
+ * episodes without an own logo fall back to their containing series' logo URL.
+ */
+internal fun resolvePlayerDetailArtwork(
+    artworkUrls: ArtworkUrls,
+    detail: MediaDetail,
+): PlayerDetailArtwork {
+    val ownLogoTag = detail.logoImageTag?.takeIf { it.isNotBlank() }
+        ?: detail.item.imageTags.logo?.takeIf { it.isNotBlank() }
+    val logoUrl = when {
+        ownLogoTag != null -> artworkUrls.logoFor(detail.item.id, tag = ownLogoTag)
+        !detail.item.seriesId.isNullOrBlank() -> artworkUrls.logoFor(detail.item.seriesId!!)
+        else -> ""
+    }.takeIf { it.isNotBlank() }
+
+    val discTag = detail.imageInfos
+        .firstOrNull { it.imageType.equals("Disc", ignoreCase = true) }
+        ?.imageTag
+        ?.takeIf { it.isNotBlank() }
+    val discUrl = discTag
+        ?.let { tag -> artworkUrls.disc(detail.item, tag) }
+        ?.takeIf { it.isNotBlank() }
+
+    return PlayerDetailArtwork(logoUrl = logoUrl, discUrl = discUrl)
+}
+
+private val ADVISORY_PREFIXES = listOf("advisory:", "warning:", "cw:", "tw:", "content warning:")
+private val ADVISORY_KEYWORDS = listOf(
+    "violence", "gore", "blood", "language", "profanity", "nudity", "sexual",
+    "sex", "drug", "substance", "alcohol", "smoking", "tobacco", "horror",
+    "scary", "frightening", "strobe", "flashing", "photosensitive", "suicide",
+    "self-harm", "self harm", "mature", "terror", "disturbing", "thematic",
+    "crude humor", "mild peril", "peril", "intense",
+)
+
+/**
+ * Extracts concise content-advisory descriptors from a [MediaDetail]'s tags
+ * for the 5-second playback-start advisory card (deduplicated, capped at 4).
+ */
+internal fun extractAdvisoryTags(detail: MediaDetail): List<String> {
+    val candidates = buildList {
+        addAll(detail.item.tags)
+        addAll(detail.tagItems.map { it.name })
+    }
+    val seen = LinkedHashSet<String>()
+    val result = mutableListOf<String>()
+    for (raw in candidates) {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) continue
+        val lower = trimmed.lowercase()
+        val matchedPrefix = ADVISORY_PREFIXES.firstOrNull { lower.startsWith(it) }
+        val cleaned = if (matchedPrefix != null) {
+            trimmed.substring(matchedPrefix.length).trim()
+        } else if (ADVISORY_KEYWORDS.any { kw -> lower.contains(kw) }) {
+            trimmed
+        } else {
+            continue
+        }
+        if (cleaned.isEmpty()) continue
+        val key = cleaned.lowercase()
+        if (seen.add(key)) {
+            result += cleaned.replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase() else ch.toString() }
+            if (result.size >= 4) break
+        }
+    }
+    return result
 }

@@ -153,6 +153,22 @@ class JellyPlayFeatureGate(
             JellyPlayPluginFeatures.Transcodes,
             JellyPlayPluginFeatures.Push,
             JellyPlayPluginFeatures.Analytics,
+            JellyPlayPluginFeatures.SpoilerGuard,
+            JellyPlayPluginFeatures.HiddenContent,
+            JellyPlayPluginFeatures.VideoBookmarks,
+            JellyPlayPluginFeatures.UserReviews,
+            JellyPlayPluginFeatures.ActivityFeed,
+            JellyPlayPluginFeatures.MaintenanceMode,
+            JellyPlayPluginFeatures.SeerrAutomations,
+            JellyPlayPluginFeatures.TagCache,
+            JellyPlayPluginFeatures.CatchUp,
+            JellyPlayPluginFeatures.Dtdd,
+            JellyPlayPluginFeatures.WikidataAwards,
+            JellyPlayPluginFeatures.AniListReviews,
+            JellyPlayPluginFeatures.Translation,
+            JellyPlayPluginFeatures.LeavingSoon,
+            JellyPlayPluginFeatures.Branding,
+            JellyPlayPluginFeatures.UsageStats,
         )
     }
 }

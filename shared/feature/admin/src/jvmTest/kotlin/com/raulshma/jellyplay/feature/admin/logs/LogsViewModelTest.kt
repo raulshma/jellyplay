@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.admin.logs
 
+import androidx.compose.runtime.snapshots.Snapshot
 import com.raulshma.jellyplay.core.data.repository.AdminRepository
 import com.raulshma.jellyplay.core.model.ActivityLogEntry
 import com.raulshma.jellyplay.core.model.LogFile
@@ -20,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.Rule
 
@@ -43,7 +45,15 @@ import org.junit.Rule
  *    call while an older-page fetch is still in flight is dropped, so a fast
  *    fling cannot re-fetch and double-append the same server page
  *    (startIndex = currentSize); the skip pager never goes terminal — an
- *    empty server page leaves the gate open.
+ *    empty server page leaves the gate open;
+ *  - the search filter collector (moved from the screen): empty query
+ *    publishes sources immediately with identity; file names filter
+ *    instantly while lines/entries wait out the 300 ms debounce per
+ *    changed query; predicates are case-sensitive; a settled query
+ *    re-filters source-only pushes (live entries, poll appends) on the
+ *    same tick; a file switch clears stale lines then filters the new
+ *    file without another debounce; matching trims while state keeps the
+ *    raw text, and clearing the query republishes unfiltered at once.
  *
  * The 5s file poll runs on the test scheduler, so only explicit
  * advanceTimeBy/runCurrent steps drive it — a bare advanceUntilIdle while a
@@ -68,12 +78,36 @@ class LogsViewModelTest {
 
     private fun entry(id: Long) = ActivityLogEntry(id = id, name = "entry-$id")
 
-    private fun TestScope.loadedViewModel(initial: List<ActivityLogEntry> = emptyList()): LogsViewModel {
-        coEvery { adminRepository.getLogFiles() } returns
-            Result.success(listOf(LogFile(name = "server.log", size = 10L, dateModified = "t1")))
+    private fun TestScope.loadedViewModel(
+        initial: List<ActivityLogEntry> = emptyList(),
+        logFiles: List<LogFile> = listOf(LogFile(name = "server.log", size = 10L, dateModified = "t1")),
+    ): LogsViewModel {
+        coEvery { adminRepository.getLogFiles() } returns Result.success(logFiles)
         coEvery { adminRepository.getActivityLogEntries(any(), any()) } returns Result.success(initial)
         coEvery { adminRepository.getLogFileContent(any()) } returns Result.success("")
         return LogsViewModel(adminRepository, parseDispatcher = mainDispatcherRule.testDispatcher).also { advanceUntilIdle() }
+    }
+
+    /**
+     * Flushes direct-from-test compose writes so the VM's snapshotFlow
+     * filter collector sees them (the RequestsViewModelTest idiom — on
+     * device the UI dispatcher applies snapshots as it goes).
+     */
+    private fun flushSnapshotWrites() {
+        Snapshot.sendApplyNotifications()
+    }
+
+    /**
+     * Types [query] and runs the collector through its 300 ms debounce
+     * (explicit scheduler steps only — never a bare advanceUntilIdle, which
+     * would spin a started 5 s poll forever).
+     */
+    private fun TestScope.settleSearchQuery(vm: LogsViewModel, query: String) {
+        vm.updateSearchQuery(query)
+        flushSnapshotWrites()
+        testScheduler.runCurrent()
+        testScheduler.advanceTimeBy(300)
+        testScheduler.runCurrent()
     }
 
     // ── initial load ──
@@ -458,4 +492,234 @@ class LogsViewModelTest {
         vm.clearSelectedLogFile()
         advanceUntilIdle()
     }
+
+    // ── debounced search filter (the VM collector) ──
+
+    @Test
+    fun `empty query publishes the sources immediately with identity - no debounce`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = loadedViewModel(initial = listOf(entry(1), entry(2)))
+            // loadedViewModel already drained the scheduler (advanceUntilIdle)
+            // at virtual time 0: the empty-query publish needed no 300 ms step
+            // and hands the source lists themselves to the mirrors.
+            assertEquals(0L, testScheduler.currentTime)
+            assertSame(vm.state.activityEntries, vm.state.filteredActivityEntries)
+            assertSame(vm.state.logFiles, vm.state.filteredLogFiles)
+
+            coEvery { adminRepository.getLogFileContent("server.log") } returns
+                Result.success("line1\nline2")
+            vm.loadLogFile("server.log")
+            testScheduler.runCurrent()
+            // Let the collector consume the Loaded snapshot (still empty
+            // query) before asserting — snapshots apply on frame ticks in
+            // production, so the test flushes by hand.
+            flushSnapshotWrites()
+            testScheduler.runCurrent()
+
+            val loaded = (vm.state.panelPhase as LogPanelPhase.Loaded).file
+            assertSame(loaded.lines, vm.state.filteredLogLines)
+        }
+
+    @Test
+    fun `typed query filters file names instantly but lines and entries only after the debounce`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = loadedViewModel(
+                initial = listOf(
+                    ActivityLogEntry(id = 1, name = "ERR entry"),
+                    ActivityLogEntry(id = 2, name = "plain entry"),
+                ),
+                logFiles = listOf(
+                    LogFile(name = "ERR.log", size = 10L, dateModified = "t1"),
+                    LogFile(name = "error.log", size = 10L, dateModified = "t1"),
+                    LogFile(name = "plain.log", size = 10L, dateModified = "t1"),
+                ),
+            )
+            coEvery { adminRepository.getLogFileContent("ERR.log") } returns
+                Result.success("ERR line\nplain line")
+            vm.loadLogFile("ERR.log")
+            testScheduler.runCurrent()
+            // Consume the Loaded snapshot under the still-empty query first,
+            // so the collector's per-file debounce memory is seeded before
+            // typing (otherwise the flushed snapshots conflate and the
+            // typing emission looks like a file switch — immediate filter).
+            flushSnapshotWrites()
+            testScheduler.runCurrent()
+
+            vm.updateSearchQuery("ERR")
+            flushSnapshotWrites()
+            testScheduler.runCurrent()
+
+            // Before the 300 ms pause elapses: the file-name mirror (small
+            // list, formerly a synchronous screen filter) has already
+            // filtered — case-sensitively, so error.log stays out — while
+            // the lines/entries mirrors still show the unfiltered sources.
+            assertEquals(listOf("ERR.log"), vm.state.filteredLogFiles.map { it.name })
+            assertEquals(listOf("ERR line", "plain line"), vm.state.filteredLogLines.map { it.text })
+            assertEquals(listOf(1L, 2L), vm.state.filteredActivityEntries.map { it.id })
+
+            testScheduler.advanceTimeBy(300)
+            testScheduler.runCurrent()
+
+            assertEquals(listOf("ERR line"), vm.state.filteredLogLines.map { it.text })
+            assertEquals(listOf(1L), vm.state.filteredActivityEntries.map { it.id })
+        }
+
+    @Test
+    fun `search predicates are case-sensitive`() = runTest(mainDispatcherRule.testDispatcher) {
+        val vm = loadedViewModel()
+        coEvery { adminRepository.getLogFileContent("server.log") } returns
+            Result.success("ERR upper\nerr lower\nplain")
+
+        vm.loadLogFile("server.log")
+        testScheduler.runCurrent()
+        settleSearchQuery(vm, "ERR")
+
+        // "ERR" does not match the lowercase "err" line (verbatim `in`).
+        assertEquals(listOf("ERR upper"), vm.state.filteredLogLines.map { it.text })
+    }
+
+    @Test
+    fun `activity predicate matches on name overview or type`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = loadedViewModel(
+                initial = listOf(
+                    ActivityLogEntry(id = 1, name = "needle-name"),
+                    ActivityLogEntry(id = 2, name = "other", overview = "a needle overview"),
+                    ActivityLogEntry(id = 3, name = "other", type = "needle-type"),
+                    ActivityLogEntry(id = 4, name = "nomatch", overview = null, type = "other"),
+                ),
+            )
+
+            settleSearchQuery(vm, "needle")
+
+            // All three legs (name / overview / type) match; the null-overview
+            // non-match stays out.
+            assertEquals(listOf(1L, 2L, 3L), vm.state.filteredActivityEntries.map { it.id })
+        }
+
+    @Test
+    fun `settled query re-filters a live source push on the same tick`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = loadedViewModel(initial = listOf(ActivityLogEntry(id = 1, name = "scan start")))
+            settleSearchQuery(vm, "scan")
+            assertEquals(listOf(1L), vm.state.filteredActivityEntries.map { it.id })
+            val settledAt = testScheduler.currentTime
+
+            vm.startLiveStream()
+            testScheduler.runCurrent()
+            liveFlow.tryEmit(ActivityLogEntry(id = 2, name = "scan done"))
+            testScheduler.runCurrent()
+            flushSnapshotWrites()
+            testScheduler.runCurrent()
+
+            // No scheduler advance after the push: the settled query
+            // re-filtered immediately (the activity tab's former
+            // unconditional per-emission debounce is gone — delta 2).
+            assertEquals(settledAt, testScheduler.currentTime)
+            assertEquals(listOf(2L, 1L), vm.state.activityEntries.map { it.id })
+            assertEquals(listOf(2L, 1L), vm.state.filteredActivityEntries.map { it.id })
+            vm.stopLiveStream()
+        }
+
+    @Test
+    fun `settled query re-filters a poll append on the same tick`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = loadedViewModel()
+            coEvery { adminRepository.getLogFileContent("server.log") } returns
+                Result.success("ERR one\nplain")
+            vm.loadLogFile("server.log")
+            vm.startLogPolling()
+            testScheduler.runCurrent()
+            settleSearchQuery(vm, "ERR")
+            assertEquals(listOf("ERR one"), vm.state.filteredLogLines.map { it.text })
+
+            // The file grows by one matching line; the poll publishes it and
+            // the settled query re-filters it without another 300 ms wait.
+            coEvery { adminRepository.getLogFiles() } returns
+                Result.success(listOf(LogFile(name = "server.log", size = 20L, dateModified = "t2")))
+            coEvery { adminRepository.getLogFileContent("server.log") } returns
+                Result.success("ERR one\nplain\nERR two")
+
+            testScheduler.advanceTimeBy(5_000)
+            testScheduler.runCurrent()
+            flushSnapshotWrites()
+            testScheduler.runCurrent()
+
+            assertEquals(listOf("ERR one", "ERR two"), vm.state.filteredLogLines.map { it.text })
+
+            vm.stopLogPolling()
+            vm.clearSelectedLogFile()
+            testScheduler.runCurrent()
+        }
+
+    @Test
+    fun `file switch clears stale lines then filters the new file without extra debounce`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = loadedViewModel(
+                logFiles = listOf(
+                    LogFile(name = "server.log", size = 10L, dateModified = "t1"),
+                    LogFile(name = "other.log", size = 10L, dateModified = "t1"),
+                ),
+            )
+            coEvery { adminRepository.getLogFileContent("server.log") } returns
+                Result.success("ERR server\nplain")
+            coEvery { adminRepository.getLogFileContent("other.log") } returns
+                Result.success("plain\nother ERR")
+
+            vm.loadLogFile("server.log")
+            testScheduler.runCurrent()
+            settleSearchQuery(vm, "ERR")
+            assertEquals(listOf("ERR server"), vm.state.filteredLogLines.map { it.text })
+
+            vm.loadLogFile("other.log")
+            // Synchronously cleared: the previous file's lines never render
+            // under the new Loading panel.
+            assertEquals(LogPanelPhase.Loading("other.log"), vm.state.panelPhase)
+            assertEquals(emptyList(), vm.state.filteredLogLines)
+
+            // No 300 ms advance — the per-file-name debounce memory re-seeds
+            // on the switch, so the new file filters as it lands.
+            testScheduler.runCurrent()
+            flushSnapshotWrites()
+            testScheduler.runCurrent()
+            assertEquals("other.log", (vm.state.panelPhase as LogPanelPhase.Loaded).file.name)
+            assertEquals(listOf("other ERR"), vm.state.filteredLogLines.map { it.text })
+
+            // Clearing the selection drops the mirror with it, synchronously.
+            vm.clearSelectedLogFile()
+            assertEquals(LogPanelPhase.Idle, vm.state.panelPhase)
+            assertEquals(emptyList(), vm.state.filteredLogLines)
+            testScheduler.runCurrent()
+        }
+
+    @Test
+    fun `matching trims the query while state retains the raw text`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = loadedViewModel()
+            coEvery { adminRepository.getLogFileContent("server.log") } returns
+                Result.success("ERR line\nplain")
+
+            vm.loadLogFile("server.log")
+            testScheduler.runCurrent()
+            settleSearchQuery(vm, "  ERR  ")
+
+            assertEquals("  ERR  ", vm.state.searchQuery)
+            assertEquals(listOf("ERR line"), vm.state.filteredLogLines.map { it.text })
+        }
+
+    @Test
+    fun `clearing the query republishes the unfiltered sources immediately`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = loadedViewModel(initial = listOf(entry(1), entry(2)))
+            settleSearchQuery(vm, "entry-1")
+            assertEquals(listOf(1L), vm.state.filteredActivityEntries.map { it.id })
+
+            vm.updateSearchQuery("")
+            flushSnapshotWrites()
+            testScheduler.runCurrent()
+
+            // Same tick, no 300 ms step: back to the full source list.
+            assertEquals(listOf(1L, 2L), vm.state.filteredActivityEntries.map { it.id })
+            assertSame(vm.state.activityEntries, vm.state.filteredActivityEntries)
+        }
 }

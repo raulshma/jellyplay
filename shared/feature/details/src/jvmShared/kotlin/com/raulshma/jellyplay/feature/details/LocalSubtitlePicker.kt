@@ -76,8 +76,8 @@ internal fun LocalSubtitlePicker(
     QuickInfoPill(
         icon = Tabler.Outline.Subtitles,
         text = label,
-        showTrailingIndicator = true,
         onClick = { sheetOpen = true },
+        containerColor = restingPillContainerColor(),
         modifier = modifier.fillMaxWidth(),
     )
 

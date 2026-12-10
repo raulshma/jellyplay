@@ -120,6 +120,7 @@ internal fun DesktopAppRoot(
     // refreshes whatever pull-to-refresh screen is active — not just Home —
     // and is silently dropped when the current screen has no refresh action.
     menuRefreshRequests: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
+    randomPickRequests: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
     //  open-with: Main.kt's pending link-open holder (argv seed +
     // Ctrl+Shift+V clipboard accelerator + the second-instance forward
     // watcher all write into it). Passed through to the scaffold, whose
@@ -259,6 +260,7 @@ internal fun DesktopAppRoot(
         }
         LaunchPhase.Authenticated -> DesktopNavScaffold(
             menuRefreshRequests = menuRefreshRequests,
+            randomPickRequests = randomPickRequests,
             windowRef = windowRef,
             linkOpens = linkOpens,
         )

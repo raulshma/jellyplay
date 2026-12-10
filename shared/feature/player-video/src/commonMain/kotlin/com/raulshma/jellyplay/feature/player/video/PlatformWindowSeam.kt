@@ -230,6 +230,14 @@ internal expect fun grabsKeyboardFocusWithControlsVisible(): Boolean
 internal expect fun performanceProfileAvailable(): Boolean
 
 /**
+ * Mirrors the desktop-only `desktop_auto_pip_on_focus_loss` preference onto
+ * the desktop PiP controller while a video player screen is mounted (and
+ * clears it on dispose). No-op on Android.
+ */
+@Composable
+internal expect fun SyncDesktopPipAutoEnter(enabled: Boolean)
+
+/**
  * The desktop keyboard-focus grab: whenever [layerComposed] flips true (the
  * hardware-keyboard layer entered composition — screen entry, or a sheet
  * closing and the layer re-composing), grabs focus onto [focusRequester] with

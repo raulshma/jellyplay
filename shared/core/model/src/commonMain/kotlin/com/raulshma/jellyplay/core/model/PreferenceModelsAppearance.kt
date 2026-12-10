@@ -303,3 +303,20 @@ enum class PromotedRailSource(val displayName: String) {
     COMPACT("Compact"),
     VIEWING("Viewing only"),
 }
+
+/**
+ * The scoped icon style (`icon_style`): which glyph set the tag / badge /
+ * detail-chip / activity icons render in. LUCIDE is the shipped outline set
+ * (the Tabler outline vectors every other chrome icon uses); MATERIAL is the
+ * solid filled counterpart of the same glyphs; EMOJI swaps the glyph for a
+ * text emoji. Scoped on purpose — chrome/navigation icons never follow it.
+ * Persistence is the enum NAME; the localized labels live in core:ui's
+ * PreferenceEnumNames seam.
+ */
+@Immutable
+@Serializable
+enum class IconStyle {
+    LUCIDE,
+    MATERIAL,
+    EMOJI,
+}

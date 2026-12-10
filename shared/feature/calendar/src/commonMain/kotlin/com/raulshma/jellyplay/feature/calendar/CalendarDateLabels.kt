@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.calendar
 
 import com.raulshma.jellyplay.core.ui.components.monthYear
+import com.raulshma.jellyplay.core.ui.components.shortMonthDay
 import com.raulshma.jellyplay.core.ui.components.weekdayShortMonthDay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
@@ -13,6 +14,8 @@ import kotlinx.datetime.YearMonth
  * core:ui's DateLabels.
  */
 internal fun calendarDayHeaderLabel(date: LocalDate): String = weekdayShortMonthDay(date)
+
+internal fun calendarShortMonthDay(date: LocalDate): String = shortMonthDay(date)
 
 /** Full month + year label, e.g. "July 2026" — see [calendarDayHeaderLabel]. */
 internal fun calendarMonthYearLabel(month: YearMonth): String =

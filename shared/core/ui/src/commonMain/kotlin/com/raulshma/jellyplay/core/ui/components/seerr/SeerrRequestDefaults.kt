@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrRadarrServiceDetail
 import com.raulshma.jellyplay.core.model.seerr.SeerrSeason
 import com.raulshma.jellyplay.core.model.seerr.SeerrServiceProfile
 import com.raulshma.jellyplay.core.model.seerr.SeerrServiceRootFolder
+import com.raulshma.jellyplay.core.model.seerr.SeerrServiceTag
 import com.raulshma.jellyplay.core.model.seerr.SeerrSonarrServiceDetail
 
 /**
@@ -177,6 +178,41 @@ internal object SeerrRequestDefaults {
         selectedSeasonNumbers: List<Int>,
     ): Boolean = seasons.isNotEmpty() && selectedSeasonNumbers.isEmpty()
 
+    // ── approve with options ──────────────────────────────────────────────────
+    // The edit-before-approve sheet's rungs, read over [ApproveServer]: every
+    // picker opens on the request's OWN entry and falls back to the request
+    // sheet's default for that server, so the sheet starts as the request
+    // stands and only what the approver moves is a change.
+
+    /**
+     * The servers a request may be approved on: those serving its column (4K
+     * or not), or every one when the server runs none for that column.
+     */
+    fun approveServers(all: List<ApproveServer>, is4k: Boolean): List<ApproveServer> =
+        all.filter { it.is4k == is4k }.ifEmpty { all }
+
+    /** The server picker's opening entry: the request's own, else the first flagged default, else the first. */
+    fun approveServerIndex(servers: List<ApproveServer>, requestId: Int?): Int =
+        servers.indexOfFirst { it.id == requestId }.takeIf { it >= 0 }
+            ?: servers.indexOfFirst { it.isDefault }.takeIf { it >= 0 }
+            ?: 0
+
+    /** The quality-profile picker's opening entry: the request's own, else the server's request-sheet default. */
+    fun approveProfileIndex(server: ApproveServer, requestProfileId: Int?): Int =
+        server.profiles.indexOfFirst { it.id == requestProfileId }.takeIf { it >= 0 }
+            ?: server.defaultProfileIndex
+
+    /** The root-folder picker's opening entry: the request's own, else the server's request-sheet default. */
+    fun approveRootFolderIndex(server: ApproveServer, requestRootFolder: String?): Int =
+        server.rootFolders.indexOfFirst { it.path == requestRootFolder }.takeIf { it >= 0 }
+            ?: server.defaultRootFolderIndex
+
+    /** The request's tags this server knows — a tag id from another server is not offered. */
+    fun approveTagIds(server: ApproveServer, requestTags: List<Int>?): Set<Int> {
+        val known = server.tags.mapTo(HashSet()) { it.id }
+        return requestTags.orEmpty().filterTo(HashSet()) { it in known }
+    }
+
     /**
      * First index of a server the app would actually request through —
      * flagged default (top-level OR nested view) and not 4K — else 0,
@@ -206,3 +242,50 @@ internal object SeerrRequestDefaults {
         return index.coerceAtMost((rootFolders?.size ?: 1) - 1).coerceAtLeast(0)
     }
 }
+
+/**
+ * One *arr server as the approve-with-options sheet reads it — Radarr and
+ * Sonarr alike. [defaultProfileIndex] and [defaultRootFolderIndex] are the
+ * request sheet's own defaults for this server, resolved once here through
+ * [SeerrRequestDefaults], so the second sheet reads that rule instead of
+ * folding it again.
+ */
+internal data class ApproveServer(
+    val id: Int,
+    val name: String,
+    val isDefault: Boolean,
+    val is4k: Boolean,
+    val profiles: List<SeerrServiceProfile>,
+    val rootFolders: List<SeerrServiceRootFolder>,
+    val tags: List<SeerrServiceTag>,
+    val defaultProfileIndex: Int,
+    val defaultRootFolderIndex: Int,
+)
+
+internal fun SeerrRadarrServiceDetail.toApproveServer() = ApproveServer(
+    id = id,
+    name = server?.name ?: name,
+    isDefault = isDefault || server?.isDefault == true,
+    is4k = is4k,
+    profiles = profiles,
+    rootFolders = rootFolders,
+    tags = tags,
+    defaultProfileIndex = SeerrRequestDefaults.defaultProfileIndex(this, profiles),
+    defaultRootFolderIndex = SeerrRequestDefaults.defaultRootFolderIndex(this, rootFolders),
+)
+
+/**
+ * A request carries no anime flag, so a series is approved on its server's
+ * REGULAR defaults; the request sheet's anime arm stays its own.
+ */
+internal fun SeerrSonarrServiceDetail.toApproveServer() = ApproveServer(
+    id = id,
+    name = server?.name ?: name,
+    isDefault = isDefault || server?.isDefault == true,
+    is4k = is4k,
+    profiles = profiles,
+    rootFolders = rootFolders,
+    tags = tags,
+    defaultProfileIndex = SeerrRequestDefaults.defaultProfileIndex(this, profiles, isAnime = false),
+    defaultRootFolderIndex = SeerrRequestDefaults.defaultRootFolderIndex(this, rootFolders, isAnime = false),
+)

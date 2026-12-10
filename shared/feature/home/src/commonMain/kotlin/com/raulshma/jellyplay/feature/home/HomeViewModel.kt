@@ -25,6 +25,8 @@ import com.raulshma.jellyplay.feature.home.generated.resources.home_series_downl
 import com.raulshma.jellyplay.feature.home.generated.resources.home_watch_party_join_failed
 import com.raulshma.jellyplay.core.ui.message.UserMessageBus
 import com.raulshma.jellyplay.core.data.search.MediaSearchEngine
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
+import com.raulshma.jellyplay.core.data.seerr.SeerrQuotaReader
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestDelegate
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder
 import com.raulshma.jellyplay.core.data.session.HomeSessionTransition
@@ -71,6 +73,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -188,6 +191,27 @@ internal class HomeViewModel(
      * [genreRailCache] so the memory dies with the home session.
      */
     private val presenceChipsController: HomePresenceChipsController,
+    /** The request dialog's quota chip read; null (unwired tests) hides the chip. */
+    private val quotaReader: SeerrQuotaReader? = null,
+    /** Sonarr's manual-TVDB-match candidates; null leaves the match to manual entry. */
+    private val requestSupport: SeerrRequestSupport? = null,
+    /** Maintenance Mode state; null (unwired tests) hides the banner. */
+    private val maintenanceRepository: com.raulshma.jellyplay.core.data.repository.MaintenanceRepository? = null,
+    /** Library slice store — the Leaving Soon hide-watched flag rides the home query. */
+    private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore? = null,
+    /**
+     * The probe-gated active-streams read (see [HomeActiveStreamsController]) —
+     * the VM-scoped controller owning the probe-once verdict for the header
+     * pill. VM-scoped like [presenceChipsController] so the probe memory dies
+     * with the home session; null (unwired tests) parks the header pill hidden.
+     */
+    private val activeStreamsController: HomeActiveStreamsController? = null,
+    /**
+     * Resolved for its construction side effect: the cache-wipe
+     * coordinator starts collecting the events stream + epoch compare on
+     * init, so the home VM's construction is its start trigger.
+     */
+    @Suppress("unused") private val cacheInvalidationCoordinator: com.raulshma.jellyplay.core.data.repository.CacheInvalidationCoordinator? = null,
 ) : JellyPlayViewModel() {
 
     private val _uiState = stateFlow(HomeUiState())
@@ -208,6 +232,10 @@ internal class HomeViewModel(
 
     /** The presence chips' source of truth — collected at the chip row (see the KDoc for why this is not [HomeUiState]). */
     val presenceChips: StateFlow<List<HomePresenceChip>> get() = _presenceChips.flow
+
+    /** Live sessions for the header Active Streams pill — own flow, presence precedent. */
+    private val _activeStreams = stateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>>(emptyList())
+    val activeStreams: StateFlow<List<com.raulshma.jellyplay.core.model.LiveSession>> get() = _activeStreams.flow
 
     /**
      * The header fold's memoized
@@ -606,7 +634,13 @@ internal class HomeViewModel(
      * logic inline. The holder's five StateFlows are folded into
      * [HomeUiState.seerrRequestState] below so the UI observes a single object.
      */
-    private val seerrRequestStateHolder = SeerrRequestStateHolder(scope, seerrRequestDelegate)
+    private val seerrRequestStateHolder = SeerrRequestStateHolder(
+        scope,
+        seerrRequestDelegate,
+        quotaReader = quotaReader,
+        requestSupport = requestSupport,
+        preferences = prefs.seerrPreferences.preferences,
+    )
 
     /**
      * Process-foreground mirror for the presence-chip poll: combined
@@ -650,6 +684,18 @@ internal class HomeViewModel(
             // identity changes moved to the HomeSession collector below.
             authRepository.currentUser.collect { user ->
                 _uiState.update { it.copy(currentUser = user) }
+            }
+        }
+
+        // Maintenance Mode mirror: the banner message folds off
+        // the repository state; the repository refreshes on SSE transitions.
+        maintenanceRepository?.let { maintenance ->
+            launch { maintenance.refresh() }
+            launch {
+                maintenance.state.collect { state ->
+                    val message = state.message.takeIf { state.active && it.isNotBlank() }
+                    _uiState.update { it.copy(maintenanceBannerText = message) }
+                }
             }
         }
 
@@ -736,6 +782,24 @@ internal class HomeViewModel(
             // coroutine from completing while the child collector runs.
         }
 
+        // Leaving Soon hide-watched flips re-stamp the query flag and refetch
+        //; the main collector applies the same flag on its reads.
+        libraryStore?.let { store ->
+            launch {
+                store.library
+                    .map { it.mediaTagConfig.leavingSoonHideWatched }
+                    .distinctUntilChanged()
+                    .collect { hideWatched ->
+                        if (sectionPrefs.query.leavingSoonHideWatched != hideWatched) {
+                            sectionPrefs = sectionPrefs.copy(
+                                query = sectionPrefs.query.copy(leavingSoonHideWatched = hideWatched),
+                            )
+                            refresh()
+                        }
+                    }
+            }
+        }
+
         launch {
             var hasSeenHomePreferences = false
             var lastNewBadgeDays: Int? = null
@@ -773,7 +837,14 @@ internal class HomeViewModel(
             }.collect { prefs ->
                 // The shared slice→prefs mapping (the store's commands read
                 // through the same function) — no hand-copied field list here.
-                val newSectionPrefs = prefs.home.toSectionPrefs()
+                val baseSectionPrefs = prefs.home.toSectionPrefs()
+                val newSectionPrefs = libraryStore?.let { store ->
+                    baseSectionPrefs.copy(
+                        query = baseSectionPrefs.query.copy(
+                            leavingSoonHideWatched = store.library.value.mediaTagConfig.leavingSoonHideWatched,
+                        ),
+                    )
+                } ?: baseSectionPrefs
                 val homeSectionPrefsChanged = hasSeenHomePreferences && newSectionPrefs != sectionPrefs
 
                 hasSeenHomePreferences = true
@@ -822,7 +893,7 @@ internal class HomeViewModel(
                     // wide-card trickplay peek, same snapshot posture.
                     focusBackdropEnabled = prefs.home.homeFocusBackdrop,
                     trickplayPreviewEnabled = prefs.home.homeTrickplayPreview,
-                    // The QoL wave-3 mirrors: the render knobs the screen and
+                    // The QoL batch-3 mirrors: the render knobs the screen and
                     // rows read (cadence / newsletter window / presence poll
                     // ride their own collectors below, not the render state).
                     homePreSectionOrder = prefs.home.homePreSectionOrder,
@@ -1022,6 +1093,31 @@ internal class HomeViewModel(
             // The chips' own flow (see [presenceChips]) — never a
             // whole-[HomeUiState] write per cadence tick.
             _presenceChips.set(chips)
+        }
+
+        // ── Active Streams pill ──────────────────────────────────────
+        // The gate flows fold into [ActiveStreamsGate] here; the poll
+        // itself — the 30 s cadence AND the probe-once policy it serves —
+        // lives on the controller ([HomeActiveStreamsController.poll]), so
+        // the split-brain (cadence in the VM, policy in locals) is closed.
+        // The open gate is signed-in + online + foreground (no pref leg —
+        // the pill has no opt-in flag). A null controller (unwired tests)
+        // parks the pill hidden, exactly as the null repository did.
+        activeStreamsController?.poll(
+            scope,
+            combine(
+                authRepository.currentUser.map { it?.id }.distinctUntilChanged(),
+                offlineModeManager.offlineMode
+                    .map { it == OfflineMode.ONLINE }
+                    .distinctUntilChanged(),
+                _homeForeground.flow,
+            ) { userId, online, foreground ->
+                ActiveStreamsGate(userId, online, foreground)
+            },
+        ) { streams ->
+            // The pill's own flow (see [activeStreams]) — never a
+            // whole-[HomeUiState] write per cadence tick.
+            _activeStreams.set(streams)
         }
 
         // Fold the search holder's one UI-shaped slice into HomeUiState (same
@@ -1438,6 +1534,7 @@ internal class HomeViewModel(
             profileId = event.profileId,
             rootFolder = event.rootFolder,
             tags = event.tags,
+            tvdbId = event.tvdbId,
         )
     }
 

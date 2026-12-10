@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.data.repository
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 
 /**
  * The jvmShared base half of [ProfileSyncAdapter] — the delegation seam
@@ -11,16 +12,19 @@ import kotlinx.serialization.json.JsonElement
  * and [deleteRemote] is the shared clear-tail — the adapter's local removal
  * runs first, then the mirror entries go REGARDLESS of key shape (an
  * unparseable key must not wedge in the mirror forever re-reading as
- * deleted). The tombstone rule this base states once: a server `JsonNull`
- * reaches [ProfileSyncAdapter.applyRemote] (treated there like a delete),
- * an adopted delete routes through [deleteRemote].
+ * deleted). The tombstone rule this base states once: [applyRemote] is
+ * FINAL here and partitions its entries — a server `JsonNull` routes to
+ * the (virtual) [deleteRemote], the rest to [applyRemoteValues] — so each
+ * adapter's delete semantics (the prefs whole-override and the home
+ * layout's deliberate no-op included) apply to nulls exactly as to
+ * tombstones.
  *
  * A concrete adapter implements [ProfileSyncAdapter.snapshot] and
- * [ProfileSyncAdapter.applyRemote], overrides [deleteLocally] where an
- * adopted tombstone has real local work, and nothing else — "one class over
- * a store" made literal. The key-agreement checks stay in each adapter's
- * applyRemote (they differ per key grammar); a JsonNull arriving there is
- * the defensive arm, handled per adapter exactly like a tombstone.
+ * [applyRemoteValues], overrides [deleteLocally] where an adopted
+ * tombstone has real local work, and nothing else — "one class over a
+ * store" made literal. The key-agreement checks stay in each adapter's
+ * [applyRemoteValues] (they differ per key grammar); a `JsonNull` never
+ * reaches it — the base partitions it to [deleteRemote] first.
  *
  * [JellyPlayPreferencesSyncAdapter] is the deliberate shape-drift: its
  * mirror predates per-namespace prefixes (the frozen `jpsync.mirror.<key>`
@@ -64,6 +68,27 @@ abstract class MirrorProfileSyncAdapter(
     // mirror-backed override would push their resets as tombstones.
     override suspend fun deletedKeys(current: Map<String, JsonElement>): Set<String> =
         if (tombstonesRoam) mirror.deletedKeys(current) else emptySet()
+
+    /**
+     * FINAL — the one partition every adapter shares: `JsonNull` entries go
+     * to the virtual [deleteRemote] (so a whole-override reaches its own
+     * delete semantics, home layout's no-op included), the remaining values
+     * to [applyRemoteValues]. Keys are disjoint per Map, so delete-then-
+     * values lands the adopted batch idempotently via re-pull.
+     */
+    final override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+        if (entries.isEmpty()) return
+        val deletes = mutableSetOf<String>()
+        val values = mutableMapOf<String, JsonElement>()
+        for ((key, value) in entries) {
+            if (value is JsonNull) deletes += key else values[key] = value
+        }
+        if (deletes.isNotEmpty()) deleteRemote(deletes)
+        if (values.isNotEmpty()) applyRemoteValues(values)
+    }
+
+    /** Adopts the non-null remote values — a `JsonNull` never arrives here (see [applyRemote]). */
+    protected abstract suspend fun applyRemoteValues(entries: Map<String, JsonElement>)
 
     /**
      * The adopted-tombstone tail: [deleteLocally] does the adapter's real

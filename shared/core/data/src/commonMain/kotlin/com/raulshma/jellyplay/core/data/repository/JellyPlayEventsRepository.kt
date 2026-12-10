@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Typed SSE event pushed by the plugin's events stream.
@@ -37,6 +39,23 @@ sealed interface JellyPlayPluginEvent {
     data class PlaybackStarted(val username: String) : JellyPlayPluginEvent
 
     data class UserLockedOut(val username: String) : JellyPlayPluginEvent
+
+    /** Maintenance window transition — consumers re-pull the state. */
+    data class Maintenance(val active: Boolean, val message: String, val endsAtMs: Long?) : JellyPlayPluginEvent
+
+    /** Per-user playback reminder during an active window (refreshes the banner too). */
+    data class MaintenanceReminder(val message: String, val endsAtMs: Long?) : JellyPlayPluginEvent
+
+    /** *arr import pickup: a download landed; [jellyfinItemId] is the successor when resolvable. */
+    data class ArrArrival(
+        val key: String,
+        val kind: String,
+        val jellyfinItemId: String?,
+        val ts: Long,
+    ) : JellyPlayPluginEvent
+
+    /** Server cache invalidation: wipe local caches at this epoch. */
+    data class CacheInvalidated(val epoch: Long) : JellyPlayPluginEvent
 
     /** Unrecognized event name — forward-compatible pass-through. */
     data class Unknown(val event: String, val data: String) : JellyPlayPluginEvent
@@ -167,6 +186,32 @@ class JellyPlayEventsRepository(
                     title = payload.text("title").orEmpty(),
                     body = payload.text("body").orEmpty(),
                     url = payload.text("url"),
+                )
+            }
+            "maintenance", "maintenance-reminder" -> {
+                val payload = obj(sse.data) ?: return null
+                val active = (payload["active"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull ?: true
+                val message = payload.text("message").orEmpty()
+                val endsAt = (payload["endsAt"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull
+                if (sse.event == "maintenance-reminder") {
+                    JellyPlayPluginEvent.MaintenanceReminder(message, endsAt)
+                } else {
+                    JellyPlayPluginEvent.Maintenance(active, message, endsAt)
+                }
+            }
+            "cache-invalidated" -> {
+                val payload = obj(sse.data) ?: return null
+                JellyPlayPluginEvent.CacheInvalidated(
+                    epoch = (payload["epoch"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull ?: 0L,
+                )
+            }
+            "arr-arrival" -> {
+                val payload = obj(sse.data) ?: return null
+                JellyPlayPluginEvent.ArrArrival(
+                    key = payload.text("key") ?: return null,
+                    kind = payload.text("kind").orEmpty(),
+                    jellyfinItemId = payload.text("jellyfinItemId"),
+                    ts = (payload["ts"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull ?: 0L,
                 )
             }
             "session-started", "playback-started", "user-locked-out" -> {

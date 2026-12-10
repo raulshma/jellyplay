@@ -20,6 +20,7 @@ class ShortcutActionSurfaceTest {
         armSurprise: (() -> Unit)?,
         requestPlayOn: (() -> Unit)?,
         toggleOffline: (() -> Unit)?,
+        openRandomPicker: (() -> Unit)? = null,
     ) {
         val events = mutableListOf<String>()
         val unsupported = mutableListOf<ShortcutAction>()
@@ -32,6 +33,7 @@ class ShortcutActionSurfaceTest {
                 events += "onUnsupported"
                 unsupported += action
             },
+            openRandomPicker = openRandomPicker?.let { arm -> { events += "openRandomPicker"; arm() } },
         )
     }
 
@@ -39,7 +41,12 @@ class ShortcutActionSurfaceTest {
 
     @Test
     fun `supportedActions derives from the armed arms`() {
-        val full = RecordingShell(armSurprise = {}, requestPlayOn = {}, toggleOffline = {})
+        val full = RecordingShell(
+            armSurprise = {},
+            requestPlayOn = {},
+            toggleOffline = {},
+            openRandomPicker = {},
+        )
         assertEquals(ShortcutAction.entries.toSet(), full.surface.supportedActions)
         assertTrue(ShortcutAction.entries.all(full.surface::supports))
 
@@ -47,6 +54,7 @@ class ShortcutActionSurfaceTest {
         assertEquals(setOf(ShortcutAction.PLAY_ON), playOnOnly.surface.supportedActions)
         assertTrue(playOnOnly.surface.supports(ShortcutAction.PLAY_ON))
         assertFalse(playOnOnly.surface.supports(ShortcutAction.SURPRISE_ME))
+        assertFalse(playOnOnly.surface.supports(ShortcutAction.RANDOM_PICK))
         assertFalse(playOnOnly.surface.supports(ShortcutAction.TOGGLE_OFFLINE))
 
         val none = RecordingShell(armSurprise = null, requestPlayOn = null, toggleOffline = null)
@@ -70,10 +78,31 @@ class ShortcutActionSurfaceTest {
 
     @Test
     fun `supported actions run their arm and nothing else`() {
-        val shell = RecordingShell(armSurprise = {}, requestPlayOn = {}, toggleOffline = {})
+        val shell = RecordingShell(
+            armSurprise = {},
+            requestPlayOn = {},
+            toggleOffline = {},
+            openRandomPicker = {},
+        )
         shell.surface.execute(ShortcutAction.PLAY_ON)
         shell.surface.execute(ShortcutAction.TOGGLE_OFFLINE)
-        assertEquals(listOf("requestPlayOn", "toggleOffline"), shell.events)
+        shell.surface.execute(ShortcutAction.RANDOM_PICK)
+        assertEquals(listOf("requestPlayOn", "toggleOffline", "openRandomPicker"), shell.events)
+    }
+
+    @Test
+    fun `random pick does not focus home first`() {
+        // Unlike Surprise Me the pick needs no composed collector on Home —
+        // the shell-rooted host sits above the section graph — so the
+        // navigate-home-before-arm invariant deliberately does NOT apply.
+        val shell = RecordingShell(
+            armSurprise = {},
+            requestPlayOn = {},
+            toggleOffline = {},
+            openRandomPicker = {},
+        )
+        shell.surface.execute(ShortcutAction.RANDOM_PICK)
+        assertEquals(listOf("openRandomPicker"), shell.events)
     }
 
     @Test

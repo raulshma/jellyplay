@@ -51,7 +51,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 // VideoPlayerScreen.kt.
 //
 // The sheet-module migration is staged (the Detail section precedent): the
-// migrated branches (wave 1: Hdr, Render; wave 2: SubtitleHub; wave 3:
+// migrated branches (Hdr, Render; SubtitleHub; batch 3:
 // PlaybackMode) delegate to their [PlayerSheetModule]s in PlayerSheetModule.kt
 // — the registry ([PlayerSheetRegistry]) owns the sheet enumeration the former
 // manual ALL_SHEETS list carried — and the remaining branches stay hand-written
@@ -113,7 +113,7 @@ internal fun PlayerSheetRouter(
     // through it (the GLOSSARY "Session slice" seam) — no controller reaches.
     val sheets = viewModel.sessionSlices.sheets
     // The module slot's region params — only the migrated branches read it
-    // (wave 1: Hdr, Render; wave 2: SubtitleHub; wave 3: PlaybackMode);
+    // (Hdr, Render; SubtitleHub; PlaybackMode);
     // their slice collections stay inside each module's Content exactly
     // where the branches collected them.
     val moduleScope = PlayerSheetScope(uiState, inputs, viewModel, sheets)
@@ -170,7 +170,7 @@ internal fun PlayerSheetRouter(
             )
         }
         is PlayerSheet.SubtitleHub ->
-            // Migrated (the sheet-module wave 2): the branch body — the single
+            // Migrated (the sheet-module batch 2): the branch body — the single
             // hub-open load trigger, the four sheet-local slice collections
             // and the per-tab wiring — lives in SubtitleHubSheetModule.Content;
             // the hub's open intent (reset-first flag + landing tab) rides the
@@ -374,7 +374,7 @@ internal fun PlayerSheetRouter(
             )
         }
         is PlayerSheet.PlaybackMode ->
-            // Migrated (the sheet-module wave 3): the branch body lives in
+            // Migrated (the sheet-module batch 3): the branch body lives in
             // PlaybackModeSheetModule.Content; the engine-swap and
             // local-control verdicts ride the sheets slice's flows (the
             // former direct cast/isConnectedFlow + availablePlayerTypes
@@ -414,6 +414,8 @@ internal fun PlayerSheetRouter(
             // RenderSheetModule.Content; the "save for this series" toggle
             // rides the inputs bundle.
             RenderSheetModule.Content(moduleScope)
+        is PlayerSheet.SubtitleCueSearch ->
+            SubtitleCueSearchSheetModule.Content(moduleScope)
         PlayerSheet.None -> { }
     }
 }

@@ -1,26 +1,62 @@
 package com.raulshma.jellyplay.feature.details
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.ChevronDown
 import com.raulshma.jellyplay.core.designsystem.theme.BrandColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.DetailOrigin
 import com.raulshma.jellyplay.core.model.ExternalUrl
 import com.raulshma.jellyplay.core.model.MediaDetail
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
+import com.raulshma.jellyplay.core.model.arr.ArrTitleStatus
+import com.raulshma.jellyplay.core.model.arr.ArrTitleStatusRow
+import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_downloading_percent
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_episodes_count
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_open_in
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_status_chip
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_status_downloaded
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_status_missing
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_status_unreachable
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_status_untracked
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The shared external-link chip row, extracted verbatim from the Seerr
@@ -43,8 +79,10 @@ internal fun DetailExternalLinksRow(
     // overrides this to a start-aligned arrangement matching its chip rows.
     arrangement: Arrangement.Horizontal =
         Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+    /** Live *arr download fraction; null renders no chip. */
+    downloadProgressFraction: Float? = null,
 ) {
-    if (links.isEmpty()) return
+    if (links.isEmpty() && downloadProgressFraction == null) return
     val uriHandler = LocalUriHandler.current
 
     FlowRow(
@@ -52,6 +90,21 @@ internal fun DetailExternalLinksRow(
         horizontalArrangement = arrangement,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        downloadProgressFraction?.let { fraction ->
+            SuggestionChip(
+                onClick = {},
+                enabled = false,
+                label = {
+                    Text(
+                        text = stringResource(
+                            Res.string.detail_arr_downloading_percent,
+                            (fraction.coerceIn(0f, 1f) * 100).toInt(),
+                        ),
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+            )
+        }
         links.forEach { link ->
             val brandColor = externalLinkBrandColor(link.url)
             SuggestionChip(
@@ -85,11 +138,13 @@ private fun externalLinkBrandColor(url: String): Color? = when {
     url.contains("themoviedb.org") -> BrandColors.tmdb
     url.contains("imdb.com") -> BrandColors.imdb
     url.contains("thetvdb.com") -> BrandColors.tvdb
+    url.contains("letterboxd.com") -> BrandColors.letterboxd
+    url.contains("simkl.com") -> BrandColors.simkl
     else -> null
 }
 
 /**
- * Lowercased url host with the `www.` prefix stripped — the dedupe key of
+ * Lowercased url host with `www.` / `api.` prefixes stripped — the dedupe key of
  * [buildDetailExternalLinks]. Null when the url carries no `scheme://`
  * authority (callers then fall back to the whole url as the key, so distinct
  * malformed entries survive and identical ones collapse).
@@ -98,7 +153,10 @@ internal fun externalLinkHost(url: String): String? {
     val rest = url.substringAfter("://", "")
     if (rest.isEmpty()) return null
     val host = rest.substringBefore('/').substringBefore('?').lowercase()
-    return host.removePrefix("www.").ifEmpty { null }
+    return host
+        .removePrefix("www.")
+        .removePrefix("api.")
+        .ifEmpty { null }
 }
 
 /**
@@ -131,11 +189,14 @@ internal fun buildDetailExternalLinks(
     mediaType: String,
     tmdbLabel: String,
     imdbLabel: String,
+    letterboxdLabel: String? = null,
+    simklLabel: String? = null,
 ): List<ExternalUrl> {
+    val tmdbId = resolveTmdbId(detail)?.takeIf { it > 0 }
+    val imdbId = resolveImdbId(detail)
     val merged = buildList {
         addAll(detail.externalUrls)
-        val tmdbId = resolveTmdbId(detail)
-        if (tmdbId != null && tmdbId > 0) {
+        if (tmdbId != null) {
             add(
                 ExternalUrl(
                     name = tmdbLabel,
@@ -143,13 +204,29 @@ internal fun buildDetailExternalLinks(
                 ),
             )
         }
-        resolveImdbId(detail)?.let { imdbId ->
+        imdbId?.let { id ->
             add(
                 ExternalUrl(
                     name = imdbLabel,
-                    url = "https://www.imdb.com/title/$imdbId",
+                    url = "https://www.imdb.com/title/$id",
                 ),
             )
+        }
+        if (letterboxdLabel != null && mediaType == "movie") {
+            val letterboxdUrl = when {
+                imdbId != null -> "https://letterboxd.com/imdb/$imdbId"
+                tmdbId != null -> "https://letterboxd.com/tmdb/$tmdbId"
+                else -> null
+            }
+            letterboxdUrl?.let { add(ExternalUrl(name = letterboxdLabel, url = it)) }
+        }
+        if (simklLabel != null) {
+            val simklUrl = when {
+                imdbId != null -> "https://api.simkl.com/redirect?to=simkl&imdb=$imdbId"
+                tmdbId != null -> "https://api.simkl.com/redirect?to=simkl&tmdb=$tmdbId&type=$mediaType"
+                else -> null
+            }
+            simklUrl?.let { add(ExternalUrl(name = simklLabel, url = it)) }
         }
     }
     // Dedupe by host, first occurrence wins (server entry > constructed twin).
@@ -170,3 +247,177 @@ internal fun detailExternalLinksVisible(
     origin: DetailOrigin?,
     links: List<ExternalUrl>,
 ): Boolean = showExternalLinks && origin?.isLocal != true && links.isNotEmpty()
+
+/**
+ * The admin *arr status dropdown chip: one chip beside the
+ * external links opening a per-instance menu — green/amber/gray dot,
+ * downloaded/missing standing with episode counts or file size, the
+ * path-mapping-folded on-disk path, and a tap-through to the instance's
+ * title page. Rows land lazily on first open ([onFirstOpen] fires the
+ * title-status load); until then the menu lists the resolved instances
+ * as untracked placeholders. Bazarr instances ride the same menu as
+ * configured-instance rows linking to their web UI.
+ */
+@Composable
+internal fun ArrStatusDropdownChip(
+    servers: List<ArrServerConfig>,
+    rows: List<ArrTitleStatusRow>,
+    bazarrServers: List<ArrBridgeExternalServer>,
+    onFirstOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (servers.isEmpty() && bazarrServers.isEmpty()) return
+    var expanded by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+
+    Box(modifier = modifier) {
+        SuggestionChip(
+            onClick = {
+                expanded = true
+                onFirstOpen()
+            },
+            label = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(Res.string.detail_arr_status_chip),
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Tabler.Outline.ChevronDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            },
+            modifier = Modifier.focusIndicator(ShapeCache.smoothPill),
+            colors = SuggestionChipDefaults.suggestionChipColors(
+                containerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            border = null,
+        )
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            servers.forEach { server ->
+                val row = rows.firstOrNull { it.serverId == server.id }
+                val state = row?.state ?: ArrTitleStatus.UNTRACKED
+                DropdownMenuItem(
+                    text = {
+                        ArrStatusRowContent(
+                            name = server.name,
+                            state = state,
+                            downloadedEpisodes = row?.downloadedEpisodes,
+                            totalEpisodes = row?.totalEpisodes,
+                            fileSizeBytes = row?.fileSizeBytes,
+                            path = row?.path,
+                        )
+                    },
+                    leadingIcon = { ArrStatusDot(state) },
+                    onClick = {
+                        expanded = false
+                        val webPath = row?.webPath
+                        if (webPath != null) {
+                            uriHandler.openUri(server.baseUrl.trimEnd('/') + webPath)
+                        }
+                    },
+                )
+            }
+            bazarrServers.forEach { bazarr ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                text = stringResource(Res.string.detail_arr_open_in, "Bazarr"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = bazarr.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    leadingIcon = { ArrStatusDot(ArrTitleStatus.UNTRACKED) },
+                    onClick = {
+                        expanded = false
+                        uriHandler.openUri(bazarr.baseUrl)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArrStatusDot(state: ArrTitleStatus) {
+    val color = when (state) {
+        ArrTitleStatus.DOWNLOADED -> StatusColors.success
+        ArrTitleStatus.MISSING -> StatusColors.pending
+        ArrTitleStatus.UNTRACKED, ArrTitleStatus.UNREACHABLE -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Box(
+        modifier = Modifier
+            .size(10.dp)
+            .clip(CircleShape)
+            .background(color),
+    )
+}
+
+@Composable
+private fun ArrStatusRowContent(
+    name: String,
+    state: ArrTitleStatus,
+    downloadedEpisodes: Int?,
+    totalEpisodes: Int?,
+    fileSizeBytes: Long?,
+    path: String?,
+) {
+    val statusText = when (state) {
+        ArrTitleStatus.DOWNLOADED -> stringResource(Res.string.detail_arr_status_downloaded)
+        ArrTitleStatus.MISSING -> stringResource(Res.string.detail_arr_status_missing)
+        ArrTitleStatus.UNTRACKED -> stringResource(Res.string.detail_arr_status_untracked)
+        ArrTitleStatus.UNREACHABLE -> stringResource(Res.string.detail_arr_status_unreachable)
+    }
+    val detailLine = listOfNotNull(
+        statusText,
+        if (downloadedEpisodes != null && totalEpisodes != null) {
+            stringResource(Res.string.detail_arr_episodes_count, downloadedEpisodes, totalEpisodes)
+        } else {
+            null
+        },
+        fileSizeBytes?.let { it.formatBytes() },
+    ).joinToString(" · ")
+    Column(modifier = Modifier.padding(vertical = 2.dp)) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = detailLine,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        path?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

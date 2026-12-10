@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.model.seerr
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.model.wallNowMillis
 import kotlinx.serialization.Serializable
 
 /**
@@ -24,6 +25,13 @@ data class SeerrSearchItem(
     val backdropPath: String? = null,
     val voteAverage: Float? = null,
     val voteCount: Int? = null,
+    /**
+     * TMDB genre ids: the wire always carried them and the seam
+     * dropped them; the discover hub's client-side without-genres filter
+     * reads them (Seerr/TMDB discover cannot express "without genre", so —
+     * like the reference — the exclusion is checked on loaded titles).
+     */
+    val genreIds: List<Int> = emptyList(),
     val popularity: Float? = null,
     val originalLanguage: String? = null,
     val originalTitle: String? = null,
@@ -165,6 +173,13 @@ data class SeerrTvDetails(
     val watchProviders: List<SeerrWatchProviderRegion> = emptyList(),
     /** The content ratings (the wire's `contentRatings.results` envelope folded). */
     val contentRatings: List<SeerrContentRating> = emptyList(),
+    /**
+     * Air date of the next episode to air (TMDB's `nextEpisodeToAir.airDate`),
+     * null once the series has no announced episode. The Coming Soon split
+     * reads it; Sonarr's own `nextAiring` overrides it where an instance tracks
+     * the series.
+     */
+    val nextAirDate: String? = null,
 ) {
     val posterUrl: String? by lazy { buildPosterUrl(posterPath) }
     val backdropUrl: String? by lazy { buildBackdropUrl(backdropPath) }
@@ -778,6 +793,22 @@ data class SeerrPreferences(
     val discoverUpcomingTv: Boolean = true,
     val streamingRegion: String = "US",
     val discoverRegion: String = "US",
+    /** Adds the report-issue button to eligible library detail pages. */
+    val showReportButton: Boolean = false,
+    /** Colors the report icon orange and badges its open-issue count; depends on the report button. */
+    val showIssueIndicator: Boolean = false,
+    /** The request dialog's movie/series quota chip. */
+    val showQuotaInfo: Boolean = true,
+    /** Removes Select All Seasons and limits each request to one season. */
+    val singleSeasonRequestOnly: Boolean = false,
+    /** Hides Seerr search results the library already holds. */
+    val searchExcludeLibraryItems: Boolean = false,
+    /** Hides Seerr search results whose media Seerr has blocklisted. */
+    val searchExcludeBlocklistedItems: Boolean = false,
+    /** Derives collection cards from the matching movies in Seerr search results. */
+    val searchShowCollections: Boolean = true,
+    /** An available result's poster links straight to the Jellyfin item. */
+    val availablePosterLinksToJellyfin: Boolean = false,
 )
 
 @Immutable
@@ -796,6 +827,15 @@ enum class DiscoverSectionType {
  * `/api/v1/discover/movies|tv` camelCase vocabulary. Dates are ISO
  * `yyyy-MM-dd`; the year window is folded into the date bounds by the wire
  * path builder (Jan 1 / Dec 31 of the boundary years).
+ *
+ * Expands the bundle with the standalone discover hub's filter set.
+ * Most fields ride the wire under Seerr's own camelCase names (the path
+ * builder owns the vocabulary); three are CLIENT-SIDE ONLY because neither
+ * Seerr nor TMDB discover can express them — [withoutGenreIds],
+ * [withoutOriginalLanguages] and [crewRoles] are checked against the loaded
+ * titles (the reference's `notExcluded`/`keepByFilters` shape), never sent.
+ * List joins follow Seerr's convention: comma = all-of (genres, keywords),
+ * bar = any-of (languages, certifications, watch providers).
  */
 @Immutable
 @Serializable
@@ -806,14 +846,180 @@ data class SeerrDiscoverParams(
     val yearTo: Int? = null,
     /** Minimum TMDB vote average; 0 = no floor. */
     val minVoteAverage: Float = 0f,
+    /** Maximum TMDB vote average; 0 = no cap. */
+    val maxVoteAverage: Float = 0f,
     /** TMDB sortBy vocabulary (e.g. "popularity.desc"); null = server default. */
     val sortBy: String? = null,
     /** Release-date lower bound (inclusive), ISO yyyy-MM-dd. */
     val releaseDateGte: String? = null,
     /** Release-date upper bound (inclusive), ISO yyyy-MM-dd. */
     val releaseDateLte: String? = null,
+    /** Genres a title must NOT have — client-side only (see the class KDoc). */
+    val withoutGenreIds: List<Int> = emptyList(),
+    /** Original-language ISO codes to include (`language=a|b` on the wire). */
+    val originalLanguages: List<String> = emptyList(),
+    /** Original languages a title must NOT be in — client-side only. */
+    val withoutOriginalLanguages: List<String> = emptyList(),
+    /** TMDB vote-count bounds; null = open-ended. */
+    val minVoteCount: Int? = null,
+    val maxVoteCount: Int? = null,
+    /** Runtime bounds in minutes (`withRuntimeGte/Lte`); null = open-ended. */
+    val minRuntimeMinutes: Int? = null,
+    val maxRuntimeMinutes: Int? = null,
+    /** Content certifications to include (`certification=A|B`), scoped by [certificationCountry]. */
+    val certifications: List<String> = emptyList(),
+    val certificationCountry: String? = null,
+    /** TMDB watch-provider ids to include (`watchProviders=8|337`), scoped by [watchRegion]. */
+    val watchProviderIds: List<Int> = emptyList(),
+    val watchRegion: String? = null,
+    /** Keyword picks (id + name ride together so saved filters can re-render chips). */
+    val keywordRefs: List<SeerrKeywordRef> = emptyList(),
+    /** Keywords a title must NOT have (`excludeKeywords` on the wire). */
+    val withoutKeywordRefs: List<SeerrKeywordRef> = emptyList(),
+    /**
+     * Person-feed crew roles — client-side only: [SEERR_CAST_ROLE] ("cast")
+     * matches acting credits, any other token is a TMDB crew department
+     * name ("Directing", "Writing", …). Empty = every credit.
+     */
+    val crewRoles: List<String> = emptyList(),
+) {
+    /** Whether any hub filter dimension deviates from the unfiltered bundle. */
+    fun hasActiveFilters(): Boolean =
+        genreIds.isNotEmpty() || withoutGenreIds.isNotEmpty() ||
+            yearFrom != null || yearTo != null ||
+            minVoteAverage > 0f || maxVoteAverage > 0f ||
+            releaseDateGte != null || releaseDateLte != null ||
+            originalLanguages.isNotEmpty() || withoutOriginalLanguages.isNotEmpty() ||
+            minVoteCount != null || maxVoteCount != null ||
+            minRuntimeMinutes != null || maxRuntimeMinutes != null ||
+            certifications.isNotEmpty() || watchProviderIds.isNotEmpty() ||
+            keywordRefs.isNotEmpty() || withoutKeywordRefs.isNotEmpty() ||
+            crewRoles.isNotEmpty()
+}
+
+/** The crew-role token for acting credits in [SeerrDiscoverParams.crewRoles]. */
+const val SEERR_CAST_ROLE = "cast"
+
+/** A TMDB keyword pick (id + display name) — the keyword filter's stored shape. */
+@Immutable
+@Serializable
+data class SeerrKeywordRef(
+    val id: Int,
+    val name: String,
 )
 
+/** One certification the filter lists offer (`/certifications/{movie|tv}`, one country). */
+@Immutable
+@Serializable
+data class SeerrCertificationOption(
+    val certification: String,
+    /** TMDB severity order (ascending = milder); display order only. */
+    val order: Int = 0,
+)
+
+/** One watch provider the filter lists offer (`/watchproviders/{movies|tv}` for one region). */
+@Immutable
+@Serializable
+data class SeerrWatchProviderOption(
+    val id: Int,
+    val name: String,
+    val logoPath: String? = null,
+)
+
+/** One original language the filter lists offer (`/languages`). */
+@Immutable
+@Serializable
+data class SeerrLanguageOption(
+    /** ISO 639-1 code — the value the wire `language` param takes. */
+    val iso: String,
+    val name: String,
+)
+
+/**
+ * One person credit from Seerr's `/person/{id}/combined_credits`: the card
+ * payload plus how the person is credited ([isCast] acting parts carry
+ * [character]; crew parts carry [job]/[department] — the crew-role filter's
+ * vocabulary).
+ */
+@Immutable
+@Serializable
+data class SeerrPersonCredit(
+    val item: SeerrSearchItem,
+    val isCast: Boolean,
+    val character: String? = null,
+    val job: String? = null,
+    val department: String? = null,
+) {
+    /** The crew-role token this credit answers to ([SEERR_CAST_ROLE] or its department). */
+    val role: String get() = if (isCast) SEERR_CAST_ROLE else department.orEmpty()
+}
+
+/** The saved-filter cap: at most this many named profiles persist. */
+const val SEERR_SAVED_FILTERS_MAX = 30
+
+/**
+ * One saved discover-hub filter profile: a name plus the media-kind tab and
+ * the full [SeerrDiscoverParams] bundle it was saved from. Persisted as a
+ * derived-JSON list (≤ [SEERR_SAVED_FILTERS_MAX]) in the Seerr preferences
+ * store — the `input_bindings` shape: one JSON string pref, lenient decode.
+ */
+@Immutable
+@Serializable
+data class SeerrSavedFilter(
+    val id: String,
+    val name: String,
+    /** The media tab it applies to ("movie" / "tv"). */
+    val mediaType: String,
+    val params: SeerrDiscoverParams = SeerrDiscoverParams(),
+)
+
+/** Generates a saved-filter id: `sf_<timestamp36>-<random hex>` (the discover-row id shape). */
+fun newSeerrSavedFilterId(): String {
+    val random = List(6) { "0123456789abcdef"[kotlin.random.Random.nextInt(16)] }.joinToString("")
+    return "sf_${wallNowMillis().toString(36)}-$random"
+}
+
+/**
+ * The saved-filter write algebra: upserts [filter] by id (a same-id save
+ * replaces in place) and returns null when the list is already at
+ * [SEERR_SAVED_FILTERS_MAX] and [filter] is new — the caller surfaces the cap
+ * instead of silently dropping the profile. The store clamps again on write
+ * (the visible-clamp rule); this is the pure half the VM/tests pin.
+ */
+fun List<SeerrSavedFilter>.withSavedFilter(filter: SeerrSavedFilter): List<SeerrSavedFilter>? {
+    val index = indexOfFirst { it.id == filter.id }
+    if (index >= 0) return toMutableList().apply { set(index, filter) }
+    if (size >= SEERR_SAVED_FILTERS_MAX) return null
+    return this + filter
+}
+
+/** Copy without the saved filter named [id] (unchanged when absent). */
+fun List<SeerrSavedFilter>.withoutSavedFilter(id: String): List<SeerrSavedFilter> =
+    filterNot { it.id == id }
+
+/**
+ * The categorized discover routes — `/discover/{movies|tv}/{category}/{id}`.
+ * Genre, studio and keyword serve both kinds; network is TV only.
+ */
+@Immutable
+enum class SeerrDiscoverCategory(val wire: String) {
+    GENRE("genre"),
+    STUDIO("studio"),
+    NETWORK("network"),
+    KEYWORD("keyword"),
+}
+
+/**
+ * The Seerr media-availability vocabulary, interpreted at the client seam from
+ * the raw wire int; unmapped ints fold to [UNKNOWN].
+ *
+ * DECLARED FIX: the tail of this enum read one slot off —
+ * `DELETED` sat on 6, which is Jellyseerr's BLOCKLISTED, so a blocklisted
+ * title rendered as deleted and a deleted one (7) folded to UNKNOWN.
+ * Verified against Jellyseerr `server/constants/media.ts`
+ * (`AVAILABLE = 5, BLOCKLISTED, DELETED`) and the reference plugin's status
+ * rule (`6 = Blocklisted, 7 = Deleted`).
+ */
 @Immutable
 @Serializable
 enum class SeerrMediaStatus(val value: Int) {
@@ -822,7 +1028,8 @@ enum class SeerrMediaStatus(val value: Int) {
     PROCESSING(3),
     PARTIALLY_AVAILABLE(4),
     AVAILABLE(5),
-    DELETED(6);
+    BLOCKLISTED(6),
+    DELETED(7);
 
     companion object {
         fun fromValue(value: Int): SeerrMediaStatus =
@@ -937,6 +1144,10 @@ data class SeerrRequestItem(
     val profileName: String? = null,
     val rootFolder: String? = null,
     val seasons: List<SeerrRequestSeason> = emptyList(),
+    /** TV only — Sonarr's language profile the request asks for; absent on most servers. */
+    val languageProfileId: Int? = null,
+    /** The request's own tags; absent on most servers (tags usually ride the seasons). */
+    val tags: List<Int>? = null,
 )
 
 @Immutable
@@ -993,6 +1204,9 @@ data class SeerrCurrentUser(
     val canManageRequests: Boolean get() = isAdmin || (permissions and PERMISSION_MANAGE_REQUESTS) != 0L
     val canViewRequests: Boolean get() = isAdmin || (permissions and PERMISSION_REQUEST_VIEW) != 0L
     val canRequestAdvanced: Boolean get() = isAdmin || (permissions and PERMISSION_REQUEST_ADVANCED) != 0L
+    val canManageIssues: Boolean get() = isAdmin || (permissions and PERMISSION_MANAGE_ISSUES) != 0L
+    val canViewIssues: Boolean get() = canManageIssues || (permissions and PERMISSION_VIEW_ISSUES) != 0L
+    val canCreateIssues: Boolean get() = canManageIssues || (permissions and PERMISSION_CREATE_ISSUES) != 0L
     val isAdmin: Boolean get() = (permissions and PERMISSION_ADMIN) != 0L
 
     companion object {
@@ -1000,6 +1214,9 @@ data class SeerrCurrentUser(
         const val PERMISSION_MANAGE_REQUESTS = 16L
         const val PERMISSION_REQUEST_VIEW = 16384L
         const val PERMISSION_REQUEST_ADVANCED = 8192L
+        const val PERMISSION_MANAGE_ISSUES = 1_048_576L
+        const val PERMISSION_VIEW_ISSUES = 2_097_152L
+        const val PERMISSION_CREATE_ISSUES = 4_194_304L
     }
 }
 
@@ -1020,6 +1237,8 @@ data class SeerrRequestResult(
     val isLoading: Boolean = false,
     val success: Boolean? = null,
     val error: String? = null,
+    /** The request was refused because the user's Seerr quota is spent ([seerrIsQuotaExceeded]). */
+    val quotaExceeded: Boolean = false,
 )
 
 @Immutable
@@ -1040,4 +1259,8 @@ data class SeerrEditRequestPayload(
     val rootFolder: String? = null,
     val tags: List<Int>? = null,
     val seasons: List<Int>? = null,
+    /** TV only — Sonarr's language profile. */
+    val languageProfileId: Int? = null,
+    /** The request's owner; only a manager may move a request to another user. */
+    val userId: Int? = null,
 )

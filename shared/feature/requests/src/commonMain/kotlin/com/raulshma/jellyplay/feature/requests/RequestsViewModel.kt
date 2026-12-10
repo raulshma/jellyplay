@@ -6,12 +6,24 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import com.raulshma.jellyplay.core.concurrency.mapConcurrent
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
+import com.raulshma.jellyplay.core.data.repository.SeerrIssueTracker
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
+import com.raulshma.jellyplay.core.data.seerr.ArrDownloadHistoryReader
+import com.raulshma.jellyplay.core.data.seerr.SeerrIssueStateHolder
+import com.raulshma.jellyplay.core.data.seerr.SeerrProcessingBoardLoader
+import com.raulshma.jellyplay.core.data.seerr.SeerrProcessingQuery
+import com.raulshma.jellyplay.core.data.seerr.SeerrProcessingRow
+import com.raulshma.jellyplay.core.data.seerr.SeerrRequestApprover
+import com.raulshma.jellyplay.core.data.seerr.SeerrRequestDelegate
 import com.raulshma.jellyplay.core.model.SelectionState
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadSummary
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
+import com.raulshma.jellyplay.core.model.seerr.IssueThread
+import com.raulshma.jellyplay.core.model.seerr.SeerrApproveOptions
 import com.raulshma.jellyplay.core.model.seerr.SeerrCurrentUser
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssue
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestFilter
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestItem
@@ -68,6 +80,16 @@ data class RequestsUiState(
      */
     val selection: SelectionState<Int> = SelectionState(),
     val actionError: String? = null,
+    /** The moderation section showing; null is the request list under [filter]. */
+    val section: RequestsSection? = null,
+    /** The Issues section's rows, or its read's failure. */
+    val issues: IssuesPhase = IssuesPhase.Ready(),
+    /** The History section's window, or its read's failure. */
+    val history: HistoryPhase = HistoryPhase.Ready(),
+    /** Moderation marks for the request rows on screen, by request id ([RequestNote]). */
+    val notes: Map<Int, RequestNote> = emptyMap(),
+    /** The approve-with-options sheet's slot. */
+    val approveOptions: ApproveOptionsSlot = ApproveOptionsSlot.Closed,
 ) {
     /** Selection reads, delegated from the shared [SelectionState] algebra. */
     val selectedRequestIds: Set<Int>
@@ -110,10 +132,30 @@ internal fun RequestsUiState.liveSelectedIds(): List<Int> {
 class RequestsViewModel(
     private val seerrRepository: SeerrRepository,
     private val arrRepository: ArrRepository,
+    private val issueTracker: SeerrIssueTracker,
+    private val requestSupport: SeerrRequestSupport,
+    private val requestDelegate: SeerrRequestDelegate,
+    private val requestApprover: SeerrRequestApprover,
+    private val boardLoader: SeerrProcessingBoardLoader,
+    private val historyReader: ArrDownloadHistoryReader,
 ) : JellyPlayViewModel() {
 
     private val _state = composeState(RequestsUiState())
     val state: State<RequestsUiState> = _state.asState()
+
+    /**
+     * The issue thread — one open at a time (null = closed). Constructed over
+     * this VM's scope, not Koin's (the [com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder]
+     * shape); a comment or a status change reloads the list it was opened from.
+     */
+    private val issueHolder = SeerrIssueStateHolder(scope, issueTracker) { loadRequests(refresh = true) }
+
+    /** The open issue thread; null while none is showing. */
+    val issueThread: StateFlow<IssueThread?> = issueHolder.thread
+
+    /** The board halves as last read — what the Processing and Coming Soon pages slice. */
+    private var processingRows: List<SeerrProcessingRow> = emptyList()
+    private var comingSoonRows: List<SeerrProcessingRow> = emptyList()
 
     // The hot enrichment maps live OUTSIDE the ui state (the
     // DownloadsViewModel split): one settled fetch per id used to copy the
@@ -273,15 +315,60 @@ class RequestsViewModel(
         seerrRepository.stopPolling()
     }
 
+    /**
+     * Reads the list showing — one of four loaders, by [source]: the request
+     * list under its filter (server-paged), the Processing board (either
+     * half), the issue list (server-paged) or the history window. One list
+     * load runs at a time behind [RequestsUiState.isLoading].
+     */
     fun loadRequests(refresh: Boolean = false) {
+        when (_state.value.source()) {
+            RequestsSource.FILTERED -> loadFiltered(refresh)
+            RequestsSource.PROCESSING, RequestsSource.COMING_SOON -> loadBoard()
+            RequestsSource.ISSUES -> loadIssues(refresh)
+            RequestsSource.HISTORY -> loadHistory()
+        }
+    }
+
+    /**
+     * Whether a read asked for under [key] still answers the screen.
+     *
+     * DECLARED FIX: a read that lands after the selection moved is discarded
+     * and the CURRENT selection reloaded. The loading guard drops the load a
+     * chip, tab or page change asks for while another is in flight, and the
+     * in-flight one used to land regardless — the previous selection's rows
+     * sat under the new chip until the next refresh, and on a moderation tab
+     * they would have stayed for good. A stale landing now settles its own
+     * flag and replays the dropped load the way it was asked: a chip, tab or
+     * filter write refreshes, a page turn reads the page it landed on. The
+     * guard still dedups a load already running for the selection showing.
+     */
+    private fun settle(key: RequestsReadKey): Boolean {
+        val showing = _state.value.readKey()
+        if (showing == key) return true
+        updateState { it.copy(isLoading = false) }
+        loadRequests(refresh = showing.copy(page = key.page) != key)
+        return false
+    }
+
+    /**
+     * The request list under its filter — server-paged. A refresh lands on
+     * page 1: it always showed page 1's rows (`skip = 0`), and the pager used
+     * to keep the page it was left on.
+     */
+    private fun loadFiltered(refresh: Boolean) {
         launch {
             val s = _state.value
             if (s.isLoading) return@launch
             val requestedBy = if (s.showMyRequestsOnly) currentUser.value?.id else null
-            val skip = if (refresh) 0 else PageAppender.skipForPage(s.currentPage, s.pageSize)
+            val page = if (refresh) 1 else s.currentPage
+            val skip = if (refresh) 0 else PageAppender.skipForPage(page, s.pageSize)
+            // Keyed on the page being read, not the one showing: a refresh
+            // lands the pager on 1 before this read returns.
+            val key = s.readKey().copy(page = page)
 
             loadInto(
-                start = { _state.value = s.copy(isLoading = true, error = null) },
+                start = { _state.value = s.copy(isLoading = true, error = null, currentPage = page) },
                 fetch = {
                     seerrRepository.getRequests(
                         take = s.pageSize,
@@ -294,24 +381,162 @@ class RequestsViewModel(
                         search = s.searchQuery.takeIf { it.isNotBlank() },
                     )
                 },
-                onSuccess = { page ->
-                    _state.value = _state.value.copy(
-                        requests = page.items,
-                        totalResults = page.totalResults,
-                        totalPages = page.totalPages,
-                        isLoading = false,
-                    )
-                    enrichRequests(page.items)
-                    // Direct *arr download progress (no-op when no server is configured).
-                    enrichDownloadProgress(page.items)
+                onSuccess = { loaded ->
+                    if (settle(key)) {
+                        _state.value = _state.value.copy(
+                            requests = loaded.items,
+                            totalResults = loaded.totalResults,
+                            totalPages = loaded.totalPages,
+                            isLoading = false,
+                            notes = emptyMap(),
+                        )
+                        enrichRequests(loaded.items)
+                        // Direct *arr download progress (no-op when no server is configured).
+                        enrichDownloadProgress(loaded.items)
+                        markOrphans(loaded.items, key)
+                    }
                 },
                 onFailure = {
-                    _state.value = _state.value.copy(
-                        isLoading = false,
-                        error = it.message,
-                    )
+                    if (settle(key)) {
+                        _state.value = _state.value.copy(
+                            isLoading = false,
+                            error = it.message,
+                        )
+                    }
                 },
             )
+        }
+    }
+
+    /**
+     * The Processing board: one Seerr `processing` read split into Processing
+     * and Coming Soon, both halves cached here and paged in memory. Every
+     * entry into either half and every refresh re-reads it — and keeps the
+     * page showing, since the page is sliced after the read. The list's
+     * search, sort, media type and "mine" axes ride the read.
+     */
+    private fun loadBoard() {
+        launch {
+            val s = _state.value
+            if (s.isLoading) return@launch
+            val key = s.readKey()
+            _state.value = s.copy(isLoading = true, error = null)
+            boardLoader.load(
+                SeerrProcessingQuery(
+                    requestedBy = if (s.showMyRequestsOnly) currentUser.value?.id else null,
+                    mediaType = s.mediaType,
+                    search = s.searchQuery.takeIf { it.isNotBlank() },
+                    sort = s.sort.value,
+                    sortDirection = s.sortDirection.value,
+                ),
+            ).onSuccess { board ->
+                if (!settle(key)) return@onSuccess
+                processingRows = board.processing
+                comingSoonRows = board.comingSoon
+                updateState { it.copy(isLoading = false) }
+                projectBoardPage()
+            }.onFailure {
+                if (!settle(key)) return@onFailure
+                _state.value = _state.value.copy(isLoading = false, error = it.message)
+            }
+        }
+    }
+
+    /** Re-slices the cached board half for the page showing — what every board landing and page turn renders. */
+    private fun projectBoardPage() {
+        updateState { s ->
+            val comingSoon = s.source() == RequestsSource.COMING_SOON
+            val rows = if (comingSoon) comingSoonRows else processingRows
+            val page = s.currentPage.coerceIn(1, pageCount(rows.size, s.pageSize))
+            val slice = rows.pageAt(page, s.pageSize)
+            s.copy(
+                currentPage = page,
+                requests = slice.map { it.request },
+                notes = if (comingSoon) slice.releaseNotes() else emptyMap(),
+                totalResults = rows.size,
+                totalPages = pageCount(rows.size, s.pageSize),
+            )
+        }
+        enrichRequests(_state.value.requests)
+        enrichDownloadProgress(_state.value.requests)
+    }
+
+    /** The issue list — server-paged; a refresh starts over at page 1. */
+    private fun loadIssues(refresh: Boolean) {
+        // An account known to lack the view-issues permission never reads the
+        // endpoint (the tab hides for it too); an unknown account reads as today.
+        if (currentUser.value?.canViewIssues == false) return
+        launch {
+            val s = _state.value
+            if (s.isLoading) return@launch
+            val section = s.section as? RequestsSection.Issues ?: return@launch
+            val page = if (refresh) 1 else s.currentPage
+            val key = s.readKey().copy(page = page)
+            _state.value = s.copy(isLoading = true, error = null, currentPage = page)
+            issueTracker.getIssues(
+                take = s.pageSize,
+                skip = PageAppender.skipForPage(page, s.pageSize),
+                filter = if (section.open) ISSUE_FILTER_OPEN else ISSUE_FILTER_RESOLVED,
+                sort = SeerrRequestSort.ADDED.value,
+            ).onSuccess { loaded ->
+                if (!settle(key)) return@onSuccess
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    issues = IssuesPhase.Ready(loaded.items),
+                    totalResults = loaded.totalResults,
+                    totalPages = maxOf(1, loaded.totalPages),
+                )
+                enrichIssues(loaded.items)
+            }.onFailure {
+                if (!settle(key)) return@onFailure
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    issues = IssuesPhase.Failed(it.message ?: ISSUES_LOAD_FAILED),
+                )
+            }
+        }
+    }
+
+    /** The history window — read whole and paged in memory, so a refresh keeps the page showing. */
+    private fun loadHistory() {
+        launch {
+            val s = _state.value
+            if (s.isLoading) return@launch
+            val key = s.readKey()
+            _state.value = s.copy(isLoading = true, error = null)
+            historyReader.load().onSuccess { rows ->
+                if (!settle(key)) return@onSuccess
+                val pages = pageCount(rows.size, s.pageSize)
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    history = HistoryPhase.Ready(rows),
+                    totalResults = rows.size,
+                    totalPages = pages,
+                    currentPage = s.currentPage.coerceIn(1, pages),
+                )
+            }.onFailure {
+                if (!settle(key)) return@onFailure
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    history = HistoryPhase.Failed(it.message ?: HISTORY_LOAD_FAILED),
+                )
+            }
+        }
+    }
+
+    /**
+     * The orphaned mark for the rows of a filtered list (the split lists
+     * leave orphaned rows out instead): approved past the grace period and
+     * missing from every *arr instance. Best-effort — nothing is marked
+     * while no *arr instance is configured or one cannot answer — and
+     * dropped when the selection moved while it was looked up.
+     */
+    private fun markOrphans(items: List<SeerrRequestItem>, key: RequestsReadKey) {
+        if (items.isEmpty()) return
+        launch {
+            val orphaned = boardLoader.orphanedIds(items)
+            if (orphaned.isEmpty() || _state.value.readKey() != key) return@launch
+            updateState { it.copy(notes = it.notes + orphaned.associateWith { RequestNote.Orphaned }) }
         }
     }
 
@@ -328,6 +553,18 @@ class RequestsViewModel(
             .distinct()
         mediaEnricher.enrich(
             ids = distinctPairs,
+            skip = { (tmdbId, _) -> tmdbId in _mediaInfo.value },
+        )
+    }
+
+    /** Media-details enrichment for issue rows — the request rows' fan-out, keyed by (tmdbId, kind). */
+    private fun enrichIssues(items: List<SeerrIssue>) {
+        val pairs = items.mapNotNull { issue ->
+            val media = issue.media ?: return@mapNotNull null
+            media.tmdbId.takeIf { it > 0 }?.let { it to SeerrMediaKind.fromWire(media.mediaType) }
+        }.distinct()
+        mediaEnricher.enrich(
+            ids = pairs,
             skip = { (tmdbId, _) -> tmdbId in _mediaInfo.value },
         )
     }
@@ -412,7 +649,14 @@ class RequestsViewModel(
         if (refresh) loadRequests(refresh = true)
     }
 
-    fun setFilter(filter: SeerrRequestFilter) = updateFilters { it.withFilter(filter) }
+    /**
+     * A filter chip always lands on the request list: it leaves whatever
+     * section is showing (the sections list no requests under a filter).
+     */
+    fun setFilter(filter: SeerrRequestFilter) {
+        _state.value = _state.value.withSection(null).withFilterState { it.withFilter(filter) }
+        loadRequests(refresh = true)
+    }
 
     fun setSort(sort: SeerrRequestSort) = updateFilters { it.withSort(sort) }
 
@@ -433,6 +677,84 @@ class RequestsViewModel(
         if (_state.value.searchQuery.isBlank()) return
         updateFilters { it.withSearchQuery("") }
     }
+
+    // ── Moderation sections ──────────────────────────────────────────────────
+
+    /**
+     * Lands on [section] (null = the request list) and reads it: page 1, the
+     * bulk selection cleared. Leaving a section for the list reloads the list
+     * under the filter it was left on.
+     */
+    fun showSection(section: RequestsSection?) {
+        _state.value = _state.value.withSection(section)
+        loadRequests(refresh = true)
+    }
+
+    /**
+     * Opens the approve-with-options sheet for [request] and reads what it
+     * offers: the *arr services for the request's kind and — for a Seerr
+     * administrator only — the users a request may be filed under. A read
+     * landing after the sheet closed, or moved to another request, is dropped.
+     */
+    fun openApproveOptions(request: SeerrRequestItem) {
+        updateState { it.copy(approveOptions = ApproveOptionsSlot.Loading(request)) }
+        launch {
+            val services = requestDelegate.fetchServiceDetails(request.type)
+            val users = if (currentUser.value?.isAdmin == true) {
+                requestSupport.getUsers(USERS_TAKE).getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+            updateState { state ->
+                val loading = state.approveOptions as? ApproveOptionsSlot.Loading
+                if (loading?.request?.id != request.id) {
+                    state
+                } else {
+                    state.copy(
+                        approveOptions = ApproveOptionsSlot.Ready(
+                            request = request,
+                            radarrServers = services.radarrServers,
+                            sonarrServers = services.sonarrServers,
+                            users = users,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissApproveOptions() {
+        updateState { it.copy(approveOptions = ApproveOptionsSlot.Closed) }
+    }
+
+    /**
+     * Approves [request] with [options] laid over it first — server, quality
+     * profile, root folder, tags, the user it is filed under; nothing set
+     * approves it as it stands. The sheet closes before the command
+     * dispatches; a failure surfaces on [RequestsUiState.actionError].
+     */
+    fun approveWithOptions(request: SeerrRequestItem, options: SeerrApproveOptions) {
+        updateState { it.copy(approveOptions = ApproveOptionsSlot.Closed) }
+        runRequestAction { requestApprover.approve(request.id, options) }
+    }
+
+    // ── Issue thread ─────────────────────────────────────────────────────────
+
+    /** Opens the issue thread for [issue] — a list row — and reads its comments. */
+    fun openIssue(issue: SeerrIssue) {
+        enrichIssues(listOf(issue))
+        issueHolder.open(issue)
+    }
+
+    fun dismissIssue() = issueHolder.dismiss()
+
+    /** Posts [text] on the open issue; blank text posts nothing. */
+    fun commentOnIssue(text: String) = issueHolder.comment(text)
+
+    /** Resolves (`open = false`) or reopens the open issue — posting [comment] first when it is not blank. */
+    fun setIssueOpen(open: Boolean, comment: String = "") = issueHolder.setOpen(open, comment)
+
+    fun retryIssueThread() = issueHolder.retry()
 
     // ── Bulk selection ──────────────────────────────────────────────────────
 
@@ -504,14 +826,28 @@ class RequestsViewModel(
             hasMore = s.currentPage < s.totalPages,
         ) ?: return
         _state.value = s.copy(currentPage = page)
-        loadRequests()
+        turnPage()
     }
 
     fun prevPage() {
         val s = _state.value
         if (s.currentPage > 1) {
             _state.value = s.copy(currentPage = s.currentPage - 1)
-            loadRequests()
+            turnPage()
+        }
+    }
+
+    /**
+     * Reads the page a turn landed on: fetched for the server-paged lists
+     * (the request list, the issues), sliced from memory for the board
+     * halves; the history window's page is read off the state where it
+     * renders and needs nothing.
+     */
+    private fun turnPage() {
+        when (_state.value.source()) {
+            RequestsSource.PROCESSING, RequestsSource.COMING_SOON -> projectBoardPage()
+            RequestsSource.HISTORY -> Unit
+            RequestsSource.FILTERED, RequestsSource.ISSUES -> loadRequests()
         }
     }
 
@@ -547,3 +883,14 @@ class RequestsViewModel(
         _state.value = _state.value.copy(actionError = null)
     }
 }
+
+/** Seerr's `GET /issue` filters; `all` is never asked for (a tab is open or resolved). */
+private const val ISSUE_FILTER_OPEN = "open"
+private const val ISSUE_FILTER_RESOLVED = "resolved"
+
+/** The reference's whole-user-list read behind the sheet's "filed under" picker. */
+private const val USERS_TAKE = 1000
+
+/** What a section shows when its read failed without a message of its own. */
+private const val ISSUES_LOAD_FAILED = "Failed to load issues"
+private const val HISTORY_LOAD_FAILED = "Failed to load history"

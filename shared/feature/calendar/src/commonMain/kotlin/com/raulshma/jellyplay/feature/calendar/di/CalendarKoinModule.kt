@@ -20,6 +20,12 @@ val calendarModule: Module = module {
         UpcomingCalendarViewModel(
             arrRepository = get(),
             seerrRepository = get(),
+            libraryApiClient = getOrNull(),
+            mediaInfoApiClient = getOrNull(),
+            sessionIdentityProvider = getOrNull(),
+            libraryStore = getOrNull(),
+            appearanceStore = getOrNull(),
+            arrPluginCatalog = getOrNull(),
         )
     }
 }

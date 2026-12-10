@@ -319,7 +319,6 @@ class AudioPlaybackManager(
         }
     }
     private var mediaSession: MediaSession? = null
-    private var _isLoadingItemFlag = false
     private var positionJob: Job? = null
 
     /**
@@ -416,7 +415,7 @@ class AudioPlaybackManager(
 
     override val shuffleMode: StateFlow<Boolean> get() = state.shuffleMode
 
-    override val repeatMode: StateFlow<Int> get() = state.repeatMode
+    override val repeatMode: StateFlow<AudioRepeatMode> get() = state.repeatMode
 
     override val queue: StateFlow<List<AudioQueueItem>> get() = state.queue
 
@@ -490,10 +489,10 @@ class AudioPlaybackManager(
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) {
                 // The chassis's ENDED matrix. On media3 this only ever takes
-                // its exhaustion branch: under repeat >= 1 the player wraps
+                // its exhaustion branch: under repeat ALL/ONE the player wraps
                 // (ALL) or replays (ONE) itself and never reaches ENDED, so
                 // the callback fires only at the end of the playlist under
-                // RepeatNone — isPlaying off, cursor parked, and the
+                // Repeat OFF — isPlaying off, cursor parked, and the
                 // end-of-episode hook (onQueueExhausted) armed.
                 state.onEngineEnded()
             }
@@ -504,10 +503,11 @@ class AudioPlaybackManager(
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
+            // media3's Int codes map onto the core enum at this adapter edge.
             val appMode = when (repeatMode) {
-                Player.REPEAT_MODE_ONE -> 2
-                Player.REPEAT_MODE_ALL -> 1
-                else -> 0
+                Player.REPEAT_MODE_ONE -> AudioRepeatMode.ONE
+                Player.REPEAT_MODE_ALL -> AudioRepeatMode.ALL
+                else -> AudioRepeatMode.OFF
             }
             if (state.repeatMode.value != appMode) {
                 state.onEngineRepeatModeChanged(appMode)
@@ -880,7 +880,6 @@ class AudioPlaybackManager(
         resolve = { itemId -> resolvePlayTrack(itemId) },
         loadFailureText = { null },
         clearTrackScopedState = { clearAbLoop() },
-        onLoadingItemChanged = { loading -> _isLoadingItemFlag = loading },
         acquireEngine = { getOrCreatePlayer() },
         publishDetail = { track -> publishResolvedTrack(track) },
         appendQueueItem = { track -> buildPlayedQueueRow(track) },
@@ -922,7 +921,7 @@ class AudioPlaybackManager(
         }
 
         if (currentItemId == itemId) {
-            if (_isLoadingItemFlag) return
+            if (state.isLoadingItem.value) return
             val playbackState = exoPlayer?.playbackState
             if (playbackState != null && playbackState != Player.STATE_ENDED && playbackState != Player.STATE_IDLE) {
                 return
@@ -1206,7 +1205,7 @@ class AudioPlaybackManager(
         if (queueMirror.isLoading) return
         crossfader.cancel()
         // Chassis: the shared advance/wrap rule (+1 mid-queue, wrap to 0
-        // under repeat ≥ ALL, blocked at the RepeatNone tail — no undo
+        // under repeat ALL/ONE, blocked at the repeat-OFF tail — no undo
         // snapshot then) + cursor write; the engine write rides
         // engineDispatch.prepare (window seek at the new cursor).
         state.skipToNext()
@@ -1219,7 +1218,7 @@ class AudioPlaybackManager(
         crossfader.cancel()
         // Chassis: restart-in-place above the threshold (strictly > — seek
         // the CURRENT item to zero, no cursor move, no undo snapshot), else
-        // the shared retreat rule (+1 wrap at the head under repeat ≥ ALL).
+        // the shared retreat rule (+1 wrap at the head under repeat ALL/ONE).
         state.skipToPrevious()
     }
 
@@ -1355,11 +1354,8 @@ class AudioPlaybackManager(
         syncExoPlayerRepeatMode()
     }
 
-    /**
-     * Set the repeat mode explicitly.
-     * @param mode 0 = RepeatNone, 1 = RepeatAll, 2 = RepeatOne.
-     */
-    override fun setRepeatMode(mode: Int) {
+    /** Set the repeat mode explicitly. */
+    override fun setRepeatMode(mode: AudioRepeatMode) {
         assertMainThread("setRepeatMode")
         state.setRepeatMode(mode)
         syncExoPlayerRepeatMode()
@@ -1369,11 +1365,11 @@ class AudioPlaybackManager(
         exoPlayer?.repeatMode = getExoPlayerRepeatMode(state.repeatMode.value)
     }
 
-    private fun getExoPlayerRepeatMode(mode: Int): Int {
+    private fun getExoPlayerRepeatMode(mode: AudioRepeatMode): Int {
         return when (mode) {
-            1 -> Player.REPEAT_MODE_ALL
-            2 -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
+            AudioRepeatMode.ALL -> Player.REPEAT_MODE_ALL
+            AudioRepeatMode.ONE -> Player.REPEAT_MODE_ONE
+            AudioRepeatMode.OFF -> Player.REPEAT_MODE_OFF
         }
     }
 
@@ -1790,7 +1786,7 @@ class AudioPlaybackManager(
 
                 // Android-only tick duties (declared divergences — the
                 // desktop ticker stops at the shared plan above).
-                if (crossfadeDurationMs.value > 0 && state.repeatMode.value != 2) {
+                if (crossfadeDurationMs.value > 0 && state.repeatMode.value != AudioRepeatMode.ONE) {
                     crossfader.maybeStart()
                 }
 

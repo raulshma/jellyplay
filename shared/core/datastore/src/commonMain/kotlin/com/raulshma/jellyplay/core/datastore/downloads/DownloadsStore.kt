@@ -496,7 +496,7 @@ data class DownloadsSlice(
     val autoDownloadServers: Set<String> = DownloadsPreferenceSpecs.AUTO_DOWNLOAD_SERVERS.default,
     /**
      * The gh-225 follow-up opt-in: the auto-download pass arms Sonarr-monitored
-     * series even with zero downloaded episodes (the accessor wave consumes it).
+     * series even with zero downloaded episodes (the accessor batch consumes it).
      */
     val autoArmFromArr: Boolean = DownloadsPreferenceSpecs.AUTO_ARM_FROM_ARR.default,
     val maxDownloadStorageGb: Int = DownloadsPreferenceSpecs.MAX_DOWNLOAD_STORAGE_GB.default,

@@ -50,6 +50,7 @@ data class IncomingIntentRequest(
             return IncomingIntentDisposition.Shortcut(
                 route = shortcutActionRoute(action, itemId),
                 armsSurpriseOnLaunch = action == AppShortcutManager.ACTION_SURPRISE_ME,
+                armsRandomPickOnLaunch = action == AppShortcutManager.ACTION_RANDOM_PICK,
             )
         }
         if (action == Intent.ACTION_VIEW && data != null) {
@@ -146,6 +147,7 @@ sealed interface IncomingIntentDisposition {
     data class Shortcut(
         val route: Route?,
         val armsSurpriseOnLaunch: Boolean = false,
+        val armsRandomPickOnLaunch: Boolean = false,
     ) : IncomingIntentDisposition
 
     /** ACTION_VIEW with data — the [DeepLinkHandler] resolves the route. */

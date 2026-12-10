@@ -145,6 +145,8 @@ internal data class RadarrMovieResource(
     val id: Int = 0,
     val title: String = "",
     val tmdbId: Int? = null,
+    /** Release year — a history row's subtitle. */
+    val year: Int? = null,
     val monitored: Boolean = false,
     val hasFile: Boolean = false,
     val movieFileId: Int = 0,
@@ -153,6 +155,59 @@ internal data class RadarrMovieResource(
     val physicalRelease: String? = null,
     val overview: String? = null,
     val images: List<ArrMediaCover> = emptyList(),
+    // Manage/Add surface: additive reads — older payloads decode null.
+    val qualityProfileId: Int? = null,
+    val path: String? = null,
+    val minimumAvailability: String? = null,
+    val movieFile: RadarrMovieFileResource? = null,
+)
+
+/** The `movieFile` sub-object of [RadarrMovieResource] (the linked file's size + quality). */
+@Serializable
+internal data class RadarrMovieFileResource(
+    val id: Int = 0,
+    val size: Double? = null,
+    val quality: ArrQuality? = null,
+)
+
+/**
+ * `POST /movie` body (add-to-Radarr): the lookup row's identity fields with
+ * the caller's profile/root/monitor choices applied. [images] echoes the
+ * lookup row's covers (Radarr expects them back on add).
+ */
+@Serializable
+internal data class RadarrMovieAddBody(
+    val title: String,
+    val tmdbId: Int,
+    val year: Int? = null,
+    val qualityProfileId: Int,
+    val rootFolderPath: String,
+    val monitored: Boolean,
+    val minimumAvailability: String,
+    val images: List<ArrMediaCover> = emptyList(),
+    val addOptions: RadarrAddOptions? = null,
+)
+
+/** Radarr's post-add options (`addOptions` on the add body). */
+@Serializable
+internal data class RadarrAddOptions(
+    val searchForMovie: Boolean? = null,
+)
+
+/** `GET /rootfolder` row — identical on Radarr and Sonarr. */
+@Serializable
+internal data class ArrRootFolderResource(
+    val id: Int = 0,
+    val path: String = "",
+    val accessible: Boolean = true,
+    val freeSpace: Double? = null,
+)
+
+/** `GET /qualityprofile` row — identical on Radarr and Sonarr. */
+@Serializable
+internal data class ArrQualityProfileResource(
+    val id: Int = 0,
+    val name: String = "",
 )
 
 /** A Radarr history row (`GET /history` record): event + `movie`. */
@@ -227,16 +282,45 @@ internal data class SonarrSeriesResource(
     val id: Int = 0,
     val title: String = "",
     val tvdbId: Int? = null,
+    val tmdbId: Int? = null,
     val monitored: Boolean = false,
     val path: String? = null,
+    /** Sonarr's own next-episode air time (ISO); null with none announced. */
+    val nextAiring: String? = null,
     val images: List<ArrMediaCover> = emptyList(),
+    // Add/manage surface: additive reads — older payloads decode null.
+    val qualityProfileId: Int? = null,
+    val seriesType: String? = null,
+    val seasonFolder: Boolean? = null,
+)
+
+/**
+ * `POST /series` body (add-to-Sonarr): the lookup row's title/tvdb identity
+ * with the caller's profile/root/monitor choices applied.
+ */
+@Serializable
+internal data class SonarrSeriesAddBody(
+    val title: String,
+    val tvdbId: Int,
+    val qualityProfileId: Int,
+    val rootFolderPath: String,
+    val monitored: Boolean,
+    val seasonFolder: Boolean,
+    val seriesType: String,
+    val addOptions: SonarrAddOptions? = null,
+)
+
+/** Sonarr's post-add options (`addOptions` on the add body). */
+@Serializable
+internal data class SonarrAddOptions(
+    val searchForMissingEpisodes: Boolean? = null,
 )
 
 /**
  * Sonarr's episode row — one shape serves three endpoints whose wire rows
  * are field-identical: `GET /calendar` (episode + parent series), `GET
  * /wanted/missing` (the former `SonarrWantedRecord` twin), and the `episode`
- * sub-object of a queue row.
+ * sub-object of a queue or history row.
  */
 @Serializable
 internal data class SonarrEpisodeResource(
@@ -244,18 +328,26 @@ internal data class SonarrEpisodeResource(
     val title: String = "",
     val airDateUtc: String? = null,
     val hasFile: Boolean = false,
+    val monitored: Boolean? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    /** The episode's own TVDB id — a history row's episode identity. */
+    val tvdbId: Int? = null,
     val overview: String? = null,
     val series: SonarrSeriesResource? = null,
 )
 
-/** A Sonarr history row (`GET /history` record): event + `series`. */
+/** A Sonarr history row (`GET /history` record): event + `series` + `episode`. */
 @Serializable
 internal data class SonarrHistoryRecord(
     val id: Int = 0,
     val eventType: String? = null,
     val date: String? = null,
     val data: Map<String, String> = emptyMap(),
+    /** The download-client guid every episode of one season-pack grab shares. */
+    val downloadId: String? = null,
     val series: SonarrSeriesResource? = null,
+    val episode: SonarrEpisodeResource? = null,
 )
 
 /** A Sonarr blocklist row: rejection metadata + `series`. */

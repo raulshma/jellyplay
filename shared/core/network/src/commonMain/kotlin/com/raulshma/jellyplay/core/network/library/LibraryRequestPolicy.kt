@@ -25,7 +25,7 @@ package com.raulshma.jellyplay.core.network.library
 internal val DETAIL_PROJECTION_FIELDS: List<String> = listOf(
     "People", "Chapters", "MediaSources", "Trickplay", "ExternalUrls",
     "OriginalTitle", "ProductionLocations", "Studios", "Genres", "Overview",
-    "ProviderIds", "PrimaryImageAspectRatio", "Path", "Taglines",
+    "ProviderIds", "PrimaryImageAspectRatio", "Path", "Taglines", "Tags",
 )
 
 /**
@@ -42,7 +42,7 @@ internal val DETAIL_PROJECTION_FIELDS: List<String> = listOf(
  * at their call sites.
  */
 internal val LIST_PROJECTION_FIELDS: List<String> = listOf(
-    "Overview", "PrimaryImageAspectRatio",
+    "Overview", "PrimaryImageAspectRatio", "ProviderIds",
 )
 
 /**
@@ -58,7 +58,7 @@ internal val LIST_PROJECTION_FIELDS: List<String> = listOf(
  * listings, … keep the two-field minimum).
  */
 internal val HOME_ROW_PROJECTION_FIELDS: List<String> = LIST_PROJECTION_FIELDS + listOf(
-    "MediaStreams", "DateCreated", "Trickplay",
+    "MediaStreams", "DateCreated", "Trickplay", "Genres",
 )
 
 /**

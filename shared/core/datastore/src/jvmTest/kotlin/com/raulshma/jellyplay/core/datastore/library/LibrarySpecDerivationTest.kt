@@ -86,7 +86,7 @@ class LibrarySpecDerivationTest {
         "detail_hidden_franchise_ids" to String::class,
         "detail_similar_limit" to Int::class,
         "detail_upcoming_limit" to Int::class,
-        // The detail-screen QoL knobs, wave 2.
+        // The detail-screen QoL knobs, batch 2.
         "detail_section_order" to String::class,
         "detail_stagger_style" to String::class,
         "detail_backdrop_resolution" to String::class,
@@ -99,6 +99,11 @@ class LibrarySpecDerivationTest {
         "detail_stream_fallback_language" to String::class,
         "detail_promoted_rail_source" to String::class,
         "detail_episode_overview_preview" to Boolean::class,
+        "random_picker_config" to String::class,
+        "elsewhere_config" to String::class,
+        "calendar_config" to String::class,
+        "media_tag_config" to String::class,
+        "dtdd_tracked_triggers" to String::class,
     )
 
     private fun expectedKey(name: String, type: KClass<*>): Preferences.Key<*> = when (type) {
@@ -149,7 +154,7 @@ class LibrarySpecDerivationTest {
         // assert the stored value's runtime type matches the pinned legacy
         // storage table (the playback pin, scoped to the rows that carry an
         // encoding — the declaration-only rows (confirm-reset + the two
-        // wave-2 string rows) are pinned by the storage-type test above).
+        // detail QoL string rows) are pinned by the storage-type test above).
         val prefs = emptyPreferences().toMutablePreferences()
         LibraryPreferenceSpecs.all
             .filter { it.encoding?.write != null }
@@ -255,7 +260,7 @@ class LibrarySpecDerivationTest {
         assertEquals(LibraryPreferenceSpecs.DETAIL_HIDDEN_FRANCHISE_IDS.default, slice.detailHiddenFranchiseIds)
         assertEquals(LibraryPreferenceSpecs.DETAIL_SIMILAR_LIMIT.default, slice.detailSimilarLimit)
         assertEquals(LibraryPreferenceSpecs.DETAIL_UPCOMING_LIMIT.default, slice.detailUpcomingLimit)
-        // The wave-2 knobs.
+        // The detail QoL knobs.
         assertEquals(LibraryPreferenceSpecs.DETAIL_SECTION_ORDER.default ?: "", slice.detailSectionOrder)
         assertEquals(LibraryPreferenceSpecs.DETAIL_STAGGER_STYLE.default, slice.detailStaggerStyle)
         assertEquals(LibraryPreferenceSpecs.DETAIL_BACKDROP_RESOLUTION.default, slice.detailBackdropResolution)
@@ -268,13 +273,18 @@ class LibrarySpecDerivationTest {
         assertEquals(LibraryPreferenceSpecs.DETAIL_STREAM_FALLBACK_LANGUAGE.default ?: "", slice.detailStreamFallbackLanguage)
         assertEquals(LibraryPreferenceSpecs.DETAIL_PROMOTED_RAIL_SOURCE.default, slice.detailPromotedRailSource)
         assertEquals(LibraryPreferenceSpecs.DETAIL_EPISODE_OVERVIEW_PREVIEW.default, slice.detailEpisodeOverviewPreview)
-        // Totality: the 56 pinned properties are ALL the slice's fields (56
+        assertEquals(LibraryPreferenceSpecs.RANDOM_PICKER_CONFIG.default, slice.randomPickerConfig)
+        assertEquals(LibraryPreferenceSpecs.ELSEWHERE_CONFIG.default, slice.elsewhereConfig)
+        assertEquals(LibraryPreferenceSpecs.CALENDAR_CONFIG.default, slice.calendarConfig)
+        assertEquals(LibraryPreferenceSpecs.MEDIA_TAG_CONFIG.default, slice.mediaTagConfig)
+        assertEquals(LibraryPreferenceSpecs.DTDD_TRACKED_TRIGGERS.default, slice.dtddTrackedTriggers)
+        // Totality: the 61 pinned properties are ALL the slice's fields (61
         // rows, every row slice-bound). A field added without a spec-default
         // pin above (and without bumping this count) fails here. Statics (the
         // @Serializable Companion, Compose's $stable) don't count.
         val instanceFields = LibrarySlice()::class.java.declaredFields
             .count { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(56, instanceFields)
+        assertEquals(61, instanceFields)
     }
 
     /** Writes [spec]'s default through its derived write (the default IS the row's T). */

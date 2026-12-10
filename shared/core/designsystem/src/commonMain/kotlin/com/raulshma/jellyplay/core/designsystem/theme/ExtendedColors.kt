@@ -16,6 +16,8 @@ object BrandColors {
     val imdb = Color(0xFFF5C518)
     val tvdb = Color(0xFF32A852)
     val tmdbBackground = Color(0xFF90CEA1)
+    val letterboxd = Color(0xFF00E054)
+    val simkl = Color(0xFF00B7FF)
 }
 
 object SyncStatusColors {

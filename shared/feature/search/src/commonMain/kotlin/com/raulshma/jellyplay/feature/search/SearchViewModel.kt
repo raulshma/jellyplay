@@ -9,9 +9,13 @@ import com.raulshma.jellyplay.core.data.repository.LibraryFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.SearchHistoryItem
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
+import com.raulshma.jellyplay.core.data.seerr.SeerrQuotaReader
 import com.raulshma.jellyplay.core.data.search.MediaSearchEngine
+import com.raulshma.jellyplay.core.data.seerr.SeerrCollectionRequests
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestDelegate
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder
+
 import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestSnapshot
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
@@ -62,6 +66,10 @@ internal class SearchViewModel(
     private val mediaSearchEngine: MediaSearchEngine,
     private val searchFiltersStore: com.raulshma.jellyplay.core.datastore.search.SearchFiltersStore,
     private val quickDownloadActions: QuickDownloadActions,
+    /** The request dialog's quota chip read; null (unwired tests) hides the chip. */
+    private val quotaReader: SeerrQuotaReader? = null,
+    /** Sonarr's manual-TVDB-match candidates; null leaves the match to manual entry. */
+    private val requestSupport: SeerrRequestSupport? = null,
 ) : JellyPlayViewModel() {
 
     /**
@@ -92,6 +100,23 @@ internal class SearchViewModel(
     private val _seerrResults = stateFlow<List<SeerrSearchItem>>(emptyList())
     val seerrResults: StateFlow<List<SeerrSearchItem>> = _seerrResults.flow
 
+    /** The `Title (YYYY)` year filter parsed off the current query; null = no year filter. */
+    private val _parsedTitleYear = stateFlow<Int?>(null)
+
+    /**
+     * The Seerr search extras (only-mode, derived collections, Jellyfin-id
+     * resolution, batch collection requests) — the one accessor for the
+     * extracted module, ahead of the init launches that drive it.
+     */
+    val seerrExtras = SearchSeerrExtras(
+        scope = scope,
+        libraryApiClient = libraryApiClient,
+        seerrRepository = seerrRepository,
+        collectionRequestsHolder = requestSupport?.let { support ->
+            SeerrCollectionRequests(scope, support, seerrRequestDelegate)
+        },
+    )
+
     private val _seerrSearchError = stateFlow(false)
     val seerrSearchError: StateFlow<Boolean> = _seerrSearchError.flow
 
@@ -120,8 +145,15 @@ internal class SearchViewModel(
     // [sideSearchQueries] and the engine's cancel-and-replace does the rest.
     private val _sideSearchRetryTick = stateFlow(0)
 
+    /**
+     * The debounced query with any `Title (YYYY)` suffix parsed off: engines
+     * search the stripped text, the year rides along as the Seerr filter.
+     */
+    private val parsedQuery: Flow<ParsedTitleQuery> =
+        debouncedQuery.map { parseSeerrTitleYear(it) }.distinctUntilChanged()
+
     private val sideSearchQueries: Flow<String> =
-        combine(debouncedQuery, _sideSearchRetryTick.flow) { query, _ -> query }
+        combine(parsedQuery, _sideSearchRetryTick.flow) { parsed, _ -> parsed.text }
 
     private val _suggestions = stateFlow<List<MediaItem>>(emptyList())
     val suggestions: StateFlow<List<MediaItem>> = _suggestions.flow
@@ -164,8 +196,8 @@ internal class SearchViewModel(
         requestDownload = quickActions.requestDownload,
         removeDownloadItem = quickActions.removeDownloadItem,
         source = { trigger ->
-            combine(debouncedQuery, _filters.flow, trigger) { currentQuery, filters, _ ->
-                currentQuery to filters
+            combine(parsedQuery, _filters.flow, trigger) { parsed, filters, _ ->
+                parsed.text to filters
             }.flatMapLatest { (query, filters) ->
                 if (query.isBlank()) {
                     flowOf(PagingData.empty())
@@ -195,6 +227,11 @@ internal class SearchViewModel(
         loadSuggestions()
         loadSideSearches()
         loadPersistedFilters()
+        // The parsed year lands on its own flow ahead of any network round,
+        // so the side-search filter reads the year of the query it serves.
+        launch {
+            parsedQuery.collect { _parsedTitleYear.set(it.year) }
+        }
     }
 
     /**
@@ -268,9 +305,16 @@ internal class SearchViewModel(
     private fun loadSideSearches() {
         launch {
             mediaSearchEngine.sideSearch(sideSearchQueries).collect { side ->
-                _seerrResults.set(side.seerr)
+                val prefs = seerrPrefs.value
+                val items = seerrExtras.filterResults(side.seerr, prefs, _parsedTitleYear.value)
+                _seerrResults.set(items)
                 _seerrSearchError.set(side.seerrError)
                 _offlineResults.set(side.offline)
+                seerrExtras.deriveCollections(
+                    items = items,
+                    showCollections = prefs.searchShowCollections,
+                    currentQuery = { _query.flow.value },
+                )
             }
         }
     }
@@ -299,6 +343,7 @@ internal class SearchViewModel(
                     _seerrResults.set(emptyList())
                     _seerrSearchError.set(false)
                     _offlineResults.set(emptyList())
+                    seerrExtras.clearTransient()
                 }
             }
             is SearchUiEvent.UpdateFilters -> {
@@ -352,12 +397,30 @@ internal class SearchViewModel(
             is SearchUiEvent.RemoveItemDownload -> pagedGrid.removeDownload(event.item)
             is SearchUiEvent.RequestSeerrMedia ->
                 seerrRequestState.requestMedia(
-                    event.item, event.seasons, event.serverId, event.profileId, event.rootFolder, event.tags,
+                    item = event.item,
+                    seasons = event.seasons,
+                    serverId = event.serverId,
+                    profileId = event.profileId,
+                    rootFolder = event.rootFolder,
+                    tags = event.tags,
+                    tvdbId = event.tvdbId,
                 )
             is SearchUiEvent.OpenSeerrRequestDialog -> seerrRequestDialog.open(event.item)
             is SearchUiEvent.DismissSeerrRequestDialog -> seerrRequestDialog.dismiss()
             is SearchUiEvent.PrefetchSeerrDetails ->
                 seerrRequestState.prefetchDetails(event.tmdbId, event.mediaType, event.onDone)
+            is SearchUiEvent.SetSeerrOnlyMode -> seerrExtras.setOnlyMode(event.enabled)
+            is SearchUiEvent.OpenCollectionRequests -> seerrExtras.openCollection(event.collectionId)
+            is SearchUiEvent.DismissCollectionRequests -> seerrExtras.dismissCollection()
+            is SearchUiEvent.SetCollectionPicked ->
+                seerrExtras.setCollectionPicked(event.tmdbId, event.picked)
+            is SearchUiEvent.SetAllCollectionPicked ->
+                seerrExtras.setAllCollectionPicked(event.picked)
+            is SearchUiEvent.RequestPickedCollection ->
+                seerrExtras.requestPickedCollection(
+                    stopOnQuotaExceeded = seerrPrefs.value.showQuotaInfo,
+                )
+            is SearchUiEvent.ClearCollectionResult -> seerrExtras.clearCollectionResult()
         }
     }
 
@@ -374,10 +437,13 @@ internal class SearchViewModel(
 
     val downloadedIds get() = quickDownloadActions.downloadedIds
 
-    fun getSeerrPosterUrl(posterPath: String?): String? =
-        posterPath?.let { buildPosterUrl(it) }
-
-    private val seerrRequestState = SeerrRequestStateHolder(scope, seerrRequestDelegate)
+    private val seerrRequestState = SeerrRequestStateHolder(
+        scope,
+        seerrRequestDelegate,
+        quotaReader = quotaReader,
+        requestSupport = requestSupport,
+        preferences = seerrRepository.preferences,
+    )
 
     // The dialog half of the request lifecycle: which item the request dialog
     // is open for (frozen at open) plus the open/dismiss choreography. The

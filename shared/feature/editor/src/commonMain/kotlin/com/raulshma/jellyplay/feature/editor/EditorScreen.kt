@@ -66,6 +66,37 @@ import com.raulshma.jellyplay.feature.editor.generated.resources.editor_tab_meta
 import com.raulshma.jellyplay.feature.editor.generated.resources.editor_tab_subtitles
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * The editor screen's ONE saveable dialog slot — replaces the former
+ * `showDiscardDialog` + `showRefreshSheet` pair of `rememberSaveable`
+ * booleans (both true stacked the discard dialog over the refresh sheet).
+ * [None] is an arm (not a nullable slot) so the value round-trips through
+ * [EditorScreenDialogSaver] as a plain ordinal: process-death restore
+ * lands in the same three states the booleans could restore to, minus the
+ * illegal fourth. Reset per item via the `rememberSaveable(itemId)` key,
+ * exactly as the booleans reset.
+ */
+internal enum class EditorScreenDialog {
+    None,
+    Discard,
+    RefreshMetadata,
+}
+
+/**
+ * Ordinal saver for the [EditorScreenDialog] state holder (the
+ * `rememberSaveable` saver type is over the `MutableState`, per the
+ * NavigationState precedent); an out-of-range restored ordinal (a future
+ * arm removed across a process-death boundary) degrades to
+ * [EditorScreenDialog.None] rather than crashing the restore.
+ */
+internal val EditorScreenDialogSaver =
+    androidx.compose.runtime.saveable.Saver<androidx.compose.runtime.MutableState<EditorScreenDialog>, Int>(
+        save = { it.value.ordinal },
+        restore = { ordinal ->
+            mutableStateOf(EditorScreenDialog.entries.getOrElse(ordinal) { EditorScreenDialog.None })
+        },
+    )
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EditorScreen(
@@ -81,11 +112,11 @@ internal fun EditorScreen(
 
     // Unsaved-changes guard: when the editor is dirty, intercept system back
     // (including the TV remote Back button) and confirm before discarding.
-    // `rememberSaveable` survives config changes; reset whenever a different
-    // item is loaded.
-    var showDiscardDialog by rememberSaveable(itemId) { mutableStateOf(false) }
-    /** Server-side "Refresh metadata" mode sheet (toolbar action). */
-    var showRefreshSheet by rememberSaveable(itemId) { mutableStateOf(false) }
+    // The ONE saveable slot (see EditorScreenDialog) survives config
+    // changes and process death; reset whenever a different item is loaded.
+    var editorDialog by rememberSaveable(itemId, saver = EditorScreenDialogSaver) {
+        mutableStateOf(EditorScreenDialog.None)
+    }
     // The save machine's one exhaustive fold: every save-phase read below
     // (the discard dialog's Save choice, the toolbar button's enabled/
     // spinner/label) draws from this single derivation, so an arm added to
@@ -94,26 +125,26 @@ internal fun EditorScreen(
         EditorSavePhase.Saving -> true
         EditorSavePhase.Idle -> false
     }
-    JellyPlayBackHandler(enabled = uiState.isDirty && !showDiscardDialog) {
-        showDiscardDialog = true
+    JellyPlayBackHandler(enabled = uiState.isDirty && editorDialog != EditorScreenDialog.Discard) {
+        editorDialog = EditorScreenDialog.Discard
     }
-    if (showRefreshSheet && uiState.mediaDetail != null) {
+    if (editorDialog == EditorScreenDialog.RefreshMetadata && uiState.mediaDetail != null) {
         RefreshMetadataSheet(
             itemName = uiState.mediaDetail?.item?.name.orEmpty(),
             onConfirm = { option ->
-                showRefreshSheet = false
+                editorDialog = EditorScreenDialog.None
                 viewModel.onEvent(EditorUiEvent.RefreshMetadata(option))
             },
-            onDismiss = { showRefreshSheet = false },
+            onDismiss = { editorDialog = EditorScreenDialog.None },
         )
     }
-    if (showDiscardDialog) {
+    if (editorDialog == EditorScreenDialog.Discard) {
         ConfirmDialog(
             title = stringResource(Res.string.editor_discard_title),
             message = stringResource(Res.string.editor_discard_message),
             confirmText = stringResource(Res.string.editor_discard_action),
             onConfirm = { onBack() },
-            onDismiss = { showDiscardDialog = false },
+            onDismiss = { editorDialog = EditorScreenDialog.None },
             dismissText = stringResource(Res.string.editor_keep_editing),
             tone = ConfirmTone.DESTRUCTIVE,
             // The third "Save" choice only makes sense when the user can still
@@ -125,7 +156,7 @@ internal fun EditorScreen(
                     tone = ConfirmTone.PRIMARY,
                     onClick = {
                         // A dialog must never outlive the command it launched.
-                        showDiscardDialog = false
+                        editorDialog = EditorScreenDialog.None
                         viewModel.onEvent(EditorUiEvent.SaveMetadata)
                     },
                 )
@@ -149,7 +180,7 @@ internal fun EditorScreen(
         onBack = {
             // Route the toolbar back arrow through the same dirty-check as
             // system back so neither path silently discards unsaved edits.
-            if (uiState.isDirty) showDiscardDialog = true else onBack()
+            if (uiState.isDirty) editorDialog = EditorScreenDialog.Discard else onBack()
         },
         actions = {
             // Server-side metadata refresh (the shared core/ui mode sheet).
@@ -157,7 +188,7 @@ internal fun EditorScreen(
             if (uiState.isAdmin && uiState.mediaDetail != null) {
                 val refreshFocusState = rememberTvFocusState()
                 IconButton(
-                    onClick = { showRefreshSheet = true },
+                    onClick = { editorDialog = EditorScreenDialog.RefreshMetadata },
                     modifier = Modifier
                         .then(refreshFocusState.focusModifier)
                         .tvFocusIndicator(refreshFocusState, ShapeCache.smooth12),

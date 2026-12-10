@@ -32,6 +32,14 @@ internal expect fun currentYear(): Int
 internal expect fun hourOfDayAt(epochMillis: Long?): Int
 
 /**
+ * Local calendar day of [epochMillis] as a proleptic epoch-day count (days
+ * since 1970-01-01 in the system timezone) — the seed the daily theme
+ * rotation hashes. Null or non-positive reads "now", the [hourOfDayAt]
+ * contract.
+ */
+internal expect fun epochDayAt(epochMillis: Long?): Long
+
+/**
  * Whether an ISO local date string (`yyyy-MM-dd`, as Seerr publishes it)
  * lies strictly after today in the system timezone. Unparseable input is
  * false (the pre-seam try/catch contract).

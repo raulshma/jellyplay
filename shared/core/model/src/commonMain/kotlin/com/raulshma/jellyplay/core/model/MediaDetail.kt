@@ -25,6 +25,7 @@ data class MediaDetail(
     val preferredMetadataCountryCode: String? = null,
     val imageInfos: List<ImageInfo> = emptyList(),
     val dateCreated: String? = null,
+    val endDate: String? = null,
     val overviewImageTag: String? = null,
     val chapters: List<ChapterInfo> = emptyList(),
     val people: List<PersonInfo> = emptyList(),
@@ -91,10 +92,13 @@ data class PersonInfo(
 
 /**
  * The server's media-source classification (wire `MediaSourceType`).
- * [DEFAULT] is a playable file; [GROUPING] is the synthetic wrapper Jellyfin
- * puts on version-merged items; [PLACEHOLDER] is a not-yet-probed stub. Used
- * by the version pickers so a grouping entry can be labeled instead of
- * silently blending in with real files.
+ * [DEFAULT] is a playable source. [GROUPING] is a user-merged (splittable)
+ * alternate version: Jellyfin marks every merged version *except the item
+ * being viewed* as Grouping, so it describes the viewer's perspective rather
+ * than the file, and the version pickers do not badge it. [PLACEHOLDER] is a
+ * source without a path (a disc that has to be inserted, a recording in
+ * progress); the server keeps those out of playback, and the pickers badge
+ * them.
  */
 @Immutable
 @Serializable
@@ -142,23 +146,6 @@ data class MediaSource(
      * here) and the version pickers.
      */
     fun qualityLabel(): String? = videoStream?.let { mediaQualityLabel(it) }
-
-    /**
-     * Single-string display label for a version row: the server-assigned
-     * version name when present (with embedded line breaks collapsed to `" · "`
-     * so single-line surfaces never clip at the first `\n`), else the derived
-     * quality label, else the container, else the source id (stable last
-     * resort). Pure → directly unit-testable.
-     */
-    fun versionLabel(): String =
-        name.split('\r', '\n')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString(" · ")
-            ?: qualityLabel()
-            ?: container?.takeIf { it.isNotBlank() }
-            ?: id
 }
 
 /**
@@ -231,21 +218,24 @@ enum class StreamType {
 
 /**
  * Compact quality label ("<bucket> <RANGE>") for a video stream — the
- * 4K/HD/SD bucket from height plus the HDR/SDR/Dolby Vision suffix
- * ("4K HDR10", "HD SDR", "Auto SDR" when the stream carries no height).
- * Pure → directly unit-testable. The single owner of this formatting:
- * [MediaSource.qualityLabel] derives from it and the detail-screen badge
- * helper (feature/details `mediaQualityLabel`) delegates to it, so the
+ * 4K/HD/SD bucket from the frame's resolution tier plus the HDR/SDR/Dolby
+ * Vision suffix ("4K HDR10", "HD SDR", "Auto SDR" when the stream carries no
+ * frame size). Pure → directly unit-testable. The single owner of this
+ * formatting: [MediaSource.qualityLabel] derives from it and the detail-screen
+ * badge helper (feature/details `mediaQualityLabel`) delegates to it, so the
  * badges and the version pickers can never drift apart.
+ *
+ * The bucket reads [resolutionLabelFor] — the same width-first ladder as the
+ * player's metadata chip — so a letterboxed 3840×1600 remux is "4K" here too.
  */
 fun mediaQualityLabel(video: MediaStream?): String = buildString {
-    val bucket = video?.height?.let { h ->
-        when {
-            h >= 2160 -> "4K"
-            h >= 720 -> "HD"
-            else -> "SD"
-        }
-    } ?: "Auto"
+    val tier = resolutionLabelFor(video?.width, video?.height)
+    val bucket = when {
+        video?.width == null && video?.height == null -> "Auto"
+        tier == "4K" -> "4K"
+        tier == "1440p" || tier == "1080p" || tier == "720p" -> "HD"
+        else -> "SD"
+    }
     append(bucket)
     append(" ")
     val range = video?.videoDoViTitle

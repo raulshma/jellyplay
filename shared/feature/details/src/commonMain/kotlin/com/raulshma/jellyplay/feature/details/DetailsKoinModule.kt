@@ -44,7 +44,25 @@ import org.koin.dsl.module
 val detailsModule: Module = module {
     single<DetailStrings> { detailStrings() }
     single { DetailStores(get(), get(), get(), get(), get(), get()) }
-    single { RemoteDiscoveryClients(get(), get(), get(), get()) }
+    single {
+        RemoteDiscoveryClients(
+            seerrRepository = get(),
+            seerrRequestDelegate = get(),
+            arrRepository = get(),
+            offlineModeManager = get(),
+            seerrQuotaReader = get(),
+            seerrRequestSupport = get(),
+            seerrIssueTracker = get(),
+            // *arr manage/add/release/title-status seams (same
+            // ArrRepositoryImpl single family, bound in core:data).
+            radarrMovieOperations = get(),
+            sonarrSeriesOperations = get(),
+            arrAddOperations = get(),
+            arrItemReleaseOperations = get(),
+            arrTitleStatusOperations = get(),
+            arrPluginCatalog = get(),
+        )
+    }
     single { PlaylistTargets.Factory(get(), get()) }
 
     // The #147 download quick-actions merge: the
@@ -67,6 +85,11 @@ val detailsModule: Module = module {
         ReviewsViewModel(
             detailFeed = get(),
             seerrRepository = get(),
+            // Household reviews — the core:data single.
+            socialRepository = get(),
+            // AniList + translation — the plugin family single.
+            reviewsExtraRoutes = get(),
+            projections = get(),
         )
     }
     viewModel {
@@ -81,6 +104,15 @@ val detailsModule: Module = module {
         )
     }
     viewModel {
+        ManageMovieViewModel(
+            strings = get(),
+            detailFeed = get(),
+            // The Radarr twin seam (same over-the-impl binding family).
+            radarr = get(),
+            arrAddOperations = get(),
+        )
+    }
+    viewModel {
         MediaInfoViewModel(
             detailFeed = get(),
         )
@@ -92,6 +124,18 @@ val detailsModule: Module = module {
             projections = get(),
             seerrPreferencesStore = get(),
             libraryApiClient = get(),
+            quotaReader = get(),
+            requestSupport = get(),
+            // Spoiler Guard pending pre-arms — the core:data single.
+            spoilerGuardRepository = get(),
+        )
+    }
+    viewModel {
+        VideoBookmarksViewModel(
+            bookmarksRepository = get(),
+            detailFeed = get(),
+            libraryFeed = get(),
+            artworkUrls = get(),
         )
     }
 }

@@ -105,6 +105,16 @@ class ImageUrlProviderImpl(
         return url
     }
 
+    override fun getDiscUrl(itemId: String, tag: String?): String {
+        val effectiveWidth = if (performanceMode) PERF_MAX_WIDTH
+        else ImageUrlProvider.DEFAULT_MAX_WIDTH
+        val key = "d_$itemId|$effectiveWidth|${tag ?: ""}"
+        urlCache[key]?.let { return it }
+        val url = imageApiClient.getImageUrl(itemId, imageType = "Disc", maxWidth = effectiveWidth, imageIndex = null, tag = tag)
+        if (url.isNotEmpty()) urlCache[key] = url
+        return url
+    }
+
     override fun getChapterImageUrl(itemId: String, imageIndex: Int, tag: String?): String {
         // Chapter thumbnails are small list-position-keyed images; perf-aware
         // width clamp + shared LRU keep the chapter row cheap to recompose.

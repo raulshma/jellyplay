@@ -21,7 +21,7 @@ import java.net.UnknownHostException
  * One seam for the request preamble the Radarr and Sonarr clients used to
  * hand-copy verbatim (the JellyfinRawRequester precedent): the /api/v3 URL
  * join, the `X-Api-Key` auth header, the raw-text [executeRequest], the
- * `*arr` [parseErrorMessage] shape, the per-service network-failure texts,
+ * `*arr` [arrHttpErrorMessage] shape, the per-service network-failure texts,
  * the [HttpExecutor] decode/execute bundle, the delete-options query fold,
  * and the two one-line status-only helpers ([deleteRequest], [postEmpty]).
  * Parameterized by `(okHttp, json, serviceName)` — the ONLY textual
@@ -47,35 +47,43 @@ internal class ArrClientSupport(
     okHttpClient: OkHttpClient,
     internal val json: Json,
     private val serviceName: String,
+    /** The plugin-broker routing context; null = every server addresses directly. */
+    internal val bridge: ArrBridge? = null,
 ) {
 
     private val http = HttpExecutor(
         okHttpClient = okHttpClient,
         json = json,
         options = HttpExecutor.Options(
-            parseErrorMessage = ::parseErrorMessage,
+            parseErrorMessage = ::arrHttpErrorMessage,
             formatNetworkError = ::formatNetworkError,
             retryHttpCalls = true,
         ),
     )
 
-    fun buildUrl(baseUrl: String, path: String): HttpUrl {
-        val base = baseUrl.trimEnd('/')
+    fun buildUrl(baseUrl: String, path: String): HttpUrl =
         // The *arr API root is /api/v3; the trailing path is appended as-is so
         // callers can pass query strings via [HttpUrl.Builder] after the fact.
-        return "$base/api/v3$path".toHttpUrl()
+        // The string join itself lives in the commonMain [arrApiUrl] twin —
+        // this only converts it to an [HttpUrl].
+        arrApiUrl(baseUrl, path).toHttpUrl()
+
+    /**
+     * The server-aware URL join: a plugin-brokered server ([ArrBridge.routeFor]
+     * non-null) addresses through the Jellyfin host's `jellyplay/arr/{id}`
+     * proxy root — the path already carries the `/api/v3`-relative tail the
+     * direct arm appends — and every other server keeps the direct join.
+     */
+    fun buildUrl(server: ArrServerConfig, path: String): HttpUrl {
+        val route = bridge?.routeFor(server)
+        return if (route != null) {
+            "${route.baseUrl}/jellyplay/arr/${route.pluginServerId}$path".toHttpUrl()
+        } else {
+            buildUrl(server.baseUrl, path)
+        }
     }
 
     suspend fun executeRequest(request: Request): Result<String> = http.executeForText(request)
-
-    private fun parseErrorMessage(code: Int, body: String): String = try {
-        val errorJson = json.parseToJsonElement(body)
-        // *arr errors: [{ "errorMessage": "..." }] or { "message": "..." }
-        val msg = errorJson.toString()
-        if (msg.isNotBlank()) "HTTP $code: ${msg.take(200)}" else "HTTP $code"
-    } catch (_: Exception) {
-        "HTTP $code: ${body.take(200)}"
-    }
 
     private fun formatNetworkError(e: Exception): String = when (e) {
         is UnknownHostException -> "Unable to reach $serviceName. Check the URL and your network connection."
@@ -126,8 +134,8 @@ internal class ArrClientSupport(
 
     suspend fun deleteRequest(server: ArrServerConfig, path: String): Result<Unit> {
         val request = Request.Builder()
-            .url(buildUrl(server.baseUrl, path))
-            .withApiKey(server.apiKey)
+            .url(buildUrl(server, path))
+            .withArrAuth(server, bridge)
             .delete()
             .build()
         return parseUnit(request)
@@ -139,8 +147,8 @@ internal class ArrClientSupport(
     ): Result<Unit> {
         val body = "{}".toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
-            .url(buildUrl(server.baseUrl, path))
-            .withApiKey(server.apiKey)
+            .url(buildUrl(server, path))
+            .withArrAuth(server, bridge)
             .post(body)
             .build()
         return parseUnit(request)
@@ -148,19 +156,28 @@ internal class ArrClientSupport(
 }
 
 /**
- * The *arr v3 auth header — the same header name Seerr uses. Top-level so the
+ * The *arr auth header for [server]: the Jellyfin token (MediaBrowser form)
+ * when [bridge] routes the server through the plugin proxy, else the direct
+ * `X-Api-Key` header — the same header name Seerr uses. Top-level so the
  * clients' request-builder chains read exactly as they did when each impl
  * hand-carried its private copy.
  */
-internal fun Request.Builder.withApiKey(apiKey: String): Request.Builder =
-    header("X-Api-Key", apiKey)
+internal fun Request.Builder.withArrAuth(server: ArrServerConfig, bridge: ArrBridge?): Request.Builder {
+    val route = bridge?.routeFor(server)
+    return if (route != null) {
+        header("Authorization", "MediaBrowser Token=\"${route.token}\"")
+    } else {
+        // Direct arm: the header pair comes from the commonMain twin.
+        apply { arrApiKeyHeaders(server.apiKey).forEach { (name, value) -> header(name, value) } }
+    }
+}
 
 /**
  * Applies the [ArrQueueDeleteOptions] as query params on a DELETE URL.
- * Shared by single + bulk queue deletes.
+ * Shared by single + bulk queue deletes. The pair list (names, order,
+ * boolean rendering) lives in the commonMain [toQueryPairs] twin — this
+ * only folds it onto the URL builder.
  */
 internal fun HttpUrl.Builder.withDeleteOptions(options: ArrQueueDeleteOptions): HttpUrl.Builder = apply {
-    addQueryParameter("removeFromClient", options.removeFromClient.toString())
-    addQueryParameter("blocklist", options.blocklist.toString())
-    addQueryParameter("skipRedownload", options.skipRedownload.toString())
+    options.toQueryPairs().forEach { (name, value) -> addQueryParameter(name, value) }
 }

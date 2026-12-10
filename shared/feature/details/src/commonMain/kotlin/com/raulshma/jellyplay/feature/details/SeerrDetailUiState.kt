@@ -34,4 +34,8 @@ data class SeerrDetailUiState(
     /** Jellyfin library item id resolved for an "Available" Seerr item, or null
      *  when the item isn't in the library (or resolution hasn't run/failed). */
     val jellyfinItemId: String? = null,
+    /** Spoiler Guard: a pending pre-arm already covers this title. */
+    val spoilerPendingArmed: Boolean = false,
+    /** Whether the Spoiler Guard repository seam is wired (the arm entry's gate). */
+    val spoilerGuardAvailable: Boolean = false,
 )

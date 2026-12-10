@@ -11,8 +11,9 @@ import org.koin.dsl.module
  * constructor owner (one framework per type). Every ctor dep is Koin-native
  * on BOTH platforms, so this module has zero Hilt
  * interop (calendar/requests/shortcuts class):
- *  - AuthRepository and ServerDiscoveryRepository resolve from dataJvmModule
- *    (singles in the shared data graph).
+ *  - AuthRepository, PublicUserDirectory and ServerDiscoveryRepository resolve
+ *    from dataJvmModule (singles in the shared data graph — the directory is
+ *    the auth-cluster narrow seam behind the login avatar strip).
  *  - LocalNetworkStatus (AddServerViewModel's Android-17-permission gate) is
  *    NOT defined here: it needs a Context on Android and none on desktop, so
  *    each platform registers its own definition — androidAuthModule(context)
@@ -24,6 +25,9 @@ val authModule: Module = module {
     viewModel {
         AuthViewModel(
             authRepository = get(),
+            publicUserDirectory = get(),
+            maintenanceRepository = get(),
+            brandingRepository = get(),
         )
     }
     viewModel {

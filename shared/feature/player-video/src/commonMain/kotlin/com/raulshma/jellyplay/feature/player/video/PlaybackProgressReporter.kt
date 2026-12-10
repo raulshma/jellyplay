@@ -79,9 +79,19 @@ internal class PlaybackProgressReporter(
     private val nowProvider: () -> Long = System::currentTimeMillis,
 ) {
     private var positionJob: Job? = null
+
+    /**
+     * The orthogonal one-shot latches (ended-no-next, watched threshold,
+     * error, stalled-finish + its stop-report record). Field docs and the
+     * asymmetric reset verbs live on [PlaybackProgressLatches]; the checks
+     * below keep their original order and read/write its fields directly.
+     */
+    private val latches = PlaybackProgressLatches()
+
+    // Segment-input caches — NOT latches: they memoize per-item derivations.
+    // [startPositionTracking] clears all of them; [cancelJobs] clears only
+    // [autoSkippedSegments].
     private val autoSkippedSegments = mutableSetOf<String>()
-    private var endedNoNextTriggered = false
-    private var watchedThresholdTriggered = false
     private var cachedDurationMs: Long = 0L
     private var cachedSegmentInput: SegmentCalculatorInput? = null
 
@@ -94,61 +104,18 @@ internal class PlaybackProgressReporter(
     private var cachedInputState: VideoPlayerUiState? = null
     private var cachedInputDurationMs: Long = -1L
 
-    /**
-     * Error latch: set the moment the engine enters ERROR or an
-     * [com.raulshma.jellyplay.feature.player.video.engine.EngineDecision.ShowError]
-     * fired for the current item (the session forwards those via
-     * [onEngineError]); cleared only when a load actually succeeds and
-     * restarts tracking ([startPositionTracking] — the funnel every retry /
-     * transcode-fallback / new-item path goes through). While latched the
-     * watched-threshold callback stays suppressed for the remainder of the
-     * item, so a decode error at 99 % cannot mark the episode watched, and
-     * the session's teardown stop-report carries `failed = true` so the
-     * server skips its own "≥X % = played" rule on the aborted session.
-     *
-     * @Volatile: written from the position tick / the session's decision
-     * fan-out (main), read by [PlaybackSession.release] off-main.
-     */
-    @Volatile
-    private var errorLatch = false
-
-    /** One-shot latch for the stalled-finish completion. */
-    private var stalledFinishTriggered = false
-
-    /** Last position seen inside the end window; -1 while outside it. */
-    private var stalledLastPositionMs = -1L
-
-    /** [nowProvider] reading at which [stalledLastPositionMs] was first seen. */
-    private var stalledLastAdvancedAtMs = 0L
-
-    /**
-     * Session id the stalled-finish path already stop-reported (at the FULL
-     * duration). [PlaybackSession] consults [hasReportedStopFor] so its own
-     * teardown stop for the same session is deduped away instead of
-     * downgrading the server-side position below the reported end.
-     *
-     * @Volatile: written from the tick, read by the session's teardown paths.
-     */
-    @Volatile
-    private var stalledStopReportedSessionId: String? = null
-
     fun startPositionTracking() {
         positionJob?.cancel()
         autoSkippedSegments.clear()
-        endedNoNextTriggered = false
-        watchedThresholdTriggered = false
+        // A successful (re)load is the recovery point that re-arms every
+        // latch (incl. the error latch) — the retry / transcode-fallback /
+        // next-item paths all restart tracking here (only playback actually
+        // resuming clears the error latch). See [PlaybackProgressLatches].
+        latches.resetForLoad()
         cachedDurationMs = 0L
         cachedSegmentInput = null
         cachedInputState = null
         cachedInputDurationMs = -1L
-        // A successful (re)load is the recovery point that re-arms the
-        // watched-threshold callback after an error — the retry /
-        // transcode-fallback / next-item paths all restart tracking here
-        // (only playback actually resuming clears the latch).
-        errorLatch = false
-        stalledFinishTriggered = false
-        stalledLastPositionMs = -1L
-        stalledStopReportedSessionId = null
         val engine = getMediaEngine() ?: return
         // Prefer the engine's shared internal position stream (the
         // MediaEngineSessionPlayer precedent): one upstream ticker per engine
@@ -162,7 +129,7 @@ internal class PlaybackProgressReporter(
             var lastDur = Long.MIN_VALUE
             positionFlow.collect { pos ->
                 if (engine.playbackState.value == EnginePlaybackState.ERROR) {
-                    errorLatch = true
+                    latches.markErrorLatched()
                 }
                 var dur = cachedDurationMs
                 if (dur <= 0L) {
@@ -185,7 +152,7 @@ internal class PlaybackProgressReporter(
                 checkAutoSkip(pos)
                 checkEndedNoNext(pos, dur)
                 checkStalledFinish(pos, dur, engine)
-                if (!watchedThresholdTriggered && !errorLatch && dur > 0) {
+                if (!latches.watchedThresholdTriggered && !latches.errorLatch && dur > 0) {
                     val progressPercent = (pos.toFloat() / dur.toFloat()) * 100f
                     if (progressPercent >= 95f) {
                         markWatchedThreshold()
@@ -196,7 +163,7 @@ internal class PlaybackProgressReporter(
     }
 
     private fun checkEndedNoNext(currentPositionMs: Long, durationMs: Long) {
-        if (endedNoNextTriggered) return
+        if (latches.endedNoNextTriggered) return
         if (durationMs <= 0L) return
         if (currentPositionMs < durationMs - 500L) return
         val state = uiState.value
@@ -206,7 +173,7 @@ internal class PlaybackProgressReporter(
         // it (the hasQueuedNext mirror is the Up Next controller's flow, with
         // its SyncPlay suppression, mirrored on the uiState).
         if (state.episodes.nextEpisode != null || state.hasQueuedNext) return
-        endedNoNextTriggered = true
+        latches.endedNoNextTriggered = true
         onPlaybackEndedNoNext()
     }
 
@@ -258,7 +225,7 @@ internal class PlaybackProgressReporter(
      * miss while the tracking job is cancelled between load attempts.
      */
     fun onEngineError() {
-        errorLatch = true
+        latches.markErrorLatched()
     }
 
     /**
@@ -269,12 +236,12 @@ internal class PlaybackProgressReporter(
      * `EngineDecision.PlaybackEnded` fan-out.
      */
     fun onGenuineEof() {
-        if (errorLatch) return
+        if (latches.errorLatch) return
         markWatchedThreshold()
     }
 
     /** Read seam for the session's teardown stop-report (`failed` flag). */
-    fun isErrorLatched(): Boolean = errorLatch
+    fun isErrorLatched(): Boolean = latches.isErrorLatched()
 
     /**
      * Whether the stalled-finish path already stop-reported [sessionId] (at
@@ -282,12 +249,12 @@ internal class PlaybackProgressReporter(
      * a duplicate and is suppressed.
      */
     fun hasReportedStopFor(sessionId: String): Boolean =
-        stalledStopReportedSessionId == sessionId
+        latches.hasReportedStopFor(sessionId)
 
     /** The single fire-point of the watched-threshold callback. */
     private fun markWatchedThreshold() {
-        if (watchedThresholdTriggered) return
-        watchedThresholdTriggered = true
+        if (latches.watchedThresholdTriggered) return
+        latches.watchedThresholdTriggered = true
         getCurrentItemId()?.let { onWatchedThresholdReached(it) }
     }
 
@@ -302,31 +269,31 @@ internal class PlaybackProgressReporter(
      * one-shot per item.
      */
     private fun checkStalledFinish(positionMs: Long, durationMs: Long, engine: MediaEngine) {
-        if (stalledFinishTriggered) return
+        if (latches.stalledFinishTriggered) return
         if (durationMs <= 0L || positionMs < durationMs - STALLED_FINISH_END_WINDOW_MS) {
             // Outside the end window: reset the baseline so a later re-entry
             // (seek back into the tail) restarts the 10 s no-advance window.
-            stalledLastPositionMs = -1L
+            latches.stalledLastPositionMs = -1L
             return
         }
         val now = nowProvider()
-        if (positionMs != stalledLastPositionMs) {
-            stalledLastPositionMs = positionMs
-            stalledLastAdvancedAtMs = now
+        if (positionMs != latches.stalledLastPositionMs) {
+            latches.stalledLastPositionMs = positionMs
+            latches.stalledLastAdvancedAtMs = now
             return
         }
-        if (errorLatch) return
+        if (latches.errorLatch) return
         if (!shouldTreatAsStalledFinish(
                 positionMs = positionMs,
                 durationMs = durationMs,
-                stalledForMs = now - stalledLastAdvancedAtMs,
+                stalledForMs = now - latches.stalledLastAdvancedAtMs,
                 isPlaying = engine.isPlaying.value,
                 playbackState = engine.playbackState.value,
             )
         ) {
             return
         }
-        stalledFinishTriggered = true
+        latches.stalledFinishTriggered = true
         markWatchedThreshold()
         // Incognito keeps the local-only threshold mark (the VM callback
         // handles that mode itself) but never reaches the server — the same
@@ -334,7 +301,7 @@ internal class PlaybackProgressReporter(
         if (getIncognitoModeEnabled()) return
         val itemId = getCurrentItemId() ?: return
         val sessionId = getPlaySessionId()
-        stalledStopReportedSessionId = sessionId
+        latches.stalledStopReportedSessionId = sessionId
         scope.launch {
             playbackRepository.reportPlaybackStopped(itemId, sessionId, durationMs * 10_000L)
         }
@@ -368,13 +335,10 @@ internal class PlaybackProgressReporter(
         progressLoop.cancel()
         positionJob?.cancel()
         autoSkippedSegments.clear()
-        endedNoNextTriggered = false
-        watchedThresholdTriggered = false
-        stalledFinishTriggered = false
-        stalledLastPositionMs = -1L
-        // errorLatch is deliberately NOT cleared here: it records that an
-        // error occurred during THIS item (feeding the teardown stop's
-        // `failed` flag); only a successful load restart
-        // ([startPositionTracking]) re-arms it.
+        // errorLatch (and the stalled stop-report record) are deliberately
+        // NOT cleared here — see [PlaybackProgressLatches.cancelJobs]: the
+        // teardown reads happen after this call, and only a successful load
+        // restart ([startPositionTracking]) re-arms the error latch.
+        latches.cancelJobs()
     }
 }

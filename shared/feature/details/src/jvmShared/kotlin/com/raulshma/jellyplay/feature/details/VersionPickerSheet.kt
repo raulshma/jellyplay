@@ -42,7 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 internal data class VersionPickerOption(
     /** The media source id handed back through the play dispatch. */
     val sourceId: String,
-    /** Structured presentation (headline, multi-line plugin details, quality, specs, type). */
+    /** Structured presentation (headline, multi-line plugin details, quality, type). */
     val info: MediaSourceVersionInfo,
     val isSelected: Boolean,
 )

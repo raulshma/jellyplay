@@ -9,6 +9,12 @@ import com.raulshma.jellyplay.feature.admin.analytics.JellyPlayAnalyticsScreen
 import com.raulshma.jellyplay.feature.admin.backups.AdminBackupsScreen
 import com.raulshma.jellyplay.feature.admin.dashboard.AdminDashboardScreen
 import com.raulshma.jellyplay.feature.admin.devices.DevicesScreen
+import com.raulshma.jellyplay.feature.admin.hiddencontent.AdminHiddenContentScreen
+import com.raulshma.jellyplay.feature.admin.maintenance.AdminMaintenanceScreen
+import com.raulshma.jellyplay.feature.admin.catchup.AdminCatchUpScreen
+import com.raulshma.jellyplay.feature.admin.ops.AdminUsageStatsScreen
+import com.raulshma.jellyplay.feature.admin.ops.AdminWhatsNewScreen
+import com.raulshma.jellyplay.feature.admin.seerrautomation.AdminSeerrAutomationsScreen
 import com.raulshma.jellyplay.feature.admin.logs.LogsScreen
 import com.raulshma.jellyplay.feature.admin.plugins.PluginConfigHost
 import com.raulshma.jellyplay.feature.admin.plugins.PluginDetailScreen
@@ -50,6 +56,12 @@ fun EntryProviderScope<NavKey>.adminSection(
                 onBackups = { navigator.navigate(Route.AdminBackups) },
                 onTranscodes = { navigator.navigate(Route.JellyPlayTranscodes) },
                 onAnalytics = { navigator.navigate(Route.JellyPlayAnalytics) },
+                onHiddenContent = { navigator.navigate(Route.AdminHiddenContent) },
+                onMaintenance = { navigator.navigate(Route.AdminMaintenance) },
+                onSeerrAutomations = { navigator.navigate(Route.AdminSeerrAutomations) },
+                onCatchUp = { navigator.navigate(Route.AdminCatchUp) },
+                onWhatsNew = { navigator.navigate(Route.AdminWhatsNew) },
+                onUsageStats = { navigator.navigate(Route.AdminUsageStats) },
             )
         }
     }
@@ -97,6 +109,55 @@ fun EntryProviderScope<NavKey>.adminSection(
     entry<Route.AdminBackups> {
         AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
             AdminBackupsScreen(
+                onBack = { navigator.goBack() },
+            )
+        }
+    }
+
+    entry<Route.AdminHiddenContent> {
+        AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
+            AdminHiddenContentScreen(
+                onBack = { navigator.goBack() },
+            )
+        }
+    }
+
+    entry<Route.AdminMaintenance> {
+        AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
+            AdminMaintenanceScreen(
+                onBack = { navigator.goBack() },
+            )
+        }
+    }
+
+    entry<Route.AdminSeerrAutomations> {
+        AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
+            AdminSeerrAutomationsScreen(
+                onBack = { navigator.goBack() },
+            )
+        }
+    }
+
+    entry<Route.AdminCatchUp> {
+        AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
+            AdminCatchUpScreen(
+                onBack = { navigator.goBack() },
+            )
+        }
+    }
+
+    entry<Route.AdminWhatsNew> {
+        AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
+            AdminWhatsNewScreen(
+                onBack = { navigator.goBack() },
+                onNavigate = { route -> navigator.navigate(route) },
+            )
+        }
+    }
+
+    entry<Route.AdminUsageStats> {
+        AdminRouteEntry(navigator, isAdmin, isRefreshingAdmin, onRefreshAdmin) {
+            AdminUsageStatsScreen(
                 onBack = { navigator.goBack() },
             )
         }

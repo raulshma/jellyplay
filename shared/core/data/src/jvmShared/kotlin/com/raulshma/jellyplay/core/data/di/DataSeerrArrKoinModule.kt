@@ -1,14 +1,28 @@
 package com.raulshma.jellyplay.core.data.di
 
+import com.raulshma.jellyplay.core.data.repository.ArrAddOperations
+import com.raulshma.jellyplay.core.data.repository.ArrItemReleaseOperations
+import com.raulshma.jellyplay.core.data.repository.ArrPluginCatalog
 import com.raulshma.jellyplay.core.data.repository.ArrReleaseOperations
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.ArrRepositoryImpl
+import com.raulshma.jellyplay.core.data.repository.ArrTitleStatusOperations
+import com.raulshma.jellyplay.core.data.repository.RadarrMovieOperations
 import com.raulshma.jellyplay.core.data.repository.SeerrAuthenticator
+import com.raulshma.jellyplay.core.data.repository.SeerrCategorizedDiscover
+import com.raulshma.jellyplay.core.data.repository.SeerrIssueTracker
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.SeerrRequestLifecycle
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
 import com.raulshma.jellyplay.core.data.repository.SeerrServiceDirectory
 import com.raulshma.jellyplay.core.data.repository.SonarrSeriesOperations
+import com.raulshma.jellyplay.core.data.seerr.ArrDownloadHistoryReader
+import com.raulshma.jellyplay.core.data.session.JellyPlayCapabilityGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
+import com.raulshma.jellyplay.core.data.seerr.SeerrProcessingBoardLoader
+import com.raulshma.jellyplay.core.data.seerr.SeerrQuotaReader
+import com.raulshma.jellyplay.core.data.seerr.SeerrRequestApprover
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestDelegate
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import org.koin.core.module.Module
@@ -46,13 +60,38 @@ internal val dataSeerrArrModule: Module = module {
     // ArrRepositoryImpl below — its only pair of calls into Seerr), the
     // request-lifecycle family (the requests feature's moderation commands;
     // still mixed with badge/read members there, so nothing injects it YET —
-    // the seam is the declared migration target), and the auth family (the
-    // Seerr settings screen's connection probe, its clean sole consumer).
+    // the seam is the declared migration target), the auth family (the
+    // Seerr settings screen's connection probe, its clean sole consumer), the
+    // issue family (the Issues tab and the per-title report/badge) and the
+    // request-support family (the request dialog's quota chip, edit-before-
+    // approve, the batch collection request and the manual TVDB match).
     single<SeerrServiceDirectory> { get<SeerrRepositoryImpl>() }
     single<SeerrRequestLifecycle> { get<SeerrRepositoryImpl>() }
     single<SeerrAuthenticator> { get<SeerrRepositoryImpl>() }
+    single<SeerrIssueTracker> { get<SeerrRepositoryImpl>() }
+    single<SeerrRequestSupport> { get<SeerrRepositoryImpl>() }
+    single<SeerrCategorizedDiscover> { get<SeerrRepositoryImpl>() }
 
     single { SeerrRequestDelegate(get()) }
+    // "Approve with options": the edit-before-approve choreography over the
+    // wide read + the lifecycle seam's edit member.
+    single { SeerrRequestApprover(get(), get()) }
+    // The Processing tab's Coming Soon / Processing split, and the quota
+    // read with its derived reset times.
+    single {
+        SeerrProcessingBoardLoader(
+            seerrRepository = get(),
+            arrRepository = get(),
+            sonarrApiClient = get(),
+            radarrApiClient = get(),
+            clock = get(),
+        )
+    }
+    single { SeerrQuotaReader(get(), get(), get()) }
+    // The merged *arr Download History window — over the resolved servers
+    // (ArrRepository) and the two typed clients, not the dispatch seam: the
+    // history read is not a member the queue/calendar ladder shares.
+    single { ArrDownloadHistoryReader(get(), get(), get(), get()) }
 
     single {
         ArrRepositoryImpl(
@@ -61,6 +100,14 @@ internal val dataSeerrArrModule: Module = module {
             seerrServiceDirectory = get(),
             arrPreferencesStore = get(),
             cacheScope = get(DatastoreQualifiers.applicationScope),
+            // The *arr bridge: plugin-brokered servers merge ahead
+            // of the direct sources in resolveServers; the gate is the
+            // probe-only capability verdict over the singleton status store.
+            pluginArrRoutes = get(),
+            bridgeGate = JellyPlayCapabilityGate(
+                get<JellyPlayPluginStatusStore>(),
+                get(DatastoreQualifiers.applicationScope),
+            ),
         )
     }
     single<ArrRepository> { get<ArrRepositoryImpl>() }
@@ -73,4 +120,14 @@ internal val dataSeerrArrModule: Module = module {
     // over-the-impl pattern (the arrqueue release sheet is its only consumer,
     // and the aggregate's surface ratchet pins ArrRepository's member count).
     single<ArrReleaseOperations> { get<ArrRepositoryImpl>() }
+    // The bridge catalog seam: path mappings, Bazarr/Shoko
+    // listings, the Shoko calendar read and the admin probe — same single.
+    single<ArrPluginCatalog> { get<ArrRepositoryImpl>() }
+    // Manage/add/item-release/title-status seams — same single each
+    // (the over-the-impl pattern; the aggregate's member-count ratchet keeps
+    // these families off ArrRepository itself).
+    single<RadarrMovieOperations> { get<ArrRepositoryImpl>() }
+    single<ArrAddOperations> { get<ArrRepositoryImpl>() }
+    single<ArrItemReleaseOperations> { get<ArrRepositoryImpl>() }
+    single<ArrTitleStatusOperations> { get<ArrRepositoryImpl>() }
 }

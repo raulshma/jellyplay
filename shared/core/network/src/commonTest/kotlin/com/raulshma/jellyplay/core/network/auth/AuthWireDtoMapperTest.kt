@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.core.network.auth
 
-import com.raulshma.jellyplay.core.model.ServerInfo
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -8,11 +7,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Pins the wire DTOs' PascalCase field contract and the
- * DTO→core.model mapping semantics (mirrors the jvmShared
- * AuthApiClientImpl.toUserInfo / probeServerInfo behavior these tests
- * substitute for). Decoding runs through the same lenient Json configuration
- * the wire client uses.
+ * Pins the wire DTOs' PascalCase field contract. Decoding runs through
+ * the same lenient Json configuration the wire client uses. (The
+ * DTO→core.model mapping is pinned against the live jvmShared mapper in
+ * `UserDtoMappingTest` — the former commonMain mapper copies here had no
+ * production callers and were deleted.)
  */
 class AuthWireDtoMapperTest {
 
@@ -54,64 +53,12 @@ class AuthWireDtoMapperTest {
     }
 
     @Test
-    fun `toUserInfo mirrors the jvmShared login mapping`() {
-        val result = json.decodeFromString<AuthenticationResultDto>(serverAdminUserJson())
-        val userInfo = result.user!!.toUserInfo(
-            serverAddress = "https://jf.example",
-            accessToken = "tok-1",
-            fallbackName = "fallback",
-        )
-
-        assertEquals("a1b2c3", userInfo.id)
-        assertEquals("alice", userInfo.name)
-        assertEquals("https://jf.example", userInfo.serverAddress)
-        assertEquals("tok-1", userInfo.accessToken)
-        assertEquals(true, userInfo.isAdmin)
-        assertEquals(true, userInfo.canDeleteContent)
-        assertEquals(12, userInfo.maxParentalAgeRating)
-        assertEquals("img-tag", userInfo.primaryImageTag)
-        assertEquals(listOf("f1", "f2"), userInfo.enabledFolderIds)
-        assertNull(userInfo.serverId, "jvmShared mapping leaves serverId unset")
-    }
-
-    @Test
-    fun `folder restriction collapses when all folders are enabled`() {
-        val result = json.decodeFromString<AuthenticationResultDto>(
-            """{"User":{"Id":"u1","Name":"bob","Policy":{"EnableAllFolders":true,
-               "EnabledFolders":["f1"]}},"AccessToken":"t"}""".trimIndent().replace("\n", ""),
-        )
-        val userInfo = result.user!!.toUserInfo("addr", "t", fallbackName = "bob")
-        assertEquals(emptyList(), userInfo.enabledFolderIds, "enableAllFolders=true ignores the list")
-    }
-
-    @Test
-    fun `missing policy fields fall back to non-admin defaults`() {
-        val result = json.decodeFromString<AuthenticationResultDto>(
-            """{"User":{"Id":"u1"},"AccessToken":"t"}""",
-        )
-        val userInfo = result.user!!.toUserInfo("addr", "t", fallbackName = "fallback-name")
-        assertEquals("fallback-name", userInfo.name, "missing name falls back to the login name")
-        assertEquals(false, userInfo.isAdmin)
-        assertEquals(false, userInfo.canDeleteContent)
-        assertNull(userInfo.maxParentalAgeRating)
-        assertEquals(emptyList(), userInfo.enabledFolderIds)
-    }
-
-    @Test
-    fun `public system info maps with id and name fallbacks`() {
-        val full = json.decodeFromString<PublicSystemInfoDto>(
+    fun `public system info decodes PascalCase wire and ignores unknown keys`() {
+        val info = json.decodeFromString<PublicSystemInfoDto>(
             """{"Id":"srv-1","ServerName":"Media","Version":"10.9","ProductName":"Jellyfin"}""",
         )
-        assertEquals(
-            ServerInfo(id = "srv-1", name = "Media", address = "https://a"),
-            full.toServerInfo(address = "https://a", fallbackServerId = "random"),
-        )
-
-        val empty = PublicSystemInfoDto()
-        val mapped = empty.toServerInfo(address = "https://a", fallbackServerId = "random-id")
-        assertEquals("random-id", mapped.id, "missing id uses the caller's random fallback")
-        assertEquals("Jellyfin Server", mapped.name, "missing name uses the generic fallback")
-        assertEquals("https://a", mapped.address)
+        assertEquals("srv-1", info.id)
+        assertEquals("Media", info.serverName)
     }
 
     @Test

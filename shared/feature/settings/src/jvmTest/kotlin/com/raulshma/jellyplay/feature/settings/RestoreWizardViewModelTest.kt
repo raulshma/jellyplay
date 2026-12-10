@@ -660,7 +660,7 @@ class RestoreWizardViewModelTest {
         assertTrue(failure.message.contains("schemaVersion"))
     }
 
-    // ---------------------------------------------------------------- wave-2 slices + extras
+    // ---------------------------------------------------------------- batch-2 slices + extras
 
     @Test
     fun `wave-2 slices in the backup stage external cards with human labels`() = runTest(mainDispatcherRule.testDispatcher) {

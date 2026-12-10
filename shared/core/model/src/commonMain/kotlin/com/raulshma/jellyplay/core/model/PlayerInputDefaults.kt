@@ -88,6 +88,22 @@ object PlayerInputDefaults {
     const val ID_KEY_MOVE_END = "key.move_end"
     const val ID_KEY_ESCAPE = "key.escape"
     const val ID_KEY_BACK = "key.back"
+    const val ID_KEY_COMMA = "key.comma"
+    const val ID_KEY_PERIOD = "key.period"
+    const val ID_KEY_Z = "key.z"
+    const val ID_KEY_S = "key.s"
+    const val ID_KEY_A = "key.a"
+    const val ID_KEY_C = "key.c"
+    const val ID_KEY_DIGIT_0 = "key.digit_0"
+    const val ID_KEY_DIGIT_1 = "key.digit_1"
+    const val ID_KEY_DIGIT_2 = "key.digit_2"
+    const val ID_KEY_DIGIT_3 = "key.digit_3"
+    const val ID_KEY_DIGIT_4 = "key.digit_4"
+    const val ID_KEY_DIGIT_5 = "key.digit_5"
+    const val ID_KEY_DIGIT_6 = "key.digit_6"
+    const val ID_KEY_DIGIT_7 = "key.digit_7"
+    const val ID_KEY_DIGIT_8 = "key.digit_8"
+    const val ID_KEY_DIGIT_9 = "key.digit_9"
 
     // ── Family classification (the preset engine's switches) ────────────
 
@@ -272,6 +288,23 @@ object PlayerInputDefaults {
         // Esc / Back
         PlayerBinding(ID_KEY_ESCAPE, InputPattern.Key(PlayerInputKey.ESCAPE), PlayerAction.BACK_OR_HIDE),
         PlayerBinding(ID_KEY_BACK, InputPattern.Key(PlayerInputKey.BACK), PlayerAction.BACK_OR_HIDE),
+        // Frame stepping, seek undo, segment skip, track cycling & percentage jumps
+        PlayerBinding(ID_KEY_COMMA, InputPattern.Key(PlayerInputKey.COMMA), PlayerAction.FRAME_STEP_BACK),
+        PlayerBinding(ID_KEY_PERIOD, InputPattern.Key(PlayerInputKey.PERIOD), PlayerAction.FRAME_STEP_FORWARD),
+        PlayerBinding(ID_KEY_Z, InputPattern.Key(PlayerInputKey.Z), PlayerAction.JUMP_LAST_POSITION),
+        PlayerBinding(ID_KEY_S, InputPattern.Key(PlayerInputKey.S), PlayerAction.SKIP_ACTIVE_SEGMENT),
+        PlayerBinding(ID_KEY_A, InputPattern.Key(PlayerInputKey.A), PlayerAction.CYCLE_AUDIO_TRACK),
+        PlayerBinding(ID_KEY_C, InputPattern.Key(PlayerInputKey.C), PlayerAction.CYCLE_SUBTITLE_TRACK),
+        PlayerBinding(ID_KEY_DIGIT_0, InputPattern.Key(PlayerInputKey.DIGIT_0), PlayerAction.JUMP_PERCENT_0),
+        PlayerBinding(ID_KEY_DIGIT_1, InputPattern.Key(PlayerInputKey.DIGIT_1), PlayerAction.JUMP_PERCENT_1),
+        PlayerBinding(ID_KEY_DIGIT_2, InputPattern.Key(PlayerInputKey.DIGIT_2), PlayerAction.JUMP_PERCENT_2),
+        PlayerBinding(ID_KEY_DIGIT_3, InputPattern.Key(PlayerInputKey.DIGIT_3), PlayerAction.JUMP_PERCENT_3),
+        PlayerBinding(ID_KEY_DIGIT_4, InputPattern.Key(PlayerInputKey.DIGIT_4), PlayerAction.JUMP_PERCENT_4),
+        PlayerBinding(ID_KEY_DIGIT_5, InputPattern.Key(PlayerInputKey.DIGIT_5), PlayerAction.JUMP_PERCENT_5),
+        PlayerBinding(ID_KEY_DIGIT_6, InputPattern.Key(PlayerInputKey.DIGIT_6), PlayerAction.JUMP_PERCENT_6),
+        PlayerBinding(ID_KEY_DIGIT_7, InputPattern.Key(PlayerInputKey.DIGIT_7), PlayerAction.JUMP_PERCENT_7),
+        PlayerBinding(ID_KEY_DIGIT_8, InputPattern.Key(PlayerInputKey.DIGIT_8), PlayerAction.JUMP_PERCENT_8),
+        PlayerBinding(ID_KEY_DIGIT_9, InputPattern.Key(PlayerInputKey.DIGIT_9), PlayerAction.JUMP_PERCENT_9),
     )
 
     /**

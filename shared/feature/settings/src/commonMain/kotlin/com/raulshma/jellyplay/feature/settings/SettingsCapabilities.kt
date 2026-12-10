@@ -122,6 +122,12 @@ internal data class SettingsCapabilities(
      */
     val supportsPip: Boolean,
     /**
+     * Desktop floating mini-PiP window exists — desktop-backed: `DesktopPipController`
+     * hosts an always-on-top frameless aspect-locked mini-window with opt-in focus-loss
+     * auto-entry. Hidden on Android where system PiP (`supportsPip`) owns PiP.
+     */
+    val supportsDesktopMiniPip: Boolean,
+    /**
      * The Android beta lane exists — Android-backed: betas are APKs of the
      * store flavors that install over the stable app, delivered by the
      * in-app updater's beta channel. Desktop ships no betas (its

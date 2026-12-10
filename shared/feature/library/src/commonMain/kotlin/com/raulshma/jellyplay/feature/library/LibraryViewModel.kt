@@ -13,7 +13,11 @@ import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
+import com.raulshma.jellyplay.core.data.repository.SeerrCategorizedDiscover
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
+import com.raulshma.jellyplay.core.data.seerr.SeerrMoreFromStrip
+import com.raulshma.jellyplay.core.network.api.TmdbApiClient
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.data.util.FilterDimensionsHolder
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
@@ -32,6 +36,8 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.OfflineMode
 import com.raulshma.jellyplay.core.model.SortOption
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromFeed
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState
 import com.raulshma.jellyplay.core.model.toFilteredLibraryItems
 import com.raulshma.jellyplay.core.ui.components.DeferredRefreshHost
 import com.raulshma.jellyplay.core.ui.message.UiText
@@ -100,7 +106,23 @@ internal class LibraryViewModel(
     // Off-main filter/sort dispatcher (the LogsViewModel.parseDispatcher seam):
     // production omits it; tests pin the test scheduler.
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** The categorized-discover family seam — the genre/tag "More from…" strip's reads. */
+    private val discover: SeerrCategorizedDiscover,
+    /** The request-support seam — the strip holder's collection leg (unused by genre/tag feeds, one holder shape). */
+    private val requestSupport: SeerrRequestSupport,
+    /** TMDB name search — the strip holder's name-resolution leg (unused by genre/tag feeds, one holder shape). */
+    private val tmdbApiClient: TmdbApiClient,
 ) : JellyPlayViewModel() {
+
+    /**
+     * The genre/tag section's "More from…" strip: bound by
+     * [configureSection] when the section carries a genre/tag name, unbound
+     * otherwise. Degrades hidden — never an error surface.
+     */
+    private val moreFrom = SeerrMoreFromStrip(scope, discover, requestSupport, tmdbApiClient)
+
+    /** The strip state the screen renders (cold until collected). */
+    val moreFromState: StateFlow<SeerrMoreFromState> = moreFrom.state
 
     // ---- Browser state: one value type owning {folder, filters, viewMode, ----
     // ---- groupBy, posterSize, sectionContext, title} as a consistent unit. --
@@ -440,6 +462,16 @@ internal class LibraryViewModel(
         if (_browserState.value.sectionContext == ctx) return
         userTouchedViewMode = false
         _browserState.set(LibraryBrowserReducer.configureSection(_browserState.value, ctx))
+        // The genre/tag strip binds off the section's name (TMDB genre table
+        // / Seerr keyword search resolve it inside the holder); a section
+        // without either unbinds.
+        val genre = ctx.genre
+        val tag = ctx.tag
+        when {
+            !genre.isNullOrBlank() -> moreFrom.bind(SeerrMoreFromFeed.Genre(genre))
+            !tag.isNullOrBlank() -> moreFrom.bind(SeerrMoreFromFeed.Tag(tag))
+            else -> moreFrom.unbind()
+        }
     }
 
     /**
@@ -452,6 +484,7 @@ internal class LibraryViewModel(
     private fun clearSectionMode() {
         userTouchedViewMode = false
         _browserState.set(LibraryBrowserReducer.clearSectionMode(_browserState.value))
+        moreFrom.unbind()
     }
 
     private fun loadLayoutPrefs() {

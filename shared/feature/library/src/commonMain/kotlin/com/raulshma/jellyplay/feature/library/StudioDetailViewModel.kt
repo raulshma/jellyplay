@@ -6,18 +6,25 @@ import com.raulshma.jellyplay.core.data.download.QuickDownloadActions
 import com.raulshma.jellyplay.core.data.download.pagedGridQuickActions
 import com.raulshma.jellyplay.core.data.repository.CatalogChanges
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
+import com.raulshma.jellyplay.core.data.repository.SeerrCategorizedDiscover
+import com.raulshma.jellyplay.core.data.repository.SeerrRequestSupport
 import com.raulshma.jellyplay.core.data.repository.UserDataChanges
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
+import com.raulshma.jellyplay.core.data.seerr.SeerrMoreFromStrip
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.ItemKindFilter
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromFeed
+import com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState
+import com.raulshma.jellyplay.core.network.api.TmdbApiClient
 import com.raulshma.jellyplay.core.ui.components.DeferredRefreshHost
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.PagedMediaGridHost
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 
 internal class StudioDetailViewModel(
@@ -33,10 +40,32 @@ internal class StudioDetailViewModel(
     /** The item-based artwork accessor set the studio grid renders through. */
     val artworkUrls: ArtworkUrls,
     private val quickDownloadActions: QuickDownloadActions,
+    /** The categorized-discover family seam — the "More from…" strip's reads. */
+    private val discover: SeerrCategorizedDiscover,
+    /** The request-support seam — the strip holder's collection leg (unused by the studio feed, one holder shape). */
+    private val requestSupport: SeerrRequestSupport,
+    /** TMDB name search — resolves the studio name to a company/network id. */
+    private val tmdbApiClient: TmdbApiClient,
 ) : JellyPlayViewModel() {
 
     private val studioId: String = savedStateHandle[Route.StudioDetail::studioId.name] ?: ""
     private val studioName: String = savedStateHandle[Route.StudioDetail::studioName.name] ?: ""
+
+    /**
+     * The "More from this studio" strip: bound once at
+     * construction off the studio name (the holder resolves TMDB
+     * company/network ids). Degrades hidden.
+     */
+    private val moreFrom = SeerrMoreFromStrip(scope, discover, requestSupport, tmdbApiClient)
+
+    /** The strip state the screen renders (cold until collected). */
+    val moreFromState: StateFlow<SeerrMoreFromState> = moreFrom.state
+
+    init {
+        if (studioName.isNotBlank()) {
+            moreFrom.bind(SeerrMoreFromFeed.Studio(studioName))
+        }
+    }
 
     /**
      * The six quick-action seams, wired once by the shared core:data factory

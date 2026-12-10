@@ -115,6 +115,22 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seer
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_local_method
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_password_placeholder
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_request_hub
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_report_button
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_report_button_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_issue_indicator
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_issue_indicator_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_quota_info
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_quota_info_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_single_season
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_single_season_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_library
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_library_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_blocklisted
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_exclude_blocklisted_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_collections
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_search_collections_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_available_poster_links
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_available_poster_links_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_server_reached
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_settings
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_seerr_sign_in
@@ -360,7 +376,7 @@ fun SeerrSettingsScreen(
                             initiallyExpanded = preferences.enabled || highlightSettingId == IntegrationsRows.SeerrSettings.id,
                         ) {
                             val showSubFeatures = preferences.enabled
-                            val featTotal = if (showSubFeatures) 4 else 1
+                            val featTotal = if (showSubFeatures) 8 else 1
 
                             SettingToggleItem(
                                 icon = Tabler.Outline.Puzzle,
@@ -390,7 +406,7 @@ fun SeerrSettingsScreen(
                                         subtitle = stringResource(Res.string.settings_search_integration_subtitle),
                                         checked = preferences.searchEnabled,
                                         index = 1,
-                                        count = 4,
+                                        count = 8,
                                         onCheckedChange = viewModel::setSearchEnabled,
                                     )
                                     SettingToggleItem(
@@ -399,7 +415,7 @@ fun SeerrSettingsScreen(
                                         subtitle = stringResource(Res.string.settings_recommendations_subtitle),
                                         checked = preferences.recommendationsEnabled,
                                         index = 2,
-                                        count = 4,
+                                        count = 8,
                                         onCheckedChange = viewModel::setRecommendationsEnabled,
                                     )
                                     SettingToggleItem(
@@ -408,8 +424,45 @@ fun SeerrSettingsScreen(
                                         subtitle = stringResource(Res.string.settings_advanced_discover_subtitle),
                                         checked = preferences.discoverEnabled,
                                         index = 3,
-                                        count = 4,
+                                        count = 8,
                                         onCheckedChange = viewModel::setDiscoverEnabled,
+                                    )
+                                    SettingToggleItem(
+                                        icon = Tabler.Outline.AlertTriangle,
+                                        title = stringResource(Res.string.settings_seerr_report_button),
+                                        subtitle = stringResource(Res.string.settings_seerr_report_button_subtitle),
+                                        checked = preferences.showReportButton,
+                                        index = 4,
+                                        count = 8,
+                                        onCheckedChange = viewModel::setShowReportButton,
+                                    )
+                                    SettingToggleItem(
+                                        icon = Tabler.Outline.Bell,
+                                        title = stringResource(Res.string.settings_seerr_issue_indicator),
+                                        subtitle = stringResource(Res.string.settings_seerr_issue_indicator_subtitle),
+                                        checked = preferences.showIssueIndicator,
+                                        index = 5,
+                                        count = 8,
+                                        enabled = preferences.showReportButton,
+                                        onCheckedChange = viewModel::setShowIssueIndicator,
+                                    )
+                                    SettingToggleItem(
+                                        icon = Tabler.Outline.Gauge,
+                                        title = stringResource(Res.string.settings_seerr_quota_info),
+                                        subtitle = stringResource(Res.string.settings_seerr_quota_info_subtitle),
+                                        checked = preferences.showQuotaInfo,
+                                        index = 6,
+                                        count = 8,
+                                        onCheckedChange = viewModel::setShowQuotaInfo,
+                                    )
+                                    SettingToggleItem(
+                                        icon = Tabler.Outline.ListDetails,
+                                        title = stringResource(Res.string.settings_seerr_single_season),
+                                        subtitle = stringResource(Res.string.settings_seerr_single_season_subtitle),
+                                        checked = preferences.singleSeasonRequestOnly,
+                                        index = 7,
+                                        count = 8,
+                                        onCheckedChange = viewModel::setSingleSeasonRequestOnly,
                                     )
                                 }
                             }
@@ -470,6 +523,57 @@ fun SeerrSettingsScreen(
                                         index = 4,
                                         count = discTotal,
                                         onCheckedChange = viewModel::setDiscoverUpcomingTv,
+                                    )
+                                }
+                            }
+
+                            AnimatedVisibility(
+                                visible = showSubFeatures && preferences.searchEnabled,
+                                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+                                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    val searchOptTotal = 4
+                                    SettingToggleItem(
+                                        icon = Tabler.Outline.Library,
+                                        title = stringResource(Res.string.settings_seerr_search_exclude_library),
+                                        subtitle = stringResource(Res.string.settings_seerr_search_exclude_library_subtitle),
+                                        checked = preferences.searchExcludeLibraryItems,
+                                        index = 0,
+                                        count = searchOptTotal,
+                                        onCheckedChange = viewModel::setSearchExcludeLibraryItems,
+                                    )
+                                    SettingToggleItem(
+                                        icon = Tabler.Outline.X,
+                                        title = stringResource(Res.string.settings_seerr_search_exclude_blocklisted),
+                                        subtitle = stringResource(Res.string.settings_seerr_search_exclude_blocklisted_subtitle),
+                                        checked = preferences.searchExcludeBlocklistedItems,
+                                        index = 1,
+                                        count = searchOptTotal,
+                                        onCheckedChange = viewModel::setSearchExcludeBlocklistedItems,
+                                    )
+                                    SettingToggleItem(
+                                        icon = Tabler.Outline.Movie,
+                                        title = stringResource(Res.string.settings_seerr_search_collections),
+                                        subtitle = stringResource(Res.string.settings_seerr_search_collections_subtitle),
+                                        checked = preferences.searchShowCollections,
+                                        index = 2,
+                                        count = searchOptTotal,
+                                        onCheckedChange = viewModel::setSearchShowCollections,
+                                    )
+                                    SettingToggleItem(
+                                        icon = Tabler.Outline.Link,
+                                        title = stringResource(Res.string.settings_seerr_available_poster_links),
+                                        subtitle = stringResource(Res.string.settings_seerr_available_poster_links_subtitle),
+                                        checked = preferences.availablePosterLinksToJellyfin,
+                                        index = 3,
+                                        count = searchOptTotal,
+                                        onCheckedChange = viewModel::setAvailablePosterLinksToJellyfin,
                                     )
                                 }
                             }

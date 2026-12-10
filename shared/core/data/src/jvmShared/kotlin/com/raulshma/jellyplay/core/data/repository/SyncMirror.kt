@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 
 /**
  * The last-synced snapshot one adapter's dirty detection diffs against — the
@@ -74,14 +75,22 @@ class SyncMirror(
 
     /**
      * Records [values] as the last-synced state so they stop reading as
-     * dirty — the [ProfileSyncAdapter.markSynced] body.
+     * dirty — the [ProfileSyncAdapter.markSynced] body. A [JsonNull] value
+     * REMOVES the entry instead of storing the literal `"null"`: a synced
+     * delete leaves nothing behind, so it reads neither dirty nor as a
+     * pending tombstone — the same end state [clear] leaves, idempotent
+     * after an applied [ProfileSyncAdapter.deleteRemote].
      */
     suspend fun markSynced(values: Map<String, JsonElement>) {
         if (values.isEmpty()) return
         mirrorStore.edit { prefs ->
             values.forEach { (key, value) ->
                 if (!shouldMirror(key)) return@forEach
-                prefs[mirrorKeyOf(key)] = value.toString()
+                if (value is JsonNull) {
+                    prefs.remove(mirrorKeyOf(key))
+                } else {
+                    prefs[mirrorKeyOf(key)] = value.toString()
+                }
             }
         }
     }

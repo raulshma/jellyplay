@@ -102,6 +102,30 @@
     <string name="core_ui_seerr_episodes">%1$d Episoden</string>
     <string name="core_ui_seerr_loading_seasons">Staffeln werden geladen…</string>
     <string name="core_ui_seerr_request">Anfragen</string>
+    <string name="core_ui_seerr_issue_status_open">Offen</string>
+    <string name="core_ui_seerr_issue_status_resolved">Gelöst</string>
+    <string name="core_ui_seerr_issue_status_unknown">Unbekannt</string>
+    <string name="core_ui_seerr_issue_type_video">Video</string>
+    <string name="core_ui_seerr_issue_type_audio">Audio</string>
+    <string name="core_ui_seerr_issue_type_subtitles">Untertitel</string>
+    <string name="core_ui_seerr_issue_type_other">Sonstiges</string>
+    <string name="core_ui_seerr_issue_type_unknown">Unbekannt</string>
+    <string name="core_ui_seerr_issue_no_description">Keine Beschreibung</string>
+    <string name="core_ui_seerr_issue_reported_by">Gemeldet von %1$s</string>
+    <string name="core_ui_seerr_issue_unknown_user">Unbekannter Nutzer</string>
+    <string name="core_ui_seerr_issue_comments">Kommentare</string>
+    <string name="core_ui_seerr_issue_no_comments">Noch keine Kommentare</string>
+    <string name="core_ui_seerr_issue_comment_hint">Kommentar hinzufügen…</string>
+    <string name="core_ui_seerr_issue_comment_send">Senden</string>
+    <string name="core_ui_seerr_issue_close">Problem schließen</string>
+    <string name="core_ui_seerr_issue_reopen">Problem erneut öffnen</string>
+    <string name="core_ui_seerr_issue_view_media">Medium ansehen</string>
+
+    <!-- core/ui approve with options (Seerr edit-before-approve) -->
+    <string name="core_ui_seerr_approve_options_title">Mit Optionen genehmigen</string>
+    <string name="core_ui_seerr_approve_request_as">Anfragen als</string>
+    <string name="core_ui_seerr_approve_keep_current">Aktuelle behalten</string>
+    <string name="core_ui_seerr_approve">Genehmigen</string>
 
     <!-- core/ui accent / color pickers -->
     <string name="core_ui_accent_color_title">Akzentfarbe</string>
@@ -315,6 +339,9 @@
     <string name="core_performance_level_standard">Standard</string>
     <string name="core_performance_level_balanced">Optimiert</string>
     <string name="core_performance_level_performance">Essenziell</string>
+    <string name="core_icon_style_lucide">Lucide (Umriss)</string>
+    <string name="core_icon_style_material">Material (gefüllt)</string>
+    <string name="core_icon_style_emoji">Emoji</string>
 
     <!-- Player input mapping (issue #171 generalized): action / pattern / key labels -->
     <string name="core_input_action_toggle_play_pause">Wiedergabe/Pause</string>
@@ -411,7 +438,7 @@
     <string name="core_input_dpad_rewind">Zurückspulen</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="core_action_hide_from_continue_watching">Aus „Weiter ansehen“ entfernen</string>
     <string name="core_action_show_from_continue_watching">In „Weiter ansehen“ anzeigen</string>
 
@@ -422,6 +449,94 @@
     <string name="download_sheet_policy_ask">Nachfragen</string>
     <string name="download_sheet_policy_never">Nie</string>
 
-    <string name="core_version_grouping_badge">Gruppierung</string>
     <string name="core_version_placeholder_badge">Platzhalter</string>
+    <string name="core_input_action_frame_step_back">1 Frame zurück</string>
+    <string name="core_input_action_frame_step_forward">1 Frame vorwärts</string>
+    <string name="core_input_action_jump_last_position">Zur letzten Position springen</string>
+    <string name="core_input_action_jump_percent_0">Zu 0 % springen</string>
+    <string name="core_input_action_jump_percent_1">Zu 10 % springen</string>
+    <string name="core_input_action_jump_percent_2">Zu 20 % springen</string>
+    <string name="core_input_action_jump_percent_3">Zu 30 % springen</string>
+    <string name="core_input_action_jump_percent_4">Zu 40 % springen</string>
+    <string name="core_input_action_jump_percent_5">Zu 50 % springen</string>
+    <string name="core_input_action_jump_percent_6">Zu 60 % springen</string>
+    <string name="core_input_action_jump_percent_7">Zu 70 % springen</string>
+    <string name="core_input_action_jump_percent_8">Zu 80 % springen</string>
+    <string name="core_input_action_jump_percent_9">Zu 90 % springen</string>
+    <string name="core_input_action_skip_active_segment">Aktives Segment überspringen</string>
+    <string name="core_input_action_cycle_subtitle_track">Untertitelspur wechseln</string>
+    <string name="core_input_action_cycle_audio_track">Audiospur wechseln</string>
+    <string name="core_input_action_open_subtitle_menu">Untertitelmenü öffnen</string>
+    <string name="core_input_action_open_audio_menu">Audiomenü öffnen</string>
+    <string name="core_input_key_comma">,</string>
+    <string name="core_input_key_period">.</string>
+    <string name="core_input_key_z">Z</string>
+    <string name="core_input_key_s">S</string>
+    <string name="core_input_key_a">A</string>
+    <string name="core_input_key_c">C</string>
+    <string name="core_input_key_0">0</string>
+    <string name="core_input_key_1">1</string>
+    <string name="core_input_key_2">2</string>
+    <string name="core_input_key_3">3</string>
+    <string name="core_input_key_4">4</string>
+    <string name="core_input_key_5">5</string>
+    <string name="core_input_key_6">6</string>
+    <string name="core_input_key_7">7</string>
+    <string name="core_input_key_8">8</string>
+    <string name="core_input_key_9">9</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
+    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
+    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
+    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
+    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
+    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
+    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
+    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
+    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
+    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
+    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
+    <string name="core_ui_seerr_issue_season">Season</string>
+    <string name="core_ui_seerr_issue_episode">Episode</string>
+    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
+    <string name="core_ui_seerr_issue_submit">Report issue</string>
+    <string name="core_ui_seerr_issue_sending">Reporting…</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
+    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
+    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">Available</string>
+    <string name="core_ui_seerr_collection_status_pending">Pending</string>
+    <string name="core_ui_seerr_collection_status_processing">Processing</string>
+
+    <string name="core_ui_see_all">Alle ansehen</string>
+    <string name="core_ui_seerr_discover_movies">Filme</string>
+    <string name="core_ui_seerr_discover_tv">Serien</string>
+    <string name="core_ui_seerr_more_from_name">Mehr von %1$s</string>
+    <string name="core_ui_seerr_more_from_collection">Fehlt in dieser Sammlung</string>
+    <string name="releaseSearch_title">Releases suchen</string>
+    <string name="releaseSearch_loading">Indexer werden durchsucht — das kann bis zu einer Minute dauern.</string>
+    <string name="releaseSearch_empty">Keine Releases gefunden</string>
+    <string name="releaseSearch_cache_miss_body">Die zwischengespeicherten Suchergebnisse des Servers sind abgelaufen. Führe die Suche erneut aus.</string>
+    <string name="releaseSearch_search_again">Erneut suchen</string>
+    <string name="releaseSearch_retry">Erneut versuchen</string>
+    <string name="releaseSearch_sort_score">Bewertung</string>
+    <string name="releaseSearch_sort_seeders">Seeder</string>
+    <string name="releaseSearch_sort_age">Alter</string>
+    <string name="releaseSearch_approved">Genehmigt</string>
+    <string name="releaseSearch_rejected">Abgelehnt</string>
+    <string name="releaseSearch_grab_anyway">Trotzdem laden</string>
+    <string name="releaseSearch_grab_title">Release laden?</string>
+    <string name="releaseSearch_grab_message">"%1$s" an den Download-Client senden?</string>
+    <string name="releaseSearch_grab_rejected_message">"%1$s" wurde abgelehnt: %2$s. Trotzdem laden?</string>
+    <string name="releaseSearch_grab_sent">Laden von "%1$s" beauftragt</string>
+    <string name="releaseSearch_history_grabbed">Zuvor geladen</string>
+    <string name="releaseSearch_history_failed">Zuvor fehlgeschlagen</string>
+    <string name="releaseSearch_full_season">Komplette Staffel</string>
+    <string name="releaseSearch_seeders_leechers">%1$d Seeder · %2$d Leecher</string>
+    <string name="arrRelease_grab">Abrufen</string>
+    <string name="arrRelease_unknown_error">Unbekannter Fehler</string>
 </resources>

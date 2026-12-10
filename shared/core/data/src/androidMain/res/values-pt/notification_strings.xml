@@ -29,7 +29,7 @@
     <string name="notification_plugin_new_media_subtitle">Novos conteúdos adicionados no seu servidor</string>
     <string name="notification_plugin_new_episodes_count">%1$d novos episódios</string>
 
-    <!-- Companion-plugin UnifiedPush message (the push wave: broadcast/message
+    <!-- Companion-plugin UnifiedPush message (broadcast/message
          kinds — new-media rides the typed path above). -->
     <string name="notification_plugin_push_title">Servidor JellyPlay</string>
 </resources>

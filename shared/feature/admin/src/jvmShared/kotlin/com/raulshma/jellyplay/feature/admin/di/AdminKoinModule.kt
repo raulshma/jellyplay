@@ -9,6 +9,12 @@ import com.raulshma.jellyplay.feature.admin.analytics.JellyPlayAnalyticsViewMode
 import com.raulshma.jellyplay.feature.admin.backups.AdminBackupsViewModel
 import com.raulshma.jellyplay.feature.admin.dashboard.AdminDashboardViewModel
 import com.raulshma.jellyplay.feature.admin.devices.DevicesViewModel
+import com.raulshma.jellyplay.feature.admin.hiddencontent.AdminHiddenContentViewModel
+import com.raulshma.jellyplay.feature.admin.maintenance.AdminMaintenanceViewModel
+import com.raulshma.jellyplay.feature.admin.catchup.AdminCatchUpViewModel
+import com.raulshma.jellyplay.feature.admin.ops.AdminUsageStatsViewModel
+import com.raulshma.jellyplay.feature.admin.ops.AdminWhatsNewViewModel
+import com.raulshma.jellyplay.feature.admin.seerrautomation.AdminSeerrAutomationsViewModel
 import com.raulshma.jellyplay.feature.admin.logs.LogsViewModel
 import com.raulshma.jellyplay.feature.admin.plugins.PluginDetailViewModel
 import com.raulshma.jellyplay.feature.admin.plugins.PluginsViewModel
@@ -126,5 +132,34 @@ val adminModule: Module = module {
         UserDetailViewModel(
             adminRepository = get<AdminRepository>(),
         )
+    }
+    viewModel {
+        AdminHiddenContentViewModel(
+            adminRepository = get<AdminRepository>(),
+            hiddenRepository = get(),
+            detailFeed = get(),
+            libraryFeed = get(),
+        )
+    }
+    viewModel {
+        AdminMaintenanceViewModel(
+            maintenanceRepository = get(),
+        )
+    }
+    viewModel {
+        AdminSeerrAutomationsViewModel(
+            automationsRoutes = get(),
+        )
+    }
+    viewModel {
+        AdminCatchUpViewModel(
+            catchUpRepository = get(),
+        )
+    }
+    viewModel {
+        AdminWhatsNewViewModel(opsRepository = get())
+    }
+    viewModel {
+        AdminUsageStatsViewModel(opsRepository = get())
     }
 }

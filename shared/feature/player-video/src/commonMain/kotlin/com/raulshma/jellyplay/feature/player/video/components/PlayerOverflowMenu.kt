@@ -47,6 +47,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_ab_repeat_on
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_audio_normalization
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_av_sync
+import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_add_bookmark
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_capture_frame
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_channel_mix_on
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_channel_mixing
@@ -145,6 +146,7 @@ internal data class PlayerOverflowMenuActions(
     val onSleepTimerClick: () -> Unit = {},
     val onVideoFilterClick: () -> Unit = {},
     val onScreenshotClick: () -> Unit = {},
+    val onAddVideoBookmark: () -> Unit = {},
     val onAbRepeatToggle: () -> Unit = {},
     val onAbRepeatSetA: () -> Unit = {},
     val onAbRepeatSetB: () -> Unit = {},
@@ -753,6 +755,12 @@ internal fun BoxScope.PlayerOverflowMenu(
                     onClick = menu.onScreenshotClick,
                 )
             }
+            // Video bookmark at the current position.
+            OverflowMenuItem(
+                icon = Tabler.Outline.Bookmark,
+                label = stringResource(Res.string.player_video_add_bookmark),
+                onClick = menu.onAddVideoBookmark,
+            )
             OverflowMenuItem(
                 icon = Tabler.Outline.Repeat,
                 label = if (abRepeat.enabled) stringResource(Res.string.player_video_ab_repeat_on) else stringResource(Res.string.player_video_ab_repeat),

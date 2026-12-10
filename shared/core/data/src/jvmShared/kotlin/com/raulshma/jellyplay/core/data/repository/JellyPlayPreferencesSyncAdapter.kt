@@ -96,7 +96,7 @@ class JellyPlayPreferencesSyncAdapter(
         staleMirrorPruned = true
     }
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         if (entries.isEmpty()) return
         val current = dataStore.data.first()
         // Name-keyed once for the whole batch: a fresh-device restore can
@@ -109,10 +109,6 @@ class JellyPlayPreferencesSyncAdapter(
                 // server holding pre-exclusion leaked rows (or a hostile one)
                 // must not re-write secrets, identity, or mirror state here.
                 if (JpsyncReservation.isReserved(name) || isExcluded(name)) return@forEach
-                if (value is JsonNull) {
-                    prefs.remove(stringPreferencesKey(name))
-                    return@forEach
-                }
                 if (value !is JsonPrimitive) return@forEach // objects/arrays-of-objects unsupported in Preferences
 
                 // Name-based lookup: Preferences.get(key) casts by key type and would

@@ -169,8 +169,8 @@ data class AppearanceScreenPreferences(
     val similarItemsLimit: Int = 12,
     /** "Airing next" strip bound. */
     val upcomingEpisodesLimit: Int = 12,
-    // ── The detail-screen QoL knobs, wave 2 (D17–D28) — the rows sit in the
-    // "Library & Cards" group beside the wave above ─────────────────────────
+    // ── The detail-screen QoL knobs (D17–D28) — the rows sit in the
+    // "Library & Cards" group beside the batch above ─────────────────────────
 
     /** The detail body's stored section permutation (empty = canonical order). */
     val sectionOrder: List<String> = emptyList(),
@@ -245,4 +245,10 @@ data class AppearanceScreenPreferences(
     val appFlatCards: Boolean = false,
     /** The scrollable containers' overscroll effect. Default = platform. */
     val appOverscrollStyle: OverscrollStyle = OverscrollStyle.PLATFORM,
+    /** Board-aware colored parental-rating pills on details and player overlays. Default on. */
+    val coloredRatingsEnabled: Boolean = true,
+    /** Opt-in deterministic daily theme rotation over the theme variants. Default off. */
+    val dailyThemeRotationEnabled: Boolean = false,
+    /** The scoped icon style for tags / badges / detail chips / activity icons. */
+    val iconStyle: IconStyle = IconStyle.LUCIDE,
 )

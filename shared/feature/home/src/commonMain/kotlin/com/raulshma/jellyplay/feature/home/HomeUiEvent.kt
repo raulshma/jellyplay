@@ -28,6 +28,8 @@ sealed interface HomeUiEvent {
         val profileId: Int? = null,
         val rootFolder: String? = null,
         val tags: List<Int>? = null,
+        /** Manual TVDB match (TV only); null lets Seerr resolve it. */
+        val tvdbId: Int? = null,
     ) : HomeUiEvent
     data object ClearRequestResult : HomeUiEvent
     data class LoadSeerrServiceDetails(val mediaType: String) : HomeUiEvent

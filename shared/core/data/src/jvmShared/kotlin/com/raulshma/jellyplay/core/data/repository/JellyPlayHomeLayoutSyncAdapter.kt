@@ -10,7 +10,6 @@ import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.model.PinnedHomeSection
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
@@ -171,10 +170,9 @@ class JellyPlayHomeLayoutSyncAdapter(
     override suspend fun snapshot(): Map<String, JsonElement> =
         domains.associate { domain -> domain.key to domain.encodeCurrent(slice) }
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         for ((key, value) in entries) {
             val domain = domainsByKey[key] ?: continue // an unknown key never touches the store
-            if (value is JsonNull) continue // defensive: tombstones never roam for this namespace
             domain.adopt(homeDiscoveryStore, value)
             // A false return (malformed value) skips the key — the local
             // layout survives a garbage row (the prefs-adapter rule).

@@ -4,6 +4,42 @@ import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginOmdbAwards
 import com.raulshma.jellyplay.core.model.JellyPlayPluginRating
+import com.raulshma.jellyplay.core.model.HiddenContentEntry
+import com.raulshma.jellyplay.core.model.HiddenScope
+import com.raulshma.jellyplay.core.model.HiddenTargetType
+import com.raulshma.jellyplay.core.model.SpoilerGuardEntry
+import com.raulshma.jellyplay.core.model.ActivityEntry
+import com.raulshma.jellyplay.core.model.ArrItemProgress
+import com.raulshma.jellyplay.core.model.MaintenanceLockMode
+import com.raulshma.jellyplay.core.model.MaintenanceMode
+import com.raulshma.jellyplay.core.model.MaintenanceState
+import com.raulshma.jellyplay.core.model.HouseholdReviews
+import com.raulshma.jellyplay.core.model.UserReview
+import com.raulshma.jellyplay.core.model.CatchUpAction
+import com.raulshma.jellyplay.core.model.CatchUpEntry
+import com.raulshma.jellyplay.core.model.CatchUpSummary
+import com.raulshma.jellyplay.core.model.DtddCatalogTopic
+import com.raulshma.jellyplay.core.model.LiveSession
+import com.raulshma.jellyplay.core.model.AniListReviews
+import com.raulshma.jellyplay.core.model.Branding
+import com.raulshma.jellyplay.core.model.UsagePreview
+import com.raulshma.jellyplay.core.model.AdminWhatsNewEntry
+import com.raulshma.jellyplay.core.model.LeavingSoonSnapshot
+import com.raulshma.jellyplay.core.model.AwardRibbons
+import com.raulshma.jellyplay.core.model.DtddWarnings
+import com.raulshma.jellyplay.core.model.WikidataAwards
+import com.raulshma.jellyplay.core.model.MediaTagEntry
+import com.raulshma.jellyplay.core.model.TagCacheDelta
+import com.raulshma.jellyplay.core.model.TagLookOverride
+import com.raulshma.jellyplay.core.model.VideoBookmark
+import com.raulshma.jellyplay.core.model.SpoilerOverrideCategory
+import com.raulshma.jellyplay.core.model.SpoilerOverrides
+import com.raulshma.jellyplay.core.model.SpoilerPendingEntry
+import com.raulshma.jellyplay.core.model.SpoilerProtectionKind
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
+import com.raulshma.jellyplay.core.model.arr.ArrPathMapping
+import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.ShokoCalendarEpisode
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -25,7 +61,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * The bootstrap probe role — `GET jellyplay/capabilities`, the ONE
  * availability/feature-gate check in the whole contract. Every 404 elsewhere
- * means "route predates the installed plugin wave"; only THIS endpoint's 404
+ * means "route predates the installed plugin version"; only THIS endpoint's 404
  * means "plugin absent". Main consumer: the core:data plugin status store
  * (`JellyPlayPluginStatusStore`), whose single probe feeds every feature gate.
  */
@@ -35,7 +71,7 @@ interface JellyPlayCapabilitiesRoutes {
 
 /**
  * The settings-sync role — the `jellyplay/settings*` + `jellyplay/sync/…`
- * contract area (`settings-sync` and its additive waves: the change-log
+ * contract area (`settings-sync` and its additive batches: the change-log
  * delta, pagination, sync observability ledger, restore points, export/
  * import, and the settings SSE stream). Main consumers: the core:data sync
  * engine (`ProfileSyncRepository`), its live re-sync connector, and the
@@ -69,7 +105,7 @@ interface JellyPlaySettingsSyncRoutes {
 
     /**
      * The sync engine's server-side status (usage, quotas, per-device last
-     * sync). null = the server's plugin predates the sync-status wave (404) —
+     * sync). null = the server's plugin predates the sync-status endpoint (404) —
      * callers degrade quietly (hide the status/history surfaces), never error.
      */
     suspend fun getSyncStatus(): Result<JellyPlaySyncStatus?>
@@ -310,7 +346,7 @@ interface JellyPlayRowsRoutes {
     /**
      * The admin-curated hero billboards in the plugin's serve order (weight
      * descending, config order breaking ties); null = the hero feature is
-     * absent on the installed plugin wave (plugin 404) — the caller degrades
+     * absent on the installed plugin batch (plugin 404) — the caller degrades
      * to the local candidate pool quietly, never an error.
      */
     suspend fun getCuratedHero(): Result<JellyPlayHeroResult?>
@@ -382,4 +418,435 @@ interface JellyPlayAnalyticsRoutes {
      * (the "not available" state), never error.
      */
     suspend fun getMyAnalytics(days: Int = 30): Result<JellyPlayMyAnalytics?>
+}
+
+/**
+ * The *arr-bridge role — the `arr-bridge` + `shoko` contract areas
+ * (`jellyplay/arr/…`, `jellyplay/shoko/…`): the key-free server listings the
+ * repository merges ahead of its direct connections, the per-instance path
+ * mappings, and the Shoko episode read behind the calendar source. Main
+ * consumer: `ArrRepositoryImpl` (core:data) — the typed *arr calls themselves
+ * still ride the direct clients, whose transport routes plugin-brokered
+ * servers (see `ArrServerConfig.viaPluginServerId`) through the plugin proxy.
+ */
+interface JellyPlayArrRoutes {
+    /**
+     * The enabled Sonarr/Radarr instances the plugin brokers, as ready-to-use
+     * [ArrServerConfig]s ([ArrServerConfig.viaPluginServerId] set, key empty —
+     * the key never leaves the server). Disabled rows and other kinds stop at
+     * the impl.
+     */
+    suspend fun getPluginArrServers(): Result<List<ArrServerConfig>>
+
+    /** The enabled Bazarr/Shoko instances as key-free refs, in plugin list order. */
+    suspend fun getPluginExternalServers(): Result<List<ArrBridgeExternalServer>>
+
+    /** Every configured path mapping, in plugin list order. */
+    suspend fun getArrPathMappings(): Result<List<ArrPathMapping>>
+
+    /**
+     * One Shoko instance's episodes airing inside `[from]..[to]` (inclusive
+     * ISO `yyyy-MM-dd` days — strings because core:network carries no datetime
+     * dependency), fetched through the bridge proxy and window-filtered at the
+     * seam: rows without an air date never land on a calendar day and stop here.
+     */
+    suspend fun getShokoEpisodes(
+        pluginServerId: String,
+        from: String,
+        to: String,
+    ): Result<List<ShokoCalendarEpisode>>
+
+    /** Admin reachability probe for one bridge server; 403 for non-admins surfaces as a failed Result. */
+    suspend fun probeArrServer(pluginServerId: String): Result<JellyPlayArrProbe>
+
+    /**
+     * Live queue progress for provider keys ("tmdb:{id}"/"tvdb:{id}");
+     * only keys currently downloading/importing appear. 404 (old plugin)
+     * degrades to an empty list — rings simply never render.
+     */
+    suspend fun getArrProgress(keys: List<String>): Result<List<ArrItemProgress>>
+}
+
+/**
+ * The Spoiler Guard role — the `spoiler-guard` contract area
+ * (`jellyplay/spoiler/…`): the caller's protections, pending Seerr
+ * pre-arms, and category overrides. Returns the core:model projections —
+ * wire DTOs stop at the impl. Reads degrade to null on the old-plugin 404
+ * (hide the surface); writes surface failures as failed Results.
+ */
+interface JellyPlaySpoilerGuardRoutes {
+    /** null = the server's plugin predates the spoiler-guard endpoint (404) — callers degrade quietly. */
+    suspend fun getSpoilerGuard(): Result<List<SpoilerGuardEntry>?>
+
+    /** Protects (or re-enables) one item; the returned entry is the server row. */
+    suspend fun protectSpoilerGuard(
+        itemId: String,
+        kind: SpoilerProtectionKind,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+        enabled: Boolean? = null,
+    ): Result<SpoilerGuardEntry>
+
+    /** Removes one protection outright; 404 surfaces as a failed Result. */
+    suspend fun unprotectSpoilerGuard(itemId: String): Result<Unit>
+
+    /** null = old-plugin 404 degradation, same contract as [getSpoilerGuard]. */
+    suspend fun getSpoilerPending(): Result<List<SpoilerPendingEntry>?>
+
+    /** Records one Seerr-side pre-arm; returns the refreshed pending list. */
+    suspend fun addSpoilerPending(
+        mediaType: String,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+        title: String? = null,
+    ): Result<List<SpoilerPendingEntry>>
+
+    /** Drops one pending pre-arm by provider key ("tmdb:123"). */
+    suspend fun removeSpoilerPending(providerKey: String): Result<Unit>
+
+    /** null = old-plugin 404 degradation, same contract as [getSpoilerGuard]. */
+    suspend fun getSpoilerOverrides(): Result<SpoilerOverrides?>
+
+    /** Reveals/conceals one category; returns the refreshed overrides face. */
+    suspend fun setSpoilerOverride(category: SpoilerOverrideCategory, reveal: Boolean): Result<SpoilerOverrides>
+}
+
+/**
+ * The Hidden Content role — the `hidden-content` contract area
+ * (`jellyplay/hidden…`): the caller's global/scoped suppressions plus the
+ * admin cross-user faces. Returns core:model projections; reads degrade
+ * to null on the old-plugin 404.
+ */
+interface JellyPlayHiddenContentRoutes {
+    /** null = the server's plugin predates the hidden-content endpoint (404). [scope] null = every scope. */
+    suspend fun getHiddenContent(scope: HiddenScope? = null): Result<List<HiddenContentEntry>?>
+
+    /** Records one suppression for the caller; the returned entry is the server row. */
+    suspend fun hideContent(
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope = HiddenScope.GLOBAL,
+        seriesId: String? = null,
+    ): Result<HiddenContentEntry>
+
+    /** Lifts a suppression (all scopes, or one when [scope] is set); 404 surfaces as a failed Result. */
+    suspend fun unhideContent(itemId: String, scope: HiddenScope? = null): Result<Unit>
+
+    /** Clears the caller's suppressions (one scope, or everything when [scope] is null); returns the count. */
+    suspend fun clearHiddenContent(scope: HiddenScope? = null): Result<Int>
+
+    /** Admin cross-user list; a 403 (non-admin) degrades to null exactly like a 404. */
+    suspend fun adminGetHiddenContent(userId: String, scope: HiddenScope? = null): Result<List<HiddenContentEntry>?>
+
+    /** Admin cross-user hide. */
+    suspend fun adminHideContent(
+        userId: String,
+        itemId: String,
+        targetType: HiddenTargetType,
+        scope: HiddenScope = HiddenScope.GLOBAL,
+        seriesId: String? = null,
+    ): Result<HiddenContentEntry>
+
+    /** Admin cross-user unhide. */
+    suspend fun adminUnhideContent(userId: String, itemId: String, scope: HiddenScope? = null): Result<Unit>
+
+    /** Admin cross-user clear; returns the count. */
+    suspend fun adminClearHiddenContent(userId: String, scope: HiddenScope? = null): Result<Int>
+}
+
+/**
+ * The video-bookmarks role — the `video-bookmarks` contract area
+ * (`jellyplay/video-bookmarks…`): timestamped playback pins with
+ * provider-fallback resolution, merge/offset/relink management ops.
+ * Returns core:model projections; reads degrade to null on the old-plugin 404.
+ */
+interface JellyPlayVideoBookmarksRoutes {
+    /**
+     * With [itemId] (+ optional provider/season/episode coordinates): the
+     * item's resolved bookmarks (exact + provider fallback). Without:
+     * every bookmark the caller owns. null = old-plugin 404 degradation.
+     */
+    suspend fun getVideoBookmarks(
+        itemId: String? = null,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+        seasonNumber: Int? = null,
+        episodeNumber: Int? = null,
+    ): Result<List<VideoBookmark>?>
+
+    /** Creates or updates one bookmark; the returned entry is the server row. */
+    suspend fun upsertVideoBookmark(
+        id: String?,
+        itemId: String,
+        timestampTicks: Long,
+        label: String,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+        seasonNumber: Int? = null,
+        episodeNumber: Int? = null,
+    ): Result<VideoBookmark>
+
+    /** Deletes one bookmark; 404 surfaces as a failed Result. */
+    suspend fun deleteVideoBookmark(id: String): Result<Unit>
+
+    /** Merge duplicates to the earliest-created primary; returns the survivor row. */
+    suspend fun mergeVideoBookmarks(ids: List<String>): Result<VideoBookmark>
+
+    /** Batch time offset; returns the shifted rows. */
+    suspend fun offsetVideoBookmarks(ids: List<String>, itemId: String?, deltaTicks: Long): Result<List<VideoBookmark>>
+
+    /** Re-links an orphaned bookmark to its replacement item. */
+    suspend fun relinkVideoBookmark(
+        id: String,
+        itemId: String,
+        tmdbId: String? = null,
+        tvdbId: String? = null,
+    ): Result<VideoBookmark>
+}
+
+/**
+ * The household-social role — the `user-reviews` + `activity-feed` contract
+ * areas (`jellyplay/reviews…`, `jellyplay/activity`): shared reviews with
+ * the visible household average, and the viewer-filtered activity feed.
+ * Returns core:model projections; reads degrade to null on the old-plugin 404.
+ */
+interface JellyPlaySocialRoutes {
+    /** null = old-plugin 404 degradation (or feature gated off server-side). */
+    suspend fun getReviews(itemId: String): Result<HouseholdReviews?>
+
+    /** Upserts the caller's review (rating 1.0–5.0 by 0.5 and/or body); the returned entry is the server row. */
+    suspend fun upsertReview(itemId: String, rating: Double?, body: String?): Result<UserReview>
+
+    /** Deletes the caller's own review. */
+    suspend fun deleteReview(id: String): Result<Unit>
+
+    /** Admin delete: removes any author's review. */
+    suspend fun adminDeleteReview(id: String): Result<Unit>
+
+    /** The viewer-filtered activity feed, newest first. null = old-plugin 404 degradation. */
+    suspend fun getActivity(limit: Int = 50, since: Long? = null): Result<List<ActivityEntry>?>
+}
+
+/**
+ * The Maintenance Mode role — the `maintenance-mode` contract area
+ * (`jellyplay/maintenance…`): the anonymous public state for the login
+ * screen, the authenticated full state, and the admin window writes.
+ */
+interface JellyPlayMaintenanceRoutes {
+    /**
+     * Anonymous state for [serverAddress] (the login screen, pre-session):
+     * with a session the authed transport answers instead. null = unreachable.
+     */
+    suspend fun getPublicMaintenance(serverAddress: String? = null): Result<MaintenanceState?>
+
+    /** Authenticated full state; null = gated off / old plugin. */
+    suspend fun getMaintenance(): Result<MaintenanceState?>
+
+    /** Admin window write; returns the applied state. */
+    suspend fun setMaintenanceWindow(
+        enabled: Boolean,
+        mode: MaintenanceMode,
+        message: String?,
+        endsAtMs: Long?,
+        dailyStartMinute: Int?,
+        dailyEndMinute: Int?,
+        lockMode: MaintenanceLockMode?,
+        userIds: List<String>,
+    ): Result<MaintenanceState>
+
+    /** Admin clear: disables the window and restores journaled accounts. */
+    suspend fun clearMaintenanceWindow(): Result<MaintenanceState>
+}
+
+/**
+ * The Seerr automations admin role — the `seerr-automations` contract area
+ * (`jellyplay/seerrautomation…`): permission audit + on-demand import/sync
+ * runs. Admin-only routes; failures surface as failed Results.
+ */
+interface JellyPlaySeerrAutomationsRoutes {
+    /** Per-user Jellyfin-vs-Seerr permission audit rows. */
+    suspend fun getSeerrPermissionAudit(): Result<List<JellyPlaySeerrAuditEntry>>
+
+    /** Runs the Jellyfin→Seerr user import now; returns the created count. */
+    suspend fun importSeerrUsers(): Result<Int>
+
+    /** Runs one bidirectional watchlist sync pass for every user; returns (added, removed). */
+    suspend fun syncSeerrWatchlist(): Result<Pair<Int, Int>>
+}
+
+/**
+ * The extended-media-tags role — the `tag-cache` contract area
+ * (`jellyplay/tag-cache…`): the incremental per-user delta feed, on-demand
+ * single-item entries (person items included), and the admin look
+ * overrides. Returns core:model projections; reads degrade to null on the
+ * old-plugin 404.
+ */
+interface JellyPlayMediaTagsRoutes {
+    /**
+     * One delta page for [userId] (the caller, or an admin viewing for
+     * someone): entries after [since], full snapshot when [filterRevision]
+     * moved. null = old-plugin 404 degradation.
+     */
+    suspend fun getTagCache(
+        userId: String,
+        since: Long = 0,
+        filterRevision: String? = null,
+        knownStrip: String? = null,
+        facets: Boolean = false,
+        limit: Int = 5000,
+    ): Result<TagCacheDelta?>
+
+    /** One item's entry, built on demand server-side; null = unknown item / old plugin. */
+    suspend fun getTagCacheItem(itemId: String): Result<MediaTagEntry?>
+
+    /** Every admin look override (admin only). */
+    suspend fun getTagLookOverrides(): Result<List<TagLookOverride>>
+
+    /** Sets one admin look override (item|series scope); returns the stored row. */
+    suspend fun putTagLookOverride(itemId: String, scope: String, lookJson: String): Result<TagLookOverride>
+
+    /** Deletes one admin look override. */
+    suspend fun deleteTagLookOverride(itemId: String, scope: String): Result<Unit>
+
+    /** On-demand full rebuild (admin only); returns the built entry count. */
+    suspend fun rebuildTagCache(): Result<Int>
+}
+
+/**
+ * The Catch Up role — the `catch-up` contract area (`jellyplay/catchup…`):
+ * deck-action recording + undo, the caller's dismissed set, and the
+ * admin feed/summary. Returns core:model projections; reads degrade to
+ * null on the old-plugin 404.
+ */
+interface JellyPlayCatchUpRoutes {
+    /** Records one deck action for the caller. */
+    suspend fun recordCatchUp(itemId: String, action: CatchUpAction, itemName: String?): Result<Unit>
+
+    /** Undo: deletes the caller's newest deck action. */
+    suspend fun undoCatchUp(): Result<Unit>
+
+    /** The caller's dismissed item ids. null = old-plugin 404 degradation. */
+    suspend fun getCatchUpDismissed(): Result<List<String>?>
+
+    /** The feed as this viewer may see it (admins: filtered; others: own rows). */
+    suspend fun getCatchUpFeed(
+        userId: String? = null,
+        action: CatchUpAction? = null,
+        search: String? = null,
+        since: Long? = null,
+        limit: Int = 50,
+    ): Result<List<CatchUpEntry>?>
+
+    /** Admin summary (per-user totals + top titles). */
+    suspend fun getCatchUpSummary(): Result<CatchUpSummary?>
+}
+
+/**
+ * The DoesTheDogDie role — the `dtdd` contract area (`jellyplay/dtdd…`):
+ * cached per-title verdicts and the topic catalog. Returns core:model
+ * projections; null = old-plugin 404 degradation (silent absence).
+ */
+interface JellyPlayDtddRoutes {
+    /** Warnings for one title (mediaType "movie"|"tv", tmdb id). */
+    suspend fun getDtddWarnings(mediaType: String, tmdbId: String): Result<DtddWarnings?>
+
+    /** The topic catalog for the tracked-triggers picker. */
+    suspend fun getDtddCatalog(): Result<List<DtddCatalogTopic>>
+}
+
+/**
+ * The Wikidata awards role — the `wikidata-awards` contract area
+ * (`jellyplay/wikidata…`): cached SPARQL award claims + chart ribbons.
+ * Returns core:model projections; null = old-plugin 404 degradation.
+ */
+interface JellyPlayWikidataRoutes {
+    /** Detailed awards for one movie/series (mediaType "movie"|"tv", TMDB id). */
+    suspend fun getTitleAwards(mediaType: String, tmdbId: String): Result<WikidataAwards?>
+
+    /** Detailed awards for one person (TMDB person id). */
+    suspend fun getPersonAwards(tmdbId: String): Result<WikidataAwards?>
+
+    /** Chart ribbons (RT Certified Fresh + Letterboxd Top 250 rank). */
+    suspend fun getRibbons(mediaType: String, tmdbId: String, imdbId: String?): Result<AwardRibbons?>
+}
+
+/**
+ * The AniList reviews + translation role — the `anilist-reviews` +
+ * `translation` contract areas (`jellyplay/anilist…`, `jellyplay/translation…`):
+ * sanitized top reviews and LibreTranslate-backed review translation.
+ * Returns core:model projections; null = old-plugin 404 degradation.
+ */
+interface JellyPlayReviewsRoutes {
+    /** Top AniList reviews for one anime (AniList media id). */
+    suspend fun getAniListReviews(anilistId: Int): Result<AniListReviews?>
+
+    /** Translates one English review body into [target] (ISO code); null when unconfigured/failed. */
+    suspend fun translateReview(text: String, target: String): Result<String?>
+
+    /** Target language codes the configured instance accepts from English. */
+    suspend fun getTranslationLanguages(): Result<List<String>>
+}
+
+/**
+ * The Leaving Soon role — the `leaving-soon` contract area
+ * (`jellyplay/leaving-soon…`): the dated-removal snapshot and
+ * keep/postpone/mark/request-removal actions. Returns core:model
+ * projections; null = old-plugin 404 degradation.
+ */
+interface JellyPlayLeavingSoonRoutes {
+    /** The snapshot (soonest first) with the total reclaimable size. */
+    suspend fun getLeavingSoon(): Result<LeavingSoonSnapshot?>
+
+    /** Forces a snapshot refresh; returns the row count. */
+    suspend fun refreshLeavingSoon(): Result<Int>
+
+    /** Keep: remove from the removal collection / protect the candidate. */
+    suspend fun keepLeavingSoon(jellyfinItemId: String): Result<Unit>
+
+    /** Postpone the removal by [days] (null resets the Maintainerr timer). */
+    suspend fun postponeLeavingSoon(jellyfinItemId: String, days: Int?): Result<Unit>
+
+    /** Mark for removal (Maintainerr manual collection). */
+    suspend fun markLeavingSoon(jellyfinItemId: String): Result<Unit>
+
+    /** Request removal in Reclaimerr as the current user. */
+    suspend fun requestLeavingSoonRemoval(jellyfinItemId: String, reason: String?): Result<Unit>
+}
+
+/**
+ * The server-ops role — branding, live sessions, cache epoch, Admin
+ * What's New, and usage counters (`jellyplay/branding…`, `jellyplay/sessions…`,
+ * `jellyplay/cache…`, `jellyplay/admin/…`, `jellyplay/usage…`).
+ * Returns core:model projections; null = old-plugin 404 degradation.
+ */
+interface JellyPlayOpsRoutes {
+    /** Authenticated branding face. */
+    suspend fun getBranding(): Result<Branding?>
+
+    /** Anonymous branding face for the login screen ([serverAddress] pre-session). */
+    suspend fun getPublicBranding(serverAddress: String?): Result<Branding?>
+
+    /** Saves the branding singleton (admin). */
+    suspend fun setBranding(branding: Branding): Result<Branding>
+
+    /** Live sessions for the header widget (IPs redacted server-side for non-admins). */
+    suspend fun getLiveSessions(): Result<List<LiveSession>?>
+
+    /** The current cache-invalidation epoch. */
+    suspend fun getCacheEpoch(): Result<Long?>
+
+    /** Bumps the epoch + broadcasts the wipe signal (admin). */
+    suspend fun invalidateCache(): Result<Long>
+
+    /** Admin What's New jump entries (admin). */
+    suspend fun getWhatsNew(): Result<List<AdminWhatsNewEntry>>
+
+    /** Local usage preview (admin). */
+    suspend fun getUsagePreview(): Result<UsagePreview?>
+
+    /** Sends the usage payload to the configured endpoint now (admin). */
+    suspend fun sendUsage(): Result<Boolean>
+
+    /** Records one opt-in usage event (no-op server-side while disabled). */
+    suspend fun recordUsageEvent(name: String): Result<Unit>
 }

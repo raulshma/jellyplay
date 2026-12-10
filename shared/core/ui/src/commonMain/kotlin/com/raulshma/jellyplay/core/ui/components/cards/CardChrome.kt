@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -209,6 +210,80 @@ fun MediaCardProgressOverlay(
  * the shape for its subtree only.
  */
 val LocalCardShape = staticCompositionLocalOf<Shape?> { null }
+
+/**
+ * The hoisted *arr progress map — provided ONCE per screen host
+ * (home/library) so cards read their ring synchronously with zero per-card
+ * effects; the default empty map renders no rings anywhere unwired.
+ */
+val LocalArrProgress = staticCompositionLocalOf<Map<String, com.raulshma.jellyplay.core.model.ArrItemProgress>> {
+    emptyMap()
+}
+
+/**
+ * The hoisted media-tags snapshot — provided ONCE per screen host
+ * (home/library, the [LocalArrProgress] precedent) so cards resolve their
+ * server tag entry and config synchronously with zero per-card effects; the
+ * default empty snapshot renders locally derived tags (or nothing when the
+ * user's config disables them).
+ */
+@androidx.compose.runtime.Immutable
+data class MediaTagHostState(
+    val entriesById: Map<String, com.raulshma.jellyplay.core.model.MediaTagEntry> = emptyMap(),
+    val entriesByProvider: Map<String, com.raulshma.jellyplay.core.model.MediaTagEntry> = emptyMap(),
+    val config: com.raulshma.jellyplay.core.model.MediaTagConfig =
+        com.raulshma.jellyplay.core.model.MediaTagConfig(),
+    val transcodeVerdicts: Map<String, Boolean> = emptyMap(),
+) {
+    /** Server entry for [item] by id, then provider ids (`tmdb`/`tvdb`); null = local fallback. */
+    fun entryFor(item: com.raulshma.jellyplay.core.model.MediaItem): com.raulshma.jellyplay.core.model.MediaTagEntry? {
+        entriesById[com.raulshma.jellyplay.core.model.mediaTagKey(item.id)]?.let { return it }
+        val providers = item.providerIds
+        if (providers != null) {
+            providers["tmdb"]?.let { entriesByProvider["tmdb:${it.lowercase()}"] }?.let { return it }
+            providers["tvdb"]?.let { entriesByProvider["tvdb:${it.lowercase()}"] }?.let { return it }
+        }
+        return null
+    }
+
+    /** Server entry for a person/item id (cast cards). */
+    fun entryForId(itemId: String): com.raulshma.jellyplay.core.model.MediaTagEntry? =
+        entriesById[com.raulshma.jellyplay.core.model.mediaTagKey(itemId)]
+}
+
+val LocalMediaTags = staticCompositionLocalOf { MediaTagHostState() }
+
+/**
+ * The download-progress ring: a 28dp arc sweeping the fraction
+ * in the primary color over a translucent track. Null progress renders
+ * nothing (and composes no Canvas).
+ */
+@Composable
+fun ArrProgressRing(
+    progress: com.raulshma.jellyplay.core.model.ArrItemProgress?,
+    modifier: Modifier = Modifier,
+) {
+    if (progress == null) return
+    val ringColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    androidx.compose.foundation.Canvas(modifier = modifier.size(28.dp)) {
+        val stroke = 3.dp.toPx()
+        drawArc(
+            color = trackColor,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+        )
+        drawArc(
+            color = ringColor,
+            startAngle = -90f,
+            sweepAngle = 360f * progress.fraction.coerceIn(0f, 1f),
+            useCenter = false,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+        )
+    }
+}
 
 /**
  * How a card renders its watch progress (the home screen's continue-watching

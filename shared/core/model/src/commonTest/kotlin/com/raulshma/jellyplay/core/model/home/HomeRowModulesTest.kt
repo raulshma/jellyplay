@@ -88,6 +88,7 @@ class HomeRowModulesTest {
             HomeSectionType.PINNED,
             HomeSectionType.DISCOVER,
             HomeSectionType.PLUGIN_ROW,
+            HomeSectionType.LEAVING_SOON,
         )
         for (type in HomeSectionType.entries) {
             assertEquals(type in refreshable, HomeRowModules[type].edgeRefreshable, "type=$type")

@@ -201,6 +201,20 @@ data class PlaybackPreferences(
     val videoResumeChipMs: Long = 3_000L,
     /** The center prev/play/next cluster. Default on. */
     val videoShowPrevNextButtons: Boolean = true,
+    /** Picture-in-Picture button in the player control bar. Default on. */
+    val videoPipButtonEnabled: Boolean = true,
+    /** Jump-to-last-position (seek undo) button in the player control bar. Default on. */
+    val videoJumpBackButtonEnabled: Boolean = true,
+    /** Desktop-only: auto-enter floating mini-PiP when the window loses focus or minimizes during playback. Default off. */
+    val desktopAutoPipOnFocusLoss: Boolean = false,
+    /** Seconds of continuous pause before the Pause Details overlay fades in (0–60; 0 = immediate). */
+    val pauseDetailsDelaySeconds: Int = 0,
+    /** When true, tapping anywhere on the Pause Details overlay resumes playback immediately. */
+    val pauseDetailsTapToResume: Boolean = false,
+    /** Show community and critic rating pills in the player OSD header. Default on. */
+    val playerOsdRatingsEnabled: Boolean = true,
+    /** Show a 5-second content rating & advisory banner at playback start. Default off. */
+    val playbackAdvisoryCardEnabled: Boolean = false,
     /** In-player playback diagnostics telemetry HUD & buffering pill. Default off. */
     val videoPlaybackDiagnostics: Boolean = false,
     /** Brightness/volume swipe-curve sensitivity. Default DEFAULT. */
@@ -229,7 +243,7 @@ data class PlaybackPreferences(
     val videoShowEngineBadge: Boolean = false,
     /** The episode browser filters fully-watched episodes. Default off. */
     val videoEpisodeBrowserHideWatched: Boolean = false,
-    // ── The second QoL wave: transport/HUD cadence + preset families. ──
+    // ── The second QoL batch: transport/HUD cadence + preset families. ──
     /** The TV controls-auto-hide timeout multiplier over the base pref. Default X2 (the long-standing fold). */
     val videoTvTimeoutScale: TvTimeoutScale = TvTimeoutScale.X2,
     /** The hardware-keyboard modifier seek-step ladder family. Default DEFAULT (VLC's ladder). */

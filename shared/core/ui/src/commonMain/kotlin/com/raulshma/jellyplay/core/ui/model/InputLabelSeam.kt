@@ -16,12 +16,29 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_audi
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_back_or_hide
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_brightness_down
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_brightness_up
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_cycle_audio_track
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_cycle_speed
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_cycle_subtitle_track
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_exit_player
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_frame_step_back
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_frame_step_forward
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_hold_speed
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_last_position
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_0
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_1
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_2
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_3
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_4
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_5
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_6
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_7
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_8
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_jump_percent_9
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_lock_controls
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_next_episode
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_none
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_open_audio_menu
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_open_subtitle_menu
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_pause
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_play
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_previous_episode
@@ -30,6 +47,7 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_seek
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_seek_forward
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_short_brightness
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_short_volume
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_skip_active_segment
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_sub_delay_decrease
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_sub_delay_increase
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_action_swipe_brightness
@@ -54,10 +72,23 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_input_dpad_select
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_dpad_up
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_edge_left
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_edge_right
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_0
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_1
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_2
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_3
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_4
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_5
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_6
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_7
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_8
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_9
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_a
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_alt
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_back
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_bracket_left
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_bracket_right
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_c
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_comma
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_ctrl
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_dpad_down
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_dpad_left
@@ -84,11 +115,14 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_media_p
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_media_rew
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_page_down
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_page_up
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_period
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_s
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_shift
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_space
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_v
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_volume_down
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_volume_up
+import com.raulshma.jellyplay.core.ui.generated.resources.core_input_key_z
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_pattern_double_tap_center
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_pattern_double_tap_hold_left
 import com.raulshma.jellyplay.core.ui.generated.resources.core_input_pattern_double_tap_hold_right
@@ -123,6 +157,20 @@ fun PlayerAction.labelResource(): StringResource = when (this) {
     PlayerAction.PAUSE -> Res.string.core_input_action_pause
     PlayerAction.SEEK_FORWARD -> Res.string.core_input_action_seek_forward
     PlayerAction.SEEK_BACK -> Res.string.core_input_action_seek_back
+    PlayerAction.FRAME_STEP_BACK -> Res.string.core_input_action_frame_step_back
+    PlayerAction.FRAME_STEP_FORWARD -> Res.string.core_input_action_frame_step_forward
+    PlayerAction.JUMP_LAST_POSITION -> Res.string.core_input_action_jump_last_position
+    PlayerAction.JUMP_PERCENT_0 -> Res.string.core_input_action_jump_percent_0
+    PlayerAction.JUMP_PERCENT_1 -> Res.string.core_input_action_jump_percent_1
+    PlayerAction.JUMP_PERCENT_2 -> Res.string.core_input_action_jump_percent_2
+    PlayerAction.JUMP_PERCENT_3 -> Res.string.core_input_action_jump_percent_3
+    PlayerAction.JUMP_PERCENT_4 -> Res.string.core_input_action_jump_percent_4
+    PlayerAction.JUMP_PERCENT_5 -> Res.string.core_input_action_jump_percent_5
+    PlayerAction.JUMP_PERCENT_6 -> Res.string.core_input_action_jump_percent_6
+    PlayerAction.JUMP_PERCENT_7 -> Res.string.core_input_action_jump_percent_7
+    PlayerAction.JUMP_PERCENT_8 -> Res.string.core_input_action_jump_percent_8
+    PlayerAction.JUMP_PERCENT_9 -> Res.string.core_input_action_jump_percent_9
+    PlayerAction.SKIP_ACTIVE_SEGMENT -> Res.string.core_input_action_skip_active_segment
     PlayerAction.TOGGLE_CONTROLS -> Res.string.core_input_action_toggle_controls
     PlayerAction.BACK_OR_HIDE -> Res.string.core_input_action_back_or_hide
     PlayerAction.EXIT_PLAYER -> Res.string.core_input_action_exit_player
@@ -135,6 +183,10 @@ fun PlayerAction.labelResource(): StringResource = when (this) {
     PlayerAction.SWIPE_VOLUME -> Res.string.core_input_action_swipe_volume
     PlayerAction.SWIPE_BRIGHTNESS -> Res.string.core_input_action_swipe_brightness
     PlayerAction.TOGGLE_SUBTITLES -> Res.string.core_input_action_toggle_subtitles
+    PlayerAction.CYCLE_SUBTITLE_TRACK -> Res.string.core_input_action_cycle_subtitle_track
+    PlayerAction.CYCLE_AUDIO_TRACK -> Res.string.core_input_action_cycle_audio_track
+    PlayerAction.OPEN_SUBTITLE_MENU -> Res.string.core_input_action_open_subtitle_menu
+    PlayerAction.OPEN_AUDIO_MENU -> Res.string.core_input_action_open_audio_menu
     PlayerAction.SUBTITLE_DELAY_DECREASE -> Res.string.core_input_action_sub_delay_decrease
     PlayerAction.SUBTITLE_DELAY_INCREASE -> Res.string.core_input_action_sub_delay_increase
     PlayerAction.AUDIO_DELAY_DECREASE -> Res.string.core_input_action_audio_delay_decrease
@@ -181,6 +233,22 @@ fun PlayerInputKey.labelResource(): StringResource = when (this) {
     PlayerInputKey.H -> Res.string.core_input_key_h
     PlayerInputKey.J -> Res.string.core_input_key_j
     PlayerInputKey.L -> Res.string.core_input_key_l
+    PlayerInputKey.COMMA -> Res.string.core_input_key_comma
+    PlayerInputKey.PERIOD -> Res.string.core_input_key_period
+    PlayerInputKey.Z -> Res.string.core_input_key_z
+    PlayerInputKey.S -> Res.string.core_input_key_s
+    PlayerInputKey.A -> Res.string.core_input_key_a
+    PlayerInputKey.C -> Res.string.core_input_key_c
+    PlayerInputKey.DIGIT_0 -> Res.string.core_input_key_0
+    PlayerInputKey.DIGIT_1 -> Res.string.core_input_key_1
+    PlayerInputKey.DIGIT_2 -> Res.string.core_input_key_2
+    PlayerInputKey.DIGIT_3 -> Res.string.core_input_key_3
+    PlayerInputKey.DIGIT_4 -> Res.string.core_input_key_4
+    PlayerInputKey.DIGIT_5 -> Res.string.core_input_key_5
+    PlayerInputKey.DIGIT_6 -> Res.string.core_input_key_6
+    PlayerInputKey.DIGIT_7 -> Res.string.core_input_key_7
+    PlayerInputKey.DIGIT_8 -> Res.string.core_input_key_8
+    PlayerInputKey.DIGIT_9 -> Res.string.core_input_key_9
     PlayerInputKey.BRACKET_LEFT -> Res.string.core_input_key_bracket_left
     PlayerInputKey.BRACKET_RIGHT -> Res.string.core_input_key_bracket_right
     PlayerInputKey.F1 -> Res.string.core_input_key_f1

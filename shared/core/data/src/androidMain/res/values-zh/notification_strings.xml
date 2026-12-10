@@ -29,7 +29,7 @@
     <string name="notification_plugin_new_media_subtitle">服务器上新增了媒体</string>
     <string name="notification_plugin_new_episodes_count">%1$d 个新剧集</string>
 
-    <!-- Companion-plugin UnifiedPush message (the push wave: broadcast/message
+    <!-- Companion-plugin UnifiedPush message (broadcast/message
          kinds — new-media rides the typed path above). -->
     <string name="notification_plugin_push_title">JellyPlay 服务器</string>
 </resources>

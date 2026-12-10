@@ -95,6 +95,8 @@ internal data class SeerrDetailView(
     /** Movie-leg only (null for TV — the panel's revenue/budget rows are movie-scoped). */
     val revenue: Long?,
     val budget: Long?,
+    /** Movie-leg only: the TMDB collection this movie belongs to (the batch-request entry). */
+    val collection: com.raulshma.jellyplay.core.model.seerr.SeerrCollection? = null,
 ) {
     companion object {
         /**
@@ -138,6 +140,7 @@ internal data class SeerrDetailView(
             releases = movie?.releases ?: emptyList(),
             revenue = movie?.revenue,
             budget = movie?.budget,
+            collection = movie?.collection,
         )
     }
 }

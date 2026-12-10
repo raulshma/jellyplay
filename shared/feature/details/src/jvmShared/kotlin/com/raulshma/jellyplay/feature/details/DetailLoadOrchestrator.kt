@@ -23,6 +23,7 @@ import com.raulshma.jellyplay.core.model.CollectionSummary
 import com.raulshma.jellyplay.core.model.DetailCapabilities
 import com.raulshma.jellyplay.core.model.DetailOrigin
 import com.raulshma.jellyplay.core.model.DetailPreferences
+import com.raulshma.jellyplay.core.model.ElsewhereAvailability
 import com.raulshma.jellyplay.core.model.HomeFreshness
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeMarker
 import com.raulshma.jellyplay.core.model.JellyPlayEpisodeScore
@@ -36,8 +37,10 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.NetworkStatus
 import com.raulshma.jellyplay.core.model.PlaylistEntriesPage
 import com.raulshma.jellyplay.core.model.SearchResult
+import com.raulshma.jellyplay.core.model.TmdbReleaseDates
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.seerr.SeerrRatings
+import com.raulshma.jellyplay.core.model.seerr.SeerrWatchProviderRegion
 import com.raulshma.jellyplay.core.model.seerr.TmdbDetails
 import com.raulshma.jellyplay.core.model.seriesIdForDetail
 import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
@@ -158,6 +161,8 @@ internal class DetailLoadOrchestrator(
     private val playlistEntriesReader: PlaylistEntriesReader? = null,
     /** A downloaded playlist's saved entry list (null in unwired direct-construction tests). */
     private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
+    /** The library slice store (DTDD tracked triggers read; null in unwired tests). */
+    private val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore? = null,
 ) {
 
     /**
@@ -620,6 +625,31 @@ internal class DetailLoadOrchestrator(
         override suspend fun omdbAwards(imdbId: String): JellyPlayPluginOmdbAwards? =
             pluginArms.omdbAwards(imdbId)
 
+        override suspend fun dtddWarnings(
+            mediaType: String,
+            tmdbId: String,
+        ): com.raulshma.jellyplay.core.model.DtddWarnings? =
+            pluginArms.dtddWarnings(mediaType, tmdbId)
+
+        override suspend fun dtddCatalog(): List<com.raulshma.jellyplay.core.model.DtddCatalogTopic> =
+            pluginArms.dtddCatalog()
+
+        override fun dtddTrackedTriggers(): List<String> =
+            libraryStore?.library?.value?.dtddTrackedTriggers.orEmpty()
+
+        override suspend fun wikidataTitleAwards(
+            mediaType: String,
+            tmdbId: String,
+        ): com.raulshma.jellyplay.core.model.WikidataAwards? =
+            pluginArms.wikidataTitleAwards(mediaType, tmdbId)
+
+        override suspend fun awardRibbons(
+            mediaType: String,
+            tmdbId: String,
+            imdbId: String?,
+        ): com.raulshma.jellyplay.core.model.AwardRibbons? =
+            pluginArms.awardRibbons(mediaType, tmdbId, imdbId)
+
         override fun awardsBadgesEnabled(): Boolean =
             appearanceStore?.appearance?.value?.detailsAwardsBadgesEnabled == true
 
@@ -628,6 +658,35 @@ internal class DetailLoadOrchestrator(
             seasonNumber: Int,
         ): Map<Int, JellyPlayEpisodeScore>? =
             pluginArms.tmdbSeasonRatings(tmdbId, seasonNumber)
+
+        override suspend fun tmdbMovieReleaseDates(tmdbId: Int): TmdbReleaseDates? =
+            runCatchingRethrowingCancellation {
+                tmdbApiClient?.getMovieReleaseDates(tmdbId)?.getOrNull()
+            }.getOrNull()
+
+        override suspend fun tmdbWatchProviders(
+            tmdbId: Int,
+            mediaType: MediaType,
+        ): Map<String, SeerrWatchProviderRegion>? =
+            runCatchingRethrowingCancellation {
+                tmdbApiClient?.getWatchProviders(tmdbId, mediaType)?.getOrNull()
+            }.getOrNull()
+
+        override suspend fun tmdbSeasonWatchProviders(
+            tmdbId: Int,
+            seasonNumber: Int,
+        ): Map<String, SeerrWatchProviderRegion>? =
+            runCatchingRethrowingCancellation {
+                tmdbApiClient?.getSeasonWatchProviders(tmdbId, seasonNumber)?.getOrNull()
+            }.getOrNull()
+
+        override suspend fun seriesTmdbId(seriesId: String): Int? =
+            runCatchingRethrowingCancellation {
+                detailFeed.getMediaDetail(seriesId, force = false).getOrNull()?.let { resolveTmdbId(it) }
+            }.getOrNull()
+
+        override fun seerrStreamingRegion(): String =
+            remoteDiscovery.seerrRepository.preferences.value.streamingRegion
     }
 
     private val similarRoles = object : DetailSimilarRoles {
@@ -733,12 +792,39 @@ internal class DetailLoadOrchestrator(
         override suspend fun resolveArrServers(): Result<ArrServiceSummary> =
             remoteDiscovery.arrRepository.resolveServers()
 
+        override suspend fun probeArrMovieTracked(tmdbId: Int): Boolean? =
+            probeTracked(com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR, tmdbId = tmdbId, tvdbId = null)
+
+        override suspend fun probeArrSeriesTracked(tvdbId: Int): Boolean? =
+            probeTracked(com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR, tmdbId = null, tvdbId = tvdbId)
+
+        /**
+         * The tri-state fold over title-status rows: any DOWNLOADED/MISSING
+         * row = tracked; every row UNTRACKED = untracked; anything else
+         * (all unreachable / no rows / no seam) = unknown.
+         */
+        private suspend fun probeTracked(
+            kind: com.raulshma.jellyplay.core.model.arr.ArrServiceKind,
+            tmdbId: Int?,
+            tvdbId: Int?,
+        ): Boolean? {
+            val ops = remoteDiscovery.arrTitleStatusOperations ?: return null
+            val rows = ops.titleStatus(kind, tmdbId = tmdbId, tvdbId = tvdbId).getOrNull() ?: return null
+            if (rows.isEmpty()) return null
+            val tracked = rows.any {
+                it.state == com.raulshma.jellyplay.core.model.arr.ArrTitleStatus.DOWNLOADED ||
+                    it.state == com.raulshma.jellyplay.core.model.arr.ArrTitleStatus.MISSING
+            }
+            if (tracked) return true
+            return if (rows.all { it.state == com.raulshma.jellyplay.core.model.arr.ArrTitleStatus.UNTRACKED }) false else null
+        }
+
         override suspend fun triggerSeerrDiscovery(detail: MediaDetail) =
             loadSeerrDataIfNeeded(detail)
     }
 
     private val enrichments: List<DetailEnrichment> =
-        // Wave 3: the twelve state-feeding declarations moved verbatim into
+        // The twelve state-feeding declarations moved verbatim into
         // DetailEnrichmentModules.kt (one module per arm family, evaluated
         // through the role adapters above); the section modules' arms stay
         // spliced between the registry's leading and trailing lists — the

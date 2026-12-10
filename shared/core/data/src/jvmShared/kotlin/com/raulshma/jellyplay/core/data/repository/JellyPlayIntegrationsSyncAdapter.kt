@@ -7,7 +7,6 @@ import com.raulshma.jellyplay.core.datastore.ArrPreferencesStore
 import com.raulshma.jellyplay.core.datastore.SeerrPreferencesStore
 import com.raulshma.jellyplay.core.datastore.SubtitleProviderPreferencesStore
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -61,19 +60,10 @@ class JellyPlayIntegrationsSyncAdapter(
 
     override suspend fun snapshot(): Map<String, JsonElement> = fan.snapshot()
 
-    override suspend fun applyRemote(entries: Map<String, JsonElement>) {
+    override suspend fun applyRemoteValues(entries: Map<String, JsonElement>) {
         for ((key, value) in entries) {
-            when (value) {
-                // Defensive: the engine routes tombstones through
-                // [deleteRemote]; a null here is treated identically — the
-                // key resets in its OWNING store, fanned out with the same
-                // routing [apply] uses for values (each allowlist ignores
-                // strangers).
-                is JsonNull -> fan.apply(key, null)
-                is JsonPrimitive -> fan.apply(key, value.content)
-                // Objects/arrays unsupported in this namespace — skipped.
-                else -> {}
-            }
+            // Objects/arrays unsupported in this namespace — skipped.
+            if (value is JsonPrimitive) fan.apply(key, value.content)
         }
     }
 

@@ -365,4 +365,38 @@ class MediaContentProjectorTest {
         assertEquals(emptyList(), lastRefreshedStreams)
         assertNull(lastRefreshedSubtitleIndex)
     }
+
+    @Test
+    fun onDetail_projectsPauseAndOsdMetadataAndAdvisoryTags() {
+        val richDetail = MediaDetail(
+            item = MediaItem(
+                id = "movie-99",
+                name = "Dune",
+                mediaType = MediaType.MOVIE,
+                overview = "Desert epic",
+                year = 2021,
+                officialRating = "PG-13",
+                communityRating = 8.1f,
+                genres = listOf("Sci-Fi", "Adventure"),
+                tags = listOf("sci-fi", "intense violence", "strong language", "space", "mature themes"),
+            ),
+            criticRating = 83f,
+        )
+        projector.onDetail(
+            detail = richDetail,
+            artworkUrl = "https://art/primary",
+            detailArtwork = PlayerDetailArtwork(
+                logoUrl = "https://art/logo",
+                discUrl = "https://art/disc",
+            ),
+        )
+        assertEquals(2021, media.productionYear)
+        assertEquals("PG-13", media.officialRating)
+        assertEquals("https://art/logo", media.logoImageUrl)
+        assertEquals("https://art/disc", media.discImageUrl)
+        assertEquals(8.1f, media.communityRating)
+        assertEquals(83f, media.criticRating)
+        assertEquals(listOf("Sci-Fi", "Adventure"), media.genres)
+        assertEquals(listOf("Intense violence", "Strong language", "Mature themes"), media.advisoryTags)
+    }
 }

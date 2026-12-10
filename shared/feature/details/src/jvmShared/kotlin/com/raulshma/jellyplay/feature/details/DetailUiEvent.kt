@@ -2,6 +2,8 @@ package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssue
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssueType
 
 /**
  * Every user intent the media-detail screen can express (the home feature's
@@ -113,6 +115,30 @@ sealed interface DetailUiEvent {
     /** Re-includes the current item in the home Continue Watching row (snackbar confirms). */
     data object ShowFromContinueWatching : DetailUiEvent
 
+    /** Toggles Spoiler Guard protection for the current item / its series. */
+    data object ToggleSpoilerGuard : DetailUiEvent
+
+    /** Confirms turning Spoiler Guard off; [snooze] arms the 15-minute prompt snooze. */
+    data class ConfirmSpoilerDisable(val snooze: Boolean) : DetailUiEvent
+
+    /** Dismisses the Spoiler Guard disable confirmation without writing. */
+    data object DismissSpoilerDisable : DetailUiEvent
+
+    /** Toggles the global Hidden Content suppression for the current item. */
+    data object ToggleHiddenContent : DetailUiEvent
+
+    /** Leaving Soon ⋮ actions. */
+    data object KeepLeavingSoon : DetailUiEvent
+    data object PostponeLeavingSoon : DetailUiEvent
+    data object MarkLeavingSoon : DetailUiEvent
+    data object RequestLeavingSoonRemoval : DetailUiEvent
+
+    /** Confirms hiding the current item everywhere; [snooze] arms the 15-minute prompt snooze. */
+    data class ConfirmHiddenHide(val snooze: Boolean) : DetailUiEvent
+
+    /** Dismisses the Hidden Content hide confirmation without writing. */
+    data object DismissHiddenHide : DetailUiEvent
+
     /** Silently pins the last-viewed season tab for a series so re-entry reopens on it. */
     data class SetLastViewedSeason(val seriesId: String, val seasonId: String) : DetailUiEvent
 
@@ -159,4 +185,43 @@ sealed interface DetailUiEvent {
      * it; the Android permission prompt fires at the screen seam, not here.
      */
     data class SetSeriesNotifications(val enabled: Boolean) : DetailUiEvent
+
+    // ── Seerr per-title issue surface (report modal + thread) ──────────────
+
+    /** Opens the report modal for the loaded title (and re-reads its reports). */
+    data object OpenIssueReport : DetailUiEvent
+
+    /** Dismisses the report modal (or steps back from a thread to the list). */
+    data object DismissIssueReport : DetailUiEvent
+
+    /** Files a report against the loaded title; season/episode 0 = the whole title. */
+    data class SubmitIssueReport(
+        val type: SeerrIssueType,
+        val season: Int,
+        val episode: Int,
+        val message: String,
+    ) : DetailUiEvent
+
+    /** Opens [issue]'s thread inside the report modal. */
+    data class OpenIssueThread(val issue: SeerrIssue) : DetailUiEvent
+
+    /** Posts [text] on the open thread; blank text posts nothing. */
+    data class CommentOnIssue(val text: String) : DetailUiEvent
+
+    /** Resolves/reopens the open thread — posting [comment] first when not blank. */
+    data class SetIssueOpen(val open: Boolean, val comment: String = "") : DetailUiEvent
+
+    /** Re-reads the open thread (the thread failure's retry). */
+    data object RetryIssueThread : DetailUiEvent
+
+    // ── *arr item-menu surface ───────────────────────────────────
+
+    /** Opens the item-menu release-search sheet for [target] (the holder resolves episode/season tvdb ids). */
+    data class OpenItemReleaseSearch(val target: com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget) : DetailUiEvent
+
+    /** Opens the Add-to-*arr sheet for [target]. */
+    data class OpenArrAdd(val target: com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget) : DetailUiEvent
+
+    /** Lazily loads the admin status dropdown's rows for the loaded title (first open only). */
+    data object LoadArrTitleStatus : DetailUiEvent
 }

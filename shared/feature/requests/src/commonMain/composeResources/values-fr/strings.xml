@@ -34,6 +34,7 @@
     <string name="requests_status_processing">En traitement</string>
     <string name="requests_status_partially_available">Partiellement disponible</string>
     <string name="requests_status_deleted">Supprimée</string>
+    <string name="requests_status_blocklisted">Bloquée</string>
     <string name="requests_status_unknown">Inconnu</string>
     <string name="requests_fallback_title">TMDB %1$d</string>
     <string name="requests_metadata_modified">modifiée %1$s</string>
@@ -86,4 +87,78 @@
     <string name="requests_arr_status_imported">Importé</string>
     <string name="requests_arr_status_unknown">Inconnu</string>
 
+    <!-- Moderation sections -->
+    <string name="requests_section_coming_soon">À venir</string>
+    <string name="requests_section_issues">Problèmes</string>
+    <string name="requests_section_history">Historique</string>
+
+    <!-- Row notes -->
+    <string name="requests_note_orphaned">Orpheline</string>
+    <string name="requests_note_in_theaters">Au cinéma</string>
+    <string name="requests_note_releases">Sortie le %1$s</string>
+    <string name="requests_note_digital">Sortie numérique le %1$s</string>
+    <string name="requests_note_airs">Diffusion le %1$s</string>
+
+    <!-- Section empty states -->
+    <string name="requests_empty_coming_soon_title">Rien à venir</string>
+    <string name="requests_empty_coming_soon_subtitle">Les demandes approuvées qui ne sont pas encore sorties apparaîtront ici</string>
+    <string name="requests_empty_issues_open_title">Aucun problème ouvert</string>
+    <string name="requests_empty_issues_resolved_title">Aucun problème résolu</string>
+    <string name="requests_empty_issues_subtitle">Les problèmes signalés sur les titres de votre bibliothèque apparaîtront ici</string>
+    <string name="requests_empty_history_title">Aucun historique de téléchargement</string>
+    <string name="requests_empty_history_subtitle">Les importations et échecs récents de vos serveurs Radarr et Sonarr apparaîtront ici</string>
+
+    <!-- Issue rows -->
+    <string name="requests_issue_fallback_title">Problème #%1$d</string>
+    <string name="requests_issue_comment_count">%1$d commentaires</string>
+
+    <!-- History rows -->
+    <string name="requests_history_partial">Partiellement importé</string>
+    <string name="requests_history_import_failed">Échec de l’importation</string>
+    <string name="requests_history_episodes">%1$d / %2$d épisodes importés</string>
+
+    <!-- Approve with options -->
+    <string name="requests_approve_options_action">Approuver avec des options…</string>
+
+    <string name="requests_discover_title">Découvrir</string>
+    <string name="requests_discover_cd_filters">Filtres</string>
+    <string name="requests_discover_cd_saved">Filtres enregistrés</string>
+    <string name="requests_discover_feed_trending">Tendances</string>
+    <string name="requests_discover_feed_popular">Populaire</string>
+    <string name="requests_discover_feed_upcoming">À venir</string>
+    <string name="requests_discover_empty_title">Rien ici</string>
+    <string name="requests_discover_empty_subtitle">Essayez d'ajuster vos filtres</string>
+    <string name="requests_discover_title_filters">Filtres</string>
+    <string name="requests_discover_sort">Trier par</string>
+    <string name="requests_discover_sort_popularity">Popularité</string>
+    <string name="requests_discover_sort_rating">Note</string>
+    <string name="requests_discover_sort_newest">Plus récents</string>
+    <string name="requests_discover_year">Année de sortie</string>
+    <string name="requests_discover_score">Score</string>
+    <string name="requests_discover_votes">Votes</string>
+    <string name="requests_discover_runtime">Durée (minutes)</string>
+    <string name="requests_discover_from">De</string>
+    <string name="requests_discover_to">À</string>
+    <string name="requests_discover_min">Min</string>
+    <string name="requests_discover_max">Max</string>
+    <string name="requests_discover_genres">Genres</string>
+    <string name="requests_discover_without_genres">Sans genres</string>
+    <string name="requests_discover_languages">Langue originale</string>
+    <string name="requests_discover_without_languages">Sans langue</string>
+    <string name="requests_discover_search_languages_hint">Rechercher des langues</string>
+    <string name="requests_discover_certifications">Classification d'âge</string>
+    <string name="requests_discover_providers">Services de streaming</string>
+    <string name="requests_discover_keywords">Mots-clés</string>
+    <string name="requests_discover_without_keywords">Exclure des mots-clés</string>
+    <string name="requests_discover_keywords_search_hint">Rechercher des mots-clés</string>
+    <string name="requests_discover_roles">Rôle d'équipe</string>
+    <string name="requests_discover_acting">Interprétation</string>
+    <string name="requests_discover_clear">Tout effacer</string>
+    <string name="requests_discover_apply">Appliquer</string>
+    <string name="requests_discover_saved_title">Filtres enregistrés</string>
+    <string name="requests_discover_saved_name_hint">Nommer cet ensemble de filtres</string>
+    <string name="requests_discover_saved_save">Enregistrer</string>
+    <string name="requests_discover_saved_empty">Aucun filtre enregistré. Réglez les filtres, puis enregistrez l'ensemble ici.</string>
+    <string name="requests_discover_saved_cap">Limite de filtres enregistrés atteinte (30). Supprimez-en un pour en enregistrer un autre.</string>
+    <string name="requests_discover_saved_delete_cd">Supprimer le filtre enregistré</string>
 </resources>

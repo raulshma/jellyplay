@@ -45,6 +45,33 @@ enum class ThemeVariant(val displayName: String) {
 }
 
 /**
+ * The daily theme rotation pick (the `daily_theme_rotation_enabled` pref):
+ * while [rotationEnabled] is on, the effective variant is a deterministic
+ * function of the local calendar day ([epochDay]) over every [ThemeVariant];
+ * off, the [stored] variant applies. Pure and stateless — the same day
+ * yields the same pick on every launch and every recomposition (no flicker,
+ * no persisted pick to drift), and the splitmix64 day hash spreads the picks
+ * so every variant shows up within a month. Callers own the clock: the shell
+ * feeds `LocalDate.now().toEpochDay()` (the [com.raulshma.jellyplay.core.ui
+ * .components.epochDayAt] seam) and both halves of the theme root — the
+ * dark-locked derivation and the scheme pick — MUST read this one fold, so
+ * a dark-locked daily pick forces the dark theme the same frame it paints.
+ */
+fun dailyThemeVariant(rotationEnabled: Boolean, stored: ThemeVariant, epochDay: Long): ThemeVariant {
+    if (!rotationEnabled) return stored
+    val variants = ThemeVariant.entries
+    return variants[(splitmix64(epochDay) ushr 1).rem(variants.size.toLong()).toInt()]
+}
+
+/** splitmix64's finalizer over the day — the one hash the rotation uses. */
+private fun splitmix64(seed: Long): Long {
+    var z = seed - 0x61C8864680B583EBL
+    z = (z xor (z shr 30)) * -0x40A7B892E31B1A47L
+    z = (z xor (z shr 27)) * -0x6B2FB644ECCEEE15L
+    return z xor (z shr 31)
+}
+
+/**
  * One selectable accent for a themed variant. Persisted as [id]; [lightColor]/
  * [darkColor] are swatch previews (and the seed roles the scheme builder uses).
  */

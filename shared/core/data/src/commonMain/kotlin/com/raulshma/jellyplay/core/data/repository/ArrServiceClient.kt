@@ -57,6 +57,10 @@ internal interface ArrServiceClient {
     /** `GET /calendar?start=...&end=...` — releases inside `[start, end]` (ISO dates, inclusive). */
     suspend fun getCalendar(start: String, end: String): Result<List<ArrCalendarItem>>
 
+    /** `GET /calendar?start=...&end=...&unmonitored=...`. */
+    suspend fun getCalendar(start: String, end: String, unmonitored: Boolean): Result<List<ArrCalendarItem>> =
+        getCalendar(start, end)
+
     /** `GET /blocklist` — rejected releases. */
     suspend fun getBlocklist(): Result<List<ArrBlocklistItem>>
 
@@ -169,6 +173,8 @@ internal class RadarrServiceClient(
         client.importQueueItem(server, downloadId)
     override suspend fun getCalendar(start: String, end: String): Result<List<ArrCalendarItem>> =
         client.getCalendar(server, start, end)
+    override suspend fun getCalendar(start: String, end: String, unmonitored: Boolean): Result<List<ArrCalendarItem>> =
+        client.getCalendar(server, start, end, unmonitored)
     override suspend fun getBlocklist(): Result<List<ArrBlocklistItem>> =
         client.getBlocklist(server)
     override suspend fun deleteBlocklistItem(id: Int): Result<Unit> =
@@ -241,6 +247,8 @@ internal class SonarrServiceClient(
         client.importQueueItem(server, downloadId)
     override suspend fun getCalendar(start: String, end: String): Result<List<ArrCalendarItem>> =
         client.getCalendar(server, start, end)
+    override suspend fun getCalendar(start: String, end: String, unmonitored: Boolean): Result<List<ArrCalendarItem>> =
+        client.getCalendar(server, start, end, unmonitored)
     override suspend fun getBlocklist(): Result<List<ArrBlocklistItem>> =
         client.getBlocklist(server)
     override suspend fun deleteBlocklistItem(id: Int): Result<Unit> =

@@ -1,7 +1,10 @@
 package com.raulshma.jellyplay.core.network.seerr
 
 import com.raulshma.jellyplay.core.model.seerr.SeerrCredentials
+import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverCategory
 import com.raulshma.jellyplay.core.model.seerr.SeerrDiscoverParams
+import com.raulshma.jellyplay.core.model.seerr.SeerrKeywordRef
+import com.raulshma.jellyplay.core.model.seerr.SeerrTvdbCandidate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -224,6 +227,94 @@ class SeerrWireSupportTest {
     }
 
     @Test
+    fun `discover path carries the hub dimensions in fixed order`() {
+        val path = seerrDiscoverTvPath(
+            page = 1,
+            firstAirDateGte = null,
+            params = SeerrDiscoverParams(
+                maxVoteAverage = 8.5f,
+                minVoteCount = 100,
+                maxVoteCount = 5000,
+                minRuntimeMinutes = 30,
+                maxRuntimeMinutes = 120,
+                originalLanguages = listOf("fr", "ja"),
+                certifications = listOf("TV-PG", "TV-14"),
+                certificationCountry = "US",
+                watchProviderIds = listOf(8, 337),
+                watchRegion = "GB",
+                keywordRefs = listOf(SeerrKeywordRef(818, "space"), SeerrKeywordRef(1, "cult")),
+                withoutKeywordRefs = listOf(SeerrKeywordRef(9715, "noir")),
+                // Client-side only — never on the wire.
+                withoutGenreIds = listOf(27),
+                withoutOriginalLanguages = listOf("en"),
+                crewRoles = listOf("cast"),
+            ),
+        )
+        assertEquals(
+            "/discover/tv?page=1&voteAverageLte=8.5&voteCountGte=100&voteCountLte=5000" +
+                "&withRuntimeGte=30&withRuntimeLte=120&language=fr%7Cja" +
+                "&certification=TV-PG%7CTV-14&certificationCountry=US" +
+                "&watchProviders=8%7C337&watchRegion=GB&keywords=818%2C1&excludeKeywords=9715",
+            path,
+        )
+    }
+
+    @Test
+    fun `certifications and providers omit their scope when unscoped`() {
+        val path = seerrDiscoverMoviesPath(
+            page = 1,
+            primaryReleaseDateGte = null,
+            params = SeerrDiscoverParams(
+                certifications = listOf("PG"),
+                watchProviderIds = listOf(8),
+            ),
+        )
+        assertEquals("/discover/movies?page=1&certification=PG&watchProviders=8", path)
+    }
+
+    @Test
+    fun `hub option paths spell kind region and query`() {
+        assertEquals("/person/287/combined_credits", seerrPersonCreditsPath(287))
+        assertEquals("/certifications/movie", seerrCertificationsPath("movie"))
+        assertEquals("/certifications/tv", seerrCertificationsPath("tv"))
+        assertEquals("/certifications/tv", seerrCertificationsPath(""))
+        assertEquals(
+            "/watchproviders/movies?watchRegion=GB",
+            seerrWatchProvidersPath("movie", "GB"),
+        )
+        assertEquals(
+            "/watchproviders/tv?watchRegion=US",
+            seerrWatchProvidersPath("tv", "US"),
+        )
+        assertEquals("/languages", seerrLanguagesPath())
+        assertEquals("/search/keyword?query=space+opera", seerrKeywordSearchPath("space opera"))
+    }
+
+    @Test
+    fun `certifications decode picks the country list`() {
+        val payload = arrSeerrWireJson.parseToJsonElement(
+            """{"US":[{"certification":"PG","meaning":"Parental guidance","order":2},{"certification":"G","order":1}],"GB":[{"certification":"15","order":4}]}""",
+        )
+        assertEquals(
+            listOf("PG", "G"),
+            seerrCertificationsFromPayload(payload, "US").map { it.certification },
+        )
+        assertEquals(emptyList(), seerrCertificationsFromPayload(payload, "DE"))
+        assertEquals(emptyList(), seerrCertificationsFromPayload(arrSeerrWireJson.parseToJsonElement("[]"), "US"))
+    }
+
+    @Test
+    fun `watch provider decode picks the region flatrate list`() {
+        val payload = arrSeerrWireJson.parseToJsonElement(
+            """{"watchProviders":[{"iso_3166_1":"AU","flatrate":[{"id":1,"name":"Other"}]},{"iso_3166_1":"GB","flatrate":[{"id":8,"name":"Netflix","logoPath":"/n.png"},{"id":0,"name":"Dropped"}]}]}""",
+        )
+        val options = seerrWatchProvidersFromPayload(payload, "GB")
+        assertEquals(listOf(8), options.map { it.id })
+        assertEquals("/n.png", options.single().logoPath)
+        assertEquals(emptyList(), seerrWatchProvidersFromPayload(payload, "DE"))
+    }
+
+    @Test
     fun `explicit date gte wins over the earlier year bound`() {
         val path = seerrDiscoverTvPath(
             page = 1,
@@ -232,5 +323,64 @@ class SeerrWireSupportTest {
         )
         // 2026-01-01 is later than 2000-01-01, so the explicit bound stands.
         assertEquals("/discover/tv?page=1&firstAirDateGte=2026-01-01", path)
+    }
+
+    // ── issues list path (getIssues) ─────────────────────────────────────────
+
+    @Test
+    fun `issues path embeds the paging and filter unencoded`() {
+        assertEquals("/issue?take=50&skip=20&filter=open&sort=added", seerrIssuesPath(take = 50, skip = 20, filter = "open", sort = "added"))
+        assertEquals("/issue?take=10&skip=0&filter=resolved&sort=modified", seerrIssuesPath(take = 10, skip = 0, filter = "resolved", sort = "modified"))
+    }
+
+    // ── categorized discover paths (discoverByCategory / getUpcoming) ────────
+
+    @Test
+    fun `discover route type is the plural for movies and tv otherwise`() {
+        assertEquals("movies", seerrDiscoverRouteType("movie"))
+        assertEquals("tv", seerrDiscoverRouteType("tv"))
+        // The kind parse is case-insensitive; anything else rides the tv route.
+        assertEquals("movies", seerrDiscoverRouteType("Movie"))
+        assertEquals("tv", seerrDiscoverRouteType(""))
+    }
+
+    @Test
+    fun `categorized discover path spells the route and page`() {
+        assertEquals("/discover/movies/genre/28?page=1", seerrDiscoverCategoryPath("movies", SeerrDiscoverCategory.GENRE, 28, 1))
+        assertEquals("/discover/tv/network/213?page=3", seerrDiscoverCategoryPath("tv", SeerrDiscoverCategory.NETWORK, 213, 3))
+        assertEquals("/discover/tv/upcoming?page=2", seerrDiscoverUpcomingPath("tv", 2))
+    }
+
+    // ── Sonarr lookup decode (lookupSonarrByTmdb) ────────────────────────────
+
+    private fun lookup(json: String): List<SeerrTvdbCandidate> =
+        seerrTvdbCandidatesFromLookup(arrSeerrWireJson.parseToJsonElement(json))
+
+    @Test
+    fun `sonarr lookup reads the bare array`() {
+        val candidates = lookup(
+            """
+            [
+              {"tvdbId": 81189, "title": "Breaking Bad", "year": 2008, "overview": "A chemistry teacher...", "remotePoster": "https://img/p.jpg"},
+              {"tvdbId": 0, "title": "No match", "year": 0}
+            ]
+            """.trimIndent(),
+        )
+        // The zero-tvdb row carries nothing to match and is dropped.
+        assertEquals(1, candidates.size)
+        assertEquals(SeerrTvdbCandidate(tvdbId = 81189, title = "Breaking Bad", year = 2008, overview = "A chemistry teacher...", posterUrl = "https://img/p.jpg"), candidates[0])
+    }
+
+    @Test
+    fun `sonarr lookup reads the legacy series wrapper`() {
+        val candidates = lookup("""{"series": [{"tvdbId": 42, "title": "Wrapped", "year": 0}]}""")
+        assertEquals(listOf(SeerrTvdbCandidate(tvdbId = 42, title = "Wrapped")), candidates)
+    }
+
+    @Test
+    fun `sonarr lookup degrades non-list payloads to empty`() {
+        assertEquals(emptyList(), lookup("""{"message": "not found"}"""))
+        assertEquals(emptyList(), lookup("404"))
+        assertEquals(emptyList(), lookup("""[{"title": "no ids"}, {"tvdbId": -3, "title": "negative"}]"""))
     }
 }

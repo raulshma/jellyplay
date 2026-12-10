@@ -81,6 +81,8 @@ fun CastAndCrewScreen(
                 val gridMin = preferences.peopleGridDensity.peopleGridMinSize(adaptiveInfo.gridMinSize(isTv))
                 val spacing = adaptiveInfo.itemSpacing(isTv)
 
+                MediaTagPersonPrefetch((success.cast + success.crew).map { it.id })
+
                 var tab by remember { mutableStateOf(CastCrewTab.CAST) }
                 var query by remember { mutableStateOf("") }
                 val people = remember(success, tab, query) {

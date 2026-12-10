@@ -6,6 +6,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.network.api.JellyPlayHeroResult
 import com.raulshma.jellyplay.core.network.api.JellyPlayRowCatalog
 import com.raulshma.jellyplay.core.network.api.JellyPlayRowResult
+import com.raulshma.jellyplay.core.network.api.JellyPlayLeavingSoonRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayRowsRoutes
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.network.library.JellyPlayHomeSectionSources
@@ -51,6 +52,8 @@ internal class JellyPlayHomeSectionSourcesImpl(
      * this adapter.
      */
     private val libraryClient: () -> LibraryApiClient,
+    /** Leaving Soon snapshot role; null in graphs predating the batch. */
+    private val leavingSoonApi: JellyPlayLeavingSoonRoutes? = null,
 ) : JellyPlayHomeSectionSources {
 
     override suspend fun seasonalRowsEnabled(): Boolean =
@@ -76,6 +79,24 @@ internal class JellyPlayHomeSectionSourcesImpl(
 
     override suspend fun getItemsByIds(ids: List<String>): Result<List<MediaItem>> =
         libraryClient().getItemsByIds(ids)
+
+    override suspend fun leavingSoonEnabled(): Boolean =
+        leavingSoonApi != null && rowsEnabled(JellyPlayPluginFeatures.LeavingSoon)
+
+    override suspend fun getLeavingSoonItems(limit: Int): Result<List<MediaItem>> {
+        val api = leavingSoonApi ?: return Result.success(emptyList())
+        return com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation {
+            val snapshot = api.getLeavingSoon().getOrNull()
+                ?: return@runCatchingRethrowingCancellation Result.success(emptyList())
+            val ids = snapshot.entries.mapNotNull { it.jellyfinItemId }.distinct().take(limit.coerceAtLeast(1))
+            if (ids.isEmpty()) {
+                return@runCatchingRethrowingCancellation Result.success(emptyList())
+            }
+            val items = libraryClient().getItemsByIds(ids).getOrElse { return@runCatchingRethrowingCancellation Result.failure(it) }
+            val byId = items.associateBy { it.id }
+            Result.success(ids.mapNotNull { byId[it] })
+        }.getOrElse { Result.failure(it) }
+    }
 
     /**
      * Probe-when-UNKNOWN, then the ONE gate seam — probe AVAILABLE AND the

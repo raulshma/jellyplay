@@ -19,8 +19,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -28,14 +31,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -43,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,15 +66,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.filled.BuildingBroadcastTower
+import com.composables.icons.tabler.filled.Category
+import com.composables.icons.tabler.filled.DeviceSpeaker
+import com.composables.icons.tabler.filled.Tag
 import com.composables.icons.tabler.outline.ArrowDown
 import com.composables.icons.tabler.outline.ArrowUp
+import com.composables.icons.tabler.outline.BuildingBroadcastTower
+import com.composables.icons.tabler.outline.Category
 import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.DeviceSpeaker
 import com.composables.icons.tabler.outline.DotsVertical
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.GripVertical
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Star
+import com.composables.icons.tabler.outline.Tag
 import com.composables.icons.tabler.outline.Trash
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -73,6 +91,7 @@ import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.model.dtddUnreportedTracked
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isAudioType
 import com.raulshma.jellyplay.core.model.isVideoType
@@ -91,6 +110,8 @@ import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
 import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
 import com.raulshma.jellyplay.core.ui.components.OfflinePersonItem
+import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
+import com.raulshma.jellyplay.core.ui.components.ScopedIcon
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_downloaded
@@ -98,10 +119,36 @@ import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
+import com.raulshma.jellyplay.core.ui.util.formatFileSize
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_content_warnings_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_ribbon_certified_fresh
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_ribbon_letterboxd
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_wikidata_awards_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_done
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_not_reported
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_search_topics
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_track_triggers
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_last
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_next
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_audio_language_format
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_bitrate_total
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_bitrate_video
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_count_remaining
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_count_watched
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_remaining
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_watched
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_cinema
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_digital
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_release_physical
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_letterboxd
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_link_simkl
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_finished_badge
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_format_comic
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_book_page_progress
@@ -171,6 +218,11 @@ import org.jetbrains.compose.resources.stringResource
  * [enabled] renders the chip as a non-clickable label (used for genres on a
  * LOCAL origin that can't fulfil a drill-in) — focus + click are attached only
  * when navigable, matching the previous per-branch gating.
+ *
+ * [leadingIcon] is the chip's optional scoped glyph (a [ScopedIcon] in the
+ * user's `icon_style`), drawn ahead of the label in the chip's content colour;
+ * null keeps the text-only pill. The label stays the chip's only accessible
+ * name — the glyph is decoration.
  */
 @Composable
 internal fun TagChip(
@@ -179,10 +231,12 @@ internal fun TagChip(
     contentColor: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit = {},
 ) {
     val focusState = rememberTvFocusState(focusedScale = 1.05f)
-    Box(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .clip(ShapeCache.smooth16)
             .background(containerColor)
@@ -191,6 +245,10 @@ internal fun TagChip(
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
+        if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(Modifier.width(6.dp))
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
@@ -206,6 +264,10 @@ internal fun TagChip(
  * studio row additionally re-open-coded the [TagChip] chain inline — every chip
  * now renders through [TagChip] (identical clip → background → focus → click →
  * padding chain and `focusedScale = 1.05f`).
+ *
+ * [lucide] / [material] / [emoji] name the row's glyph together (the three
+ * IconStyle faces of one concept — see [ScopedIcon]); every chip of the row
+ * leads with it.
  */
 @Composable
 private fun <T> DetailChipRow(
@@ -215,6 +277,9 @@ private fun <T> DetailChipRow(
     containerColor: Color,
     contentColor: Color,
     navigable: Boolean,
+    lucide: ImageVector,
+    material: ImageVector,
+    emoji: String,
     onClick: (T) -> Unit,
     contentType: String? = null,
 ) {
@@ -230,6 +295,15 @@ private fun <T> DetailChipRow(
                     containerColor = containerColor,
                     contentColor = contentColor,
                     enabled = navigable,
+                    leadingIcon = {
+                        ScopedIcon(
+                            lucide = lucide,
+                            material = material,
+                            emoji = emoji,
+                            modifier = Modifier.size(16.dp),
+                            tint = contentColor,
+                        )
+                    },
                     onClick = { onClick(chip) },
                 )
             }
@@ -285,6 +359,22 @@ private fun DetailLogoTitle(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun HeaderDatePill(text: String) {
+    Box(
+        modifier = Modifier
+            .clip(ShapeCache.smooth4)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+        )
     }
 }
 
@@ -539,20 +629,9 @@ internal fun DetailHeaderSection(
                             )
                         }
                     }
-                    item.officialRating?.let {
-                        Box(
-                            modifier = Modifier
-                                .clip(ShapeCache.smooth4)
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
+                    // The details page's rating box: board-aware colours when
+                    // `colored_ratings_enabled` is on, the neutral pill off.
+                    item.officialRating?.let { ParentalRatingPill(rating = it) }
                     item.communityRating?.let { rating ->
                         // The "%.1f" route (core/ui's formatOneDecimal): the
                         // exact String.format("%.1f", …) rendering this site
@@ -683,6 +762,158 @@ internal fun DetailHeaderSection(
                             hasCredits = state.core.hasCreditSegment,
                         )
                     }
+                    // Watch Progress cycling pill (% -> Watched -> Remaining)
+                    val watchProgress = remember(
+                        detail,
+                        state.core.sortedEpisodes,
+                        state.core.episodes,
+                        state.core.collectionItems,
+                        state.core.playlistState,
+                    ) { resolveDetailWatchProgress(state.core, detail) }
+                    watchProgress?.let { progress ->
+                        var progressMode by remember(item.id) { mutableStateOf(DetailWatchProgressMode.PERCENT) }
+                        val progressText = when (progressMode) {
+                            DetailWatchProgressMode.PERCENT -> if (progress.isContainer) {
+                                "${progress.percentInt}% (${progress.watchedCount}/${progress.totalCount})"
+                            } else {
+                                "${progress.percentInt}%"
+                            }
+                            DetailWatchProgressMode.WATCHED -> if (progress.totalTicks > 0L) {
+                                stringResource(
+                                    Res.string.detail_header_progress_watched,
+                                    formatDurationFromTicks(progress.watchedTicks),
+                                )
+                            } else {
+                                stringResource(
+                                    Res.string.detail_header_progress_count_watched,
+                                    progress.watchedCount,
+                                    progress.totalCount,
+                                )
+                            }
+                            DetailWatchProgressMode.REMAINING -> if (progress.totalTicks > 0L) {
+                                stringResource(
+                                    Res.string.detail_header_progress_remaining,
+                                    formatDurationFromTicks(progress.remainingTicks),
+                                )
+                            } else {
+                                stringResource(
+                                    Res.string.detail_header_progress_count_remaining,
+                                    (progress.totalCount - progress.watchedCount).coerceAtLeast(0),
+                                )
+                            }
+                        }
+                        val progressFocus = rememberTvFocusState(focusedScale = 1.05f)
+                        Box(
+                            modifier = Modifier
+                                .clip(ShapeCache.smooth4)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                                .then(progressFocus.focusModifier)
+                                .then(Modifier.tvFocusIndicator(progressFocus, ShapeCache.smooth4))
+                                .clickable { progressMode = progressMode.next() }
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = progressText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                            )
+                        }
+                    }
+                    // File size & Video <-> Total Bitrate toggle pill
+                    val mediaMetrics = remember(detail, state.selectedVersionId) {
+                        resolveDetailMediaMetrics(detail, state.selectedVersionId)
+                    }
+                    mediaMetrics?.fileSizeBytes?.let { bytes ->
+                        Box(
+                            modifier = Modifier
+                                .clip(ShapeCache.smooth4)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = formatFileSize(bytes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                            )
+                        }
+                    }
+                    if (mediaMetrics?.videoBitrateBps != null || mediaMetrics?.totalBitrateBps != null) {
+                        var showTotalBitrate by remember(item.id, state.selectedVersionId) { mutableStateOf(false) }
+                        val canToggleBitrate =
+                            mediaMetrics.videoBitrateBps != null && mediaMetrics.totalBitrateBps != null
+                        val activeBps = if (showTotalBitrate) {
+                            mediaMetrics.totalBitrateBps ?: mediaMetrics.videoBitrateBps
+                        } else {
+                            mediaMetrics.videoBitrateBps ?: mediaMetrics.totalBitrateBps
+                        }
+                        if (activeBps != null) {
+                            val formattedBps = remember(activeBps) { MediaInfoFormat.formatBitrate(activeBps) }
+                            val bitrateLabel = if (showTotalBitrate || mediaMetrics.videoBitrateBps == null) {
+                                stringResource(Res.string.detail_header_bitrate_total, formattedBps)
+                            } else {
+                                stringResource(Res.string.detail_header_bitrate_video, formattedBps)
+                            }
+                            val bitrateFocus = rememberTvFocusState(focusedScale = 1.05f)
+                            Box(
+                                modifier = Modifier
+                                    .clip(ShapeCache.smooth4)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                    .then(if (canToggleBitrate) bitrateFocus.focusModifier else Modifier)
+                                    .then(if (canToggleBitrate) Modifier.tvFocusIndicator(bitrateFocus, ShapeCache.smooth4) else Modifier)
+                                    .then(
+                                        if (canToggleBitrate) {
+                                            Modifier.clickable { showTotalBitrate = !showTotalBitrate }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = bitrateLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                )
+                            }
+                        }
+                    }
+                    // Movie Cinema / Digital / Physical release date pills
+                    if (item.mediaType == MediaType.MOVIE) {
+                        state.core.releaseDates?.let { dates ->
+                            dates.cinemaDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                                HeaderDatePill(stringResource(Res.string.detail_header_release_cinema, formatDate(iso)))
+                            }
+                            dates.digitalDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                                HeaderDatePill(stringResource(Res.string.detail_header_release_digital, formatDate(iso)))
+                            }
+                            dates.physicalDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                                HeaderDatePill(stringResource(Res.string.detail_header_release_physical, formatDate(iso)))
+                            }
+                        }
+                    }
+                    // Series / Season Next & Last Air Date pills
+                    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+                    val airDates = remember(
+                        item,
+                        state.core.upcomingEpisodes,
+                        state.core.episodes,
+                        state.core.sortedEpisodes,
+                        today,
+                    ) {
+                        resolveSeriesAirDates(
+                            item = item,
+                            upcomingEpisodes = state.core.upcomingEpisodes,
+                            episodes = state.core.episodes,
+                            sortedEpisodes = state.core.sortedEpisodes,
+                            today = today,
+                        )
+                    }
+                    airDates?.nextAirDate?.let { iso ->
+                        HeaderDatePill(stringResource(Res.string.detail_header_air_next, formatDate(iso)))
+                    }
+                    airDates?.lastAirDate?.let { iso ->
+                        HeaderDatePill(stringResource(Res.string.detail_header_air_last, formatDate(iso)))
+                    }
                 }
             }
 
@@ -700,6 +931,9 @@ internal fun DetailHeaderSection(
                     navigable = genreNavEnabled,
                     containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                     contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
+                    lucide = Tabler.Outline.Category,
+                    material = Tabler.Filled.Category,
+                    emoji = "🎭",
                     label = { it },
                     onClick = { genre ->
                         callbacks.navigation.onNavigate(
@@ -726,12 +960,151 @@ internal fun DetailHeaderSection(
                     navigable = true,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.95f),
+                    lucide = Tabler.Outline.Tag,
+                    material = Tabler.Filled.Tag,
+                    emoji = "🔖",
                     label = { it.name },
                     onClick = { tag ->
                         callbacks.navigation.onNavigate(
                             Route.LibrarySection(
                                 title = tag.name,
                                 tag = tag.name,
+                            ),
+                        )
+                    },
+                )
+            }
+
+            // DoesTheDogDie content warnings: severity chips for
+            // reported topics + green chips for tracked-but-unreported
+            // triggers; the header button opens the tracked-topic picker.
+            val contentWarnings = state.core.contentWarnings
+            if (contentWarnings != null && (contentWarnings.found || contentWarnings.confirmed)) {
+                var showDtddPicker by remember { mutableStateOf(false) }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.detail_content_warnings_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    TextButton(onClick = { showDtddPicker = true }) {
+                        Text(stringResource(Res.string.detail_dtdd_track_triggers))
+                    }
+                }
+                if (showDtddPicker) {
+                    DtddTrackedTriggersDialog(
+                        tracked = state.core.dtddTrackedTriggers,
+                        onDismiss = { showDtddPicker = false },
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    contentWarnings.topics.forEach { topic ->
+                        val (container, content) = dtddSeverityColors(topic.severity)
+                        TagChip(
+                            label = "${topic.name} ${topic.yesPercent}% · ${topic.totalVotes}",
+                            containerColor = container,
+                            contentColor = content,
+                            enabled = false,
+                        )
+                    }
+                    dtddUnreportedTracked(state.core.dtddTrackedTriggers, contentWarnings).forEach { name ->
+                        TagChip(
+                            label = stringResource(Res.string.detail_dtdd_not_reported, name),
+                            containerColor = Color(0xFF2E7D32).copy(alpha = 0.85f),
+                            contentColor = Color.White,
+                            enabled = false,
+                        )
+                    }
+                }
+            }
+
+            // Wikidata detailed awards + chart ribbons.
+            val wikidataAwards = state.core.wikidataAwards
+            val awardRibbons = state.core.awardRibbons
+            if (wikidataAwards.isNotEmpty() || awardRibbons?.certifiedFresh == true || awardRibbons?.letterboxdRank != null) {
+                var awardsExpanded by remember { mutableStateOf(false) }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(Res.string.detail_wikidata_awards_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { awardsExpanded = !awardsExpanded },
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 6.dp),
+                ) {
+                    if (awardRibbons?.certifiedFresh == true) {
+                        TagChip(
+                            label = stringResource(Res.string.detail_ribbon_certified_fresh),
+                            containerColor = Color(0xFFB3261E).copy(alpha = 0.88f),
+                            contentColor = Color.White,
+                            enabled = false,
+                        )
+                    }
+                    awardRibbons?.letterboxdRank?.let { rank ->
+                        TagChip(
+                            label = stringResource(Res.string.detail_ribbon_letterboxd, rank),
+                            containerColor = Color(0xFF00C030).copy(alpha = 0.85f),
+                            contentColor = Color.Black,
+                            enabled = false,
+                        )
+                    }
+                }
+                if (awardsExpanded) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) {
+                        wikidataAwards.forEach { award ->
+                            val details = listOfNotNull(
+                                award.result.takeIf { it.isNotBlank() },
+                                award.year?.toString(),
+                                award.recipients.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                                award.works.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                            ).joinToString(" · ")
+                            Text(
+                                text = if (details.isBlank()) award.award else "${award.award} — $details",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+
+            val audioLanguages = remember(detail, state.selectedVersionId) {
+                resolveDetailAudioLanguages(detail, state.selectedVersionId, ::languageDisplayName)
+            }
+            if (audioLanguages.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                val audioTagNavEnabled = state.core.capabilities.tagNavigation
+                val audioChipsLabeled = audioLanguages.map { chip ->
+                    chip to stringResource(Res.string.detail_header_audio_language_format, chip.displayName)
+                }
+                DetailChipRow(
+                    chips = audioChipsLabeled,
+                    key = { it.first.rawLanguage },
+                    contentType = "audio_language",
+                    navigable = audioTagNavEnabled,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.95f),
+                    lucide = Tabler.Outline.DeviceSpeaker,
+                    material = Tabler.Filled.DeviceSpeaker,
+                    emoji = "🔊",
+                    label = { it.second },
+                    onClick = { (chip, _) ->
+                        callbacks.navigation.onNavigate(
+                            Route.LibrarySection(
+                                title = chip.displayName,
+                                tag = chip.filterTag,
                             ),
                         )
                     },
@@ -752,6 +1125,9 @@ internal fun DetailHeaderSection(
                     navigable = studioNavEnabled,
                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.95f),
+                    lucide = Tabler.Outline.BuildingBroadcastTower,
+                    material = Tabler.Filled.BuildingBroadcastTower,
+                    emoji = "🏢",
                     label = { it.name },
                     onClick = { studio ->
                         callbacks.navigation.onNavigate(
@@ -878,6 +1254,7 @@ internal fun DetailMediaInfoSection(
             state.core.capabilities.remoteStreamSelection && source != null -> {
                 MediaInfoSection(
                     mediaStreams = source.mediaStreams,
+                    container = source.container,
                     selectedAudioIndex = state.core.selectedAudioIndex,
                     selectedSubtitleIndex = state.core.selectedSubtitleIndex,
                     onAudioSelect = callbacks.playback.onAudioSelect,
@@ -893,6 +1270,7 @@ internal fun DetailMediaInfoSection(
                 // a list is passed.
                 LocalMediaInfoSection(
                     mediaStreams = source.mediaStreams,
+                    container = source.container,
                     subtitles = if (state.core.capabilities.localSubtitleSelection) state.core.localSubtitles else emptyList(),
                     selectedSubtitleIndex = state.core.selectedLocalSubtitleIndex,
                     onSelectSubtitle = callbacks.playback.onSelectLocalSubtitle,
@@ -917,6 +1295,7 @@ internal fun DetailMediaInfoSection(
 internal fun DetailOverviewSection(
     delayIndex: Int,
     state: DetailContentState,
+    callbacks: DetailContentCallbacks,
     detail: MediaDetail,
     item: MediaItem,
     bodyContentPad: Dp,
@@ -929,6 +1308,8 @@ internal fun DetailOverviewSection(
     // show_external_links preference is off. Shown after the media description.
     val tmdbLinkLabel = stringResource(Res.string.detail_link_tmdb)
     val imdbLinkLabel = stringResource(Res.string.detail_link_imdb)
+    val letterboxdLinkLabel = stringResource(Res.string.detail_link_letterboxd)
+    val simklLinkLabel = stringResource(Res.string.detail_link_simkl)
     // Memoized on exactly the inputs the merge reads (the SeasonsSection
     // note: collection keys, not the whole detail's data-class equality).
     val externalLinks = remember(
@@ -937,12 +1318,16 @@ internal fun DetailOverviewSection(
         item.mediaType,
         tmdbLinkLabel,
         imdbLinkLabel,
+        letterboxdLinkLabel,
+        simklLinkLabel,
     ) {
         buildDetailExternalLinks(
             detail = detail,
             mediaType = if (item.mediaType == MediaType.MOVIE) "movie" else "tv",
             tmdbLabel = tmdbLinkLabel,
             imdbLabel = imdbLinkLabel,
+            letterboxdLabel = letterboxdLinkLabel,
+            simklLabel = simklLinkLabel,
         )
     }
     val showExternalLinks = detailExternalLinksVisible(
@@ -951,8 +1336,24 @@ internal fun DetailOverviewSection(
         links = externalLinks,
     )
 
+    // Admin *arr status dropdown: admin-gated (canManageMetadata),
+    // remote-only, and only on kinds with a title-status fold. The instance
+    // list rides the enrichment-retained summary; rows load on first open.
+    val arrSummary = state.core.arrServersSummary
+    val arrKindServers = remember(arrSummary, item.mediaType) {
+        when (item.mediaType) {
+            MediaType.MOVIE -> arrSummary?.radarrServers.orEmpty()
+            MediaType.SERIES, MediaType.EPISODE, MediaType.SEASON -> arrSummary?.sonarrServers.orEmpty()
+            else -> emptyList()
+        }
+    }
+    val showArrStatus = state.core.canManageMetadata &&
+        state.core.capabilities.remoteDiscovery &&
+        state.core.origin?.isLocal != true &&
+        (arrKindServers.isNotEmpty() || state.core.bazarrBridgeServers.isNotEmpty())
+
     val overview = item.overview?.takeIf { it.isNotBlank() }
-    if (overview == null && !showExternalLinks) return
+    if (overview == null && !showExternalLinks && !showArrStatus) return
 
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         Column(
@@ -984,6 +1385,20 @@ internal fun DetailOverviewSection(
                     DetailExternalLinksRow(
                         links = externalLinks,
                         arrangement = Arrangement.spacedBy(12.dp),
+                        downloadProgressFraction = state.core.arrProgressFraction,
+                    )
+                }
+            }
+            if (showArrStatus) {
+                if (overview != null || showExternalLinks) {
+                    Spacer(Modifier.height(12.dp))
+                }
+                FadingItem {
+                    ArrStatusDropdownChip(
+                        servers = arrKindServers,
+                        rows = state.core.arrTitleStatusRows,
+                        bazarrServers = state.core.bazarrBridgeServers,
+                        onFirstOpen = { callbacks.arr.onLoadTitleStatus() },
                     )
                 }
             }
@@ -1983,6 +2398,7 @@ internal fun DetailCastSection(
                     //    the on-disk cast portrait (assets.castImages[id])
                     //    preferred over the server URL fallback, NO click.
                     val personNavEnabled = state.core.capabilities.personNavigation
+                    MediaTagPersonPrefetch(detail.people.map { it.id })
                     TvFocusableItemRow(
                         items = detail.people,
                         key = { "person_${it.id}" },
@@ -2129,7 +2545,7 @@ internal fun DetailMoreLikeThisSection(
 // ── JellyPlay plugin sections (ADR 0010): ratings chips + scored similar ──
 
 // (The PLUGIN_RATINGS row renders through PluginRatingsSectionModule — the
-// detail section registry's wave-1 pilot; its renderer moved there verbatim.)
+// detail section registry's batch-1 pilot; its renderer moved there verbatim.)
 
 /**
  * Score rendering for a plugin rating chip: whole scores stay integers
@@ -2391,4 +2807,93 @@ private fun ChapterTile(
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
         )
     }
+}
+
+/** DTDD severity chip colors (red ≥90%, orange 75–89%, yellow 50–74%, neutral below). */
+@Composable
+private fun dtddSeverityColors(severity: com.raulshma.jellyplay.core.model.DtddSeverity): Pair<Color, Color> = when (severity) {
+    com.raulshma.jellyplay.core.model.DtddSeverity.RED -> Color(0xFFB3261E).copy(alpha = 0.88f) to Color.White
+    com.raulshma.jellyplay.core.model.DtddSeverity.ORANGE -> Color(0xFFE65100).copy(alpha = 0.88f) to Color.White
+    com.raulshma.jellyplay.core.model.DtddSeverity.YELLOW -> Color(0xFFF9A825).copy(alpha = 0.88f) to Color.Black
+    com.raulshma.jellyplay.core.model.DtddSeverity.NEUTRAL ->
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f) to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f)
+}
+
+/**
+ * Tracked-triggers picker: searchable catalog multi-select
+ * persisting topic names to the library slice immediately on toggle.
+ */
+@Composable
+private fun DtddTrackedTriggersDialog(
+    tracked: List<String>,
+    onDismiss: () -> Unit,
+) {
+    val libraryStore: com.raulshma.jellyplay.core.datastore.library.LibraryStore = koinInject()
+    val dtddRoutes: com.raulshma.jellyplay.core.network.api.JellyPlayDtddRoutes = koinInject()
+    val scope = rememberCoroutineScope()
+    var catalog by remember { mutableStateOf<List<com.raulshma.jellyplay.core.model.DtddCatalogTopic>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var selected by remember(tracked) { mutableStateOf(tracked.toSet()) }
+
+    LaunchedEffect(Unit) {
+        catalog = dtddRoutes.getDtddCatalog().getOrNull().orEmpty()
+    }
+
+    val filtered = remember(catalog, query) {
+        if (query.isBlank()) catalog else catalog.filter {
+            it.name.contains(query, ignoreCase = true) || it.category.contains(query, ignoreCase = true)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.detail_dtdd_track_triggers)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(Res.string.detail_dtdd_search_topics)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                LazyColumn(modifier = Modifier.height(320.dp).fillMaxWidth()) {
+                    items(filtered, key = { it.id }) { topic ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val next = if (topic.name in selected) {
+                                        selected - topic.name
+                                    } else {
+                                        selected + topic.name
+                                    }
+                                    selected = next
+                                    scope.launch { libraryStore.setDtddTrackedTriggers(next.sorted()) }
+                                }
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Checkbox(checked = topic.name in selected, onCheckedChange = null)
+                            Column {
+                                Text(topic.name, style = MaterialTheme.typography.bodyMedium)
+                                if (topic.category.isNotBlank()) {
+                                    Text(
+                                        text = topic.category,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.detail_dtdd_done))
+            }
+        },
+    )
 }

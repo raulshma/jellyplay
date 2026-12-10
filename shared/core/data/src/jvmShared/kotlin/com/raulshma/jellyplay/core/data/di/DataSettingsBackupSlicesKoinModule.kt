@@ -11,7 +11,7 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
- * Koin construction owner for the Wave-2 settings-backup slice sources (the
+ * Koin construction owner for the batch-2 settings-backup slice sources (the
  * [ExternalBackupSlice] seam impls) — the Room-backed config and the
  * allowlisted config surfaces that live OUTSIDE the 19 domain-store fan-out
  * (see SettingsBackupSliceSources.kt). This is the core:data ↔ core:datastore

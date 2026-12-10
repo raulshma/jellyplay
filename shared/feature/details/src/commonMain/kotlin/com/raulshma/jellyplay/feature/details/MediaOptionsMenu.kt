@@ -1,15 +1,33 @@
 package com.raulshma.jellyplay.feature.details
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.AlertTriangle
 import com.composables.icons.tabler.outline.ArrowsJoin
 import com.composables.icons.tabler.outline.ArrowsSplit
 import com.composables.icons.tabler.outline.Bell
 import com.composables.icons.tabler.outline.BellOff
+import com.composables.icons.tabler.outline.Bookmark
+import com.composables.icons.tabler.outline.Clock
+import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Eye
 
@@ -19,6 +37,7 @@ import com.composables.icons.tabler.outline.ListDetails
 import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.Pencil
 import com.composables.icons.tabler.outline.Playlist
+import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.PlayerTrackNext
 import com.composables.icons.tabler.outline.PlayerTrackPrev
 import com.composables.icons.tabler.outline.Refresh
@@ -29,6 +48,8 @@ import com.composables.icons.tabler.outline.Trash
 import com.composables.icons.tabler.outline.Radio
 import com.composables.icons.tabler.outline.Users
 import com.composables.icons.tabler.outline.WaveSine
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.DownloadItem
 import com.raulshma.jellyplay.core.model.DownloadStatus
@@ -57,12 +78,26 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_play_with_prerolls
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_notify_new_episodes
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_stop_notify_new_episodes
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_everywhere
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_keep
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_mark
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_postpone
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_request_removal
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_video_bookmarks
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_unhide_everywhere
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_continue_watching
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_from_next_up
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_instant_mix
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_radarr
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_add_to_sonarr
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_manage_movie
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_manage_series
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_search_releases
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_merge_versions
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_refresh_metadata
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_report_issue
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_start_radio
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_share
@@ -93,8 +128,64 @@ internal data class MediaOption(
     val label: String,
     val icon: ImageVector,
     val enabled: Boolean = true,
+    /** A count badge over the icon ("9+"); null renders no badge. */
+    val badge: String? = null,
+    /** Tints the icon with the pending (amber) accent — the open-issue indicator. */
+    val accentIcon: Boolean = false,
     val onClick: () -> Unit,
 )
+
+/**
+ * One option's glyph: its icon (amber when [MediaOption.accentIcon]) with the
+ * optional count badge riding the top corner. Shared by the dropdown, the TV
+ * sheet and the promoted rail so the three menus never drift.
+ */
+@Composable
+internal fun MediaOptionGlyph(
+    icon: ImageVector,
+    badge: String?,
+    accentIcon: Boolean,
+    iconSizeDp: androidx.compose.ui.unit.Dp = 24.dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (accentIcon) StatusColors.pending else LocalContentColor.current,
+            modifier = Modifier.size(iconSizeDp),
+        )
+        if (badge != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 6.dp, y = (-6).dp)
+                    .clip(ShapeCache.smooth8)
+                    .background(StatusColors.pending)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = badge,
+                    fontSize = 10.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = androidx.compose.ui.graphics.Color.White,
+                )
+            }
+        }
+    }
+}
+
+/** [MediaOptionGlyph] over a whole [MediaOption] — the renderers' one entry. */
+@Composable
+internal fun MediaOptionIcon(option: MediaOption, modifier: Modifier = Modifier) {
+    MediaOptionGlyph(
+        icon = option.icon,
+        badge = option.badge,
+        accentIcon = option.accentIcon,
+        modifier = modifier,
+    )
+}
 
 /**
  * The fixed option-id set the landscape/TV detail rail promotes out of the ⋮
@@ -293,6 +384,46 @@ internal fun rememberMediaOptions(
     onDownloadPlaylist: () -> Unit = {},
     /** Open the confirm for deleting the offline playlist copy's downloads. */
     onDeletePlaylistDownloads: () -> Unit = {},
+    /** The Seerr report-issue entry's gate: report button on, connected, and the viewer may view or create issues. */
+    canReportIssue: Boolean = false,
+    /** The open-issue count badge ("9+"); null renders none. */
+    reportIssueBadge: String? = null,
+    /** Tints the report icon amber when the issue indicator is on and reports are open. */
+    reportIssueAccent: Boolean = false,
+    /** Opens the report modal for the current title. */
+    onReportIssue: () -> Unit = {},
+    // ── *arr item-menu family: gates computed in DetailContent ──
+    /** Tracked-in-Radarr movie → Manage Movie route. */
+    canManageMovie: Boolean = false,
+    onManageMovie: () -> Unit = {},
+    /** Untracked movie with a Radarr server resolved → Add sheet. */
+    canAddToRadarr: Boolean = false,
+    /** Untracked series with a Sonarr server resolved → Add sheet. */
+    canAddToSonarr: Boolean = false,
+    /** Opens the Add-to-*arr sheet for the current item. */
+    onAddToArr: () -> Unit = {},
+    /** Tracked movie / resolvable episode → item-menu release sheet. */
+    canSearchReleases: Boolean = false,
+    onSearchReleases: () -> Unit = {},
+    // ── Spoiler Guard: the current item (or its series) is
+    // protected for this user; the toggle intent routes through the VM's
+    // snooze-confirm state machine. ──
+    spoilerGuardEnabled: Boolean = false,
+    canToggleSpoilerGuard: Boolean = false,
+    onToggleSpoilerGuard: () -> Unit = {},
+    // ── Hidden Content: mirrors the spoiler toggle's shape. ──
+    hiddenContentEnabled: Boolean = false,
+    canToggleHiddenContent: Boolean = false,
+    onToggleHiddenContent: () -> Unit = {},
+    // ── Leaving Soon: Keep/Postpone when leaving; Mark/Request otherwise. ──
+    leavingSoonEntry: com.raulshma.jellyplay.core.model.TagLeaving? = null,
+    leavingSoonActionsAvailable: Boolean = false,
+    onKeepLeavingSoon: () -> Unit = {},
+    onPostponeLeavingSoon: () -> Unit = {},
+    onMarkLeavingSoon: () -> Unit = {},
+    onRequestLeavingSoonRemoval: () -> Unit = {},
+    // ── Video Bookmarks library entry. ──
+    onOpenVideoBookmarks: () -> Unit = {},
 ): List<MediaOption> {
     // The current item's live download row — the flow arrives through
     // [LocalActiveDownloadFlow] and is collected HERE (this builder is the
@@ -349,12 +480,25 @@ internal fun rememberMediaOptions(
     val labelDownloadSeries = stringResource(Res.string.detail_option_download_series)
     val labelHideFromNextUp = stringResource(Res.string.detail_option_hide_from_next_up)
     val labelHideFromContinueWatching = stringResource(Res.string.detail_option_hide_from_continue_watching)
+    val labelEnableSpoilerGuard = stringResource(Res.string.detail_option_enable_spoiler_guard)
+    val labelDisableSpoilerGuard = stringResource(Res.string.detail_option_disable_spoiler_guard)
+    val labelHideEverywhere = stringResource(Res.string.detail_option_hide_everywhere)
+    val labelLeavingKeep = stringResource(Res.string.detail_option_leaving_keep)
+    val labelLeavingPostpone = stringResource(Res.string.detail_option_leaving_postpone)
+    val labelLeavingMark = stringResource(Res.string.detail_option_leaving_mark)
+    val labelLeavingRequestRemoval = stringResource(Res.string.detail_option_leaving_request_removal)
+    val labelVideoBookmarks = stringResource(Res.string.detail_option_video_bookmarks)
+    val labelUnhideEverywhere = stringResource(Res.string.detail_option_unhide_everywhere)
     val labelShowInNextUp = stringResource(Res.string.detail_option_show_in_next_up)
     val labelShowInContinueWatching = stringResource(Res.string.detail_option_show_in_continue_watching)
     val labelHideDetailUpNext = stringResource(Res.string.detail_option_hide_detail_up_next)
     val labelShowDetailUpNext = stringResource(Res.string.detail_option_show_detail_up_next)
     val labelTechnicalInfo = stringResource(Res.string.detail_option_technical_info)
     val labelManageSeries = stringResource(Res.string.detail_option_manage_series)
+    val labelManageMovie = stringResource(Res.string.detail_option_manage_movie)
+    val labelAddToRadarr = stringResource(Res.string.detail_option_add_to_radarr)
+    val labelAddToSonarr = stringResource(Res.string.detail_option_add_to_sonarr)
+    val labelSearchReleases = stringResource(Res.string.detail_option_search_releases)
     val labelRefreshMetadata = stringResource(Res.string.detail_option_refresh_metadata)
     val labelIdentify = stringResource(Res.string.detail_option_identify)
     val labelAddToPlaylist = stringResource(Res.string.detail_option_add_to_playlist)
@@ -371,6 +515,7 @@ internal fun rememberMediaOptions(
     val labelPlayWithPrerolls = stringResource(Res.string.detail_option_play_with_prerolls)
     val labelNotifyNewEpisodes = stringResource(Res.string.detail_option_notify_new_episodes)
     val labelStopNotifyingNewEpisodes = stringResource(Res.string.detail_option_stop_notify_new_episodes)
+    val labelReportIssue = stringResource(Res.string.detail_option_report_issue)
     val labelRenamePlaylist = stringResource(Res.string.detail_playlist_rename)
     val labelDeletePlaylist = stringResource(Res.string.detail_playlist_delete)
 
@@ -387,6 +532,11 @@ internal fun rememberMediaOptions(
         labelPlayNextInQueue, labelPlayLastInQueue, labelPlayWithPrerolls,
         seriesNotificationsEnabled, platformSupportsNotifications,
         labelNotifyNewEpisodes, labelStopNotifyingNewEpisodes,
+        canReportIssue, reportIssueBadge, reportIssueAccent, labelReportIssue,
+        canManageMovie, canAddToRadarr, canAddToSonarr, canSearchReleases,
+        labelManageMovie, labelAddToRadarr, labelAddToSonarr, labelSearchReleases,
+        leavingSoonEntry, leavingSoonActionsAvailable,
+        labelLeavingKeep, labelLeavingPostpone, labelLeavingMark, labelLeavingRequestRemoval,
         canRenamePlaylist, canDeletePlaylist, labelRenamePlaylist, labelDeletePlaylist) {
         buildList {
             if (canRenamePlaylist) {
@@ -668,15 +818,128 @@ internal fun rememberMediaOptions(
                     }
                 )
             }
+            if (canToggleSpoilerGuard && !isPlaylist) {
+                add(
+                    MediaOption(
+                        id = "spoiler_guard_toggle",
+                        label = if (spoilerGuardEnabled) labelDisableSpoilerGuard else labelEnableSpoilerGuard,
+                        icon = if (spoilerGuardEnabled) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
+                    ) {
+                        onClose()
+                        onToggleSpoilerGuard()
+                    }
+                )
+            }
+            if (canToggleHiddenContent && !isPlaylist) {
+                add(
+                    MediaOption(
+                        id = "hidden_content_toggle",
+                        label = if (hiddenContentEnabled) labelUnhideEverywhere else labelHideEverywhere,
+                        icon = if (hiddenContentEnabled) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
+                    ) {
+                        onClose()
+                        onToggleHiddenContent()
+                    }
+                )
+            }
+            // Leaving Soon: Keep/Postpone while leaving; Mark/Request otherwise.
+            if (!isPlaylist && leavingSoonEntry != null) {
+                add(
+                    MediaOption(
+                        id = "leaving_soon_keep",
+                        label = labelLeavingKeep,
+                        icon = Tabler.Outline.Heart,
+                    ) {
+                        onClose()
+                        onKeepLeavingSoon()
+                    }
+                )
+                add(
+                    MediaOption(
+                        id = "leaving_soon_postpone",
+                        label = labelLeavingPostpone,
+                        icon = Tabler.Outline.Clock,
+                    ) {
+                        onClose()
+                        onPostponeLeavingSoon()
+                    }
+                )
+            } else if (!isPlaylist && leavingSoonActionsAvailable) {
+                add(
+                    MediaOption(
+                        id = "leaving_soon_mark",
+                        label = labelLeavingMark,
+                        icon = Tabler.Outline.Clock,
+                    ) {
+                        onClose()
+                        onMarkLeavingSoon()
+                    }
+                )
+                add(
+                    MediaOption(
+                        id = "leaving_soon_request_removal",
+                        label = labelLeavingRequestRemoval,
+                        icon = Tabler.Outline.Trash,
+                    ) {
+                        onClose()
+                        onRequestLeavingSoonRemoval()
+                    }
+                )
+            }
+            if (!isPlaylist && !isAudio) {
+                add(
+                    MediaOption(
+                        id = "video_bookmarks_library",
+                        label = labelVideoBookmarks,
+                        icon = Tabler.Outline.Bookmark,
+                    ) {
+                        onClose()
+                        onOpenVideoBookmarks()
+                    }
+                )
+            }
             if (canManageSeries) {
                 add(MediaOption("manage_series", labelManageSeries, Tabler.Outline.ListDetails) {
                     onClose(); onManageSeries()
+                })
+            }
+            if (canManageMovie) {
+                add(MediaOption("manage_movie", labelManageMovie, Tabler.Outline.ListDetails) {
+                    onClose(); onManageMovie()
+                })
+            }
+            if (canAddToRadarr) {
+                add(MediaOption("add_to_radarr", labelAddToRadarr, Tabler.Outline.Plus) {
+                    onClose(); onAddToArr()
+                })
+            }
+            if (canAddToSonarr) {
+                add(MediaOption("add_to_sonarr", labelAddToSonarr, Tabler.Outline.Plus) {
+                    onClose(); onAddToArr()
+                })
+            }
+            if (canSearchReleases) {
+                add(MediaOption("search_releases", labelSearchReleases, Tabler.Outline.Search) {
+                    onClose(); onSearchReleases()
                 })
             }
             if (!isPlaylist) {
                 add(MediaOption("technical_info", labelTechnicalInfo, Tabler.Outline.InfoCircle) {
                     onClose(); onTechnicalInfo()
                 })
+            }
+            if (canReportIssue) {
+                add(
+                    MediaOption(
+                        id = "report_issue",
+                        label = labelReportIssue,
+                        icon = Tabler.Outline.AlertTriangle,
+                        badge = reportIssueBadge,
+                        accentIcon = reportIssueAccent,
+                    ) {
+                        onClose(); onReportIssue()
+                    }
+                )
             }
         }
     }

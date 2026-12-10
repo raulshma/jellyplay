@@ -23,6 +23,8 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appe
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_detail
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_detail_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_library_views
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_media_tags
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_media_tags_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_library_views_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_navigation
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_entry_navigation_subtitle
@@ -70,6 +72,8 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_date
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_date_format_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_dynamic_theming
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_dynamic_theming_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_elsewhere_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_elsewhere_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_newsletter
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_enable_newsletter_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_font_size_app
@@ -291,6 +295,13 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.ss_app_flat_c
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_app_flat_cards_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_app_overscroll_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_app_overscroll_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_colored_ratings_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_colored_ratings_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_daily_theme_rotation_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_daily_theme_rotation_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_daily_theme_rotation_today
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_icon_style_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_icon_style_subtitle
 
 /**
  * The appearance domain's fused row declarations — the feature-side single
@@ -432,6 +443,38 @@ internal object AppearanceRows {
         searchTitleRes = Res.string.ss_oled_mode_title,
         searchSubtitleRes = Res.string.ss_oled_mode_subtitle,
         gate = RowAdmission.ContentGated,
+    )
+
+    /**
+     * The Theme & display leaf's theme-polish trio: colored rating
+     * pills, the daily theme rotation and the scoped icon style. All three are
+     * spec-backed rows of the one-key family — the screen face IS the `ss_*`
+     * search face (one string for the row, the catalog and the plugin
+     * dashboard), and the spec's `isAdvanced` tags gate them behind the one
+     * power-user toggle, so the emission sits in the screen's advanced block.
+     */
+    val ColoredRatings = SettingsRow(
+        id = "colored_ratings",
+        icon = Tabler.Outline.Ticket,
+        titleRes = Res.string.ss_colored_ratings_title,
+        subtitleRes = Res.string.ss_colored_ratings_subtitle,
+        searchSubtitleRes = Res.string.ss_colored_ratings_subtitle,
+    )
+
+    val DailyThemeRotation = SettingsRow(
+        id = "daily_theme_rotation",
+        icon = Tabler.Outline.CalendarEvent,
+        titleRes = Res.string.ss_daily_theme_rotation_title,
+        subtitleRes = Res.string.ss_daily_theme_rotation_subtitle,
+        searchSubtitleRes = Res.string.ss_daily_theme_rotation_subtitle,
+    )
+
+    val IconStyle = SettingsRow(
+        id = "icon_style",
+        icon = Tabler.Outline.MoodSmile,
+        titleRes = Res.string.ss_icon_style_title,
+        subtitleRes = Res.string.ss_icon_style_subtitle,
+        searchSubtitleRes = Res.string.ss_icon_style_subtitle,
     )
 
     val Contrast = SettingsRow(
@@ -1152,7 +1195,7 @@ internal object AppearanceRows {
     )
 
     // ── RESIDUAL rows (LibraryStore — no spec machinery): the detail-screen
-    // QoL knobs, wave 2. Same fold as the wave above: the search hit restates
+    // QoL knobs, batch 2. Same fold as the batch above: the search hit restates
     // each row's screen title/subtitle (no ss_* twins). ───────────────────
 
     val SectionOrder = SettingsRow(
@@ -1272,6 +1315,17 @@ internal object AppearanceRows {
         subtitleRes = Res.string.settings_promoted_rail_source_subtitle,
         searchSubtitleRes = Res.string.settings_promoted_rail_source_subtitle,
         keywords = listOf("promoted", "rail", "preset", "landscape", "tv", "menu", "actions", "details"),
+        route = Route.DetailDisplaySettings(),
+        gate = RowAdmission.Always,
+    )
+
+    val Elsewhere = SettingsRow(
+        id = "elsewhere_config",
+        icon = Tabler.Outline.World,
+        titleRes = Res.string.settings_elsewhere_title,
+        subtitleRes = Res.string.settings_elsewhere_subtitle,
+        searchSubtitleRes = Res.string.settings_elsewhere_subtitle,
+        keywords = listOf("elsewhere", "streaming", "providers", "watch", "tmdb", "region", "country", "details"),
         route = Route.DetailDisplaySettings(),
         gate = RowAdmission.Always,
     )
@@ -1439,6 +1493,17 @@ internal object AppearanceRows {
         route = Route.LibraryDisplaySettings(),
     )
 
+    /** Poster & Media Tags — the extended poster-tags studio leaf ([Route.MediaTagSettings]). */
+    val MediaTagsEntrance = SettingsRow(
+        id = "appearance_media_tags",
+        icon = Tabler.Outline.Tag,
+        titleRes = Res.string.settings_appearance_entry_media_tags,
+        subtitleRes = Res.string.settings_appearance_entry_media_tags_subtitle,
+        searchSubtitleRes = Res.string.settings_appearance_entry_media_tags_subtitle,
+        keywords = listOf("appearance", "tags", "badges", "poster", "quality", "ratings", "media tags", "overlays"),
+        route = Route.MediaTagSettings(),
+    )
+
     /** Detail screen — the media-detail presentation leaf ([Route.DetailDisplaySettings]). */
     val DetailDisplayEntrance = SettingsRow(
         id = "appearance_detail_screen",
@@ -1495,6 +1560,7 @@ internal object AppearanceRows {
 private val searchRoutes: Map<String, Route> = mapOf(
     AppearancePreferenceSpecs.ROUTE_THEME_SETTINGS to Route.ThemeSettings(),
     AppearancePreferenceSpecs.ROUTE_LIBRARY_DISPLAY_SETTINGS to Route.LibraryDisplaySettings(),
+    AppearancePreferenceSpecs.ROUTE_MEDIA_TAG_SETTINGS to Route.MediaTagSettings(),
     AppearancePreferenceSpecs.ROUTE_DETAIL_DISPLAY_SETTINGS to Route.DetailDisplaySettings(),
     AppearancePreferenceSpecs.ROUTE_NAVIGATION_DISPLAY_SETTINGS to Route.NavigationDisplaySettings(),
 )
@@ -1513,11 +1579,12 @@ private val appearanceCategory = CoreUiRes.string.ss_cat_appearance
 internal val AppearanceHubRows: List<SettingsRow> = listOf(
     AppearanceRows.ThemeEntrance,
     AppearanceRows.LibraryViewsEntrance,
+    AppearanceRows.MediaTagsEntrance,
     AppearanceRows.DetailDisplayEntrance,
     AppearanceRows.NavigationEntrance,
 )
 
-/** The theme group's 21 rows, in catalog order (= the spec declarations' order). */
+/** The theme group's 24 rows, in catalog order (= the spec declarations' order). */
 internal val AppearanceThemeRows: List<SettingsRow> = listOf(
     AppearanceRows.DateFormat,
     AppearanceRows.FontScale,
@@ -1529,6 +1596,9 @@ internal val AppearanceThemeRows: List<SettingsRow> = listOf(
     AppearanceRows.StyleAccent,
     AppearanceRows.DynamicTheming,
     AppearanceRows.OledMode,
+    AppearanceRows.ColoredRatings,
+    AppearanceRows.DailyThemeRotation,
+    AppearanceRows.IconStyle,
     AppearanceRows.Contrast,
     AppearanceRows.LibraryViewMode,
     AppearanceRows.LayoutMode,
@@ -1677,11 +1747,12 @@ internal val AppearanceDetailRows: List<SettingsRow> = listOf(
     AppearanceRows.SeasonTabsArtwork,
     AppearanceRows.ShowTrailerBadges,
     AppearanceRows.PersistSectionHides,
-    // The detail QoL knobs, wave 2.
+    // The detail QoL knobs, batch 2.
     AppearanceRows.SectionOrder,
     AppearanceRows.SmartPlayPriority,
     AppearanceRows.StreamFallbackLanguage,
     AppearanceRows.PromotedRailSource,
+    AppearanceRows.Elsewhere,
 )
 
 /**
@@ -1887,6 +1958,11 @@ internal fun appearanceThemeSummaryParts(preferences: AppearanceScreenPreference
  * Library views — the card-badge deviations off the shipped on-state; at the
  * defaults the entrance's static subtitle carries.
  */
+/** Media tags — the static subtitle carries (the config lives on the leaf's own slice). */
+internal fun appearanceMediaTagsSummaryParts(): List<SettingsSummaryPart> = listOf(
+    SettingsSummaryPart.Token(Res.string.settings_appearance_entry_media_tags_subtitle),
+)
+
 internal fun appearanceLibraryViewsSummaryParts(preferences: AppearanceScreenPreferences): List<SettingsSummaryPart> = buildList {
     if (!preferences.showQualityBadges) {
         add(SettingsSummaryPart.Token(Res.string.settings_sum_quality_badges_off))

@@ -9,6 +9,7 @@ import com.composables.icons.tabler.outline.Compass
 import com.composables.icons.tabler.outline.DeviceTv
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Folders
+import com.composables.icons.tabler.outline.Hourglass
 import com.composables.icons.tabler.outline.LayersLinked
 import com.composables.icons.tabler.outline.Pinned
 import com.composables.icons.tabler.outline.PlayerPlay
@@ -49,6 +50,7 @@ class HomeSectionIconTest {
         assertEquals(Tabler.Outline.Pinned, homeSectionIcon(HomeSectionType.PINNED))
         assertEquals(Tabler.Outline.Compass, homeSectionIcon(HomeSectionType.DISCOVER))
         assertEquals(Tabler.Outline.Sparkles, homeSectionIcon(HomeSectionType.PLUGIN_ROW))
+        assertEquals(Tabler.Outline.Hourglass, homeSectionIcon(HomeSectionType.LEAVING_SOON))
     }
 
     @Test
@@ -56,8 +58,8 @@ class HomeSectionIconTest {
         // If a new HomeSectionType is added this fails on the distinct-icon
         // count unless the mapping gains a branch (compiler enforces the when;
         // this pins the test-side inventory). UPCOMING + MY_MEDIA
-        // grew the registry to 14.
-        assertEquals(HomeSectionType.entries.size, 14)
+        // grew the registry to 14; LEAVING_SOON grew it to 15.
+        assertEquals(HomeSectionType.entries.size, 15)
     }
 
     @Test

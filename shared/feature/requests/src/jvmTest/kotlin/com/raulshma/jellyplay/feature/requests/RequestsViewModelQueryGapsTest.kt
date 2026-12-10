@@ -97,10 +97,8 @@ class RequestsViewModelQueryGapsTest {
         }
     }
 
-    private fun newViewModel(): RequestsViewModel = RequestsViewModel(
-        seerrRepository = seerrRepository,
-        arrRepository = arrRepository,
-    )
+    private fun newViewModel(): RequestsViewModel =
+        requestsViewModel(seerrRepository, arrRepository)
 
     private fun page(items: List<SeerrRequestItem>, pages: Int = 1) =
         SeerrRequestPage(

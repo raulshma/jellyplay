@@ -106,8 +106,17 @@ class ImplicitStateRatchetTest {
     /** Spinner/progress flags on state carriers (see class KDoc §1). */
     private val maxSpinnerFlagsOnStateCarriers = 62
 
-    /** Parallel sheet/dialog/menu composition booleans (see class KDoc §2). Lowered to 34 when PlaylistDetailScreen retired. */
-    private val maxParallelSheetDialogMenuBooleans = 34
+    /**
+     * Parallel sheet/dialog/menu composition booleans (see class KDoc §2).
+     * Lowered to 34 when PlaylistDetailScreen retired; lowered to 25
+     * (2026-12-10) when the multi-flag dialog/sheet cohort migrated to
+     * single slots — AdminDashboardScreen (3), ImagesTab (2),
+     * SubtitlesTab (2), HomeLayoutPresetsScreen (2) — then 22
+     * (2026-12-10, registry cohort): EditorScreen's saveable pair (2, via
+     * the ordinal-saver slot) and DetailTopBar's TV-menu flag (1). The
+     * residue is now genuinely two-state singletons only.
+     */
+    private val maxParallelSheetDialogMenuBooleans = 22
 
     /**
      * Parked one-shot message fields in state-carrier files (see class KDoc §3).
@@ -128,18 +137,24 @@ class ImplicitStateRatchetTest {
      * — rendered state, not parked-and-cleared slots) whose counting would
      * be dishonest; those files sit in [declaredDivergences] instead. Lowered
      * to 15 (2026-12-04) when retiring `PlaylistDetailViewModel` removed two
-     * parked message fields. The rot-controls fixture
+     * parked message fields. Lowered to 10 (2026-12-10): the intervening
+     * editor/audio/settings cohorts migrated five more slots without
+     * lowering the pair together, leaving this ratchet red on a stale floor
+     * (the scan finds 10) — restored by lowering ceiling and floor to the
+     * live residue. The rot-controls fixture
      * (parkedMessageRegex_positiveAndNegativeControls) guards the regex's
      * shape coverage itself.
      */
-    private val maxParkedOneShotMessageFields = 15
+    private val maxParkedOneShotMessageFields = 10
 
     // ── Regex-rot floors: if a scan or a regex stops matching the known residue
     // the ceilings above would pass vacuously (SharedModuleCiLaneGuardTest's
     // "must not pass vacuously" law). Lower these TOGETHER with the ceilings
     // when slices migrate. ──
     private val spinnerRegexRotFloor = 50
-    private val compositionRegexRotFloor = 30
+
+    /** Lowered to 21 (2026-12-10) with the ceiling at 25, then to 18 with it at 22. */
+    private val compositionRegexRotFloor = 18
 
     /**
      * Raised to 17 (2026-11-17) together with [maxParkedOneShotMessageFields]
@@ -149,9 +164,10 @@ class ImplicitStateRatchetTest {
      * finding). Equals the ceiling: the residue is exact-pinned, and any
      * slice migration must lower BOTH (the lower-when-migrated convention).
      * Lowered to 15 (2026-12-04) alongside [maxParkedOneShotMessageFields]
-     * when `PlaylistDetailViewModel` retired.
+     * when `PlaylistDetailViewModel` retired. Lowered to 10 (2026-12-10)
+     * with the ceiling (see its KDoc — the stale-floor repair).
      */
-    private val parkedMessageRegexRotFloor = 15
+    private val parkedMessageRegexRotFloor = 10
 
     /** The scan itself must not pass vacuously: shared/ holds at least this many kt files. */
     private val minScannedKotlinFiles = 3_500
@@ -253,10 +269,20 @@ class ImplicitStateRatchetTest {
         ),
         DeclaredDivergence(
             pathSuffix =
-                "feature/arrqueue/src/commonMain/kotlin/com/raulshma/jellyplay/feature/arrqueue/ReleaseSearchState.kt",
+                "feature/details/src/commonMain/kotlin/com/raulshma/jellyplay/feature/details/ManageMovieUiState.kt",
+            pattern = patternSpinnerFlags,
+            reason = "raised to exempt (2026-12-09) for Wave 2.3: the Manage Movie screen's " +
+                "`isLoading` load latch — a genuinely two-state latch mirroring " +
+                "ManageSeriesUiState's, on a screen that launches exactly one resolve on entry",
+            date = "2026-12-09",
+        ),
+        DeclaredDivergence(
+            pathSuffix =
+                "core/model/src/commonMain/kotlin/com/raulshma/jellyplay/core/model/arr/ReleaseSearchState.kt",
             pattern = patternParkedMessages,
             reason = "the ReleaseSearchState data class's `grabError: String? = null` constructor " +
-                "field — rendered state on an immutable slice, not a parked one-shot",
+                "field — rendered state on an immutable slice, not a parked one-shot " +
+                "(path follows the Wave 2.3 move from feature/arrqueue to core:model)",
             date = "2026-11-17",
         ),
         DeclaredDivergence(

@@ -106,6 +106,13 @@ class VideoPlayerSpecDerivationTest {
         "video_overlay_animations" to Boolean::class,
         "video_resume_chip_ms" to Long::class,
         "video_show_prev_next_buttons" to Boolean::class,
+        "video_pip_button_enabled" to Boolean::class,
+        "video_jump_back_button_enabled" to Boolean::class,
+        "desktop_auto_pip_on_focus_loss" to Boolean::class,
+        "pause_details_delay_seconds" to Int::class,
+        "pause_details_tap_to_resume" to Boolean::class,
+        "player_osd_ratings_enabled" to Boolean::class,
+        "playback_advisory_card_enabled" to Boolean::class,
         "video_playback_diagnostics" to Boolean::class,
         "video_swipe_sensitivity" to String::class,
         "video_gesture_overlay_linger_ms" to Long::class,
@@ -295,6 +302,9 @@ class VideoPlayerSpecDerivationTest {
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_OVERLAY_ANIMATIONS.default, slice.videoOverlayAnimations)
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_RESUME_CHIP_MS.default, slice.videoResumeChipMs)
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_SHOW_PREV_NEXT_BUTTONS.default, slice.videoShowPrevNextButtons)
+        assertEquals(VideoPlayerPreferenceSpecs.VIDEO_PIP_BUTTON_ENABLED.default, slice.videoPipButtonEnabled)
+        assertEquals(VideoPlayerPreferenceSpecs.VIDEO_JUMP_BACK_BUTTON_ENABLED.default, slice.videoJumpBackButtonEnabled)
+        assertEquals(VideoPlayerPreferenceSpecs.DESKTOP_AUTO_PIP_ON_FOCUS_LOSS.default, slice.desktopAutoPipOnFocusLoss)
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_PLAYBACK_DIAGNOSTICS.default, slice.videoPlaybackDiagnostics)
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_SWIPE_SENSITIVITY.default, slice.videoSwipeSensitivity)
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_GESTURE_OVERLAY_LINGER_MS.default, slice.videoGestureOverlayLingerMs)
@@ -323,14 +333,18 @@ class VideoPlayerSpecDerivationTest {
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_SPEED_PRESET_SET.default, slice.videoSpeedPresetSet)
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_AUTOPLAY_WIFI_ONLY.default, slice.videoAutoplayWifiOnly)
         assertEquals(VideoPlayerPreferenceSpecs.VIDEO_CONFIRM_EXIT.default, slice.videoConfirmExit)
-        // Totality: every slice field is covered above — the 86 pinned
-        // properties are ALL the slice's fields (91 rows - 5 legacy-only rows
+        assertEquals(VideoPlayerPreferenceSpecs.PAUSE_DETAILS_DELAY_SECONDS.default, slice.pauseDetailsDelaySeconds)
+        assertEquals(VideoPlayerPreferenceSpecs.PAUSE_DETAILS_TAP_TO_RESUME.default, slice.pauseDetailsTapToResume)
+        assertEquals(VideoPlayerPreferenceSpecs.PLAYER_OSD_RATINGS_ENABLED.default, slice.playerOsdRatingsEnabled)
+        assertEquals(VideoPlayerPreferenceSpecs.PLAYBACK_ADVISORY_CARD_ENABLED.default, slice.playbackAdvisoryCardEnabled)
+        // Totality: every slice field is covered above — the 94 pinned
+        // properties are ALL the slice's fields (99 rows - 5 legacy-only rows
         // with no slice property). A field added without a spec-default pin
         // above (and without bumping this count) fails here. Statics
         // (the @Serializable Companion, Compose's $stable) don't count.
         val instanceFields = VideoPlayerSlice()::class.java.declaredFields
             .count { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
-        assertEquals(87, instanceFields)
+        assertEquals(94, instanceFields)
     }
 
     @Test

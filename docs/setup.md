@@ -96,7 +96,7 @@ flight.
 | ------- | --- |
 | "Connection refused" | Verify the server URL includes the port (`8096` by default) and that the server is reachable from the device's network. |
 | Login loop | Clear app data from Android Settings, then re-add the server. |
-| Video stutters | Try a different player engine in **Settings → Playback → Player Engine** (libmpv is often more robust on budget devices). |
+| Video stutters | Try a different player engine in **Settings → Playback → Basics → Preferred Player** (libmpv is often more robust on budget devices). |
 | Audio out of sync | Adjust **Settings → Playback → Audio Sync Delay**. |
 | Need more help? | Open a [Q&A discussion](https://github.com/raulshma/jellyplay/discussions). |
 

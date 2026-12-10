@@ -373,6 +373,11 @@ internal actual fun pickedDocumentDisplayName(uriString: String): String? =
         .getOrNull()
         ?.substringAfterLast('/')
 
+@Composable
+internal actual fun SyncDesktopPipAutoEnter(enabled: Boolean) {
+    // Desktop floating mini-PiP only; Android uses Activity system PiP.
+}
+
 // ── Bitmaps ────────────────────────────────────────────────────────────────
 
 actual typealias PlatformBitmap = android.graphics.Bitmap

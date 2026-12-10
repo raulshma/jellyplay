@@ -33,10 +33,12 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withContext
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,7 +121,7 @@ class AudioPlayerViewModelGapsTest {
     private val queue = MutableStateFlow<List<com.raulshma.jellyplay.core.data.playback.AudioQueueItem>>(emptyList())
     private val queueIndex = MutableStateFlow(-1)
     private val shuffleMode = MutableStateFlow(false)
-    private val repeatMode = MutableStateFlow(0)
+    private val repeatMode = MutableStateFlow(com.raulshma.jellyplay.core.data.playback.AudioRepeatMode.OFF)
 
     @BeforeTest
     fun setUp() {
@@ -209,11 +211,12 @@ class AudioPlayerViewModelGapsTest {
         )
     }
 
-    private fun detail(itemId: String, blurHash: String? = "hash-$itemId") = MediaDetail(
+    private fun detail(itemId: String, blurHash: String? = "hash-$itemId", isFavorite: Boolean = false) = MediaDetail(
         item = MediaItem(
             id = itemId,
             name = "Song $itemId",
             mediaType = MediaType.AUDIO,
+            isFavorite = isFavorite,
             blurHashes = com.raulshma.jellyplay.core.model.ImageBlurHashes(primary = blurHash),
         ),
     )
@@ -534,6 +537,157 @@ class AudioPlayerViewModelGapsTest {
         coVerify(exactly = 1) { detailFeed.getMediaDetail("track-2", any()) }
     }
 
+    // ── 5b. CurrentTrackDetailHolder landing fences ─────────────────────────
+
+    @Test
+    fun lateDetailCompletion_afterSkip_doesNotOverwriteTheNewTrack() {
+        val gate1 = CompletableDeferred<Unit>()
+        val gate2 = CompletableDeferred<Unit>()
+        coEvery { detailFeed.getMediaDetail("track-1", any()) } coAnswers {
+            // Non-cooperative fake: ignores the superseding cancellation and
+            // returns late — only the holder's post-suspend ensureActive()
+            // guard can keep this stale detail from landing at all.
+            withContext(NonCancellable) { gate1.await() }
+            Result.success(detail("track-1", blurHash = "hash-track-1", isFavorite = true))
+        }
+        coEvery { detailFeed.getMediaDetail("track-2", any()) } coAnswers {
+            gate2.await()
+            Result.success(detail("track-2", blurHash = "hash-track-2", isFavorite = false))
+        }
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-1"))
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-2"))
+
+        // Track-1's fetch completes late, after the skip superseded it. Its
+        // landing must be dropped: uiState still shows neither track's detail
+        // (track-2's fetch is still gated, so nothing has legitimately landed).
+        gate1.complete(Unit)
+        assertNull(
+            viewModel.uiState.value.albumArtBlurHash,
+            "the late track-1 detail must not land over track-2",
+        )
+        assertFalse(viewModel.uiState.value.isFavorite)
+
+        // The holder survives the dropped landing: track-2 lands when its
+        // fetch completes, and so does the next track after it.
+        gate2.complete(Unit)
+        assertEquals("hash-track-2", viewModel.uiState.value.albumArtBlurHash)
+        assertFalse(viewModel.uiState.value.isFavorite)
+
+        coEvery { detailFeed.getMediaDetail("track-3", any()) } returns
+            Result.success(detail("track-3", blurHash = "hash-track-3"))
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-3"))
+        assertEquals("hash-track-3", viewModel.uiState.value.albumArtBlurHash)
+    }
+
+    @Test
+    fun detailFetchedExactlyOnce_whenPrimeAndCurrentItemFlowBothEmitTheSameTrack() {
+        coEvery { detailFeed.getMediaDetail("track-1", any()) } returns
+            Result.success(detail("track-1", isFavorite = true))
+        coEvery { detailFeed.getMediaDetail("track-2", any()) } returns
+            Result.success(detail("track-2", isFavorite = true))
+
+        // Imperative prime first (engine.play() never sets the flow
+        // synchronously), tracker echo second.
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-1"))
+        currentItemIdFlow.value = "track-1"
+
+        // Flow first, prime echo second.
+        currentItemIdFlow.value = "track-2"
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-2"))
+
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("track-1", any()) }
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("track-2", any()) }
+        assertTrue(viewModel.uiState.value.isFavorite)
+    }
+
+    @Test
+    fun replayAfterSkip_landsCachedDetail_withoutRefetching() {
+        coEvery { detailFeed.getMediaDetail("track-1", any()) } returns
+            Result.success(detail("track-1", blurHash = "hash-track-1", isFavorite = true))
+        coEvery { detailFeed.getMediaDetail("track-2", any()) } returns
+            Result.success(detail("track-2", blurHash = "hash-track-2"))
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-1"))
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-2"))
+        assertEquals("hash-track-2", viewModel.uiState.value.albumArtBlurHash)
+        assertFalse(viewModel.uiState.value.isFavorite)
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-1"))
+
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("track-1", any()) }
+        assertEquals("hash-track-1", viewModel.uiState.value.albumArtBlurHash)
+        assertTrue(viewModel.uiState.value.isFavorite)
+    }
+
+    @Test
+    fun replayAfterSkip_nullBlurHashLandsFromTheSentinel_withoutRefetching() {
+        coEvery { detailFeed.getMediaDetail("track-null", any()) } returns
+            Result.success(detail("track-null", blurHash = null, isFavorite = true))
+        coEvery { detailFeed.getMediaDetail("track-2", any()) } returns
+            Result.success(detail("track-2", blurHash = "hash-track-2"))
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-null"))
+        assertNull(viewModel.uiState.value.albumArtBlurHash)
+        assertTrue(viewModel.uiState.value.isFavorite)
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-2"))
+        assertEquals("hash-track-2", viewModel.uiState.value.albumArtBlurHash)
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-null"))
+
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("track-null", any()) }
+        assertNull(viewModel.uiState.value.albumArtBlurHash)
+        assertTrue(viewModel.uiState.value.isFavorite)
+    }
+
+    @Test
+    fun replayAfterSkip_landsTheToggledFavorite_notThePreToggleFetch() {
+        coEvery { detailFeed.getMediaDetail("track-1", any()) } returns
+            Result.success(detail("track-1", blurHash = "hash-track-1", isFavorite = false))
+        coEvery { detailFeed.getMediaDetail("track-2", any()) } returns
+            Result.success(detail("track-2", blurHash = "hash-track-2"))
+        coEvery { userDataMutator.setFavorite("track-1") } returns
+            Result.success(
+                com.raulshma.jellyplay.core.data.repository.AppliedMutation("track-1", favorite = true),
+            )
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-1"))
+        assertFalse(viewModel.uiState.value.isFavorite)
+
+        // The toggle must reach the holder's favorite cache: a later replay
+        // lands from cache and would otherwise resurrect the pre-toggle value.
+        currentItemIdFlow.value = "track-1"
+        viewModel.onEvent(AudioPlayerUiEvent.ToggleFavorite)
+        assertTrue(viewModel.uiState.value.isFavorite)
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-2"))
+        assertFalse(viewModel.uiState.value.isFavorite)
+
+        viewModel.onEvent(AudioPlayerUiEvent.Play("track-1"))
+
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("track-1", any()) }
+        assertTrue(viewModel.uiState.value.isFavorite)
+    }
+
+    @Test
+    fun flowOnlyAdvance_fetchesAndLandsDetail_withoutPrime() {
+        coEvery { detailFeed.getMediaDetail("track-9", any()) } returns
+            Result.success(detail("track-9", blurHash = "hash-track-9", isFavorite = true))
+
+        // Auto-advance: the tracker flow moves, no Play/prime ever fires.
+        currentItemIdFlow.value = "track-9"
+
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("track-9", any()) }
+        assertEquals("hash-track-9", viewModel.uiState.value.albumArtBlurHash)
+        assertTrue(viewModel.uiState.value.isFavorite)
+
+        // Stopping playback resets the favorite (the former favorite
+        // collector's null arm).
+        currentItemIdFlow.value = null
+        assertFalse(viewModel.uiState.value.isFavorite)
+    }
+
     @Test
     fun sleepTimerExpiry_pausesTheEngine_ratherThanToggling() {
         val onExpired = slot<() -> Unit>()
@@ -585,13 +739,13 @@ class AudioPlayerViewModelGapsTest {
         queue.value = listOf(item)
         queueIndex.value = 0
         shuffleMode.value = true
-        repeatMode.value = 2
+        repeatMode.value = com.raulshma.jellyplay.core.data.playback.AudioRepeatMode.ONE
 
         with(viewModel.uiState.value.queue) {
             assertEquals(1, queue.size)
             assertEquals(0, currentIndex)
             assertTrue(shuffleMode)
-            assertEquals(2, repeatMode)
+            assertEquals(com.raulshma.jellyplay.core.data.playback.AudioRepeatMode.ONE, repeatMode)
         }
     }
 

@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.admin.logs
 
+import androidx.compose.runtime.snapshotFlow
 import com.raulshma.jellyplay.core.data.repository.AdminRepository
 import com.raulshma.jellyplay.core.model.ActivityLogEntry
 import com.raulshma.jellyplay.core.model.LogFile
@@ -14,6 +15,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
 data class LogLine(
@@ -74,6 +78,34 @@ data class LogsState(
     val activityEntries: List<ActivityLogEntry> = emptyList(),
     val activityTotalCount: Int = 0,
     /**
+     * The RAW (untrimmed) search text, exactly as typed — the collector
+     * trims a copy for matching. Retained in the VM (was `remember` in
+     * `LogsScreen`), so it now survives the screen leaving composition on
+     * the back stack and returning (declared delta 3 on [LogsViewModel]).
+     */
+    val searchQuery: String = "",
+    /**
+     * Mirror of the selected file's lines under the current query — the
+     * former screen-local tab-0 filter, now published by the VM collector
+     * (empty query publishes the source list itself, preserving identity).
+     * Cleared on file switch / clear so the previous file's lines never
+     * render under the new file's panel.
+     */
+    val filteredLogLines: List<LogLine> = emptyList(),
+    /**
+     * Mirror of [activityEntries] under the current query (the former
+     * screen-local tab-1 filter). The VM retains it across tab entries, so
+     * reopening the activity tab no longer flashes the unfiltered list
+     * while the debounce runs (declared delta 1 on [LogsViewModel]).
+     */
+    val filteredActivityEntries: List<ActivityLogEntry> = emptyList(),
+    /**
+     * Mirror of [logFiles] under the current query. Published synchronously
+     * (before the debounce), exactly as the former screen-local `remember`
+     * filter did — file-name filtering stays instant.
+     */
+    val filteredLogFiles: List<LogFile> = emptyList(),
+    /**
      * The selected-log panel — ONE atomic phase, replacing the torn
      * name/content/lines triple + the `isLoadingLogContent` flag (see
      * [SelectedLogFile] / [LogPanelPhase]).
@@ -111,6 +143,75 @@ data class LogsState(
     val liveEntryIds: Set<Long> = emptySet(),
 )
 
+/**
+ * The log-line predicate, VERBATIM from the former screen filter:
+ * case-sensitive substring (`query in it.text`). [query] is the caller's
+ * already-trimmed text; the empty-query identity fast-path lives in the
+ * collector (which publishes the source list itself), so this is only run
+ * for a non-empty query.
+ */
+internal fun filterLogLines(lines: List<LogLine>, query: String): List<LogLine> =
+    lines.filter { query in it.text }
+
+/**
+ * The log-file predicate, VERBATIM from the former screen filter:
+ * case-sensitive substring on the file name ([query] pre-trimmed, non-empty).
+ */
+internal fun filterLogFiles(files: List<LogFile>, query: String): List<LogFile> =
+    files.filter { query in it.name }
+
+/**
+ * The activity-entry predicate, VERBATIM from the former screen filter:
+ * case-sensitive substring on name, overview (`contains`), or type — any
+ * one leg matches ([query] pre-trimmed, non-empty).
+ */
+internal fun filterActivityEntries(
+    entries: List<ActivityLogEntry>,
+    query: String,
+): List<ActivityLogEntry> =
+    entries.filter { entry ->
+        query in entry.name || (entry.overview?.contains(query) == true) || query in entry.type
+    }
+
+/**
+ * The filter collector's source snapshot. It reads ONLY source fields off
+ * [LogsState] — never the filtered mirrors — so the collector's own writes
+ * to those mirrors produce an equal snapshot and [distinctUntilChanged]
+ * drops them: the collector cannot retrigger itself. The loaded file rides
+ * as name + lines (not the `SelectedLogFile` instance) because the name is
+ * the debounce-memory key (see the collector) while the lines are the
+ * filter input.
+ */
+private data class LogFilterSources(
+    val searchQuery: String,
+    val loadedFileName: String?,
+    val logLines: List<LogLine>,
+    val activityEntries: List<ActivityLogEntry>,
+    val logFiles: List<LogFile>,
+)
+
+/**
+ * Owns the logs search filter (moved from `LogsScreen`): one
+ * `snapshotFlow` collector in `init` over the raw query + the three source
+ * lists, with the former file-tab semantics unified across both tabs and
+ * the file-name list.
+ *
+ * DECLARED DELTAS vs the screen-local filters:
+ * 1. The activity tab's flash-unfiltered on entry is gone — the VM retains
+ *    [LogsState.filteredActivityEntries], so re-entering the tab renders
+ *    the already-filtered list instead of `remember`-seeding it with the
+ *    full source list for one debounce window.
+ * 2. The activity tab's live-starvation is gone — source-only changes
+ *    (live entries, poll appends, page loads) with a settled query now
+ *    re-filter immediately on the same tick, instead of every emission
+ *    re-arming the unconditional 300 ms delay the screen's tab-1 effect
+ *    ran (the file tab's settled-query logic, unified).
+ * 3. [LogsState.searchQuery] survives the screen leaving composition on
+ *    the back stack and returning (the VM is retained), where the former
+ *    `remember` reset it to empty. The collector likewise keeps filtering
+ *    while back-stacked — the source lists are bounded (200-entry activity
+ *    buffers, the 8k-line tail window), so the retained work is bounded.
+ */
 class LogsViewModel(
     private val adminRepository: AdminRepository,
     // The multi-MB parse/diff off-Main home (the EpgViewModel gridDispatcher
@@ -143,6 +244,9 @@ class LogsViewModel(
 
         /** Cadence of the selected-file view-refresh poll. */
         const val LOG_POLL_INTERVAL_MS = 5_000L
+
+        /** Typing pause before the message filter runs off Main (moved from `LogsScreen`). */
+        const val LOG_SEARCH_DEBOUNCE_MS = 300L
     }
 
     private var liveCollectJob: Job? = null
@@ -160,6 +264,75 @@ class LogsViewModel(
 
     init {
         loadInitialData()
+        // The ONE filter collector (was the screen's two LaunchedEffects +
+        // the synchronous file-list remember). `collectLatest` mirrors
+        // their keyed cancellation: a new snapshot cancels the
+        // in-flight debounce/filter instead of publishing over the newest
+        // sources. The snapshot reads ONLY source fields (see
+        // [LogFilterSources]); this collector's writes to the filtered
+        // mirrors re-run the snapshot to an EQUAL value, dropped by
+        // distinctUntilChanged before it can cancel/retrigger anything.
+        //
+        // Unified semantics (the former file-tab logic):
+        //  - trimmed-empty query publishes the sources directly — no delay,
+        //    no dispatcher hop, source-list identity preserved;
+        //  - the file-name mirror publishes BEFORE any delay, synchronously
+        //    (the small list kept its former instant filtering);
+        //  - a query that differs from the last debounced one waits out
+        //    [LOG_SEARCH_DEBOUNCE_MS]; a source-only change under an
+        //    already-settled query re-filters immediately (declared delta 2);
+        //  - the debounced-query memory is keyed on the loaded file NAME:
+        //    a file switch re-seeds it to the current query (the former
+        //    screen's per-file `remember`), so the new file's lines filter
+        //    immediately after [loadLogFile]'s clear — no extra debounce.
+        // Lines/entries filter bodies run on [parseDispatcher].
+        launch {
+            var lastDebouncedQuery = ""
+            var debouncedForFileName: String? = null
+            var hasDebounceMemory = false
+            snapshotFlow {
+                val s = _state.value
+                val loadedFile = (s.panelPhase as? LogPanelPhase.Loaded)?.file
+                LogFilterSources(
+                    searchQuery = s.searchQuery,
+                    loadedFileName = loadedFile?.name,
+                    logLines = loadedFile?.lines.orEmpty(),
+                    activityEntries = s.activityEntries,
+                    logFiles = s.logFiles,
+                )
+            }.distinctUntilChanged().collectLatest { sources ->
+                val query = sources.searchQuery.trim()
+                if (!hasDebounceMemory || sources.loadedFileName != debouncedForFileName) {
+                    hasDebounceMemory = true
+                    debouncedForFileName = sources.loadedFileName
+                    lastDebouncedQuery = query
+                }
+                if (query.isEmpty()) {
+                    lastDebouncedQuery = query
+                    _state.value = _state.value.copy(
+                        filteredLogLines = sources.logLines,
+                        filteredActivityEntries = sources.activityEntries,
+                        filteredLogFiles = sources.logFiles,
+                    )
+                    return@collectLatest
+                }
+                _state.value = _state.value.copy(
+                    filteredLogFiles = filterLogFiles(sources.logFiles, query),
+                )
+                if (query != lastDebouncedQuery) {
+                    delay(LOG_SEARCH_DEBOUNCE_MS)
+                    lastDebouncedQuery = query
+                }
+                val (filteredLines, filteredEntries) = withContext(parseDispatcher) {
+                    filterLogLines(sources.logLines, query) to
+                        filterActivityEntries(sources.activityEntries, query)
+                }
+                _state.value = _state.value.copy(
+                    filteredLogLines = filteredLines,
+                    filteredActivityEntries = filteredEntries,
+                )
+            }
+        }
     }
 
     /**
@@ -241,7 +414,12 @@ class LogsViewModel(
     fun loadLogFile(fileName: String) {
         _state.value = _state.value.copy(
             panelPhase = LogPanelPhase.Loading(fileName),
-            isLogPollingActive = true
+            isLogPollingActive = true,
+            // The previous file's filtered lines must not render under the
+            // new file's Loading panel (the former tab-0 flash-empty on a
+            // name change); the collector's per-name re-seed then filters
+            // the new file immediately, with no extra debounce.
+            filteredLogLines = emptyList(),
         )
         lastLogSize = -1L
         lastLogModified = ""
@@ -437,12 +615,25 @@ class LogsViewModel(
     fun clearSelectedLogFile() {
         _state.value = _state.value.copy(
             panelPhase = LogPanelPhase.Idle,
-            isLogPollingActive = true
+            isLogPollingActive = true,
+            // Back at the file list no selected-file lines exist to show —
+            // drop the cleared file's filtered mirror with the selection.
+            filteredLogLines = emptyList(),
         )
     }
 
     fun selectTab(index: Int) {
         _state.value = _state.value.copy(selectedTabIndex = index)
+    }
+
+    /**
+     * Stores the RAW search text (untrimmed — the collector trims a copy for
+     * matching, so what the user typed stays in the field verbatim). The
+     * filtered mirrors catch up via the init collector: file names
+     * immediately, lines/entries after the debounce for a changed query.
+     */
+    fun updateSearchQuery(query: String) {
+        _state.value = _state.value.copy(searchQuery = query)
     }
 
     /**

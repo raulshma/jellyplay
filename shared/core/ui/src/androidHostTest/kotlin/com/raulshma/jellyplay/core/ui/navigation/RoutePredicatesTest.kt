@@ -62,6 +62,7 @@ class RoutePredicatesTest {
         Route.CastAndCrew("item-1"),
         Route.Reviews("item-1"),
         Route.ManageSeries("series-1"),
+        Route.ManageMovie("item-1"),
         Route.CollectionDetail("collection-1"),
         Route.StudioDetail("studio-1"),
         Route.MediaInfo("item-1"),
@@ -82,6 +83,7 @@ class RoutePredicatesTest {
         // navigation & haptics)
         Route.ThemeSettings(),
         Route.LibraryDisplaySettings(),
+        Route.MediaTagSettings(),
         Route.DetailDisplaySettings(),
         Route.NavigationDisplaySettings(),
         Route.HomeSettings(),
@@ -183,6 +185,17 @@ class RoutePredicatesTest {
         Route.Licenses,
         Route.WatchProgressHeatmap,
         Route.Requests,
+        Route.ActivityFeed,
+        Route.CatchUp,
+        Route.LeavingSoon,
+        Route.VideoBookmarks,
+        Route.AdminHiddenContent,
+        Route.AdminMaintenance,
+        Route.AdminCatchUp,
+        Route.AdminWhatsNew,
+        Route.AdminUsageStats,
+        Route.AdminSeerrAutomations,
+        Route.SeerrDiscover(),
         Route.ArrQueue,
         Route.UpcomingCalendar,
         Route.Shortcuts,
@@ -265,7 +278,7 @@ class RoutePredicatesTest {
                 "ExperimentalSettings", "FactoryReset",
                 // ADR-0017 leaf screens & root-leak entrances — settings
                 // sub-screens like their hubs, deliberately unclassified
-                "ThemeSettings", "LibraryDisplaySettings", "DetailDisplaySettings",
+                "ThemeSettings", "LibraryDisplaySettings", "MediaTagSettings", "DetailDisplaySettings",
                 "NavigationDisplaySettings",
                 "HomeDisplaySettings", "HomeRowsSettings", "HomeCardsSettings",
                 "PlaybackBasics", "PlaybackControls", "PlayerChromeSettings",
@@ -283,7 +296,7 @@ class RoutePredicatesTest {
                 "UserStatistics", "StaleMedia", "WatchedMediaCleanup",
                 "Plugins", "PluginDetail", "PluginConfig",
                 // misc
-                "Newsletter", "Favorites", "PhotoAlbum", "About", "WhatsNew",
+                "Newsletter", "ActivityFeed", "CatchUp", "LeavingSoon", "Favorites", "PhotoAlbum", "About", "WhatsNew",
                 "Licenses",
                 "WatchProgressHeatmap", "SubtitleTester",
                 // home

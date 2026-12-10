@@ -55,8 +55,8 @@ interface AudioRemoteControlSurface {
 
     fun toggleMute()
 
-    /** 0 = RepeatNone, 1 = RepeatAll, 2 = RepeatOne (the "SetRepeatMode" payload). */
-    fun setRepeatMode(mode: Int)
+    /** The "SetRepeatMode" payload, mapped to [AudioRepeatMode] by the dispatcher. */
+    fun setRepeatMode(mode: AudioRepeatMode)
 
     fun setShuffleMode(enabled: Boolean)
 }

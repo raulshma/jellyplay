@@ -19,7 +19,12 @@ import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
 import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.UserDataContainer
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder
+import com.raulshma.jellyplay.core.data.seerr.SeerrTitleIssues
+import com.raulshma.jellyplay.core.model.seerr.SeerrIssueTarget
+import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
+import com.raulshma.jellyplay.core.model.seerr.SeerrTitleIssuesState
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.DetailPreferences
@@ -73,6 +78,10 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_hid
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_series_notifications_off
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_series_notifications_on
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_shown_in_continue_watching
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_hidden_everywhere
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_spoiler_guard_disabled
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_spoiler_guard_enabled
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_unhidden_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_shown_in_next_up
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_remove_failed
@@ -102,6 +111,26 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlis
  * extracted modules the screen drives directly, which would only gain
  * shallow pass-through events.
  */
+/** The Spoiler Guard combine group: enabled verdict + confirm visibility. */
+private data class SpoilerGuardUiState(
+    val enabled: Boolean = false,
+    val available: Boolean = false,
+    val disableConfirmPending: Boolean = false,
+)
+
+/** The Hidden Content combine group: global-hide verdict + confirm visibility. */
+private data class HiddenContentUiState(
+    val enabled: Boolean = false,
+    val available: Boolean = false,
+    val hideConfirmPending: Boolean = false,
+)
+
+/** The Arr progress combine group: live fraction + import successor. */
+private data class ArrProgressUiState(
+    val fraction: Float? = null,
+    val successorItemId: String? = null,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class DetailViewModel internal constructor(
     // Storage probe seam (StatFs/usable-space behind [getAvailableStorageBytes]);
@@ -238,7 +267,31 @@ class DetailViewModel internal constructor(
     private val offlinePlaylistEntries: OfflinePlaylistEntries? = null,
     /** Playlist mutations (move/remove/restore/rename/delete) on `MediaType.PLAYLIST` detail pages. */
     private val playlistRepository: PlaylistRepository? = null,
+    /**
+     * Spoiler Guard state (`spoiler-guard` feature): the ⋮ toggle's
+     * write seam + the snapshot the enabled fold reads. Nullable-with-default
+     * like the bundles above — unwired constructions park the entry hidden
+     * ([DetailUiState.spoilerGuardToggleAvailable] false); production passes
+     * the core:data single.
+     */
+    private val spoilerGuardRepository: com.raulshma.jellyplay.core.data.repository.SpoilerGuardRepository? = null,
+    /**
+     * Hidden Content state (`hidden-content` feature): the ⋮
+     * global-hide toggle's write seam + the snapshot its verdict folds.
+     * Nullable-with-default like the spoiler seam above.
+     */
+    private val hiddenContentRepository: com.raulshma.jellyplay.core.data.repository.HiddenContentRepository? = null,
+    /** Arr progress/import-pickup store; null (unwired tests) parks the ring hidden. */
+    private val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore? = null,
+    /** Leaving Soon actions; null (unwired tests) parks the ⋮ entries hidden. */
+    private val leavingSoonRepository: com.raulshma.jellyplay.core.data.repository.LeavingSoonRepository? = null,
 ) : JellyPlayViewModel() {
+
+    /** The disable-confirmation visibility slot (cleared before the write dispatches — the dialog rule). */
+    private val spoilerDisablePending = MutableStateFlow(false)
+
+    /** The hide-confirmation visibility slot (same dialog rule). */
+    private val hiddenHidePending = MutableStateFlow(false)
 
     /** Media-detail preference fields, projected centrally off the store slices. */
     val preferences: StateFlow<DetailPreferences> = stores.projections.detailPreferences
@@ -260,6 +313,23 @@ class DetailViewModel internal constructor(
      * time.
      */
     private val _session = MutableStateFlow<DetailSession?>(null)
+
+    init {
+        // Refresh the current item's download progress whenever the loaded
+        // detail changes (the fold below reads the map keyed by provider ids).
+        arrProgressStore?.let { store ->
+            launch {
+                _session.collect { session ->
+                    val detail = session?.detail ?: return@collect
+                    val key = com.raulshma.jellyplay.core.model.arrProgressKey(
+                        detail.providerIds["tmdb"],
+                        detail.providerIds["tvdb"],
+                    )
+                    if (key != null) store.refresh(listOf(key))
+                }
+            }
+        }
+    }
 
     /**
      * One-shot user-facing messages. Buffered so a message emitted before the
@@ -317,6 +387,7 @@ class DetailViewModel internal constructor(
         publishedState = { uiState.value },
         playlistEntriesReader = playlistEntriesReader,
         offlinePlaylistEntries = offlinePlaylistEntries,
+        libraryStore = stores.libraryStore,
     )
 
     /**
@@ -350,7 +421,13 @@ class DetailViewModel internal constructor(
             else inputs.sonarrResolved
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
 
-    private val seerrRequestState = SeerrRequestStateHolder(scope, remoteDiscovery.seerrRequestDelegate)
+    private val seerrRequestState = SeerrRequestStateHolder(
+        scope,
+        remoteDiscovery.seerrRequestDelegate,
+        quotaReader = remoteDiscovery.seerrQuotaReader,
+        requestSupport = remoteDiscovery.seerrRequestSupport,
+        preferences = remoteDiscovery.seerrRepository.preferences,
+    )
 
     // The dialog half of the Seerr request lifecycle: which item the request
     // dialog is open for (frozen at open) plus the open/dismiss choreography.
@@ -360,6 +437,91 @@ class DetailViewModel internal constructor(
         prepare = seerrRequestState::prepare,
         clearRequestResult = seerrRequestState::clearRequestResult,
     )
+
+    // ── *arr item-menu surface: the release sheet + add sheet ──
+    // VM-owned holders on the SeerrRequestStateHolder template — state the
+    // screen collects directly, feedback onto the DetailMessage bus above.
+    // The series-tvdb resolver reads the parent series' provider ids through
+    // the detail feed (episode/season targets carry the Jellyfin series id).
+    internal val itemReleaseSearch = ItemReleaseSearchHolder(
+        scope = scope,
+        ops = remoteDiscovery.arrItemReleaseOperations,
+        resolveSeriesTvdb = { seriesId ->
+            detailFeed.getMediaDetail(seriesId, force = false).getOrNull()
+                ?.providerIds?.get("tvdb")?.toIntOrNull()
+        },
+        messages = _messages,
+        strings = strings,
+    )
+
+    internal val arrAdd = ArrAddHolder(
+        scope = scope,
+        ops = remoteDiscovery.arrAddOperations,
+        messages = _messages,
+        strings = strings,
+        onAdded = { target ->
+            // The menu swaps Add → Manage in place: flip the tracked latch
+            // through the loader's update seam (the enrichment's own write path).
+            loader.update { state ->
+                if (target.kind == com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR) {
+                    state.copy(arrMovieTracked = true)
+                } else {
+                    state.copy(arrSeriesTracked = true)
+                }
+            }
+        },
+    )
+
+    /**
+     * The per-title issue surface (report button badge + report modal) — the
+     * [SeerrTitleIssues] template beside [seerrRequestState]. Null when no
+     * issue tracker rides the bundle (the direct-construction harnesses):
+     * the surface reads as permanently unavailable and the menu entry hides.
+     */
+    private val seerrTitleIssuesHolder: SeerrTitleIssues? =
+        remoteDiscovery.seerrIssueTracker?.let { tracker ->
+            SeerrTitleIssues(scope, tracker, remoteDiscovery.seerrRepository)
+        }
+
+    init {
+        // Bind the issue surface to the loaded title: identity ticks off the
+        // loader's content state, gated on the report pref + connection so
+        // an opted-out page never spends the global-window read. A season or
+        // episode page binds its parent series (Seerr tracks TV by series).
+        val holder = seerrTitleIssuesHolder
+        if (holder != null) {
+            scope.launch {
+                combine(
+                    loader.state.map { state ->
+                        state.detail?.let { detail ->
+                            IssueBindInputs(
+                                mediaType = detail.item.mediaType,
+                                tmdbId = resolveTmdbId(detail),
+                                seriesId = detail.item.seriesId,
+                            )
+                        }
+                    }.distinctUntilChanged(),
+                    remoteDiscovery.seerrRepository.preferences.map { prefs ->
+                        prefs.serverUrl.isNotBlank() && prefs.showReportButton
+                    }.distinctUntilChanged(),
+                ) { inputs, reportEnabled -> inputs to reportEnabled }
+                    .collect { (inputs, reportEnabled) ->
+                        if (!reportEnabled || inputs == null) {
+                            holder.bind(null)
+                            return@collect
+                        }
+                        val target = seerrIssueTargetFor(inputs.mediaType, inputs.tmdbId)
+                            ?: inputs.seriesId?.let { seriesId ->
+                                val parentTmdbId = runCatchingRethrowingCancellation {
+                                    detailFeed.getMediaDetail(seriesId, force = false).getOrNull()?.let { resolveTmdbId(it) }
+                                }.getOrNull()
+                                seerrIssueTargetFor(inputs.mediaType, parentTmdbId)
+                            }
+                        holder.bind(target)
+                    }
+            }
+        }
+    }
 
     /**
      * Aggregated detail-screen CONTENT state. Three upstream groups feed this
@@ -392,6 +554,8 @@ class DetailViewModel internal constructor(
                 SeerrConnectionFlags(
                     isConnected = prefs.serverUrl.isNotBlank(),
                     isRecommendationsEnabled = prefs.recommendationsEnabled,
+                    showReportButton = prefs.showReportButton,
+                    showIssueIndicator = prefs.showIssueIndicator,
                 )
             }
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SeerrConnectionFlags())
@@ -399,21 +563,103 @@ class DetailViewModel internal constructor(
         // top-bar mute chip exists only while audio is actually audible.
         val themePlaying = themeMusicPlayer.isPlaying
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000), false)
+        // Group 5 — the per-title issue surface (badge + modal), folded last
+        // so the four-way combine above stays the 4-flow shape.
+        val titleIssues = seerrTitleIssuesHolder?.stateIn(scope)
+            ?: MutableStateFlow(SeerrTitleIssuesState())
+        // Group 6 — Spoiler Guard: the enabled verdict folds the
+        // repository snapshot over the current session (target resolution is
+        // core:model's one fold); the confirm slot is VM-owned UI state.
+        val spoilerGuard = spoilerGuardRepository?.let { repo ->
+            combine(repo.snapshot, _session, spoilerDisablePending) { snapshot, session, pending ->
+                val detail = session?.detail
+                val target = detail?.let {
+                    com.raulshma.jellyplay.core.model.spoilerTargetFor(
+                        it.item.mediaType, it.item.id, it.item.seriesId,
+                    )
+                }
+                val enabled = detail != null && target != null && snapshot.isProtected(
+                    itemId = target.first,
+                    seriesId = detail.item.seriesId,
+                    tmdbId = detail.providerIds["tmdb"],
+                    tvdbId = detail.providerIds["tvdb"],
+                )
+                SpoilerGuardUiState(enabled = enabled, available = true, disableConfirmPending = pending)
+            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), SpoilerGuardUiState())
+        } ?: MutableStateFlow(SpoilerGuardUiState())
+        // Group 7 — Hidden Content: the global-hide verdict folds
+        // the hidden snapshot over the current session's item.
+        val hiddenContent = hiddenContentRepository?.let { repo ->
+            combine(repo.snapshot, _session, hiddenHidePending) { snapshot, session, pending ->
+                val item = session?.detail?.item
+                HiddenContentUiState(
+                    enabled = item != null && snapshot.isHidden(
+                        itemId = item.id,
+                        seriesId = item.seriesId,
+                        scope = com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL,
+                    ),
+                    available = true,
+                    hideConfirmPending = pending,
+                )
+            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), HiddenContentUiState())
+        } ?: MutableStateFlow(HiddenContentUiState())
+        // Group 8 — Arr progress/import pickup: the fraction for
+        // the current item + the successor redirect when an arrival lands.
+        val arrProgress = arrProgressStore?.let { store ->
+            combine(store.progress, store.arrivals, _session) { progress, arrival, session ->
+                val detail = session?.detail
+                val key = detail?.let {
+                    com.raulshma.jellyplay.core.model.arrProgressKey(
+                        it.providerIds["tmdb"],
+                        it.providerIds["tvdb"],
+                    )
+                }
+                ArrProgressUiState(
+                    fraction = key?.let { progress[it]?.fraction },
+                    successorItemId = arrival?.jellyfinItemId?.takeIf { successor ->
+                        key != null && arrival.key == key && successor != session?.itemId
+                    },
+                )
+            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), ArrProgressUiState())
+        } ?: MutableStateFlow(ArrProgressUiState())
 
         combine(core, seerrRequest, seerrFlags, themePlaying) { primary, request, flags, playing ->
             primary.copy(
                 seerrRequest = request,
                 isSeerrConnected = flags.isConnected,
                 isSeerrRecommendationsEnabled = flags.isRecommendationsEnabled,
+                showSeerrReportButton = flags.showReportButton,
+                showSeerrIssueIndicator = flags.showIssueIndicator,
                 themeMusicPlaying = playing,
             )
+        }.let { fourWay ->
+            combine(fourWay, titleIssues, spoilerGuard, hiddenContent, arrProgress) { primary, issues, spoiler, hiddenState, arr ->
+                primary.copy(
+                    seerrTitleIssues = issues,
+                    spoilerGuardEnabled = spoiler.enabled,
+                    spoilerGuardToggleAvailable = spoiler.available,
+                    spoilerDisableConfirmPending = spoiler.disableConfirmPending,
+                    hiddenContentEnabled = hiddenState.enabled,
+                    hiddenToggleAvailable = hiddenState.available,
+                    hiddenHideConfirmPending = hiddenState.hideConfirmPending,
+                    arrProgressFraction = arr.fraction,
+                    arrSuccessorItemId = arr.successorItemId,
+                )
+            }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
     }
 
     /** The single command funnel — routes each intent to its private handler (the load intents land on the loader). */
     fun onEvent(event: DetailUiEvent) {
         when (event) {
-            is DetailUiEvent.LoadItem -> loader.load(event.itemId, refresh = false)
+            is DetailUiEvent.LoadItem -> {
+                loader.load(event.itemId, refresh = false)
+                // Spoiler Guard mirror refresh: a gated pull per
+                // open item; silent no-op without the plugin/feature.
+                spoilerGuardRepository?.let { repo -> scope.launch { repo.refresh() } }
+                // Hidden Content mirror refresh: same cadence.
+                hiddenContentRepository?.let { repo -> scope.launch { repo.refresh() } }
+            }
             is DetailUiEvent.ForceRefresh -> forceRefresh()
             is DetailUiEvent.SetThemeMusicMuted -> setThemeMusicMuted(event.muted)
             is DetailUiEvent.LoadEpisodesForSeason -> loadEpisodesForSeason(event.seriesId, event.seasonId)
@@ -437,6 +683,16 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.ShowFromNextUp -> showFromNextUp()
             is DetailUiEvent.HideFromContinueWatching -> hideFromContinueWatching()
             is DetailUiEvent.ShowFromContinueWatching -> showFromContinueWatching()
+            is DetailUiEvent.ToggleSpoilerGuard -> toggleSpoilerGuard()
+            is DetailUiEvent.ConfirmSpoilerDisable -> confirmSpoilerDisable(event.snooze)
+            is DetailUiEvent.DismissSpoilerDisable -> spoilerDisablePending.value = false
+            is DetailUiEvent.ToggleHiddenContent -> toggleHiddenContent()
+            is DetailUiEvent.KeepLeavingSoon -> keepLeavingSoon()
+            is DetailUiEvent.PostponeLeavingSoon -> postponeLeavingSoon()
+            is DetailUiEvent.MarkLeavingSoon -> markLeavingSoon()
+            is DetailUiEvent.RequestLeavingSoonRemoval -> requestLeavingSoonRemoval()
+            is DetailUiEvent.ConfirmHiddenHide -> confirmHiddenHide(event.snooze)
+            is DetailUiEvent.DismissHiddenHide -> hiddenHidePending.value = false
             is DetailUiEvent.SetLastViewedSeason -> setLastViewedSeason(event.seriesId, event.seasonId)
             is DetailUiEvent.SetShowDetailUpNext -> setShowDetailUpNext(event.enabled)
             is DetailUiEvent.RetryPlaylistEntries -> loader.retryPlaylistEntries()
@@ -448,6 +704,68 @@ class DetailViewModel internal constructor(
             is DetailUiEvent.DeletePlaylist -> deletePlaylist()
             is DetailUiEvent.HideFranchiseRow -> hideFranchiseRow(event.collectionId)
             is DetailUiEvent.SetSeriesNotifications -> setSeriesNotifications(event.enabled)
+            is DetailUiEvent.OpenIssueReport -> seerrTitleIssuesHolder?.openModal()
+            is DetailUiEvent.DismissIssueReport -> seerrTitleIssuesHolder?.dismissModal()
+            is DetailUiEvent.SubmitIssueReport -> seerrTitleIssuesHolder?.report(
+                event.type, event.season, event.episode, event.message,
+            )
+            is DetailUiEvent.OpenIssueThread -> seerrTitleIssuesHolder?.issueThread?.open(event.issue)
+            is DetailUiEvent.CommentOnIssue -> seerrTitleIssuesHolder?.issueThread?.comment(event.text)
+            is DetailUiEvent.SetIssueOpen -> seerrTitleIssuesHolder?.issueThread?.setOpen(event.open, event.comment)
+            is DetailUiEvent.RetryIssueThread -> seerrTitleIssuesHolder?.issueThread?.retry()
+            is DetailUiEvent.OpenItemReleaseSearch -> itemReleaseSearch.open(event.target)
+            is DetailUiEvent.OpenArrAdd -> arrAdd.open(event.target)
+            is DetailUiEvent.LoadArrTitleStatus -> loadArrTitleStatus()
+        }
+    }
+
+    /**
+     * The admin status dropdown's lazy load (first open only): the title's
+     * per-instance standing plus the Bazarr instances, folded into the
+     * content state through the loader's update seam. Failures degrade to
+     * empty rows (the dropdown renders its instances from the retained
+     * summary alone) and still latch loaded — reopening re-reads only via a
+     * fresh detail load, matching the enrichment arms' one-shot reads.
+     */
+    private fun loadArrTitleStatus() {
+        if (uiState.value.arrTitleStatusLoaded) return
+        val detail = uiState.value.detail ?: return
+        val kind = when (detail.item.mediaType) {
+            com.raulshma.jellyplay.core.model.MediaType.MOVIE ->
+                com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR
+            com.raulshma.jellyplay.core.model.MediaType.SERIES,
+            com.raulshma.jellyplay.core.model.MediaType.EPISODE,
+            com.raulshma.jellyplay.core.model.MediaType.SEASON,
+            -> com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR
+            else -> return
+        }
+        val tmdbId = resolveTmdbId(detail)
+        launch {
+            // Episode/season details carry their OWN tvdb id; Sonarr resolves
+            // by the SERIES tvdb id, read off the parent series detail.
+            val tvdbId = if (detail.item.mediaType == com.raulshma.jellyplay.core.model.MediaType.SERIES) {
+                detail.providerIds["tvdb"]?.toIntOrNull()
+            } else {
+                detail.item.seriesId?.let { seriesId ->
+                    detailFeed.getMediaDetail(seriesId, force = false).getOrNull()
+                        ?.providerIds?.get("tvdb")?.toIntOrNull()
+                }
+            }
+            val rows = remoteDiscovery.arrTitleStatusOperations
+                ?.titleStatus(kind, tmdbId = tmdbId, tvdbId = tvdbId)
+                ?.getOrDefault(emptyList())
+                .orEmpty()
+            val bazarr = remoteDiscovery.arrPluginCatalog
+                ?.bazarrServers()
+                ?.getOrDefault(emptyList())
+                .orEmpty()
+            loader.update {
+                it.copy(
+                    arrTitleStatusRows = rows,
+                    arrTitleStatusLoaded = true,
+                    bazarrBridgeServers = bazarr,
+                )
+            }
         }
     }
 
@@ -1051,6 +1369,134 @@ class DetailViewModel internal constructor(
         message = { DetailMessage.Text(strings.get(Res.string.detail_msg_shown_in_continue_watching)) },
     )
 
+    /** The current session's spoiler target (null = not protectable / nothing loaded). */
+    private fun spoilerTarget(): Pair<String, com.raulshma.jellyplay.core.model.SpoilerProtectionKind>? {
+        val detail = _session.value?.detail ?: return null
+        return com.raulshma.jellyplay.core.model.spoilerTargetFor(
+            detail.item.mediaType, detail.item.id, detail.item.seriesId,
+        )
+    }
+
+    private fun toggleSpoilerGuard() {
+        val repo = spoilerGuardRepository ?: return
+        val (targetId, kind) = spoilerTarget() ?: return
+        val detail = _session.value?.detail ?: return
+        val enabled = repo.snapshot.value.isProtected(
+            itemId = targetId,
+            seriesId = detail.item.seriesId,
+            tmdbId = detail.providerIds["tmdb"],
+            tvdbId = detail.providerIds["tvdb"],
+        )
+        if (enabled) {
+            // Turning protection OFF confirms first unless snoozed (15-min window).
+            if (repo.isDisablePromptSnoozed(com.raulshma.jellyplay.core.model.wallNowMillis())) {
+                scope.launch {
+                    repo.setEnabled(targetId, enabled = false)
+                    _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_spoiler_guard_disabled)))
+                }
+            } else {
+                spoilerDisablePending.value = true
+            }
+        } else {
+            scope.launch {
+                repo.protect(
+                    itemId = targetId,
+                    kind = kind,
+                    tmdbId = detail.providerIds["tmdb"],
+                    tvdbId = detail.providerIds["tvdb"],
+                )
+                _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_spoiler_guard_enabled)))
+            }
+        }
+    }
+
+    // ── Leaving Soon actions: ⋮ Keep/Postpone/Mark/Request ──
+
+    private fun keepLeavingSoon() {
+        val repo = leavingSoonRepository ?: return
+        val itemId = _session.value?.itemId ?: return
+        scope.launch { repo.keep(itemId) }
+    }
+
+    private fun postponeLeavingSoon() {
+        val repo = leavingSoonRepository ?: return
+        val itemId = _session.value?.itemId ?: return
+        scope.launch { repo.postpone(itemId, days = 30) }
+    }
+
+    private fun markLeavingSoon() {
+        val repo = leavingSoonRepository ?: return
+        val itemId = _session.value?.itemId ?: return
+        scope.launch { repo.markForRemoval(itemId) }
+    }
+
+    private fun requestLeavingSoonRemoval() {
+        val repo = leavingSoonRepository ?: return
+        val itemId = _session.value?.itemId ?: return
+        scope.launch { repo.requestRemoval(itemId, reason = null) }
+    }
+
+    private fun confirmSpoilerDisable(snooze: Boolean) {
+        // The visibility slot clears BEFORE the write dispatches (the dialog rule).
+        spoilerDisablePending.value = false
+        val repo = spoilerGuardRepository ?: return
+        val (targetId, _) = spoilerTarget() ?: return
+        scope.launch {
+            if (snooze) repo.snoozeDisablePrompt(com.raulshma.jellyplay.core.model.wallNowMillis())
+            repo.setEnabled(targetId, enabled = false)
+            _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_spoiler_guard_disabled)))
+        }
+    }
+
+    /** The current item's global-hide target (type + parent series), or null when not hideable. */
+    private fun hiddenTarget(): Triple<String, com.raulshma.jellyplay.core.model.HiddenTargetType, String?>? {
+        val item = _session.value?.detail?.item ?: return null
+        val type = com.raulshma.jellyplay.core.model.hiddenTargetTypeFor(item.mediaType) ?: return null
+        val seriesId = if (item.mediaType == com.raulshma.jellyplay.core.model.MediaType.SEASON ||
+            item.mediaType == com.raulshma.jellyplay.core.model.MediaType.EPISODE
+        ) {
+            item.seriesId
+        } else {
+            null
+        }
+        return Triple(item.id, type, seriesId)
+    }
+
+    private fun toggleHiddenContent() {
+        val repo = hiddenContentRepository ?: return
+        val (itemId, type, seriesId) = hiddenTarget() ?: return
+        val hidden = repo.snapshot.value.isHidden(
+            itemId = itemId,
+            seriesId = seriesId,
+            scope = com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL,
+        )
+        if (hidden) {
+            scope.launch {
+                repo.unhide(itemId, com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL)
+                _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_unhidden_everywhere)))
+            }
+        } else if (repo.isHidePromptSnoozed(com.raulshma.jellyplay.core.model.wallNowMillis())) {
+            scope.launch {
+                repo.hide(itemId, type, com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL, seriesId)
+                _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_hidden_everywhere)))
+            }
+        } else {
+            hiddenHidePending.value = true
+        }
+    }
+
+    private fun confirmHiddenHide(snooze: Boolean) {
+        // The visibility slot clears BEFORE the write dispatches (the dialog rule).
+        hiddenHidePending.value = false
+        val repo = hiddenContentRepository ?: return
+        val (itemId, type, seriesId) = hiddenTarget() ?: return
+        scope.launch {
+            if (snooze) repo.snoozeHidePrompt(com.raulshma.jellyplay.core.model.wallNowMillis())
+            repo.hide(itemId, type, com.raulshma.jellyplay.core.model.HiddenScope.GLOBAL, seriesId)
+            _messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_hidden_everywhere)))
+        }
+    }
+
     /**
      * Silently pins the last-viewed season for [seriesId] so the series detail
      * screen reopens on that season tab. Event-keyed (no item resolution, no
@@ -1347,6 +1793,35 @@ class DetailViewModel internal constructor(
 private data class SeerrConnectionFlags(
     val isConnected: Boolean = false,
     val isRecommendationsEnabled: Boolean = false,
+    val showReportButton: Boolean = false,
+    val showIssueIndicator: Boolean = false,
+)
+
+/**
+ * The issue target for a loaded item when its own TMDB id is known: movies
+ * report as themselves, series/seasons/episodes as their parent series
+ * (Seerr tracks TV by series alone); every other kind — and a missing TMDB
+ * id — yields null (the caller then resolves the parent series).
+ */
+internal fun seerrIssueTargetFor(mediaType: MediaType, tmdbId: Int?): SeerrIssueTarget? =
+    when (mediaType) {
+        MediaType.MOVIE -> tmdbId?.let { SeerrIssueTarget(it, SeerrMediaKind.MOVIE) }
+        MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE ->
+            tmdbId?.let { SeerrIssueTarget(it, SeerrMediaKind.TV) }
+        else -> null
+    }
+
+/**
+ * The issue-surface bind inputs off one content emission: the loaded item's
+ * kind, its own TMDB id if the detail carries one, and its parent series id
+ * (the season/episode fallback source). Distinct-keyed so a favorite/played
+ * tick never re-binds.
+ */
+@Immutable
+private data class IssueBindInputs(
+    val mediaType: MediaType,
+    val tmdbId: Int?,
+    val seriesId: String?,
 )
 
 /**

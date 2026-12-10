@@ -283,7 +283,7 @@
     <string name="settings_import_preview_summary_card">%1$d of %2$d settings will change</string>
     <string name="settings_import_preview_security_option">Also restore PIN / biometric lock</string>
     <string name="settings_import_preview_version_warning">Backup was exported from a newer app version (%1$d). Some settings may be ignored.</string>
-    <!-- Wave-2 external backup slices (Integrations / item prefs / playlists / widget config cards).
+    <!-- External backup slices (Integrations / item prefs / playlists / widget config cards).
          Translated in every locale; the I18nParityRatchetTest guards against drift. -->
     <string name="settings_import_slice_integrations">Integrations</string>
     <string name="settings_import_slice_item_prefs">Per-Item Playback Preferences</string>
@@ -291,7 +291,7 @@
     <string name="settings_import_slice_widget">Home-Screen Widgets</string>
     <string name="settings_import_slice_entry_absent">Not backed up</string>
     <string name="settings_import_slice_entry_removed">Removed on import</string>
-    <!-- Wave-3 passphrase-encrypted secrets block (local file backup only).
+    <!-- Passphrase-encrypted secrets block (local file backup only).
          Translated in every locale; the I18nParityRatchetTest guards against drift. -->
     <string name="settings_export_settings_secrets">Export with Secrets</string>
     <string name="settings_export_settings_secrets_subtitle">Include API keys and the saved server list, encrypted with a passphrase</string>
@@ -404,6 +404,22 @@
     <string name="settings_search_integration_subtitle">Request media directly from app search</string>
     <string name="settings_advanced_discover">Advanced Discover</string>
     <string name="settings_advanced_discover_subtitle">Show Trending, Popular &amp; Upcoming content on the home screen</string>
+    <string name="settings_seerr_report_button">Report Issue Button</string>
+    <string name="settings_seerr_report_button_subtitle">Show a Report issue action on library detail pages</string>
+    <string name="settings_seerr_issue_indicator">Issue Indicator</string>
+    <string name="settings_seerr_issue_indicator_subtitle">Badge and tint the report action with its open-issue count</string>
+    <string name="settings_seerr_quota_info">Request Quota</string>
+    <string name="settings_seerr_quota_info_subtitle">Show remaining requests in the request dialog</string>
+    <string name="settings_seerr_single_season">One Season at a Time</string>
+    <string name="settings_seerr_single_season_subtitle">Limit partial TV requests to a single season</string>
+    <string name="settings_seerr_search_exclude_library">Exclude Library Items</string>
+    <string name="settings_seerr_search_exclude_library_subtitle">Hide Seerr search results your library already has</string>
+    <string name="settings_seerr_search_exclude_blocklisted">Exclude Blocklisted Items</string>
+    <string name="settings_seerr_search_exclude_blocklisted_subtitle">Hide Seerr search results that are blocklisted</string>
+    <string name="settings_seerr_search_collections">Collections in Search</string>
+    <string name="settings_seerr_search_collections_subtitle">Derive collection cards from matching Seerr movies</string>
+    <string name="settings_seerr_available_poster_links">Available Posters Open in Jellyfin</string>
+    <string name="settings_seerr_available_poster_links_subtitle">Link available Seerr results straight to the library item</string>
     <string name="settings_trending">Trending</string>
     <string name="settings_seerr_request_hub">Seerr Request Hub</string>
     <string name="settings_seerr_header_description">Connect Jellyseerr or Overseerr to search, discover, and request content directly from within JellyPlay.</string>
@@ -824,6 +840,8 @@
     <string name="settings_input_bindings_search_hint">Search controls</string>
     <string name="settings_input_bindings_search_empty">No controls match</string>
     <string name="settings_input_bindings_preset_label">Touch preset</string>
+    <string name="settings_input_bindings_locked_banner">Input bindings are locked by your server administrator.</string>
+    <string name="settings_input_bindings_gesture_mode_locked_banner">The touch gesture preset is locked by your server administrator.</string>
     <string name="settings_input_bindings_count">%1$d bindings</string>
     <string name="settings_input_bindings_modified_suffix">· %1$d modified</string>
     <string name="settings_input_bindings_add_shortcut">Add keyboard shortcut</string>
@@ -1069,4 +1087,16 @@
     <string name="settings_flat_cards_subtitle">Remove the outline stroke from media cards</string>
     <string name="settings_overscroll">Overscroll Effect</string>
     <string name="settings_overscroll_subtitle">The stretch or glow at the ends of scrollable lists</string>
+    <string name="settings_detail_section_elsewhere">Where to Watch (Elsewhere)</string>
+    <string name="settings_elsewhere_title">Where to Watch (Elsewhere)</string>
+    <string name="settings_elsewhere_subtitle">Streaming regions, provider filters &amp; fallback message</string>
+    <string name="settings_elsewhere_enabled">Show Elsewhere on detail pages</string>
+    <string name="settings_elsewhere_use_seerr_region">Sync region from Seerr preferences</string>
+    <string name="settings_elsewhere_preferred_region">Preferred country code</string>
+    <string name="settings_elsewhere_default_providers">Provider allowlist (comma-separated)</string>
+    <string name="settings_elsewhere_ignore_regex">Ignore providers regex</string>
+    <string name="settings_elsewhere_custom_message">Custom unavailable message</string>
+    <string name="settings_elsewhere_dialog_save">Save</string>
+    <string name="settings_elsewhere_dialog_cancel">Cancel</string>
+    <string name="settings_elsewhere_dialog_reset">Reset</string>
 </resources>

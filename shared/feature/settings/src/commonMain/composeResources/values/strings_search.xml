@@ -717,6 +717,9 @@
     <string name="ss_video_overlay_animations_subtitle">Animate the control overlay in and out</string>
     <string name="ss_video_resume_chip_ms_subtitle">How long the "tap to restart" chip stays up (0 = never)</string>
     <string name="ss_video_show_prev_next_buttons_subtitle">Show the episode skip buttons beside play</string>
+    <string name="ss_video_pip_button_enabled_subtitle">Show the floating Picture-in-Picture button in the player header</string>
+    <string name="ss_video_jump_back_button_enabled_subtitle">Show a quick button to jump back to your previous seek position</string>
+    <string name="ss_desktop_auto_pip_on_focus_loss_subtitle">Open the floating Picture-in-Picture window automatically when switching away or minimizing</string>
     <string name="ss_video_swipe_sensitivity_subtitle">How fast the brightness/volume swipe responds</string>
     <string name="ss_video_gesture_overlay_linger_ms_subtitle">How long the gesture indicators stay on screen</string>
     <string name="ss_video_center_double_tap_action_subtitle">What a double-tap in the middle of the video does</string>
@@ -731,7 +734,7 @@
     <string name="ss_video_show_engine_badge_subtitle">Name the active playback engine in the top bar</string>
     <string name="ss_video_episode_browser_hide_watched_subtitle">The in-player episode browser skips fully-watched episodes</string>
 
-    <!-- The second QoL wave: transport/HUD cadence + preset families. -->
+    <!-- The second QoL batch: transport/HUD cadence + preset families. -->
     <string name="ss_video_tv_timeout_scale_title">TV Controls Timeout Scale</string>
     <string name="ss_video_tv_timeout_scale_subtitle">How much longer controls stay up on TV</string>
     <string name="ss_video_keyboard_seek_preset_title">Keyboard Seek Steps</string>
@@ -761,4 +764,19 @@
     <string name="ss_video_confirm_exit_title">Confirm Exit</string>
     <string name="ss_video_confirm_exit_subtitle">Pressing back first asks before closing the player</string>
     <string name="ss_tv_ui_scale_subtitle">Overall TV interface size (Compact / Small / Default / Larger)</string>
+
+    <!-- Pause details delay/tap-resume, OSD ratings & playback advisory card -->
+    <string name="ss_pause_details_delay_seconds_subtitle">Delay in seconds before showing pause details</string>
+    <string name="ss_pause_details_tap_to_resume_subtitle">Tap the pause details overlay to resume playback</string>
+    <string name="ss_player_osd_ratings_enabled_subtitle">Show age rating and scores in the video player header</string>
+    <string name="ss_playback_advisory_card_enabled_subtitle">5-second parental rating and content advisory banner on start</string>
+
+    <!-- Theme polish: colored rating pills, daily theme rotation, scoped icon style -->
+    <string name="ss_colored_ratings_title">Colored Rating Pills</string>
+    <string name="ss_colored_ratings_subtitle">Color age-rating pills by their classification board on details and in the player</string>
+    <string name="ss_daily_theme_rotation_title">Daily Theme Rotation</string>
+    <string name="ss_daily_theme_rotation_subtitle">Switch to a different theme style every day</string>
+    <string name="ss_daily_theme_rotation_today">On — today’s theme: %1$s</string>
+    <string name="ss_icon_style_title">Icon Style</string>
+    <string name="ss_icon_style_subtitle">Glyph set for tags, badges, detail chips and activity icons</string>
 </resources>

@@ -30,7 +30,7 @@ class AudioCrossfader(
     /** Artwork URL for the incoming crossfade row (the ImageUrlProvider seam). */
     private val imageUrlProvider: ImageUrlProvider,
     private val playbackSourceResolver: PlaybackSourceResolver,
-    private val repeatModeProvider: () -> Int,
+    private val repeatModeProvider: () -> AudioRepeatMode,
     private val crossfadeDurationMsProvider: () -> Long,
     private val isCrossfadingProvider: () -> Boolean,
     private val isCrossfadingSetter: (Boolean) -> Unit,
@@ -76,7 +76,7 @@ class AudioCrossfader(
 
     fun maybeStart() {
         val crossfadeMs = crossfadeDurationMsProvider()
-        if (crossfadeMs <= 0L || repeatModeProvider() == 2) return
+        if (crossfadeMs <= 0L || repeatModeProvider() == AudioRepeatMode.ONE) return
 
         val player = exoPlayerProvider() ?: return
         val duration = player.duration
@@ -85,7 +85,7 @@ class AudioCrossfader(
 
         if (timeRemaining <= crossfadeMs && timeRemaining > 0) {
             val nextIndex = player.currentMediaItemIndex + 1
-            if (nextIndex >= queueSizeProvider() && repeatModeProvider() < 1) return
+            if (nextIndex >= queueSizeProvider() && repeatModeProvider() == AudioRepeatMode.OFF) return
             prepareAndCrossfade(nextIndex, crossfadeMs)
         }
     }
@@ -199,7 +199,7 @@ class AudioCrossfader(
         if (isCrossfadingProvider()) return
 
         val actualIndex = if (targetIndex >= queueSizeProvider()) {
-            if (repeatModeProvider() >= 1) 0 else return
+            if (repeatModeProvider() != AudioRepeatMode.OFF) 0 else return
         } else {
             targetIndex
         }

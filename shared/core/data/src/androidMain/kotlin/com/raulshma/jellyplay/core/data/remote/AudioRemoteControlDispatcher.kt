@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.data.remote
 import android.util.Log
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
 import com.raulshma.jellyplay.core.data.playback.AudioRemoteControlSurface
+import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.model.remote.GeneralCommand
 import com.raulshma.jellyplay.core.model.remote.NavigationTarget
@@ -99,13 +100,8 @@ class AndroidAudioRemoteControlDispatcher(
                 GeneralCommand.Mute -> audioPlaybackManager.setMuted(true)
                 GeneralCommand.Unmute -> audioPlaybackManager.setMuted(false)
                 GeneralCommand.ToggleMute -> audioPlaybackManager.toggleMute()
-                is GeneralCommand.SetRepeatMode -> {
-                    when (command.mode) {
-                        "RepeatOne" -> audioPlaybackManager.setRepeatMode(2)
-                        "RepeatAll" -> audioPlaybackManager.setRepeatMode(1)
-                        else -> audioPlaybackManager.setRepeatMode(0)
-                    }
-                }
+                is GeneralCommand.SetRepeatMode ->
+                    audioPlaybackManager.setRepeatMode(AudioRepeatMode.fromRemoteLabel(command.mode))
                 is GeneralCommand.SetShuffleQueue -> audioPlaybackManager.setShuffleMode(command.shuffle)
                 is GeneralCommand.SetPlaybackOrder -> {
                     val shuffle = command.order.equals("Shuffle", ignoreCase = true) ||

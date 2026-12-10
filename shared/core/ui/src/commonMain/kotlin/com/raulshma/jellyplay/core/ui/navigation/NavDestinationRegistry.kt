@@ -4,12 +4,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bolt
 import com.composables.icons.tabler.outline.Calendar
+import com.composables.icons.tabler.outline.Clock
+import com.composables.icons.tabler.outline.Compass
 import com.composables.icons.tabler.outline.DeviceTv
 import com.composables.icons.tabler.outline.Disc
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Flame
 import com.composables.icons.tabler.outline.Home
+import com.composables.icons.tabler.outline.Hourglass
 import com.composables.icons.tabler.outline.Library
+import com.composables.icons.tabler.outline.ListDetails
 import com.composables.icons.tabler.outline.Mail
 import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.Search
@@ -163,7 +167,8 @@ val NAV_DESTINATIONS: List<NavDestination> = listOf(
     // railOrder = the recorded desktop rail display order (see the field's
     // KDoc): Home, Search, Library, LiveTv, MusicBrowse, Downloads,
     // Newsletter, Insights, SyncPlay, Requests, Calendar, Arr Queue,
-    // Shortcuts, Settings, Admin — deliberately not the registry order below.
+    // Activity, Discover, Shortcuts, Settings, Admin, Catch Up — deliberately not the
+    // registry order below.
     NavDestination(
         Route.Home, "Home", Tabler.Outline.Home, "Home", NavDestinationGroup.Browsing,
         topLevelGroups = mapOf(TopLevelGroup.Video to 0, TopLevelGroup.Music to 0),
@@ -198,7 +203,7 @@ val NAV_DESTINATIONS: List<NavDestination> = listOf(
         // phone-bar tab — the phone bar parks it in the ⋮ overflow — but
         // TV-drawer primary because that drawer has no overflow menu.
         primarySurfaces = setOf(NavPrimarySurface.TvDrawer, NavPrimarySurface.DesktopRail),
-        railOrder = 12,
+        railOrder = 14,
     ),
     NavDestination(Route.Downloads, "Downloads", Tabler.Outline.Download, "Downloads", NavDestinationGroup.Browsing, railOrder = 5),
     NavDestination(Route.Newsletter, "Newsletter", Tabler.Outline.Mail, "Newsletter", NavDestinationGroup.Browsing, railOrder = 6),
@@ -207,8 +212,12 @@ val NAV_DESTINATIONS: List<NavDestination> = listOf(
     NavDestination(Route.Requests, "Requests", Tabler.Outline.Movie, "Requests", NavDestinationGroup.Tools, railOrder = 9),
     NavDestination(Route.UpcomingCalendar, "UpcomingCalendar", Tabler.Outline.Calendar, "Calendar", NavDestinationGroup.Tools, railOrder = 10),
     NavDestination(Route.ArrQueue, "ArrQueue", Tabler.Outline.Stack, "Arr Queue", NavDestinationGroup.Tools, railOrder = 11),
-    NavDestination(Route.Settings, "Settings", Tabler.Outline.Settings, "Settings", NavDestinationGroup.System, railOrder = 13),
-    NavDestination(Route.AdminDashboard, "AdminDashboard", Tabler.Outline.Shield, "Admin", NavDestinationGroup.System, railOrder = 14),
+    NavDestination(Route.ActivityFeed, "ActivityFeed", Tabler.Outline.ListDetails, "Activity", NavDestinationGroup.Tools, railOrder = 12),
+    NavDestination(Route.CatchUp, "CatchUp", Tabler.Outline.Clock, "Catch Up", NavDestinationGroup.Tools, railOrder = 17),
+    NavDestination(Route.LeavingSoon, "LeavingSoon", Tabler.Outline.Hourglass, "Leaving Soon", NavDestinationGroup.Tools, railOrder = 18),
+    NavDestination(Route.SeerrDiscover(), "SeerrDiscover", Tabler.Outline.Compass, "Discover", NavDestinationGroup.Tools, railOrder = 13),
+    NavDestination(Route.Settings, "Settings", Tabler.Outline.Settings, "Settings", NavDestinationGroup.System, railOrder = 15),
+    NavDestination(Route.AdminDashboard, "AdminDashboard", Tabler.Outline.Shield, "Admin", NavDestinationGroup.System, railOrder = 16),
 )
 
 /** Route → registry row; shells resolve their display order through this lookup. */

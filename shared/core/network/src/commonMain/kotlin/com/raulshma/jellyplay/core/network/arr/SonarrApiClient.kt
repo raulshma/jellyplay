@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
 import com.raulshma.jellyplay.core.model.arr.ArrCommandName
+import com.raulshma.jellyplay.core.model.arr.ArrDownloadEvent
 import com.raulshma.jellyplay.core.model.arr.ArrHistoryItem
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
@@ -96,6 +97,13 @@ interface SonarrApiClient {
         end: String,
     ): Result<List<ArrCalendarItem>>
 
+    suspend fun getCalendar(
+        server: ArrServerConfig,
+        start: String,
+        end: String,
+        unmonitored: Boolean,
+    ): Result<List<ArrCalendarItem>> = getCalendar(server, start, end)
+
     /**
      * `GET /api/v3/history?eventType=...` — recent grab/import/fail events.
      */
@@ -103,6 +111,17 @@ interface SonarrApiClient {
         server: ArrServerConfig,
         eventType: Int? = null,
     ): Result<List<ArrHistoryItem>>
+
+    /**
+     * `GET
+     * /api/v3/history?pageSize=200&sortKey=date&sortDirection=descending&includeSeries=true&includeEpisode=true`
+     * — the Download History tab's source page: at most
+     * [com.raulshma.jellyplay.core.model.arr.ARR_DOWNLOAD_HISTORY_WINDOW] of the
+     * newest rows, each carrying its series and episode. Only the two terminal
+     * events that tab keeps come back (library imports and download failures)
+     * — grabs, renames and upgrades are dropped here, at the client seam.
+     */
+    suspend fun getDownloadHistory(server: ArrServerConfig): Result<List<ArrDownloadEvent>>
 
     /** `GET /api/v3/blocklist` — paginated blocklist (rejected releases). */
     suspend fun getBlocklist(
@@ -273,6 +292,29 @@ interface SonarrApiClient {
     suspend fun getEpisodesForSeries(server: ArrServerConfig, seriesId: Int): Result<List<ArrSeriesEpisode>>
 
     /**
+     * `GET /api/v3/series/lookup?tvdbId=...` → the TVDB-side row an add would
+     * post, filtered client-side on the row's own tvdbId (the lookup param is
+     * as untrusted as the `/series` one). Null when nothing matches.
+     */
+    suspend fun lookupSeries(server: ArrServerConfig, tvdbId: Int): Result<SonarrSeriesInfo?>
+
+    /**
+     * `POST /api/v3/series` — adds the lookup row for [ArrAddSeriesRequest.tvdbId]
+     * with the caller's profile/root/monitor choices and returns the created
+     * series' info. Fails 404 when the lookup finds nothing.
+     */
+    suspend fun addSeries(
+        server: ArrServerConfig,
+        request: com.raulshma.jellyplay.core.model.arr.ArrAddSeriesRequest,
+    ): Result<SonarrSeriesInfo>
+
+    /** `GET /api/v3/rootfolder` — the instance's candidate roots with free space (the Add sheet's picker). */
+    suspend fun getRootFolders(server: ArrServerConfig): Result<List<com.raulshma.jellyplay.core.model.arr.ArrRootFolderOption>>
+
+    /** `GET /api/v3/qualityprofile` — the instance's quality profiles (the Add sheet's picker). */
+    suspend fun getQualityProfiles(server: ArrServerConfig): Result<List<com.raulshma.jellyplay.core.model.arr.ArrQualityProfileOption>>
+
+    /**
      * `GET /api/v3/system/status` — connection probe. Succeeds iff 2xx.
      */
     suspend fun testConnection(server: ArrServerConfig): Result<Unit>
@@ -293,6 +335,18 @@ data class SonarrSeriesInfo(
     val monitored: Boolean,
     /** On-disk root folder for the series (Sonarr `path`). Null when absent. */
     val path: String? = null,
+    /**
+     * Sonarr's own next-episode air time (ISO-8601, as Sonarr sends it) —
+     * null with none announced. A truer "next air" than TMDB's for a series
+     * an instance tracks, because Sonarr corrects it against its episode data.
+     */
+    val nextAiring: String? = null,
+    /** Assigned quality profile id (manage/add surface); null when unreported. */
+    val qualityProfileId: Int? = null,
+    /** Series type spelling folded to the model enum; null when unreported/unknown. */
+    val seriesType: com.raulshma.jellyplay.core.model.arr.ArrSeriesType? = null,
+    /** Whether season folders are used; null when unreported. */
+    val seasonFolder: Boolean? = null,
 )
 
 /**

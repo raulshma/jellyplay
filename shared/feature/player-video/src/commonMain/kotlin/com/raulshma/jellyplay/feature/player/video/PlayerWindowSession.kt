@@ -66,7 +66,9 @@ internal fun rememberPlayerWindowSession(
     detachForBackgroundCast: () -> Unit,
     setScreenLocked: (Boolean) -> Unit,
     clearPlayerView: () -> Unit,
+    desktopAutoPipOnFocusLoss: Boolean = false,
 ) {
+    SyncDesktopPipAutoEnter(enabled = desktopAutoPipOnFocusLoss)
     val currentOnClosePlayer by rememberUpdatedState(onClosePlayer)
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(WindowLifecyclePolicy.programmaticCloseState) {

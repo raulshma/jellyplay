@@ -56,6 +56,17 @@
             android:targetClass="com.raulshma.jellyplay.MainActivity" />
     </shortcut>
     <shortcut
+        android:shortcutId="random_pick"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_random_pick"
+        android:shortcutShortLabel="@string/shortcut_random_pick_short"
+        android:shortcutLongLabel="@string/shortcut_random_pick_long">
+        <intent
+            android:action="com.raulshma.jellyplay.action.RANDOM_PICK"
+            android:targetPackage="com.raulshma.jellyplay"
+            android:targetClass="com.raulshma.jellyplay.MainActivity" />
+    </shortcut>
+    <shortcut
         android:shortcutId="settings"
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_settings"

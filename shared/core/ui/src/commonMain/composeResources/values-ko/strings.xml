@@ -102,6 +102,30 @@
     <string name="core_ui_seerr_episodes">%1$d개 에피소드</string>
     <string name="core_ui_seerr_loading_seasons">시즌 불러오는 중…</string>
     <string name="core_ui_seerr_request">요청</string>
+    <string name="core_ui_seerr_issue_status_open">열림</string>
+    <string name="core_ui_seerr_issue_status_resolved">해결됨</string>
+    <string name="core_ui_seerr_issue_status_unknown">알 수 없음</string>
+    <string name="core_ui_seerr_issue_type_video">영상</string>
+    <string name="core_ui_seerr_issue_type_audio">오디오</string>
+    <string name="core_ui_seerr_issue_type_subtitles">자막</string>
+    <string name="core_ui_seerr_issue_type_other">기타</string>
+    <string name="core_ui_seerr_issue_type_unknown">알 수 없음</string>
+    <string name="core_ui_seerr_issue_no_description">설명 없음</string>
+    <string name="core_ui_seerr_issue_reported_by">%1$s님이 신고함</string>
+    <string name="core_ui_seerr_issue_unknown_user">알 수 없는 사용자</string>
+    <string name="core_ui_seerr_issue_comments">댓글</string>
+    <string name="core_ui_seerr_issue_no_comments">아직 댓글이 없습니다</string>
+    <string name="core_ui_seerr_issue_comment_hint">댓글 추가…</string>
+    <string name="core_ui_seerr_issue_comment_send">보내기</string>
+    <string name="core_ui_seerr_issue_close">문제 닫기</string>
+    <string name="core_ui_seerr_issue_reopen">문제 다시 열기</string>
+    <string name="core_ui_seerr_issue_view_media">미디어 보기</string>
+
+    <!-- core/ui approve with options (Seerr edit-before-approve) -->
+    <string name="core_ui_seerr_approve_options_title">옵션 지정하여 승인</string>
+    <string name="core_ui_seerr_approve_request_as">요청 사용자</string>
+    <string name="core_ui_seerr_approve_keep_current">현재 설정 유지</string>
+    <string name="core_ui_seerr_approve">승인</string>
 
     <!-- core/ui accent / color pickers -->
     <string name="core_ui_accent_color_title">강조 색상</string>
@@ -315,6 +339,9 @@
     <string name="core_performance_level_standard">표준</string>
     <string name="core_performance_level_balanced">경량</string>
     <string name="core_performance_level_performance">필수</string>
+    <string name="core_icon_style_lucide">Lucide(윤곽선)</string>
+    <string name="core_icon_style_material">Material(채움)</string>
+    <string name="core_icon_style_emoji">이모지</string>
     <string name="core_input_action_toggle_play_pause">재생 / 일시정지</string>
     <string name="core_input_action_play">재생</string>
     <string name="core_input_action_pause">일시정지</string>
@@ -408,7 +435,7 @@
     <string name="core_input_dpad_rewind">되감기</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="core_action_hide_from_continue_watching">이어보기에서 제거</string>
     <string name="core_action_show_from_continue_watching">이어보기에 표시</string>
 
@@ -418,6 +445,94 @@
     <string name="download_sheet_policy_ask">묻기</string>
     <string name="download_sheet_policy_never">안 함</string>
 
-    <string name="core_version_grouping_badge">그룹화</string>
     <string name="core_version_placeholder_badge">자리 표시자</string>
+    <string name="core_input_action_frame_step_back">1프레임 뒤로</string>
+    <string name="core_input_action_frame_step_forward">1프레임 앞으로</string>
+    <string name="core_input_action_jump_last_position">이전 위치로 이동</string>
+    <string name="core_input_action_jump_percent_0">0%로 이동</string>
+    <string name="core_input_action_jump_percent_1">10%로 이동</string>
+    <string name="core_input_action_jump_percent_2">20%로 이동</string>
+    <string name="core_input_action_jump_percent_3">30%로 이동</string>
+    <string name="core_input_action_jump_percent_4">40%로 이동</string>
+    <string name="core_input_action_jump_percent_5">50%로 이동</string>
+    <string name="core_input_action_jump_percent_6">60%로 이동</string>
+    <string name="core_input_action_jump_percent_7">70%로 이동</string>
+    <string name="core_input_action_jump_percent_8">80%로 이동</string>
+    <string name="core_input_action_jump_percent_9">90%로 이동</string>
+    <string name="core_input_action_skip_active_segment">현재 구간 건너뛰기</string>
+    <string name="core_input_action_cycle_subtitle_track">자막 트랙 전환</string>
+    <string name="core_input_action_cycle_audio_track">오디오 트랙 전환</string>
+    <string name="core_input_action_open_subtitle_menu">자막 메뉴 열기</string>
+    <string name="core_input_action_open_audio_menu">오디오 메뉴 열기</string>
+    <string name="core_input_key_comma">,</string>
+    <string name="core_input_key_period">.</string>
+    <string name="core_input_key_z">Z</string>
+    <string name="core_input_key_s">S</string>
+    <string name="core_input_key_a">A</string>
+    <string name="core_input_key_c">C</string>
+    <string name="core_input_key_0">0</string>
+    <string name="core_input_key_1">1</string>
+    <string name="core_input_key_2">2</string>
+    <string name="core_input_key_3">3</string>
+    <string name="core_input_key_4">4</string>
+    <string name="core_input_key_5">5</string>
+    <string name="core_input_key_6">6</string>
+    <string name="core_input_key_7">7</string>
+    <string name="core_input_key_8">8</string>
+    <string name="core_input_key_9">9</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
+    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
+    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
+    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
+    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
+    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
+    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
+    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
+    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
+    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
+    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
+    <string name="core_ui_seerr_issue_season">Season</string>
+    <string name="core_ui_seerr_issue_episode">Episode</string>
+    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
+    <string name="core_ui_seerr_issue_submit">Report issue</string>
+    <string name="core_ui_seerr_issue_sending">Reporting…</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
+    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
+    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">Available</string>
+    <string name="core_ui_seerr_collection_status_pending">Pending</string>
+    <string name="core_ui_seerr_collection_status_processing">Processing</string>
+
+    <string name="core_ui_see_all">모두 보기</string>
+    <string name="core_ui_seerr_discover_movies">영화</string>
+    <string name="core_ui_seerr_discover_tv">TV 프로그램</string>
+    <string name="core_ui_seerr_more_from_name">%1$s의 다른 작품</string>
+    <string name="core_ui_seerr_more_from_collection">이 컬렉션에 없는 작품</string>
+    <string name="releaseSearch_title">릴리스 검색</string>
+    <string name="releaseSearch_loading">인덱서 검색 중 — 최대 1분 정도 걸릴 수 있습니다.</string>
+    <string name="releaseSearch_empty">릴리스를 찾을 수 없음</string>
+    <string name="releaseSearch_cache_miss_body">서버에 캐시된 검색 결과가 만료되었습니다. 검색을 다시 실행하세요.</string>
+    <string name="releaseSearch_search_again">다시 검색</string>
+    <string name="releaseSearch_retry">재시도</string>
+    <string name="releaseSearch_sort_score">점수</string>
+    <string name="releaseSearch_sort_seeders">시더</string>
+    <string name="releaseSearch_sort_age">경과 시간</string>
+    <string name="releaseSearch_approved">승인됨</string>
+    <string name="releaseSearch_rejected">거부됨</string>
+    <string name="releaseSearch_grab_anyway">그래도 가져오기</string>
+    <string name="releaseSearch_grab_title">릴리스를 가져올까요?</string>
+    <string name="releaseSearch_grab_message">"%1$s"을(를) 다운로드 클라이언트로 전송할까요?</string>
+    <string name="releaseSearch_grab_rejected_message">"%1$s"이(가) 거부됨: %2$s. 그래도 가져올까요?</string>
+    <string name="releaseSearch_grab_sent">"%1$s" 가져오기를 전송했습니다</string>
+    <string name="releaseSearch_history_grabbed">이전에 가져옴</string>
+    <string name="releaseSearch_history_failed">이전에 실패함</string>
+    <string name="releaseSearch_full_season">시즌 전체</string>
+    <string name="releaseSearch_seeders_leechers">시더 %1$d · 리처 %2$d</string>
+    <string name="arrRelease_grab">강제 가져오기</string>
+    <string name="arrRelease_unknown_error">알 수 없는 오류</string>
 </resources>

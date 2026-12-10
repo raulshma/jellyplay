@@ -73,6 +73,7 @@ private fun AppearanceHubSection(
             val summaries = mapOf(
                 AppearanceRows.ThemeEntrance.id to appearanceThemeSummaryParts(preferences),
                 AppearanceRows.LibraryViewsEntrance.id to appearanceLibraryViewsSummaryParts(preferences),
+                AppearanceRows.MediaTagsEntrance.id to appearanceMediaTagsSummaryParts(),
                 AppearanceRows.DetailDisplayEntrance.id to appearanceDetailSummaryParts(preferences),
                 AppearanceRows.NavigationEntrance.id to appearanceNavigationSummaryParts(navPreferences),
             )

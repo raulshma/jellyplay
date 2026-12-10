@@ -122,6 +122,20 @@ data class PlayerUiPrefsState(
     val resumeChipMs: Long = 3_000L,
     /** The center prev/play/next cluster. Default on; off renders only the play button. */
     val showPrevNextButtons: Boolean = true,
+    /** Picture-in-Picture button visibility in the player controls. Default on. */
+    val pipButtonEnabled: Boolean = true,
+    /** Quick Jump-Back (seek undo) button visibility in the player controls. Default on. */
+    val jumpBackButtonEnabled: Boolean = true,
+    /** Desktop-only: auto-enter floating mini-PiP when the main window loses focus or minimizes. Default off. */
+    val desktopAutoPipOnFocusLoss: Boolean = false,
+    /** Seconds of continuous pause before the Pause Details overlay appears (0–60; 0 = immediate). */
+    val pauseDetailsDelaySeconds: Int = 0,
+    /** When true, tapping anywhere on the Pause Details overlay resumes playback immediately. */
+    val pauseDetailsTapToResume: Boolean = false,
+    /** Show community and critic rating pills in the player OSD header. Default on. */
+    val playerOsdRatingsEnabled: Boolean = true,
+    /** Show a 5-second content rating & advisory banner at playback start. Default off. */
+    val playbackAdvisoryCardEnabled: Boolean = false,
     /** The seek bar's thickness. Default DEFAULT. */
     val seekBarStyle: PlayerSeekBarStyle = PlayerSeekBarStyle.DEFAULT,
     /** The seek bar's buffered bands. Default on. */
@@ -158,7 +172,7 @@ data class PlayerUiPrefsState(
      * The playback performance profile (issue #186): AUTO detects the device
      * tier once; LOW/MEDIUM/HIGH pin it. A persisted preference — seeded from
      * the aggregate's playback slice (the `videoPerformanceProfile` leaf row)
-     * and written by the settings/sheet rows of the profile waves.
+     * and written by the settings/sheet rows of the profile batches.
      */
     val videoPerformanceProfile: VideoPerformanceProfile = VideoPerformanceProfile.AUTO,
     /**
@@ -176,7 +190,7 @@ data class PlayerUiPrefsState(
      * (the HIGH no-op) until a resolution lands.
      */
     val performanceTuning: VideoPerformanceTuning = VideoPerformanceTuning.NONE,
-    // ── The second QoL wave: transport/HUD cadence + preset mirrors. ──
+    // ── The second QoL batch: transport/HUD cadence + preset mirrors. ──
     /** The TV controls-auto-hide timeout multiplier. Default X2 (the long-standing doubling). */
     val tvTimeoutScale: TvTimeoutScale = TvTimeoutScale.X2,
     /** The pause-details panel's fade durations. Default DEFAULT (200/300ms). */

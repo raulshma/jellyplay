@@ -141,6 +141,8 @@ fun androidDetailsModule(context: Context): Module = module {
                 statusStore = get(),
                 featureGate = get(),
                 ratingsApi = get(),
+                dtddApi = get(),
+                wikidataApi = get(),
                 recommendationsApi = get(),
                 markersApi = get(),
             ),
@@ -153,6 +155,12 @@ fun androidDetailsModule(context: Context): Module = module {
             playlistEntriesReader = get(),
             offlinePlaylistEntries = get(),
             playlistRepository = get(),
+            // Spoiler Guard state — the core:data single.
+            spoilerGuardRepository = get(),
+            // Hidden Content state — the core:data single.
+            hiddenContentRepository = get(),
+            // Arr progress/import pickup — the core:data single.
+            arrProgressStore = get(),
         )
     }
     // #147 merge: Collection/Person VMs left commonMain when their closure
@@ -167,6 +175,9 @@ fun androidDetailsModule(context: Context): Module = module {
             imageUrlProvider = get(),
             artworkUrls = get(),
             mediaDownloadActions = get(),
+            discover = get(),
+            requestSupport = get(),
+            tmdbApiClient = get(),
         )
     }
     viewModel {
@@ -179,6 +190,10 @@ fun androidDetailsModule(context: Context): Module = module {
             artworkUrls = get(),
             mediaDownloadActions = get(),
             projections = get(),
+            discover = get(),
+            requestSupport = get(),
+            tmdbApiClient = get(),
+            wikidataRoutes = get(),
         )
     }
 }

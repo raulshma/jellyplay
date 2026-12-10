@@ -38,6 +38,20 @@ import com.raulshma.jellyplay.core.network.api.LiveTvApiClientImpl
 import com.raulshma.jellyplay.core.network.api.MediaInfoApiClient
 import com.raulshma.jellyplay.core.network.api.JellyPlayPluginApiClient
 import com.raulshma.jellyplay.core.network.api.JellyPlayAnalyticsRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayArrRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayHiddenContentRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayMaintenanceRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlaySeerrAutomationsRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayMediaTagsRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayCatchUpRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayDtddRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayWikidataRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayReviewsRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayLeavingSoonRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayOpsRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlaySocialRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlayVideoBookmarksRoutes
+import com.raulshma.jellyplay.core.network.api.JellyPlaySpoilerGuardRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayCapabilitiesRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayDeviceRegistryRoutes
 import com.raulshma.jellyplay.core.network.api.JellyPlayEventsRoutes
@@ -241,6 +255,20 @@ val networkJvmModule: Module = module {
     single<JellyPlayUserDataRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single<JellyPlayTranscodesRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single<JellyPlayAnalyticsRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayArrRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlaySpoilerGuardRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayHiddenContentRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayVideoBookmarksRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlaySocialRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayMaintenanceRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlaySeerrAutomationsRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayMediaTagsRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayCatchUpRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayDtddRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayWikidataRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayReviewsRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayLeavingSoonRoutes> { get<JellyPlayPluginApiClientImpl>() }
+    single<JellyPlayOpsRoutes> { get<JellyPlayPluginApiClientImpl>() }
     single { PluginApiClientImpl(get()) }
     single<PluginApiClient> { get<PluginApiClientImpl>() }
 
@@ -263,9 +291,19 @@ val networkJvmModule: Module = module {
     single<SeerrApiClient> { get<SeerrApiClientImpl>() }
     single { TmdbApiClientImpl(get()) }
     single<TmdbApiClient> { get<TmdbApiClientImpl>() }
-    single { RadarrApiClientImpl(get()) }
+    // *arr bridge: plugin-brokered servers rewrite to the plugin
+    // proxy with the JELLYFIN token — the same session reads the Seerr bridge
+    // above uses; direct servers are untouched.
+    single {
+        val engine = get<JellyfinApiEngine>()
+        com.raulshma.jellyplay.core.network.arr.ArrBridge(
+            jellyfinBaseUrl = { engine.activeServerAddress ?: engine.session.value?.server?.address },
+            jellyfinToken = { engine.session.value?.user?.accessToken },
+        )
+    }
+    single { RadarrApiClientImpl(get(), get()) }
     single<RadarrApiClient> { get<RadarrApiClientImpl>() }
-    single { SonarrApiClientImpl(get()) }
+    single { SonarrApiClientImpl(get(), get()) }
     single<SonarrApiClient> { get<SonarrApiClientImpl>() }
 
     single {

@@ -110,6 +110,49 @@ class ArrV3ClientWireTest {
         assertEquals("/api/v3/history?includeSeries=true", recordedPath())
     }
 
+    // ── GET /history for the Download History tab ────────────────────────────
+
+    @Test
+    fun `download history asks for the newest 200 rows with the queue identity params`() = runTest {
+        enqueueBody("""{"records":[]}""")
+        sonarr.getDownloadHistory(conn)
+        assertEquals(
+            "/api/v3/history?pageSize=200&sortKey=date&sortDirection=descending&includeSeries=true&includeEpisode=true",
+            recordedPath(),
+        )
+
+        enqueueBody("""{"records":[]}""")
+        radarr.getDownloadHistory(conn)
+        assertEquals(
+            "/api/v3/history?pageSize=200&sortKey=date&sortDirection=descending&includeMovie=true",
+            recordedPath(),
+        )
+    }
+
+    @Test
+    fun `download history keeps only imports and failures`() = runTest {
+        enqueueBody(
+            """
+            {"records":[
+              {"id":1,"eventType":"grabbed","series":{"id":4,"title":"Breaking Bad"}},
+              {"id":2,"eventType":"downloadFolderImported","downloadId":"guid-pack","date":"2026-02-02T03:04:05Z",
+               "series":{"id":4,"title":"Breaking Bad","tvdbId":81189},
+               "episode":{"id":60,"title":"Pilot","seasonNumber":1,"episodeNumber":1}},
+              {"id":3,"eventType":"DownloadFailed","series":{"id":4,"title":"Breaking Bad","tvdbId":81189}},
+              {"id":4,"eventType":"episodeFileRenamed","series":{"id":4,"title":"Breaking Bad"}}
+            ]}
+            """.trimIndent(),
+        )
+        val events = sonarr.getDownloadHistory(conn).getOrThrow()
+        assertEquals(listOf(2, 3), events.map { it.historyId }, "grabs, renames and any other event type are dropped at the seam")
+        assertEquals("downloadFolderImported", events[0].eventType, "the wire value rides through verbatim")
+        assertEquals("DownloadFailed", events[1].eventType, "matched case-insensitively, not rewritten")
+        assertEquals("guid-pack", events[0].downloadId)
+        assertEquals("Breaking Bad", events[0].title)
+        assertEquals(1, events[0].seasonNumber)
+        assertEquals(1, events[0].episodeNumber)
+    }
+
     // ── GET /blocklist sort keys (shared) ───────────────────────────────────
 
     @Test

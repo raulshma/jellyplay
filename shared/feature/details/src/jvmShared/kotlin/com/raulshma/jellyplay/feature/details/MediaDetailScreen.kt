@@ -1,8 +1,11 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -36,6 +39,8 @@ import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.seerr.IssueModal
+import com.raulshma.jellyplay.core.ui.components.seerr.SeerrIssueReportSheet
 import com.raulshma.jellyplay.core.model.MediaQuickActionScope
 import com.raulshma.jellyplay.core.model.PendingConfirmation
 import com.raulshma.jellyplay.core.model.PlaylistEntry
@@ -80,8 +85,17 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_se
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_series_unwatched_confirm_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_series_watched_confirm_message
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_series_watched_confirm_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_issue_reported
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_no_episodes_queued
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_watch_party_started
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hidden_confirm_message
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hidden_confirm_snooze
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hidden_confirm_title
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_disable_spoiler_guard
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_hide_everywhere
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_message
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_snooze
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_spoiler_guard_disable_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_split_versions
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_playlist_delete_confirm
@@ -116,6 +130,8 @@ fun MediaDetailScreen(
     onPersonClick: (personId: String) -> Unit,
     onNavigateToSeries: (seriesId: String) -> Unit,
     onManageSeries: (seriesId: String) -> Unit = {},
+    /** Open Manage Movie (Radarr) for a tracked movie item. */
+    onManageMovie: (itemId: String) -> Unit = {},
     onNavigate: (Route) -> Unit = {},
     onEditClick: (itemId: String) -> Unit = {},
     /** Seed for the series download sheet (route deep-link from a card
@@ -136,6 +152,11 @@ fun MediaDetailScreen(
     // can be merged into it (was previously a separate LaunchedEffect(itemId)).
     var activeTrailerKey by remember { mutableStateOf<String?>(null) }
     var activePlaylistDialog by remember { mutableStateOf<PlaylistDialogKind?>(null) }
+    // Spoiler Guard disable-confirm snooze opt-in — cleared on
+    // both confirm and dismiss so a stale check never rides the next ask.
+    var spoilerSnoozeChecked by remember { mutableStateOf(false) }
+    // Hidden Content hide-confirm snooze opt-in — same clearing rule.
+    var hiddenSnoozeChecked by remember { mutableStateOf(false) }
 
     // The POST_NOTIFICATIONS runtime-flow seam (Android actual fires the
     // Android 13+ system dialog when not granted; desktop is a no-op). The
@@ -162,6 +183,15 @@ fun MediaDetailScreen(
     val uiState by remember(viewModel) {
         viewModel.uiState.map { it.withoutLateEnrichments() }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(DetailUiState())
+
+    // Import pickup: an arrival naming this title's successor
+    // redirects the open detail in place.
+    LaunchedEffect(uiState.arrSuccessorItemId) {
+        val successor = uiState.arrSuccessorItemId
+        if (successor != null && successor != itemId) {
+            onItemClick(successor)
+        }
+    }
     // Download-lifecycle slice, slim projection: the always-composed
     // root needs only the button spinner + picker + downloaded-ids +
     // cellular-warning fields (they flow into DetailContentState below), so
@@ -401,6 +431,17 @@ fun MediaDetailScreen(
         resolve = { count -> pluralStringResource(Res.plurals.detail_episodes_queued, count, count) },
     )
 
+    // The report modal closes itself on an accepted report; the count bump
+    // is its confirmation cue (the holder cannot post a screen message).
+    var lastAcceptedReports by remember { mutableStateOf(0) }
+    LaunchedEffect(uiState.seerrTitleIssues.acceptedReports) {
+        val accepted = uiState.seerrTitleIssues.acceptedReports
+        if (accepted > lastAcceptedReports) {
+            lastAcceptedReports = accepted
+            snackbarHostState.showSnackbar(getString(Res.string.detail_msg_issue_reported))
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.messages.collect { message ->
             when (message) {
@@ -509,6 +550,10 @@ fun MediaDetailScreen(
             // item — the render gate for the request dialog below.
             val seerrRequest = uiState.seerrRequest
             val seerrDialogItem by viewModel.seerrRequestDialog.item.collectAsStateWithLifecycle()
+            // *arr holders' snapshots — the render gates for the
+            // release/add sheets below (target null = closed).
+            val arrReleaseSearch by viewModel.itemReleaseSearch.state.collectAsStateWithLifecycle()
+            val arrAddState by viewModel.arrAdd.state.collectAsStateWithLifecycle()
 
             // Seerr card loading state for prefetch animation: one root-level
             // bundle of the callback + loading state; descendant rows read them
@@ -876,7 +921,7 @@ fun MediaDetailScreen(
                     )
                 }
 
-                val seasonsCallbacks = remember(viewModel, seriesIdForSeasons, dispatchMarkPlayedAction) {
+                val seasonsCallbacks = remember(viewModel, seriesIdForSeasons, dispatchMarkPlayedAction, uiState.sonarrServersResolved, uiState.detail) {
                     SeasonsCallbacks(
                         onSeasonSelected = { seasonId: String ->
                             viewModel.onEvent(
@@ -896,10 +941,42 @@ fun MediaDetailScreen(
                         },
                         onMarkSeasonPlayed = { seasonId -> dispatchMarkPlayedAction(true, true, seasonId) },
                         onMarkSeasonUnplayed = { seasonId -> dispatchMarkPlayedAction(true, false, seasonId) },
+                        // The season eye-menu's release search (Sonarr resolved).
+                        canSearchSeasonReleases = uiState.sonarrServersResolved,
+                        onSearchSeasonReleases = { seasonNumber ->
+                            val loaded = uiState.detail
+                            if (loaded != null) {
+                                viewModel.onEvent(
+                                    DetailUiEvent.OpenItemReleaseSearch(
+                                        com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                                            kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR,
+                                            title = loaded.item.name.orEmpty(),
+                                            tvdbId = loaded.providerIds["tvdb"]?.toIntOrNull(),
+                                            seriesId = seriesIdForSeasons,
+                                            seasonNumber = seasonNumber,
+                                        ),
+                                    ),
+                                )
+                            }
+                        },
                     )
                 }
 
-                val userDataCallbacks = remember(viewModel, dispatchMarkPlayedAction) {
+                // Leaving Soon ⋮ state: the hoisted tag entry's
+                // Leaving fact gates Keep/Postpone; Mark/Request ride the
+                // repository gate (silent no-op when unconfigured).
+                val leavingSoonEntry = uiState.detail?.item?.let { currentItem ->
+                    com.raulshma.jellyplay.core.ui.components.LocalMediaTags.current.entryFor(currentItem)?.leaving
+                }
+                val userDataCallbacks = remember(
+                    viewModel,
+                    dispatchMarkPlayedAction,
+                    uiState.spoilerGuardEnabled,
+                    uiState.spoilerGuardToggleAvailable,
+                    uiState.hiddenContentEnabled,
+                    uiState.hiddenToggleAvailable,
+                    leavingSoonEntry,
+                ) {
                     UserDataCallbacks(
                         onToggleFavorite = { viewModel.onEvent(DetailUiEvent.ToggleFavorite) },
                         // dispatchMarkPlayedAction(isSeasonAction, toWatched, seasonId)
@@ -909,6 +986,19 @@ fun MediaDetailScreen(
                         onShowFromNextUp = { viewModel.onEvent(DetailUiEvent.ShowFromNextUp) },
                         onHideFromContinueWatching = { viewModel.onEvent(DetailUiEvent.HideFromContinueWatching) },
                         onShowFromContinueWatching = { viewModel.onEvent(DetailUiEvent.ShowFromContinueWatching) },
+                        spoilerGuardEnabled = uiState.spoilerGuardEnabled,
+                        canToggleSpoilerGuard = uiState.spoilerGuardToggleAvailable,
+                        onToggleSpoilerGuard = { viewModel.onEvent(DetailUiEvent.ToggleSpoilerGuard) },
+                        hiddenContentEnabled = uiState.hiddenContentEnabled,
+                        canToggleHiddenContent = uiState.hiddenToggleAvailable,
+                        onToggleHiddenContent = { viewModel.onEvent(DetailUiEvent.ToggleHiddenContent) },
+                        leavingSoonEntry = leavingSoonEntry,
+                        leavingSoonActionsAvailable = uiState.detail?.item?.mediaType == com.raulshma.jellyplay.core.model.MediaType.MOVIE ||
+                            uiState.detail?.item?.mediaType == com.raulshma.jellyplay.core.model.MediaType.SERIES,
+                        onKeepLeavingSoon = { viewModel.onEvent(DetailUiEvent.KeepLeavingSoon) },
+                        onPostponeLeavingSoon = { viewModel.onEvent(DetailUiEvent.PostponeLeavingSoon) },
+                        onMarkLeavingSoon = { viewModel.onEvent(DetailUiEvent.MarkLeavingSoon) },
+                        onRequestLeavingSoonRemoval = { viewModel.onEvent(DetailUiEvent.RequestLeavingSoonRemoval) },
                         onShowDetailUpNext = { viewModel.onEvent(DetailUiEvent.SetShowDetailUpNext(enabled = true)) },
                         onHideDetailUpNext = { viewModel.onEvent(DetailUiEvent.SetShowDetailUpNext(enabled = false)) },
                         onHideFranchiseRow = { collectionId ->
@@ -932,6 +1022,32 @@ fun MediaDetailScreen(
                             viewModel.seerrRequestDialog.open(item)
                         },
                         onVideoClick = onVideoClick,
+                        onReportIssue = { viewModel.onEvent(DetailUiEvent.OpenIssueReport) },
+                    )
+                }
+
+                // *arr item-menu openers: targets are built from the
+                // loaded detail at tap time (the holder resolves episode/
+                // season series-tvdb ids from the parent series id).
+                val arrCallbacks = remember(viewModel) {
+                    ArrCallbacks(
+                        onAddToArr = {
+                            viewModel.uiState.value.detail?.let { loaded ->
+                                arrAddTargetOf(loaded)?.let { target ->
+                                    viewModel.onEvent(DetailUiEvent.OpenArrAdd(target))
+                                }
+                            }
+                        },
+                        onSearchReleases = {
+                            viewModel.uiState.value.detail?.let { loaded ->
+                                arrReleaseTargetOf(loaded)?.let { target ->
+                                    viewModel.onEvent(DetailUiEvent.OpenItemReleaseSearch(target))
+                                }
+                            }
+                        },
+                        onLoadTitleStatus = {
+                            viewModel.onEvent(DetailUiEvent.LoadArrTitleStatus)
+                        },
                     )
                 }
 
@@ -944,7 +1060,7 @@ fun MediaDetailScreen(
 
                 val navigationCallbacks = remember(
                     onItemClick, onPersonClick, onNavigateToSeries, onNavigate, onEditClick,
-                    onManageSeries, onBack, itemId,
+                    onManageSeries, onManageMovie, onBack, itemId,
                 ) {
                     NavigationCallbacks(
                         onBack = onBack,
@@ -956,6 +1072,10 @@ fun MediaDetailScreen(
                         },
                         onNavigateToSeries = onNavigateToSeries,
                         onManageSeries = { onManageSeries(itemId) },
+                        onManageMovie = { onManageMovie(itemId) },
+                        onOpenVideoBookmarks = {
+                            onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.VideoBookmarks)
+                        },
                         onEditClick = { onEditClick(itemId) },
                     )
                 }
@@ -1032,6 +1152,7 @@ fun MediaDetailScreen(
                     screenCallbacks,
                     metadataCallbacks,
                     playlistCallbacks,
+                    arrCallbacks,
                 ) {
                     DetailContentCallbacks(
                         artwork = artworkCallbacks,
@@ -1045,6 +1166,7 @@ fun MediaDetailScreen(
                         screen = screenCallbacks,
                         metadata = metadataCallbacks,
                         playlist = playlistCallbacks,
+                        arr = arrCallbacks,
                     )
                 }
 
@@ -1106,10 +1228,61 @@ fun MediaDetailScreen(
                     SeerrRequestDialog(
                         item = item,
                         snapshot = seerrRequest,
-                        onConfirm = { (serverId, profileId, rootFolder, tags, seasons) ->
-                            viewModel.seerrRequests.requestMedia(item, seasons, serverId, profileId, rootFolder, tags)
+                        onConfirm = { (serverId, profileId, rootFolder, tags, seasons, tvdbId) ->
+                            viewModel.seerrRequests.requestMedia(item, seasons, serverId, profileId, rootFolder, tags, tvdbId)
                         },
                         onDismiss = { viewModel.seerrRequestDialog.dismiss() },
+                    )
+                }
+
+                // *arr sheets — the item-menu release search (the
+                // core:ui sheet the queue screen shares) and the Add sheet,
+                // both gated on their holder's frozen-at-open target.
+                arrReleaseSearch.target?.let { target ->
+                    com.raulshma.jellyplay.core.ui.components.arr.ReleaseSearchSheet(
+                        subtitle = target.title,
+                        sheet = arrReleaseSearch.sheet,
+                        onDismiss = { viewModel.itemReleaseSearch.dismiss() },
+                        onSearchAgain = { viewModel.itemReleaseSearch.searchAgain() },
+                        onSortSelected = { viewModel.itemReleaseSearch.selectSort(it) },
+                        onToggleInfo = { viewModel.itemReleaseSearch.toggleInfo(it) },
+                        onRequestGrab = { viewModel.itemReleaseSearch.requestGrab(it) },
+                        onDismissGrabDialog = { viewModel.itemReleaseSearch.dismissGrabDialog() },
+                        onConfirmGrab = { viewModel.itemReleaseSearch.confirmGrab() },
+                    )
+                }
+                arrAddState.target?.let {
+                    ArrAddSheet(
+                        state = arrAddState,
+                        holder = viewModel.arrAdd,
+                    )
+                }
+
+                // Seerr report-issue modal — hosted off the holder's single
+                // modal slot (reports/form, or one report's thread).
+                val titleIssues = uiState.seerrTitleIssues
+                if (titleIssues.modal != IssueModal.Closed) {
+                    val loadedItem = uiState.detail?.item
+                    SeerrIssueReportSheet(
+                        state = titleIssues,
+                        title = loadedItem?.name.orEmpty(),
+                        isTv = loadedItem?.mediaType == MediaType.SERIES ||
+                            loadedItem?.mediaType == MediaType.SEASON ||
+                            loadedItem?.mediaType == MediaType.EPISODE,
+                        onReport = { type, season, episode, message ->
+                            viewModel.onEvent(DetailUiEvent.SubmitIssueReport(type, season, episode, message))
+                        },
+                        onOpenIssue = { viewModel.onEvent(DetailUiEvent.OpenIssueThread(it)) },
+                        onComment = { viewModel.onEvent(DetailUiEvent.CommentOnIssue(it)) },
+                        onSetOpen = { viewModel.onEvent(DetailUiEvent.SetIssueOpen(it)) },
+                        onSetOpenWithComment = { open, comment ->
+                            viewModel.onEvent(DetailUiEvent.SetIssueOpen(open, comment))
+                        },
+                        onRetry = { viewModel.onEvent(DetailUiEvent.OpenIssueReport) },
+                        onRetryThread = { viewModel.onEvent(DetailUiEvent.RetryIssueThread) },
+                        onDismiss = { viewModel.onEvent(DetailUiEvent.DismissIssueReport) },
+                        defaultSeason = loadedItem?.seasonNumber ?: 0,
+                        defaultEpisode = loadedItem?.episodeNumber ?: 0,
                     )
                 }
             } // CompositionLocalProvider
@@ -1321,6 +1494,70 @@ fun MediaDetailScreen(
             if (viewModel.metadataAdmin.mutationCount.value > 0) {
                 viewModel.onEvent(DetailUiEvent.ForceRefresh)
             }
+        }
+
+        // ── Spoiler Guard disable confirm: turning protection off
+        // asks first, with the 15-minute snooze opt-in beside the copy. ──
+        if (uiState.spoilerDisableConfirmPending) {
+            ConfirmDialog(
+                title = stringResource(Res.string.detail_spoiler_guard_disable_title),
+                message = stringResource(Res.string.detail_spoiler_guard_disable_message),
+                confirmText = stringResource(Res.string.detail_option_disable_spoiler_guard),
+                dismissText = stringResource(CoreUiRes.string.core_cancel),
+                onConfirm = {
+                    val snooze = spoilerSnoozeChecked
+                    spoilerSnoozeChecked = false
+                    viewModel.onEvent(DetailUiEvent.ConfirmSpoilerDisable(snooze = snooze))
+                },
+                onDismiss = {
+                    spoilerSnoozeChecked = false
+                    viewModel.onEvent(DetailUiEvent.DismissSpoilerDisable)
+                },
+                content = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = spoilerSnoozeChecked,
+                            onCheckedChange = { spoilerSnoozeChecked = it },
+                        )
+                        Text(
+                            text = stringResource(Res.string.detail_spoiler_guard_disable_snooze),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                },
+            )
+        }
+
+        // ── Hidden Content hide confirm: hiding everywhere asks
+        // first, with the 15-minute snooze opt-in beside the copy. ──
+        if (uiState.hiddenHideConfirmPending) {
+            ConfirmDialog(
+                title = stringResource(Res.string.detail_hidden_confirm_title),
+                message = stringResource(Res.string.detail_hidden_confirm_message),
+                confirmText = stringResource(Res.string.detail_option_hide_everywhere),
+                dismissText = stringResource(CoreUiRes.string.core_cancel),
+                onConfirm = {
+                    val snooze = hiddenSnoozeChecked
+                    hiddenSnoozeChecked = false
+                    viewModel.onEvent(DetailUiEvent.ConfirmHiddenHide(snooze = snooze))
+                },
+                onDismiss = {
+                    hiddenSnoozeChecked = false
+                    viewModel.onEvent(DetailUiEvent.DismissHiddenHide)
+                },
+                content = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = hiddenSnoozeChecked,
+                            onCheckedChange = { hiddenSnoozeChecked = it },
+                        )
+                        Text(
+                            text = stringResource(Res.string.detail_hidden_confirm_snooze),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                },
+            )
         }
 
         // ── Split versions confirm (⋮ menu, admin). Splitting dissolves the
@@ -1742,4 +1979,69 @@ fun rememberMediaDetailPlaybackSeams(): MediaDetailPlaybackSeams = MediaDetailPl
 private enum class PlaylistDialogKind {
     RENAME,
     DELETE_CONFIRM,
+}
+
+/**
+ * The Add-to-*arr target for the loaded [detail]: movies key off
+ * tmdb, series off tvdb; other kinds have no add verb. Null when the
+ * identity the kind needs is absent (the menu gate already hides those).
+ */
+private fun arrAddTargetOf(
+    detail: com.raulshma.jellyplay.core.model.MediaDetail,
+): com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget? {
+    val item = detail.item
+    return when (item.mediaType) {
+        com.raulshma.jellyplay.core.model.MediaType.MOVIE -> {
+            val tmdbId = resolveTmdbId(detail) ?: return null
+            com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR,
+                title = item.name.orEmpty(),
+                tmdbId = tmdbId,
+            )
+        }
+        com.raulshma.jellyplay.core.model.MediaType.SERIES -> {
+            val tvdbId = detail.providerIds["tvdb"]?.toIntOrNull() ?: return null
+            com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR,
+                title = item.name.orEmpty(),
+                tvdbId = tvdbId,
+            )
+        }
+        else -> null
+    }
+}
+
+/**
+ * The release-search target for the loaded [detail]: tracked
+ * movies key off tmdb; episodes key off season/episode numbers + the
+ * parent series id (the holder resolves its tvdb id). Null for other kinds.
+ */
+private fun arrReleaseTargetOf(
+    detail: com.raulshma.jellyplay.core.model.MediaDetail,
+): com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget? {
+    val item = detail.item
+    return when (item.mediaType) {
+        com.raulshma.jellyplay.core.model.MediaType.MOVIE -> {
+            val tmdbId = resolveTmdbId(detail) ?: return null
+            com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.RADARR,
+                title = item.name.orEmpty(),
+                tmdbId = tmdbId,
+            )
+        }
+        com.raulshma.jellyplay.core.model.MediaType.EPISODE -> {
+            if (item.seasonNumber == null || item.episodeNumber == null) {
+                null
+            } else {
+                com.raulshma.jellyplay.core.model.arr.ArrReleaseTarget(
+                    kind = com.raulshma.jellyplay.core.model.arr.ArrServiceKind.SONARR,
+                    title = item.name.orEmpty(),
+                    seriesId = item.seriesId,
+                    seasonNumber = item.seasonNumber,
+                    episodeNumber = item.episodeNumber,
+                )
+            }
+        }
+        else -> null
+    }
 }

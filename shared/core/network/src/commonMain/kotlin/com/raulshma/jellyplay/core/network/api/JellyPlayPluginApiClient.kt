@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonElement
  * Split from the other families so the sync engine (data layer) can depend on
  * THIS interface alone, mirroring the NewsletterApiClient pass-through idiom.
  *
- * Since the roles wave, THIS type is the FAMILY composite: it extends every
+ * Since the roles endpoints landed, THIS type is the FAMILY composite: it extends every
  * role interface in [JellyPlayPluginApiRoles] (one per docs/CONTRACT.md
  * contract area) and adds nothing of its own. ADR-0010 §5 stands — all routes
  * ride the one family impl ([JellyPlayPluginApiClientImpl]) over the raw
@@ -34,7 +34,21 @@ interface JellyPlayPluginApiClient :
     JellyPlayRowsRoutes,
     JellyPlayUserDataRoutes,
     JellyPlayTranscodesRoutes,
-    JellyPlayAnalyticsRoutes
+    JellyPlayAnalyticsRoutes,
+    JellyPlayArrRoutes,
+    JellyPlaySpoilerGuardRoutes,
+    JellyPlayHiddenContentRoutes,
+    JellyPlayVideoBookmarksRoutes,
+    JellyPlaySocialRoutes,
+    JellyPlayMaintenanceRoutes,
+    JellyPlaySeerrAutomationsRoutes,
+    JellyPlayMediaTagsRoutes,
+    JellyPlayCatchUpRoutes,
+    JellyPlayDtddRoutes,
+    JellyPlayWikidataRoutes,
+    JellyPlayReviewsRoutes,
+    JellyPlayLeavingSoonRoutes,
+    JellyPlayOpsRoutes
 
 @Serializable
 data class JellyPlayRatingEntry(
@@ -289,7 +303,7 @@ data class JellyPlaySettingsBatchResult(
 )
 
 // ---------------------------------------------------------------------------
-// sync status / history / admin overview (the `jellyplay/sync/*` wave) — the
+// sync status / history / admin overview (the `jellyplay/sync/*` routes) — the
 // usage-and-ledger face of the settings-sync engine. Every shape carries
 // defaults so a payload trimmed by an older plugin still decodes.
 // ---------------------------------------------------------------------------
@@ -385,7 +399,7 @@ data class JellyPlaySyncAdminUser(
 )
 
 // ---------------------------------------------------------------------------
-// restore points (the `jellyplay/settings/snapshots` wave) — the rolling
+// restore points (the `jellyplay/settings/snapshots` routes) — the rolling
 // per-user server-side snapshots of the WHOLE synced store. Defaults keep a
 // payload trimmed by an older plugin decoding.
 // ---------------------------------------------------------------------------
@@ -433,7 +447,7 @@ data class JellyPlaySnapshotProfile(
 )
 
 // ---------------------------------------------------------------------------
-// admin analytics (the `jellyplay/admin/analytics/*` wave) — the play-history
+// admin analytics (the `jellyplay/admin/analytics/*` routes) — the play-history
 // aggregates the plugin computes server-side. Every shape carries defaults so
 // a payload trimmed by an older plugin still decodes.
 // ---------------------------------------------------------------------------
@@ -520,10 +534,10 @@ data class JellyPlayAnalyticsSession(
 )
 
 // ---------------------------------------------------------------------------
-// my analytics (the `jellyplay/analytics/me` wave) — the signed-in user's own
+// my analytics (the `jellyplay/analytics/me` routes) — the signed-in user's own
 // face of the play-history aggregates (the admin overview's per-user slice).
 // Every shape carries defaults so a payload trimmed by an older plugin still
-// decodes; the per-day / top-item rows reuse the admin wave's DTOs verbatim.
+// decodes; the per-day / top-item rows reuse the admin endpoints' DTOs verbatim.
 // ---------------------------------------------------------------------------
 
 /** The user's own analytics overview: window totals, per-day split, top items. */
@@ -547,7 +561,7 @@ data class JellyPlayMyAnalyticsTotals(
 /**
  * One row of the device registry (`GET jellyplay/devices`). The registry-v7
  * fields ([model], [caps], [revoked], [push]) are additive with defaults, so
- * a payload from a pre-registry-wave plugin still decodes; [push] (holding
+ * a payload from a pre-registry plugin still decodes; [push] (holding
  * the secret endpoint URL) is only ever present on the caller's OWN rows.
  */
 @Serializable
@@ -630,6 +644,662 @@ data class JellyPlaySeerrStatus(
     val serverUrl: String? = null,
     val linked: Boolean = false,
     val createdAt: Long? = null,
+)
+
+/** One key-free *arr-bridge server row (`GET jellyplay/arr/servers`) — the stored key never crosses. */
+@Serializable
+data class JellyPlayArrServerEntry(
+    val id: Long,
+    val kind: String,
+    val name: String,
+    val baseUrl: String,
+    val enabled: Boolean = true,
+    val hasApiKey: Boolean = false,
+)
+
+@Serializable
+data class JellyPlayArrServersResult(
+    val servers: List<JellyPlayArrServerEntry> = emptyList(),
+)
+
+/** One per-instance path mapping row (`GET jellyplay/arr/pathMappings`). */
+@Serializable
+data class JellyPlayArrPathMappingEntry(
+    val id: Long,
+    val serverId: Long,
+    val jellyfinPath: String,
+    val arrPath: String,
+)
+
+@Serializable
+data class JellyPlayArrPathMappingsResult(
+    val mappings: List<JellyPlayArrPathMappingEntry> = emptyList(),
+)
+
+/** The admin reachability probe outcome (`GET jellyplay/arr/servers/{id}/status`). */
+@Serializable
+data class JellyPlayArrProbe(
+    val id: Long,
+    val reachable: Boolean,
+    val statusCode: Int? = null,
+)
+
+/**
+ * One tolerant Shoko v3 Episode row — every field optional so an
+ * upstream shape drift degrades to coordinate-only calendar rows instead
+ * of a decode failure. Title spellings ride both `title` and `name`
+ * (and `seriesTitle` when the payload embeds it); the impl folds them.
+ */
+@Serializable
+data class JellyPlayShokoEpisodeEntry(
+    val id: Int? = null,
+    val seriesID: Int? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeType: String? = null,
+    val airDate: String? = null,
+    val title: String? = null,
+    val name: String? = null,
+    val seriesTitle: String? = null,
+)
+
+/** One Spoiler Guard protection row (`GET jellyplay/spoiler/guard`). */
+@Serializable
+data class JellyPlaySpoilerGuardEntry(
+    val itemId: String,
+    val kind: String,
+    val tmdbId: String? = null,
+    val tvdbId: String? = null,
+    val enabled: Boolean = true,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlaySpoilerGuardResult(
+    val guard: List<JellyPlaySpoilerGuardEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlaySpoilerEntryResult(
+    val entry: JellyPlaySpoilerGuardEntry? = null,
+)
+
+/** One pending Seerr pre-arm row (`GET jellyplay/spoiler/pending`). */
+@Serializable
+data class JellyPlaySpoilerPendingEntry(
+    val providerKey: String,
+    val mediaType: String,
+    val title: String? = null,
+    val createdAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlaySpoilerPendingResult(
+    val pending: List<JellyPlaySpoilerPendingEntry> = emptyList(),
+)
+
+/** One category override row (`GET jellyplay/spoiler/overrides`). */
+@Serializable
+data class JellyPlaySpoilerOverrideEntry(
+    val category: String,
+    val reveal: Boolean,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlaySpoilerOverridesResult(
+    val overrides: List<JellyPlaySpoilerOverrideEntry> = emptyList(),
+    val advancedMode: Boolean = false,
+)
+
+/** One hidden-content row (`GET jellyplay/hidden`). */
+@Serializable
+data class JellyPlayHiddenEntry(
+    val itemId: String,
+    val targetType: String,
+    val scope: String,
+    val seriesId: String? = null,
+    val createdAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlayHiddenResult(
+    val hidden: List<JellyPlayHiddenEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayHiddenEntryResult(
+    val entry: JellyPlayHiddenEntry? = null,
+)
+
+@Serializable
+data class JellyPlayHiddenClearedResult(
+    val cleared: Int = 0,
+)
+
+/** One video bookmark row (`GET jellyplay/video-bookmarks`). */
+@Serializable
+data class JellyPlayVideoBookmarkEntry(
+    val id: String,
+    val itemId: String,
+    val timestampTicks: Long,
+    val label: String = "",
+    val tmdbId: String? = null,
+    val tvdbId: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val matchKind: String = "exact",
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class JellyPlayVideoBookmarksResult(
+    val bookmarks: List<JellyPlayVideoBookmarkEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayVideoBookmarkEntryResult(
+    val entry: JellyPlayVideoBookmarkEntry? = null,
+)
+
+/** One household review row (`GET jellyplay/reviews`). */
+@Serializable
+data class JellyPlayUserReviewEntry(
+    val id: String,
+    val userId: String,
+    val userName: String = "",
+    val itemId: String,
+    val rating: Double? = null,
+    val body: String = "",
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+    val mine: Boolean = false,
+)
+
+@Serializable
+data class JellyPlayReviewsResult(
+    val reviews: List<JellyPlayUserReviewEntry> = emptyList(),
+    val householdAverage: Double? = null,
+)
+
+@Serializable
+data class JellyPlayUserReviewEntryResult(
+    val entry: JellyPlayUserReviewEntry? = null,
+)
+
+/** One activity-feed sighting (`GET jellyplay/activity`). */
+@Serializable
+data class JellyPlayActivityEntry(
+    val id: Long,
+    val userId: String,
+    val userName: String = "",
+    val itemId: String,
+    val itemName: String = "",
+    val kind: String,
+    val detail: String? = null,
+    val ts: Long = 0,
+)
+
+@Serializable
+data class JellyPlayActivityResult(
+    val activity: List<JellyPlayActivityEntry> = emptyList(),
+)
+
+/** The evaluated maintenance state (`GET jellyplay/maintenance[/public]`). */
+@Serializable
+data class JellyPlayMaintenanceEntry(
+    val active: Boolean = false,
+    val mode: String = "manual",
+    val message: String = "",
+    val endsAt: Long? = null,
+    val dailyStartMinute: Int? = null,
+    val dailyEndMinute: Int? = null,
+    val lockMode: String? = null,
+    val lockedCount: Int = 0,
+)
+
+@Serializable
+data class JellyPlayMaintenanceResult(
+    val state: JellyPlayMaintenanceEntry? = null,
+)
+
+/** One *arr queue progress row (`GET jellyplay/arr/progress`). */
+@Serializable
+data class JellyPlayArrProgressEntry(
+    val key: String,
+    val fraction: Float = 0f,
+    val state: String = "",
+    val kind: String = "",
+)
+
+@Serializable
+data class JellyPlayArrProgressResult(
+    val progress: List<JellyPlayArrProgressEntry> = emptyList(),
+)
+
+/** One Seerr permission-audit row (`GET jellyplay/seerrautomation/audit`). */
+@Serializable
+data class JellyPlaySeerrAuditEntry(
+    val jellyfinUserId: String,
+    val jellyfinUsername: String = "",
+    val jellyfinIsAdmin: Boolean = false,
+    val hasSeerrAccount: Boolean = false,
+    val seerrUsername: String? = null,
+    val seerrPermissions: Int? = null,
+    val mismatch: Boolean = false,
+)
+
+@Serializable
+data class JellyPlaySeerrAuditResult(
+    val audit: List<JellyPlaySeerrAuditEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlaySeerrImportResult(
+    val created: Int = 0,
+)
+
+@Serializable
+data class JellyPlaySeerrWatchlistSyncResult(
+    val added: Int = 0,
+    val removed: Int = 0,
+)
+
+/** One named-rating fact (`tag-cache` entries). */
+@Serializable
+data class JellyPlayTagNamedRating(
+    val source: String,
+    val value: Double = 0.0,
+    val scaleMax: Int = 10,
+    val votes: Int? = null,
+)
+
+/** One logo fact (`tag-cache` entries). */
+@Serializable
+data class JellyPlayTagLogo(
+    val label: String = "",
+    val kind: String = "",
+)
+
+/** Quality-group stream facts (`tag-cache` entries). */
+@Serializable
+data class JellyPlayTagStreamFacts(
+    val resolution: String? = null,
+    val interlaced: Boolean = false,
+    val source: String? = null,
+    val edition: String? = null,
+    val versions: Int = 1,
+    val videoCodecs: List<String> = emptyList(),
+    val hdrFormats: List<String> = emptyList(),
+    val audioCodecs: List<String> = emptyList(),
+    val runtimeTicks: Long? = null,
+    val aspectRatio: String? = null,
+    val frameRate: Double? = null,
+    val bitrateBps: Long? = null,
+    val is3D: Boolean = false,
+    val mixedQuality: Boolean = false,
+)
+
+/** People-tag facts (`tag-cache` person entries). */
+@Serializable
+data class JellyPlayTagPeople(
+    val age: Int? = null,
+    val deathDate: Long? = null,
+    val birthPlace: String? = null,
+    val ageAtRelease: Int? = null,
+)
+
+/** Leaving-soon fact (`tag-cache` entries). */
+@Serializable
+data class JellyPlayTagLeaving(
+    val leavesAt: Long = 0,
+    val providerKey: String = "",
+)
+
+/** One precomputed tag entry (`GET jellyplay/tag-cache…`). */
+@Serializable
+data class JellyPlayTagCacheEntry(
+    val itemId: String,
+    val type: String = "",
+    val tmdbId: String? = null,
+    val seriesTmdbId: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val seriesId: String? = null,
+    val libraryId: String? = null,
+    val genres: List<String> = emptyList(),
+    val communityRating: Double? = null,
+    val criticRating: Double? = null,
+    val officialRating: String? = null,
+    val namedRatings: List<JellyPlayTagNamedRating> = emptyList(),
+    val awards: List<String> = emptyList(),
+    val logos: List<JellyPlayTagLogo> = emptyList(),
+    val audioLanguages: List<String> = emptyList(),
+    val partialAudioLanguages: List<String> = emptyList(),
+    val subtitleLanguages: List<String> = emptyList(),
+    val sdhSubtitleLanguages: List<String> = emptyList(),
+    val stream: JellyPlayTagStreamFacts? = null,
+    val status: String? = null,
+    val dateCreated: Long? = null,
+    val premiereDate: Long? = null,
+    val latestEpisodeAdded: Long? = null,
+    val latestEpisodeAired: Long? = null,
+    val nextEpisodePremiere: Long? = null,
+    val seasonPremiereSeason: Int? = null,
+    val seasonPremiereAired: Long? = null,
+    val episodeIsLast: Boolean? = null,
+    val customTags: List<String> = emptyList(),
+    val people: JellyPlayTagPeople? = null,
+    val leaving: JellyPlayTagLeaving? = null,
+    val lookJson: String? = null,
+    val revision: Long = 0,
+)
+
+@Serializable
+data class JellyPlayTagCacheItemResult(
+    val entry: JellyPlayTagCacheEntry? = null,
+)
+
+@Serializable
+data class JellyPlayTagCacheDeltaResult(
+    val entries: List<JellyPlayTagCacheEntry> = emptyList(),
+    val filterRevision: String = "",
+    val stripDigest: String = "",
+    val knownStripMatches: Boolean = false,
+    val full: Boolean = false,
+    val headRevision: Long = 0,
+    val facets: Map<String, Map<String, Int>>? = null,
+)
+
+/** One admin look override (`jellyplay/tag-cache/look-overrides`). */
+@Serializable
+data class JellyPlayTagLookOverrideEntry(
+    val itemId: String,
+    val scope: String = "item",
+    val lookJson: String = "",
+    val updatedAt: Long = 0,
+    val updatedBy: String = "",
+)
+
+@Serializable
+data class JellyPlayTagLookOverridesResult(
+    val overrides: List<JellyPlayTagLookOverrideEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayTagLookOverrideResult(
+    val entry: JellyPlayTagLookOverrideEntry? = null,
+)
+
+@Serializable
+data class JellyPlayTagCacheRebuildResult(
+    val built: Int = 0,
+)
+
+/** One Catch Up deck-action sighting (`GET jellyplay/catchup/feed`). */
+@Serializable
+data class JellyPlayCatchUpEntry(
+    val id: Long,
+    val userId: String,
+    val userName: String = "",
+    val itemId: String,
+    val itemName: String = "",
+    val action: String = "",
+    val ts: Long = 0,
+)
+
+@Serializable
+data class JellyPlayCatchUpFeedResult(
+    val entries: List<JellyPlayCatchUpEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayCatchUpDismissedResult(
+    val itemIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayCatchUpUserSummary(
+    val userId: String,
+    val userName: String = "",
+    val watched: Int = 0,
+    val dismissed: Int = 0,
+    val watchlisted: Int = 0,
+)
+
+@Serializable
+data class JellyPlayCatchUpTopTitle(
+    val itemId: String,
+    val title: String = "",
+    val count: Int = 0,
+)
+
+@Serializable
+data class JellyPlayCatchUpSummaryEntry(
+    val users: List<JellyPlayCatchUpUserSummary> = emptyList(),
+    val topWatched: List<JellyPlayCatchUpTopTitle> = emptyList(),
+    val topDismissed: List<JellyPlayCatchUpTopTitle> = emptyList(),
+    val topWatchlisted: List<JellyPlayCatchUpTopTitle> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayCatchUpSummaryResult(
+    val summary: JellyPlayCatchUpSummaryEntry? = null,
+)
+
+/** One DoesTheDogDie topic verdict (`GET jellyplay/dtdd/warnings`). */
+@Serializable
+data class JellyPlayDtddTopic(
+    val id: Int,
+    val name: String = "",
+    val yes: Int = 0,
+    val no: Int = 0,
+)
+
+@Serializable
+data class JellyPlayDtddWarningsEntry(
+    val mediaType: String = "movie",
+    val tmdbId: String = "",
+    val found: Boolean = false,
+    val confirmed: Boolean = false,
+    val name: String? = null,
+    val topics: List<JellyPlayDtddTopic> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayDtddWarningsResult(
+    val warnings: JellyPlayDtddWarningsEntry? = null,
+)
+
+@Serializable
+data class JellyPlayDtddCatalogTopicEntry(
+    val id: Int,
+    val name: String = "",
+    val category: String = "",
+    val group: String = "",
+)
+
+@Serializable
+data class JellyPlayDtddCatalogResult(
+    val topics: List<JellyPlayDtddCatalogTopicEntry> = emptyList(),
+)
+
+/** One Wikidata award claim (`GET jellyplay/wikidata/awards|person-awards`). */
+@Serializable
+data class JellyPlayWikidataAwardEntry(
+    val award: String,
+    val result: String = "",
+    val year: Int? = null,
+    val recipients: List<String> = emptyList(),
+    val works: List<String> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayWikidataAwardsEntry(
+    val cacheKey: String = "",
+    val found: Boolean = false,
+    val awards: List<JellyPlayWikidataAwardEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayWikidataAwardsResult(
+    val awards: JellyPlayWikidataAwardsEntry? = null,
+)
+
+@Serializable
+data class JellyPlayAwardRibbonsEntry(
+    val certifiedFresh: Boolean = false,
+    val letterboxdRank: Int? = null,
+)
+
+@Serializable
+data class JellyPlayAwardRibbonsResult(
+    val ribbons: JellyPlayAwardRibbonsEntry? = null,
+)
+
+/** One AniList review (`GET jellyplay/anilist/reviews`). */
+@Serializable
+data class JellyPlayAniListReviewEntry(
+    val author: String? = null,
+    val authorUrl: String? = null,
+    val summary: String? = null,
+    val body: String = "",
+    val score: Int? = null,
+    val rating: Int = 0,
+    val ratingAmount: Int = 0,
+    val createdAt: String? = null,
+    val url: String? = null,
+)
+
+@Serializable
+data class JellyPlayAniListReviewsEntry(
+    val siteUrl: String? = null,
+    val reviews: List<JellyPlayAniListReviewEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayAniListReviewsResult(
+    val reviews: JellyPlayAniListReviewsEntry? = null,
+)
+
+@Serializable
+data class JellyPlayTranslationResultEntry(
+    val translated: String = "",
+    val target: String = "",
+)
+
+@Serializable
+data class JellyPlayTranslationResult(
+    val result: JellyPlayTranslationResultEntry? = null,
+)
+
+@Serializable
+data class JellyPlayTranslationLanguagesResult(
+    val languages: List<String> = emptyList(),
+)
+
+/** One dated removal (`GET jellyplay/leaving-soon`). */
+@Serializable
+data class JellyPlayLeavingSoonEntry(
+    val itemKey: String,
+    val jellyfinItemId: String? = null,
+    val title: String = "",
+    val leavesAt: Long = 0,
+    val providerKey: String = "",
+    val sizeBytes: Long = 0,
+)
+
+@Serializable
+data class JellyPlayLeavingSoonResult(
+    val entries: List<JellyPlayLeavingSoonEntry> = emptyList(),
+    val totalReclaimableBytes: Long = 0,
+)
+
+@Serializable
+data class JellyPlayLeavingSoonRefreshResult(
+    val count: Int = 0,
+)
+
+/** Server branding face (`jellyplay/branding`). */
+@Serializable
+data class JellyPlayBrandingEntry(
+    val enabled: Boolean = false,
+    val logoUrl: String? = null,
+    val splashUrl: String? = null,
+    val bannerUrl: String? = null,
+    val serverName: String? = null,
+)
+
+@Serializable
+data class JellyPlayBrandingResult(
+    val branding: JellyPlayBrandingEntry? = null,
+)
+
+/** One live session (`GET jellyplay/sessions/active`). */
+@Serializable
+data class JellyPlayActiveSessionEntry(
+    val userId: String? = null,
+    val userName: String? = null,
+    val deviceName: String? = null,
+    val clientName: String? = null,
+    val itemId: String? = null,
+    val itemName: String? = null,
+    val mediaType: String? = null,
+    val playMethod: String? = null,
+    val transcodeReasons: List<String> = emptyList(),
+    val progressPercent: Int? = null,
+    val isPaused: Boolean = false,
+    val remoteEndPoint: String? = null,
+)
+
+@Serializable
+data class JellyPlayActiveSessionsResult(
+    val sessions: List<JellyPlayActiveSessionEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayCacheEpochResult(
+    val epoch: Long = 0,
+)
+
+@Serializable
+data class JellyPlayWhatsNewEntry(
+    val id: String,
+    val title: String = "",
+    val settingKey: String? = null,
+    val routeKind: String = "",
+    val version: String = "",
+)
+
+@Serializable
+data class JellyPlayWhatsNewResult(
+    val entries: List<JellyPlayWhatsNewEntry> = emptyList(),
+)
+
+@Serializable
+data class JellyPlayUsageCounterEntry(
+    val eventName: String,
+    val day: String = "",
+    val count: Long = 0,
+)
+
+@Serializable
+data class JellyPlayUsagePreviewEntry(
+    val events: List<JellyPlayUsageCounterEntry> = emptyList(),
+    val generatedAt: Long = 0,
+    val payloadJson: String = "",
+)
+
+@Serializable
+data class JellyPlayUsagePreviewResult(
+    val preview: JellyPlayUsagePreviewEntry? = null,
+)
+
+@Serializable
+data class JellyPlayUsageSendResult(
+    val sent: Boolean = false,
 )
 
 /** One decoded server-sent event. [data] stays raw JSON — consumers decode per [event]. */

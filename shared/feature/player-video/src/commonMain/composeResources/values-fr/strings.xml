@@ -270,6 +270,12 @@
     <string name="player_video_av_sync_decrease">Diminuer %1$s</string>
     <string name="player_video_av_sync_increase">Augmenter %1$s</string>
     <string name="player_video_picture_in_picture">Incrustation d’image</string>
+    <string name="player_video_jump_back">Revenir à la position précédente</string>
+    <string name="player_video_pip_active_title">Lecture en incrustation d’image</string>
+    <string name="player_video_pip_return_to_window">Revenir à la fenêtre</string>
+    <string name="player_video_pip_close">Fermer l’incrustation</string>
+    <string name="player_video_pip_skip_back">Reculer</string>
+    <string name="player_video_pip_skip_forward">Avancer</string>
     <string name="player_video_play_next">Lire le suivant</string>
     <string name="player_video_turn_on_autoplay">Activer la lecture auto</string>
     <string name="player_video_enter_pin">Saisir le code PIN</string>
@@ -402,7 +408,7 @@
     <string name="player_video_preset_delete_a11y">Supprimer le préréglage %1$s</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="player_video_transcode_switched">Passage au flux transcodé — mise en mémoire tampon</string>
     <string name="player_video_direct_play_unavailable">Lecture directe indisponible pour cet élément — repli sur le transcodage</string>
     <string name="player_video_vlc_client_cert_unsupported">Le certificat client n'est pas pris en charge par le moteur VLC — passez à ExoPlayer ou mpv pour les serveurs mTLS</string>
@@ -496,4 +502,23 @@
     <string name="player_video_recovery_switch_engine">Passer à %1$s</string>
     <string name="player_video_recovery_switch_engine_generic">Changer de moteur</string>
     <string name="player_video_recovery_boost_buffer">Augmenter le tampon (30 s)</string>
+
+    <string name="player_video_subtitle_cue_search_title">Synchroniser sur la réplique entendue</string>
+    <string name="player_video_subtitle_cue_search_button">Synchroniser sur la réplique entendue</string>
+    <string name="player_video_subtitle_cue_search_placeholder">Rechercher un dialogue entendu…</string>
+    <string name="player_video_subtitle_cue_search_heard_at">Entendu à %1$s</string>
+    <string name="player_video_subtitle_cue_search_matches">%1$d sur %2$d lignes</string>
+    <string name="player_video_subtitle_cue_search_loading">Chargement des sous-titres…</string>
+    <string name="player_video_subtitle_cue_search_image_notice">Les sous-titres image (PGS/VOBSUB) ne contiennent pas de texte consultable. Utilisez les boutons +/− pour régler le décalage manuellement.</string>
+    <string name="player_video_subtitle_cue_search_empty">Aucune ligne de sous-titres consultable pour la piste active.</string>
+    <string name="player_video_subtitle_cue_search_no_matches">Aucune ligne ne correspond à « %1$s ».</string>
+    <string name="player_video_subtitle_cue_search_jump">Aller à la ligne</string>
+    <string name="player_video_subtitle_cue_search_clamped">%1$s (limité)</string>
+    <string name="player_video_subtitle_cue_search_hint">Touchez la réplique que vous venez d’entendre pour synchroniser automatiquement les sous-titres.</string>
+
+    <!-- Pause details enhancements & playback advisory card -->
+    <string name="pause_details_tap_to_resume">Touchez pour reprendre</string>
+    <string name="pause_details_watched_percent">%1$d%% regardé</string>
+    <string name="player_advisory_rated">Classé %1$s</string>
+    <string name="player_video_add_bookmark">Ajouter un marque-page ici</string>
 </resources>

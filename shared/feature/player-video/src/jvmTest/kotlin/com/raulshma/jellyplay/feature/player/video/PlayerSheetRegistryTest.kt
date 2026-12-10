@@ -7,10 +7,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 /**
- * Pins the player sheet registry (the sheet-module pilot wave): every
+ * Pins the player sheet registry (the sheet-module pilot batch): every
  * [PlayerSheet] member is registered exactly once, in declaration order, the
  * Saver's restore enumeration rides the registry, and the migrated sheets
- * (wave 1 pilots Hdr, Render; wave 2 SubtitleHub; wave 3 PlaybackMode) route
+ * (pilots Hdr, Render; SubtitleHub; PlaybackMode) route
  * through their modules while the rest stay hand-written.
  *
  * Totality technique: [PlayerSheet] is a sealed CLASS, so the home registry's
@@ -49,6 +49,7 @@ class PlayerSheetRegistryTest {
         PlayerSheet.Hdr -> 16
         PlayerSheet.Render -> 17
         PlayerSheet.Version -> 18
+        PlayerSheet.SubtitleCueSearch -> 19
     }
 
     // ── Totality ──────────────────────────────────────────────────────────
@@ -87,7 +88,7 @@ class PlayerSheetRegistryTest {
         assertEquals(PlayerSheet.None, PlayerSheetSaver.restore("NotASheet"))
     }
 
-    // ── The migrated sheets (the wave-1 pilots + wave 2) ──────────────────
+    // ── The migrated sheets (the batch-1 pilots + batch 2) ──────────────────
 
     @Test
     fun registry_migratedSheets_routeThroughTheirModules() {
@@ -95,12 +96,14 @@ class PlayerSheetRegistryTest {
         assertSame(RenderSheetModule, PlayerSheetRegistry.moduleFor(PlayerSheet.Render))
         assertSame(SubtitleHubSheetModule, PlayerSheetRegistry.moduleFor(PlayerSheet.SubtitleHub))
         assertSame(PlaybackModeSheetModule, PlayerSheetRegistry.moduleFor(PlayerSheet.PlaybackMode))
+        assertSame(SubtitleCueSearchSheetModule, PlayerSheetRegistry.moduleFor(PlayerSheet.SubtitleCueSearch))
         // The migrated() factory derives the registration's key half from the
         // module — the two cannot drift.
         assertEquals(PlayerSheet.Hdr, HdrSheetModule.sheet)
         assertEquals(PlayerSheet.Render, RenderSheetModule.sheet)
         assertEquals(PlayerSheet.SubtitleHub, SubtitleHubSheetModule.sheet)
         assertEquals(PlayerSheet.PlaybackMode, PlaybackModeSheetModule.sheet)
+        assertEquals(PlayerSheet.SubtitleCueSearch, SubtitleCueSearchSheetModule.sheet)
     }
 
     @Test
@@ -112,7 +115,8 @@ class PlayerSheetRegistryTest {
         // un-migrated key resolves to null exactly like a raw lookup.
         for (sheet in PlayerSheetRegistry.all) {
             if (sheet != PlayerSheet.Hdr && sheet != PlayerSheet.Render &&
-                sheet != PlayerSheet.SubtitleHub && sheet != PlayerSheet.PlaybackMode
+                sheet != PlayerSheet.SubtitleHub && sheet != PlayerSheet.PlaybackMode &&
+                sheet != PlayerSheet.SubtitleCueSearch
             ) {
                 assertNull(PlayerSheetRegistry.moduleFor(sheet), "sheet=$sheet")
             }

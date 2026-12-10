@@ -2,12 +2,16 @@ package com.raulshma.jellyplay.core.data.repository
 
 import com.raulshma.jellyplay.core.datastore.ArrPreferencesStore
 import com.raulshma.jellyplay.core.model.TtlCache
+import com.raulshma.jellyplay.core.model.arr.ArrAddMovieRequest
+import com.raulshma.jellyplay.core.model.arr.ArrAddSeriesRequest
 import com.raulshma.jellyplay.core.model.arr.ArrBlocklistItem
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrCommand
 import com.raulshma.jellyplay.core.model.arr.ArrCommandName
 import com.raulshma.jellyplay.core.model.arr.ArrDiscoveryError
 import com.raulshma.jellyplay.core.model.arr.ArrDownloadSummary
+import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
+import com.raulshma.jellyplay.core.model.arr.ArrMovieResolution
 import com.raulshma.jellyplay.core.model.arr.ArrQueueDeleteOptions
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrRedownloadResult
@@ -18,12 +22,24 @@ import com.raulshma.jellyplay.core.model.arr.ArrSeriesResolution
 import com.raulshma.jellyplay.core.model.arr.ArrRedownloadStep
 import com.raulshma.jellyplay.core.model.arr.ArrRedownloadStepResult
 import com.raulshma.jellyplay.core.model.arr.ArrRedownloadStepStatus
+import com.raulshma.jellyplay.core.data.session.JellyPlayCapabilityGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayCapabilityState
+import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
+import com.raulshma.jellyplay.core.model.arr.ArrBridgeExternalServer
+import com.raulshma.jellyplay.core.model.arr.ArrPathMapping
+import com.raulshma.jellyplay.core.model.arr.ShokoCalendarEpisode
+import com.raulshma.jellyplay.core.network.api.JellyPlayArrProbe
+import com.raulshma.jellyplay.core.network.api.JellyPlayArrRoutes
 import com.raulshma.jellyplay.core.network.arr.ArrReleaseCacheMiss
 import com.raulshma.jellyplay.core.network.arr.RadarrApiClient
 import com.raulshma.jellyplay.core.network.arr.SonarrApiClient
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.ArrServerOptions
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
+import com.raulshma.jellyplay.core.model.arr.ArrTitleStatus
+import com.raulshma.jellyplay.core.model.arr.ArrTitleStatusRow
+import com.raulshma.jellyplay.core.model.arr.mapArrPathToJellyfinPath
 import com.raulshma.jellyplay.core.concurrency.mapConcurrent
 import com.raulshma.jellyplay.core.model.seerr.SeerrRadarrSettings
 import com.raulshma.jellyplay.core.model.seerr.SeerrSonarrSettings
@@ -35,8 +51,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -88,9 +106,27 @@ class ArrRepositoryImpl(
     private val seerrServiceDirectory: SeerrServiceDirectory,
     private val arrPreferencesStore: ArrPreferencesStore,
     private val cacheScope: CoroutineScope,
+    /** The plugin bridge role; null in direct-construction tests = direct-only resolution. */
+    private val pluginArrRoutes: JellyPlayArrRoutes? = null,
+    /** The probe-only capability gate for `arr-bridge`/`shoko`; null = fetch attempted whenever the role is wired. */
+    private val bridgeGate: JellyPlayCapabilityGate? = null,
 ) : ArrRepository,
+    ArrCalendarUnmonitoredRefresher,
     SonarrSeriesOperations,
-    ArrReleaseOperations {
+    ArrReleaseOperations,
+    ArrPluginCatalog,
+    RadarrMovieOperations,
+    ArrAddOperations,
+    ArrItemReleaseOperations,
+    ArrTitleStatusOperations {
+
+    /** The held `arr-bridge` verdict flow (one build per impl — the gate's stateIn contract). */
+    private val arrBridgeState: StateFlow<JellyPlayCapabilityState>? =
+        bridgeGate?.state(JellyPlayPluginFeatures.ArrBridge)
+
+    /** The held `shoko` verdict flow, same one-build rule. */
+    private val shokoState: StateFlow<JellyPlayCapabilityState>? =
+        bridgeGate?.state(JellyPlayPluginFeatures.Shoko)
 
     /** Bounded concurrency for Seerr detail fan-out during server resolution. */
     private val resolveSemaphore = Semaphore(4)
@@ -138,10 +174,19 @@ class ArrRepositoryImpl(
             radarrDeferred.await() to sonarrDeferred.await()
         }
 
-        // De-dup by canonical baseUrl: manual entries take precedence (a user
-        // who manually overrides a discovered server wins).
-        val radarr = dedupByBaseUrl(manualRadarr + radarrOutcome.servers)
-        val sonarr = dedupByBaseUrl(manualSonarr + sonarrOutcome.servers)
+        // Plugin-brokered servers merge FIRST: the bridge is the
+        // preferred source when the `arr-bridge` capability is open, and its
+        // instances shadow direct twins of the same canonical baseUrl below.
+        // Distinct direct servers (manual/discovered instances the plugin does
+        // not broker) still join — the merge is a preference, not a switch.
+        val bridgeServers = pluginBridgeServers()
+        val bridgeRadarr = bridgeServers.filter { it.kind == ArrServiceKind.RADARR }
+        val bridgeSonarr = bridgeServers.filter { it.kind == ArrServiceKind.SONARR }
+
+        // De-dup by canonical baseUrl in merge order: bridge instances win
+        // their twins, then manual overrides win over discovered ones.
+        val radarr = dedupByBaseUrl(bridgeRadarr + manualRadarr + radarrOutcome.servers)
+        val sonarr = dedupByBaseUrl(bridgeSonarr + manualSonarr + sonarrOutcome.servers)
         val summary = ArrServiceSummary(
             radarrServers = radarr,
             sonarrServers = sonarr,
@@ -153,6 +198,71 @@ class ArrRepositoryImpl(
 
     override fun invalidateServers() {
         serverCache.remove(SERVERS_KEY)
+    }
+
+    /**
+     * The bridge gate verdict for one held flow: arms the probe once while
+     * UNKNOWN and awaits the landing verdict (bounded — a wedged probe reads
+     * as closed and the direct merge below proceeds). No gate wired (tests)
+     * reads as open so a wired role still fetches.
+     */
+    private suspend fun bridgeOpen(state: StateFlow<JellyPlayCapabilityState>?): Boolean {
+        if (bridgeGate == null) return true
+        bridgeGate.arm()
+        if (state?.value == JellyPlayCapabilityState.Available) return true
+        return withTimeoutOrNull(BRIDGE_GATE_TIMEOUT_MS) {
+            state?.first { it != JellyPlayCapabilityState.Unknown }
+        } == JellyPlayCapabilityState.Available
+    }
+
+    /** The plugin-brokered Sonarr/Radarr configs when the bridge is open; empty (direct fallback) otherwise or on any fetch failure. */
+    private suspend fun pluginBridgeServers(): List<ArrServerConfig> {
+        val routes = pluginArrRoutes ?: return emptyList()
+        if (!bridgeOpen(arrBridgeState)) return emptyList()
+        return routes.getPluginArrServers().getOrDefault(emptyList())
+    }
+
+    // ── ArrPluginCatalog (the bridge's key-free faces) ─────────────────────
+
+    override suspend fun pathMappings(): Result<List<ArrPathMapping>> {
+        val routes = pluginArrRoutes ?: return Result.success(emptyList())
+        if (!bridgeOpen(arrBridgeState)) return Result.success(emptyList())
+        return routes.getArrPathMappings()
+    }
+
+    override suspend fun bazarrServers(): Result<List<ArrBridgeExternalServer>> {
+        val routes = pluginArrRoutes ?: return Result.success(emptyList())
+        if (!bridgeOpen(arrBridgeState)) return Result.success(emptyList())
+        return routes.getPluginExternalServers().map { all ->
+            all.filter { it.kind == "bazarr" }
+        }
+    }
+
+    override suspend fun shokoServers(): Result<List<ArrBridgeExternalServer>> {
+        val routes = pluginArrRoutes ?: return Result.success(emptyList())
+        if (!bridgeOpen(shokoState)) return Result.success(emptyList())
+        return routes.getPluginExternalServers().map { all ->
+            all.filter { it.kind == "shoko" }
+        }
+    }
+
+    override suspend fun shokoEpisodes(
+        pluginServerId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): Result<List<ShokoCalendarEpisode>> {
+        val routes = pluginArrRoutes ?: return Result.success(emptyList())
+        if (!bridgeOpen(shokoState)) return Result.success(emptyList())
+        return routes.getShokoEpisodes(pluginServerId, from.toString(), to.toString())
+    }
+
+    override suspend fun probeBridgeServer(pluginServerId: String): Result<JellyPlayArrProbe> {
+        val routes = pluginArrRoutes
+            ?: return Result.failure(IllegalStateException("arr bridge not wired"))
+        if (!bridgeOpen(arrBridgeState)) {
+            return Result.failure(IllegalStateException("arr bridge unavailable"))
+        }
+        return routes.probeArrServer(pluginServerId)
     }
 
     override suspend fun refreshQueue(): Result<Unit> = withContext(cacheScope.coroutineContext) {
@@ -171,6 +281,13 @@ class ArrRepositoryImpl(
     }
 
     override suspend fun refreshCalendar(from: LocalDate, to: LocalDate): Result<Unit> =
+        refreshCalendar(from, to, includeUnmonitored = false)
+
+    override suspend fun refreshCalendar(
+        from: LocalDate,
+        to: LocalDate,
+        includeUnmonitored: Boolean,
+    ): Result<Unit> =
         withContext(cacheScope.coroutineContext) {
             val summary = resolveServers().getOrDefault(ArrServiceSummary())
             val key = windowKey(from, to)
@@ -184,7 +301,12 @@ class ArrRepositoryImpl(
             val startStr = from.toString()
             val endStr = to.toString()
             val combined = resolveSemaphore.mapConcurrent(summary.radarrServers + summary.sonarrServers) { srv ->
-                clientFor(srv).getCalendar(startStr, endStr).getOrElse { emptyList() }
+                val result = if (includeUnmonitored) {
+                    clientFor(srv).getCalendar(startStr, endStr, unmonitored = true)
+                } else {
+                    clientFor(srv).getCalendar(startStr, endStr)
+                }
+                result.getOrElse { emptyList() }
             }.flatten()
             // Two *arr instances tracking the same title (or one instance
             // reachable under two canonical base URLs) yield byte-identical
@@ -453,13 +575,7 @@ class ArrRepositoryImpl(
             }
             tagged
                 .map { rows -> rows.map { it.tagged(server.id, server.kind) } }
-                // The wire-level cache-miss marker folds into the seam's typed
-                // failure here — the feature branches on
-                // [ArrReleaseCacheUnavailable] and never imports the network type.
-                .recoverCatching { e ->
-                    val miss = e as? ArrReleaseCacheMiss ?: throw e
-                    throw ArrReleaseCacheUnavailable(miss.serviceName, miss)
-                }
+                .foldReleaseCacheMiss()
         }
 
     override suspend fun grabRelease(item: ArrQueueItem, release: ArrRelease, override: Boolean): Result<Unit> =
@@ -525,39 +641,414 @@ class ArrRepositoryImpl(
         item.arrMovieId
             ?: item.tmdbId?.let { tmdb -> radarrApiClient.findMovieIdByTmdb(server, tmdb).getOrNull() }
 
+    /**
+     * The wire-level cache-miss marker folds into the seam's typed failure —
+     * the features branch on [ArrReleaseCacheUnavailable] and never import
+     * the network type. Shared by the queue-keyed and media-keyed searches.
+     */
+    private fun Result<List<ArrRelease>>.foldReleaseCacheMiss(): Result<List<ArrRelease>> =
+        recoverCatching { e ->
+            val miss = e as? ArrReleaseCacheMiss ?: throw e
+            throw ArrReleaseCacheUnavailable(miss.serviceName, miss)
+        }
+
     override suspend fun releaseHistoryStatuses(item: ArrQueueItem): Result<Map<String, ArrReleaseHistoryStatus>> =
         withContext(cacheScope.coroutineContext) {
             val server = findServer(item.serverId, item.serverKind)
                 ?: return@withContext Result.failure(noServerException())
-            val history = when (item.serverKind) {
-                ArrServiceKind.RADARR -> radarrApiClient.getHistory(server)
-                ArrServiceKind.SONARR -> sonarrApiClient.getHistory(server)
-            }
-            history.map { rows ->
-                // The grabbed (eventType 1) and download-failed (eventType 3)
-                // rows both carry the release guid in their `data` map — the
-                // wire eventType is a numeric enum, decoded to its string form
-                // by the lenient JSON. FAILED outranks GRABBED regardless of
-                // history order (a grabbed-then-failed release reads failed).
-                val merged = mutableMapOf<String, ArrReleaseHistoryStatus>()
-                rows.forEach { row ->
-                    val guid = row.data["guid"] ?: return@forEach
-                    val status = when (row.eventType.trim()) {
-                        HISTORY_EVENT_GRABBED -> ArrReleaseHistoryStatus.GRABBED
-                        HISTORY_EVENT_FAILED -> ArrReleaseHistoryStatus.FAILED
-                        else -> return@forEach
-                    }
-                    merged[guid] = if (status == ArrReleaseHistoryStatus.FAILED ||
-                        merged[guid] == ArrReleaseHistoryStatus.FAILED
-                    ) {
-                        ArrReleaseHistoryStatus.FAILED
-                    } else {
-                        ArrReleaseHistoryStatus.GRABBED
-                    }
+            historyStatusesOn(server, item.serverKind)
+        }
+
+    /**
+     * The grabbed/failed guid fold over one server's `/history` — shared by
+     * the queue-keyed sheet and the media-keyed item-menu sheet.
+     */
+    private suspend fun historyStatusesOn(
+        server: ArrServerConfig,
+        kind: ArrServiceKind,
+    ): Result<Map<String, ArrReleaseHistoryStatus>> {
+        val history = when (kind) {
+            ArrServiceKind.RADARR -> radarrApiClient.getHistory(server)
+            ArrServiceKind.SONARR -> sonarrApiClient.getHistory(server)
+        }
+        return history.map { rows ->
+            // The grabbed (eventType 1) and download-failed (eventType 3)
+            // rows both carry the release guid in their `data` map — the
+            // wire eventType is a numeric enum, decoded to its string form
+            // by the lenient JSON. FAILED outranks GRABBED regardless of
+            // history order (a grabbed-then-failed release reads failed).
+            val merged = mutableMapOf<String, ArrReleaseHistoryStatus>()
+            rows.forEach { row ->
+                val guid = row.data["guid"] ?: return@forEach
+                val status = when (row.eventType.trim()) {
+                    HISTORY_EVENT_GRABBED -> ArrReleaseHistoryStatus.GRABBED
+                    HISTORY_EVENT_FAILED -> ArrReleaseHistoryStatus.FAILED
+                    else -> return@forEach
                 }
-                merged
+                merged[guid] = if (status == ArrReleaseHistoryStatus.FAILED ||
+                    merged[guid] == ArrReleaseHistoryStatus.FAILED
+                ) {
+                    ArrReleaseHistoryStatus.FAILED
+                } else {
+                    ArrReleaseHistoryStatus.GRABBED
+                }
+            }
+            merged
+        }
+    }
+
+    // ── Radarr movie management (the RadarrMovieOperations seam) ─────────
+    // The Manage-Movie screen's family — the SonarrSeriesOperations mirror
+    // for movies, keyed by tmdb id and guarded by the same resolve-once seam.
+
+    /** Private carrier for a resolved Radarr movie + its owning server connection. */
+    private data class ResolvedRadarrMovie(
+        val server: ArrServerConfig,
+        val movie: ArrMovieResolution,
+    )
+
+    private suspend fun resolveRadarrMovieForTmdb(tmdbId: Int): ResolvedRadarrMovie? {
+        val summary = resolveServers().getOrDefault(ArrServiceSummary())
+        for (srv in summary.radarrServers) {
+            val movie = radarrApiClient.getMovieFullInfo(srv, tmdbId).getOrNull()
+            if (movie != null) return ResolvedRadarrMovie(srv, movie)
+        }
+        return null
+    }
+
+    private suspend fun <T> withResolvedRadarrMovie(
+        tmdbId: Int,
+        action: suspend (ResolvedRadarrMovie) -> Result<T>,
+    ): Result<T> = withContext(cacheScope.coroutineContext) {
+        val target = resolveRadarrMovieForTmdb(tmdbId)
+            ?: return@withContext Result.failure(noServerException())
+        action(target)
+    }
+
+    override suspend fun resolveRadarrMovie(tmdbId: Int): Result<ArrMovieResolution> =
+        withResolvedRadarrMovie(tmdbId) { target -> Result.success(target.movie) }
+
+    override suspend fun updateRadarrMovie(
+        tmdbId: Int,
+        monitored: Boolean?,
+        qualityProfileId: Int?,
+        minimumAvailability: ArrMinimumAvailability?,
+    ): Result<ArrMovieResolution> = withResolvedRadarrMovie(tmdbId) { target ->
+        radarrApiClient.updateMovie(
+            target.server, target.movie.movieId,
+            monitored = monitored,
+            qualityProfileId = qualityProfileId,
+            minimumAvailability = minimumAvailability,
+        )
+    }
+
+    override suspend fun refreshRadarrMovie(tmdbId: Int): Result<Unit> =
+        withResolvedRadarrMovie(tmdbId) { target ->
+            radarrApiClient.postCommand(
+                target.server, ArrCommandName.REFRESH_MOVIE, movieIds = listOf(target.movie.movieId),
+            ).map { }
+        }
+
+    override suspend fun rescanRadarrMovie(tmdbId: Int): Result<Unit> =
+        withResolvedRadarrMovie(tmdbId) { target ->
+            radarrApiClient.postCommand(
+                target.server, ArrCommandName.RESCAN_MOVIE, movieIds = listOf(target.movie.movieId),
+            ).map { }
+        }
+
+    override suspend fun searchRadarrMovie(tmdbId: Int): Result<Unit> =
+        withResolvedRadarrMovie(tmdbId) { target ->
+            radarrApiClient.postCommand(
+                target.server, ArrCommandName.SEARCH_MOVIE, movieIds = listOf(target.movie.movieId),
+            ).map { }
+        }
+
+    // ── Add to *arr (the ArrAddOperations seam) ───────────────────────────
+
+    override suspend fun serverOptions(
+        kind: ArrServiceKind,
+        serverId: String?,
+    ): Result<List<ArrServerOptions>> = withContext(cacheScope.coroutineContext) {
+        val summary = resolveServers().getOrDefault(ArrServiceSummary())
+        val pool = (if (kind == ArrServiceKind.RADARR) summary.radarrServers else summary.sonarrServers)
+            .filter { serverId == null || it.id == serverId }
+        val options = resolveSemaphore.mapConcurrent(pool) { srv ->
+            val folders = if (kind == ArrServiceKind.RADARR) {
+                radarrApiClient.getRootFolders(srv)
+            } else {
+                sonarrApiClient.getRootFolders(srv)
+            }.getOrDefault(emptyList())
+            val profiles = if (kind == ArrServiceKind.RADARR) {
+                radarrApiClient.getQualityProfiles(srv)
+            } else {
+                sonarrApiClient.getQualityProfiles(srv)
+            }.getOrDefault(emptyList())
+            ArrServerOptions(
+                serverId = srv.id,
+                serverName = srv.name,
+                kind = srv.kind,
+                rootFolders = folders,
+                qualityProfiles = profiles,
+            )
+        }
+        Result.success(options)
+    }
+
+    override suspend fun addMovie(request: ArrAddMovieRequest): Result<ArrMovieResolution> =
+        withContext(cacheScope.coroutineContext) {
+            val summary = resolveServers().getOrDefault(ArrServiceSummary())
+            val server = request.serverId?.let { id -> summary.radarrServers.firstOrNull { it.id == id } }
+                ?: summary.radarrServers.firstOrNull()
+                ?: return@withContext Result.failure(
+                    ApiException.fromHttp(404, "No Radarr server configured."),
+                )
+            radarrApiClient.addMovie(server, request)
+        }
+
+    override suspend fun addSeries(request: ArrAddSeriesRequest): Result<ArrSeriesResolution> =
+        withContext(cacheScope.coroutineContext) {
+            val summary = resolveServers().getOrDefault(ArrServiceSummary())
+            val server = request.serverId?.let { id -> summary.sonarrServers.firstOrNull { it.id == id } }
+                ?: summary.sonarrServers.firstOrNull()
+                ?: return@withContext Result.failure(
+                    ApiException.fromHttp(404, "No Sonarr server configured."),
+                )
+            sonarrApiClient.addSeries(server, request).map { info ->
+                ArrSeriesResolution(
+                    serverId = server.id,
+                    seriesId = info.id,
+                    title = info.title,
+                    monitored = info.monitored,
+                    path = info.path,
+                )
             }
         }
+
+    // ── Media-keyed release search (the ArrItemReleaseOperations seam) ────
+    // The item-menu twin of the queue-keyed family above: resolution starts
+    // from the title's provider ids instead of a queue row, and the failures
+    // name the not-tracked state the menu user can act on (add it first).
+
+    override suspend fun searchReleasesForMovie(tmdbId: Int): Result<List<ArrRelease>> =
+        withContext(cacheScope.coroutineContext) {
+            val target = resolveRadarrMovieForTmdb(tmdbId)
+                ?: return@withContext Result.failure(
+                    ApiException.fromHttp(404, "This movie isn't tracked in Radarr yet — add it first."),
+                )
+            radarrApiClient.searchReleases(target.server, target.movie.movieId)
+                .map { rows -> rows.map { it.tagged(target.server.id, target.server.kind) } }
+                .foldReleaseCacheMiss()
+        }
+
+    override suspend fun searchReleasesForEpisode(
+        tvdbId: Int,
+        seasonNumber: Int,
+        episodeNumber: Int,
+    ): Result<List<ArrRelease>> = withContext(cacheScope.coroutineContext) {
+        val target = resolveSonarrSeriesForSeries(tvdbId)
+            ?: return@withContext Result.failure(
+                ApiException.fromHttp(404, "This series isn't tracked in Sonarr yet — add it first."),
+            )
+        val episode = sonarrApiClient.getEpisodeInfo(target.server, target.seriesId, seasonNumber, episodeNumber)
+            .getOrNull()
+            ?: return@withContext Result.failure(
+                ApiException.fromHttp(404, "Sonarr has no S${seasonNumber}E${episodeNumber} for this series."),
+            )
+        sonarrApiClient.searchReleases(target.server, episodeId = episode.id)
+            .map { rows -> rows.map { it.tagged(target.server.id, target.server.kind) } }
+            .foldReleaseCacheMiss()
+    }
+
+    override suspend fun searchReleasesForSeason(tvdbId: Int, seasonNumber: Int): Result<List<ArrRelease>> =
+        withContext(cacheScope.coroutineContext) {
+            val target = resolveSonarrSeriesForSeries(tvdbId)
+                ?: return@withContext Result.failure(
+                    ApiException.fromHttp(404, "This series isn't tracked in Sonarr yet — add it first."),
+                )
+            sonarrApiClient.searchReleases(target.server, seriesId = target.seriesId, seasonNumber = seasonNumber)
+                .map { rows -> rows.map { it.tagged(target.server.id, target.server.kind) } }
+                .foldReleaseCacheMiss()
+        }
+
+    override suspend fun grabReleaseForMovie(
+        tmdbId: Int,
+        release: ArrRelease,
+        override: Boolean,
+    ): Result<Unit> = withContext(cacheScope.coroutineContext) {
+        val target = resolveRadarrMovieForTmdb(tmdbId)
+            ?: return@withContext Result.failure(
+                ApiException.fromHttp(404, "This movie isn't tracked in Radarr yet — add it first."),
+            )
+        val result = radarrApiClient.grabRelease(
+            target.server, release,
+            movieId = target.movie.movieId,
+            shouldOverride = override,
+        )
+        if (result.isSuccess) refreshQueue()
+        result
+    }
+
+    override suspend fun grabReleaseForEpisode(
+        tvdbId: Int,
+        seasonNumber: Int,
+        episodeNumber: Int,
+        release: ArrRelease,
+        override: Boolean,
+    ): Result<Unit> = withContext(cacheScope.coroutineContext) {
+        val target = resolveSonarrSeriesForSeries(tvdbId)
+            ?: return@withContext Result.failure(
+                ApiException.fromHttp(404, "This series isn't tracked in Sonarr yet — add it first."),
+            )
+        val episode = sonarrApiClient.getEpisodeInfo(target.server, target.seriesId, seasonNumber, episodeNumber)
+            .getOrNull()
+            ?: return@withContext Result.failure(
+                ApiException.fromHttp(404, "Sonarr has no S${seasonNumber}E${episodeNumber} for this series."),
+            )
+        val result = sonarrApiClient.grabRelease(
+            target.server, release,
+            seriesId = target.seriesId,
+            episodeIds = listOf(episode.id),
+            shouldOverride = override,
+        )
+        if (result.isSuccess) refreshQueue()
+        result
+    }
+
+    override suspend fun grabReleaseForSeason(
+        tvdbId: Int,
+        seasonNumber: Int,
+        release: ArrRelease,
+        override: Boolean,
+    ): Result<Unit> = withContext(cacheScope.coroutineContext) {
+        val target = resolveSonarrSeriesForSeries(tvdbId)
+            ?: return@withContext Result.failure(
+                ApiException.fromHttp(404, "This series isn't tracked in Sonarr yet — add it first."),
+            )
+        // The override arm keys off the pack's episode identities; resolve
+        // the release's episode numbers to Sonarr ids (one read, override only).
+        val episodeIds = if (override) {
+            sonarrApiClient.getEpisodesForSeries(target.server, target.seriesId)
+                .getOrDefault(emptyList())
+                .filter { it.seasonNumber == seasonNumber && release.episodeNumbers.contains(it.episodeNumber) }
+                .map { it.id }
+        } else {
+            emptyList()
+        }
+        val result = sonarrApiClient.grabRelease(
+            target.server, release,
+            seriesId = if (override) target.seriesId else null,
+            episodeIds = episodeIds,
+            shouldOverride = override,
+        )
+        if (result.isSuccess) refreshQueue()
+        result
+    }
+
+    override suspend fun releaseHistoryStatusesForMovie(
+        tmdbId: Int,
+    ): Result<Map<String, ArrReleaseHistoryStatus>> = withContext(cacheScope.coroutineContext) {
+        val target = resolveRadarrMovieForTmdb(tmdbId)
+            ?: return@withContext Result.failure(noServerException())
+        historyStatusesOn(target.server, ArrServiceKind.RADARR)
+    }
+
+    override suspend fun releaseHistoryStatusesForSeries(
+        tvdbId: Int,
+    ): Result<Map<String, ArrReleaseHistoryStatus>> = withContext(cacheScope.coroutineContext) {
+        val target = resolveSonarrSeriesForSeries(tvdbId)
+            ?: return@withContext Result.failure(noServerException())
+        historyStatusesOn(target.server, ArrServiceKind.SONARR)
+    }
+
+    // ── Title status (the ArrTitleStatusOperations seam) ──────────────────
+
+    override suspend fun titleStatus(
+        kind: ArrServiceKind,
+        tmdbId: Int?,
+        tvdbId: Int?,
+    ): Result<List<ArrTitleStatusRow>> = withContext(cacheScope.coroutineContext) {
+        val summary = resolveServers().getOrDefault(ArrServiceSummary())
+        val mappings = pathMappings().getOrDefault(emptyList())
+        fun mapped(path: String?): String? =
+            path?.let { mappings.mapArrPathToJellyfinPath(it) ?: it }
+
+        val rows = when (kind) {
+            ArrServiceKind.RADARR -> {
+                val tmdb = tmdbId ?: return@withContext Result.success(emptyList())
+                resolveSemaphore.mapConcurrent(summary.radarrServers) { srv ->
+                    radarrApiClient.getMovieFullInfo(srv, tmdb).fold(
+                        onSuccess = { movie ->
+                            if (movie == null) {
+                                ArrTitleStatusRow(
+                                    serverId = srv.id, serverName = srv.name, kind = srv.kind,
+                                    state = ArrTitleStatus.UNTRACKED,
+                                )
+                            } else {
+                                ArrTitleStatusRow(
+                                    serverId = srv.id, serverName = srv.name, kind = srv.kind,
+                                    state = if (movie.hasFile) ArrTitleStatus.DOWNLOADED else ArrTitleStatus.MISSING,
+                                    fileSizeBytes = movie.fileSizeBytes,
+                                    path = mapped(movie.path),
+                                    webPath = "/movie/${movie.movieId}",
+                                )
+                            }
+                        },
+                        onFailure = {
+                            ArrTitleStatusRow(
+                                serverId = srv.id, serverName = srv.name, kind = srv.kind,
+                                state = ArrTitleStatus.UNREACHABLE,
+                            )
+                        },
+                    )
+                }
+            }
+            ArrServiceKind.SONARR -> {
+                val tvdb = tvdbId ?: return@withContext Result.success(emptyList())
+                resolveSemaphore.mapConcurrent(summary.sonarrServers) { srv ->
+                    val infoResult = sonarrApiClient.getSeriesInfo(srv, tvdb)
+                    val info = infoResult.getOrNull()
+                    when {
+                        info == null && infoResult.isFailure -> ArrTitleStatusRow(
+                            serverId = srv.id, serverName = srv.name, kind = srv.kind,
+                            state = ArrTitleStatus.UNREACHABLE,
+                        )
+                        info == null -> ArrTitleStatusRow(
+                            serverId = srv.id, serverName = srv.name, kind = srv.kind,
+                            state = ArrTitleStatus.UNTRACKED,
+                        )
+                        else -> sonarrApiClient.getEpisodesForSeries(srv, info.id).fold(
+                            onSuccess = { episodes ->
+                                val total = episodes.count { it.monitored }
+                                val downloaded = episodes.count { it.hasFile }
+                                ArrTitleStatusRow(
+                                    serverId = srv.id, serverName = srv.name, kind = srv.kind,
+                                    state = if (total > 0 && downloaded >= total) {
+                                        ArrTitleStatus.DOWNLOADED
+                                    } else {
+                                        ArrTitleStatus.MISSING
+                                    },
+                                    fileSizeBytes = episodes.sumOf { it.fileSizeBytes ?: 0L }.takeIf { downloaded > 0 },
+                                    downloadedEpisodes = downloaded,
+                                    totalEpisodes = total,
+                                    path = mapped(info.path),
+                                    webPath = "/series/${info.id}",
+                                )
+                            },
+                            onFailure = {
+                                ArrTitleStatusRow(
+                                    serverId = srv.id, serverName = srv.name, kind = srv.kind,
+                                    state = ArrTitleStatus.UNREACHABLE,
+                                    path = mapped(info.path),
+                                    webPath = "/series/${info.id}",
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        Result.success(rows)
+    }
 
     // ── Sonarr series management (the SonarrSeriesOperations seam) ───────
     // The Manage-Series screen's exclusive family — split out of
@@ -883,6 +1374,9 @@ class ArrRepositoryImpl(
 
     companion object {
         private const val SERVERS_KEY = "arr_servers"
+
+        /** Bounded wait for the capabilities probe verdict before the bridge reads as closed. */
+        private const val BRIDGE_GATE_TIMEOUT_MS = 5_000L
 
         /** *arr `/history` eventType for a release grab (both services' numeric enum). */
         private const val HISTORY_EVENT_GRABBED = "1"

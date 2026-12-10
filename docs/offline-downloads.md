@@ -31,8 +31,13 @@ series, music, and more — and plays it back with zero network.
   [Browsing downloads inline](#browsing-downloads-inline).
 - 📺 **Series & episode selection** — download single episodes, full
   seasons, or entire series; JellyPlay pre-calculates storage needs.
-- 🔁 **Auto-download** — optionally fetch new episodes of series you've
-  downloaded or armed (by hand or from Sonarr), on a periodic schedule.
+- 🎵 **Playlist downloads** — download a whole playlist (or a picked
+  subset of it) through one checklist sheet; the saved offline copy is
+  the playlist itself. See
+  [How to download a playlist](#how-to-download-a-playlist).
+- 🔁 **Smart auto-downloads** — optionally fetch new episodes of series
+  you've downloaded or armed (by hand or from Sonarr), on a periodic
+  schedule, instantly or after asking you.
 - 🔄 **Watch-progress sync outbox** — playback position, start/stop,
   played/unplayed state, favorite flips, and book reading positions are
   captured offline and drained back to your
@@ -42,6 +47,11 @@ series, music, and more — and plays it back with zero network.
   refresh just those artifacts (no full re-download). A force-resync lets you
   pick exactly which items and which data categories to refresh. See
   [Keeping downloads fresh](#keeping-downloads-fresh-resync).
+- 🎡 **Download rings** _(companion plugin, arr-bridge)_ — when the
+  JellyPlay server plugin brokers your Radarr/Sonarr servers, titles
+  still downloading server-side show a live progress ring on their
+  Home/library posters and detail hero. (These are server-side *arr
+  downloads, not offline downloads.)
 - 🔒 **App-private storage** — media is kept in Android's per-app sandbox
   and is wiped on uninstall. See [Security note](#security-note) for
   what is and isn't encrypted.
@@ -56,6 +66,28 @@ series, music, and more — and plays it back with zero network.
 
 The movie appears in **Downloads** with a progress badge, and in
 **Offline Library** once complete.
+
+## How to download a playlist
+
+1. Open a playlist and tap **Download** (the action row beside **Play**,
+   or the kebab menu)
+2. The **Download playlist** sheet lists every entry as a checklist —
+   downloaded entries are locked, **Select all / Deselect all** flip the
+   set, and new entries are selected by default as the list finishes
+   loading
+3. Pick a quality; JellyPlay estimates the total size per quality and
+   blocks the confirm button while the estimate exceeds your free storage
+4. Tap **Download (N)** — the metered-network warning applies to the batch
+   total
+
+The selection only narrows what gets queued: the offline copy that is
+saved always contains **every** entry in order, so the downloaded playlist
+is the playlist. A downloaded playlist opens offline from that copy
+(read-only — changes need the server), its offline **Play** queues only
+the downloaded entries, and undownloaded rows read "Not downloaded". Its
+kebab menu gains **Delete downloads**, which removes every entry's file
+after confirmation. Downloaded playlists show up in the Downloads queue,
+in the offline home, and in the library's **Playlists** tab while offline.
 
 ## How to download a TV series
 
@@ -114,10 +146,19 @@ grid asks for the same confirmation first.
 
 ### Auto-download new episodes
 
-Enable **Auto-download new episodes** in **Settings → Downloads** to
-have JellyPlay periodically (every ~6 hours) check series you've already
-downloaded for new episodes and queue them automatically — subject to
-your Wi-Fi-only and schedule settings.
+**Settings → Downloads → Auto-Download New Episodes** decides what happens
+when a series you've downloaded gets new episodes. It is a three-way
+choice, not a toggle:
+
+| Mode | Behavior |
+| ---- | -------- |
+| **Never** (default) | Nothing is fetched automatically. |
+| **Instantly** | Every ~6 hours JellyPlay checks armed series for new episodes and queues them — subject to your Wi-Fi-only and schedule settings. |
+| **Ask before download** | The same periodic pass runs, but new episodes land in a **New episodes ready to download** card on the Downloads screen instead of the queue. Download items one by one, tap **Download all**, or **Dismiss** — a dismissed prompt is remembered and not asked again. On Android the card is accompanied by a notification; desktop keeps it in-app. |
+
+The mode is global; each series can override it from the series download
+sheet's **Default / Instant / Ask / Never** policy chip (**Default** clears
+the override).
 
 **Arm a series without downloading anything.** A series only enters the
 periodic check once it's *armed* — downloading anything arms it, and you
@@ -138,7 +179,7 @@ beginning: the check queues its first episodes (up to your lookahead
 count), not nothing — so arming from Sonarr or the picker really does
 start downloading without a hand-download first.
 
-**Auto-Arm Series Tracked in Sonarr** — **Settings → Storage** has an opt-in row that arms every series your Sonarr instances
+**Auto-Arm Series Tracked in Sonarr** — **Settings → Downloads** has an opt-in row that arms every series your Sonarr instances
 monitor *and* your Jellyfin library actually contains (matched by TVDB
 id), so new episodes start downloading as they air without you ever
 downloading one by hand. The match runs inside the same periodic pass,
@@ -153,6 +194,19 @@ re-arm. The marker survives list cleanups: deleting a stopped series'
 last downloaded episode won't let Sonarr arming re-arm something you
 deliberately stopped. Arms are device-local, like downloads themselves:
 arming on one device says nothing about your other devices.
+
+**How much auto-download keeps** — the rest of the auto-download group on
+**Settings → Downloads** bounds the passes:
+
+| Setting | Default | Notes |
+| ------- | ------- | ----- |
+| **Download Lookahead** | 3 | Episodes kept ahead of the newest watched or downloaded one (0–10; 0 turns fetching off) |
+| **Max Downloads Per Check** | 0 (unlimited) | Cap on new downloads per pass (0–50) |
+| **Keep Downloads For** | Off | Delete *watched* downloads older than 7 / 30 / 90 / 365 days ("1 year"); unwatched downloads are never deleted |
+| **Allowed Servers** | All | Auto-download only from the selected servers |
+| **Check for New Episodes Now** | — action — | Runs an auto-download pass immediately |
+| **Clean Up Downloads Now** | — action — | Runs the keep-downloads-for sweep and reports how many downloads it removed |
+| **Auto-delete after watching** | Off | Removes a download as soon as it is fully watched |
 
 ## Download qualities
 
@@ -172,7 +226,10 @@ Downloads → Download quality**, default **Original**).
 
 ## Configuring downloads
 
-Open **Settings → Storage** to tune downloads. Defaults are shown below.
+Download behaviour lives in **Settings → Downloads**. Storage and
+network switches live on the sibling **Settings → Storage & network**
+screen, whose tuning rows sit behind that screen's **Advanced settings**
+toggle. Defaults are shown below.
 
 ### Downloads
 
@@ -180,29 +237,55 @@ Open **Settings → Storage** to tune downloads. Defaults are shown below.
 | ------- | ------- | ----- |
 | **Download quality** | Original | Global quality cap (Original / 1080p / 720p / 480p) |
 | **Smart downloads** | Off | Auto-deletes episodes you've watched ≥95% |
-| **Auto-download new episodes** | Off | Periodically fetches new episodes of downloaded series |
+| **Auto-Download New Episodes** | Never | Instantly / Ask before download / Never — see [Auto-download new episodes](#auto-download-new-episodes) |
 | **Auto-Arm Series Tracked in Sonarr** | Off | Arms every Sonarr-monitored series in your library for auto-download, even with nothing downloaded (requires a configured Sonarr server; inert without one) |
 | **Download schedule** | Off | Restrict downloads to a start–end time window (optionally Wi-Fi-only during the window) |
 | **Live Updates** (Android 16+) | Off | Promotes the download-progress notification to the lock screen and status area (ProgressStyle); requires the system Live Updates grant — tap the row to open the Android settings screen. Hidden below Android 16 and on desktop. |
-| **Max download storage** | Unlimited (0) | Cap the downloads directory at 5/10/20/50 GB |
-| **Storage location** | Internal | Internal storage or an app-private external mount (SD card / USB; all detected mounts are listed when present) |
+| **Max download storage** | Unlimited (0) | Ceiling of 5/10/20/50 GB on downloaded media; once your downloads reach it, further downloads are refused until you free space |
+| **Storage location** | Internal | Internal storage or an app-private external mount (SD card / USB; all detected mounts are listed when present). Android only — desktop has a single volume and always stores under its app-data folder |
 
-### Storage
+### Storage & network
+
+**Storage** opens with a used-space bar split into cache / downloads /
+images, **Clear Cache** and **Clear Image Cache**. Five more rows appear
+only with **Advanced settings** on:
 
 | Setting | Default | Notes |
 | ------- | ------- | ----- |
-| **Wi-Fi only** | On | Block downloads on metered connections |
+| **Wi-Fi only** | On | "Downloads only on unmetered networks"; off allows downloads on any network |
 | **Connections per download** | 4 | Parallel byte-range streams per file (1/2/4/8/12/16; **capped at 8 effective** at runtime) |
 | **Max concurrent downloads** | 3 | How many files transfer at once (1–6) |
-| **Max cache size** | Unlimited (0) | Auto-evict old downloads at 250/500/1000/2000/5000 MB |
+| **Auto-delete cache** | On | Clears the cache automatically when storage runs low |
+| **Max Cache Size** | Unlimited (0) | Caps the image and HTTP caches at 250/500/1000/2000/5000 MB, or **Disabled** (no cache; applies immediately and wipes the image cache). Every other value applies after a restart |
 
-### Network & offline
+**Max Cache Size** has two effects. It bounds the transient image and
+HTTP caches (applied after a restart), and it doubles as a legacy
+pre-flight ceiling on downloaded media: once your downloads total that
+many MB, new ones are refused with a "download limit reached" message
+until you free space or raise the limit. **Max download storage** is the
+GB ceiling for the same check — both are compared against your current
+downloaded total before each download is enqueued.
+
+**Network & Offline** is always visible:
 
 | Setting | Default | Notes |
 | ------- | ------- | ----- |
 | **Manual offline mode** | Off | Force JellyPlay offline until you toggle back |
 | **Auto offline** | On | Switch to offline automatically when no usable network is active (an unvalidated / captive-portal network still counts as usable — a LAN server may answer on it) |
-| **Cellular download warning** | Off (0) | Warn before downloading files larger than N MB on a metered network |
+| **Adaptive bitrate** | On | Caps the streaming bitrate on metered networks; off means full quality (direct play) |
+| **Bandwidth cap** | Unlimited | 1 / 2 / 5 / 10 / 20 Mbps manual ceiling |
+| **Cellular streaming quality** | Auto | Preferred quality profile on cellular |
+| **Data saver mode** | Off | Lower image resolutions, cellular cap, disables auto-downloads |
+| **User data sync** | On | Periodically refreshes favourites / played / progress from the server |
+
+**Network diagnostics** (Advanced settings only) holds the fine-tuning:
+
+| Setting | Default | Notes |
+| ------- | ------- | ----- |
+| **Cellular download size warning** | Off (0) | Warn before downloading files larger than 100/250/500/1000/2000 MB on a metered network |
+| **Network timeouts** | Default | Timeout preset for server requests |
+| **Verbose network logging** | Off | Logs request headers (restart to apply) |
+| **Metered network behavior** | Warn | Allow connection / warn before streaming / block streaming on a metered connection |
 
 ## Managing the queue
 
@@ -227,6 +310,15 @@ unwatched episode in playback order (falls back to the first episode when
 everything is watched). The chevrons control beside the sort menu expands or
 collapses every group at once. Your **filter and sort choice persist** across
 app restarts; expansion state stays per-session.
+
+**Status filter & bulk actions:** a second, persisted filter row —
+**All / Active / Completed / Failed** — sits beside the type filter
+(Active folds pending, queued, downloading, and paused). The app bar's
+bulk actions act on the whole visible list: **Pause all**, **Resume all**,
+**Cancel all** (with confirmation), and **Retry all failed**; each is
+disabled when there is nothing for it to act on. Per row, a **More actions**
+menu gathers the state-dependent verbs below, and the storage header shows
+a quota bar against your **Max download storage** ceiling.
 
 **Stream instead:** a completed download shows a **Stream** action while the
 device is online — it plays the server copy instead of the local file
@@ -564,9 +656,10 @@ multi-connection chunking, and concurrency than the ExoPlayer helper.
 
 ### Persistence (Room)
 
-A single `JellyPlayDatabase` (v60; the migration ladder lives in
+A single `JellyPlayDatabase` (v65; the migration ladder lives in
 `Migrations25To45`, `Migrations46To56`, `Migration56To57`,
-`Migration57To58`, `Migration58To59`, and `Migration59To60`) holds five relevant tables:
+`Migration57To58`, `Migration58To59`, `Migration59To60`, and
+`Migration60To61` through `Migration64To65`) holds five relevant tables:
 
 - **`downloads`** — live transfer state (path, url, sizes, status,
   speed, priority, error, container, series/season linkage). Indexed
@@ -708,8 +801,10 @@ construction so a check interrupted by process death doesn't render as a stuck
   screen.
 - **`shared/feature/home`** — the `SyncStatusIcon` + `SyncDetailsSheet` that
   surface pending playback-sync events.
-- **`shared/feature/settings`** — `StorageSettingsScreen` exposes every
-  download, storage, and offline preference.
+- **`shared/feature/settings`** — `DownloadsSettingsScreen` exposes the
+  download preferences (quality, smart auto-downloads, schedule, storage
+  cap/location); `StorageSettingsScreen` exposes the storage & network
+  preferences behind its Advanced settings gate.
 
 ## Next steps
 

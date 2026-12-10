@@ -68,6 +68,7 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.model.PersonRef
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_person_awards_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_person_costars_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_person_empty_description
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_person_empty_title
@@ -120,6 +121,7 @@ private fun PersonFilmographyRoleFilter.labelRes(): StringResource = when (this)
 private fun PersonFilmography(
     filmography: List<MediaItem>,
     biography: String?,
+    awards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
     credits: Map<String, PersonInfo>,
     costars: List<PersonRef>,
     /** Tag-aware poster URL for a filmography card (the item carries its own tag). */
@@ -134,6 +136,11 @@ private fun PersonFilmography(
     spacing: androidx.compose.ui.unit.Dp,
     topInset: androidx.compose.ui.unit.Dp,
     bottomInset: androidx.compose.ui.unit.Dp,
+    /** The Seerr "More from this person" strip state; Hidden renders nothing. */
+    seerrMoreFrom: com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState =
+        com.raulshma.jellyplay.core.model.seerr.SeerrMoreFromState.Hidden,
+    onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
+    onOpenDiscover: (com.raulshma.jellyplay.core.ui.navigation.Route.SeerrDiscover) -> Unit = {},
 ) {
     var filter by remember { mutableStateOf(PersonFilmographyFilter.ALL) }
     var roleFilter by remember { mutableStateOf(PersonFilmographyRoleFilter.ALL) }
@@ -193,6 +200,7 @@ private fun PersonFilmography(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 PersonHeader(
                     biography = biography,
+                    awards = awards,
                     costars = costars,
                     getImageUrl = getImageUrl,
                     onPersonClick = onPersonClick,
@@ -202,6 +210,15 @@ private fun PersonFilmography(
                     onRoleFilterChange = { roleFilter = it },
                     showRoleGroups = showRoleGroups,
                     contentPad = contentPad,
+                )
+            }
+            // The Seerr "More from this person" strip — full-span,
+            // under the header; renders nothing while hidden/loading.
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
+                    state = seerrMoreFrom,
+                    onItemClick = onSeerrItemClick,
+                    onSeeAll = onOpenDiscover,
                 )
             }
             // an empty filmography (no titles, or a Movies/TV or role-group
@@ -278,6 +295,7 @@ private fun PersonFilmography(
 @Composable
 private fun PersonHeader(
     biography: String?,
+    awards: List<com.raulshma.jellyplay.core.model.WikidataAward> = emptyList(),
     costars: List<PersonRef>,
     getImageUrl: (String) -> String,
     onPersonClick: (String) -> Unit,
@@ -302,6 +320,31 @@ private fun PersonHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = contentPad),
             )
+        }
+        // Wikidata person awards: won/nominated claims with works.
+        if (awards.isNotEmpty()) {
+            Text(
+                text = stringResource(Res.string.detail_person_awards_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = contentPad),
+            )
+            androidx.compose.foundation.layout.Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(horizontal = contentPad),
+            ) {
+                awards.forEach { award ->
+                    val details = listOfNotNull(
+                        award.result.takeIf { it.isNotBlank() },
+                        award.year?.toString(),
+                        award.works.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                    ).joinToString(" · ")
+                    Text(
+                        text = if (details.isBlank()) award.award else "${award.award} — $details",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         // "frequently appears with" — avatars of the co-stars credited on
         // the person's most-recent title, tap-through to that person's screen
@@ -376,15 +419,21 @@ fun PersonDetailScreen(
     onItemClick: (String) -> Unit,
     onPersonClick: (String) -> Unit,
     onBack: () -> Unit,
+    onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
+    onOpenDiscover: (com.raulshma.jellyplay.core.ui.navigation.Route.SeerrDiscover) -> Unit = {},
     viewModel: PersonDetailViewModel = koinViewModel(),
 ) {
     LaunchedEffect(personId) {
         viewModel.loadPerson(personId)
     }
 
+    // People tags: prefetch this person's + co-stars' tag entries.
+    MediaTagPersonPrefetch(listOf(personId))
+
     DeferredRefreshEffect(viewModel.deferredRefresher)
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val moreFromState by viewModel.moreFromState.collectAsStateWithLifecycle()
     val title = (state as? PersonDetailUiState.Success)?.name ?: ""
     val isLoading = state is PersonDetailUiState.Loading
     // The filmography gates — read through the VM's eagerly-shared projection so
@@ -500,12 +549,16 @@ fun PersonDetailScreen(
             PersonFilmography(
                 filmography = filmography,
                 biography = success.biography,
+                awards = success.awards,
                 credits = credits,
                 costars = costars,
                 posterUrl = viewModel::poster,
                 getImageUrl = viewModel::getImageUrl,
                 onItemClick = onItemClick,
                 onPersonClick = onPersonClick,
+                seerrMoreFrom = moreFromState,
+                onSeerrItemClick = onSeerrItemClick,
+                onOpenDiscover = onOpenDiscover,
                 onFocusedMediaItem = { item -> quickActionIntake.tvFocusedItem = item },
                 contentPad = contentPad,
                 gridMin = gridMin,

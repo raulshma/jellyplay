@@ -264,10 +264,11 @@ private fun DetailPromotedAction(option: MediaOption) {
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .graphicsLayer { alpha = if (option.enabled) 1f else 0.38f },
     ) {
-        Icon(
-            imageVector = option.icon,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
+        MediaOptionGlyph(
+            icon = option.icon,
+            badge = option.badge,
+            accentIcon = option.accentIcon,
+            iconSizeDp = 20.dp,
         )
         Text(
             text = option.label,

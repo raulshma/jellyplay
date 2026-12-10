@@ -57,9 +57,12 @@ internal fun StudioDetailScreen(
     studioName: String,
     onItemClick: (String) -> Unit,
     onBack: () -> Unit,
+    onSeerrItemClick: (tmdbId: Int, mediaType: String) -> Unit = { _, _ -> },
+    onOpenDiscover: (com.raulshma.jellyplay.core.ui.navigation.Route.SeerrDiscover) -> Unit = {},
     viewModel: StudioDetailViewModel = koinViewModel(),
 ) {
     val items = viewModel.items.collectAsLazyPagingItems()
+    val moreFromState by viewModel.moreFromState.collectAsStateWithLifecycle()
     val networkStatus by LocalNetworkStatus.current.collectAsStateWithLifecycle()
     val serverHealth by LocalServerHealth.current.collectAsStateWithLifecycle()
 
@@ -143,6 +146,17 @@ internal fun StudioDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 pullToRefresh = false,
+                // The Seerr "More from this studio" strip —
+                // full-span above the library grid.
+                extraContent = {
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
+                            state = moreFromState,
+                            onItemClick = onSeerrItemClick,
+                            onSeeAll = onOpenDiscover,
+                        )
+                    }
+                },
                 emptyIcon = Tabler.Outline.Movie,
                 emptyTitle = stringResource(Res.string.library_no_items_found),
                 errorFallbackMessage = stringResource(Res.string.library_failed_to_load_items),

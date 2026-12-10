@@ -778,6 +778,7 @@ internal fun toDetailPreferences(
         streamFallbackLanguage = library.detailStreamFallbackLanguage,
         promotedRailSource = library.detailPromotedRailSource,
         episodeOverviewPreview = library.detailEpisodeOverviewPreview,
+        elsewhereConfig = library.elsewhereConfig,
     )
 
 /** [PreferenceProjections.onboardingPreferences] — its two combine halves. */

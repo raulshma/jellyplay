@@ -17,6 +17,7 @@ import com.raulshma.jellyplay.core.model.ContrastLevel
 import com.raulshma.jellyplay.core.model.DateFormatPreference
 import com.raulshma.jellyplay.core.model.HandMode
 import com.raulshma.jellyplay.core.model.HapticsIntensity
+import com.raulshma.jellyplay.core.model.IconStyle
 import com.raulshma.jellyplay.core.model.ImageDecodeCap
 import com.raulshma.jellyplay.core.model.ImageQualityPreset
 import com.raulshma.jellyplay.core.model.LayoutMode
@@ -133,6 +134,9 @@ class AppearanceStore constructor(
         val AURORA_ACCENT = stringPreferencesKey(AppearancePreferenceSpecs.AURORA_ACCENT.keyName)
         val SAKURA_ACCENT = stringPreferencesKey(AppearancePreferenceSpecs.SAKURA_ACCENT.keyName)
         val VECTOR_POP_ACCENT = stringPreferencesKey(AppearancePreferenceSpecs.VECTOR_POP_ACCENT.keyName)
+        val COLORED_RATINGS_ENABLED = booleanPreferencesKey(AppearancePreferenceSpecs.COLORED_RATINGS_ENABLED.keyName)
+        val DAILY_THEME_ROTATION_ENABLED = booleanPreferencesKey(AppearancePreferenceSpecs.DAILY_THEME_ROTATION_ENABLED.keyName)
+        val ICON_STYLE = stringPreferencesKey(AppearancePreferenceSpecs.ICON_STYLE.keyName)
         val BACKDROP_THEME_MUSIC_ENABLED = booleanPreferencesKey(AppearancePreferenceSpecs.BACKDROP_THEME_MUSIC_ENABLED.keyName)
         val DETAILS_AWARDS_BADGES_ENABLED = booleanPreferencesKey(AppearancePreferenceSpecs.DETAILS_AWARDS_BADGES_ENABLED.keyName)
         val BLUE_LIGHT_FILTER_ENABLED = booleanPreferencesKey(AppearancePreferenceSpecs.BLUE_LIGHT_FILTER_ENABLED.keyName)
@@ -226,6 +230,9 @@ class AppearanceStore constructor(
             auroraAccent = AppearancePreferenceSpecs.AURORA_ACCENT.readFrom(prefs),
             sakuraAccent = AppearancePreferenceSpecs.SAKURA_ACCENT.readFrom(prefs),
             vectorPopAccent = AppearancePreferenceSpecs.VECTOR_POP_ACCENT.readFrom(prefs),
+            coloredRatingsEnabled = AppearancePreferenceSpecs.COLORED_RATINGS_ENABLED.readFrom(prefs),
+            dailyThemeRotationEnabled = AppearancePreferenceSpecs.DAILY_THEME_ROTATION_ENABLED.readFrom(prefs),
+            iconStyle = AppearancePreferenceSpecs.ICON_STYLE.readFrom(prefs),
             showAdvancedSettings = AppearancePreferenceSpecs.SHOW_ADVANCED_SETTINGS.readFrom(prefs),
             reduceMotionEnabled = AppearancePreferenceSpecs.REDUCE_MOTION_ENABLED.readFrom(prefs),
             blueLightFilterEnabled = AppearancePreferenceSpecs.BLUE_LIGHT_FILTER_ENABLED.readFrom(prefs),
@@ -414,6 +421,21 @@ class AppearanceStore constructor(
             else -> return
         }
         dataStore.edit { row.writeTo(it, accent) }
+    }
+
+    /** Board-aware colored parental-rating pills on details and player overlays. Default on. */
+    suspend fun setColoredRatingsEnabled(enabled: Boolean) {
+        dataStore.edit { AppearancePreferenceSpecs.COLORED_RATINGS_ENABLED.writeTo(it, enabled) }
+    }
+
+    /** Opt-in deterministic daily theme rotation over the theme variants. Default off. */
+    suspend fun setDailyThemeRotationEnabled(enabled: Boolean) {
+        dataStore.edit { AppearancePreferenceSpecs.DAILY_THEME_ROTATION_ENABLED.writeTo(it, enabled) }
+    }
+
+    /** The scoped icon style (tags / badges / detail chips / activity icons). */
+    suspend fun setIconStyle(style: IconStyle) {
+        dataStore.edit { AppearancePreferenceSpecs.ICON_STYLE.writeTo(it, style) }
     }
 
     suspend fun setShowAdvancedSettings(enabled: Boolean) {
@@ -611,6 +633,9 @@ class AppearanceStore constructor(
             AppearancePreferenceSpecs.AURORA_ACCENT.writeTo(prefs, slice.auroraAccent)
             AppearancePreferenceSpecs.SAKURA_ACCENT.writeTo(prefs, slice.sakuraAccent)
             AppearancePreferenceSpecs.VECTOR_POP_ACCENT.writeTo(prefs, slice.vectorPopAccent)
+            AppearancePreferenceSpecs.COLORED_RATINGS_ENABLED.writeTo(prefs, slice.coloredRatingsEnabled)
+            AppearancePreferenceSpecs.DAILY_THEME_ROTATION_ENABLED.writeTo(prefs, slice.dailyThemeRotationEnabled)
+            AppearancePreferenceSpecs.ICON_STYLE.writeTo(prefs, slice.iconStyle)
             AppearancePreferenceSpecs.HAPTICS_ENABLED.writeTo(prefs, slice.hapticsEnabled)
             AppearancePreferenceSpecs.DATE_FORMAT_PREFERENCE.writeTo(prefs, slice.dateFormatPreference)
             AppearancePreferenceSpecs.APP_FONT_SCALE.writeTo(prefs, slice.appFontScale)
@@ -738,6 +763,12 @@ data class AppearanceSlice(
     val appFlatCards: Boolean = false,
     /** The scrollable containers' overscroll effect. Default = platform. */
     val appOverscrollStyle: OverscrollStyle = OverscrollStyle.PLATFORM,
+    /** Board-aware colored parental-rating pills on details and player overlays. Default on. */
+    val coloredRatingsEnabled: Boolean = true,
+    /** Opt-in deterministic daily theme rotation over the theme variants. Default off. */
+    val dailyThemeRotationEnabled: Boolean = false,
+    /** The scoped icon style for tags / badges / detail chips / activity icons. */
+    val iconStyle: IconStyle = IconStyle.LUCIDE,
 ) : PerformancePosture
 
 /**

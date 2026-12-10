@@ -57,7 +57,7 @@ class SpecDerivedSearchItemsTest {
                 assertEquals(setOf(PlatformKind.ANDROID), item.platforms, "$id must stay Android-tagged")
             }
         // The residual volume-memory row keeps its hand desktop tag (it no
-        // longer closes the list — the player QoL wave appended after it).
+        // longer closes the list — the player QoL batch appended after it).
         assertEquals(
             setOf(PlatformKind.DESKTOP),
             items.single { it.id == PlaybackRows.RememberVolumePerContentType.id }.platforms,
@@ -99,9 +99,9 @@ class SpecDerivedSearchItemsTest {
     }
 
     @Test
-    fun `playback chrome list keeps its 29-row order all-advanced`() {
+    fun `playback chrome list keeps its 36-row order all-advanced`() {
         val items = PlaybackPlayerChromeSearchItems
-        assertEquals(29, items.size)
+        assertEquals(36, items.size)
         assertEquals(PlaybackRows.BitmapSubtitleScale.id, items.first().id)
         assertEquals(PlaybackRows.PlaybackDiagnostics.id, items.last().id)
         // Every row rides the advanced toggle (the group composes only
@@ -254,9 +254,9 @@ class SpecDerivedSearchItemsTest {
     // ── Appearance ──────────────────────────────────────────────────────
 
     @Test
-    fun `appearance theme list keeps its 21-row order with the two residuals in place`() {
+    fun `appearance theme list keeps its 24-row order with the two residuals in place`() {
         val items = AppearanceThemeSearchItems
-        assertEquals(21, items.size)
+        assertEquals(24, items.size)
         assertEquals(AppearanceRows.DateFormat.id, items.first().id)
         assertEquals(AppearanceRows.ScheduledEnd.id, items.last().id)
         assertEquals(
@@ -339,14 +339,14 @@ class SpecDerivedSearchItemsTest {
     }
 
     @Test
-    fun `appearance detail list keeps its 17-row visible order and deep-links the leaf`() {
+    fun `appearance detail list keeps its 18-row visible order and deep-links the leaf`() {
         // ADR-0017's split of the former "Library & Cards" group, narrowed
         // by the phase-5 reclassification: the visible detail block — the
         // filmography pair, the display toggles, the section-order editor
         // and the play/menu picks. The density/limit tuning moved to the
         // advanced "Density & limits" list below.
         val items = AppearanceDetailSearchItems
-        assertEquals(17, items.size)
+        assertEquals(18, items.size)
         assertEquals(
             listOf(
                 AppearanceRows.ShowFilmographyRoles.id,
@@ -367,6 +367,7 @@ class SpecDerivedSearchItemsTest {
                 AppearanceRows.SmartPlayPriority.id,
                 AppearanceRows.StreamFallbackLanguage.id,
                 AppearanceRows.PromotedRailSource.id,
+                AppearanceRows.Elsewhere.id,
             ),
             items.map { it.id },
         )
@@ -455,13 +456,14 @@ class SpecDerivedSearchItemsTest {
     }
 
     @Test
-    fun `the appearance hub list is the four entrance rows in leaf order`() {
+    fun `the appearance hub list is the five entrance rows in leaf order`() {
         val items = AppearanceHubSearchItems
-        assertEquals(4, items.size)
+        assertEquals(5, items.size)
         assertEquals(
             listOf(
                 AppearanceRows.ThemeEntrance.id,
                 AppearanceRows.LibraryViewsEntrance.id,
+                AppearanceRows.MediaTagsEntrance.id,
                 AppearanceRows.DetailDisplayEntrance.id,
                 AppearanceRows.NavigationEntrance.id,
             ),
@@ -472,6 +474,7 @@ class SpecDerivedSearchItemsTest {
         listOf(
             AppearanceRows.ThemeEntrance.id to Route.ThemeSettings(),
             AppearanceRows.LibraryViewsEntrance.id to Route.LibraryDisplaySettings(),
+            AppearanceRows.MediaTagsEntrance.id to Route.MediaTagSettings(),
             AppearanceRows.DetailDisplayEntrance.id to Route.DetailDisplaySettings(),
             AppearanceRows.NavigationEntrance.id to Route.NavigationDisplaySettings(),
         ).forEach { (id, route) ->

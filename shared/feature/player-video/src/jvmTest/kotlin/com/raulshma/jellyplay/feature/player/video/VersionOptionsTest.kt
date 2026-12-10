@@ -61,7 +61,7 @@ class VersionOptionsTest {
     }
 
     @Test
-    fun `a named source projects headline, quality badge, and technical spec chips`() {
+    fun `a named source projects headline and quality badge`() {
         val options = buildPlayerVersionOptions(
             mediaSources = listOf(
                 source(
@@ -80,7 +80,6 @@ class VersionOptionsTest {
         val info = options.single().info
         assertEquals("4K REMUX", info.headline)
         assertEquals("4K SDR", info.qualityBadge)
-        assertEquals(listOf("HEVC", "MKV", "40.0 GB", "52.0 Mbps"), info.specChips)
     }
 
     @Test
@@ -110,7 +109,7 @@ class VersionOptionsTest {
         val opt = options.single()
         assertTrue(opt.isSelected)
         assertEquals("AIOS | RD+ | 1080p", opt.info.headline)
-        assertEquals("Show.S01E01.WEB-DL · 3.2 GB", opt.info.detailText)
+        assertEquals("Show.S01E01.WEB-DL\n3.2 GB", opt.info.detailText)
         assertEquals(MediaSourceType.GROUPING, opt.info.sourceType)
     }
 

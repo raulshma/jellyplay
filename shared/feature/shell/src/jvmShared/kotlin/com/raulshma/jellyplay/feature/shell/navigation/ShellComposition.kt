@@ -9,7 +9,9 @@ import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
 import com.raulshma.jellyplay.feature.home.navigation.HomePlayOnRedirect
+import com.raulshma.jellyplay.feature.library.random.RandomPickerRequest
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -21,7 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
  * session owners) and the shared function performs the CONSTRUCTION they
  * used to duplicate — [rememberShellAudioClicks], [rememberShellAdminGate],
  * the [ShortcutActionSurface] with its shared focusHome arm, and the
- * [rememberShellHost] five-bundle wiring. Policy stays per shell: which
+ * [rememberShellHost] six-bundle wiring (the Random Picker's stream + open
+ * arm are built HERE — nothing per shell). Policy stays per shell: which
  * flows back which state, lifecycle-awareness of the admin collects, the
  * presenter's wording (Android's loud `error` vs desktop's snackbar), the
  * Play-On capability verdict — those remain the call sites'.
@@ -100,7 +103,7 @@ data class ShellCompositionArms(
  * reads, the [ShortcutActionSurface] (the focusHome arm is derived HERE from
  * the [Navigator] — both shells' focusHome is the same write to the
  * navigation state's top-level route), and the [rememberShellHost]
- * five-bundle wiring, returned as the [ShellHostHooks] the shells' graphs
+ * six-bundle wiring, returned as the [ShellHostHooks] the shells' graphs
  * render through. Android's MainContent (through its ShellHostArms holder)
  * and the desktop DesktopNavScaffold call this; neither shell hand-wires the
  * bundles anymore.
@@ -118,6 +121,12 @@ fun rememberShellComposition(
     arms: ShellCompositionArms,
 ): ShellHostHooks {
     val audioClicks = rememberShellAudioClicks(navigator, arms.audioSurface)
+    // The Random Picker's shell-owned request stream — see
+    // [rememberShellRandomPicker]. Created here (before the shortcut surface)
+    // because the RANDOM_PICK arm emits into it.
+    val randomPickerRequests = remember {
+        MutableSharedFlow<RandomPickerRequest>(extraBufferCapacity = 1)
+    }
     // The admin reads are the shared rememberShellAdminGate outputs — lazy
     // .value reads, so admin refreshes don't rebuild the graph (each shell
     // collects the States with its own idiom and hands them over here).
@@ -132,6 +141,7 @@ fun rememberShellComposition(
         arms.requestPlayOn,
         arms.toggleOffline,
         arms.onUnsupportedShortcutAction,
+        randomPickerRequests,
     ) {
         ShortcutActionSurface(
             focusHome = { navigator.state.topLevelRoute.value = Route.Home },
@@ -139,8 +149,13 @@ fun rememberShellComposition(
             requestPlayOn = arms.requestPlayOn,
             toggleOffline = arms.toggleOffline,
             onUnsupported = arms.onUnsupportedShortcutAction,
+            // The shortcut picks IMMEDIATELY with the saved config (the
+            // "I'm feeling lucky" path); the configuration sheet is the
+            // header entry points' path ([ShellRandomPickerHooks.openPicker]).
+            openRandomPicker = { randomPickerRequests.tryEmit(RandomPickerRequest(openSheet = false)) },
         )
     }
+    val randomPicker = rememberShellRandomPicker(randomPickerRequests)
     return rememberShellHost(
         navigator = navigator,
         home = ShellHomeHooks(
@@ -165,5 +180,22 @@ fun rememberShellComposition(
             pendingSearchQuery = arms.pendingSearchQuery,
             onConsumeSearchQuery = arms.onConsumeSearchQuery,
         ),
+        randomPicker = randomPicker,
+    )
+}
+
+/**
+ * The Random Picker's request stream + header open arm, built over the ONE
+ * shell-owned [MutableSharedFlow] (buffered, so an arm firing before the
+ * shell-rooted host composes is never dropped). Per composition lifetime —
+ * the stream carries one-shot requests only, nothing to persist.
+ */
+@Composable
+private fun rememberShellRandomPicker(
+    requests: MutableSharedFlow<RandomPickerRequest>,
+): ShellRandomPickerHooks = remember(requests) {
+    ShellRandomPickerHooks(
+        requests = requests,
+        openPicker = { requests.tryEmit(RandomPickerRequest(openSheet = true)) },
     )
 }

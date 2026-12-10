@@ -59,7 +59,9 @@ import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
 import com.raulshma.jellyplay.core.ui.navigation.visibleTopLevelRoutes
 import com.raulshma.jellyplay.desktop.harness.DesktopSessionHarness
 import com.raulshma.jellyplay.desktop.player.MpvSoftwareSurfaceSupport
+import com.raulshma.jellyplay.feature.library.random.RandomPickerSheetHost
 import com.raulshma.jellyplay.feature.player.video.DesktopPlayerKeyBridge
+import com.raulshma.jellyplay.feature.player.video.DesktopPipHostBridge
 import com.raulshma.jellyplay.feature.player.video.DesktopVideoSurfaceBridge
 import com.raulshma.jellyplay.feature.player.video.VideoPlayerScreen
 import com.raulshma.jellyplay.feature.player.video.session.SessionRestorePromptApplier
@@ -114,6 +116,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DesktopNavScaffold(
     menuRefreshRequests: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
+    randomPickRequests: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
     // The ComposeWindow handle (Main.kt's AWT ref) — the remote
     // navigation ladder's select synthesis posts AWT key events through it.
     windowRef: AtomicReference<ComposeWindow?>? = null,
@@ -314,7 +317,7 @@ internal fun DesktopNavScaffold(
     // Shell-supplied arms behind the shared section graph (ShellHostHooks),
     // built through the shared rememberShellComposition — the ONE
     // construction site for the audio clicks, the admin gate's lazy reads,
-    // the ShortcutActionSurface and the five hook bundles (Android's
+    // the ShortcutActionSurface and the six hook bundles (Android's
     // MainContent feeds the same arms through its ShellHostArms holder; the
     // construction lives in shared/feature/shell beside the rememberShellHost
     // factory). The arms are remembered on their captures (the
@@ -343,7 +346,10 @@ internal fun DesktopNavScaffold(
     //    (HomePlayOnRedirect stays null), so the action is unsupported: the
     //    customize editor never offers it, and a stored definition that
     //    predates the capability surfaces a snackbar instead of silently
-    //    doing nothing (the dead-end-guard philosophy).
+    //    doing nothing (the dead-end-guard philosophy);
+    //    RANDOM_PICK: armed by the shared composition itself (the
+    //    shell-owned request stream + the library feature's picker host
+    //    composed below — nothing per shell to decide).
     val isAdminState = sessionController.isAdmin.collectAsState()
     val isRefreshingAdminState = sessionController.isRefreshingAdmin.collectAsState()
     val shortcutActionScope = rememberCoroutineScope()
@@ -419,9 +425,23 @@ internal fun DesktopNavScaffold(
                         audioStreamIndex = key.audioStreamIndex,
                         forceStream = key.forceStream,
                         onBack = { guardedNavigator.goBack() },
+                        onEnterPip = { DesktopPipHostBridge.controller?.enterPip(automatic = false) },
                     )
                 }
             }
+        }
+    }
+
+    // The shell-rooted Random Picker host — ONE per shell, above the section
+    // graph, so the RANDOM_PICK shortcut action reaches it from every screen
+    // (the sheet itself is a window-level overlay; no layout node here).
+    RandomPickerSheetHost(
+        requests = shellHost.randomPicker.requests,
+        navigator = guardedNavigator,
+    )
+    LaunchedEffect(randomPickRequests, shellHost) {
+        randomPickRequests.collect {
+            shellHost.home.shortcutActions.execute(ShortcutAction.RANDOM_PICK)
         }
     }
 
@@ -657,5 +677,6 @@ private fun DesktopRailItem(
 internal fun desktopUnsupportedShortcutActionMessage(action: ShortcutAction): String = when (action) {
     ShortcutAction.PLAY_ON -> "Play On is not available on desktop."
     ShortcutAction.SURPRISE_ME -> "Surprise Me is not available on desktop."
+    ShortcutAction.RANDOM_PICK -> "Random Pick is not available on desktop."
     ShortcutAction.TOGGLE_OFFLINE -> "Offline mode is not available on desktop."
 }

@@ -61,6 +61,16 @@ internal actual fun grabsKeyboardFocusWithControlsVisible(): Boolean = true
  */
 internal actual fun performanceProfileAvailable(): Boolean = false
 
+@Composable
+internal actual fun SyncDesktopPipAutoEnter(enabled: Boolean) {
+    androidx.compose.runtime.DisposableEffect(enabled) {
+        DesktopPipHostBridge.controller?.setAutoEnterOnFocusLoss(enabled)
+        onDispose {
+            DesktopPipHostBridge.controller?.setAutoEnterOnFocusLoss(false)
+        }
+    }
+}
+
 /**
  *  focus diagnostic: stdout only while the desktop session harness is
  * armed (`jellyplay.harness.enabled=true` — DesktopSessionHarness's zero-cost

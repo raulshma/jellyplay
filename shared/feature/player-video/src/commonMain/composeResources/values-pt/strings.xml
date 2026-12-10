@@ -270,6 +270,12 @@
     <string name="player_video_av_sync_decrease">Diminuir %1$s</string>
     <string name="player_video_av_sync_increase">Aumentar %1$s</string>
     <string name="player_video_picture_in_picture">Imagem na imagem</string>
+    <string name="player_video_jump_back">Voltar à posição anterior</string>
+    <string name="player_video_pip_active_title">Reproduzindo em Picture-in-Picture</string>
+    <string name="player_video_pip_return_to_window">Voltar para a janela</string>
+    <string name="player_video_pip_close">Fechar Picture-in-Picture</string>
+    <string name="player_video_pip_skip_back">Retroceder</string>
+    <string name="player_video_pip_skip_forward">Avançar</string>
     <string name="player_video_play_next">Reproduzir seguinte</string>
     <string name="player_video_turn_on_autoplay">Ativar reprodução automática</string>
     <string name="player_video_enter_pin">Introduzir PIN</string>
@@ -401,7 +407,7 @@
     <string name="player_video_preset_delete_a11y">Eliminar predefinição %1$s</string>
 
     <!-- The JellyPlay sync / details-badges / player-notice strings
-         (ADR 0010 wave), translated together with the default file. -->
+         (ADR 0010), translated together with the default file. -->
     <string name="player_video_transcode_switched">Mudou para stream transcodificado — a armazenar no buffer novamente</string>
     <string name="player_video_direct_play_unavailable">Reprodução direta indisponível para este item — a usar transcodificação</string>
     <string name="player_video_vlc_client_cert_unsupported">O certificado de cliente não é suportado pelo motor VLC — mude para ExoPlayer ou mpv em servidores mTLS</string>
@@ -495,4 +501,23 @@
     <string name="player_video_recovery_switch_engine">Mudar para %1$s</string>
     <string name="player_video_recovery_switch_engine_generic">Mudar de motor</string>
     <string name="player_video_recovery_boost_buffer">Aumentar buffer (30s)</string>
+
+    <string name="player_video_subtitle_cue_search_title">Sincronizar com fala ouvida</string>
+    <string name="player_video_subtitle_cue_search_button">Sincronizar com fala ouvida</string>
+    <string name="player_video_subtitle_cue_search_placeholder">Pesquisar diálogo falado…</string>
+    <string name="player_video_subtitle_cue_search_heard_at">Ouvido em %1$s</string>
+    <string name="player_video_subtitle_cue_search_matches">%1$d de %2$d linhas</string>
+    <string name="player_video_subtitle_cue_search_loading">Carregando linhas de legenda…</string>
+    <string name="player_video_subtitle_cue_search_image_notice">Legendas de imagem (PGS/VOBSUB) não contêm texto pesquisável. Use os botões +/− para ajustar o atraso manualmente.</string>
+    <string name="player_video_subtitle_cue_search_empty">Nenhuma linha de legenda pesquisável disponível para a faixa ativa.</string>
+    <string name="player_video_subtitle_cue_search_no_matches">Nenhuma linha corresponde a “%1$s”.</string>
+    <string name="player_video_subtitle_cue_search_jump">Ir para a linha</string>
+    <string name="player_video_subtitle_cue_search_clamped">%1$s (limitado)</string>
+    <string name="player_video_subtitle_cue_search_hint">Toque na fala que você acabou de ouvir para sincronizar as legendas automaticamente.</string>
+
+    <!-- Pause details enhancements & playback advisory card -->
+    <string name="pause_details_tap_to_resume">Toque em qualquer lugar para retomar</string>
+    <string name="pause_details_watched_percent">%1$d%% assistido</string>
+    <string name="player_advisory_rated">Classificação %1$s</string>
+    <string name="player_video_add_bookmark">Adicionar marcador aqui</string>
 </resources>

@@ -232,7 +232,7 @@ internal fun DetailContentBody(
 
     // The body's admission is the detail section registry's modules — every
     // [DetailSectionKind] is module-owned (the former hand fold retired with
-    // the last module wave), re-sorted into the enum's declaration order (=
+    // the last module batch), re-sorted into the enum's declaration order (=
     // the emission order), then reconciled against the user's stored section
     // permutation (the detail_section_order pref; empty = canonical). Memoized
     // on exactly the admission inputs (detail == state.core.detail) so the

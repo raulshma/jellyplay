@@ -86,7 +86,7 @@ class MediaDetailProjectionTest {
             recording.chaptersCount = it.size
             recording.order += "chapters"
         },
-        onDetail = { detail, artwork ->
+        onDetail = { detail, artwork, _ ->
             recording.slicedDetailId = detail.item.id
             recording.order += "onDetail:$artwork"
         },

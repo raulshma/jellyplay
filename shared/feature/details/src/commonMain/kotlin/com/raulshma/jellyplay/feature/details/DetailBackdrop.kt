@@ -108,7 +108,7 @@ internal fun DetailBackdrop(
     // pick: the embed below is the WebView YouTube mount and cannot play a
     // local file, and the ThemeVideo mount below takes only the server
     // ThemeVideo clip, so a Local pick leaves the hero on the backdrop image
-    // (mounting local file clips stays with the later video-hero wave).
+    // (mounting local file clips stays with the later video-hero batch).
     // Off (or no local) → the historical YouTube trailer/teaser rule.
     val trailerPick = remember(trailers, preferences.preferLocalTrailers) {
         pickBackdropTrailerEntry(trailers, preferences.preferLocalTrailers)

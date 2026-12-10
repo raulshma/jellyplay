@@ -210,6 +210,19 @@ internal fun DetailContent(
         onShowFromNextUp = callbacks.userData.onShowFromNextUp,
         onHideFromContinueWatching = callbacks.userData.onHideFromContinueWatching,
         onShowFromContinueWatching = callbacks.userData.onShowFromContinueWatching,
+        spoilerGuardEnabled = callbacks.userData.spoilerGuardEnabled,
+        canToggleSpoilerGuard = callbacks.userData.canToggleSpoilerGuard,
+        onToggleSpoilerGuard = callbacks.userData.onToggleSpoilerGuard,
+        hiddenContentEnabled = callbacks.userData.hiddenContentEnabled,
+        canToggleHiddenContent = callbacks.userData.canToggleHiddenContent,
+        onToggleHiddenContent = callbacks.userData.onToggleHiddenContent,
+        leavingSoonEntry = callbacks.userData.leavingSoonEntry,
+        leavingSoonActionsAvailable = callbacks.userData.leavingSoonActionsAvailable,
+        onKeepLeavingSoon = callbacks.userData.onKeepLeavingSoon,
+        onPostponeLeavingSoon = callbacks.userData.onPostponeLeavingSoon,
+        onMarkLeavingSoon = callbacks.userData.onMarkLeavingSoon,
+        onRequestLeavingSoonRemoval = callbacks.userData.onRequestLeavingSoonRemoval,
+        onOpenVideoBookmarks = callbacks.navigation.onOpenVideoBookmarks,
         onHideDetailUpNext = callbacks.userData.onHideDetailUpNext,
         onShowDetailUpNext = callbacks.userData.onShowDetailUpNext,
         // The per-series notify entry rides the platform seam — desktop
@@ -236,6 +249,35 @@ internal fun DetailContent(
         isDownloadingPlaylist = state.downloads.isDownloadingPlaylist,
         onDownloadPlaylist = callbacks.download.onOpenPlaylistDownload,
         onDeletePlaylistDownloads = callbacks.download.onDeletePlaylistDownloads,
+        // The Seerr report-issue entry: pref-gated + connected, and the
+        // viewer must be able to view or create issues for it to exist at all.
+        canReportIssue = state.core.showSeerrReportButton && state.core.isSeerrConnected &&
+            state.core.capabilities.remoteDiscovery &&
+            (state.core.seerrTitleIssues.viewer?.canViewIssues == true ||
+                state.core.seerrTitleIssues.viewer?.canCreateIssues == true),
+        reportIssueBadge = if (state.core.showSeerrIssueIndicator) state.core.seerrTitleIssues.badge else null,
+        reportIssueAccent = state.core.showSeerrIssueIndicator && state.core.seerrTitleIssues.badge != null,
+        onReportIssue = callbacks.seerr.onReportIssue,
+        // *arr item-menu entries: the tracked probes + server
+        // latches the arrServerResolve enrichment wrote; unknown (null)
+        // tracked state hides both Manage and Add.
+        canManageMovie = state.core.capabilities.remoteDiscovery &&
+            item?.mediaType == MediaType.MOVIE && state.core.arrMovieTracked == true,
+        canAddToRadarr = state.core.capabilities.remoteDiscovery &&
+            item?.mediaType == MediaType.MOVIE && state.core.arrMovieTracked == false &&
+            state.core.radarrServersResolved,
+        canAddToSonarr = state.core.capabilities.remoteDiscovery &&
+            item?.mediaType == MediaType.SERIES && state.core.arrSeriesTracked == false &&
+            state.core.sonarrServersResolved,
+        onManageMovie = callbacks.navigation.onManageMovie,
+        onAddToArr = callbacks.arr.onAddToArr,
+        canSearchReleases = state.core.capabilities.remoteDiscovery && when (item?.mediaType) {
+            MediaType.MOVIE -> state.core.arrMovieTracked == true
+            MediaType.EPISODE -> state.core.sonarrServersResolved &&
+                item.seasonNumber != null && item.episodeNumber != null
+            else -> false
+        },
+        onSearchReleases = callbacks.arr.onSearchReleases,
     )
 
     // ── promoted rail resolution ─────────────────────────────────────

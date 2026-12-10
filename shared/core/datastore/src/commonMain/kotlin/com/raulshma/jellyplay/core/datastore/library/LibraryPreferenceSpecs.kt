@@ -6,15 +6,19 @@ import com.raulshma.jellyplay.core.datastore.ParsedCache
 import com.raulshma.jellyplay.core.datastore.PreferenceCodec
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSearchSpec
 import com.raulshma.jellyplay.core.datastore.spec.PreferenceSpec
+import com.raulshma.jellyplay.core.model.CalendarConfig
 import com.raulshma.jellyplay.core.model.DetailBackdropResolution
 import com.raulshma.jellyplay.core.model.DetailChapterCardSize
 import com.raulshma.jellyplay.core.model.DetailDensity
 import com.raulshma.jellyplay.core.model.DetailStaggerStyle
+import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.GroupBy
 import com.raulshma.jellyplay.core.model.LibraryViewMode
+import com.raulshma.jellyplay.core.model.MediaTagConfig
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.PromotedRailSource
+import com.raulshma.jellyplay.core.model.RandomPickerConfig
 import com.raulshma.jellyplay.core.model.SmartPlayPriority
 import kotlinx.serialization.encodeToString
 
@@ -33,6 +37,11 @@ private var cachedDefaultLibrarySortOrders: ParsedCache<Map<String, String>> = P
 private var cachedLibraryViewModes: ParsedCache<Map<String, String>> = ParsedCache(null, emptyMap())
 private var cachedLibraryFilters: ParsedCache<Map<String, String>> = ParsedCache(null, emptyMap())
 private var cachedDetailHiddenFranchiseIds: ParsedCache<Set<String>> = ParsedCache(null, emptySet())
+private var cachedRandomPickerConfig: ParsedCache<RandomPickerConfig> = ParsedCache(null, RandomPickerConfig())
+private var cachedElsewhereConfig: ParsedCache<ElsewhereConfig> = ParsedCache(null, ElsewhereConfig())
+private var cachedCalendarConfig: ParsedCache<CalendarConfig> = ParsedCache(null, CalendarConfig())
+private var cachedMediaTagConfig: ParsedCache<MediaTagConfig> = ParsedCache(null, MediaTagConfig())
+private var cachedDtddTrackedTriggers: ParsedCache<List<String>> = ParsedCache(null, emptyList())
 
 /**
  * The library-browsing domain's single preference declaration: one
@@ -445,8 +454,8 @@ object LibraryPreferenceSpecs {
             min = DETAIL_UPCOMING_LIMIT_MIN,
             max = DETAIL_UPCOMING_LIMIT_MAX,
         ),
-        // ── The detail-screen QoL knobs, wave 2 (D17–D28). Same residual
-        // shape as the wave above: no search face (the feature-side rows on
+        // ── The detail-screen QoL knobs (D17–D28). Same residual
+        // shape as the batch above: no search face (the feature-side rows on
         // the appearance screen's "Library & Cards" group own the catalog
         // entries), every row in the legacy HOME_DISCOVERY bucket. The int
         // rows' bounds are catalog metadata only — the store's setters are
@@ -539,6 +548,91 @@ object LibraryPreferenceSpecs {
             keyName = "detail_episode_overview_preview",
             default = false,
             resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+        ),
+        /** Library-wide Random Picker filters & source config (JSON). */
+        PreferenceSpec.derived(
+            keyName = "random_picker_config",
+            default = RandomPickerConfig(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedRandomPickerConfig,
+                    default = RandomPickerConfig(),
+                    parse = { PreferenceCodec.json.decodeFromString<RandomPickerConfig>(it) },
+                    cacheRef = { cachedRandomPickerConfig = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
+        /** Elsewhere on library details config (regions, allowlist, regex ignore). */
+        PreferenceSpec.derived(
+            keyName = "elsewhere_config",
+            default = ElsewhereConfig(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedElsewhereConfig,
+                    default = ElsewhereConfig(),
+                    parse = { PreferenceCodec.json.decodeFromString<ElsewhereConfig>(it) },
+                    cacheRef = { cachedElsewhereConfig = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
+        /** Upcoming Calendar multi-view, presentation, first day & time config (JSON). */
+        PreferenceSpec.derived(
+            keyName = "calendar_config",
+            default = CalendarConfig(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedCalendarConfig,
+                    default = CalendarConfig(),
+                    parse = { PreferenceCodec.json.decodeFromString<CalendarConfig>(it) },
+                    cacheRef = { cachedCalendarConfig = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
+        /** DoesTheDogDie tracked content-warning triggers: topic names the user tracks (JSON list). */
+        PreferenceSpec.derived(
+            keyName = "dtdd_tracked_triggers",
+            default = emptyList<String>(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedDtddTrackedTriggers,
+                    default = emptyList(),
+                    parse = { PreferenceCodec.json.decodeFromString<List<String>>(it) },
+                    cacheRef = { cachedDtddTrackedTriggers = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
+        ),
+        /** Poster & Media Tags studio config: layouts, group toggles, scales, rules/locks (JSON). */
+        PreferenceSpec.derived(
+            keyName = "media_tag_config",
+            default = MediaTagConfig(),
+            resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+            read = { _, raw ->
+                PreferenceCodec.cachedJson(
+                    raw = raw,
+                    cache = cachedMediaTagConfig,
+                    default = MediaTagConfig(),
+                    parse = { PreferenceCodec.json.decodeFromString<MediaTagConfig>(it) },
+                    cacheRef = { cachedMediaTagConfig = it },
+                    nullPolicy = CachedJsonNullPolicy.MemoizeNull,
+                )
+            },
+            encode = { PreferenceCodec.json.encodeToString(it) },
         ),
     )
 
@@ -675,7 +769,7 @@ object LibraryPreferenceSpecs {
 
     val DETAIL_UPCOMING_LIMIT: PreferenceSpec<Int> get() = row("detail_upcoming_limit")
 
-    // The detail-screen QoL knobs, wave 2 (see the detailToggles group's
+    // The detail-screen QoL knobs (see the detailToggles group's
     // trailing block for the per-row docs).
 
     val DETAIL_SECTION_ORDER: PreferenceSpec<String> get() = row("detail_section_order")
@@ -701,6 +795,16 @@ object LibraryPreferenceSpecs {
     val DETAIL_PROMOTED_RAIL_SOURCE: PreferenceSpec<PromotedRailSource> get() = row("detail_promoted_rail_source")
 
     val DETAIL_EPISODE_OVERVIEW_PREVIEW: PreferenceSpec<Boolean> get() = row("detail_episode_overview_preview")
+
+    val RANDOM_PICKER_CONFIG: PreferenceSpec<RandomPickerConfig> get() = row("random_picker_config")
+
+    val ELSEWHERE_CONFIG: PreferenceSpec<ElsewhereConfig> get() = row("elsewhere_config")
+
+    val CALENDAR_CONFIG: PreferenceSpec<CalendarConfig> get() = row("calendar_config")
+
+    val MEDIA_TAG_CONFIG: PreferenceSpec<MediaTagConfig> get() = row("media_tag_config")
+
+    val DTDD_TRACKED_TRIGGERS: PreferenceSpec<List<String>> get() = row("dtdd_tracked_triggers")
 
     /** The rows keyed by wire name — the accessor lookup's memo (built once). */
     private val rowsByName: Map<String, PreferenceSpec<*>> by lazy { all.associateBy { it.keyName } }
