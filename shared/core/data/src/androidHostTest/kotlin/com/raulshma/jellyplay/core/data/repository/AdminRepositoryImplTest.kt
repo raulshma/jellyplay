@@ -14,6 +14,7 @@ import com.raulshma.jellyplay.core.network.api.LiveTvApiClient
 import com.raulshma.jellyplay.core.network.api.UserApiClient
 import com.raulshma.jellyplay.core.network.realtime.ActivityLogRealtimeChannel
 import com.raulshma.jellyplay.core.network.realtime.ScheduledTasksRealtimeChannel
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import com.raulshma.jellyplay.core.data.realtime.SessionsRealtimeChannel
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -217,10 +218,10 @@ class AdminRepositoryImplTest {
     fun `realtime task flows surface the channel's pushes`() = runTest {
         val scanTask = ScheduledTaskInfo(name = "Scan media library", key = "RefreshLibrary")
         val otherTask = ScheduledTaskInfo(name = "Optimize", key = "OptimizeDatabase")
-        every { realtimeTasks.tasks } returns flowOf(listOf(scanTask, otherTask))
+        every { realtimeTasks.tasks } returns flowOf(StampedList(listOf(scanTask, otherTask), pushedAtMs = 99L))
         every { realtimeTasks.scanLibraryTask } returns flowOf(scanTask)
 
-        assertEquals(listOf(scanTask, otherTask), repository.scheduledTasks.first())
+        assertEquals(StampedList(listOf(scanTask, otherTask), pushedAtMs = 99L), repository.scheduledTasks.first())
         assertEquals(scanTask, repository.libraryScanTask.first())
     }
 

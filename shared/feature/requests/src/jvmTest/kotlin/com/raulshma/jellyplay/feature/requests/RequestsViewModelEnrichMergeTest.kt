@@ -25,7 +25,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import org.junit.Rule
@@ -191,8 +190,7 @@ class RequestsViewModelEnrichMergeTest {
 
         assertNull(viewModel.mediaInfo.value[11])
         assertEquals("Show 22", viewModel.mediaInfo.value.getValue(22).title)
-        assertNull(viewModel.state.value.error)
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 
     @Test

@@ -22,8 +22,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import org.junit.Rule
 
 /**
@@ -32,7 +30,7 @@ import org.junit.Rule
  * a Next tap landing mid-flight is suppressed ENTIRELY (declared delta —
  * the page field no longer bumps ahead of the suppressed fetch), a
  * suppressed tap cannot reorder onto a completed load, and the pager is
- * terminal at `totalPages`. The plain `isLoading` re-entrancy guard is
+ * terminal at `totalPages`. The plain load-phase re-entrancy guard is
  * pinned by [RequestsViewModelLoadGuardTest].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -97,7 +95,8 @@ class RequestsViewModelPagingInterleaveTest {
         gate = CompletableDeferred()
         viewModel.nextPage()
         advanceUntilIdle() // the page-2 fetch parks on the gate
-        assertTrue(viewModel.state.value.isLoading)
+        // In flight over page 1's rows: Refreshing, not the empty Loading.
+        assertEquals(RequestsLoadPhase.Refreshing, viewModel.state.value.loadPhase)
         assertEquals(2, viewModel.state.value.currentPage)
         assertEquals(listOf(0, 0, 10), requestSkips)
 
@@ -110,7 +109,7 @@ class RequestsViewModelPagingInterleaveTest {
 
         gate!!.complete(Unit)
         advanceUntilIdle()
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
         assertEquals(2, viewModel.state.value.currentPage)
         assertEquals(listOf(2), viewModel.state.value.requests.map { it.id })
     }
@@ -122,7 +121,7 @@ class RequestsViewModelPagingInterleaveTest {
 
         gate = CompletableDeferred()
         viewModel.nextPage() // page-2 fetch parks on the gate
-        advanceUntilIdle() // the fetch is in flight: isLoading guards the tap below
+        advanceUntilIdle() // the fetch is in flight: the load phase guards the tap below
         viewModel.nextPage() // suppressed mid-flight
         gate!!.complete(Unit)
         advanceUntilIdle() // the page-2 fetch completes AFTER the suppressed tap
@@ -132,7 +131,7 @@ class RequestsViewModelPagingInterleaveTest {
         assertEquals(listOf(0, 0, 10), requestSkips)
         assertEquals(2, viewModel.state.value.currentPage)
         assertEquals(listOf(2), viewModel.state.value.requests.map { it.id })
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
 
         // The next tap lands on the settled state and fetches page 3.
         viewModel.nextPage()
@@ -159,6 +158,6 @@ class RequestsViewModelPagingInterleaveTest {
 
         assertEquals(3, viewModel.state.value.currentPage)
         assertEquals(callsAtLastPage, requestSkips.size)
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 }

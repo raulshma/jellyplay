@@ -65,7 +65,7 @@ class LyricsRepositoryImpl(
             if (!cachedPlain.isNullOrBlank() && cachedSynced.isNullOrBlank()) {
                 return@runCatchingRethrowingCancellation LyricsResult(lines = plainLines(cachedPlain), source = cachedSource(cached.provider))
             }
-            if (cachedSynced == null && cachedPlain == null && cached.artistName != null) {
+            if (cached.noLyrics) {
                 return@runCatchingRethrowingCancellation noLyrics
             }
         }
@@ -99,6 +99,10 @@ class LyricsRepositoryImpl(
                             trackName = trackName,
                             duration = duration,
                             lrcLibId = track.id,
+                            // Flagged no-lyrics as before (the old guard read this
+                            // row as a negative via artistName != null); the
+                            // immediate return below still surfaces LRCLIB.
+                            noLyrics = true,
                         )
                     )
                     return@runCatchingRethrowingCancellation LyricsResult(lines = emptyList(), source = LyricsSource.LRCLIB)
@@ -146,6 +150,7 @@ class LyricsRepositoryImpl(
                 artistName = artistName,
                 trackName = trackName,
                 duration = duration,
+                noLyrics = true,
             )
         )
         noLyrics
@@ -172,6 +177,11 @@ class LyricsRepositoryImpl(
                     syncedLyrics = track.syncedLyrics,
                     plainLyrics = track.plainLyrics,
                     lrcLibId = track.id,
+                    // Both lyric fields blank: cache the negative under the
+                    // dedicated flag (this upsert carries no artistName, so
+                    // the old nullability guard could never recognise it and
+                    // every later open re-queried LRCLIB).
+                    noLyrics = trackSynced.isNullOrBlank() && trackPlain.isNullOrBlank(),
                 )
             )
             LyricsResult(lines = lines, source = LyricsSource.LRCLIB)
@@ -247,6 +257,7 @@ class LyricsRepositoryImpl(
         plainLyrics: String? = null,
         duration: Double? = null,
         lrcLibId: Long? = null,
+        noLyrics: Boolean = false,
     ) = LyricsCacheEntity(
         itemId = itemId,
         provider = provider.name,
@@ -257,6 +268,7 @@ class LyricsRepositoryImpl(
         duration = duration,
         lrcLibId = lrcLibId,
         fetchedAt = timeSource.nowEpochMillis(),
+        noLyrics = noLyrics,
     )
 
     private fun cachedSource(provider: String?): LyricsSource =

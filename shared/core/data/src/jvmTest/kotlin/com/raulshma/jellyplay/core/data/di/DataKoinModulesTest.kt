@@ -13,6 +13,7 @@ import com.raulshma.jellyplay.core.data.repository.AdminStatisticsRepository
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.repository.DownloadEnqueueCoordinator
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
 import com.raulshma.jellyplay.core.data.repository.DownloadStorageLayoutContract
 import com.raulshma.jellyplay.core.data.repository.HomeFeed
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
@@ -294,9 +295,9 @@ class DataKoinModulesTest {
             // manager/scheduler behind the enqueue-coordinator seam. The
             // OfflineDownloadWriter view is the standalone writer core single
             // (the artifact-write cluster extracted out of the repository),
-            // NOT the repository — the repo forwards its inherited writer
-            // surface to that same instance, so the graph is a straight line
-            // (writer → delegate → repo) with no construction cycle. The
+            // NOT the repository — DownloadRepository no longer extends the
+            // port and forwards nothing, so the graph is a straight line
+            // with no construction cycle. The
             // MediaRepositoryAccess desktop def is REAL since the
             // downloads-cluster flip (DesktopDownloadsSeamsKoinModule owns
             // it now) — constructed eagerly here (cheap), only invoked on
@@ -308,9 +309,11 @@ class DataKoinModulesTest {
                 "OfflineDownloadWriter must resolve to the extracted OfflineDownloadWriterCore single",
             )
             assertTrue(
-                writer !== repository,
+                writer::class == OfflineDownloadWriterCore::class,
                 "OfflineDownloadWriter must not alias the DownloadRepository single anymore (standalone writer)",
             )
+            assertResolves<DownloadRepository>(koin)
+            assertResolves<SeriesDownloadPolicyStore>(koin)
             assertResolves<DownloadDelegate>(koin)
             assertResolves<DownloadEnqueueCoordinator>(koin)
             assertResolves<DownloadIntake>(koin)

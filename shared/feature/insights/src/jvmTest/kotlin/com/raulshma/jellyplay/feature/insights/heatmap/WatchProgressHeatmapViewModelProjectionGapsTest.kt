@@ -151,7 +151,7 @@ class WatchProgressHeatmapViewModelProjectionGapsTest {
         advanceUntilIdle()
 
         assertEquals(activities, viewModel.uiState.value.dailyActivities)
-        assertNull(viewModel.uiState.value.error)
+        assertEquals(WatchProgressHeatmapLoadPhase.Ready, viewModel.uiState.value.loadPhase)
     }
 
     @Test

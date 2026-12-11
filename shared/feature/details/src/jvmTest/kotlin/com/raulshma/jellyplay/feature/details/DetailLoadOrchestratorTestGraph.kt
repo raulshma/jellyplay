@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.DetailLoadState
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
@@ -89,6 +90,7 @@ import kotlinx.coroutines.test.TestScope
 internal class DetailLoadOrchestratorTestGraph(
     testScope: TestScope,
     provider: MediaDetailProvider? = null,
+    bookArms: DetailBookArms = DetailBookArms(),
 ) {
 
     val strings: DetailStrings = fakeDetailStrings()
@@ -162,6 +164,7 @@ internal class DetailLoadOrchestratorTestGraph(
             downloadsStore = mockk<DownloadsStore>(relaxed = true),
             adaptiveBitrateManager = mockk<AdaptiveBitrateManager>(relaxed = true),
             downloadRepository = mockk<DownloadRepository>(relaxed = true),
+            downloadWriter = mockk<OfflineDownloadWriter>(relaxed = true),
             policyStore = mockk<SeriesDownloadPolicyStore>(relaxed = true),
             autoDownloadScheduler = mockk(relaxed = true),
         ).create(
@@ -204,7 +207,7 @@ internal class DetailLoadOrchestratorTestGraph(
             tmdbApiClient = null,
             appearanceStore = null,
             themeMusicPlayer = themeMusicPlayer,
-            bookArms = DetailBookArms(),
+            bookArms = bookArms,
             // Smart-play resolution rides the test scheduler so the
             // post-resolution write is ordered with the rest of the graph.
             smartPlayDispatcher = StandardTestDispatcher(testScope.testScheduler),
@@ -292,6 +295,12 @@ internal class DetailLoadOrchestratorTestGraph(
             localSubtitles = emptyList(),
             contentGeneration = contentGeneration,
         ),
+    )
+
+    /** A minimal REMOTE book [MediaDetail] whose path drives the book-extras leg. */
+    fun bookDetail(id: String, path: String = "/books/manual.pdf"): MediaDetail = MediaDetail(
+        item = MediaItem(id = id, name = "Book", mediaType = MediaType.BOOK),
+        path = path,
     )
 
     /** A minimal REMOTE movie [MediaDetail] with an optional tmdb provider id. */

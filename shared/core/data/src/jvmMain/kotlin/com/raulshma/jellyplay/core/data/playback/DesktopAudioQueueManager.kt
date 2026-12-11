@@ -44,7 +44,11 @@ import kotlinx.coroutines.launch
  * implements BOTH shared contracts the audio player consumes —
  * [AudioQueueManager] (queue mutations + the five state flows) and
  * [AudioPlayerEngine] (metadata/transport/lyrics/undo/A-B loop) — the same
- * single-object pattern Android uses.
+ * single-object pattern Android uses, plus the commonMain
+ * [AudioRemoteControlSurface] face the shared remote-control dispatcher
+ * drives (every member is one of the contract overrides above except
+ * `resume()`, the guarded toggle) — NOT its [AudioRemoteVolumeSurface]
+ * sub-port, which desktop deliberately leaves unimplemented (null port).
  *
  * The QUEUE-STATE CHASSIS — the eleven playback state flows, the
  * [QueueUndoStack] wiring, the advance/retreat/wrap/shuffle/restart
@@ -237,7 +241,7 @@ class DesktopAudioQueueManager(
      * constructions (tests, other hosts) compile and behave unchanged.
      */
     private val nowPlayingReporter: NowPlayingReporter? = null,
-) : AudioQueueManager, AudioPlayerEngine, NowPlayingSurface, AudioNowPlayingFace {
+) : AudioQueueManager, AudioPlayerEngine, NowPlayingSurface, AudioNowPlayingFace, AudioRemoteControlSurface {
 
     private companion object {
         // Same cadences as the Android manager/ticker pair.
@@ -417,7 +421,6 @@ class DesktopAudioQueueManager(
 
     // ── Playback plumbing that stays manager-side ──────────────────────────
 
-    private var gaplessEnabled = true
     private var positionJob: Job? = null
 
     /** App-lifetime kickoff, the desktop twin of Android's `manager.start()`. */
@@ -847,6 +850,19 @@ class DesktopAudioQueueManager(
     }
 
     /**
+     * [AudioRemoteControlSurface.resume] — the Playstate "Unpause" under the
+     * unified shared dispatcher (Android semantics, one verb). Desktop's
+     * former dispatcher twin guarded its toggle inline; that guard IS this
+     * body, moved here verbatim: the only play-shaped transport from a
+     * paused state is the toggle, and the `isPlaying` guard keeps a racing
+     * Unpause from pausing. Behavior byte-identical to the former twin.
+     */
+    override fun resume() {
+        assertMainThread("resume")
+        if (!isPlaying.value) togglePlayPause()
+    }
+
+    /**
      * [AudioPlayerEngine.volume] — the sleep-timer fade's capture source
      * read off the dedicated audio engine (mpv software gain, the
      * same `RemotePlayableEngine.volume` the video player rides).
@@ -876,21 +892,15 @@ class DesktopAudioQueueManager(
     }
 
     override fun setCrossfadeDurationMs(ms: Long) {
-        // State mirror of Android's flag interplay; no audible crossfade on
-        // desktop (declared divergence).
+        // The chassis owns the crossfade/gapless interplay; desktop ignores
+        // its cancel verdict (no crossfader — declared divergence).
         state.setCrossfadeDurationMs(ms)
-        if (ms > 0) {
-            gaplessEnabled = false
-        } else {
-            gaplessEnabled = true
-        }
     }
 
     override fun setGaplessEnabled(enabled: Boolean) {
-        gaplessEnabled = enabled
-        if (enabled) {
-            state.setCrossfadeDurationMs(0L)
-        }
+        // Gapless-on folds into the chassis crossfade-0 arm; the cancel
+        // verdict is ignored here (no crossfader to cancel).
+        state.setGaplessEnabled(enabled)
     }
 
     override fun getImageUrl(itemId: String): String =
@@ -944,8 +954,10 @@ class DesktopAudioQueueManager(
 
     private fun startPositionTracking() {
         positionJob?.cancel()
-        var lastPosition = 0L
-        var lastDuration = 0L
+        // Per-tracking-start ledger (the historical locals' reset shape —
+        // lasts start at 0 with every tracking run): owns the shared
+        // seek → publish → lasts → lyric ladder over the chassis publish.
+        val tickLedger = AudioPositionTickLedger(publishTick = { state.publishTick(it) })
         // The shared polling loop (player-contract) owns the cadence, the
         // bounded reactive paused-wait and the engine-less exponential
         // backoff; this is only the tick body. Paused ticks still reach
@@ -965,19 +977,19 @@ class DesktopAudioQueueManager(
             val plan = AudioQueuePolicy.positionTickPlan(
                 positionMs = e.currentPositionMs,
                 durationMs = e.durationMs,
-                lastPublishedPositionMs = lastPosition,
-                lastPublishedDurationMs = lastDuration,
+                lastPublishedPositionMs = tickLedger.lastPublishedPositionMs,
+                lastPublishedDurationMs = tickLedger.lastPublishedDurationMs,
                 hasLyrics = lyricsManager.lyrics.value.isNotEmpty(),
                 abLoopStartMs = _abLoopStartMs.value,
                 abLoopEndMs = _abLoopEndMs.value,
             )
-            plan.seekToMs?.let { e.seekTo(it) }
-            state.publishTick(plan)
-            plan.publishPositionMs?.let { lastPosition = it }
-            plan.publishDurationMs?.let { lastDuration = it }
-            if (plan.updateLyricIndex) {
-                lyricsManager.updateCurrentLyricIndex(state.currentPosition.value)
-            }
+            tickLedger.execute(
+                plan = plan,
+                seekTo = { e.seekTo(it) },
+                refreshLyricIndex = {
+                    lyricsManager.updateCurrentLyricIndex(state.currentPosition.value)
+                },
+            )
         }
         positionJob = EnginePositionTicker(
             scopeProvider = { scope },

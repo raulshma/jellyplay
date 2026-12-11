@@ -39,7 +39,7 @@ fun NewsletterContent(
         state.nextUp.isNotEmpty() ||
         state.curatedPicks.isNotEmpty()
 
-    if (!hasAnyContent && !state.isLoading) return
+    if (!hasAnyContent && state.loadPhase !is NewsletterLoadPhase.Loading) return
 
     val contentPadding = PaddingValues(bottom = 24.dp)
 

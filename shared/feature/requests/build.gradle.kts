@@ -13,6 +13,7 @@ kotlin {
         // in jvmShared (created by the convention plugin).
 
         commonMain.dependencies {
+            implementation(project(":shared:core:concurrency"))
             implementation(project(":shared:core:model"))
             implementation(project(":shared:core:designsystem"))
             implementation(project(":shared:core:data"))

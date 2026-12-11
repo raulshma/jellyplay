@@ -210,7 +210,7 @@ class DownloadsViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { downloadRepository.pauseDownload("d9") }
-        coVerify(exactly = 0) { downloadRepository.enqueueDownload(any()) }
+        verify(exactly = 0) { downloadRepository.enqueueDownload(any()) }
     }
 
     @Test

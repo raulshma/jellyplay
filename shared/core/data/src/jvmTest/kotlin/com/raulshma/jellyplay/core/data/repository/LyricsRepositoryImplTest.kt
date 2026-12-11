@@ -176,7 +176,17 @@ class LyricsRepositoryImplTest {
 
         assertTrue(result.isSuccess)
         assertEquals(0, result.getOrNull()!!.lines.size)
+        // Surfacing is preserved byte-for-byte: the immediate instrumental
+        // result is LRCLIB-sourced even though the cached row is flagged
+        // noLyrics (the next open reads the flag as an UNKNOWN negative,
+        // exactly as the old artistName guard behaved).
         assertEquals(LyricsSource.LRCLIB, result.getOrNull()!!.source)
+        val cached = slot<LyricsCacheEntity>()
+        coVerify(exactly = 1) { lyricsCacheDao.upsert(capture(cached)) }
+        assertEquals(LyricsSource.LRCLIB.name, cached.captured.provider)
+        assertTrue(cached.captured.noLyrics)
+        assertEquals(null, cached.captured.syncedLyrics)
+        assertEquals(null, cached.captured.plainLyrics)
     }
 
     @Test
@@ -217,6 +227,77 @@ class LyricsRepositoryImplTest {
         assertEquals(LyricsSource.UNKNOWN.name, cached.captured.provider)
         assertEquals("Artist", cached.captured.artistName)
         assertEquals("Track", cached.captured.trackName)
+        assertTrue(cached.captured.noLyrics)
+    }
+
+    @Test
+    fun `cached noLyrics flag short-circuits even when artistName is absent`() = runTest {
+        // The getLyricsById negative shape: no artistName, so the old
+        // nullability guard could never recognise the row and every open
+        // re-queried both sources. The dedicated flag must short-circuit
+        // without touching Jellyfin or LRCLIB.
+        coEvery { lyricsCacheDao.getByItemId("item-1") } returns LyricsCacheEntity(
+            itemId = "item-1",
+            provider = "LRCLIB",
+            artistName = null,
+            syncedLyrics = null,
+            plainLyrics = null,
+            noLyrics = true,
+        )
+
+        val result = repository.getLyricsWithFallback("item-1", "Artist", "Track", null)
+
+        assertTrue(result.isSuccess)
+        assertEquals(0, result.getOrNull()!!.lines.size)
+        assertEquals(LyricsSource.UNKNOWN, result.getOrNull()!!.source)
+        coVerify(exactly = 0) { apiClient.getLyrics(any()) }
+        coVerify(exactly = 0) { lrcLibApi.getBestMatch(any(), any(), any()) }
+    }
+
+    @Test
+    fun `getLyricsById with blank lyrics caches a recognised negative`() = runTest {
+        coEvery { lrcLibApi.getById(42L) } returns Result.success(
+            LrcLibTrack(
+                id = 42L,
+                trackName = "Track",
+                artistName = "Artist",
+                syncedLyrics = "",
+                plainLyrics = null,
+            )
+        )
+
+        val result = repository.getLyricsById(42L, "item-1")
+
+        assertTrue(result.isSuccess)
+        assertEquals(0, result.getOrNull()!!.lines.size)
+        assertEquals(LyricsSource.LRCLIB, result.getOrNull()!!.source)
+        val cached = slot<LyricsCacheEntity>()
+        coVerify(exactly = 1) { lyricsCacheDao.upsert(capture(cached)) }
+        // The defect shape: this upsert carries no artistName/trackName —
+        // only the dedicated flag makes the next open recognise it.
+        assertEquals(null, cached.captured.artistName)
+        assertTrue(cached.captured.noLyrics)
+        assertEquals(42L, cached.captured.lrcLibId)
+    }
+
+    @Test
+    fun `getLyricsById with lyrics does not flag the negative cache`() = runTest {
+        coEvery { lrcLibApi.getById(42L) } returns Result.success(
+            LrcLibTrack(
+                id = 42L,
+                trackName = "Track",
+                artistName = "Artist",
+                plainLyrics = "Line 1\nLine 2",
+            )
+        )
+
+        val result = repository.getLyricsById(42L, "item-1")
+
+        assertTrue(result.isSuccess)
+        assertEquals(2, result.getOrNull()!!.lines.size)
+        val cached = slot<LyricsCacheEntity>()
+        coVerify(exactly = 1) { lyricsCacheDao.upsert(capture(cached)) }
+        assertEquals(false, cached.captured.noLyrics)
     }
 
     @Test

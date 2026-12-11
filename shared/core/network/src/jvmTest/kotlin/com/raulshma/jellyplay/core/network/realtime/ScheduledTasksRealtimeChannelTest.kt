@@ -36,10 +36,12 @@ import kotlin.test.assertTrue
  *  2. the Start message is re-sent after every socket reconnect
  *     ([JellyfinWebSocketClient.reconnects] — the server drops per-socket
  *     subscriptions on disconnect);
- *  3. a `ScheduledTasksInfo` array push is parsed into task models; a push
- *     without a parseable array is skipped entirely — no emission AND no
- *     [ScheduledTasksRealtimeChannel.lastPushAtMs] stamp;
- *  4. identical consecutive pushes are deduplicated (distinctUntilChanged);
+ *  3. a `ScheduledTasksInfo` array push is parsed into task models and
+ *     emitted as one [StampedList] whose stamp was taken at that parse site;
+ *     a push without a parseable array is skipped entirely — no emission
+ *     (hence no stamp) and the last good snapshot stays;
+ *  4. identical consecutive pushes each emit (no distinctUntilChanged — the
+ *     stamp must advance with every push);
  *  5. `scanLibraryTask` projects the `RefreshLibrary` task only;
  *  6. the channel sends `ScheduledTasksInfoStop` when its scope is cancelled.
  *
@@ -72,7 +74,7 @@ class ScheduledTasksRealtimeChannelTest {
     fun `first collector sends ScheduledTasksInfoStart with the 1Hz data string`() = runTest {
         connected.value = true
         val channel = createChannel()
-        val received = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val received = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val job = launch { channel.tasks.take(1).toList(received) }
         runCurrent()
 
@@ -85,7 +87,7 @@ class ScheduledTasksRealtimeChannelTest {
     @Test
     fun `subscribes once the socket reports connected after starting disconnected`() = runTest {
         val channel = createChannel()
-        val received = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val received = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val job = launch { channel.tasks.take(1).toList(received) }
         runCurrent()
 
@@ -128,7 +130,7 @@ class ScheduledTasksRealtimeChannelTest {
     fun `re-sends the Start message after a socket reconnect`() = runTest {
         connected.value = true
         val channel = createChannel()
-        val received = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val received = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val job = launch { channel.tasks.take(1).toList(received) }
         runCurrent()
 
@@ -145,13 +147,14 @@ class ScheduledTasksRealtimeChannelTest {
     }
 
     @Test
-    fun `parses a ScheduledTasksInfo push into task models and stamps lastPushAtMs`() = runTest {
+    fun `parses a ScheduledTasksInfo push into a stamped snapshot`() = runTest {
         connected.value = true
         val channel = createChannel()
-        val received = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val received = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val job = launch { channel.tasks.take(1).toList(received) }
         runCurrent()
 
+        val beforeMs = System.currentTimeMillis()
         socketEvents.tryEmit(
             scheduledTasksEvent(
                 task(
@@ -165,24 +168,30 @@ class ScheduledTasksRealtimeChannelTest {
             ),
         )
         runCurrent()
+        val afterMs = System.currentTimeMillis()
 
         assertEquals(1, received.size)
-        val task = received[0].single()
+        val task = received[0].value.single()
         assertEquals("t1", task.id)
         assertEquals("RefreshLibrary", task.key)
         assertEquals("Scan media library", task.name)
         assertEquals(TaskState.RUNNING, task.state)
         assertEquals(42.5, task.currentProgressPercentage)
         assertEquals("Library", task.category)
-        assertTrue(channel.lastPushAtMs > 0, "a parsed push stamps lastPushAtMs")
+        // Atomic pin: the stamp arrives in the SAME emission as its payload
+        // and was taken at that push's parse site (inside the emit window).
+        assertTrue(
+            received[0].pushedAtMs in beforeMs..afterMs,
+            "stamp ${received[0].pushedAtMs} belongs to this push ($beforeMs..$afterMs)",
+        )
         job.cancel()
     }
 
     @Test
-    fun `skips a push without a parseable array and leaves lastPushAtMs unstamped`() = runTest {
+    fun `skips a push without a parseable array and emits no stamped snapshot`() = runTest {
         connected.value = true
         val channel = createChannel()
-        val received = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val received = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val job = launch { channel.tasks.take(1).toList(received) }
         runCurrent()
 
@@ -198,22 +207,23 @@ class ScheduledTasksRealtimeChannelTest {
         )
         runCurrent()
 
-        assertTrue(received.isEmpty())
-        assertEquals(0L, channel.lastPushAtMs)
+        assertTrue(received.isEmpty(), "a malformed push emits no snapshot — hence no stamp")
         job.cancel()
     }
 
     @Test
-    fun `identical consecutive pushes are deduplicated`() = runTest {
+    fun `identical consecutive pushes each emit a stamped snapshot`() = runTest {
         connected.value = true
         val channel = createChannel()
-        val received = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
-        val job = launch { channel.tasks.take(2).toList(received) }
+        val received = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val job = launch { channel.tasks.take(3).toList(received) }
         runCurrent()
 
-        // The server pushes the full list at a fixed cadence; only changed
-        // content may reach consumers. First push + a CHANGED second push
-        // complete the take(2); the third (identical to the second) must not.
+        // The server pushes the full list at a fixed cadence whether or not
+        // anything changed. Each parsed push emits — dropping the old
+        // distinctUntilChanged is deliberate: the stamp must advance with
+        // every push so consumers can tell a live socket from a ghost
+        // replay. Presentation gating lives with the consumers.
         socketEvents.tryEmit(scheduledTasksEvent(task(id = "t1", state = "Idle")))
         runCurrent()
         socketEvents.tryEmit(scheduledTasksEvent(task(id = "t1", state = "Running")))
@@ -221,8 +231,15 @@ class ScheduledTasksRealtimeChannelTest {
         socketEvents.tryEmit(scheduledTasksEvent(task(id = "t1", state = "Running")))
         runCurrent()
 
-        assertEquals(2, received.size)
-        assertEquals(TaskState.RUNNING, received[1].single().state)
+        assertEquals(3, received.size)
+        assertEquals(TaskState.RUNNING, received[1].value.single().state)
+        // Identical contents, distinct emissions: equal values, real stamps.
+        assertEquals(received[1].value, received[2].value)
+        assertTrue(received.all { it.pushedAtMs > 0 }, "every push carries its stamp")
+        assertTrue(
+            received[2].pushedAtMs >= received[1].pushedAtMs,
+            "the identical third push stamps its own (non-earlier) emission",
+        )
         job.cancel()
     }
 
@@ -251,14 +268,14 @@ class ScheduledTasksRealtimeChannelTest {
     fun `idle push with no progress parses a null percentage`() = runTest {
         connected.value = true
         val channel = createChannel()
-        val received = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val received = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val job = launch { channel.tasks.take(1).toList(received) }
         runCurrent()
 
         socketEvents.tryEmit(scheduledTasksEvent(task(id = "t1", state = "Idle")))
         runCurrent()
 
-        val task = received[0].single()
+        val task = received[0].value.single()
         assertEquals(TaskState.IDLE, task.state)
         assertNull(task.currentProgressPercentage)
         job.cancel()
@@ -268,7 +285,7 @@ class ScheduledTasksRealtimeChannelTest {
     fun `cancelling the channel scope sends ScheduledTasksInfoStop`() = runTest {
         connected.value = true
         val channel = createChannel()
-        val received = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val received = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val job = launch { channel.tasks.take(1).toList(received) }
         runCurrent()
 
@@ -289,7 +306,7 @@ class ScheduledTasksRealtimeChannelTest {
     fun `second collector replays the last push once`() = runTest {
         connected.value = true
         val channel = createChannel()
-        val first = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val first = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val firstJob = launch { channel.tasks.take(1).toList(first) }
         runCurrent()
         socketEvents.tryEmit(scheduledTasksEvent(task(id = "t1")))
@@ -297,12 +314,15 @@ class ScheduledTasksRealtimeChannelTest {
         assertEquals(1, first.size)
         firstJob.cancel()
 
-        val second = mutableListOf<List<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
+        val second = mutableListOf<StampedList<com.raulshma.jellyplay.core.model.ScheduledTaskInfo>>()
         val secondJob = launch { second.add(channel.tasks.first()) }
         runCurrent()
 
         assertEquals(1, second.size, "replay=1 gives a new collector the last list immediately")
-        assertEquals("t1", second[0].single().id)
+        assertEquals("t1", second[0].value.single().id)
+        // The replay is the same stamped snapshot — payload and its original
+        // push time together, never a list paired with a later stamp.
+        assertEquals(first[0], second[0])
         secondJob.cancel()
     }
 

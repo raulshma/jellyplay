@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.arrqueue
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.concurrency.mapConcurrent
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.model.PendingConfirmation
@@ -13,6 +14,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.Res
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_grab_sent
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_import_sent
@@ -37,11 +39,47 @@ sealed interface ArrQueueAction {
     }
 }
 
+/**
+ * The arr-queue load STATUS — the sealed slot that replaced the former
+ * `isLoading` / `error` pair (convention §1). A status slot BESIDE the
+ * `queue` list, deliberately not payload-carrying: the repository queue
+ * collector is a second writer of the list (it mirrors every emission,
+ * including pre-load ones), so the payload cannot live on the phase
+ * without breaking that mirror. The phase decides only which face renders
+ * (spinner / error / empty / list — the screen folds in the beside-list's
+ * emptiness exactly as the former fields were folded); the list itself
+ * stays [ArrQueueUiState.queue] under every arm.
+ *
+ * Declared encodings, pinned in ArrQueueViewModelTest /
+ * ArrQueueViewModelBulkFailureGapsTest:
+ *
+ *  - A failure whose exception carries NO message mints no [Failed] arm —
+ *    the former `error = null` fell through to the empty/list face, so a
+ *    null-message failure settles [Ready] (the message is not invented).
+ *  - [Failed] is minted only at the settle, after the server-resolution
+ *    tail — the former precedence (`isLoading` rung before the error) kept
+ *    the spinner up BESIDE the parked error until that settle dropped the
+ *    flag. The failure is held locally through [ArrQueueViewModel.refresh]
+ *    so the phase stays [Loading] across the tail, exactly as the former
+ *    ladder rendered it; minting instantly would flip the face to the
+ *    error for that window.
+ */
+@Immutable
+sealed interface ArrQueueLoadPhase {
+    /** A refresh is in flight — spinner over an empty queue, pull-to-refresh over a populated one. */
+    data object Loading : ArrQueueLoadPhase
+
+    /** The last refresh settled — the empty face over an empty queue, the list over a populated one. */
+    data object Ready : ArrQueueLoadPhase
+
+    /** The last refresh failed with a message — the error face over an empty queue; invisible over a populated one, as the former stranded `error` was. */
+    data class Failed(val message: String) : ArrQueueLoadPhase
+}
+
 @Immutable
 data class ArrQueueUiState(
     val queue: List<ArrQueueItem> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null,
+    val loadPhase: ArrQueueLoadPhase = ArrQueueLoadPhase.Ready,
     /**
      * No Radarr/Sonarr server resolved (neither Seerr-discovered nor manual) —
      * the feature's only gate (ADR-0019). False until the first resolution
@@ -82,6 +120,21 @@ class ArrQueueViewModel(
     private val messageChannel = Channel<ArrQueueMessage>(Channel.BUFFERED)
     val messages: Flow<ArrQueueMessage> = messageChannel.receiveAsFlow()
 
+    /**
+     * The refresh poke's epoch. Every [refresh] bumps it synchronously at
+     * entry, so a refresh still in flight when a newer one is issued is
+     * stale: neither its failure arm nor its settle may land over the
+     * newer refresh's state (the registry's R-FEAT-9 — formerly the stale
+     * failure wrote its error into whatever list was current and its
+     * settle read `isLoading = false` over the newer refresh). The
+     * UpcomingCalendar guard, on the shared [RefreshEpoch] holder.
+     *
+     * Declared ABOVE the init block on purpose: the init refresh reads it,
+     * and a property declared after an init block is still null while that
+     * block runs (the FetchGovernor init-order trap).
+     */
+    private val refreshEpoch = RefreshEpoch()
+
     init {
         // Mirror the repository's queue flow into UI state. Empty until the
         // first successful refresh; safe to collect regardless of flag state.
@@ -94,20 +147,52 @@ class ArrQueueViewModel(
     }
 
     fun refresh() {
+        // Mint this poke's epoch BEFORE launching (the calendar capture):
+        // a coroutine that runs only after a newer refresh bumped the
+        // epoch finds itself stale at every write below, start included.
+        val epoch = refreshEpoch.bump()
         launch {
+            // The failure is held LOCAL to this refresh and minted as
+            // Failed only at the settle below (still epoch-current): the
+            // phase rides Loading through the server-resolution tail, as
+            // the former isLoading-rung-before-error precedence rendered
+            // it. A null message holds nothing (no Failed minted).
+            var heldFailureText: String? = null
             loadInto(
-                start = { _state.value = _state.value.copy(isLoading = true, error = null) },
+                start = {
+                    if (refreshEpoch.isCurrent(epoch)) {
+                        _state.value = _state.value.copy(loadPhase = ArrQueueLoadPhase.Loading)
+                    }
+                },
                 // The success arm is deliberately empty (the queue arrives
-                // through the repository collector above); only the failure
-                // arm writes the error. The server gate settles once after
-                // the ladder (the refresh already resolved the servers, so
-                // this read rides the repository's cache).
+                // through the repository collector above); the failure arm
+                // only records its message locally. The server gate settles
+                // once after the ladder (the refresh already resolved the
+                // servers, so this read rides the repository's cache).
                 fetch = { arrRepository.refreshQueue() },
                 onSuccess = { },
-                onFailure = { _state.value = _state.value.copy(error = it.message) },
+                onFailure = { e ->
+                    if (refreshEpoch.isCurrent(epoch)) {
+                        heldFailureText = e.message
+                    }
+                },
             )
             val summary = arrRepository.resolveServers().getOrDefault(ArrServiceSummary())
-            _state.value = _state.value.copy(isLoading = false, noServers = summary.isEmpty)
+            if (refreshEpoch.isCurrent(epoch)) {
+                _state.value = _state.value.copy(
+                    // The settle mints the held failure as Failed; without
+                    // one it folds Loading to Ready (a phase a concurrent
+                    // writer moved past Loading stands, as the former
+                    // flag-drop settle left it).
+                    loadPhase = heldFailureText?.let { ArrQueueLoadPhase.Failed(it) }
+                        ?: if (_state.value.loadPhase is ArrQueueLoadPhase.Loading) {
+                            ArrQueueLoadPhase.Ready
+                        } else {
+                            _state.value.loadPhase
+                        },
+                    noServers = summary.isEmpty,
+                )
+            }
         }
     }
 
@@ -158,7 +243,8 @@ class ArrQueueViewModel(
      * single command, and dispatch its [Result] to EXACTLY ONE arm — the
      * caller's (optional) success arm, or the collapsed failure arm (Raw when
      * the exception carries a message, the unknown-error resource otherwise).
-     * The busy flag settles once after either arm. The success arm defaults
+     * The busy flag settles in the runner's finally — after either arm, and
+     * also on a throw or cancellation. The success arm defaults
      * to empty: the single-row delete's follow-up choreography lives in the
      * repository's deep [ArrRepository.deleteQueueRow], so the ladder call
      * has nothing to run on success.
@@ -168,13 +254,17 @@ class ArrQueueViewModel(
         onSuccess: suspend () -> Unit = {},
     ) {
         launch {
-            _state.value = _state.value.copy(actionInProgress = true, actionConfirmation = _state.value.actionConfirmation.clear())
-            action()
-                .onSuccess { onSuccess() }
-                .onFailure { e ->
+            runBusyAction(
+                start = {
+                    _state.value = _state.value.copy(actionInProgress = true, actionConfirmation = _state.value.actionConfirmation.clear())
+                },
+                action = action,
+                onSuccess = { onSuccess() },
+                onFailure = { e ->
                     messageChannel.trySend(e.message?.let { ArrQueueMessage.Raw(it) } ?: ArrQueueMessage.Error(Res.string.arrqueue_unknown_error))
-                }
-            _state.value = _state.value.copy(actionInProgress = false)
+                },
+                settle = { _state.value = _state.value.copy(actionInProgress = false) },
+            )
         }
     }
 

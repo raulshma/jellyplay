@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
@@ -103,7 +104,6 @@ import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_remo
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_select_all
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_selected_count
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_title
-import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_unknown_error
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.releaseSearch_title
 import kotlinx.coroutines.flow.merge
@@ -149,7 +149,12 @@ fun ArrQueueScreen(
     val listFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (state.isLoading || state.error != null || state.noServers) 0 else state.queue.size,
+        itemCount = when (state.loadPhase) {
+            ArrQueueLoadPhase.Loading,
+            is ArrQueueLoadPhase.Failed,
+            -> 0
+            else -> if (state.noServers) 0 else state.queue.size
+        },
         tag = "arrqueue_init",
     )
 
@@ -160,7 +165,7 @@ fun ArrQueueScreen(
             val focusState = rememberTvFocusState()
             IconButton(
                 onClick = { viewModel.refresh() },
-                enabled = !state.isLoading,
+                enabled = state.loadPhase !is ArrQueueLoadPhase.Loading,
                 modifier = Modifier
                     .then(focusState.focusModifier)
                     .tvFocusIndicator(focusState, CircleShape),
@@ -172,64 +177,49 @@ fun ArrQueueScreen(
         val bottomPadding = paddingValues.calculateBottomPadding()
 
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                state.noServers -> FeatureDisabledState(
+            // The no-servers gate outranks every load face (its former
+            // first rung); below it, the phase decides — folded with the
+            // beside-list's emptiness exactly as the former fields were.
+            if (state.noServers) {
+                FeatureDisabledState(
                     title = stringResource(Res.string.arrqueue_no_servers_title),
                     body = stringResource(Res.string.arrqueue_no_servers_body),
                     ctaLabel = stringResource(Res.string.arrqueue_open_settings),
                     onOpenSettings = onOpenArrSettings,
                     modifier = Modifier.fillMaxSize(),
                 )
-
-                state.isLoading && state.queue.isEmpty() -> ScreenLoadingState()
-
-                state.error != null && state.queue.isEmpty() -> ErrorScreen(
-                    message = state.error ?: stringResource(Res.string.arrqueue_unknown_error),
-                    onRetry = { viewModel.refresh() },
-                )
-
-                state.queue.isEmpty() -> ScreenEmptyState(
-                    icon = Tabler.Outline.Download,
-                    title = stringResource(Res.string.arrqueue_empty_title),
-                    description = stringResource(Res.string.arrqueue_empty_body),
-                )
-
-                else -> PullToRefreshBox(
-                    isRefreshing = state.isLoading && state.queue.isNotEmpty(),
-                    onRefresh = { viewModel.refresh() },
-                    enabled = !isTv,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .tvFocusGroupRestorer()
-                            .focusRequester(listFocusRequester),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            start = 16.dp,
-                            top = 8.dp,
-                            end = 16.dp,
-                            bottom = if (state.selectionMode) 88.dp else (16.dp + bottomPadding),
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(state.queue, key = { "${it.serverKind}|${it.queueId}|${it.serverId}" }) { item ->
-                            QueueRow(
-                                item = item,
-                                selected = item.rowKey in state.selectedIds,
-                                selectionMode = state.selectionMode,
-                                actionInProgress = state.actionInProgress,
-                                onClick = {
-                                    if (state.selectionMode) viewModel.toggleSelection(item)
-                                },
-                                onLongClick = { viewModel.toggleSelection(item) },
-                                onDelete = { viewModel.showDeleteDialog(item) },
-                                onGrab = { viewModel.showGrabDialog(item) },
-                                onImport = { viewModel.showImportDialog(item) },
-                                onSearchReleases = { releaseSearchViewModel.open(item) },
-                            )
-                        }
+            } else {
+                // Empty-payload faces keep their rung precedence via the
+                // guarded arms; every populated-queue phase flows through
+                // the SINGLE list call site (the indicator from the phase),
+                // so a refresh never remounts the list.
+                val phase = state.loadPhase
+                when {
+                    phase is ArrQueueLoadPhase.Loading && state.queue.isEmpty() -> {
+                        ScreenLoadingState()
                     }
+                    phase is ArrQueueLoadPhase.Failed && state.queue.isEmpty() -> {
+                        ErrorScreen(
+                            message = phase.message,
+                            onRetry = { viewModel.refresh() },
+                        )
+                    }
+                    phase is ArrQueueLoadPhase.Ready && state.queue.isEmpty() -> {
+                        ScreenEmptyState(
+                            icon = Tabler.Outline.Download,
+                            title = stringResource(Res.string.arrqueue_empty_title),
+                            description = stringResource(Res.string.arrqueue_empty_body),
+                        )
+                    }
+                    else -> ArrQueueListContent(
+                        state = state,
+                        isRefreshing = phase is ArrQueueLoadPhase.Loading,
+                        viewModel = viewModel,
+                        releaseSearchViewModel = releaseSearchViewModel,
+                        listFocusRequester = listFocusRequester,
+                        bottomPadding = bottomPadding,
+                        isTv = isTv,
+                    )
                 }
             }
 
@@ -326,6 +316,62 @@ fun ArrQueueScreen(
             onDismissGrabDialog = { releaseSearchViewModel.dismissGrabDialog() },
             onConfirmGrab = { releaseSearchViewModel.confirmGrab() },
         )
+    }
+}
+
+/**
+ * The populated-queue list face: the status-slot phase beside [state]'s
+ * queue decides only whether the pull-to-refresh indicator spins
+ * ([isRefreshing]); the rows themselves render identically under Loading,
+ * Failed and Ready, exactly as the former ladder's fall-through did.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ArrQueueListContent(
+    state: ArrQueueUiState,
+    isRefreshing: Boolean,
+    viewModel: ArrQueueViewModel,
+    releaseSearchViewModel: ReleaseSearchViewModel,
+    listFocusRequester: FocusRequester,
+    bottomPadding: Dp,
+    isTv: Boolean,
+) {
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = { viewModel.refresh() },
+        enabled = !isTv,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .tvFocusGroupRestorer()
+                .focusRequester(listFocusRequester),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 16.dp,
+                top = 8.dp,
+                end = 16.dp,
+                bottom = if (state.selectionMode) 88.dp else (16.dp + bottomPadding),
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(state.queue, key = { "${it.serverKind}|${it.queueId}|${it.serverId}" }) { item ->
+                QueueRow(
+                    item = item,
+                    selected = item.rowKey in state.selectedIds,
+                    selectionMode = state.selectionMode,
+                    actionInProgress = state.actionInProgress,
+                    onClick = {
+                        if (state.selectionMode) viewModel.toggleSelection(item)
+                    },
+                    onLongClick = { viewModel.toggleSelection(item) },
+                    onDelete = { viewModel.showDeleteDialog(item) },
+                    onGrab = { viewModel.showGrabDialog(item) },
+                    onImport = { viewModel.showImportDialog(item) },
+                    onSearchReleases = { releaseSearchViewModel.open(item) },
+                )
+            }
+        }
     }
 }
 

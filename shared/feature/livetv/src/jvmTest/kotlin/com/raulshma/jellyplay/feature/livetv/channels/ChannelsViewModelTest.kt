@@ -8,21 +8,24 @@ import com.raulshma.jellyplay.core.datastore.runtime.AppRuntimeStateStore
 import com.raulshma.jellyplay.core.model.LiveTvChannel
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import com.raulshma.jellyplay.core.ui.message.UiMessage
+import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabPhase
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
 
@@ -95,6 +98,10 @@ class ChannelsViewModelTest {
         videoMiniPlayerState = videoMiniPlayerState,
     )
 
+    /** The phase payload the screen renders (Loaded.data / Refreshing.stale). */
+    private val ChannelsUiState.channels: List<LiveTvChannel>
+        get() = phase.payloadOrEmpty(emptyList())
+
     // ── loadChannels: favorites-first ordering ────────────────────────────
 
     @Test
@@ -110,8 +117,7 @@ class ChannelsViewModelTest {
             listOf("chan-a", "chan-c", "chan-b", "chan-d"),
             channels.map { it.id },
         )
-        assertFalse(viewModel.uiState.value.isLoading)
-        assertEquals(null, viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
     }
 
     @Test
@@ -126,16 +132,76 @@ class ChannelsViewModelTest {
     }
 
     @Test
-    fun loadChannels_failure_sets_the_error_and_clears_loading() = runTest(mainDispatcherRule.testDispatcher) {
+    fun loadChannels_failure_over_an_empty_tab_is_the_Failed_phase() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { mediaRepository.getLiveTvChannels(any(), any(), any(), any(), any()) } returns
             Result.failure(RuntimeException("guide offline"))
         val viewModel = newViewModel()
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertEquals("guide offline", (state.error as UiMessage.Raw).text)
-        assertFalse(state.isLoading)
-        assertTrue(state.channels.isEmpty())
+        val phase = viewModel.uiState.value.phase
+        assertTrue(phase is LiveTvTabPhase.Failed, "expected Failed, got $phase")
+        assertEquals("guide offline", (phase.error as UiMessage.Raw).text)
+        assertEquals(null, viewModel.uiState.value.headerError)
+        assertTrue(viewModel.uiState.value.channels.isEmpty())
+    }
+
+    @Test
+    fun loadChannels_failure_over_content_settles_Loaded_with_the_stale_channels() = runTest(mainDispatcherRule.testDispatcher) {
+        // The former arm kept the list beside the error; over non-empty
+        // content the content rung won in the body, so the phase settles
+        // Loaded(stale) — the stale payload is NOT dropped — but the former
+        // error DID light the header dot (resolveHeaderStatus over live
+        // content), preserved in the orthogonal headerError slot.
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+        val loaded = viewModel.uiState.value.channels
+        assertTrue(loaded.isNotEmpty())
+        assertEquals(null, viewModel.uiState.value.headerError)
+
+        coEvery { mediaRepository.getLiveTvChannels(any(), any(), any(), any(), any()) } returns
+            Result.failure(RuntimeException("guide offline"))
+        viewModel.loadChannels()
+        advanceUntilIdle()
+
+        val phase = viewModel.uiState.value.phase
+        assertTrue(phase is LiveTvTabPhase.Loaded, "expected Loaded(stale), got $phase")
+        assertEquals(loaded, viewModel.uiState.value.channels)
+        assertEquals("guide offline", (viewModel.uiState.value.headerError as UiMessage.Raw).text)
+
+        // The next load START clears the transient header signal...
+        val gate = CompletableDeferred<Result<List<LiveTvChannel>>>()
+        coEvery { mediaRepository.getLiveTvChannels(any(), any(), any(), any(), any()) } coAnswers { gate.await() }
+        viewModel.loadChannels()
+        testScheduler.runCurrent()
+        assertEquals(null, viewModel.uiState.value.headerError)
+
+        // ...and a successful settle keeps it cleared.
+        gate.complete(Result.success(sampleChannels()))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
+        assertEquals(null, viewModel.uiState.value.headerError)
+    }
+
+    @Test
+    fun reload_over_content_is_Refreshing_not_Loading() = runTest(mainDispatcherRule.testDispatcher) {
+        // Start-arm pin: a reload with live content must ride Refreshing
+        // (stale visible) — Loading would blank the tab behind the spinner.
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+        val loadedIds = viewModel.uiState.value.channels.map { it.id }
+
+        val gate = CompletableDeferred<Result<List<LiveTvChannel>>>()
+        coEvery { mediaRepository.getLiveTvChannels(any(), any(), any(), any(), any()) } coAnswers { gate.await() }
+        viewModel.loadChannels()
+        testScheduler.runCurrent() // runs the start arm, parks in the fetch
+
+        val phase = viewModel.uiState.value.phase
+        assertTrue(phase is LiveTvTabPhase.Refreshing, "expected Refreshing, got $phase")
+        assertEquals(loadedIds, phase.stale.map { it.id })
+
+        gate.complete(Result.success(sampleChannels()))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
     }
 
     // ── toggleFavorite: add/remove + resort ───────────────────────────────
@@ -154,6 +220,8 @@ class ChannelsViewModelTest {
             listOf("chan-c", "chan-a", "chan-b", "chan-d"),
             viewModel.uiState.value.channels.map { it.id },
         )
+        // toggleFavorite re-sorts Loaded.data in place — the phase stays Loaded.
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
     }
 
     @Test

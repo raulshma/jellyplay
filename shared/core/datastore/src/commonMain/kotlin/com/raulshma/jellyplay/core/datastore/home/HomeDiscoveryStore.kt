@@ -1,8 +1,5 @@
-@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
-
 package com.raulshma.jellyplay.core.datastore.home
 
-import kotlin.concurrent.atomics.AtomicReference
 import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -14,8 +11,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.datastore.CachedJsonNullPolicy
 import com.raulshma.jellyplay.core.datastore.ParsedCache
+import com.raulshma.jellyplay.core.datastore.PerUserReaderCache
 import com.raulshma.jellyplay.core.datastore.PreferenceCodec
-import com.raulshma.jellyplay.core.datastore.dataDegradingToDefaults
+import com.raulshma.jellyplay.core.datastore.perUserRead
+import com.raulshma.jellyplay.core.datastore.perUserSliceStateFlow
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
 import com.raulshma.jellyplay.core.datastore.UserNamespacedKeys
 import com.raulshma.jellyplay.core.model.HomeCardScale
@@ -38,16 +37,11 @@ import com.raulshma.jellyplay.core.model.NewsletterBannerWindow
 import com.raulshma.jellyplay.core.model.PinnedHomeSection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 
 /**
@@ -437,56 +431,26 @@ class HomeDiscoveryStore constructor(
     // Read projection
     // ------------------------------------------------------------------
 
-    // Declared BEFORE the eager `homeDiscovery` flow below: property
-    // initialization runs in declaration order, and the eager collector's
-    // first emission can reach [readerFor] on a dispatcher worker while the
-    // constructor is still running — a field declared after the flow reads
-    // null there (the launch-time NPE this ordering closes).
+    // Declared BEFORE the eager `homeDiscovery` flow below — see
+    // [PerUserReaderCache]'s declaration-order discipline (the launch-time
+    // NPE a later declaration reopens).
+    private val readers = PerUserReaderCache<UserReader> { uid -> UserReader(uid) }
 
-    /** The (userId, reader) pair [readerFor] publishes through a CAS. */
-    private val readerByUser = AtomicReference<Pair<String, UserReader>?>(null)
-
-    private val sharedPrefs: Flow<Preferences> = dataStore.dataDegradingToDefaults()
-
-    val homeDiscovery: StateFlow<HomeDiscoverySlice> = combine(
-        identityStore.activeUserId,
-        sharedPrefs,
-    ) { userId, prefs ->
-        val uid = userId?.takeIf { it.isNotBlank() }
-        // Pre-login: no namespace exists yet — serve the default slice and
-        // read nothing. (Migration runs from the init collector above, not
-        // here, so the read projection stays side-effect free.)
-        if (uid == null) HomeDiscoverySlice() else readerFor(uid).slice(prefs)
-    }
-        .distinctUntilChanged()
-        .stateIn(scope, SharingStarted.Eagerly, HomeDiscoverySlice())
-
-    /**
-     * Parse-cache-aware reader for the given user — reused across emissions
-     * for the same user (the JSON parse caches are the point), recreated on
-     * user switch so one user can never be served another user's cached
-     * parse. [UserReader] instances are immutable once past construction, so
-     * publishing through this atomic reference is safe. The CAS in
-     * [readerFor] makes the check-then-set atomic: concurrent collectors for
-     * the same user converge on ONE reader instead of racing to publish
-     * lookalikes (a lost race merely re-parsed — never a cross-user read).
-     * The [readerByUser] field itself is declared above the eager flow —
-     * this function must never see it half-initialized.
-     */
-    private fun readerFor(uid: String): UserReader {
-        while (true) {
-            val current = readerByUser.load()
-            current?.let { (id, reader) -> if (id == uid) return reader }
-            val next = UserReader(uid)
-            if (readerByUser.compareAndSet(current, uid to next)) return next
-        }
-    }
+    val homeDiscovery: StateFlow<HomeDiscoverySlice> = dataStore.perUserSliceStateFlow(
+        scope,
+        seed = HomeDiscoverySlice(),
+        readers = readers,
+        activeUserId = identityStore.activeUserId,
+        read = { reader, prefs -> reader.slice(prefs) },
+    )
 
     /** Snapshot projection for [prefs], resolved against its embedded active user. */
-    internal fun read(prefs: Preferences): HomeDiscoverySlice {
-        val uid = identityStore.activeUserIdIn(prefs) ?: return HomeDiscoverySlice()
-        return readerFor(uid).slice(prefs)
-    }
+    internal fun read(prefs: Preferences): HomeDiscoverySlice = readers.perUserRead(
+        prefs,
+        activeUserIdIn = identityStore::activeUserIdIn,
+        default = HomeDiscoverySlice(),
+        read = { reader, prefs -> reader.slice(prefs) },
+    )
 
     /**
      * Per-user read projection: the namespaced key set plus the JSON parse

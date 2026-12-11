@@ -2,11 +2,11 @@ package com.raulshma.jellyplay.desktop.player
 
 import com.raulshma.jellyplay.core.data.playback.EffectStrengthMapping
 import com.raulshma.jellyplay.core.model.AudioNormalizationMode
-import com.raulshma.jellyplay.core.model.ChannelMixMode
 import com.raulshma.jellyplay.core.model.EffectStrength
 import com.raulshma.jellyplay.core.model.EqualizerSettings
 import com.raulshma.jellyplay.core.model.ReverbPreset
 import com.raulshma.jellyplay.feature.player.video.engine.AudioEffectsConfig
+import com.raulshma.jellyplay.feature.player.video.engine.DIALOGUE_HIGH_PASS_FILTER
 import com.raulshma.jellyplay.feature.player.video.engine.DYNAMIC_COMPRESSOR_FILTER
 import java.util.Locale
 import kotlin.math.abs
@@ -43,9 +43,6 @@ import kotlin.math.pow
  * | Visualizer (`AudioVisualizerHelper` fft/waveform taps) | none | no mpv equivalent without an in-sink PCM tap; the desktop manager keeps `fftData`/`waveformData` empty (declared divergence) |
  */
 internal object DesktopAudioEffectChain {
-
-    /** Below the ~85 Hz fundamental of the lowest male voice (HighPassFilterAudioProcessor default). */
-    internal const val DIALOGUE_HIGH_PASS_FILTER: String = "highpass=f=80"
 
     /**
      * Builds the full `af` chain string for [config], or `null` when nothing
@@ -116,22 +113,6 @@ internal object DesktopAudioEffectChain {
 
         return filters.takeIf { it.isNotEmpty() }?.joinToString(",")
     }
-
-    /**
-     * Channel-mix mode → mpv `audio-channels` value. Exact copy of the
-     * Android MPV path's `channelMixModeToAudioChannels`.
-     */
-    fun channelMixToAudioChannels(mode: ChannelMixMode, enabled: Boolean): String =
-        if (!enabled) {
-            "auto"
-        } else {
-            when (mode) {
-                ChannelMixMode.STEREO_DOWNMIX -> "stereo"
-                ChannelMixMode.MONO -> "mono"
-                ChannelMixMode.SURROUND_UPMIX -> "5.1"
-                ChannelMixMode.AUTO -> "auto"
-            }
-        }
 
     /**
      * Pitch shift ratio for the mpv `pitch` property:

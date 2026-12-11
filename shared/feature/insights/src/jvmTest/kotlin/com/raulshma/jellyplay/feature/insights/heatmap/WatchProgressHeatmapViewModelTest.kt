@@ -228,7 +228,7 @@ class WatchProgressHeatmapViewModelTest {
             com.raulshma.jellyplay.core.data.repository.StreakInfo(0, 0, 0),
             viewModel.uiState.value.streakInfo,
         )
-        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(WatchProgressHeatmapLoadPhase.Ready, viewModel.uiState.value.loadPhase)
     }
 
     // ── day selection + media-detail resolution ──────────────────────────
@@ -370,7 +370,7 @@ class WatchProgressHeatmapViewModelTest {
 
         assertEquals(currentYear - 1 to HeatmapFilter.ALL, dailyActivityCalls.last())
         assertEquals(currentYear - 1, viewModel.uiState.value.year)
-        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(WatchProgressHeatmapLoadPhase.Ready, viewModel.uiState.value.loadPhase)
     }
 
     @Test
@@ -401,16 +401,14 @@ class WatchProgressHeatmapViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals("offline", state.error)
-        assertFalse(state.isLoading)
+        assertEquals(WatchProgressHeatmapLoadPhase.Failed("offline"), state.loadPhase)
 
         stubDailyActivity { listOf(activity(LocalDate.now(), 60L)) }
         viewModel.refresh()
         advanceUntilIdle()
 
         val recovered = viewModel.uiState.value
-        assertNull(recovered.error)
-        assertFalse(recovered.isLoading)
+        assertEquals(WatchProgressHeatmapLoadPhase.Ready, recovered.loadPhase)
         assertEquals(1, recovered.dailyActivities.size)
     }
 

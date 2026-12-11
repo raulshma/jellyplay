@@ -35,7 +35,7 @@ internal val desktopHomeConveyorModule: Module = module {
     // androidAppModule).
     //  - PlaybackSyncScheduler: REAL since the playback-outbox drainer
     //    moved into shared jvmShared — DesktopPlaybackSyncScheduler runs
-    //    drainer.drainOnce(0) at startup, on every going-online edge
+    //    drainer.drainOnce() at startup, on every going-online edge
     //    (network Offline→Online OR the app-level Offline Mode toggling
     //    back online — the shared ReconnectTrigger), and on
     //    SyncStatusStateHolder's manual "sync now"
@@ -63,6 +63,7 @@ internal val desktopHomeConveyorModule: Module = module {
         PlaybackOutboxDrainerImpl(
             outbox = get(),
             outboxIntentReads = get(),
+            outboxAttemptWrites = get(),
             outboxReplay = get(),
             offlineModeManager = get(),
             playedStateSync = get(),

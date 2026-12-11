@@ -190,4 +190,7 @@
     <string name="whatsnew_sheet_title">Nouveautés</string>
     <string name="whatsnew_release_title">Nouveau dans la v%1$s</string>
     <string name="whatsnew_got_it">Compris</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="update_auto_download_label">Download updates automatically</string>
+    <string name="update_auto_download_subtitle">New updates download right away for this device</string>
 </resources>

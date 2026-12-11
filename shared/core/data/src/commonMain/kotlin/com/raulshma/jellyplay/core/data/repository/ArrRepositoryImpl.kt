@@ -41,6 +41,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrTitleStatus
 import com.raulshma.jellyplay.core.model.arr.ArrTitleStatusRow
 import com.raulshma.jellyplay.core.model.arr.mapArrPathToJellyfinPath
 import com.raulshma.jellyplay.core.concurrency.mapConcurrent
+import com.raulshma.jellyplay.core.concurrency.withDeadlineMs
 import com.raulshma.jellyplay.core.model.seerr.SeerrRadarrSettings
 import com.raulshma.jellyplay.core.model.seerr.SeerrSonarrSettings
 import com.raulshma.jellyplay.core.model.seerr.arrBaseUrl
@@ -54,7 +55,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -210,73 +210,93 @@ class ArrRepositoryImpl(
         if (bridgeGate == null) return true
         bridgeGate.arm()
         if (state?.value == JellyPlayCapabilityState.Available) return true
-        return withTimeoutOrNull(BRIDGE_GATE_TIMEOUT_MS) {
+        return withDeadlineMs(BRIDGE_GATE_TIMEOUT_MS) {
             state?.first { it != JellyPlayCapabilityState.Unknown }
         } == JellyPlayCapabilityState.Available
     }
 
-    /** The plugin-brokered Sonarr/Radarr configs when the bridge is open; empty (direct fallback) otherwise or on any fetch failure. */
-    private suspend fun pluginBridgeServers(): List<ArrServerConfig> {
-        val routes = pluginArrRoutes ?: return emptyList()
-        if (!bridgeOpen(arrBridgeState)) return emptyList()
-        return routes.getPluginArrServers().getOrDefault(emptyList())
+    /**
+     * The bridge gate every plugin-brokered face shares: no wired routes or
+     * a closed [state] verdict short-circuits to [fallback] (called with
+     * "arr bridge not wired" / "arr bridge unavailable" respectively — the
+     * empty-success faces ignore the reason, [probeBridgeServer] maps it to
+     * its failure message); an open gate runs [block] over the routes.
+     */
+    private suspend fun <T> withBridge(
+        state: StateFlow<JellyPlayCapabilityState>?,
+        fallback: (String) -> Result<T>,
+        block: suspend (JellyPlayArrRoutes) -> Result<T>,
+    ): Result<T> {
+        val routes = pluginArrRoutes ?: return fallback("arr bridge not wired")
+        if (!bridgeOpen(state)) return fallback("arr bridge unavailable")
+        return block(routes)
     }
+
+    /** The plugin-brokered Sonarr/Radarr configs when the bridge is open; empty (direct fallback) otherwise or on any fetch failure. */
+    private suspend fun pluginBridgeServers(): List<ArrServerConfig> =
+        withBridge(arrBridgeState, fallback = { Result.success(emptyList()) }) { routes ->
+            routes.getPluginArrServers()
+        }.getOrDefault(emptyList())
 
     // ── ArrPluginCatalog (the bridge's key-free faces) ─────────────────────
 
-    override suspend fun pathMappings(): Result<List<ArrPathMapping>> {
-        val routes = pluginArrRoutes ?: return Result.success(emptyList())
-        if (!bridgeOpen(arrBridgeState)) return Result.success(emptyList())
-        return routes.getArrPathMappings()
-    }
-
-    override suspend fun bazarrServers(): Result<List<ArrBridgeExternalServer>> {
-        val routes = pluginArrRoutes ?: return Result.success(emptyList())
-        if (!bridgeOpen(arrBridgeState)) return Result.success(emptyList())
-        return routes.getPluginExternalServers().map { all ->
-            all.filter { it.kind == "bazarr" }
+    override suspend fun pathMappings(): Result<List<ArrPathMapping>> =
+        withBridge(arrBridgeState, fallback = { Result.success(emptyList()) }) { routes ->
+            routes.getArrPathMappings()
         }
-    }
 
-    override suspend fun shokoServers(): Result<List<ArrBridgeExternalServer>> {
-        val routes = pluginArrRoutes ?: return Result.success(emptyList())
-        if (!bridgeOpen(shokoState)) return Result.success(emptyList())
-        return routes.getPluginExternalServers().map { all ->
-            all.filter { it.kind == "shoko" }
+    override suspend fun bazarrServers(): Result<List<ArrBridgeExternalServer>> =
+        withBridge(arrBridgeState, fallback = { Result.success(emptyList()) }) { routes ->
+            routes.getPluginExternalServers().map { all -> all.filter { it.kind == "bazarr" } }
         }
-    }
+
+    override suspend fun shokoServers(): Result<List<ArrBridgeExternalServer>> =
+        withBridge(shokoState, fallback = { Result.success(emptyList()) }) { routes ->
+            routes.getPluginExternalServers().map { all -> all.filter { it.kind == "shoko" } }
+        }
 
     override suspend fun shokoEpisodes(
         pluginServerId: String,
         from: LocalDate,
         to: LocalDate,
-    ): Result<List<ShokoCalendarEpisode>> {
-        val routes = pluginArrRoutes ?: return Result.success(emptyList())
-        if (!bridgeOpen(shokoState)) return Result.success(emptyList())
-        return routes.getShokoEpisodes(pluginServerId, from.toString(), to.toString())
-    }
-
-    override suspend fun probeBridgeServer(pluginServerId: String): Result<JellyPlayArrProbe> {
-        val routes = pluginArrRoutes
-            ?: return Result.failure(IllegalStateException("arr bridge not wired"))
-        if (!bridgeOpen(arrBridgeState)) {
-            return Result.failure(IllegalStateException("arr bridge unavailable"))
+    ): Result<List<ShokoCalendarEpisode>> =
+        withBridge(shokoState, fallback = { Result.success(emptyList()) }) { routes ->
+            routes.getShokoEpisodes(pluginServerId, from.toString(), to.toString())
         }
-        return routes.probeArrServer(pluginServerId)
+
+    override suspend fun probeBridgeServer(pluginServerId: String): Result<JellyPlayArrProbe> =
+        withBridge(
+            arrBridgeState,
+            fallback = { reason -> Result.failure(IllegalStateException(reason)) },
+        ) { routes ->
+            routes.probeArrServer(pluginServerId)
+        }
+
+    /**
+     * The all-servers fan-out the hot feeds share: resolve once, then fetch
+     * every Radarr+Sonarr server concurrently under [resolveSemaphore],
+     * flattening in server order. An empty summary yields [emptyList] —
+     * callers still own their flow write + success return, so the empty arm
+     * lands identically per feed. Per-server failure policy stays in
+     * [fetch] (the refresh sites degrade a failed fetch to empty via
+     * `getOrElse`).
+     */
+    private suspend fun <T> fanOutAllServers(
+        fetch: suspend (ArrServiceClient, ArrServerConfig) -> List<T>,
+    ): List<T> {
+        val summary = resolveServers().getOrDefault(ArrServiceSummary())
+        if (summary.isEmpty) return emptyList()
+        return resolveSemaphore.mapConcurrent(summary.radarrServers + summary.sonarrServers) { srv ->
+            fetch(clientFor(srv), srv)
+        }.flatten()
     }
 
     override suspend fun refreshQueue(): Result<Unit> = withContext(cacheScope.coroutineContext) {
-        val summary = resolveServers().getOrDefault(ArrServiceSummary())
-        if (summary.isEmpty) {
-            _queue.value = emptyList()
-            return@withContext Result.success(Unit)
-        }
-        val combined = resolveSemaphore.mapConcurrent(summary.radarrServers + summary.sonarrServers) { srv ->
-            clientFor(srv).getQueue()
+        _queue.value = fanOutAllServers { client, srv ->
+            client.getQueue()
                 .getOrElse { emptyList() }
                 .map { it.tagged(srv.id, srv.kind) }
-        }.flatten()
-        _queue.value = combined
+        }
         Result.success(Unit)
     }
 
@@ -289,25 +309,20 @@ class ArrRepositoryImpl(
         includeUnmonitored: Boolean,
     ): Result<Unit> =
         withContext(cacheScope.coroutineContext) {
-            val summary = resolveServers().getOrDefault(ArrServiceSummary())
             val key = windowKey(from, to)
-            if (summary.isEmpty) {
-                _calendar.value = CalendarCache(key, emptyList())
-                return@withContext Result.success(Unit)
-            }
             // LocalDate.toString() == ISO-8601 yyyy-MM-dd == the old
             // DateTimeFormatter.ISO_LOCAL_DATE output (byte-identical query
             // params to the Radarr/Sonarr `/api/v3/calendar` endpoints).
             val startStr = from.toString()
             val endStr = to.toString()
-            val combined = resolveSemaphore.mapConcurrent(summary.radarrServers + summary.sonarrServers) { srv ->
+            val combined = fanOutAllServers { client, _ ->
                 val result = if (includeUnmonitored) {
-                    clientFor(srv).getCalendar(startStr, endStr, unmonitored = true)
+                    client.getCalendar(startStr, endStr, unmonitored = true)
                 } else {
-                    clientFor(srv).getCalendar(startStr, endStr)
+                    client.getCalendar(startStr, endStr)
                 }
                 result.getOrElse { emptyList() }
-            }.flatten()
+            }
             // Two *arr instances tracking the same title (or one instance
             // reachable under two canonical base URLs) yield byte-identical
             // rows; without this the merged list carries them twice and the
@@ -340,17 +355,11 @@ class ArrRepositoryImpl(
     }
 
     override suspend fun refreshBlocklist(): Result<Unit> = withContext(cacheScope.coroutineContext) {
-        val summary = resolveServers().getOrDefault(ArrServiceSummary())
-        if (summary.isEmpty) {
-            _blocklist.value = emptyList()
-            return@withContext Result.success(Unit)
-        }
-        val combined = resolveSemaphore.mapConcurrent(summary.radarrServers + summary.sonarrServers) { srv ->
-            clientFor(srv).getBlocklist()
+        _blocklist.value = fanOutAllServers { client, srv ->
+            client.getBlocklist()
                 .getOrElse { emptyList() }
                 .map { it.tagged(srv.id, srv.kind) }
-        }.flatten()
-        _blocklist.value = combined
+        }
         Result.success(Unit)
     }
 

@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.util.FilterDimensionsHolder
 import com.raulshma.jellyplay.core.data.repository.MediaCatalogueEnrichments
@@ -195,6 +196,16 @@ class DiscoverRowsViewModel(
     private val _peopleResults = MutableStateFlow<List<PersonRef>>(emptyList())
     val peopleResults: StateFlow<List<PersonRef>> = _peopleResults.asStateFlow()
 
+    /**
+     * The people-search poke's epoch ([RefreshEpoch]): every [searchPeople]
+     * call — blank clears included — bumps it synchronously, so a slow
+     * earlier lookup landing after a newer keystroke (or a blank clear)
+     * cannot resurrect stale results, even if the fetch swallows job
+     * cancellation into its `Result` (the tracked-job cancel alone does
+     * not cover that landing).
+     */
+    private val peopleSearchEpoch = RefreshEpoch()
+
     private var peopleSearchJob: Job? = null
 
     private var previewJob: Job? = null
@@ -298,9 +309,11 @@ class DiscoverRowsViewModel(
      * Person lookup for the editor's People picker. Debounced ([debounced])
      * so a burst of keystrokes costs one query per typing pause; a blank term
      * clears the results instead of querying (the sheet falls back to the
-     * selected list).
+     * selected list). The [peopleSearchEpoch] bump at entry (blank included)
+     * supersedes any in-flight lookup before its landing is judged.
      */
     fun searchPeople(query: String) {
+        val epoch = peopleSearchEpoch.bump()
         val term = query.trim()
         if (term.isEmpty()) {
             peopleSearchJob?.cancel()
@@ -308,7 +321,11 @@ class DiscoverRowsViewModel(
             return
         }
         peopleSearchJob = debounced(peopleSearchJob) {
-            libraryApiClient.getPeople(term, limit = 30).onSuccess { _peopleResults.value = it }
+            libraryApiClient.getPeople(term, limit = 30).onSuccess { results ->
+                if (peopleSearchEpoch.isCurrent(epoch)) {
+                    _peopleResults.value = results
+                }
+            }
         }
     }
 

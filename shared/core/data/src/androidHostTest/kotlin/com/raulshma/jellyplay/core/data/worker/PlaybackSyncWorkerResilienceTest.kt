@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxAttemptWrites
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
@@ -60,6 +61,7 @@ class PlaybackSyncWorkerResilienceTest {
     private lateinit var context: Context
     private val outbox: PlaybackOutboxRepository = mockk(relaxed = true)
     private val outboxIntentReads: PlaybackOutboxIntentReads = mockk(relaxed = true)
+    private val outboxAttemptWrites: PlaybackOutboxAttemptWrites = mockk(relaxed = true)
     private val outboxReplay: PlaybackOutboxReplay = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
     private val playedStateSync: PlayedStateSync = mockk(relaxed = true)
@@ -110,6 +112,7 @@ class PlaybackSyncWorkerResilienceTest {
                         PlaybackOutboxDrainerImpl(
                             outbox = outbox,
                             outboxIntentReads = outboxIntentReads,
+                            outboxAttemptWrites = outboxAttemptWrites,
                             outboxReplay = outboxReplay,
                             offlineModeManager = offlineModeManager,
                             playedStateSync = playedStateSync,
@@ -189,6 +192,25 @@ class PlaybackSyncWorkerResilienceTest {
         val result = buildWorker().doWork()
 
         assertTrue(result is androidx.work.ListenableWorker.Result.Retry)
+        coVerify(exactly = 1) { outboxAttemptWrites.incrementAttempts("e1") }
+    }
+
+    @Test
+    fun `WorkManager runAttemptCount no longer drives dead-lettering`() = runTest {
+        // The attempt SOURCE moved to the entry's persisted count: a fresh
+        // telemetry row (attempts == 0) at WorkManager attempt 3 must RETRY
+        // + persist its increment — the old wiring dead-lettered it here
+        // (of(3, MAX_RETRIES) exhausted) regardless of the row's own history.
+        coEvery { outbox.drain() } returns listOf(
+            entry("e1", ITEM_ID, PlaybackOutboxEventType.PROGRESS, attempts = 0)
+        )
+        coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
+
+        val result = buildWorker(runAttemptCount = 3).doWork()
+
+        assertTrue(result is androidx.work.ListenableWorker.Result.Retry)
+        coVerify(exactly = 0) { outbox.markDeadLetter("e1") }
+        coVerify(exactly = 1) { outboxAttemptWrites.incrementAttempts("e1") }
     }
 
     private companion object {

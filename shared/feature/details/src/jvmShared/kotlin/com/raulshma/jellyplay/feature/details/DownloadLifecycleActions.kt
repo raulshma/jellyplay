@@ -8,6 +8,7 @@ import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.playback.AdaptiveBitrateManager
 import com.raulshma.jellyplay.core.data.repository.DownloadProgress
 import com.raulshma.jellyplay.core.data.repository.DownloadRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.MediaDetailProvider
 import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
 import com.raulshma.jellyplay.core.data.worker.AutoDownloadScheduler
@@ -21,6 +22,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.PlaylistEntry
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -283,6 +285,8 @@ internal class DownloadLifecycleActions(
     private val downloadsStore: DownloadsStore,
     private val adaptiveBitrateManager: AdaptiveBitrateManager,
     private val downloadRepository: DownloadRepository,
+    /** The artifact-write port (the download-details inventory read rides it). */
+    private val downloadWriter: OfflineDownloadWriter,
     private val mediaDetailProvider: MediaDetailProvider,
     /**
      * The manual arm's write seam (gh-225 follow-up): the policy store's
@@ -312,6 +316,7 @@ internal class DownloadLifecycleActions(
         private val downloadsStore: DownloadsStore,
         private val adaptiveBitrateManager: AdaptiveBitrateManager,
         private val downloadRepository: DownloadRepository,
+        private val downloadWriter: OfflineDownloadWriter,
         private val policyStore: SeriesDownloadPolicyStore,
         private val autoDownloadScheduler: AutoDownloadScheduler,
     ) {
@@ -330,6 +335,7 @@ internal class DownloadLifecycleActions(
             downloadsStore = downloadsStore,
             adaptiveBitrateManager = adaptiveBitrateManager,
             downloadRepository = downloadRepository,
+            downloadWriter = downloadWriter,
             mediaDetailProvider = mediaDetailProvider,
             policyStore = policyStore,
             autoDownloadScheduler = autoDownloadScheduler,
@@ -521,6 +527,8 @@ internal class DownloadLifecycleActions(
                         ?: strings.get(Res.string.detail_error_download_failed)
                     messages.tryEmit(DetailMessage.Text(message))
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 messages.tryEmit(
                     DetailMessage.Text(UserErrorMessages.resolve(e, strings.get(Res.string.detail_error_download_failed))),
@@ -545,20 +553,22 @@ internal class DownloadLifecycleActions(
         }
 
         scope.launch {
-            _state.update { it.copy(isDownloadingSeries = true) }
-            downloadIntake.startSeries(item.id, episodeIds, policyChoice)
-                .onSuccess { downloadIds ->
+            runBusyAction(
+                start = { _state.update { it.copy(isDownloadingSeries = true) } },
+                action = { downloadIntake.startSeries(item.id, episodeIds, policyChoice) },
+                onSuccess = { downloadIds ->
                     messages.tryEmit(DetailMessage.SeriesDownload(queuedCount = downloadIds.size, error = null))
-                }
-                .onFailure { error ->
+                },
+                onFailure = { error ->
                     messages.tryEmit(
                         DetailMessage.SeriesDownload(
                             queuedCount = 0,
                             error = UserErrorMessages.resolve(error, strings.get(Res.string.detail_error_queue_failed)),
                         ),
                     )
-                }
-            _state.update { it.copy(isDownloadingSeries = false) }
+                },
+                settle = { _state.update { it.copy(isDownloadingSeries = false) } },
+            )
         }
     }
 
@@ -726,9 +736,10 @@ internal class DownloadLifecycleActions(
 
         dismissPlaylistDownloadSheet()
         scope.launch {
-            _state.update { it.copy(isDownloadingPlaylist = true) }
-            downloadIntake.startPlaylist(item.id, entryItemIds, quality, saveOnly = saveOnly)
-                .onSuccess { result ->
+            runBusyAction(
+                start = { _state.update { it.copy(isDownloadingPlaylist = true) } },
+                action = { downloadIntake.startPlaylist(item.id, entryItemIds, quality, saveOnly = saveOnly) },
+                onSuccess = { result ->
                     messages.tryEmit(
                         DetailMessage.PlaylistDownload(
                             queuedCount = result.queued,
@@ -737,8 +748,8 @@ internal class DownloadLifecycleActions(
                             error = null,
                         ),
                     )
-                }
-                .onFailure { error ->
+                },
+                onFailure = { error ->
                     messages.tryEmit(
                         DetailMessage.PlaylistDownload(
                             queuedCount = 0,
@@ -747,8 +758,9 @@ internal class DownloadLifecycleActions(
                             error = UserErrorMessages.resolve(error, strings.get(Res.string.detail_error_download_failed)),
                         ),
                     )
-                }
-            _state.update { it.copy(isDownloadingPlaylist = false) }
+                },
+                settle = { _state.update { it.copy(isDownloadingPlaylist = false) } },
+            )
         }
     }
 
@@ -910,7 +922,7 @@ internal class DownloadLifecycleActions(
         val itemId = session.value?.detail?.item?.id ?: session.value?.itemId ?: return
         _state.update { it.copy(isLoadingDownloadFiles = true) }
         scope.launch {
-            val inventory = downloadRepository.getDownloadFileInventory(itemId)
+            val inventory = downloadWriter.getDownloadFileInventory(itemId)
             _state.update {
                 it.copy(downloadFileInventory = inventory, isLoadingDownloadFiles = false)
             }

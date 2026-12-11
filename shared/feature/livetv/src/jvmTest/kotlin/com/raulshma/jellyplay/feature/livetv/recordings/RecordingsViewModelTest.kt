@@ -6,6 +6,9 @@ import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.LiveTvRecording
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import com.raulshma.jellyplay.core.ui.message.UiMessage
+import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabPhase
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrNull
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -48,6 +51,16 @@ class RecordingsViewModelTest {
         coVerify { mediaRepository.getRecordings(limit = 24, isInProgress = null) }
     }
 
+    /** The phase payload the screen renders (Loaded.data / Refreshing.stale). */
+    private val RecordingsUiState.recordings: List<LiveTvRecording>
+        get() = phase.payloadOrEmpty(emptyList())
+
+    private fun RecordingsUiState.failed(errorText: String) {
+        val phase = phase
+        assertTrue(phase is LiveTvTabPhase.Failed, "expected Failed, got $phase")
+        assertEquals(errorText, (phase.error as UiMessage.Raw).text)
+    }
+
     @Test
     fun load_populates_state_from_results() = runTest(mainDispatcherRule.testDispatcher) {
         val recordings = listOf(LiveTvRecording(id = "r1", name = "Recording 1"))
@@ -57,6 +70,7 @@ class RecordingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(recordings, viewModel.uiState.value.recordings)
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
     }
 
     @Test
@@ -65,7 +79,65 @@ class RecordingsViewModelTest {
         viewModel.load()
         advanceUntilIdle()
 
-        assertEquals("boom", (viewModel.uiState.value.error as UiMessage.Raw).text)
+        viewModel.uiState.value.failed("boom")
+    }
+
+    @Test
+    fun load_failure_clears_the_previous_list_into_Failed() = runTest(mainDispatcherRule.testDispatcher) {
+        // Declared Recordings semantics, preserved verbatim: the legacy
+        // settle ran getOrDefault(emptyList()) unconditionally — a failure
+        // CLEARS the previous list (Failed carries no payload).
+        val recordings = listOf(LiveTvRecording(id = "r1", name = "Recording 1"))
+        coEvery { mediaRepository.getRecordings(any(), any()) } returns Result.success(recordings)
+        viewModel.load()
+        advanceUntilIdle()
+        assertEquals(recordings, viewModel.uiState.value.recordings)
+
+        coEvery { mediaRepository.getRecordings(any(), any()) } returns Result.failure(RuntimeException("boom"))
+        viewModel.load()
+        advanceUntilIdle()
+
+        viewModel.uiState.value.failed("boom")
+        assertEquals(null, viewModel.uiState.value.phase.payloadOrNull)
+        assertTrue(viewModel.uiState.value.recordings.isEmpty())
+    }
+
+    @Test
+    fun reload_over_content_is_Refreshing_not_Loading() = runTest(mainDispatcherRule.testDispatcher) {
+        val recordings = listOf(LiveTvRecording(id = "r1", name = "Recording 1"))
+        coEvery { mediaRepository.getRecordings(any(), any()) } returns Result.success(recordings)
+        viewModel.load()
+        advanceUntilIdle()
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Result<List<LiveTvRecording>>>()
+        coEvery { mediaRepository.getRecordings(any(), any()) } coAnswers { gate.await() }
+        viewModel.load()
+        testScheduler.runCurrent() // runs the start arm, parks in the fetch
+
+        val phase = viewModel.uiState.value.phase
+        assertTrue(phase is LiveTvTabPhase.Refreshing, "expected Refreshing, got $phase")
+        assertEquals(recordings, phase.stale)
+
+        gate.complete(Result.success(recordings))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
+        assertEquals(recordings, viewModel.uiState.value.recordings)
+    }
+
+    @Test
+    fun initial_load_over_an_empty_tab_is_Loading() = runTest(mainDispatcherRule.testDispatcher) {
+        // Start-arm pin: over an empty payload the load rides Loading (the
+        // spinner rung), never Refreshing.
+        val gate = kotlinx.coroutines.CompletableDeferred<Result<List<LiveTvRecording>>>()
+        coEvery { mediaRepository.getRecordings(any(), any()) } coAnswers { gate.await() }
+        val vm = RecordingsViewModel(mediaRepository, mediaInfoApiClient, imageUrlProvider)
+        testScheduler.runCurrent() // runs the init load's start arm, parks in the fetch
+
+        assertTrue(vm.uiState.value.phase is LiveTvTabPhase.Loading)
+
+        gate.complete(Result.success(emptyList()))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.phase is LiveTvTabPhase.Loaded)
     }
 
     // ── Delete confirmation flow ─────────────────────────────────────────────
@@ -95,7 +167,9 @@ class RecordingsViewModelTest {
         coVerify(exactly = 1) { mediaInfoApiClient.deleteItem("r1") }
         assertEquals(null, viewModel.deleteConfirmation.item)
         assertFalse(viewModel.uiState.value.isDeleting)
-        assertEquals(null, viewModel.uiState.value.error)
+        // The former `error = null` settle: after the post-delete reload the
+        // phase is Loaded, never Failed.
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
         // init load + post-delete reload.
         coVerify(exactly = 2) { mediaRepository.getRecordings(any(), any()) }
     }
@@ -122,7 +196,9 @@ class RecordingsViewModelTest {
         viewModel.deleteRecording()
         advanceUntilIdle()
 
-        assertEquals("locked", (viewModel.uiState.value.error as UiMessage.Raw).text)
+        // Over the (empty) loaded tab the delete failure is the Failed arm;
+        // the dialog stays open over it.
+        viewModel.uiState.value.failed("locked")
         assertFalse(viewModel.uiState.value.isDeleting)
         assertEquals(rec, viewModel.deleteConfirmation.item)
     }

@@ -220,6 +220,7 @@ class DetailViewModelTest {
                 downloadsStore = mockk(relaxed = true),
                 adaptiveBitrateManager = mockk(relaxed = true),
                 downloadRepository = mockk(relaxed = true),
+                downloadWriter = mockk(relaxed = true),
                 policyStore = mockk<SeriesDownloadPolicyStore>(relaxed = true),
                 autoDownloadScheduler = mockk(relaxed = true),
             ),

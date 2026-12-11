@@ -52,6 +52,7 @@ import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabScaffold
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
@@ -79,9 +80,10 @@ fun RecordingsScreen(
     val bottomPad = adaptiveInfo.bottomPadding(isTv)
 
     val focusRequester = remember { FocusRequester() }
+    val recordings = uiState.phase.payloadOrEmpty(emptyList())
     TvGrabInitialFocus(
         focusRequester = focusRequester,
-        itemCount = uiState.recordings.size,
+        itemCount = recordings.size,
         tag = "recordings_init",
     )
 
@@ -103,15 +105,13 @@ fun RecordingsScreen(
     // The shared tab ladder (loading / error / empty rungs + the
     // pull-to-refresh content rung).
     LiveTvTabScaffold(
-        isLoading = uiState.isLoading,
-        error = uiState.error,
-        isEmpty = uiState.recordings.isEmpty(),
+        phase = uiState.phase,
+        isEmpty = recordings.isEmpty(),
         emptyIcon = Tabler.Outline.RecordMail,
         emptyTitleRes = Res.string.livetv_no_recordings_available,
-        isRefreshing = uiState.isLoading,
         onRefresh = { viewModel.load() },
     ) {
-        val rows = remember(uiState.recordings) { uiState.recordings.chunked(GRID_COLUMNS) }
+        val rows = remember(recordings) { recordings.chunked(GRID_COLUMNS) }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -119,7 +119,7 @@ fun RecordingsScreen(
                 .focusRequester(focusRequester),
             contentPadding = PaddingValues(vertical = 8.dp, horizontal = 0.dp),
         ) {
-            if (uiState.recordings.isNotEmpty()) {
+            if (recordings.isNotEmpty()) {
                 item {
                     SectionHeader(stringResource(Res.string.livetv_section_latest_recordings), contentPad)
                 }

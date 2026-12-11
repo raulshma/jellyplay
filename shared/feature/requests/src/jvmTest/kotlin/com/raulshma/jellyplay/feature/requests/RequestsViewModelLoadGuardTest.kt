@@ -30,9 +30,10 @@ import org.junit.Rule
  * Load-pipeline guard gaps in [RequestsViewModel] NOT pinned by
  * [RequestsViewModelTest] / [RequestsViewModelQueryGapsTest]:
  *
- * 1. The `isLoading` re-entrancy guard: a [RequestsViewModel.loadRequests]
+ * 1. The load-phase re-entrancy guard: a [RequestsViewModel.loadRequests]
  *    call while another load is in flight returns immediately — one repository
- *    query per settle, and the skipped caller never flips the loading state.
+ *    query per settle, and the skipped caller never flips the load phase
+ *    (a dropped refresh over rows leaves `Refreshing` to its owner load).
  * 2. The mediaInfo already-seen guard in enrichment: once a tmdbId's details
  *    are in [RequestsUiState.mediaInfo], a subsequent list load must not
  *    re-fetch them (the *arr download-progress enrichment deliberately has no
@@ -93,6 +94,21 @@ class RequestsViewModelLoadGuardTest {
         requestsViewModel(seerrRepository, arrRepository)
 
     @Test
+    fun null_message_load_failure_settles_Ready_not_Failed() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery {
+            seerrRepository.getRequests(any(), any(), any(), any(), any(), any(), any(), any())
+        } returns Result.failure(RuntimeException(null as String?))
+
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        // The former `error = null` fell through to the empty face — a
+        // null-message failure mints no Failed arm (Ready → EMPTY rung).
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
+        assertEquals(RequestsListPhase.EMPTY, viewModel.state.value.listPhase())
+    }
+
+    @Test
     fun loadRequests_whileALoadIsInFlight_isSkippedByTheLoadingGuard() = runTest(mainDispatcherRule.testDispatcher) {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         coEvery {
@@ -111,19 +127,61 @@ class RequestsViewModelLoadGuardTest {
 
         // Only the init load ever queried; the overlapping call was dropped.
         assertEquals(1, requestCalls.size)
-        // The loading flag still belongs to the in-flight init load — the
-        // skipped caller neither clobbered it nor reset it.
-        assertTrue(viewModel.state.value.isLoading)
+        // The phase still belongs to the in-flight init load (over an empty
+        // list: Loading) — the skipped caller neither clobbered it nor reset it.
+        assertEquals(RequestsLoadPhase.Loading, viewModel.state.value.loadPhase)
 
         gate.complete(Unit)
         advanceUntilIdle()
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
 
         // A post-settle load runs normally again.
         viewModel.loadRequests(refresh = true)
         advanceUntilIdle()
         assertEquals(2, requestCalls.size)
     }
+
+    @Test
+    fun loadRequests_whileARefreshIsInFlight_isDroppedWithoutStrandingRefreshing() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val viewModel = newViewModel()
+            advanceUntilIdle() // init load + debounce echo settled over one row
+            val settledCalls = requestCalls.size
+            assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
+
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            coEvery {
+                seerrRepository.getRequests(any(), any(), any(), any(), any(), any(), any(), any())
+            } coAnswers {
+                requestCalls += 1
+                gate.await()
+                Result.success(
+                    SeerrRequestPage(
+                        totalResults = 1,
+                        totalPages = 1,
+                        items = listOf(item(1, tmdbId = 42)),
+                    ),
+                )
+            }
+
+            viewModel.loadRequests(refresh = true)
+            advanceUntilIdle() // the refresh parks on the gate, over the settled row
+            assertEquals(RequestsLoadPhase.Refreshing, viewModel.state.value.loadPhase)
+            assertTrue(viewModel.state.value.pullRefreshing())
+
+            // The overlapping call is dropped by the guard: no second query,
+            // and the phase stays Refreshing under its owner load — neither
+            // reset to Ready nor stranded there past the owner's settle.
+            viewModel.loadRequests(refresh = true)
+            advanceUntilIdle()
+            assertEquals(settledCalls + 1, requestCalls.size)
+            assertEquals(RequestsLoadPhase.Refreshing, viewModel.state.value.loadPhase)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
+            assertFalse(viewModel.state.value.pullRefreshing())
+        }
 
     @Test
     fun enrichRequests_skipsAlreadyEnrichedTmdbIds_onSubsequentLoads() = runTest(mainDispatcherRule.testDispatcher) {

@@ -100,11 +100,38 @@ class RequestsListTest {
     @Test
     fun `the list area shows loading, failure, empty or the rows - rows already on screen stay`() {
         val rows = listOf(item(1))
-        assertEquals(RequestsListPhase.LOADING, RequestsUiState(isLoading = true).listPhase())
-        assertEquals(RequestsListPhase.ROWS, RequestsUiState(isLoading = true, requests = rows).listPhase())
-        assertEquals(RequestsListPhase.FAILED, RequestsUiState(error = "boom").listPhase())
-        assertEquals(RequestsListPhase.ROWS, RequestsUiState(error = "boom", requests = rows).listPhase())
+        assertEquals(RequestsListPhase.LOADING, RequestsUiState(loadPhase = RequestsLoadPhase.Loading).listPhase())
+        assertEquals(RequestsListPhase.LOADING, RequestsUiState(loadPhase = RequestsLoadPhase.Refreshing).listPhase())
+        assertEquals(
+            RequestsListPhase.ROWS,
+            RequestsUiState(loadPhase = RequestsLoadPhase.Loading, requests = rows).listPhase(),
+        )
+        assertEquals(
+            RequestsListPhase.ROWS,
+            RequestsUiState(loadPhase = RequestsLoadPhase.Refreshing, requests = rows).listPhase(),
+        )
+        assertEquals(RequestsListPhase.FAILED, RequestsUiState(loadPhase = RequestsLoadPhase.Failed("boom")).listPhase())
+        // A failure over live rows stays invisible behind them — preserved
+        // exactly; surfacing it is a separate declared fix.
+        assertEquals(
+            RequestsListPhase.ROWS,
+            RequestsUiState(loadPhase = RequestsLoadPhase.Failed("boom"), requests = rows).listPhase(),
+        )
+        // A message-less Failed reads as Ready: the former `error = null`
+        // fell through to the empty face (and the loaders mint no Failed
+        // for a null-message failure) — EMPTY here, not FAILED.
+        assertEquals(RequestsListPhase.EMPTY, RequestsUiState(loadPhase = RequestsLoadPhase.Failed(null)).listPhase())
         assertEquals(RequestsListPhase.EMPTY, RequestsUiState().listPhase())
+    }
+
+    @Test
+    fun `the pull indicator shows only for a refreshing load over rows`() {
+        val rows = listOf(item(1))
+        assertTrue(RequestsUiState(loadPhase = RequestsLoadPhase.Refreshing, requests = rows).pullRefreshing())
+        assertFalse(RequestsUiState(loadPhase = RequestsLoadPhase.Refreshing).pullRefreshing())
+        assertFalse(RequestsUiState(loadPhase = RequestsLoadPhase.Loading, requests = rows).pullRefreshing())
+        assertFalse(RequestsUiState(requests = rows).pullRefreshing())
+        assertFalse(RequestsUiState(loadPhase = RequestsLoadPhase.Failed("boom"), requests = rows).pullRefreshing())
     }
 
     @Test
@@ -116,7 +143,8 @@ class RequestsListTest {
         val history = RequestsUiState(section = RequestsSection.History, history = HistoryPhase.Failed("no history"))
         assertEquals("no history", history.listFailure())
 
-        assertEquals("boom", RequestsUiState(error = "boom").listFailure())
+        assertEquals("boom", RequestsUiState(loadPhase = RequestsLoadPhase.Failed("boom")).listFailure())
+        assertNull(RequestsUiState(loadPhase = RequestsLoadPhase.Failed(null)).listFailure())
         assertNull(RequestsUiState().listFailure())
     }
 

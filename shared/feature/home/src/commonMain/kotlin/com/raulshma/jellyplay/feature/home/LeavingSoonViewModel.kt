@@ -6,10 +6,9 @@ import com.raulshma.jellyplay.core.data.repository.LeavingSoonRepository
 import com.raulshma.jellyplay.core.data.repository.MediaTagStore
 import com.raulshma.jellyplay.core.model.LeavingSoonEntry
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.ui.viewmodel.IdEnricher
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +51,40 @@ class LeavingSoonViewModel(
 
     private val _state = MutableStateFlow<LeavingSoonUiState>(LeavingSoonUiState.Loading)
     val state: StateFlow<LeavingSoonUiState> = _state.asStateFlow()
+
+    /**
+     * Metadata resolved so far, id → item, cached across [load] passes
+     * (pruned to the current snapshot's ids on every reconcile), so the
+     * reload after each keep/postpone/remove verb refetches only ids it has
+     * never seen (or whose failure latch a prune released).
+     */
+    private val resolvedItems = mutableMapOf<String, MediaItem>()
+
+    /** The latest landed snapshot — the rows the publish renders. */
+    private var publishedEntries: List<LeavingSoonEntry> = emptyList()
+    private var publishedTotalBytes: Long = 0L
+    private var hydrateJob: Job? = null
+
+    /**
+     * The hydration pass — the HiddenContentViewModel template, with the
+     * chassis bound: concurrency 4 (the pre-adoption publish fanned out
+     * unbounded async/awaitAll; 4 keeps the parallelism bounded), the
+     * [IdEnricher.Retry.NEVER] failed-id latch (a failed detail no longer
+     * refetches on every reload), and a cancel of the previous pass so a
+     * superseded hydration cannot land. Rows publish progressively as ids
+     * settle (pending ids render from their entry until hydrated) instead
+     * of only after every fetch completed.
+     */
+    private val hydrater = IdEnricher<String, MediaItem>(
+        scope = scope,
+        concurrency = 4,
+        retry = IdEnricher.Retry.NEVER,
+        fetch = { id -> detailFeed.getMediaDetail(id, force = false).getOrNull()?.item },
+        merge = { id, item ->
+            resolvedItems[id] = item
+            publish()
+        },
+    )
 
     init {
         scope.launch { load(refresh = false) }
@@ -105,32 +138,47 @@ class LeavingSoonViewModel(
             }
         }
         if (snapshot == null || snapshot.entries.isEmpty()) {
+            prune(emptySet())
             _state.value = LeavingSoonUiState.Empty
             return
         }
-        publish(snapshot.entries, snapshot.totalReclaimableBytes)
+        reconcile(snapshot.entries, snapshot.totalReclaimableBytes)
     }
 
-    private suspend fun publish(
-        entries: List<com.raulshma.jellyplay.core.model.LeavingSoonEntry>,
+    private fun reconcile(
+        entries: List<LeavingSoonEntry>,
         totalBytes: Long,
     ) {
+        val ids = entries.mapNotNull { it.jellyfinItemId }.toSet()
+        prune(ids)
+        publishedEntries = entries
+        publishedTotalBytes = totalBytes
+        publish()
+        val missing = entries.mapNotNull { it.jellyfinItemId }.distinct()
+            .filter { it !in resolvedItems && !hydrater.hasFailed(it) }
+        if (missing.isEmpty()) return
+        hydrateJob?.cancel()
+        hydrateJob = hydrater.enrich(
+            ids = missing,
+            onSettled = { publish() },
+        )
+    }
+
+    private fun prune(ids: Set<String>) {
+        resolvedItems.keys.retainAll(ids)
+        hydrater.pruneFailures(ids)
+    }
+
+    private fun publish() {
         val hideWatched = mediaTagStore.config.value.leavingSoonHideWatched
-        val rows = coroutineScope {
-            entries.map { entry ->
-                async {
-                    val item = entry.jellyfinItemId?.let { id ->
-                        detailFeed.getMediaDetail(id, force = false).getOrNull()?.item
-                    }
-                    LeavingSoonRow(entry, item)
-                }
-            }.awaitAll()
+        val rows = publishedEntries.map { entry ->
+            LeavingSoonRow(entry, entry.jellyfinItemId?.let { resolvedItems[it] })
         }
         val visible = if (hideWatched) rows.filterNot { it.item?.isPlayed == true } else rows
         _state.value = if (visible.isEmpty()) {
             LeavingSoonUiState.Empty
         } else {
-            LeavingSoonUiState.Ready(visible, totalBytes)
+            LeavingSoonUiState.Ready(visible, publishedTotalBytes)
         }
     }
 }

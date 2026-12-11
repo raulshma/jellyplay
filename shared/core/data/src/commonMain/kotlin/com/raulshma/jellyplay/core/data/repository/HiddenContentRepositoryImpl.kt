@@ -8,8 +8,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.datastore.PreferencesEditor
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryStore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
@@ -48,27 +48,30 @@ class HiddenContentRepositoryImpl(
     private val preferencesEditor: PreferencesEditor? = null,
 ) : HiddenContentRepository {
 
-    private val _snapshot = MutableStateFlow(HiddenContentSnapshot())
-    override val snapshot: StateFlow<HiddenContentSnapshot> = _snapshot
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
 
     private val _snoozedUntil = MutableStateFlow(0L)
     override val hidePromptSnoozedUntilMs: StateFlow<Long> = _snoozedUntil
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private val mirror = JsonSnapshotMirror(
+        dataStore = dataStore,
+        scope = scope,
+        key = KEY_SNAPSHOT_JSON,
+        serializer = HiddenContentSnapshot.serializer(),
+        json = json,
+        initial = HiddenContentSnapshot(),
+        onHydrate = { prefs -> _snoozedUntil.value = prefs[KEY_SNOOZED_UNTIL] ?: 0L },
+    )
+
+    override val snapshot: StateFlow<HiddenContentSnapshot> = mirror.value
+
     init {
-        val store = dataStore
         val appScope = scope
-        if (store != null && appScope != null) {
+        if (dataStore != null && appScope != null) {
             appScope.launch {
                 runCatchingRethrowingCancellation {
-                    val prefs = store.data.first()
-                    prefs[KEY_SNAPSHOT_JSON]?.let { text ->
-                        runCatchingRethrowingCancellation {
-                            json.decodeFromString<HiddenContentSnapshot>(text)
-                        }.getOrNull()?.let { _snapshot.value = it }
-                    }
-                    _snoozedUntil.value = prefs[KEY_SNOOZED_UNTIL] ?: 0L
                     migrateLegacyOnce()
                 }
             }
@@ -77,18 +80,19 @@ class HiddenContentRepositoryImpl(
 
     override suspend fun refresh() {
         migrateLegacyOnce()
-        val api = routes ?: return
-        val store = statusStore ?: return
-        store.ensureAvailable()
-        if (!featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.HiddenContent)) return
-        val entries = api.getHiddenContent().getOrNull() ?: return
-        // Server is the authority on pull — but keep purely-local rows the
-        // server rejected (offline writes): merge by (item, scope) key with
-        // the server row winning collisions.
-        val serverKeys = entries.map { it.itemId to it.scope }.toSet()
-        val localOnly = _snapshot.value.entries.filter { (it.itemId to it.scope) !in serverKeys }
-        _snapshot.value = HiddenContentSnapshot(entries = entries + localOnly)
-        persistSnapshot()
+        gatedCall.call(routes, JellyPlayPluginFeatures.HiddenContent, Unit) { api ->
+            val entries = api.getHiddenContent().getOrNull()
+            if (entries != null) {
+                // Server is the authority on pull — but keep purely-local rows the
+                // server rejected (offline writes): merge by (item, scope) key with
+                // the server row winning collisions.
+                mirror.update { snapshot ->
+                    val serverKeys = entries.map { it.itemId to it.scope }.toSet()
+                    val localOnly = snapshot.entries.filter { (it.itemId to it.scope) !in serverKeys }
+                    HiddenContentSnapshot(entries = entries + localOnly)
+                }
+            }
+        }
     }
 
     override suspend fun hide(
@@ -104,47 +108,51 @@ class HiddenContentRepositoryImpl(
             seriesId = seriesId ?: if (targetType == HiddenTargetType.SERIES) itemId else null,
             createdAt = wallNowMillis(),
         )
-        _snapshot.value = HiddenContentSnapshot(
-            entries = _snapshot.value.entries.filterNot { it.itemId == itemId && it.scope == scope } + entry,
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            HiddenContentSnapshot(
+                entries = snapshot.entries.filterNot { it.itemId == itemId && it.scope == scope } + entry,
+            )
+        }
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.hideContent(itemId, targetType, scope, entry.seriesId)
             .onSuccess { serverEntry ->
-                _snapshot.value = HiddenContentSnapshot(
-                    entries = _snapshot.value.entries.filterNot {
-                        it.itemId == itemId && it.scope == scope
-                    } + serverEntry,
-                )
-                persistSnapshot()
+                mirror.update { snapshot ->
+                    HiddenContentSnapshot(
+                        entries = snapshot.entries.filterNot {
+                            it.itemId == itemId && it.scope == scope
+                        } + serverEntry,
+                    )
+                }
             }
     }
 
     override suspend fun unhide(itemId: String, scope: HiddenScope?) {
-        _snapshot.value = HiddenContentSnapshot(
-            entries = _snapshot.value.entries.filterNot {
-                it.itemId == itemId && (scope == null || it.scope == scope)
-            },
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            HiddenContentSnapshot(
+                entries = snapshot.entries.filterNot {
+                    it.itemId == itemId && (scope == null || it.scope == scope)
+                },
+            )
+        }
         mirrorLegacyClears(itemId, scope)
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.unhideContent(itemId, scope)
     }
 
     override suspend fun clear(scope: HiddenScope?) {
-        _snapshot.value = HiddenContentSnapshot(
-            entries = if (scope == null) {
-                emptyList()
-            } else {
-                _snapshot.value.entries.filterNot { it.scope == scope }
-            },
-        )
-        persistSnapshot()
+        mirror.update { snapshot ->
+            HiddenContentSnapshot(
+                entries = if (scope == null) {
+                    emptyList()
+                } else {
+                    snapshot.entries.filterNot { it.scope == scope }
+                },
+            )
+        }
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.clearHiddenContent(scope)
     }
 
@@ -159,7 +167,7 @@ class HiddenContentRepositoryImpl(
 
     override suspend fun adminList(userId: String): List<HiddenContentEntry>? {
         val api = routes ?: return null
-        if (!gateOrNull()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return null
         return api.adminGetHiddenContent(userId).getOrNull()
     }
 
@@ -171,19 +179,19 @@ class HiddenContentRepositoryImpl(
         seriesId: String?,
     ) {
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.adminHideContent(userId, itemId, targetType, scope, seriesId)
     }
 
     override suspend fun adminUnhide(userId: String, itemId: String, scope: HiddenScope?) {
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.adminUnhideContent(userId, itemId, scope)
     }
 
     override suspend fun adminClear(userId: String, scope: HiddenScope?) {
         val api = routes ?: return
-        if (!gateOrNull()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.HiddenContent)) return
         api.adminClearHiddenContent(userId, scope)
     }
 
@@ -218,21 +226,6 @@ class HiddenContentRepositoryImpl(
         }
         if (scope == null || scope == HiddenScope.CONTINUE_WATCHING || scope == HiddenScope.GLOBAL) {
             editor.edit { homeDiscovery.unhideCwItem(itemId) }
-        }
-    }
-
-    private suspend fun gateOrNull(): Boolean {
-        val store = statusStore ?: return false
-        if (routes == null) return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.HiddenContent)
-    }
-
-    private suspend fun persistSnapshot() {
-        val store = dataStore ?: return
-        val text = json.encodeToString(HiddenContentSnapshot.serializer(), _snapshot.value)
-        runCatchingRethrowingCancellation {
-            store.edit { it[KEY_SNAPSHOT_JSON] = text }
         }
     }
 

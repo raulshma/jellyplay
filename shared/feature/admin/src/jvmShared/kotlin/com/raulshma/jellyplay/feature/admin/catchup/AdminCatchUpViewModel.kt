@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.catchup
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.data.repository.CatchUpRepository
 import com.raulshma.jellyplay.core.model.CatchUpAction
 import com.raulshma.jellyplay.core.model.CatchUpEntry
@@ -31,6 +32,16 @@ class AdminCatchUpViewModel(
     private val _state = MutableStateFlow(AdminCatchUpUiState())
     val state: StateFlow<AdminCatchUpUiState> = _state.asStateFlow()
 
+    /**
+     * The feed poke's epoch, bumped synchronously on every [refreshFeed]
+     * entry (the ArrQueue/UpcomingCalendar guard on the shared
+     * [RefreshEpoch] holder): a slower earlier pull is stale once a newer
+     * poke mints a token, even when the newer poke restarted with the
+     * SAME filters — the window the former state-match check let through.
+     * Declared above the init block so the init [refresh] reads it live.
+     */
+    private val feedEpoch = RefreshEpoch()
+
     init {
         refresh()
     }
@@ -53,6 +64,10 @@ class AdminCatchUpViewModel(
     }
 
     private fun refreshFeed() {
+        // Mint this poke's token BEFORE launching: a pull that only runs
+        // after a newer poke bumped the epoch finds itself stale below,
+        // same-filter restart included.
+        val epoch = feedEpoch.bump()
         val current = _state.value
         scope.launch {
             val entries = catchUpRepository.feed(
@@ -60,8 +75,7 @@ class AdminCatchUpViewModel(
                 search = current.search.takeIf { it.isNotBlank() },
                 limit = 200,
             )
-            // Guard against a slower earlier pull overwriting the latest filters.
-            if (_state.value.actionFilter == current.actionFilter && _state.value.search == current.search) {
+            if (feedEpoch.isCurrent(epoch)) {
                 _state.value = _state.value.copy(entries = entries)
             }
         }

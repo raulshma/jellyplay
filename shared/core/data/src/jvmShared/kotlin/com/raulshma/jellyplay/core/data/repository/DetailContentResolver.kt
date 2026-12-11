@@ -52,7 +52,7 @@ internal class DetailContentResolver(
     /** The per-type "which caches does this detail affect" dispatch. */
     private val cacheInvalidation: MediaRepositoryCacheInvalidation,
     private val offlineRepository: OfflineRepository,
-    private val downloadRepository: DownloadRepository,
+    private val downloadWriter: OfflineDownloadWriter,
     private val episodeCatalogue: EpisodeCatalogue,
     private val playbackSourceResolver: PlaybackSourceResolver,
     private val localStreamProbe: LocalStreamProbe,
@@ -300,7 +300,7 @@ internal class DetailContentResolver(
 
     private suspend fun loadLocalSubtitles(itemId: String, downloadPath: String?): List<LocalSubtitleOption> {
         if (downloadPath == null) return emptyList()
-        val manifest = downloadRepository.loadLocalSubtitleManifest(downloadPath, itemId) ?: return emptyList()
+        val manifest = downloadWriter.loadLocalSubtitleManifest(downloadPath, itemId) ?: return emptyList()
         // The persisted manifest drops the SDH flag and carries no audio inventory;
         // expose only manifest-backed external subtitle entries.
         return manifest.subtitles.map { entry ->

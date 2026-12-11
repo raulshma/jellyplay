@@ -140,8 +140,7 @@ class RequestsViewModelTest {
         verify(exactly = 0) { seerrRepository.stopPolling() }
         val state = viewModel.state.value
         assertEquals(listOf(1), state.requests.map { it.id })
-        assertFalse(state.isLoading)
-        assertNull(state.error)
+        assertEquals(RequestsLoadPhase.Ready, state.loadPhase)
         // First query is the pending filter, page 1 → skip 0.
         assertEquals("pending", requestCalls.first().filter)
         assertEquals(0, requestCalls.first().skip)
@@ -180,8 +179,7 @@ class RequestsViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.state.value
-        assertEquals("offline", state.error)
-        assertFalse(state.isLoading)
+        assertEquals(RequestsLoadPhase.Failed("offline"), state.loadPhase)
         assertTrue(state.requests.isEmpty())
     }
 

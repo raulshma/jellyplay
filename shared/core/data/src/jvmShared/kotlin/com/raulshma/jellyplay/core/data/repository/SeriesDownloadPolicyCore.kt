@@ -16,15 +16,15 @@ import kotlinx.coroutines.flow.map
  * The gh-181 / ADR-0015 series-download-policy cluster behind
  * [SeriesDownloadPolicyStore]: per-series arm rows and the ASK-mode pending
  * prompts. Extracted verbatim from [DownloadRepositoryImpl] so the policy
- * bodies have one leaf home over their DAOs — the repository forwards the
- * store surface one-to-one and [OfflineDownloadWriterCore] rides [armSeries]
- * for its implicit-arm funnel instead of hand-copying the insert/backfill.
+ * bodies have one leaf home over their DAOs — the store binding resolves
+ * this core directly (no repository forwarding shell), [OfflineDownloadWriterCore]
+ * rides [armSeries] for its implicit-arm funnel instead of hand-copying the
+ * insert/backfill, and the repository rides it for its internal un-arm call.
  *
- * Constructed internally by both owners from their existing deps (the
- * [OfflineDeletionCore] / [DownloadSidecarCore] precedent); no Koin single
- * yet — the store binding still resolves through the repository.
+ * Bound as its own Koin single (the [OfflineDeletionCore] precedent): the
+ * writer, the repository and every store consumer share the one instance.
  */
-internal class SeriesDownloadPolicyCore(
+class SeriesDownloadPolicyCore(
     private val downloadPolicyDao: DownloadPolicyDao,
     private val downloadDao: DownloadDao,
     private val database: JellyPlayDatabase,

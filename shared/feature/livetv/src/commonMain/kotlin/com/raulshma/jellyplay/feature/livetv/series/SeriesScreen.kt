@@ -48,6 +48,7 @@ import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabScaffold
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_action_close
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_cancel_series
@@ -66,21 +67,20 @@ fun SeriesScreen(
     val bottomPad = adaptiveInfo.bottomPadding(isTv)
 
     val focusRequester = remember { FocusRequester() }
+    val seriesTimers = uiState.phase.payloadOrEmpty(emptyList())
     TvGrabInitialFocus(
         focusRequester = focusRequester,
-        itemCount = uiState.seriesTimers.size,
+        itemCount = seriesTimers.size,
         tag = "series_init",
     )
 
     // The shared tab ladder (loading / error / empty rungs + the
     // pull-to-refresh content rung).
     LiveTvTabScaffold(
-        isLoading = uiState.isLoading,
-        error = uiState.error,
-        isEmpty = uiState.seriesTimers.isEmpty(),
+        phase = uiState.phase,
+        isEmpty = seriesTimers.isEmpty(),
         emptyIcon = Tabler.Outline.CalendarRepeat,
         emptyTitleRes = Res.string.livetv_no_series_recordings,
-        isRefreshing = uiState.isLoading,
         onRefresh = { viewModel.load() },
     ) {
         LazyColumn(
@@ -92,7 +92,7 @@ fun SeriesScreen(
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             items(
-                items = uiState.seriesTimers,
+                items = seriesTimers,
                 key = { it.id },
                 contentType = { "series_timer" },
             ) { timer ->

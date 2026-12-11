@@ -11,12 +11,15 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.TrickplayInfo
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,6 +55,13 @@ class DownloadDelegateTest {
         // Controls the subtitle-bundle outcome so a test can simulate failure.
         var subtitleBundleResult: Boolean = true
         var subtitleBundleThrows: Throwable? = null
+        // Per-item image throws (keyed by the itemId handed to
+        // downloadOfflineImage): "item-1" arms the poster leg, a person id
+        // arms only that cast image.
+        val imageThrowsByItemId = mutableMapOf<String, Throwable>()
+        var trickplayThrows: Throwable? = null
+        var segmentsThrows: Throwable? = null
+        var markPendingThrows: Throwable? = null
         // Per-image-type result override for downloadOfflineImage: an absent
         // key yields the default local path, an explicit null a failed fetch.
         val imageResults = mutableMapOf<String, String?>()
@@ -98,6 +108,7 @@ class DownloadDelegateTest {
             fileName: String,
         ): String? {
             calls += "downloadOfflineImage($itemId,$imageType)"
+            imageThrowsByItemId[itemId]?.let { throw it }
             return if (imageType in imageResults) imageResults[imageType] else "/tmp/$fileName"
         }
 
@@ -105,7 +116,11 @@ class DownloadDelegateTest {
             itemId: String,
             trickplayInfo: TrickplayInfo,
             downloadPath: String,
-        ): Boolean { calls += "downloadTrickplayData($itemId)"; return true }
+        ): Boolean {
+            calls += "downloadTrickplayData($itemId)"
+            trickplayThrows?.let { throw it }
+            return true
+        }
 
         override suspend fun downloadExternalSubtitles(
             itemId: String,
@@ -120,11 +135,14 @@ class DownloadDelegateTest {
         }
 
         override suspend fun downloadMediaSegments(itemId: String, downloadPath: String): Boolean {
-            calls += "downloadMediaSegments($itemId)"; return true
+            calls += "downloadMediaSegments($itemId)"
+            segmentsThrows?.let { throw it }
+            return true
         }
 
         override suspend fun markSubtitlesPending(itemId: String) {
             calls += "markSubtitlesPending($itemId)"
+            markPendingThrows?.let { throw it }
         }
 
         override fun enqueueDownload(downloadId: String) {
@@ -252,6 +270,99 @@ class DownloadDelegateTest {
         delegate.executeDownload(request)
 
         assertFalse(writer.calls.contains("markSubtitlesPending(item-1)"))
+    }
+
+    // ── CancellationException must propagate out of every bundle leg ──────
+    // A cancelled caller (BatchDownloadCore contract: "a cancelled caller
+    // cancels the whole map") must never receive a Started DownloadResult.
+    // Each leg's writer throws CancellationException exactly as a cancelled
+    // suspend writer would; the probe pattern (async + join) is the
+    // BatchDownloadCoreTest precedent for asserting CE propagation.
+
+    @Test
+    fun `cancellation during the poster image leg propagates out of executeDownload`() = runTest {
+        writer.imageThrowsByItemId["item-1"] = CancellationException("cancelled")
+        val request = buildRequest(detailWithStreams = false, withTrickplay = false)
+        coEvery { imageUrlProvider.getBackdropUrl(any(), any()) } returns "https://backdrop"
+
+        val probe = async { delegate.executeDownload(request) }
+        probe.join()
+
+        assertTrue(probe.isCancelled, "CE from the image leg must cancel the caller")
+        assertFalse(writer.calls.contains("saveOfflineMediaDetail(item-1)"))
+        assertFalse(writer.calls.contains("downloadMediaSegments(item-1)"))
+    }
+
+    @Test
+    fun `cancellation during a cast image propagates out of executeDownload`() = runTest {
+        writer.imageThrowsByItemId["person-1"] = CancellationException("cancelled")
+        val base = buildRequest(detailWithStreams = false, withTrickplay = false)
+        val request = base.copy(
+            detail = base.detail?.copy(
+                people = listOf(PersonInfo(id = "person-1", name = "Actor", type = "Actor", primaryImageTag = "tag-1")),
+            ),
+        )
+        coEvery { imageUrlProvider.getBackdropUrl(any(), any()) } returns "https://backdrop"
+
+        val probe = async { delegate.executeDownload(request) }
+        probe.join()
+
+        assertTrue(probe.isCancelled, "CE from a cast image must cancel the caller")
+        assertFalse(writer.calls.contains("saveOfflineMediaDetail(item-1)"))
+    }
+
+    @Test
+    fun `cancellation during trickplay sync propagates out of executeDownload`() = runTest {
+        writer.trickplayThrows = CancellationException("cancelled")
+        val request = buildRequest(detailWithStreams = false, withTrickplay = true)
+        coEvery { imageUrlProvider.getBackdropUrl(any(), any()) } returns "https://backdrop"
+
+        val probe = async { delegate.executeDownload(request) }
+        probe.join()
+
+        assertTrue(probe.isCancelled, "CE from trickplay sync must cancel the caller")
+        assertFalse(writer.calls.contains("downloadMediaSegments(item-1)"))
+    }
+
+    @Test
+    fun `cancellation during the subtitle bundle propagates out of executeDownload`() = runTest {
+        writer.subtitleBundleThrows = CancellationException("cancelled")
+        val request = buildRequest(detailWithStreams = true, withTrickplay = false)
+        coEvery { imageUrlProvider.getBackdropUrl(any(), any()) } returns "https://backdrop"
+
+        val probe = async { delegate.executeDownload(request) }
+        probe.join()
+
+        assertTrue(probe.isCancelled, "CE from the subtitle bundle must cancel the caller")
+        assertFalse(writer.calls.contains("markSubtitlesPending(item-1)"))
+        assertFalse(writer.calls.contains("downloadMediaSegments(item-1)"))
+    }
+
+    @Test
+    fun `cancellation while marking subtitles pending propagates out of executeDownload`() = runTest {
+        writer.subtitleBundleResult = false
+        writer.markPendingThrows = CancellationException("cancelled")
+        val request = buildRequest(detailWithStreams = true, withTrickplay = false)
+        coEvery { imageUrlProvider.getBackdropUrl(any(), any()) } returns "https://backdrop"
+
+        val probe = async { delegate.executeDownload(request) }
+        probe.join()
+
+        assertTrue(probe.isCancelled, "CE from markSubtitlesPending must cancel the caller")
+        assertFalse(writer.calls.contains("downloadMediaSegments(item-1)"))
+    }
+
+    @Test
+    fun `cancellation during segment sync propagates out of executeDownload`() = runTest {
+        writer.segmentsThrows = CancellationException("cancelled")
+        val request = buildRequest(detailWithStreams = false, withTrickplay = false)
+        coEvery { imageUrlProvider.getBackdropUrl(any(), any()) } returns "https://backdrop"
+
+        val probe = async { delegate.executeDownload(request) }
+        probe.join()
+
+        assertTrue(probe.isCancelled, "CE from segment sync must cancel the caller")
+        assertTrue(writer.calls.contains("downloadMediaSegments(item-1)"))
     }
 
     @Test

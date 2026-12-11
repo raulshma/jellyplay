@@ -656,6 +656,53 @@ class SubtitleManagerTest {
         }
 
     @Test
+    fun downloadSubtitle_slowPhaseFinalPollIsSpaced_pinsTheBoundedPollSchedule() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Pins the declared slow-phase delta (SubtitleManager.pollUntilAppeared
+            // now riding FetchGovernor.boundedPoll): the former hand loop's
+            // `attempt < attempts - 1` guard skipped the pre-poll sleep on the
+            // final slow attempt, so the last two polls fired back-to-back
+            // (…35s, 35s) despite the phase's "delayMs apart" KDoc contract —
+            // the quirk was a defect against that intent, not a pinned timing.
+            // boundedPoll spaces every slow poll (DELAYED+5s, +10s, …, +40s):
+            // the final poll lands one interval later, and a stream surfacing
+            // in that extra window still completes the full success path.
+            // Fast phase unchanged: immediate poll, then every 1.5s.
+            //
+            // Read sequence: 1 pre-download seed + 6 fast polls + 8 slow polls;
+            // the fresh detail surfaces ONLY on the very last read (the final
+            // slow poll).
+            val fresh = mediaDetailWithSubtitle("item-1", streamIndex = 2, language = "eng")
+            val pollTimes = mutableListOf<Long>()
+            var calls = 0
+            coEvery { playbackRepository.downloadSubtitle("item-1", "s1") } returns Result.success(Unit)
+            coEvery { detailFeed.getMediaDetail("item-1", any()) } coAnswers {
+                calls++
+                pollTimes += testScheduler.currentTime
+                if (calls <= 14) Result.success(mediaDetail("item-1")) else Result.success(fresh)
+            }
+
+            val m = managerInScope(this)
+            m.downloadSubtitle(RemoteSubtitleInfo(id = "s1", threeLetterISOLanguageName = "eng"))
+            advanceUntilIdle()
+
+            // t=0 seed; fast polls 0/1.5/3/4.5/6/7.5s; slow polls every 5s from
+            // 12.5s through 47.5s — the final poll is spaced, never back-to-back.
+            assertEquals(
+                listOf(
+                    0L, 0L, 1_500L, 3_000L, 4_500L, 6_000L, 7_500L,
+                    12_500L, 17_500L, 22_500L, 27_500L, 32_500L, 37_500L, 42_500L, 47_500L,
+                ),
+                pollTimes,
+            )
+            assertEquals(
+                SubtitleDownloadState.DOWNLOADED,
+                m.state.value.downloadingSubtitles["s1"]?.state,
+            )
+            assertEquals(listOf(fresh), refreshedDetails)
+        }
+
+    @Test
     fun downloadSubtitle_neverAppears_marksDelayedNotFailed() =
         runTest(UnconfinedTestDispatcher()) {
             // The stream never surfaces (server still queued) → soft DELAYED.

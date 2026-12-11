@@ -8,27 +8,25 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /**
  * Coverage for the calendar feature's one load ladder ([loadInto])
  * — the arms [UpcomingCalendarViewModel.refresh] folds onto. Pins the
- * dispatch contract the folded site relies on: start raises before the
- * fetch and clears the stale error, exactly one arm fires, the site's
- * success arm is empty by declaration (items arrive through the month
- * collector), and the flag settles in ONE final update after the ladder.
- * The VM-level arms (failure message, settle, feature gate) are pinned by
- * [UpcomingCalendarViewModelTest].
+ * dispatch contract the folded site relies on: start raises
+ * [UpcomingCalendarLoadPhase.Loading] before the fetch and clears the
+ * stale [UpcomingCalendarLoadPhase.Failed], exactly one arm fires, the
+ * site's success arm is empty by declaration (items arrive through the
+ * month collector), and the phase settles in ONE final update after the
+ * ladder (Loading folds to Ready; a Failed minted by the failure arm
+ * survives the settle). The VM-level arms (failure message, settle,
+ * feature gate) are pinned by [UpcomingCalendarViewModelTest].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarLoadTest {
 
-    /** Mirrors the calendar UiState fields the ladder touches. */
+    /** Mirrors the calendar UiState phase the ladder touches. */
     private data class FakeCalendarState(
-        val isLoading: Boolean = false,
-        val error: String? = null,
+        val loadPhase: UpcomingCalendarLoadPhase = UpcomingCalendarLoadPhase.Ready,
     )
 
     private class FakeCalendarScreen(initial: FakeCalendarState = FakeCalendarState()) {
@@ -40,16 +38,25 @@ class CalendarLoadTest {
         }
     }
 
+    /** The refresh settle fold the VM site runs after the ladder. */
+    private fun FakeCalendarState.settled(): FakeCalendarState = copy(
+        loadPhase = if (loadPhase is UpcomingCalendarLoadPhase.Loading) {
+            UpcomingCalendarLoadPhase.Ready
+        } else {
+            loadPhase
+        },
+    )
+
     @Test
-    fun start_raises_the_flag_and_clears_the_error_before_the_fetch() = runTest {
-        val screen = FakeCalendarScreen(FakeCalendarState(error = "old failure"))
+    fun start_raises_loading_and_clears_the_error_before_the_fetch() = runTest {
+        val screen = FakeCalendarScreen(FakeCalendarState(loadPhase = UpcomingCalendarLoadPhase.Failed("old failure")))
         val events = mutableListOf<String>()
         var stateAtFetch: FakeCalendarState? = null
 
         loadInto(
             start = {
                 events += "start"
-                screen.update { it.copy(isLoading = true, error = null) }
+                screen.update { it.copy(loadPhase = UpcomingCalendarLoadPhase.Loading) }
             },
             fetch = {
                 events += "fetch"
@@ -59,12 +66,12 @@ class CalendarLoadTest {
             onSuccess = { events += "onSuccess" },
             onFailure = { events += "onFailure" },
         )
-        screen.update { it.copy(isLoading = false) }
+        screen.update { it.settled() }
 
         assertEquals(listOf("start", "fetch", "onSuccess"), events)
-        // The previous error is gone while the new fetch is in flight.
-        assertEquals(FakeCalendarState(isLoading = true), stateAtFetch)
-        assertFalse(screen.state.isLoading)
+        // The previous failure is gone while the new fetch is in flight.
+        assertEquals(FakeCalendarState(loadPhase = UpcomingCalendarLoadPhase.Loading), stateAtFetch)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, screen.state.loadPhase)
     }
 
     @Test
@@ -73,19 +80,19 @@ class CalendarLoadTest {
         val events = mutableListOf<String>()
 
         loadInto(
-            start = { screen.update { it.copy(isLoading = true, error = null) } },
+            start = { screen.update { it.copy(loadPhase = UpcomingCalendarLoadPhase.Loading) } },
             fetch = { Result.failure<Unit>(RuntimeException("boom")) },
             onSuccess = { events += "onSuccess" },
             onFailure = { e ->
                 events += "onFailure"
-                screen.update { it.copy(error = e.message) }
+                screen.update { it.copy(loadPhase = UpcomingCalendarLoadPhase.Failed(e.message.orEmpty())) }
             },
         )
-        screen.update { it.copy(isLoading = false) }
+        screen.update { it.settled() }
 
         assertEquals(listOf("onFailure"), events)
-        assertEquals("boom", screen.state.error)
-        assertFalse(screen.state.isLoading)
+        // The failure arm's Failed survives the settle fold.
+        assertEquals(UpcomingCalendarLoadPhase.Failed("boom"), screen.state.loadPhase)
     }
 
     @Test
@@ -94,24 +101,23 @@ class CalendarLoadTest {
         val fetchGate = CompletableDeferred<Unit>()
         val job = launch {
             loadInto(
-                start = { screen.update { it.copy(isLoading = true, error = null) } },
+                start = { screen.update { it.copy(loadPhase = UpcomingCalendarLoadPhase.Loading) } },
                 fetch = {
                     fetchGate.await()
                     Result.success(Unit)
                 },
                 onSuccess = { },
-                onFailure = { e -> screen.update { it.copy(error = e.message) } },
+                onFailure = { e -> screen.update { it.copy(loadPhase = UpcomingCalendarLoadPhase.Failed(e.message.orEmpty())) } },
             )
-            screen.update { it.copy(isLoading = false) }
+            screen.update { it.settled() }
         }
         runCurrent() // runs the ladder up to the parked fetch
 
-        // In flight: flag up, error clear, no arm has touched the state.
-        assertTrue(screen.state.isLoading)
-        assertNull(screen.state.error)
+        // In flight: Loading up, no arm has touched the state further.
+        assertEquals(UpcomingCalendarLoadPhase.Loading, screen.state.loadPhase)
 
         fetchGate.complete(Unit)
         job.join()
-        assertFalse(screen.state.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, screen.state.loadPhase)
     }
 }

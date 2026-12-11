@@ -33,6 +33,7 @@ import com.raulshma.jellyplay.core.data.repository.OfflineRepositoryImpl
 import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.SeriesArtReads
 import com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxAttemptWrites
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepositoryImpl
@@ -386,6 +387,7 @@ internal val dataRepositoriesModule: Module = module {
     single { PlaybackOutboxRepositoryImpl(get(), get()) }
     single<PlaybackOutboxRepository> { get<PlaybackOutboxRepositoryImpl>() }
     single<PlaybackOutboxIntentReads> { get<PlaybackOutboxRepositoryImpl>() }
+    single<PlaybackOutboxAttemptWrites> { get<PlaybackOutboxRepositoryImpl>() }
 
     single { SmartPlaylistRepository(get(), get()) }
 

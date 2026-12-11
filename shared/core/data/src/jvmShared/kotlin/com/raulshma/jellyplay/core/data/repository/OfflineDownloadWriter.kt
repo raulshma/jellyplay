@@ -65,9 +65,10 @@ data class DownloadStartRequest(
  * of the `DownloadRepositoryImpl ↔ DownloadDelegate` edge; this port narrows it
  * to exactly the 8 methods the writer needs.
  *
- * [DownloadRepository] extends this interface so every existing consumer keeps
- * compiling unchanged; only `DownloadDelegate` narrows to this type. The
- * implementation lives in [DownloadRepositoryImpl].
+ * [DownloadRepository] deliberately does not extend this interface: the
+ * lifecycle surface and the artifact-write surface are separate ports over
+ * separate cores, and a consumer injects whichever it actually calls. The
+ * implementation lives in [OfflineDownloadWriterCore].
  *
  * The port carries reads too: the local sidecar reads the writer's own
  * artifacts back (`loadLocalSubtitleManifest`, `loadLocalSegments`,

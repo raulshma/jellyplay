@@ -29,10 +29,11 @@ import org.junit.Rule
  * 1. A load failure whose exception carries NO message falls back to the
  *    "Failed to load newsletter" literal (the message-present branch is
  *    covered in the main suite).
- * 2. The pull-to-refresh in-flight window: [NewsletterUiState.isRefreshing]
- *    is up (and [NewsletterUiState.isLoading] stays down) WHILE the load is
- *    suspended — the main suite can only observe the settled state.
- * 3. A successful reload clears a previously surfaced load error.
+ * 2. The pull-to-refresh in-flight window: the phase reads
+ *    [NewsletterLoadPhase.Refreshing] (never [NewsletterLoadPhase.Loading])
+ *    WHILE the load is suspended — the main suite can only observe the
+ *    settled state.
+ * 3. A successful reload clears a previously surfaced load failure.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NewsletterViewModelErrorFallbackTest {
@@ -78,13 +79,11 @@ class NewsletterViewModelErrorFallbackTest {
         val vm = createViewModel()
         advanceUntilIdle()
 
-        assertEquals("Failed to load newsletter", vm.uiState.value.error)
-        assertFalse(vm.uiState.value.isLoading)
-        assertFalse(vm.uiState.value.isRefreshing)
+        assertEquals(NewsletterLoadPhase.Failed("Failed to load newsletter"), vm.uiState.value.loadPhase)
     }
 
     @Test
-    fun `pull-to-refresh raises isRefreshing while the load is in flight`() = runTest(mainDispatcherRule.testDispatcher) {
+    fun `pull-to-refresh raises Refreshing while the load is in flight`() = runTest(mainDispatcherRule.testDispatcher) {
         val gate = kotlinx.coroutines.CompletableDeferred<Result<NewsletterData>>()
         coEvery { mediaRepository.getNewsletterData(any()) } coAnswers { gate.await() }
 
@@ -94,13 +93,13 @@ class NewsletterViewModelErrorFallbackTest {
         vm.onEvent(NewsletterUiEvent.PullToRefresh)
         advanceUntilIdle()
 
-        // In flight: only the pull-to-refresh flag is up.
-        assertTrue(vm.uiState.value.isRefreshing)
-        assertFalse(vm.uiState.value.isLoading)
+        // In flight: the phase reads Refreshing — the full-screen
+        // Loading arm is never raised on the pull-to-refresh path.
+        assertEquals(NewsletterLoadPhase.Refreshing, vm.uiState.value.loadPhase)
 
         gate.complete(Result.success(NewsletterData(serverName = "S4")))
         advanceUntilIdle()
-        assertFalse(vm.uiState.value.isRefreshing)
+        assertEquals(NewsletterLoadPhase.Ready, vm.uiState.value.loadPhase)
         assertEquals("S4", vm.uiState.value.serverName)
     }
 
@@ -110,14 +109,14 @@ class NewsletterViewModelErrorFallbackTest {
             Result.failure(IllegalStateException("offline"))
         val vm = createViewModel()
         advanceUntilIdle()
-        assertEquals("offline", vm.uiState.value.error)
+        assertEquals(NewsletterLoadPhase.Failed("offline"), vm.uiState.value.loadPhase)
 
         coEvery { mediaRepository.getNewsletterData(any()) } returns
             Result.success(NewsletterData(serverName = "Back"))
         vm.onEvent(NewsletterUiEvent.Refresh)
         advanceUntilIdle()
 
-        assertEquals(null, vm.uiState.value.error)
+        assertEquals(NewsletterLoadPhase.Ready, vm.uiState.value.loadPhase)
         assertEquals("Back", vm.uiState.value.serverName)
     }
 }

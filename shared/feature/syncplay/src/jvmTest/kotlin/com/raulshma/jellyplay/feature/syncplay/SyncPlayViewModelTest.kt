@@ -83,6 +83,14 @@ class SyncPlayViewModelTest {
         syncPlayCastStore = syncPlayCastStore,
     )
 
+    /** The Failed arm's message, or fails the test if the phase is anything else. */
+    private fun SyncPlayGroupsUiState.failedMessage(): SyncPlayMessage =
+        (loadPhase as SyncPlayGroupsPhase.Failed).message
+
+    /** The Loaded payload groups, or fails the test if the phase is anything else. */
+    private fun SyncPlayGroupsUiState.loadedGroups(): List<SyncPlayGroup> =
+        (loadPhase as SyncPlayGroupsPhase.Loaded).groups
+
     /**
      * Stubs `groupId` end-to-end (manager success + group info) so the
      * event-listener path is live. The session's activeGroupId flips INSIDE
@@ -151,9 +159,7 @@ class SyncPlayViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(listOf("g1"), state.groups.map { it.groupId })
-        assertFalse(state.isLoading)
-        assertNull(state.error)
+        assertEquals(listOf("g1"), state.loadedGroups().map { it.groupId })
         assertFalse(state.isInGroup)
     }
 
@@ -167,9 +173,8 @@ class SyncPlayViewModelTest {
 
         assertSame(
             Res.string.syncplay_error_load_groups,
-            (viewModel.uiState.value.error as UiMessage.Resource).res,
+            (viewModel.uiState.value.failedMessage() as UiMessage.Resource).res,
         )
-        assertFalse(viewModel.uiState.value.isLoading)
     }
 
     @Test
@@ -179,7 +184,7 @@ class SyncPlayViewModelTest {
         val viewModel = newViewModel()
         advanceUntilIdle()
 
-        assertEquals("boom", (viewModel.uiState.value.error as UiMessage.Raw).text)
+        assertEquals("boom", (viewModel.uiState.value.failedMessage() as UiMessage.Raw).text)
     }
 
     // ── join behaviour preference fan-out ────────────────────────────────
@@ -318,7 +323,7 @@ class SyncPlayViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.isInGroup)
         assertEquals("Party", state.currentGroup?.groupName)
-        assertFalse(state.isLoading)
+        assertTrue(state.loadPhase is SyncPlayGroupsPhase.Loaded)
     }
 
     @Test
@@ -332,13 +337,13 @@ class SyncPlayViewModelTest {
         advanceUntilIdle()
         assertSame(
             Res.string.syncplay_error_join_group,
-            (viewModel.uiState.value.error as UiMessage.Resource).res,
+            (viewModel.uiState.value.failedMessage() as UiMessage.Resource).res,
         )
         assertFalse(viewModel.uiState.value.isInGroup)
 
         viewModel.joinGroup("g2")
         advanceUntilIdle()
-        assertEquals("nope", (viewModel.uiState.value.error as UiMessage.Raw).text)
+        assertEquals("nope", (viewModel.uiState.value.failedMessage() as UiMessage.Raw).text)
     }
 
     @Test
@@ -372,7 +377,7 @@ class SyncPlayViewModelTest {
 
         assertSame(
             Res.string.syncplay_error_leave_group,
-            (viewModel.uiState.value.error as UiMessage.Resource).res,
+            (viewModel.uiState.value.failedMessage() as UiMessage.Resource).res,
         )
     }
 
@@ -416,7 +421,7 @@ class SyncPlayViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.showCreateDialog)
         assertTrue(state.isInGroup)
-        assertFalse(state.isLoading)
+        assertTrue(state.loadPhase is SyncPlayGroupsPhase.Loaded)
     }
 
     @Test
@@ -431,9 +436,9 @@ class SyncPlayViewModelTest {
 
         assertSame(
             Res.string.syncplay_error_create_group,
-            (viewModel.uiState.value.error as UiMessage.Resource).res,
+            (viewModel.uiState.value.failedMessage() as UiMessage.Resource).res,
         )
-        assertFalse(viewModel.uiState.value.isLoading)
+        assertTrue(viewModel.uiState.value.loadPhase is SyncPlayGroupsPhase.Failed)
         assertFalse(viewModel.uiState.value.isInGroup)
     }
 
@@ -644,15 +649,149 @@ class SyncPlayViewModelTest {
         coEvery { mediaRepository.getSyncPlayGroups() } returns Result.success(listOf(group("g1")))
         viewModel.refreshGroups()
         advanceUntilIdle()
-        assertEquals(listOf("g1"), viewModel.uiState.value.groups.map { it.groupId })
+        assertEquals(listOf("g1"), viewModel.uiState.value.loadedGroups().map { it.groupId })
 
         coEvery { mediaRepository.getSyncPlayGroups() } returns Result.failure(RuntimeException("offline"))
         viewModel.refreshGroups()
         advanceUntilIdle()
-        // The poll's failure lands on the tab's error field (the loadGroups
-        // fold); the stale list is kept.
-        assertEquals(listOf("g1"), viewModel.uiState.value.groups.map { it.groupId })
-        assertEquals("offline", (viewModel.uiState.value.error as UiMessage.Raw).text)
+        // The poll's failure lands on the tab's error phase (the loadGroups
+        // fold); the stale list is kept on the Failed arm (the header flags
+        // the error over the visible list).
+        val failed = viewModel.uiState.value.loadPhase as SyncPlayGroupsPhase.Failed
+        assertEquals(listOf("g1"), failed.staleGroups.map { it.groupId })
+        assertEquals("offline", (failed.message as UiMessage.Raw).text)
+    }
+
+    @Test
+    fun refreshGroups_poll_success_under_Refreshing_keeps_Refreshing_with_the_fresh_stale() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { mediaRepository.getSyncPlayGroups() } returns Result.success(listOf(group("g1")))
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        // A join in flight raises Refreshing over the visible list.
+        val gate = kotlinx.coroutines.CompletableDeferred<Result<Unit>>()
+        coEvery { syncPlaySession.joinGroup("g1") } coAnswers { gate.await() }
+        coEvery { mediaRepository.getSyncPlayInfo("g1") } returns Result.success(
+            SyncPlayGroupInfo(groupId = "g1", groupName = "Party"),
+        )
+        viewModel.joinGroup("g1")
+        runCurrent()
+        assertEquals(
+            SyncPlayGroupsPhase.Refreshing(listOf(group("g1"))),
+            viewModel.uiState.value.loadPhase,
+        )
+
+        // The background poll lands mid-join: the fresh list becomes the new
+        // stale payload and the phase STAYS Refreshing — settling Loaded
+        // would drop the header loading indicator while the join is still
+        // in flight.
+        coEvery { mediaRepository.getSyncPlayGroups() } returns
+            Result.success(listOf(group("g1"), group("g2")))
+        viewModel.refreshGroups()
+        advanceUntilIdle()
+        assertEquals(
+            SyncPlayGroupsPhase.Refreshing(listOf(group("g1"), group("g2"))),
+            viewModel.uiState.value.loadPhase,
+        )
+
+        // The join's own settle lands Loaded over the polled payload.
+        gate.complete(Result.success(Unit))
+        advanceUntilIdle()
+        assertEquals(listOf("g1", "g2"), viewModel.uiState.value.loadedGroups().map { it.groupId })
+    }
+
+    // ── load-phase transitions (the sealed SyncPlayGroupsPhase) ───────────
+
+    @Test
+    fun loadGroups_from_loaded_raises_refreshing_over_the_stale_list() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { mediaRepository.getSyncPlayGroups() } returns Result.success(listOf(group("g1")))
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Result<List<SyncPlayGroup>>>()
+        coEvery { mediaRepository.getSyncPlayGroups() } coAnswers { gate.await() }
+        viewModel.loadGroups()
+        runCurrent()
+
+        assertEquals(
+            SyncPlayGroupsPhase.Refreshing(listOf(group("g1"))),
+            viewModel.uiState.value.loadPhase,
+        )
+
+        gate.complete(Result.success(listOf(group("g2"))))
+        advanceUntilIdle()
+        assertEquals(listOf("g2"), viewModel.uiState.value.loadedGroups().map { it.groupId })
+    }
+
+    @Test
+    fun joinGroup_raises_refreshing_and_the_joining_guard_while_in_flight() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { mediaRepository.getSyncPlayGroups() } returns Result.success(listOf(group("g1")))
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Result<Unit>>()
+        coEvery { syncPlaySession.joinGroup("g1") } coAnswers { gate.await() }
+        coEvery { mediaRepository.getSyncPlayInfo("g1") } returns Result.success(
+            SyncPlayGroupInfo(groupId = "g1", groupName = "Party"),
+        )
+        viewModel.joinGroup("g1")
+        runCurrent()
+
+        // Loaded → Refreshing(stale) — the join raises the in-flight arm over
+        // the visible list (the former shared isLoading over the list) plus
+        // the orthogonal isJoining guard.
+        assertEquals(
+            SyncPlayGroupsPhase.Refreshing(listOf(group("g1"))),
+            viewModel.uiState.value.loadPhase,
+        )
+        assertTrue(viewModel.uiState.value.isJoining)
+
+        gate.complete(Result.success(Unit))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loadPhase is SyncPlayGroupsPhase.Loaded)
+        assertFalse(viewModel.uiState.value.isJoining)
+    }
+
+    @Test
+    fun joinGroup_failure_keeps_the_stale_list_on_the_failed_arm() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { mediaRepository.getSyncPlayGroups() } returns Result.success(listOf(group("g1")))
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+        coEvery { syncPlaySession.joinGroup("g1") } returns Result.failure(RuntimeException("nope"))
+
+        viewModel.joinGroup("g1")
+        advanceUntilIdle()
+
+        val failed = viewModel.uiState.value.loadPhase as SyncPlayGroupsPhase.Failed
+        assertEquals(listOf("g1"), failed.staleGroups.map { it.groupId })
+        assertEquals("nope", (failed.message as UiMessage.Raw).text)
+        assertFalse(viewModel.uiState.value.isInGroup)
+    }
+
+    @Test
+    fun createGroup_raises_refreshing_while_in_flight() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { mediaRepository.getSyncPlayGroups() } returns Result.success(listOf(group("g1")))
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Result<SyncPlayGroupInfo>>()
+        coEvery { mediaRepository.createSyncPlayGroup("Party") } coAnswers { gate.await() }
+        every { syncPlaySession.activeGroupId } returns "g9"
+        coEvery { mediaRepository.getSyncPlayInfo("g9") } returns Result.success(
+            SyncPlayGroupInfo(groupId = "g9", groupName = "Party"),
+        )
+        viewModel.createGroup("Party")
+        runCurrent()
+
+        assertEquals(
+            SyncPlayGroupsPhase.Refreshing(listOf(group("g1"))),
+            viewModel.uiState.value.loadPhase,
+        )
+
+        gate.complete(Result.success(SyncPlayGroupInfo(groupId = "g9", groupName = "Party")))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.loadPhase is SyncPlayGroupsPhase.Loaded)
+        assertTrue(viewModel.uiState.value.isInGroup)
     }
 
     // ── group-list backoff poll (the refresh cycle module) ────────────────

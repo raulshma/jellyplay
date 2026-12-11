@@ -42,11 +42,68 @@ sealed interface RestorePhase {
     data object ServerUnreachable : RestorePhase
 }
 
+/**
+ * The backups list-load STATUS — the sealed slot that replaced the former
+ * `isLoading` / `isRefreshing` / `error` trio (convention §1), beside the
+ * already-sealed [RestorePhase] (this slot does not merge or migrate the
+ * restore machine; the two are orthogonal lifecycles the screen reads in
+ * rung order). A status slot BESIDE the `backups` list, not
+ * payload-carrying: [AdminBackupsViewModel.fetchSnapshot] is shared by
+ * the load, create and restore ladders, and its arms historically never
+ * touched the loading flags or cleared a shown error — the list and the
+ * supported-gate settle beside the phase under every arm, so a stranded
+ * [Failed] survives a shared-fetch success exactly as the former
+ * stranded `error` did.
+ *
+ * Declared encodings, pinned in AdminBackupsViewModelTest:
+ *
+ *  - **Restore interplay preserved verbatim:** the load start clears
+ *    [RestorePhase.ServerUnreachable] to Idle but pins
+ *    [RestorePhase.Complete] standing (the success banner waits for the
+ *    next restore) across the whole reload.
+ *  - [Refreshing] is raised only from [Ready] (the Devices precedent):
+ *    a refresh issued over [Failed] keeps the error face until the fetch
+ *    settles, matching the former behavior where the unread
+ *    `isRefreshing` never displaced a shown error. Because the shared
+ *    fetch's success arm never cleared the error, no delta arises on
+ *    settle — [Failed] simply stands.
+ *  - A shared-fetch failure under [Loading] parks invisibly (the
+ *    ScheduledTasks fold): the cold load's own settle decides the face.
+ *  - A failure whose exception carries NO message mints no [Failed] —
+ *    the former `error = null` fell through to the content/unsupported
+ *    face, so a null-message load failure settles [Ready] and a
+ *    null-message shared-fetch failure clears to [Ready].
+ */
+@Immutable
+sealed interface AdminBackupsLoadPhase {
+    /** A cold (re)load is in flight — the full-screen spinner (below the restore ladder's rung). */
+    data object Loading : AdminBackupsLoadPhase
+
+    /** A refresh is in flight over a settled list — raised only from [Ready]; the content face stands beneath it, as the former unread `isRefreshing` left it. */
+    data object Refreshing : AdminBackupsLoadPhase
+
+    /** The last load settled — the content / unsupported / unreachable faces over the fields beside the phase. */
+    data object Ready : AdminBackupsLoadPhase
+
+    /** A load or shared fetch failed with a message — the error face (below the restore ladder and the unsupported gate, as the former `error` was). */
+    data class Failed(val message: String) : AdminBackupsLoadPhase
+}
+
+/**
+ * The former `error = null` writes, as one fold: a shown [Failed] clears
+ * to [Ready]; every other phase is preserved (those writes never touched
+ * the loading flags).
+ */
+private fun AdminBackupsState.errorCleared(): AdminBackupsState =
+    if (loadPhase is AdminBackupsLoadPhase.Failed) {
+        copy(loadPhase = AdminBackupsLoadPhase.Ready)
+    } else {
+        this
+    }
+
 @Immutable
 data class AdminBackupsState(
-    val isLoading: Boolean = true,
-    val isRefreshing: Boolean = false,
-    val error: String? = null,
+    val loadPhase: AdminBackupsLoadPhase = AdminBackupsLoadPhase.Loading,
     val backups: List<ServerBackup> = emptyList(),
     /** False when the server has no backup service (GET /Backup 404) — the feature hides. */
     val isSupported: Boolean = true,
@@ -79,8 +136,7 @@ class AdminBackupsViewModel(
                     // success banner waits for the next restore).
                     _state.update {
                         it.copy(
-                            isLoading = true,
-                            error = null,
+                            loadPhase = AdminBackupsLoadPhase.Loading,
                             restorePhase = if (it.restorePhase == RestorePhase.ServerUnreachable) {
                                 RestorePhase.Idle
                             } else {
@@ -93,14 +149,19 @@ class AdminBackupsViewModel(
                 onSuccess = { snapshot ->
                     _state.update {
                         it.copy(
-                            isLoading = false,
+                            loadPhase = AdminBackupsLoadPhase.Ready,
                             backups = snapshot.backups,
                             isSupported = snapshot.supportsBackups,
                         )
                     }
                 },
                 onFailure = { e ->
-                    _state.update { it.copy(isLoading = false, error = e.message) }
+                    _state.update {
+                        it.copy(
+                            loadPhase = e.message?.let { AdminBackupsLoadPhase.Failed(it) }
+                                ?: AdminBackupsLoadPhase.Ready,
+                        )
+                    }
                 },
             )
         }
@@ -108,9 +169,27 @@ class AdminBackupsViewModel(
 
     fun refresh() {
         launch {
-            _state.update { it.copy(isRefreshing = true) }
+            // Raised only from Ready (the Devices fold): over Failed the
+            // error face stands for the flight, over Loading the cold
+            // load keeps the spinner — in both cases the shared fetch
+            // below still runs and settles beside the standing phase.
+            val priorPhase = _state.value.loadPhase
+            if (priorPhase is AdminBackupsLoadPhase.Ready) {
+                _state.update { it.copy(loadPhase = AdminBackupsLoadPhase.Refreshing) }
+            }
             fetchSnapshot()
-            _state.update { it.copy(isRefreshing = false) }
+            // The settle folds a still-standing Refreshing back to its
+            // prior arm (Ready); a Failed/Ready the fetch's own failure
+            // arm minted stands, as the former flag-drop did.
+            _state.update {
+                it.copy(
+                    loadPhase = if (it.loadPhase is AdminBackupsLoadPhase.Refreshing) {
+                        priorPhase
+                    } else {
+                        it.loadPhase
+                    },
+                )
+            }
         }
     }
 
@@ -119,13 +198,29 @@ class AdminBackupsViewModel(
         loadInto(
             start = { },
             fetch = { runCatchingRethrowingCancellation { backupRepository.getBackupsSnapshot().getOrThrow() } },
+            // Success lands the snapshot BESIDE the phase and never clears
+            // a shown failure — the former arms wrote only the list fields.
             onSuccess = { snapshot ->
                 _state.update {
                     it.copy(backups = snapshot.backups, isSupported = snapshot.supportsBackups)
                 }
             },
             onFailure = { e ->
-                _state.update { it.copy(error = e.message) }
+                val message = e.message
+                _state.update {
+                    it.copy(
+                        loadPhase = when {
+                            // Under Loading the failure parks invisibly —
+                            // the cold load's own settle decides the face
+                            // (the ScheduledTasks fold, phase KDoc).
+                            it.loadPhase is AdminBackupsLoadPhase.Loading -> it.loadPhase
+                            message != null -> AdminBackupsLoadPhase.Failed(message)
+                            // A null message wrote `error = null` formerly,
+                            // clearing any shown failure.
+                            else -> AdminBackupsLoadPhase.Ready
+                        },
+                    )
+                }
             },
         )
     }
@@ -138,14 +233,19 @@ class AdminBackupsViewModel(
     fun createBackup(options: BackupComponentOptions) {
         if (_state.value.isCreating) return
         launch {
-            _state.update { it.copy(isCreating = true, error = null) }
+            _state.update { it.errorCleared().copy(isCreating = true) }
             val result = backupRepository.createBackup(options)
             if (result.isSuccess) {
                 _state.update { it.copy(isCreating = false) }
                 fetchSnapshot()
             } else {
                 _state.update {
-                    it.copy(isCreating = false, error = UserErrorMessages.resolve(result, "unknown error"))
+                    it.copy(
+                        isCreating = false,
+                        loadPhase = AdminBackupsLoadPhase.Failed(
+                            UserErrorMessages.resolve(result, "unknown error"),
+                        ),
+                    )
                 }
             }
         }
@@ -162,11 +262,16 @@ class AdminBackupsViewModel(
             _state.value.restorePhase != RestorePhase.ServerUnreachable
         ) return
         launch {
-            _state.update { it.copy(restorePhase = RestorePhase.Restoring, error = null) }
+            _state.update { it.errorCleared().copy(restorePhase = RestorePhase.Restoring) }
             val fired = backupRepository.restoreBackup(archiveFileName)
             if (fired.isFailure) {
                 _state.update {
-                    it.copy(restorePhase = RestorePhase.Idle, error = UserErrorMessages.resolve(fired, "unknown error"))
+                    it.copy(
+                        restorePhase = RestorePhase.Idle,
+                        loadPhase = AdminBackupsLoadPhase.Failed(
+                            UserErrorMessages.resolve(fired, "unknown error"),
+                        ),
+                    )
                 }
                 return@launch
             }

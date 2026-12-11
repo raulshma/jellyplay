@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.core.datastore.identity
 
+import com.raulshma.jellyplay.core.datastore.dataDegradingToDefaults
 import com.raulshma.jellyplay.core.datastore.randomUuidString
 
 import androidx.datastore.core.DataStore
@@ -138,7 +139,14 @@ class ServerIdentityStore constructor(
     private val externalScope: CoroutineScope,
 ) {
     private val scope = externalScope
-    private val sharedPrefs: Flow<Preferences> = dataStore.data
+
+    // Corrupt-read routing (module-wide policy, see `SliceStateFlow.kt`):
+    // a failed read degrades to the empty snapshot through the same
+    // projections — [identity] reads [PersistedIdentity.NoSession],
+    // [deviceId] reads null, [readIdentity] answers NoSession — instead of
+    // throwing into the Eagerly collectors on the application scope and
+    // freezing them at their seeds. Byte-preserving on healthy data.
+    private val sharedPrefs: Flow<Preferences> = dataStore.dataDegradingToDefaults()
 
     /** The raw key reads — private; only [identity]'s derivation may consume them. */
     private val rawServerId: Flow<String?> =
@@ -168,8 +176,10 @@ class ServerIdentityStore constructor(
      * fresh-process workers) silently maps the seed to "nothing to restore"
      * even when disk holds an ActiveSession. The same trap the deviceId read
      * dodges in AppStartupPrewarms' critical prewarm. This read collects the
-     * RAW cold `dataStore.data` flows instead, suspending until the first
-     * disk read completes, so it always answers disk truth.
+     * RAW cold [sharedPrefs] flows instead, suspending until the first
+     * disk read completes, so it always answers disk truth (a corrupt read
+     * degrades to [PersistedIdentity.NoSession] via the module-wide
+     * corrupt-read policy instead of throwing).
      *
      * [identity] stays the observer surface; call this for one-shot reads that
      * must not race application startup.

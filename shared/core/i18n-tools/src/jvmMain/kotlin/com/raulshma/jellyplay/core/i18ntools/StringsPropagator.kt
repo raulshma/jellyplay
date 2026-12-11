@@ -17,7 +17,8 @@ import java.io.File
  * `checkStrings` JavaExec tasks (the settings module's old per-module task
  * pair is gone; settings is covered by the repo-wide discovery), running
  * this main with `--discover <repo-root>` so [I18nResourceDiscovery]
- * enumerates every module that ships `composeResources/values/strings.xml`.
+ * enumerates every guarded resource root (CMP `composeResources` and
+ * Android `res` alike) under `shared/`, `apps/` and `app/`.
  * Run `./gradlew propagateStrings` after adding keys; `checkStrings` fails
  * while any gap remains, and `StringsPropagatorTest` pins the settings tree
  * at zero in the IDE test run too.
@@ -44,17 +45,20 @@ object StringsPropagator {
     data class Gap(val locale: String, val valuesDir: File, val missingKeys: List<String>)
 
     /**
-     * Walks [resourcesDir] (`.../composeResources`): `values/` is the default
-     * declaration, every `values-<tag>/` sibling a locale artifact. Returns
-     * one [Gap] per locale whose family misses counted keys, in stable
-     * (sorted) order. An absent locale dir is not a gap — a module ships
-     * only the locales it translates.
+     * Walks [resourcesDir] (`.../composeResources` or `.../res`): `values/`
+     * is the default declaration, every `values-<tag>/` sibling a locale
+     * artifact (enumerated by [CountedKeyGrammar.localeDirs] — only dirs
+     * actually carrying a `strings.xml`, so a qualifier dir such as
+     * `values-night` is never mistaken for a locale). Returns one [Gap] per
+     * locale whose family misses counted keys, in stable (sorted) order. An
+     * absent locale dir is not a gap — a module ships only the locales it
+     * translates.
      */
     fun findGaps(resourcesDir: File): List<Gap> {
         val valuesDir = File(resourcesDir, "values")
         check(valuesDir.isDirectory) { "strings propagator: no values/ under $resourcesDir" }
         val defaults = CountedKeyGrammar.defaultEntries(valuesDir)
-        return localeDirs(resourcesDir).mapNotNull { (locale, dir) ->
+        return CountedKeyGrammar.localeDirs(resourcesDir).mapNotNull { (locale, dir) ->
             val present = CountedKeyGrammar.presentKeys(dir)
             val missing = defaults.keys.filter { it !in present }
             if (missing.isEmpty()) null else Gap(locale, dir, missing)
@@ -114,36 +118,28 @@ object StringsPropagator {
                 .firstOrNull { it.groupValues[2] == key }
                 ?.value
         }
-
-    /** The locale dirs of [resourcesDir], sorted: (tag, dir) pairs. */
-    private fun localeDirs(resourcesDir: File): List<Pair<String, File>> =
-        resourcesDir.listFiles { f -> f.isDirectory && f.name.startsWith("values-") }
-            .orEmpty()
-            .filter { it.isDirectory }
-            .sortedBy { it.name }
-            .map { it.name.removePrefix("values-") to it }
 }
 
 fun main(args: Array<String>) {
-    val usage = "usage: StringsPropagator [--check] (--discover <repo-root> | <composeResources-dir>...)"
+    val usage = "usage: StringsPropagator [--check] (--discover <repo-root> | <resource-root-dir>...)"
     val checkMode = args.contains("--check")
     val rest = args.filterNot { it == "--check" }
     val resourcesDirs: List<File> = when (rest.firstOrNull()) {
         // Repo-wide mode (the root build's tasks): enumerate every guarded
-        // resource root under shared/ and apps/ — the same walk the ratchet
-        // does, one task pair covering all resource-carrying modules.
+        // resource root under shared/, apps/ and app/ — the same walk the
+        // ratchet does, one task pair covering all resource-carrying modules.
         "--discover" -> {
             check(rest.size == 2) { usage }
             val root = File(rest[1])
             check(root.isDirectory) { "strings propagator: ${rest[1]} is not a directory — $usage" }
             I18nResourceDiscovery.discoverResourceRoots(root)
         }
-        // Ad-hoc mode: one or more explicit composeResources dirs.
+        // Ad-hoc mode: one or more explicit resource-root dirs.
         null -> error(usage)
         else -> rest.map { File(it) }
     }
     check(resourcesDirs.isNotEmpty()) {
-        "strings propagator: no composeResources/values roots found — $usage"
+        "strings propagator: no resource roots found — $usage"
     }
 
     val gaps = resourcesDirs.flatMap { dir -> StringsPropagator.findGaps(dir) }
@@ -160,7 +156,7 @@ fun main(args: Array<String>) {
                 "./gradlew propagateStrings and translate the " +
                 "${CountedKeyGrammar.PENDING_MARKER} entries:\n" +
                 gaps.joinToString("\n") { gap ->
-                    "  ${gap.valuesDir.parentFile!!.parentFile!!.name}/values-${gap.locale}: " +
+                    "  ${gap.valuesDir.parentFile!!.parentFile!!.name}/${gap.valuesDir.parentFile.name}/values-${gap.locale}: " +
                         "${gap.missingKeys.size} missing: ${gap.missingKeys.joinToString(", ")}"
                 },
         )

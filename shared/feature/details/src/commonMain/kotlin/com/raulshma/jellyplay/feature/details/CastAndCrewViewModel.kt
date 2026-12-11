@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
@@ -33,23 +34,34 @@ class CastAndCrewViewModel constructor(
     /** The projected detail preferences (the Cast & Crew grid-density read). */
     val preferences: StateFlow<DetailPreferences> = projections.detailPreferences
 
+    /**
+     * The [load] poke's epoch ([RefreshEpoch]): every load bumps it
+     * synchronously, so a slower earlier item's landing cannot overwrite
+     * the showing item (the load is an untracked launch, so job
+     * cancellation alone cannot stop its landing).
+     */
+    private val loadEpoch = RefreshEpoch()
+
     fun load(itemId: String) {
+        val epoch = loadEpoch.bump()
         _uiState.value = CastAndCrewUiState.Loading
         launch {
             // No feature-level retry: the repository path already retries
             // (and coordinates retry with address failover) in the engine.
             val result = detailFeed.getMediaDetail(itemId, force = false)
-            _uiState.value = result.fold(
-                onSuccess = { detail ->
-                    val partition = partitionCastAndCrew(detail.people)
-                    CastAndCrewUiState.Success(
-                        title = detail.item.name,
-                        cast = partition.cast,
-                        crew = partition.crew,
-                    )
-                },
-                onFailure = { CastAndCrewUiState.Error(UserErrorMessages.resolve(it, "Failed to load")) },
-            )
+            if (loadEpoch.isCurrent(epoch)) {
+                _uiState.value = result.fold(
+                    onSuccess = { detail ->
+                        val partition = partitionCastAndCrew(detail.people)
+                        CastAndCrewUiState.Success(
+                            title = detail.item.name,
+                            cast = partition.cast,
+                            crew = partition.crew,
+                        )
+                    },
+                    onFailure = { CastAndCrewUiState.Error(UserErrorMessages.resolve(it, "Failed to load")) },
+                )
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.model.buildItemImageUrl
 import com.raulshma.jellyplay.core.network.library.ChildItemImageRow
 import com.raulshma.jellyplay.core.network.library.buildChildItemImagesQuerySpec
 import com.raulshma.jellyplay.core.network.library.toChildItemImageUrls
+import kotlinx.coroutines.CancellationException
 import org.jellyfin.sdk.api.client.extensions.*
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.serializer.toUUID
@@ -75,6 +76,8 @@ class ImageUrlApiClientImpl(
                     hasPrimaryImage = item.imageTags?.containsKey(ImageType.PRIMARY) == true,
                 )
             }.toChildItemImageUrls { itemId -> getImageUrl(itemId, "Primary", 200, null, null) }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             emptyList()
         }

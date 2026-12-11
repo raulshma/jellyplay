@@ -14,6 +14,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_could_not_
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -68,6 +69,35 @@ class UserDetailViewModelTest {
         assertEquals(libs, vm.uiState.value.libraries)
         assertTrue(vm.uiState.value.isSelf)
         assertTrue(vm.uiState.value.isLastAdmin)
+    }
+
+    @Test
+    fun `a slower earlier loadUser landing after a newer user load does not overwrite it`() = runTest {
+        // The A fetch parks on the gate; loadUser launches are untracked,
+        // so nothing cancels A when B starts — only the epoch guard drops
+        // A's landing once it finally resolves.
+        val gate = CompletableDeferred<Unit>()
+        coEvery { adminRepository.getUserEditorContext("u-admin") } coAnswers {
+            gate.await()
+            Result.success(UserEditorContext(user = admin, libraries = libs, currentUserId = "me", adminCount = 1))
+        }
+        coEvery { adminRepository.getUserEditorContext("u-other") } returns Result.success(
+            UserEditorContext(user = otherAdmin, libraries = libs, currentUserId = "me", adminCount = 2),
+        )
+        val vm = UserDetailViewModel(adminRepository)
+
+        vm.loadUser("u-admin")
+        advanceUntilIdle() // A is parked inside its fetch
+        vm.loadUser("u-other")
+        advanceUntilIdle() // B lands whole
+        assertEquals(otherAdmin, vm.uiState.value.user)
+
+        gate.complete(Unit) // A's answer finally lands — after B
+        advanceUntilIdle()
+
+        assertEquals(otherAdmin, vm.uiState.value.user, "the stale A landing must not overwrite the showing B")
+        assertFalse(vm.uiState.value.isLoading)
+        assertNull(vm.uiState.value.error)
     }
 
     @Test

@@ -24,23 +24,31 @@ object I18nResourceDiscovery {
     }
 
     /**
-     * Every resource root to guard under [root]: `composeResources`
-     * directories under `shared/` or `apps/` holding a
-     * `values/strings.xml` default locale, with `build` output directories
-     * pruned from the walk — a new module with resources is guarded
-     * automatically, no hand list to forget. (The composeResources root —
-     * not the `values` dir itself — is the unit [StringsPropagator.findGaps]
-     * consumes: `values/` is the declaration, `values-<lang>/` siblings the
+     * Every resource root to guard under [root]: directories holding a
+     * `values/strings.xml` default locale, in either of the repo's two
+     * resource shapes — CMP `composeResources` roots under `shared/` or
+     * `apps/`, and Android `res` roots (`shared/<module>/src/androidMain/res`,
+     * `app/src/main/res`, `app/src/tv/res`) under `shared/`, `apps/` or
+     * `app/` — with `build` output directories pruned from the walk: a new
+     * module with resources is guarded automatically, no hand list to
+     * forget. (The composeResources/`res` root — not the `values` dir
+     * itself — is the unit [StringsPropagator.findGaps] consumes in both
+     * shapes: `values/` is the declaration, `values-<lang>/` siblings the
      * artifacts.)
      */
     fun discoverResourceRoots(root: File): List<File> {
         val roots = mutableListOf<File>()
-        listOf("shared", "apps").forEach { top ->
+        listOf("shared", "apps", "app").forEach { top ->
             val topDir = File(root, top)
             if (!topDir.isDirectory) return@forEach
             topDir.walkTopDown()
                 .onEnter { it.name != "build" }
-                .filter { it.isFile && it.path.replace('\\', '/').endsWith("composeResources/values/strings.xml") }
+                .filter { file ->
+                    if (!file.isFile) return@filter false
+                    val path = file.path.replace('\\', '/')
+                    path.endsWith("composeResources/values/strings.xml") ||
+                        path.endsWith("res/values/strings.xml")
+                }
                 .forEach { roots += it.parentFile.parentFile }
         }
         return roots

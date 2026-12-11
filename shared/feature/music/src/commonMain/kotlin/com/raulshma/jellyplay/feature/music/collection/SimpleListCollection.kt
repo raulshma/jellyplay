@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.music.collection
 
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,8 +46,13 @@ class SimpleListCollection<T>(
     /** Last load failure, or null when the last load succeeded. */
     val error: StateFlow<Throwable?> = errorFlow.asStateFlow()
 
-    /** Monotonic refresh id — only the newest refresh may write state back. */
-    private var refreshGeneration = 0
+    /**
+     * The refresh poke's epoch, on the shared [RefreshEpoch] holder (the
+     * ArrQueue/UpcomingCalendar idiom — a hand-rolled counter beside a
+     * refresh poke is the defect shape [RefreshEpoch] names): only the
+     * newest refresh may write state back.
+     */
+    private val refreshEpoch = RefreshEpoch()
 
     init {
         refresh(force = false)
@@ -57,21 +63,21 @@ class SimpleListCollection<T>(
      * explicit calls — pull-to-refresh, error retry — default to forced reads.
      */
     fun refresh(force: Boolean = true) {
-        val generation = ++refreshGeneration
+        val epoch = refreshEpoch.bump()
         scope.launch {
             isLoadingFlow.value = true
             errorFlow.value = null
             load(force)
                 .onSuccess {
-                    if (generation == refreshGeneration) {
+                    if (refreshEpoch.isCurrent(epoch)) {
                         itemsFlow.value = it
                         errorFlow.value = null
                     }
                 }
                 .onFailure {
-                    if (generation == refreshGeneration) errorFlow.value = it
+                    if (refreshEpoch.isCurrent(epoch)) errorFlow.value = it
                 }
-            if (generation == refreshGeneration) {
+            if (refreshEpoch.isCurrent(epoch)) {
                 isLoadingFlow.value = false
             }
         }

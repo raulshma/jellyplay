@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.datastore.experimental.ExperimentalStore
 import com.raulshma.jellyplay.core.model.UpdateChannel
 import com.raulshma.jellyplay.core.model.UpdateDismissPeriod
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -74,6 +75,8 @@ class AboutViewModel(
                 val systemInfo = if (serverAdminActions.isSupported) serverAdminActions.getSystemInfo().getOrNull() else null
                 serverName = systemInfo?.serverName
                 serverVersion = systemInfo?.version
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 serverVersion = "Unavailable"
             }
@@ -89,6 +92,8 @@ class AboutViewModel(
                     logCollector.collectLogs(appVersion, buildType, serverAddress)
                 }
                 onResult(uri)
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 onResult(null)
             } finally {

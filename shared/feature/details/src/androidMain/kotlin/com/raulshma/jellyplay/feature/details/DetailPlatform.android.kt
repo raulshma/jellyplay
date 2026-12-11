@@ -99,6 +99,7 @@ fun androidDetailsModule(context: Context): Module = module {
             downloadsStore = get(),
             adaptiveBitrateManager = get(),
             downloadRepository = get(),
+            downloadWriter = get(),
             policyStore = get(),
             autoDownloadScheduler = get(),
         )

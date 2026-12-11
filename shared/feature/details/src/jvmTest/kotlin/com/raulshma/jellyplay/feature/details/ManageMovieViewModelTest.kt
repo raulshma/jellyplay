@@ -12,12 +12,15 @@ import com.raulshma.jellyplay.core.model.arr.ArrQualityProfileOption
 import com.raulshma.jellyplay.core.model.arr.ArrServerOptions
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import kotlin.test.BeforeTest
@@ -169,5 +172,78 @@ class ManageMovieViewModelTest {
 
         assertEquals(5, viewModel.uiState.value.movie?.qualityProfileId)
         assertNull(viewModel.uiState.value.busyAction)
+    }
+
+    @Test
+    fun `monitored failure reverts only monitored and retains an intervening quality success`() = runTest {
+        stubLoaded()
+        sinkMessages()
+        viewModel.onEvent(ManageMovieUiEvent.Load("item-1"))
+        advanceUntilIdle()
+        assertEquals(true, viewModel.uiState.value.movie?.monitored)
+        assertEquals(4, viewModel.uiState.value.movie?.qualityProfileId)
+
+        // The monitored update parks, then fails; the quality-profile update
+        // succeeds in between and lands monitored=false as currently shown.
+        val monitoredGate = CompletableDeferred<Unit>()
+        coEvery { radarr.updateRadarrMovie(693134, monitored = false) } coAnswers {
+            monitoredGate.await()
+            Result.failure(Exception("boom"))
+        }
+        coEvery { radarr.updateRadarrMovie(693134, qualityProfileId = 5) } returns
+            Result.success(resolution(monitored = false).copy(qualityProfileId = 5))
+
+        viewModel.onEvent(ManageMovieUiEvent.ToggleMonitored(false))
+        assertEquals(false, viewModel.uiState.value.movie?.monitored)
+
+        viewModel.onEvent(ManageMovieUiEvent.SetQualityProfile(5))
+        advanceUntilIdle()
+        assertEquals(5, viewModel.uiState.value.movie?.qualityProfileId)
+        assertEquals(false, viewModel.uiState.value.movie?.monitored)
+
+        monitoredGate.complete(Unit)
+        advanceUntilIdle()
+
+        // Field-restore: monitored reverts to the pre-toggle value while the
+        // intervening quality-profile success is retained (a whole-snapshot
+        // restore would resurrect qualityProfileId=4).
+        assertEquals(true, viewModel.uiState.value.movie?.monitored)
+        assertEquals(5, viewModel.uiState.value.movie?.qualityProfileId)
+    }
+
+    @Test
+    fun `out of order refresh landings keep the latest bump snapshot`() = runTest {
+        stubLoaded()
+        viewModel.onEvent(ManageMovieUiEvent.Load("item-1"))
+        advanceUntilIdle()
+
+        val staleGate = CompletableDeferred<Unit>()
+        val latestGate = CompletableDeferred<Unit>()
+        var refreshCalls = 0
+        coEvery { radarr.resolveRadarrMovie(693134) } coAnswers {
+            refreshCalls++
+            if (refreshCalls == 1) {
+                staleGate.await()
+                Result.success(resolution().copy(title = "Stale"))
+            } else {
+                latestGate.await()
+                Result.success(resolution().copy(title = "Latest"))
+            }
+        }
+
+        viewModel.onEvent(ManageMovieUiEvent.Refresh)
+        runCurrent()
+        viewModel.onEvent(ManageMovieUiEvent.Refresh)
+        runCurrent()
+
+        latestGate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("Latest", viewModel.uiState.value.movie?.title)
+
+        staleGate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("Latest", viewModel.uiState.value.movie?.title)
+        // One resolve for the initial load plus one per refresh.
+        coVerify(exactly = 3) { radarr.resolveRadarrMovie(693134) }
     }
 }

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
-import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.PlaybackStartInfo
@@ -46,11 +45,10 @@ internal class AudioCrossfadeHandoff(
     private val scope: CoroutineScope,
     private val context: Context,
     private val effectsProcessor: AudioEffectsProcessor,
-    /** The detail-read family seam (the crossfader's next-item resolve). */
-    private val detailFeed: DetailFeed,
     /** Artwork URL for the incoming crossfade row (the ImageUrlProvider seam). */
     private val imageUrlProvider: ImageUrlProvider,
-    private val playbackSourceResolver: PlaybackSourceResolver,
+    /** The shared track-resolution core (the crossfader's next-item resolve). */
+    private val audioTrackResolutionCore: AudioTrackResolutionCore,
     private val playbackRepository: PlaybackRepository,
     /** The stop report at the swap (synchronously, BEFORE the writes below). */
     private val progressReporter: AudioProgressReporter,
@@ -119,9 +117,8 @@ internal class AudioCrossfadeHandoff(
         scope = scope,
         context = context,
         effectsProcessor = effectsProcessor,
-        detailFeed = detailFeed,
         imageUrlProvider = imageUrlProvider,
-        playbackSourceResolver = playbackSourceResolver,
+        audioTrackResolutionCore = audioTrackResolutionCore,
         repeatModeProvider = { state.repeatMode.value },
         crossfadeDurationMsProvider = { state.crossfadeDurationMs.value },
         isCrossfadingProvider = { _isCrossfading.value },

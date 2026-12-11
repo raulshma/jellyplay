@@ -15,9 +15,12 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
@@ -33,7 +36,7 @@ class ResyncActionsTest {
     private val downloadIntake: DownloadIntake = mockk(relaxed = true)
 
     private fun actions(
-        scope: TestScope,
+        scope: CoroutineScope,
         itemId: String? = "item1",
     ): ResyncActions = ResyncActions(
         scope = scope,
@@ -140,6 +143,28 @@ class ResyncActionsTest {
         val state = actions.state.value
         assertTrue(state is ResyncUiState.Error)
         assertEquals("Resync failed", (state as ResyncUiState.Error).message)
+    }
+
+    @Test
+    fun `resync cancelled mid-flight does not write Error`() = runTest {
+        // Cancelling the scope while resyncItem is suspended must propagate:
+        // the catch must not convert the cancellation into an Error state.
+        val gate = CompletableDeferred<ResyncResult>()
+        coEvery { offlineSyncManager.resyncItem("item1") } coAnswers { gate.await() }
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val actions = actions(scope)
+
+        actions.resync()
+        advanceUntilIdle()
+        assertTrue(actions.state.value is ResyncUiState.Working)
+
+        scope.cancel()
+        advanceUntilIdle()
+        gate.complete(ok())
+        advanceUntilIdle()
+
+        val state = actions.state.value
+        assertTrue(state is ResyncUiState.Working, "expected Working after cancel (no Error write), was $state")
     }
     // endregion
 
@@ -309,6 +334,28 @@ class ResyncActionsTest {
         val state = actions.state.value
         assertTrue(state is ResyncUiState.Error)
         assertEquals("disk crash", (state as ResyncUiState.Error).message)
+    }
+
+    @Test
+    fun `redownloadMedia cancelled mid-flight does not write Error`() = runTest {
+        // Cancelling the scope while the forced detail read is suspended must
+        // propagate: the catch must not convert it into an Error state.
+        val gate = CompletableDeferred<MediaDetail>()
+        coEvery { detailFeed.getMediaDetail("item1", any()) } coAnswers { Result.success(gate.await()) }
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val actions = actions(scope)
+
+        actions.redownloadMedia()
+        advanceUntilIdle()
+        assertTrue(actions.state.value is ResyncUiState.Working)
+
+        scope.cancel()
+        advanceUntilIdle()
+        gate.complete(MediaDetail(item = MediaItem(id = "item1", name = "Movie", mediaType = MediaType.MOVIE)))
+        advanceUntilIdle()
+
+        val state = actions.state.value
+        assertTrue(state is ResyncUiState.Working, "expected Working after cancel (no Error write), was $state")
     }
     // endregion
 

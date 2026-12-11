@@ -41,6 +41,7 @@ class PlaybackOutboxDaoTest {
         createdAt: Long = 1_000L,
         deadLetter: Boolean = false,
         positionTicks: Long = 0L,
+        attempts: Int = 0,
     ) = PlaybackOutboxEntity(
         id = id,
         itemId = itemId,
@@ -52,6 +53,7 @@ class PlaybackOutboxDaoTest {
         recordedAt = createdAt,
         createdAt = createdAt,
         deadLetter = deadLetter,
+        attempts = attempts,
     )
 
     @Test
@@ -195,6 +197,33 @@ class PlaybackOutboxDaoTest {
         assertFalse(playbackOutboxDao.getById("played-1")!!.deadLetter)
         // …and other items are untouched.
         assertNotNull(playbackOutboxDao.getById("other-item-start"))
+    }
+
+    @Test
+    fun `attempts round-trips and incrementAttempts bumps only the target row`() = runTest {
+        playbackOutboxDao.upsert(createEntry("outbox-1", attempts = 2))
+        playbackOutboxDao.upsert(createEntry("outbox-2"))
+
+        assertEquals(2, playbackOutboxDao.getById("outbox-1")!!.attempts)
+        assertEquals(0, playbackOutboxDao.getById("outbox-2")!!.attempts)
+
+        playbackOutboxDao.incrementAttempts("outbox-1")
+        playbackOutboxDao.incrementAttempts("outbox-1")
+
+        assertEquals(4, playbackOutboxDao.getById("outbox-1")!!.attempts)
+        assertEquals(0, playbackOutboxDao.getById("outbox-2")!!.attempts)
+        // The persisted counter rides the drain snapshot.
+        assertEquals(4, playbackOutboxDao.getAll().first { it.id == "outbox-1" }.attempts)
+    }
+
+    @Test
+    fun `incrementAttempts on an unknown id is a no-op`() = runTest {
+        playbackOutboxDao.upsert(createEntry("outbox-1"))
+
+        playbackOutboxDao.incrementAttempts("missing")
+
+        assertEquals(0, playbackOutboxDao.getById("outbox-1")!!.attempts)
+        assertEquals(1, playbackOutboxDao.count())
     }
 
     @Test

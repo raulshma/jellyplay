@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxAttemptWrites
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxRepository
@@ -26,8 +27,8 @@ import kotlin.test.BeforeTest
 /**
  * Tests [PlaybackOutboxDrainerImpl] — the offline outbox drain + reconciliation
  * (ported case-for-case from the legacy `PlaybackSyncWorkerTest`, which moved
- * here with the drain body; `attempt` is now a plain parameter, no
- * Robolectric/WorkManager rig). Assertions cover drain order, delete-on-success,
+ * here with the drain body; the retry-budget input is now each entry's
+ * persisted `attempts` count, no Robolectric/WorkManager rig). Assertions cover drain order, delete-on-success,
  * retry/failure policy, reconciliation branches, and the post-drain
  * `enqueueNow` trigger; the WorkManager result mapping and the notification
  * plumbing stay covered by the Android-side worker suites, and the
@@ -41,6 +42,7 @@ class PlaybackOutboxDrainerTest {
 
     private val outbox: PlaybackOutboxRepository = mockk(relaxed = true)
     private val outboxIntentReads: PlaybackOutboxIntentReads = mockk(relaxed = true)
+    private val outboxAttemptWrites: PlaybackOutboxAttemptWrites = mockk(relaxed = true)
     private val outboxReplay: PlaybackOutboxReplay = mockk(relaxed = true)
     private val offlineModeManager: OfflineModeManager = mockk()
     private val playedStateSync: PlayedStateSync = mockk(relaxed = true)
@@ -72,6 +74,7 @@ class PlaybackOutboxDrainerTest {
         PlaybackOutboxDrainerImpl(
             outbox = outbox,
             outboxIntentReads = outboxIntentReads,
+            outboxAttemptWrites = outboxAttemptWrites,
             outboxReplay = outboxReplay,
             offlineModeManager = offlineModeManager,
             playedStateSync = playedStateSync,
@@ -83,7 +86,7 @@ class PlaybackOutboxDrainerTest {
             userDataSyncTrigger = userDataSyncTrigger,
         )
 
-    private suspend fun drain(attempt: Int = 0): PlaybackOutboxDrainer.DrainResult = drainer().drainOnce(attempt)
+    private suspend fun drain(): PlaybackOutboxDrainer.DrainResult = drainer().drainOnce()
 
     // ── Empty / offline gating ────────────────────────────────────────
 
@@ -264,9 +267,22 @@ class PlaybackOutboxDrainerTest {
 
         assertTrue(result.retriesPending)
         coVerify(exactly = 0) { outbox.delete(any()) }
+        // The failure is persisted per-entry: the next drain (on any
+        // platform/trigger) folds attempts == 1 for this row.
+        coVerify(exactly = 1) { outboxAttemptWrites.incrementAttempts("e1") }
+        coVerify(exactly = 0) { outbox.markDeadLetter("e1") }
     }
 
     // ── Failure / retry policy ────────────────────────────────────────
+    // Off-by-one pin (the WorkManager-source era): the verdict folded
+    // runAttemptCount — 0 on the first drain, 1 on the second, ... — with
+    // WorkerRetryVerdict.of(attempt, budget) = Retry while attempt < budget.
+    // A telemetry entry therefore dead-lettered on its FOURTH failed replay
+    // (attempt == 3 == MAX_RETRIES), an intent on its eleventh
+    // (attempt == 10 == MAX_INTENT_RETRIES). The persisted `attempts` count
+    // at drain time is that same pre-increment index, so the boundary lives
+    // at attempts == budget on both budgets — NOT at attempts == budget - 1
+    // (which folding the post-increment count would produce).
 
     @Test
     fun `early attempt on a failed entry reports retries-pending and retains the entry`() = runTest {
@@ -277,15 +293,44 @@ class PlaybackOutboxDrainerTest {
 
         assertTrue(result.retriesPending)
         coVerify(exactly = 0) { outbox.delete(any()) }
+        coVerify(exactly = 1) { outboxAttemptWrites.incrementAttempts("e1") }
+    }
+
+    @Test
+    fun `telemetry retries on its third failed replay and dead-letters on the fourth`() = runTest {
+        coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
+
+        // Third failed replay (persisted attempts == 2 at drain time, the
+        // old runAttemptCount == 2): still inside the budget — retry.
+        coEvery { outbox.drain() } returns listOf(
+            entry("e1", "item-1", PlaybackOutboxEventType.PROGRESS, attempts = 2)
+        )
+        val thirdFailure = drain()
+
+        assertTrue(thirdFailure.retriesPending)
+        assertEquals(0, thirdFailure.deadLetteredCount)
+        coVerify(exactly = 0) { outbox.markDeadLetter("e1") }
+
+        // Fourth failed replay (attempts == 3 == MAX_RETRIES): exhausted.
+        coEvery { outbox.drain() } returns listOf(
+            entry("e1", "item-1", PlaybackOutboxEventType.PROGRESS, attempts = 3)
+        )
+        val fourthFailure = drain()
+
+        assertFalse(fourthFailure.retriesPending)
+        assertEquals(1, fourthFailure.deadLetteredCount)
+        coVerify(exactly = 1) { outbox.markDeadLetter("e1") }
+        // Every failure persisted its increment, including the exhausting one.
+        coVerify(exactly = 2) { outboxAttemptWrites.incrementAttempts("e1") }
     }
 
     @Test
     fun `exhausted retries dead-letter a failing telemetry entry and converge`() = runTest {
-        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PROGRESS))
+        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PROGRESS, attempts = 3))
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
 
-        // attempt >= MAX_RETRIES (3) triggers the dead-letter path.
-        val result = drain(attempt = 3)
+        // Persisted attempts >= MAX_RETRIES (3) triggers the dead-letter path.
+        val result = drain()
 
         // Dead-lettered: the entry is flagged (not hard-deleted) so the row is
         // retained for audit but skipped by future drains — countFlow() still
@@ -294,6 +339,7 @@ class PlaybackOutboxDrainerTest {
         assertEquals(1, result.deadLetteredCount)
         coVerify(exactly = 0) { outbox.delete("e1") }
         coVerify(exactly = 1) { outbox.markDeadLetter("e1") }
+        coVerify(exactly = 1) { outboxAttemptWrites.incrementAttempts("e1") }
         // Nothing was reconciled — the report never landed on the server.
         coVerify(exactly = 0) { playedStateSync.reconcileOfflineRow(any()) }
     }
@@ -305,22 +351,47 @@ class PlaybackOutboxDrainerTest {
 
     @Test
     fun `failed PLAYED intent is not dead-lettered at the telemetry budget`() = runTest {
-        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PLAYED))
+        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PLAYED, attempts = 3))
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
 
         // Past MAX_RETRIES (3) — a telemetry entry would dead-letter here.
-        val result = drain(attempt = 3)
+        val result = drain()
 
         assertTrue(result.retriesPending)
         coVerify(exactly = 0) { outbox.markDeadLetter("e1") }
+        coVerify(exactly = 1) { outboxAttemptWrites.incrementAttempts("e1") }
+    }
+
+    @Test
+    fun `failed PLAYED intent retries on its tenth failure and dead-letters on the eleventh`() = runTest {
+        coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
+
+        // Tenth failed replay (attempts == 9 < MAX_INTENT_RETRIES): retry.
+        coEvery { outbox.drain() } returns listOf(
+            entry("e1", "item-1", PlaybackOutboxEventType.PLAYED, attempts = 9)
+        )
+        val tenthFailure = drain()
+
+        assertTrue(tenthFailure.retriesPending)
+        coVerify(exactly = 0) { outbox.markDeadLetter("e1") }
+
+        // Eleventh failed replay (attempts == 10 == MAX_INTENT_RETRIES): dead.
+        coEvery { outbox.drain() } returns listOf(
+            entry("e1", "item-1", PlaybackOutboxEventType.PLAYED, attempts = 10)
+        )
+        val eleventhFailure = drain()
+
+        assertFalse(eleventhFailure.retriesPending)
+        coVerify(exactly = 1) { outbox.markDeadLetter("e1") }
+        coVerify(exactly = 2) { outboxAttemptWrites.incrementAttempts("e1") }
     }
 
     @Test
     fun `failed PLAYED intent dead-letters only past its own larger budget`() = runTest {
-        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PLAYED))
+        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PLAYED, attempts = 10))
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
 
-        val result = drain(attempt = 10)
+        val result = drain()
 
         assertFalse(result.retriesPending)
         coVerify(exactly = 1) { outbox.markDeadLetter("e1") }
@@ -330,15 +401,16 @@ class PlaybackOutboxDrainerTest {
     fun `failed FAVORITE intent shares the larger user-intent budget`() = runTest {
         // Favorites are user intents like PLAYED/UNPLAYED: dead-lettering at
         // the telemetry budget would silently lose an offline favorite flip.
-        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.FAVORITE))
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
+        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.FAVORITE, attempts = 3))
 
-        val earlyResult = drain(attempt = 3)
+        val earlyResult = drain()
 
         assertTrue(earlyResult.retriesPending)
         coVerify(exactly = 0) { outbox.markDeadLetter("e1") }
 
-        val exhaustedResult = drain(attempt = 10)
+        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.FAVORITE, attempts = 10))
+        val exhaustedResult = drain()
 
         assertFalse(exhaustedResult.retriesPending)
         coVerify(exactly = 1) { outbox.markDeadLetter("e1") }
@@ -346,10 +418,10 @@ class PlaybackOutboxDrainerTest {
 
     @Test
     fun `failed UNFAVORITE intent shares the larger user-intent budget`() = runTest {
-        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.UNFAVORITE))
+        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.UNFAVORITE, attempts = 3))
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
 
-        val result = drain(attempt = 3)
+        val result = drain()
 
         assertTrue(result.retriesPending)
         coVerify(exactly = 0) { outbox.markDeadLetter("e1") }
@@ -487,10 +559,10 @@ class PlaybackOutboxDrainerTest {
     fun `a drain that pushed nothing leaves the caches untouched`() = runTest {
         // Dead-lettered telemetry (never pushed), no downloads to reconcile:
         // the server state did not move, so no invalidation or notify fires.
-        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PROGRESS))
+        coEvery { outbox.drain() } returns listOf(entry("e1", "item-1", PlaybackOutboxEventType.PROGRESS, attempts = 3))
         coEvery { outboxReplay.replayOutboxEntry(any()) } returns false
 
-        val result = drain(attempt = 10)
+        val result = drain()
 
         coVerify(exactly = 0) { cacheInvalidator.invalidateCaches() }
         verify(exactly = 0) { userDataAnnouncer.notifyUserDataChanged(any()) }
@@ -510,20 +582,25 @@ class PlaybackOutboxDrainerTest {
 
     @Test
     fun `exhausted retries still drain successes and dead-letter only failures`() = runTest {
+        // Per-entry budgets: e1 is fresh (attempts 0, succeeds), e2 is at
+        // the telemetry boundary (attempts 3) — the budget is no longer a
+        // whole-drain input, so a mixed drain dead-letters only e2.
         coEvery { outbox.drain() } returns listOf(
             entry("e1", "item-1", PlaybackOutboxEventType.PROGRESS),
-            entry("e2", "item-2", PlaybackOutboxEventType.PROGRESS),
+            entry("e2", "item-2", PlaybackOutboxEventType.PROGRESS, attempts = 3),
         )
         coEvery { outboxReplay.replayOutboxEntry(match { it.itemId == "item-1" }) } returns true
         coEvery { outboxReplay.replayOutboxEntry(match { it.itemId == "item-2" }) } returns false
         // Success-side reconciliation early-returns (no offline row).
 
-        val result = drain(attempt = 3)
+        val result = drain()
 
         assertFalse(result.retriesPending)
         coVerify(exactly = 1) { outbox.delete("e1") }
         coVerify(exactly = 0) { outbox.delete("e2") }
         coVerify(exactly = 1) { outbox.markDeadLetter("e2") }
+        coVerify(exactly = 0) { outboxAttemptWrites.incrementAttempts("e1") }
+        coVerify(exactly = 1) { outboxAttemptWrites.incrementAttempts("e2") }
         // Only the pushed item is reconciled; the dead-lettered one is not.
         coVerify(exactly = 1) { playedStateSync.reconcileOfflineRow("item-1") }
         coVerify(exactly = 0) { playedStateSync.reconcileOfflineRow("item-2") }

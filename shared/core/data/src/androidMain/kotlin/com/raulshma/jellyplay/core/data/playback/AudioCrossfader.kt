@@ -12,8 +12,6 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
-import com.raulshma.jellyplay.core.data.repository.DownloadRepository
-import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -25,11 +23,17 @@ class AudioCrossfader(
     private val scope: CoroutineScope,
     private val context: Context,
     private val effectsProcessor: AudioEffectsProcessor,
-    /** The detail-read family seam. */
-    private val detailFeed: DetailFeed,
     /** Artwork URL for the incoming crossfade row (the ImageUrlProvider seam). */
     private val imageUrlProvider: ImageUrlProvider,
-    private val playbackSourceResolver: PlaybackSourceResolver,
+    /**
+     * The shared track-resolution core: the next item's detail+local
+     * ladder and its (now tier-capped) stream URL resolve there once —
+     * [AudioTrackResolutionPrecedence.LOCAL_WINS] in a single fetch, where
+     * this crossfader previously fetched the detail twice (its own read
+     * plus `PlaybackSourceResolver`'s) and built the URL through the
+     * untiered default overload.
+     */
+    private val audioTrackResolutionCore: AudioTrackResolutionCore,
     private val repeatModeProvider: () -> AudioRepeatMode,
     private val crossfadeDurationMsProvider: () -> Long,
     private val isCrossfadingProvider: () -> Boolean,
@@ -208,63 +212,95 @@ class AudioCrossfader(
         isCrossfadingSetter(true)
 
         crossfadeJob = scope.launch {
-            val detail = detailFeed.getMediaDetail(nextItem.id, force = false)
-            detail.onSuccess { d ->
-                val source = d.mediaSources.firstOrNull()
-                // The download-vs-stream fork lives once in PlaybackSourceResolver:
-                // a completed download resolves to a local file URI, else the
-                // server stream URL. Falls back to streaming when no usable
-                // local file exists (disk-staleness-safe).
-                val resolved = playbackSourceResolver.resolvePlaybackSource(
-                    itemId = nextItem.id,
-                    mediaSourceId = source?.id,
-                    startPositionTicks = 0L,
-                )
-                val url = when (resolved) {
-                    is com.raulshma.jellyplay.core.data.playback.ResolvedPlaybackSource.Local -> resolved.uri
-                    is com.raulshma.jellyplay.core.data.playback.ResolvedPlaybackSource.Stream -> resolved.url
-                    null -> return@onSuccess
+            // The next item resolves through the shared core (LOCAL_WINS,
+            // one fetch): a completed download plays its file URI, else
+            // the tier-capped stream URL. The local probe is now
+            // CONCURRENT with the detail read (DB + file checks only, no
+            // network) — the documented crossfade delta; the
+            // detail-failure outcome below (skip) is unchanged.
+            val resolution = audioTrackResolutionCore.resolve(
+                itemId = nextItem.id,
+                startPositionMs = 0L,
+                precedence = AudioTrackResolutionPrecedence.LOCAL_WINS,
+            )
+
+            val url: String
+            val title: String
+            val displayArtist: String
+            val album: String?
+            when (resolution) {
+                null -> {
+                    // Nothing playable resolved — the detail-failure skip's
+                    // cleanup (see the Local arm): release the flag so the
+                    // next attempt is not permanently blocked, and notify
+                    // the manager so it can reconcile `_currentIndex` /
+                    // `currentItemId` (without this the primary reaches
+                    // STATE_ENDED under REPEAT_MODE_OFF with the UI highlight
+                    // stuck on the ended item).
+                    isCrossfadingSetter(false)
+                    onCrossfadeFailed(actualIndex)
+                    return@launch
                 }
-
-                val cfPlayer = createCrossfadePlayer()
-                crossfadePlayer = cfPlayer
-
-                val artUri = Uri.parse(imageUrlProvider.getImageUrl(nextItem.id, maxWidth = 600))
-                val mediaItem = MediaItem.Builder()
-                    .setMediaId(nextItem.id)
-                    .setUri(url)
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setTitle(d.item.name)
-                            .setArtist(d.item.albumArtist ?: d.item.artistItems.firstOrNull()?.name ?: "")
-                            .setAlbumTitle(d.item.album ?: "")
-                            .setArtworkUri(artUri)
-                            .build()
-                    )
-                    .build()
-
-                cfPlayer.setMediaItem(mediaItem)
-                cfPlayer.prepare()
-
-                val speed = speedProvider()
-                cfPlayer.setPlaybackSpeed(speed)
-
-                cfPlayer.playWhenReady = true
-                cfPlayer.play()
-
-                performVolumeCrossfade(crossfadeMs, actualIndex, nextItem)
-            }.onFailure {
-                // A transient failure (e.g. network error fetching the next
-                // item's detail) must release the crossfade flag so that the
-                // next attempt is not permanently blocked.
-                isCrossfadingSetter(false)
-                // Notify the manager so it can reconcile `_currentIndex` /
-                // `currentItemId`. Without this, the primary player will reach
-                // STATE_ENDED and, under REPEAT_MODE_OFF, neither ExoPlayer's
-                // auto-advance nor `onMediaItemTransition` fires — leaving the
-                // UI's current-track highlight stuck on the ended item.
-                onCrossfadeFailed(actualIndex)
+                is AudioTrackResolution.Stream -> {
+                    url = resolution.streamUrl
+                    title = resolution.detailTitle
+                    displayArtist = resolution.displayArtist
+                    album = resolution.album
+                }
+                is AudioTrackResolution.Local -> {
+                    if (resolution.detailFailed) {
+                        // The detail-failure skip, preserved: a failed detail
+                        // read aborts the crossfade even when a download
+                        // exists (the former onFailure arm) — release the
+                        // flag so the next attempt is not permanently
+                        // blocked, and notify the manager so it can
+                        // reconcile `_currentIndex` / `currentItemId`
+                        // (without this the primary reaches STATE_ENDED
+                        // under REPEAT_MODE_OFF with the UI highlight stuck
+                        // on the ended item). The Stream arm can never
+                        // arrive detail-failed.
+                        isCrossfadingSetter(false)
+                        onCrossfadeFailed(actualIndex)
+                        return@launch
+                    }
+                    url = resolution.local.uri
+                    displayArtist = resolution.displayArtist
+                    album = resolution.album
+                    // Safe-equivalent title: a non-detail-failed Local arm
+                    // carries a non-null detailTitle (the former crossfade
+                    // required detail success and used the detail title);
+                    // the fallback only covers the unreachable null.
+                    title = resolution.detailTitle ?: resolution.local.title
+                }
             }
+
+            val cfPlayer = createCrossfadePlayer()
+            crossfadePlayer = cfPlayer
+
+            val artUri = Uri.parse(imageUrlProvider.getImageUrl(nextItem.id, maxWidth = 600))
+            val mediaItem = MediaItem.Builder()
+                .setMediaId(nextItem.id)
+                .setUri(url)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setArtist(displayArtist)
+                        .setAlbumTitle(album ?: "")
+                        .setArtworkUri(artUri)
+                        .build()
+                )
+                .build()
+
+            cfPlayer.setMediaItem(mediaItem)
+            cfPlayer.prepare()
+
+            val speed = speedProvider()
+            cfPlayer.setPlaybackSpeed(speed)
+
+            cfPlayer.playWhenReady = true
+            cfPlayer.play()
+
+            performVolumeCrossfade(crossfadeMs, actualIndex, nextItem)
         }
     }
 

@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.core.model.TimeSource
 import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.network.api.AuthApiClient
 import com.raulshma.jellyplay.core.network.api.MediaInfoApiClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.atomic.AtomicLong
@@ -127,6 +128,8 @@ class WatchHistoryRepositoryImpl constructor(
                 limit = 1,
             ).getOrDefault(Pair(0, emptyList()))
             result.second.firstOrNull()?.lastPlayedDate
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             null
         }

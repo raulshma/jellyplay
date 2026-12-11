@@ -37,6 +37,26 @@ internal fun liveTvTabRung(
 }
 
 /**
+ * The phase fold over ([LiveTvTabPhase], [isEmpty]): [LiveTvTabPhase.Loading]
+ * is the spinner rung, [LiveTvTabPhase.Failed] the error rung (both carry no
+ * payload, so [isEmpty] is moot for them), a settled-empty [LiveTvTabPhase.Loaded]
+ * — and a [LiveTvTabPhase.Refreshing] whose stale payload is empty (the
+ * Programs throttled-reload-over-empty shape, which the boolean ladder
+ * rendered as Empty) — is the empty rung, and content-bearing
+ * Loaded/Refreshing is the content rung. Pinned row-for-row in
+ * `LiveTvTabLadderTest` against the boolean precedence above.
+ */
+internal fun <T> liveTvTabRung(
+    phase: LiveTvTabPhase<T>,
+    isEmpty: Boolean,
+): PagedCollectionRung = when (phase) {
+    is LiveTvTabPhase.Loading -> PagedCollectionRung.InitialLoading
+    is LiveTvTabPhase.Failed -> PagedCollectionRung.RefreshError
+    is LiveTvTabPhase.Loaded -> if (isEmpty) PagedCollectionRung.Empty else PagedCollectionRung.Content
+    is LiveTvTabPhase.Refreshing -> if (isEmpty) PagedCollectionRung.Empty else PagedCollectionRung.Content
+}
+
+/**
  * The ONE load ladder behind the Live TV host tabs (Programs, Channels,
  * Recordings, Schedule, Series — the former five hand-copied `when` ladders,
  * whose drift included a Channels tab with NO loading rung at all). Renders
@@ -85,6 +105,51 @@ fun LiveTvTabScaffold(
         )
         PagedCollectionRung.Content -> PullToRefreshBox(
             isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = modifier,
+        ) {
+            content()
+        }
+    }
+}
+
+/**
+ * The phase overload of [LiveTvTabScaffold] for the migrated tabs (Channels,
+ * Series, Recordings, Programs): same four rungs, decided by
+ * `liveTvTabRung(phase, isEmpty)` — [isEmpty] stays a caller fact derived
+ * from the phase payload (`phase.payloadOrEmpty(...).isEmpty()`), the
+ * pull-to-refresh indicator is `phase is LiveTvTabPhase.Refreshing`, and the
+ * error rung renders the [LiveTvTabPhase.Failed] arm's message. The boolean
+ * overload above stays for Schedule (its two-list emptiness guard is a
+ * declared non-convert).
+ */
+@Composable
+fun <T> LiveTvTabScaffold(
+    phase: LiveTvTabPhase<T>,
+    isEmpty: Boolean,
+    emptyIcon: ImageVector,
+    emptyTitleRes: StringResource,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    when (liveTvTabRung(phase, isEmpty)) {
+        PagedCollectionRung.InitialLoading -> ScreenLoadingState(modifier = modifier.fillMaxSize())
+        PagedCollectionRung.RefreshError -> (phase as? LiveTvTabPhase.Failed)?.error?.let { error ->
+            // RefreshError is reachable only from the Failed arm (see the rung fold).
+            ErrorScreen(
+                message = error.asText(),
+                onRetry = onRefresh,
+                modifier = modifier,
+            )
+        }
+        PagedCollectionRung.Empty -> ScreenEmptyState(
+            icon = emptyIcon,
+            title = stringResource(emptyTitleRes),
+            modifier = modifier,
+        )
+        PagedCollectionRung.Content -> PullToRefreshBox(
+            isRefreshing = phase is LiveTvTabPhase.Refreshing,
             onRefresh = onRefresh,
             modifier = modifier,
         ) {

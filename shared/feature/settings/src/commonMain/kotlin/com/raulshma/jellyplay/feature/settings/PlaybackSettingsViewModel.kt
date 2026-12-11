@@ -18,6 +18,7 @@ import com.raulshma.jellyplay.core.model.PlaybackVideoQualityPreferences
 import com.raulshma.jellyplay.core.model.PreferenceResetCategory
 import com.raulshma.jellyplay.core.model.StreamingQuality
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -149,12 +150,21 @@ class PlaybackSettingsViewModel(
         if (speedTestJob?.isActive == true) return
         speedTestResult = SpeedTestState.Running
         speedTestJob = scope.launch {
-            val mbps = tester.measureMbps()
-            speedTestResult = if (mbps == null) {
-                SpeedTestState.Failed
-            } else {
-                SpeedTestState.Measured(mbps, ConnectionSpeedTester.proposedQualityTier(mbps))
-            }
+            runBusyAction(
+                action = { Result.success(tester.measureMbps()) },
+                onSuccess = { mbps ->
+                    speedTestResult = if (mbps == null) {
+                        SpeedTestState.Failed
+                    } else {
+                        SpeedTestState.Measured(mbps, ConnectionSpeedTester.proposedQualityTier(mbps))
+                    }
+                },
+                settle = {
+                    if (speedTestResult == SpeedTestState.Running) {
+                        speedTestResult = SpeedTestState.Failed
+                    }
+                },
+            )
         }
     }
 

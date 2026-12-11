@@ -29,16 +29,83 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 /**
+ * The group-list load phase — the sealed machine that replaced the former
+ * `isLoading` / `error` / `groups` boolean-and-nullable soup (convention §1;
+ * the Analytics/Transcodes precedent shape, with one evidence-driven
+ * widening): those fields could hold combinations the screen re-derived
+ * precedence for at every render site (a shown `error` over a visible list,
+ * `isLoading` raised by three different verbs over the same list). One
+ * phase, one render decision; membership ([SyncPlayGroupsUiState.currentGroup]
+ * / [SyncPlayGroupsUiState.isInGroup]), the join guard
+ * ([SyncPlayGroupsUiState.isJoining]) and the dialogs stay orthogonal fields
+ * beside it.
+ *
+ * [Failed] carries [Failed.staleGroups]: the background poll
+ * ([SyncPlayViewModel.refreshGroups]) and the join/create/leave verbs land
+ * their failures on the error field while KEEPING the stale list visible
+ * (pinned in SyncPlayViewModelTest — a payload-less Failed arm would drop
+ * the list behind the error face where today only the header flags it).
+ * The screen's rung precedence is preserved exactly: the error face shows
+ * only when [staleGroups] is empty.
+ */
+@Immutable
+sealed interface SyncPlayGroupsPhase {
+    /** No group fetch has settled yet (the init load is in flight) — the list face over an empty payload. */
+    data object Loading : SyncPlayGroupsPhase
+
+    /**
+     * A verb (group load / join / create) is in flight — the pre-flight
+     * [staleGroups] stay visible underneath and the header shows loading,
+     * exactly as the former shared `isLoading` flag behaved over the list.
+     * Raised from [Loaded] and [Failed] alike (both starts cleared the
+     * shown error and raised loading over the retained list).
+     */
+    data class Refreshing(val staleGroups: List<SyncPlayGroup>) : SyncPlayGroupsPhase
+
+    /** The last fetch settled — [groups] is the list face's payload. */
+    data class Loaded(val groups: List<SyncPlayGroup>) : SyncPlayGroupsPhase
+
+    /**
+     * The last verb failed — [message] is the surfaced error (the former
+     * `error` field, same [UiMessage] mapping) and [staleGroups] the list
+     * the failure retained: empty renders the error face, non-empty keeps
+     * the list visible with the header flagging the error.
+     */
+    data class Failed(
+        val message: SyncPlayMessage,
+        val staleGroups: List<SyncPlayGroup> = emptyList(),
+    ) : SyncPlayGroupsPhase
+}
+
+/** The groups the phase currently holds — the stale payload under Loaded/Refreshing/Failed, empty under Loading. */
+internal fun SyncPlayGroupsPhase.effectiveGroups(): List<SyncPlayGroup> = when (this) {
+    is SyncPlayGroupsPhase.Loaded -> groups
+    is SyncPlayGroupsPhase.Refreshing -> staleGroups
+    is SyncPlayGroupsPhase.Failed -> staleGroups
+    SyncPlayGroupsPhase.Loading -> emptyList()
+}
+
+/**
+ * The in-flight arm a verb start raises: Loaded/Failed → Refreshing over
+ * the retained groups (the former starts cleared the error and raised the
+ * shared loading flag over whatever list was showing); Loading stays
+ * Loading (nothing settled to retain) and Refreshing stays Refreshing.
+ */
+internal fun SyncPlayGroupsPhase.asRefreshing(): SyncPlayGroupsPhase = when (this) {
+    is SyncPlayGroupsPhase.Loaded -> SyncPlayGroupsPhase.Refreshing(groups)
+    is SyncPlayGroupsPhase.Failed -> SyncPlayGroupsPhase.Refreshing(staleGroups)
+    SyncPlayGroupsPhase.Loading, is SyncPlayGroupsPhase.Refreshing -> this
+}
+
+/**
  * GROUP-LIST state for the SyncPlay screen (renamed from `SyncPlayUiState`:
  * that bare name also exists in player-video's `state/SyncPlayUiState.kt`
  * for the in-session playback state — unrelated types, no longer homonyms).
  */
 @Immutable
 data class SyncPlayGroupsUiState(
-    val groups: List<SyncPlayGroup> = emptyList(),
+    val loadPhase: SyncPlayGroupsPhase = SyncPlayGroupsPhase.Loading,
     val currentGroup: SyncPlayGroupInfo? = null,
-    val isLoading: Boolean = false,
-    val error: SyncPlayMessage? = null,
     val isInGroup: Boolean = false,
     val showCreateDialog: Boolean = false,
     /** Join-confirmation machine behind [pendingJoin]. */
@@ -128,12 +195,17 @@ class SyncPlayViewModel(
     fun loadGroups() {
         launch {
             loadInto(
-                start = { _uiState.update { it.copy(isLoading = true, error = null) } },
+                // Start clears any shown error and raises the in-flight arm
+                // over the retained list (Loaded/Failed → Refreshing).
+                start = { _uiState.update { it.copy(loadPhase = it.loadPhase.asRefreshing()) } },
                 fetch = { syncPlayRepository.getSyncPlayGroups() },
                 onSuccess = { result ->
                     _uiState.update { state ->
                         val currentGroup = if (state.isInGroup) state.currentGroup else null
-                        state.copy(groups = result, currentGroup = currentGroup)
+                        state.copy(
+                            loadPhase = SyncPlayGroupsPhase.Loaded(result),
+                            currentGroup = currentGroup,
+                        )
                     }
                     autoJoinGroupId?.let { gid ->
                         val target = result.find { g -> g.groupId == gid }
@@ -156,12 +228,14 @@ class SyncPlayViewModel(
                 onFailure = {
                     _uiState.update { state ->
                         state.copy(
-                            error = UiMessage.of(it, Res.string.syncplay_error_load_groups),
+                            loadPhase = SyncPlayGroupsPhase.Failed(
+                                message = UiMessage.of(it, Res.string.syncplay_error_load_groups),
+                                staleGroups = state.loadPhase.effectiveGroups(),
+                            ),
                         )
                     }
                 },
             )
-            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
@@ -203,23 +277,35 @@ class SyncPlayViewModel(
         launch {
             loadInto(
                 // Flavour start (see loadInto): a join raises BOTH the
-                // confirm-dialog guard flag and the screen loading flag.
-                start = { _uiState.update { it.copy(isJoining = true, isLoading = true, error = null) } },
+                // confirm-dialog guard flag and the in-flight phase arm over
+                // the visible list (Loaded/Failed → Refreshing), clearing any
+                // shown error exactly as the former start did.
+                start = {
+                    _uiState.update {
+                        it.copy(isJoining = true, loadPhase = it.loadPhase.asRefreshing())
+                    }
+                },
                 fetch = { syncPlaySession.joinGroup(groupId) },
                 onSuccess = {
                     _uiState.update { it.copy(isInGroup = true) }
                     loadCurrentGroup()
                     startEventListener()
+                    _uiState.update { state ->
+                        state.copy(loadPhase = SyncPlayGroupsPhase.Loaded(state.loadPhase.effectiveGroups()))
+                    }
                 },
                 onFailure = {
                     _uiState.update { state ->
                         state.copy(
-                            error = UiMessage.of(it, Res.string.syncplay_error_join_group),
+                            loadPhase = SyncPlayGroupsPhase.Failed(
+                                message = UiMessage.of(it, Res.string.syncplay_error_join_group),
+                                staleGroups = state.loadPhase.effectiveGroups(),
+                            ),
                         )
                     }
                 },
             )
-            _uiState.update { it.copy(isJoining = false, isLoading = false) }
+            _uiState.update { it.copy(isJoining = false) }
         }
     }
 
@@ -234,7 +320,10 @@ class SyncPlayViewModel(
                 .onFailure {
                     _uiState.update { state ->
                         state.copy(
-                            error = UiMessage.of(it, Res.string.syncplay_error_leave_group),
+                            loadPhase = SyncPlayGroupsPhase.Failed(
+                                message = UiMessage.of(it, Res.string.syncplay_error_leave_group),
+                                staleGroups = state.loadPhase.effectiveGroups(),
+                            ),
                         )
                     }
                 }
@@ -254,7 +343,10 @@ class SyncPlayViewModel(
      */
     fun createGroup(name: String) {
         launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            // Start clears any shown error and raises the in-flight arm over
+            // the visible list (Loaded/Failed → Refreshing), exactly as the
+            // former shared loading flag behaved.
+            _uiState.update { it.copy(loadPhase = it.loadPhase.asRefreshing()) }
             syncPlayRepository.createSyncPlayGroup(name)
                 .onSuccess {
                     _uiState.update { it.copy(showCreateDialog = false, isInGroup = true) }
@@ -265,15 +357,20 @@ class SyncPlayViewModel(
                     // freshness without the join machinery (membership is
                     // already true, so no invite autoJoin can fire).
                     refreshGroups()
+                    _uiState.update { state ->
+                        state.copy(loadPhase = SyncPlayGroupsPhase.Loaded(state.loadPhase.effectiveGroups()))
+                    }
                 }
                 .onFailure {
                     _uiState.update { state ->
                         state.copy(
-                            error = UiMessage.of(it, Res.string.syncplay_error_create_group),
+                            loadPhase = SyncPlayGroupsPhase.Failed(
+                                message = UiMessage.of(it, Res.string.syncplay_error_create_group),
+                                staleGroups = state.loadPhase.effectiveGroups(),
+                            ),
                         )
                     }
                 }
-            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
@@ -399,15 +496,49 @@ class SyncPlayViewModel(
     fun refreshGroups() {
         launch {
             syncPlayRepository.getSyncPlayGroups()
-                .onSuccess { groups -> _uiState.update { it.copy(groups = groups) } }
-                .onFailure {
-                    // Surfaced on the tab's error field (the loadGroups fold):
-                    // a silent background poll can hide a dead server behind a
-                    // stale list forever. The screen renders the error only
-                    // over an empty group list, so a stale-but-nonempty list
-                    // still shows with the header status flagging it.
+                .onSuccess { groups ->
                     _uiState.update { state ->
-                        state.copy(error = UiMessage.of(it, Res.string.syncplay_error_load_groups))
+                        // A poll success lands the fresh list but — exactly as
+                        // the former field writes did — never clears a shown
+                        // error and never drops an in-flight indicator: under
+                        // Failed only the retained payload refreshes (the
+                        // error face / header flag persists until a verb
+                        // start clears it); under Refreshing the fresh list
+                        // becomes the new stale payload and the phase STAYS
+                        // Refreshing (settling Loaded here would drop the
+                        // header loading indicator mid-join, while the verb
+                        // that raised Refreshing is still in flight and will
+                        // settle the phase itself); every other arm settles
+                        // Loaded. (Under Loading this settles the phase early
+                        // in that race — the payload has nowhere else to
+                        // live; the in-flight verb's own settle overwrites
+                        // it.)
+                        when (val phase = state.loadPhase) {
+                            is SyncPlayGroupsPhase.Failed -> state.copy(
+                                loadPhase = phase.copy(staleGroups = groups),
+                            )
+                            is SyncPlayGroupsPhase.Refreshing -> state.copy(
+                                loadPhase = SyncPlayGroupsPhase.Refreshing(groups),
+                            )
+                            else -> state.copy(loadPhase = SyncPlayGroupsPhase.Loaded(groups))
+                        }
+                    }
+                }
+                .onFailure {
+                    // Surfaced on the tab's error phase (the loadGroups fold):
+                    // a silent background poll can hide a dead server behind a
+                    // stale list forever. The screen renders the error face
+                    // only over an empty group list, so a stale-but-nonempty
+                    // list still shows with the header status flagging it —
+                    // Failed carries that stale list (pinned in
+                    // SyncPlayViewModelTest.refreshGroups_*).
+                    _uiState.update { state ->
+                        state.copy(
+                            loadPhase = SyncPlayGroupsPhase.Failed(
+                                message = UiMessage.of(it, Res.string.syncplay_error_load_groups),
+                                staleGroups = state.loadPhase.effectiveGroups(),
+                            ),
+                        )
                     }
                 }
         }

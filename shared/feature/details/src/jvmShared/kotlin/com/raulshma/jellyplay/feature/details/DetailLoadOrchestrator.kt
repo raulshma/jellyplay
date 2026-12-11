@@ -920,14 +920,16 @@ internal class DetailLoadOrchestrator(
                 }
             }
 
-            val cached = runCatching { bookArms.tocCacheRepository.getToc(itemId) }.getOrNull()
+            val cached =
+                runCatchingRethrowingCancellation { bookArms.tocCacheRepository.getToc(itemId) }.getOrNull()
             publish(cached?.entries ?: emptyList(), cached?.pageCount ?: 0)
 
             if (cached == null) {
-                val probe = runCatching { bookArms.tocProber.probe(downloadPath, format) }.getOrNull()
+                val probe =
+                    runCatchingRethrowingCancellation { bookArms.tocProber.probe(downloadPath, format) }.getOrNull()
                 if (probe != null && loadGuard.isCurrent(itemId)) {
                     // Write-through: the next detail visit reads the cache.
-                    runCatching {
+                    runCatchingRethrowingCancellation {
                         bookArms.tocCacheRepository.putToc(itemId, probe.format, probe.pageCount, probe.entries)
                     }
                     publish(probe.entries, probe.pageCount)

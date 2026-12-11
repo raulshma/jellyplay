@@ -11,12 +11,14 @@ import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -200,6 +202,33 @@ class ManageSeriesViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { detailFeed.getMediaDetail("s1", any()) }
+    }
+
+    @Test
+    fun `load dedupes reload while episodes leg is in flight`() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect { /* warm */ } }
+        stubSeriesDetail("s1")
+        val gate = CompletableDeferred<Result<List<ArrSeriesEpisode>>>()
+        coEvery { arrRepository.getSonarrEpisodes(123) } coAnswers { gate.await() }
+
+        viewModel.onEvent(ManageSeriesUiEvent.Load("s1"))
+        advanceUntilIdle() // inside the episodes leg, parked on the gate
+
+        // A reload for the same series while the episodes leg is still in
+        // flight must dedupe against the SAME load job: the leg rides the
+        // load job, so loadJob is still active here.
+        viewModel.onEvent(ManageSeriesUiEvent.Load("s1"))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("s1", any()) }
+        coVerify(exactly = 1) { arrRepository.getSonarrEpisodes(123) }
+
+        gate.complete(Result.success(listOf(ep(1))))
+        advanceUntilIdle()
+
+        assertEquals(listOf(ep(1)), viewModel.uiState.value.episodesBySeason[1])
+        coVerify(exactly = 1) { detailFeed.getMediaDetail("s1", any()) }
+        coVerify(exactly = 1) { arrRepository.getSonarrEpisodes(123) }
     }
 
     // ── season grouping & default expansion ─────────────────────────────
@@ -457,6 +486,30 @@ class ManageSeriesViewModelTest {
     }
 
     @Test
+    fun `toggleSeasonMonitor failure restores each episode by id on a mixed season`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            backgroundScope.launch { viewModel.uiState.collect { /* warm */ } }
+            stubSeriesDetail("s1")
+            // Mixed season: ep1 unmonitored, ep2 already monitored. The toggle
+            // targets monitored=true for both; a blanket flip back to
+            // !target would wrongly unmonitor ep2.
+            val eps = listOf(ep(1, monitored = false), ep(2, monitored = true))
+            coEvery { arrRepository.getSonarrEpisodes(123) } returns Result.success(eps)
+            coEvery { arrRepository.monitorSonarrEpisodes(123, listOf(1, 2), true) } returns
+                Result.failure(RuntimeException("boom"))
+
+            viewModel.onEvent(ManageSeriesUiEvent.Load("s1"))
+            advanceUntilIdle()
+
+            viewModel.onEvent(ManageSeriesUiEvent.ToggleSeasonMonitor(1))
+            advanceUntilIdle()
+
+            val season = viewModel.uiState.value.episodesBySeason[1]!!
+            assertFalse(season.first { it.id == 1 }.monitored)
+            assertTrue(season.first { it.id == 2 }.monitored)
+        }
+
+    @Test
     fun `toggleSeasonMonitor on empty season is no-op`() = runTest(mainDispatcherRule.testDispatcher) {
         backgroundScope.launch { viewModel.uiState.collect { /* warm */ } }
         stubSeriesDetail("s1")
@@ -570,6 +623,48 @@ class ManageSeriesViewModelTest {
 
         coVerify(exactly = 0) { arrRepository.getSonarrEpisodes(any()) }
     }
+
+    @Test
+    fun `out of order refresh landings keep the latest bump snapshot`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            backgroundScope.launch { viewModel.uiState.collect { /* warm */ } }
+            stubSeriesDetail("s1")
+            coEvery { arrRepository.getSonarrEpisodes(123) } returns
+                Result.success(listOf(ep(1, title = "Initial")))
+
+            viewModel.onEvent(ManageSeriesUiEvent.Load("s1"))
+            advanceUntilIdle()
+            assertEquals("Initial", viewModel.uiState.value.episodesBySeason[1]!!.first().title)
+
+            val staleGate = CompletableDeferred<Unit>()
+            val latestGate = CompletableDeferred<Unit>()
+            var refreshCalls = 0
+            coEvery { arrRepository.getSonarrEpisodes(123) } coAnswers {
+                refreshCalls++
+                if (refreshCalls == 1) {
+                    staleGate.await()
+                    Result.success(listOf(ep(1, title = "Stale")))
+                } else {
+                    latestGate.await()
+                    Result.success(listOf(ep(1, title = "Latest")))
+                }
+            }
+
+            viewModel.onEvent(ManageSeriesUiEvent.Refresh)
+            runCurrent() // first refresh parks on its gate
+            viewModel.onEvent(ManageSeriesUiEvent.Refresh)
+            runCurrent() // second refresh parks on its gate
+
+            // Complete out of order: the latest bump lands first.
+            latestGate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("Latest", viewModel.uiState.value.episodesBySeason[1]!!.first().title)
+
+            // The stale refresh landing must not overwrite the newer snapshot.
+            staleGate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("Latest", viewModel.uiState.value.episodesBySeason[1]!!.first().title)
+        }
 
     // ── expand toggles, error clearing & one-shot message semantics ─────
 

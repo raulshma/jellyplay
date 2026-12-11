@@ -134,10 +134,14 @@ fun SyncPlayScreen(
     viewModel: SyncPlayViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val groups = uiState.groups
+    val phase = uiState.loadPhase
+    val groups = phase.effectiveGroups()
     val currentGroup = uiState.currentGroup
-    val isLoading = uiState.isLoading
-    val error = uiState.error
+    // Header folds: in flight (Loading/Refreshing) vs failed — the former
+    // isLoading/error fields read straight off the phase (resolveHeaderStatus
+    // keeps error > loading precedence).
+    val headerLoading = phase is SyncPlayGroupsPhase.Loading || phase is SyncPlayGroupsPhase.Refreshing
+    val headerError = phase is SyncPlayGroupsPhase.Failed
     val isInGroup = uiState.isInGroup
     val showCreateDialog = uiState.showCreateDialog
     val networkStatus by LocalNetworkStatus.current.collectAsStateWithLifecycle()
@@ -149,8 +153,8 @@ fun SyncPlayScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val leaveConfirm = rememberConfirmState()
     val headerStatus = resolveHeaderStatus(
-        isLoading = isLoading,
-        hasError = error != null,
+        isLoading = headerLoading,
+        hasError = headerError,
         networkStatus = networkStatus,
     )
 
@@ -160,7 +164,7 @@ fun SyncPlayScreen(
     val createGroupFocusState = rememberTvFocusState(focusedScale = 1.05f)
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (error != null) 0 else groups.size.coerceAtLeast(1),
+        itemCount = if (headerError) 0 else groups.size.coerceAtLeast(1),
         tag = "syncplay_init",
     )
 
@@ -210,86 +214,37 @@ fun SyncPlayScreen(
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                error != null && groups.isEmpty() -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(error.asText(), color = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { viewModel.loadGroups() }, modifier = Modifier.focusIndicator()) {
-                            Text(stringResource(Res.string.syncplay_retry))
-                        }
-                    }
-                }
-
-                isInGroup && currentGroup != null -> {
-                    val defaultEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                    AnimatedContent(
-                        targetState = currentGroup,
-                        // The transition keys on the GROUP identity, not the
-                        // state object: group-state copies (progress, members
-                        // updating) re-render the content in place instead of
-                        // re-running the slide transition.
-                        contentKey = { it.groupId },
-                        transitionSpec = {
-                            (fadeIn(defaultEffectsSpec) + slideInHorizontally(initialOffsetX = { it }))
-                                .togetherWith(fadeOut(defaultEffectsSpec) + slideOutHorizontally(targetOffsetX = { -it }))
-                        },
-                        label = "activeGroup",
-                    ) { group ->
-                        ActiveGroupView(
-                             groupInfo = group,
-                             onTogglePlayback = { viewModel.togglePlayback() },
-                             onStop = { viewModel.stop() },
-                             onLeave = { leaveConfirm.request { viewModel.leaveGroup() } },
-                             onSetRepeatMode = { viewModel.setRepeatMode(it) },
-                             onSetShuffleMode = { viewModel.setShuffleMode(it) },
-                             onSetIgnoreWait = { viewModel.setIgnoreWait(it) },
-                         )
-                    }
-                }
-
-                else -> {
-                    if (groups.isEmpty()) {
-                        ScreenEmptyState(
-                            icon = Tabler.Outline.Users,
-                            title = stringResource(Res.string.syncplay_no_active_groups),
-                            description = stringResource(Res.string.syncplay_create_group_together),
-                        )
-                    } else {
-                        // Shared entrance reveal for the whole list — ONE
-                        // Animatable driven once when the list mounts
-                        // (rememberDetailEntrance + Modifier.detailEntrance,
-                        // the DownloadsScreen idiom) replaces the per-row
-                        // `mutableStateOf + LaunchedEffect + AnimatedVisibility`
-                        // triple. Rows read the progress inside the
-                        // graphicsLayer lambda (draw phase), so rows composed
-                        // later during scroll render at the settled 1f
-                        // immediately.
-                        val entrance = rememberDetailEntrance()
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .tvFocusGroupRestorer()
-                                .focusRequester(listFocusRequester),
-                            contentPadding = PaddingValues(contentPad),
-                            verticalArrangement = Arrangement.spacedBy(spacing),
-                        ) {
-                            itemsIndexed(groups, key = { _, it -> it.groupId }, contentType = { _, _ -> "syncPlayGroup" }) { index, group ->
-                                SyncPlayGroupCard(
-                                    group = group,
-                                    onJoin = { viewModel.requestJoin(group) },
-                                    modifier = Modifier.detailEntrance(
-                                        progress = { entrance.value },
-                                        slideDivisor = 10f,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
+            // Rung precedence preserved byte-equivalent to the former boolean
+            // ladder: the error face (Failed over an EMPTY retained list)
+            // still outranks the in-group face, via the one when arm below;
+            // every other phase flows through the SINGLE content call site
+            // (the in-group face when inside a group, else the list over
+            // [groups] — Loading carries none, the former initial-load empty
+            // flash), so a verb refresh never remounts the list across the
+            // Loaded → Refreshing → Loaded transitions.
+            val failedOverEmpty = phase as? SyncPlayGroupsPhase.Failed
+            if (failedOverEmpty != null && failedOverEmpty.staleGroups.isEmpty()) {
+                SyncPlayErrorFace(
+                    message = failedOverEmpty.message,
+                    onRetry = viewModel::loadGroups,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                SyncPlayGroupsFace(
+                    groups = groups,
+                    currentGroup = currentGroup,
+                    isInGroup = isInGroup,
+                    onTogglePlayback = viewModel::togglePlayback,
+                    onStop = viewModel::stop,
+                    onLeave = { leaveConfirm.request { viewModel.leaveGroup() } },
+                    onSetRepeatMode = viewModel::setRepeatMode,
+                    onSetShuffleMode = viewModel::setShuffleMode,
+                    onSetIgnoreWait = viewModel::setIgnoreWait,
+                    onJoin = viewModel::requestJoin,
+                    listFocusRequester = listFocusRequester,
+                    contentPad = contentPad,
+                    spacing = spacing,
+                )
             }
 
             com.raulshma.jellyplay.core.ui.components.JellyPlaySnackbarHost(
@@ -347,6 +302,111 @@ fun SyncPlayScreen(
             dismissText = stringResource(Res.string.syncplay_cancel),
             tone = ConfirmTone.NEUTRAL,
         )
+    }
+}
+
+/** The Failed-over-empty-list error face (the former first rung, verbatim). */
+@Composable
+private fun SyncPlayErrorFace(
+    message: SyncPlayMessage,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(message.asText(), color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onRetry, modifier = Modifier.focusIndicator()) {
+            Text(stringResource(Res.string.syncplay_retry))
+        }
+    }
+}
+
+/**
+ * The non-error content face (the former in-group/list rungs, extracted
+ * verbatim): the active-group view when inside a group with its header
+ * loaded, else the empty state / group list over [groups] (the phase
+ * payload for the arm rendering it).
+ */
+@Composable
+private fun SyncPlayGroupsFace(
+    groups: List<SyncPlayGroup>,
+    currentGroup: com.raulshma.jellyplay.core.model.SyncPlayGroupInfo?,
+    isInGroup: Boolean,
+    onTogglePlayback: () -> Unit,
+    onStop: () -> Unit,
+    onLeave: () -> Unit,
+    onSetRepeatMode: (SyncPlayRepeatMode) -> Unit,
+    onSetShuffleMode: (SyncPlayShuffleMode) -> Unit,
+    onSetIgnoreWait: (Boolean) -> Unit,
+    onJoin: (SyncPlayGroup) -> Unit,
+    listFocusRequester: FocusRequester,
+    contentPad: androidx.compose.ui.unit.Dp,
+    spacing: androidx.compose.ui.unit.Dp,
+) {
+    if (isInGroup && currentGroup != null) {
+        val defaultEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        AnimatedContent(
+            targetState = currentGroup,
+            // The transition keys on the GROUP identity, not the
+            // state object: group-state copies (progress, members
+            // updating) re-render the content in place instead of
+            // re-running the slide transition.
+            contentKey = { it.groupId },
+            transitionSpec = {
+                (fadeIn(defaultEffectsSpec) + slideInHorizontally(initialOffsetX = { it }))
+                    .togetherWith(fadeOut(defaultEffectsSpec) + slideOutHorizontally(targetOffsetX = { -it }))
+            },
+            label = "activeGroup",
+        ) { group ->
+            ActiveGroupView(
+                groupInfo = group,
+                onTogglePlayback = onTogglePlayback,
+                onStop = onStop,
+                onLeave = onLeave,
+                onSetRepeatMode = onSetRepeatMode,
+                onSetShuffleMode = onSetShuffleMode,
+                onSetIgnoreWait = onSetIgnoreWait,
+            )
+        }
+    } else if (groups.isEmpty()) {
+        ScreenEmptyState(
+            icon = Tabler.Outline.Users,
+            title = stringResource(Res.string.syncplay_no_active_groups),
+            description = stringResource(Res.string.syncplay_create_group_together),
+        )
+    } else {
+        // Shared entrance reveal for the whole list — ONE
+        // Animatable driven once when the list mounts
+        // (rememberDetailEntrance + Modifier.detailEntrance,
+        // the DownloadsScreen idiom) replaces the per-row
+        // `mutableStateOf + LaunchedEffect + AnimatedVisibility`
+        // triple. Rows read the progress inside the
+        // graphicsLayer lambda (draw phase), so rows composed
+        // later during scroll render at the settled 1f
+        // immediately.
+        val entrance = rememberDetailEntrance()
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .tvFocusGroupRestorer()
+                .focusRequester(listFocusRequester),
+            contentPadding = PaddingValues(contentPad),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            itemsIndexed(groups, key = { _, it -> it.groupId }, contentType = { _, _ -> "syncPlayGroup" }) { _, group ->
+                SyncPlayGroupCard(
+                    group = group,
+                    onJoin = { onJoin(group) },
+                    modifier = Modifier.detailEntrance(
+                        progress = { entrance.value },
+                        slideDivisor = 10f,
+                    ),
+                )
+            }
+        }
     }
 }
 

@@ -47,6 +47,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -134,8 +135,7 @@ class UpcomingCalendarViewModelTest {
 
         assertEquals(1, arr.refreshCalls.size, "refresh is never held back by a flag")
         assertTrue(vm.state.value.noServers)
-        assertFalse(vm.state.value.isLoading)
-        assertNull(vm.state.value.error)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
     }
 
     @Test
@@ -158,7 +158,7 @@ class UpcomingCalendarViewModelTest {
 
         val month = YearMonth.now()
         assertEquals(month.atDay(1) to month.atEndOfMonth(), arr.refreshCalls.last())
-        assertFalse(vm.state.value.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
     }
 
     @Test
@@ -170,8 +170,52 @@ class UpcomingCalendarViewModelTest {
         vm.refresh()
         advanceUntilIdle()
 
-        assertEquals("boom", vm.state.value.error)
-        assertFalse(vm.state.value.isLoading)
+        assertEquals(UpcomingCalendarLoadPhase.Failed("boom"), vm.state.value.loadPhase)
+    }
+
+    @Test
+    fun refreshFailureHoldsLoadingThroughTheServerResolutionTail() = runTest {
+        // The fetch fails at once, but the settle tail (resolveServers) is
+        // gated: mid-tail the phase is still Loading (the former
+        // loading-rung-before-error precedence); Failed is minted only
+        // when the tail settles.
+        arr.refreshResult = Result.failure(RuntimeException("boom"))
+        val gate = CompletableDeferred<Result<ArrServiceSummary>>()
+        arr.resolveGate = gate
+        val vm = newViewModel()
+        advanceUntilIdle()
+
+        assertEquals(UpcomingCalendarLoadPhase.Loading, vm.state.value.loadPhase)
+
+        gate.complete(Result.success(ArrServiceSummary()))
+        advanceUntilIdle()
+        assertEquals(UpcomingCalendarLoadPhase.Failed("boom"), vm.state.value.loadPhase)
+    }
+
+    @Test
+    fun refreshFailureHeldThroughTailIsSuppressedByPublishDuringTheTail() = runTest {
+        // Gated tail as above, but the collector publishes mid-tail: at
+        // HEAD that publish wrote `error = null` over the parked failure,
+        // so the settle's flag drop left no resurrectable error — Ready,
+        // with the published items standing.
+        arr.refreshResult = Result.failure(RuntimeException("boom"))
+        val gate = CompletableDeferred<Result<ArrServiceSummary>>()
+        arr.resolveGate = gate
+        val vm = newViewModel()
+        advanceUntilIdle()
+
+        assertEquals(UpcomingCalendarLoadPhase.Loading, vm.state.value.loadPhase)
+
+        val items = listOf(item(1))
+        arr.calendarItems.value = items
+        advanceUntilIdle()
+        assertEquals(items, vm.state.value.items)
+        assertEquals(UpcomingCalendarLoadPhase.Loading, vm.state.value.loadPhase)
+
+        gate.complete(Result.success(ArrServiceSummary()))
+        advanceUntilIdle()
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
+        assertEquals(items, vm.state.value.items)
     }
 
     // ── month collector ────────────────────────────────────────────────────
@@ -186,7 +230,7 @@ class UpcomingCalendarViewModelTest {
         advanceUntilIdle()
 
         assertEquals(items, vm.state.value.items)
-        assertNull(vm.state.value.error)
+        assertEquals(UpcomingCalendarLoadPhase.Ready, vm.state.value.loadPhase)
     }
 
     @Test
@@ -387,7 +431,11 @@ private class FakeArrRepository : ArrRepository {
     /** The resolved server set the gate reads; empty by default (no servers). */
     var servers: ArrServiceSummary = ArrServiceSummary()
 
-    override suspend fun resolveServers(): Result<ArrServiceSummary> = Result.success(servers)
+    /** When set, [resolveServers] parks on this gate (the refresh settle tail). */
+    var resolveGate: CompletableDeferred<Result<ArrServiceSummary>>? = null
+
+    override suspend fun resolveServers(): Result<ArrServiceSummary> =
+        resolveGate?.await() ?: Result.success(servers)
     override fun invalidateServers() = unused()
     override fun queue(): Flow<List<ArrQueueItem>> = unused()
     override fun blocklist(): Flow<List<ArrBlocklistItem>> = unused()

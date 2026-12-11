@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.data.util.SQLITE_HOST_VARIABLE_CHUNK_SIZE
 import com.raulshma.jellyplay.core.database.dao.DownloadDao
 import com.raulshma.jellyplay.core.model.DownloadStatus
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -114,6 +115,8 @@ internal class DownloadRecoveryCore(
                     downloadDao.updateProgress(download.id, 0L, DownloadStatus.PENDING.name)
                 }
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Failed to reconcile completed downloads", e)
         }
@@ -150,6 +153,8 @@ internal class DownloadRecoveryCore(
             for (download in stale) {
                 downloadEnqueuer.enqueueForRecovery(download.id)
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Failed to recover pending downloads", e)
         }
@@ -184,6 +189,14 @@ internal class DownloadRecoveryCore(
                     }
                 }
             }
+        } catch (ce: CancellationException) {
+            // Child-local under supervisorScope (see recover()): this rethrow
+            // cancels only the cleanup child — it does not propagate out of
+            // recover() (join() returns normally and the remaining passes
+            // run). Its job here is to keep a shutdown cancellation from
+            // logging as a cleanup failure; the passes above are the ones
+            // that surface genuine caller cancellation.
+            throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Failed to cleanup stuck downloads", e)
         }

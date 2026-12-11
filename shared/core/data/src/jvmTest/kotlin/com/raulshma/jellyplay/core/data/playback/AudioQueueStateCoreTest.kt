@@ -631,6 +631,35 @@ class AudioQueueStateCoreTest {
         assertEquals("speed:1.5", h.dispatch.commands.last())
     }
 
+    // ── crossfade/gapless verdicts ──────────────────────────────────────────
+
+    @Test
+    fun crossfadeWritesReturnTheCancelVerdictOnlyOnTheNonPositiveArm() {
+        val h = newHarness()
+
+        assertFalse(h.core.setCrossfadeDurationMs(3_000L), "a positive crossfade never cancels")
+        assertEquals(3_000L, h.core.crossfadeDurationMs.value)
+
+        assertTrue(h.core.setCrossfadeDurationMs(0L), "zero crossfade arms the cancel (Android parity)")
+        assertEquals(0L, h.core.crossfadeDurationMs.value)
+
+        // The historical adapters' else-arm also fired on negative input.
+        assertTrue(h.core.setCrossfadeDurationMs(-1L), "non-positive arms the cancel, as the else-branch did")
+        assertEquals(-1L, h.core.crossfadeDurationMs.value)
+    }
+
+    @Test
+    fun gaplessOnFoldsIntoTheCrossfadeZeroArmAndArmsTheVerdictGaplessOffWritesNothing() {
+        val h = newHarness()
+        h.core.setCrossfadeDurationMs(3_000L)
+
+        assertFalse(h.core.setGaplessEnabled(false), "gapless-off never cancels")
+        assertEquals(3_000L, h.core.crossfadeDurationMs.value, "gapless-off leaves the crossfade cell alone")
+
+        assertTrue(h.core.setGaplessEnabled(true), "gapless-on arms the cancel (Android parity)")
+        assertEquals(0L, h.core.crossfadeDurationMs.value, "gapless-on zeroes the crossfade cell")
+    }
+
     @Test
     fun engineEventCallbacksMirrorOntoTheFlows() {
         val h = newHarness()

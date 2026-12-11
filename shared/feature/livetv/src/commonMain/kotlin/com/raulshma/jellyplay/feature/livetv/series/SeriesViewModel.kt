@@ -6,18 +6,24 @@ import com.raulshma.jellyplay.core.model.DvrSeriesTimer
 import com.raulshma.jellyplay.core.ui.message.UiMessage
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
+import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabPhase
 import com.raulshma.jellyplay.feature.livetv.components.RecordActions
+import com.raulshma.jellyplay.feature.livetv.components.asRefreshingOnContent
 import com.raulshma.jellyplay.feature.livetv.components.RecordOutcome
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrNull
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_cancel_recording
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_load_series
 
+/**
+ * The Series tab's load state as ONE sealed phase ([LiveTvTabPhase]) — the
+ * former `seriesTimers/isLoading/error` triple (idle default: Loaded over an
+ * empty list, preserved). [selectedTimer] is the orthogonal detail-sheet
+ * slot, deliberately outside the load phase.
+ */
 @Immutable
 data class SeriesUiState(
-    val seriesTimers: List<DvrSeriesTimer> = emptyList(),
-    val isLoading: Boolean = false,
-    /** The load/cancel failure — resolved to text at render ([UiMessage.asText]). */
-    val error: UiMessage? = null,
+    val phase: LiveTvTabPhase<List<DvrSeriesTimer>> = LiveTvTabPhase.Loaded(emptyList()),
     val selectedTimer: DvrSeriesTimer? = null,
 )
 
@@ -36,7 +42,7 @@ class SeriesViewModel(
     /**
      * The shared record choreography ([RecordActions]) for the cancel action;
      * this tab's adaptation closes the detail sheet and reloads on success,
-     * and surfaces the raw failure on the tab's error field (sheet kept open).
+     * and surfaces the raw failure on the tab's phase (sheet kept open).
      */
     private val recordActions = RecordActions(mediaRepository, scope) { outcome ->
         when (outcome) {
@@ -45,7 +51,17 @@ class SeriesViewModel(
                 load()
             }
             is RecordOutcome.Error ->
-                _uiState.update { it.copy(error = UiMessage.of(outcome.message, Res.string.livetv_error_cancel_recording)) }
+                // The former arm set the error field over the kept list (the
+                // sheet stays open): over non-empty content that error never
+                // rendered, so it settles Loaded(stale); over an empty tab it
+                // is the Failed arm. selectedTimer is untouched either way.
+                _uiState.update { state ->
+                    val stale = state.phase.payloadOrNull
+                    state.copy(
+                        phase = if (!stale.isNullOrEmpty()) LiveTvTabPhase.Loaded(stale)
+                        else LiveTvTabPhase.Failed(UiMessage.of(outcome.message, Res.string.livetv_error_cancel_recording)),
+                    )
+                }
             is RecordOutcome.Requesting, RecordOutcome.Idle -> Unit
         }
     }
@@ -55,12 +71,27 @@ class SeriesViewModel(
     fun load() {
         launch {
             loadInto(
-                start = { _uiState.update { it.copy(isLoading = true, error = null) } },
+                // Start arm: reload over live content is Refreshing (stale
+                // stays visible); over an empty tab it is Loading.
+                start = {
+                    _uiState.update { state ->
+                        state.copy(phase = state.phase.asRefreshingOnContent { it.isEmpty() })
+                    }
+                },
                 fetch = { mediaRepository.getSeriesTimers(sortBy = "SortName") },
-                onSuccess = { timers -> _uiState.update { s -> s.copy(seriesTimers = timers, isLoading = false) } },
+                onSuccess = { timers ->
+                    _uiState.update { s -> s.copy(phase = LiveTvTabPhase.Loaded(timers)) }
+                },
                 onFailure = { e ->
-                    _uiState.update {
-                        s -> s.copy(error = UiMessage.of(e, Res.string.livetv_error_load_series), isLoading = false)
+                    // Former arm kept the list beside the error — over
+                    // non-empty content the error never rendered, so settle
+                    // Loaded(stale) silently; over an empty tab, Failed.
+                    _uiState.update { state ->
+                        val stale = state.phase.payloadOrNull
+                        state.copy(
+                            phase = if (!stale.isNullOrEmpty()) LiveTvTabPhase.Loaded(stale)
+                            else LiveTvTabPhase.Failed(UiMessage.of(e, Res.string.livetv_error_load_series)),
+                        )
                     }
                 },
             )

@@ -37,6 +37,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_delete_use
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_delete_user_title
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_no_users
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_refresh
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_unknown_error
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_users_title
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -55,6 +56,7 @@ import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.model.ManagedUser
 import com.raulshma.jellyplay.feature.admin.users.components.CreateUserDialog
 import com.raulshma.jellyplay.feature.admin.users.components.UserRow
 
@@ -75,7 +77,11 @@ fun UsersScreen(
     val listFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (state.isLoading || state.error != null) 0 else state.users.size,
+        itemCount = when (val phase = state.loadPhase) {
+            is UsersLoadPhase.Loaded -> phase.users.size
+            is UsersLoadPhase.Refreshing -> phase.staleUsers.size
+            else -> 0
+        },
         tag = "users_init",
     )
 
@@ -131,65 +137,34 @@ fun UsersScreen(
         // fillMaxSize Box whose first child is the screen content and second child is the FAB
         // aligned bottom-end. Same visual result as a scaffold FAB slot.
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                state.isLoading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
-                state.error != null -> {
+            // ONE content call site: Loaded and Refreshing both flow through
+            // the else arm (payload extracted once, indicator from the arm),
+            // so a refresh never remounts the list across the
+            // Loaded → Refreshing → Loaded transitions.
+            when (val phase = state.loadPhase) {
+                UsersLoadPhase.Loading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
+                is UsersLoadPhase.Failed -> {
                     ErrorScreen(
-                        message = state.error,
+                        message = phase.message ?: stringResource(Res.string.admin_unknown_error),
                         onRetry = { viewModel.loadUsers() },
                     )
                 }
                 else -> {
-                    PullToRefreshBox(
-                        isRefreshing = state.isRefreshing,
-                        onRefresh = { viewModel.refresh() },
-                    ) {
-                        if (state.users.isEmpty()) {
-                            ScreenEmptyState(
-                                icon = Tabler.Outline.UserPlus,
-                                title = stringResource(Res.string.admin_no_users),
-                                actionLabel = stringResource(Res.string.admin_add_user_cd),
-                                onAction = { viewModel.showCreateDialog() },
-                            )
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .tvFocusGroupRestorer()
-                                    .focusRequester(listFocusRequester),
-                                contentPadding = PaddingValues(
-                                    start = 16.dp, end = 16.dp, top = 8.dp,
-                                    bottom = adaptiveInfo.bottomPadding(isTv),
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                itemsIndexed(items = state.users, key = { _, u -> u.id }, contentType = { _, _ -> "user" }) { _, user ->
-                                    // Pure URL assembly over (id, tag) — never changes mid-row.
-                                    val avatarUrl = remember(user.id, user.primaryImageTag) {
-                                        viewModel.avatarUrl(user)
-                                    }
-                                    UserRow(
-                                        user = user,
-                                        isSelf = user.id == state.currentUserId,
-                                        avatarUrl = avatarUrl,
-                                        onClick = { onUserDetail(user.id) },
-                                        onDelete = { viewModel.showDeleteDialog(user) },
-                                    )
-                                }
-
-                                // TV has no FAB, so the create action lives in the list.
-                                if (isTv) {
-                                    item(key = "create_user", contentType = "create_user") {
-                                        AddListRow(
-                                            label = stringResource(Res.string.admin_add_user_cd),
-                                            icon = Tabler.Outline.UserPlus,
-                                            onClick = { viewModel.showCreateDialog() },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // Loaded/Refreshing only reach here (Loading/Failed above).
+                    val payload = phase.payloadOrEmpty()
+                    UsersListContent(
+                        users = payload.users,
+                        currentUserId = payload.currentUserId,
+                        isRefreshing = phase is UsersLoadPhase.Refreshing,
+                        onRefresh = viewModel::refresh,
+                        avatarUrlFor = viewModel::avatarUrl,
+                        onUserDetail = onUserDetail,
+                        onDelete = viewModel::showDeleteDialog,
+                        onAddUser = viewModel::showCreateDialog,
+                        listFocusRequester = listFocusRequester,
+                        bottomPadding = adaptiveInfo.bottomPadding(isTv),
+                        isTv = isTv,
+                    )
                 }
             }
             // FAB clears the floating nav bar + the gesture-nav inset and rides
@@ -209,6 +184,78 @@ fun UsersScreen(
                         .clearFloatingNav(),
                 ) {
                     Icon(Tabler.Outline.UserPlus, contentDescription = stringResource(Res.string.admin_add_user_cd))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The Loaded/Refreshing content face: the user list over the phase payload
+ * (fresh rows under Loaded, the stale rows a refresh carries under
+ * Refreshing).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UsersListContent(
+    users: List<ManagedUser>,
+    currentUserId: String?,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    avatarUrlFor: (ManagedUser) -> String?,
+    onUserDetail: (String) -> Unit,
+    onDelete: (ManagedUser) -> Unit,
+    onAddUser: () -> Unit,
+    listFocusRequester: FocusRequester,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+    isTv: Boolean,
+) {
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+    ) {
+        if (users.isEmpty()) {
+            ScreenEmptyState(
+                icon = Tabler.Outline.UserPlus,
+                title = stringResource(Res.string.admin_no_users),
+                actionLabel = stringResource(Res.string.admin_add_user_cd),
+                onAction = onAddUser,
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .tvFocusGroupRestorer()
+                    .focusRequester(listFocusRequester),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = 8.dp,
+                    bottom = bottomPadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                itemsIndexed(items = users, key = { _, u -> u.id }, contentType = { _, _ -> "user" }) { _, user ->
+                    // Pure URL assembly over (id, tag) — never changes mid-row.
+                    val avatarUrl = remember(user.id, user.primaryImageTag) {
+                        avatarUrlFor(user)
+                    }
+                    UserRow(
+                        user = user,
+                        isSelf = user.id == currentUserId,
+                        avatarUrl = avatarUrl,
+                        onClick = { onUserDetail(user.id) },
+                        onDelete = { onDelete(user) },
+                    )
+                }
+
+                // TV has no FAB, so the create action lives in the list.
+                if (isTv) {
+                    item(key = "create_user", contentType = "create_user") {
+                        AddListRow(
+                            label = stringResource(Res.string.admin_add_user_cd),
+                            icon = Tabler.Outline.UserPlus,
+                            onClick = onAddUser,
+                        )
+                    }
                 }
             }
         }

@@ -14,8 +14,8 @@ import com.raulshma.jellyplay.core.data.playback.VideoMiniPlayerState
 import com.raulshma.jellyplay.core.data.playback.VideoPerformanceResolver
 import com.raulshma.jellyplay.core.data.syncplay.SyncPlayManager
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
-import com.raulshma.jellyplay.core.data.repository.DownloadRepository
 import com.raulshma.jellyplay.core.data.repository.ItemPlaybackPreferenceRepository
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.LyricsRepository
 import com.raulshma.jellyplay.core.data.repository.OfflinePlaybackFacade
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
@@ -125,7 +125,8 @@ data class PlayerSubtitleSources(
 
 /** The offline/download availability trio the session stack and subtitle gate read. */
 data class PlayerOfflineSources(
-    val downloadRepository: DownloadRepository,
+    /** The artifact-write port (the session's offline-subtitle manifest read rides it). */
+    val downloadWriter: OfflineDownloadWriter,
     val offlineRepository: OfflineRepository,
     val offlineModeManager: OfflineModeManager,
 )

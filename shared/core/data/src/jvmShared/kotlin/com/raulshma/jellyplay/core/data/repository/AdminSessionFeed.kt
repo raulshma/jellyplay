@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.data.repository
 
 import com.raulshma.jellyplay.core.model.SessionInfo
+import com.raulshma.jellyplay.core.network.realtime.StampedList
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -14,20 +15,13 @@ import kotlinx.coroutines.flow.Flow
 interface AdminSessionFeed {
 
     /**
-     * The full session list as last pushed by the server (app-lifetime hot
-     * flow over the shared socket). Nothing emits before the first push — the
-     * REST snapshot seeds the list, and the feed reconciles it as pushes
-     * land; a dead socket simply keeps the last seeded list (the pre-feed
-     * behavior).
+     * The full session list as last pushed by the server, stamped atomically
+     * with its push time (see [StampedList]) — app-lifetime hot flow over the
+     * shared socket. Nothing emits before the first push — the REST snapshot
+     * seeds the list, and the feed reconciles it as pushes land; a dead
+     * socket simply keeps the last seeded list (the pre-feed behavior).
+     * Recency is judged from the stamp carried by the emission being
+     * painted, never from collection time or a separate freshness read.
      */
-    val sessions: Flow<List<SessionInfo>>
-
-    /**
-     * Wall time of the last successful Sessions push (0 = none this process).
-     * Freshness signal for [sessions] consumers: the shared flow replays its
-     * last emission to every new collector, and that replay can be
-     * arbitrarily old, so recency must be judged from the push time, not the
-     * collection time.
-     */
-    val sessionsLastPushAtMs: Long
+    val sessions: Flow<StampedList<SessionInfo>>
 }

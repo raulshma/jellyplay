@@ -13,17 +13,11 @@ import com.raulshma.jellyplay.core.model.PlaylistEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** The page size the playlist batch enumerates the server's entry list in. */
 private const val PLAYLIST_SCAN_PAGE_SIZE = 200
-
-/** How many entry details the estimate fan-out resolves at once (the batch's own width). */
-private const val ESTIMATE_WIDTH = 4
 
 /**
  * The playlist batch verb behind [DownloadIntake.startPlaylist] — the
@@ -58,10 +52,6 @@ class PlaylistDownloadCore(
     private val offlinePlaylistStore: OfflinePlaylistStore,
     private val downloadBatch: BatchDownloadCore,
 ) {
-    // Shared across initial and late-page estimate() collectors so concurrent
-    // detail reads never exceed ESTIMATE_WIDTH while the sheet is open.
-    private val estimatePermits = Semaphore(ESTIMATE_WIDTH)
-
     suspend fun startPlaylist(
         playlistId: String,
         entryItemIds: Set<String>? = null,
@@ -131,30 +121,20 @@ class PlaylistDownloadCore(
         }
 
     /**
-     * The pre-download sheet's byte estimate: resolves each entry's detail
-     * (the same cached read the batch's own resolve takes, so nothing is
-     * fetched twice) [ESTIMATE_WIDTH] at a time and emits one
-     * [PlaylistItemFootprint] per entry as it lands — the sheet sums what it
-     * has and shows the rest as pending. An entry whose detail does not
-     * resolve emits a null footprint (size unknown, never a failure: an
-     * estimate is advisory). Collecting the flow runs it; cancelling the
-     * collector (sheet dismissed) stops the fan-out.
+     * The pre-download sheet's byte estimate: resolves each distinct entry's
+     * detail through the shared batch fan-out ([BatchDownloadCore.resolveDetails]
+     * — the same permit width and the same cached read the batch's own
+     * resolve takes, so nothing is fetched twice and no second width exists)
+     * and emits one [PlaylistItemFootprint] per entry as it lands — the sheet
+     * sums what it has and shows the rest as pending. An entry whose detail
+     * does not resolve emits a null footprint (size unknown, never a
+     * failure: an estimate is advisory). Collecting the flow runs it;
+     * cancelling the collector (sheet dismissed) stops the fan-out.
      */
-    fun estimate(items: List<MediaItem>): Flow<PlaylistItemFootprint> = channelFlow {
-        for (item in items.distinctBy { it.id }) {
-            launch {
-                estimatePermits.withPermit {
-                    val size = mediaRepository()
-                        .getMediaDetail(item.id, force = false)
-                        .getOrNull()
-                        ?.mediaSources
-                        ?.firstOrNull()
-                        ?.size
-                    send(PlaylistItemFootprint(itemId = item.id, sizeBytes = size))
-                }
-            }
+    fun estimate(items: List<MediaItem>): Flow<PlaylistItemFootprint> =
+        downloadBatch.resolveDetails(items.distinctBy { it.id }).map { (item, detail) ->
+            PlaylistItemFootprint(itemId = item.id, sizeBytes = detail?.mediaSources?.firstOrNull()?.size)
         }
-    }
 
     /**
      * Every entry of the playlist, in order, across every page. Stops at the

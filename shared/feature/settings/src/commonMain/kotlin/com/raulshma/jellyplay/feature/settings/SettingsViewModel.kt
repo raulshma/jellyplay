@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.raulshma.jellyplay.core.concurrency.PollSpec
 import com.raulshma.jellyplay.core.concurrency.RefreshCycle
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.repository.SeerrRepository
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
@@ -521,7 +522,7 @@ class SettingsViewModel(
         passphrase: CharArray? = null,
     ) {
         launch {
-            runCatching {
+            runCatchingRethrowingCancellation {
                 // v2 export: snapshot every domain slice + app-runtime extras.
                 // No buildUserPreferences round-trip — the per-store slices are
                 // the canonical payload.

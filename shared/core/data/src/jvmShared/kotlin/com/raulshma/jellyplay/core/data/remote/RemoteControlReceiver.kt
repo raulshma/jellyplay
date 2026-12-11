@@ -43,7 +43,8 @@ import org.json.JSONObject
  * core.data.log facade, org.json through jvmMain's desktop artifact /
  * android.jar). The Android Koin home stays
  * `AndroidCoreDataKoinModule`; desktop binds it in its composition root over
- * the desktop dispatcher twins.
+ * the desktop dispatcher delegates (thin port adapters over the jvmShared
+ * shared executors).
  *
  * Adds the navigation-ladder family (Back, Select, the four Move
  * directions, the three Go destinations, ToggleContextMenu) — routed to

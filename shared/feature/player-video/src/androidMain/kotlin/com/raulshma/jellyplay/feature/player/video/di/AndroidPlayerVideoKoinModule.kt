@@ -217,7 +217,7 @@ fun androidPlayerVideoModule(context: Context): Module = module {
                 fontProvider = get(),
             ),
             offlineSources = PlayerOfflineSources(
-                downloadRepository = get(),
+                downloadWriter = get(),
                 offlineRepository = get(),
                 offlineModeManager = get(),
             ),

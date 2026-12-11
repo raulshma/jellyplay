@@ -1,7 +1,7 @@
 package com.raulshma.jellyplay.core.data.repository
 
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.database.dao.BookBookmarkDao
 import com.raulshma.jellyplay.core.database.entity.BookBookmarkEntity
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
@@ -78,8 +78,10 @@ class BookmarksSyncRepositoryImpl(
     private val featureGate: com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate? = null,
 ) : BookmarksSyncRepository {
 
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
+
     override suspend fun pullBookmarks(itemId: String) {
-        if (!gate()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.Bookmarks)) return
         val remote = apiClient.getBookmarks(itemId).getOrElse { return }
         val local = bookmarkDao.observeByItemId(itemId).first().associateBy { it.positionTicks }
         for (mark in remote) {
@@ -101,7 +103,7 @@ class BookmarksSyncRepositoryImpl(
     }
 
     override suspend fun pushBookmark(itemId: String, positionTicks: Long, chapterLabel: String) {
-        if (!gate()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.Bookmarks)) return
         // The row the caller just wrote — its createdAt is the LWW stamp.
         val local = bookmarkDao.observeByItemId(itemId).first()
             .filter { it.positionTicks == positionTicks }
@@ -126,23 +128,10 @@ class BookmarksSyncRepositoryImpl(
     }
 
     override suspend fun pushBookmarkDeleted(itemId: String, positionTicks: Long) {
-        if (!gate()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.Bookmarks)) return
         val remote = apiClient.getBookmarks(itemId).getOrElse { return }
         val twin = remote.firstOrNull { positionSecondsToTicks(it.position) == positionTicks } ?: return
         apiClient.deleteBookmark(itemId, twin.id) // 404 = already gone — equally fine.
-    }
-
-    /**
-     * The ADR-0010 gate every plugin call sits behind: ensure the capability
-     * probe is fresh (an UNKNOWN/UNAVAILABLE store re-probes once), then the
-     * ONE gate seam — AVAILABLE + the `bookmarks` feature + the user's
-     * per-feature toggle ([JellyPlayFeatureGate.isAvailableNow]; without the
-     * seam the probe-only read keeps the pre-toggle behavior). Off = local
-     * bookmarks keep working, the plugin mirror just skips.
-     */
-    private suspend fun gate(): Boolean {
-        statusStore.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(statusStore, JellyPlayPluginFeatures.Bookmarks)
     }
 
     private fun JellyPlayBookmark.toEntity(itemId: String, ticks: Long) = BookBookmarkEntity(

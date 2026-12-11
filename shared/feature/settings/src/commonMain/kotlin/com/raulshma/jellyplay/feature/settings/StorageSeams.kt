@@ -25,7 +25,9 @@ interface StorageAreas {
     /**
      * Deletes the contents of the cache dirs *except* the Coil image cache
      * (`image_cache`) — wiping it mid-session causes every visible image to
-     * re-decode and flash to its blurHash.
+     * re-decode and flash to its blurHash — and except the media byte caches
+     * (`audio_cache` / `video_cache`), which hold in-flight data referenced
+     * by ExoPlayer and must survive a sweep, including this user-initiated one.
      */
     suspend fun clearCache()
 

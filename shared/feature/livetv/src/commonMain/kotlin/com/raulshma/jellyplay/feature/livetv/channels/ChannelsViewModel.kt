@@ -9,6 +9,9 @@ import com.raulshma.jellyplay.core.model.LiveTvChannel
 import com.raulshma.jellyplay.core.ui.message.UiMessage
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
+import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabPhase
+import com.raulshma.jellyplay.feature.livetv.components.asRefreshingOnContent
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrNull
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_load_channels
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,12 +21,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+/**
+ * The Channels tab's load state as ONE sealed phase ([LiveTvTabPhase]) — the
+ * former `channels/isLoading/error` triple, whose idle default was an empty,
+ * not-loading, error-free state; the phase default preserves exactly that
+ * (Loaded over an empty list) until the init load's start arm runs.
+ *
+ * [headerError] is the orthogonal transient slot beside the phase: the
+ * former `error` field fed the screen's header status dot
+ * (`resolveHeaderStatus(hasError = error != null)`) OVER live content, so a
+ * refresh failure over content — which settles [LiveTvTabPhase.Loaded] with
+ * the stale list, exactly as the former ladder rendered the content rung —
+ * still signals the header through this slot. Set on failure-over-content,
+ * cleared on load start and on success; over an empty tab the failure is
+ * the phase's [LiveTvTabPhase.Failed] arm instead and this slot stays null.
+ */
 @Immutable
 data class ChannelsUiState(
-    val channels: List<LiveTvChannel> = emptyList(),
-    val isLoading: Boolean = false,
-    /** The load failure — resolved to text at render ([UiMessage.asText]). */
-    val error: UiMessage? = null,
+    val phase: LiveTvTabPhase<List<LiveTvChannel>> = LiveTvTabPhase.Loaded(emptyList()),
+    val headerError: UiMessage? = null,
 )
 
 class ChannelsViewModel(
@@ -55,17 +71,52 @@ class ChannelsViewModel(
     fun loadChannels() {
         launch {
             loadInto(
-                start = { _uiState.update { it.copy(isLoading = true, error = null) } },
+                // Start arm: a reload over live content is Refreshing (stale
+                // stays visible, indicator raised); over an empty tab it is
+                // Loading (the spinner rung). Routing a content reload to
+                // Loading would blank the tab.
+                start = {
+                    _uiState.update { state ->
+                        state.copy(
+                            phase = state.phase.asRefreshingOnContent { it.isEmpty() },
+                            // A new load attempt clears the transient header
+                            // signal (the former error field's start-arm null
+                            // write) — failure-over-content re-sets it below.
+                            headerError = null,
+                        )
+                    }
+                },
                 fetch = { mediaRepository.getLiveTvChannels(limit = 100) },
                 onSuccess = { channels ->
                     val favorites = appRuntimeStateStore.state.value.favoriteChannels
                     _uiState.update {
-                        it.copy(channels = favoritesFirst(channels, favorites), isLoading = false)
+                        it.copy(
+                            phase = LiveTvTabPhase.Loaded(favoritesFirst(channels, favorites)),
+                            headerError = null,
+                        )
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update {
-                        it.copy(error = UiMessage.of(e, Res.string.livetv_error_load_channels), isLoading = false)
+                    // The former failure arm kept the list and set the error;
+                    // over non-empty content the content rung won in the body
+                    // but the error still lit the header dot — preserved via
+                    // the orthogonal headerError slot (see ChannelsUiState).
+                    // Over an empty tab it is the Failed arm (error rung).
+                    _uiState.update { state ->
+                        val stale = state.phase.payloadOrNull
+                        if (!stale.isNullOrEmpty()) {
+                            state.copy(
+                                phase = LiveTvTabPhase.Loaded(stale),
+                                headerError = UiMessage.of(e, Res.string.livetv_error_load_channels),
+                            )
+                        } else {
+                            state.copy(
+                                phase = LiveTvTabPhase.Failed(
+                                    UiMessage.of(e, Res.string.livetv_error_load_channels),
+                                ),
+                                headerError = null,
+                            )
+                        }
                     }
                 },
             )
@@ -81,7 +132,15 @@ class ChannelsViewModel(
         launch {
             val updated = appRuntimeStateStore.toggleFavoriteChannel(channelId)
             _uiState.update { state ->
-                state.copy(channels = favoritesFirst(state.channels, updated))
+                state.copy(
+                    phase = when (val phase = state.phase) {
+                        is LiveTvTabPhase.Loaded ->
+                            LiveTvTabPhase.Loaded(favoritesFirst(phase.data, updated))
+                        is LiveTvTabPhase.Refreshing ->
+                            LiveTvTabPhase.Refreshing(favoritesFirst(phase.stale, updated))
+                        is LiveTvTabPhase.Loading, is LiveTvTabPhase.Failed -> phase
+                    },
+                )
             }
         }
     }

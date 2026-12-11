@@ -41,6 +41,10 @@ class UsersViewModelTest {
     private fun overview(users: List<ManagedUser>, currentId: String? = "u-admin", adminCount: Int = 1) =
         UsersOverview(users = users, currentUserId = currentId, adminCount = adminCount)
 
+    /** The Loaded payload, or fails the test if the phase is anything else. */
+    private fun UsersViewModel.loaded(): UsersLoadPhase.Loaded =
+        state.loadPhase as UsersLoadPhase.Loaded
+
     @Test
     fun `load maps overview into state`() = runTest {
         coEvery { adminRepository.getUsersOverview() } returns
@@ -49,9 +53,9 @@ class UsersViewModelTest {
         val viewModel = UsersViewModel(adminRepository)
         advanceUntilIdle()
 
-        assertEquals(listOf(admin, regular), viewModel.state.users)
-        assertEquals("u-admin", viewModel.state.currentUserId)
-        assertEquals(1, viewModel.state.adminCount)
+        assertEquals(listOf(admin, regular), viewModel.loaded().users)
+        assertEquals("u-admin", viewModel.loaded().currentUserId)
+        assertEquals(1, viewModel.loaded().adminCount)
     }
 
     @Test
@@ -97,8 +101,173 @@ class UsersViewModelTest {
         val viewModel = UsersViewModel(adminRepository)
         advanceUntilIdle()
 
-        assertNotNull(viewModel.state.error)
-        assertTrue(viewModel.state.users.isEmpty())
+        assertEquals(UsersLoadPhase.Failed("boom"), viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `refresh raises Refreshing over the stale payload while in flight`() = runTest {
+        coEvery { adminRepository.getUsersOverview() } returns
+            Result.success(overview(listOf(admin, regular), "u-admin", 1))
+        val viewModel = UsersViewModel(adminRepository)
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<Result<UsersOverview>>()
+        coEvery { adminRepository.getUsersOverview() } coAnswers { gate.await() }
+        viewModel.refresh()
+        runCurrent()
+
+        assertEquals(
+            UsersLoadPhase.Refreshing(listOf(admin, regular), "u-admin", 1),
+            viewModel.state.loadPhase,
+        )
+
+        gate.complete(Result.success(overview(listOf(admin), "u-admin", 1)))
+        advanceUntilIdle()
+        assertEquals(listOf(admin), viewModel.loaded().users)
+    }
+
+    @Test
+    fun `refresh failure from Loaded settles Failed carrying the stale triple behind the error face`() = runTest {
+        coEvery { adminRepository.getUsersOverview() } returns
+            Result.success(overview(listOf(admin, regular), "u-admin", 1))
+        val viewModel = UsersViewModel(adminRepository)
+        advanceUntilIdle()
+
+        coEvery { adminRepository.getUsersOverview() } returns Result.failure(RuntimeException("offline"))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        // The former failure arm set error + cleared both flags: the
+        // full-screen error replaced the list in view — but HEAD retained
+        // the payload fields behind it, so the Failed arm now carries the
+        // stale triple (unrendered under the error face).
+        assertEquals(
+            UsersLoadPhase.Failed("offline", listOf(admin, regular), "u-admin", 1),
+            viewModel.state.loadPhase,
+        )
+    }
+
+    @Test
+    fun `refresh from Failed keeps the error face during the refresh, then settles`() = runTest {
+        coEvery { adminRepository.getUsersOverview() } returns Result.failure(RuntimeException("boom"))
+        val viewModel = UsersViewModel(adminRepository)
+        advanceUntilIdle()
+        assertEquals(UsersLoadPhase.Failed("boom"), viewModel.state.loadPhase)
+
+        val gate = CompletableDeferred<Result<UsersOverview>>()
+        coEvery { adminRepository.getUsersOverview() } coAnswers { gate.await() }
+        viewModel.refresh()
+        runCurrent()
+
+        // Faithful encoding (UsersLoadPhase KDoc): a refresh NEVER raised a
+        // phase over a shown error — the ErrorScreen kept replacing the
+        // list for the whole refresh, exactly as the former start-arm no-op
+        // behaved. No behaviour delta.
+        assertEquals(UsersLoadPhase.Failed("boom"), viewModel.state.loadPhase)
+
+        gate.complete(Result.success(overview(listOf(admin), "u-admin", 1)))
+        advanceUntilIdle()
+        assertEquals(listOf(admin), viewModel.loaded().users)
+    }
+
+    @Test
+    fun `refresh failure from Failed settles Failed with the new message`() = runTest {
+        coEvery { adminRepository.getUsersOverview() } returns Result.failure(RuntimeException("boom"))
+        val viewModel = UsersViewModel(adminRepository)
+        advanceUntilIdle()
+
+        coEvery { adminRepository.getUsersOverview() } returns Result.failure(RuntimeException("still offline"))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(UsersLoadPhase.Failed("still offline"), viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `null-message load failure settles Loaded over the retained payload`() = runTest {
+        coEvery { adminRepository.getUsersOverview() } returns
+            Result.failure(RuntimeException(null as String?))
+
+        val viewModel = UsersViewModel(adminRepository)
+        advanceUntilIdle()
+
+        // The former `error = null` fell through to the content face — no
+        // Failed arm is minted for a null-message failure.
+        assertEquals(UsersLoadPhase.Loaded(emptyList(), null, 0), viewModel.state.loadPhase)
+    }
+
+    @Test
+    fun `null-message refresh failure settles Loaded over the stale payload`() = runTest {
+        coEvery { adminRepository.getUsersOverview() } returns
+            Result.success(overview(listOf(admin, regular), "u-admin", 1))
+        val viewModel = UsersViewModel(adminRepository)
+        advanceUntilIdle()
+
+        coEvery { adminRepository.getUsersOverview() } returns
+            Result.failure(RuntimeException(null as String?))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(
+            UsersLoadPhase.Loaded(listOf(admin, regular), "u-admin", 1),
+            viewModel.state.loadPhase,
+        )
+    }
+
+    @Test
+    fun `triple failure chain - null-message refresh failure from Failed settles Loaded over the retained stale`() = runTest {
+        coEvery { adminRepository.getUsersOverview() } returns
+            Result.success(overview(listOf(admin, regular), "u-admin", 1))
+        val viewModel = UsersViewModel(adminRepository)
+        advanceUntilIdle()
+
+        // Loaded → Failed(msg1, stale): HEAD set `error` and left the
+        // retained payload fields standing behind the error face.
+        coEvery { adminRepository.getUsersOverview() } returns Result.failure(RuntimeException("offline"))
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(
+            UsersLoadPhase.Failed("offline", listOf(admin, regular), "u-admin", 1),
+            viewModel.state.loadPhase,
+        )
+
+        // Failed(stale) → refresh fails with NO message → Loaded(stale):
+        // HEAD's `error = null` fell through the error rung to the content
+        // face over the retained list (the payload the Failed arm carried).
+        coEvery { adminRepository.getUsersOverview() } returns
+            Result.failure(RuntimeException(null as String?))
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(
+            UsersLoadPhase.Loaded(listOf(admin, regular), "u-admin", 1),
+            viewModel.state.loadPhase,
+        )
+    }
+
+    @Test
+    fun `verb failure during a cold Loading keeps Loading and strands no error`() = runTest {
+        // Park the init load in flight so the phase is Loading when the
+        // create verb fails (verbFailurePhase's Loading arm).
+        val gate = CompletableDeferred<Result<UsersOverview>>()
+        coEvery { adminRepository.getUsersOverview() } coAnswers { gate.await() }
+        coEvery { adminRepository.createUser(any(), any()) } returns
+            Result.failure(RuntimeException("name taken"))
+
+        val viewModel = UsersViewModel(adminRepository)
+        advanceUntilIdle()
+        assertEquals(UsersLoadPhase.Loading, viewModel.state.loadPhase)
+
+        viewModel.createUser("Alice", null)
+        advanceUntilIdle()
+
+        // The former parked error sat invisible under the spinner and the
+        // in-flight load's settle overwrote it — Loading keeps its phase,
+        // so no error face is stranded over the cold load.
+        assertEquals(UsersLoadPhase.Loading, viewModel.state.loadPhase)
+
+        gate.complete(Result.success(overview(listOf(admin), "u-admin", 1)))
+        advanceUntilIdle()
+        assertEquals(listOf(admin), viewModel.loaded().users)
     }
 
     @Test
@@ -115,7 +284,12 @@ class UsersViewModelTest {
 
         // dialog stays open so user can adjust/retry
         assertTrue(viewModel.state.showCreateDialog)
-        assertEquals("name taken", viewModel.state.error)
+        // The verb failure rides over the payload the Loaded face held
+        // (HEAD's `error =` write left the retained fields standing).
+        assertEquals(
+            UsersLoadPhase.Failed("name taken", emptyList(), "me", 0),
+            viewModel.state.loadPhase,
+        )
         // must NOT reload on failure
         coVerify(exactly = 1) { adminRepository.getUsersOverview() } // only the initial load
     }

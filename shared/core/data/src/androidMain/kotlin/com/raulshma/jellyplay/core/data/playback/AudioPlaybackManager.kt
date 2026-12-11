@@ -85,7 +85,15 @@ class AudioPlaybackManager(
     private val libraryBrowser: AudioLibraryBrowser,
     private val playbackRepository: PlaybackRepository,
     private val imageUrlProvider: ImageUrlProvider,
-    private val playbackSourceResolver: PlaybackSourceResolver,
+    /**
+     * The shared track-resolution core: the detail-first ladder behind
+     * [resolvePlayTrack] (publish-error-before-probe included) lives there
+     * once; this manager keeps only the [AudioPlayTrack] mapping and the
+     * play-path choreography. DETAIL_FIRST detail-arm fields map verbatim
+     * from [AudioTrackResolution]; the stream URL the core builds there is
+     * ignored — the engine load re-resolves through the browser ladder.
+     */
+    private val audioTrackResolutionCore: AudioTrackResolutionCore,
     private val sessionManager: PlaybackSessionManager,
     private val audioStore: com.raulshma.jellyplay.core.datastore.audio.AudioStore,
     private val audioEffectsStore: com.raulshma.jellyplay.core.datastore.audioeffects.AudioEffectsStore,
@@ -130,11 +138,14 @@ class AudioPlaybackManager(
      */
     private val remoteSessionActive: () -> Boolean = { false },
 ) : AudioEffectsManager by effectsProcessor, AudioQueueManager, AudioPlayerEngine, NowPlayingSurface, AudioNowPlayingFace, ShellAudioSurface,
-    // The narrow androidMain consumer faces (the Audio shell seam's role-split,
+    // The narrow consumer faces (the Audio shell seam's role-split,
     // beside ShellAudioSurface): the remote-control dispatcher, the media3
     // service host and the focus executor each read the one role they use —
-    // same single, Koin aliases in androidPlaybackStackModule.
-    AudioRemoteControlSurface, AudioServiceSurface, AudioFocusCommands {
+    // same single, Koin aliases in androidPlaybackStackModule. The
+    // remote-control surface + its volume sub-port are commonMain since the
+    // dispatcher unification (the desktop manager implements the surface
+    // half only and passes a null volume port).
+    AudioRemoteControlSurface, AudioRemoteVolumeSurface, AudioServiceSurface, AudioFocusCommands {
     private val scope = playbackScope ?: CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val testPlayerFactory = playerFactory
 
@@ -333,9 +344,6 @@ class AudioPlaybackManager(
      */
     private val positionPollIntervalMs = MutableStateFlow(POSITION_POLL_INTERVAL_MS)
 
-    private val _gaplessEnabled = MutableStateFlow(true)
-    val gaplessEnabled: StateFlow<Boolean> = _gaplessEnabled.asStateFlow()
-
     // Crossfade duration lives in the chassis core (one of its eleven cells,
     // written through AudioQueueStateCore.setCrossfadeDurationMs), so the
     // chassis is the one owner on both adapters; initial value 0L.
@@ -527,9 +535,8 @@ class AudioPlaybackManager(
         scope = scope,
         context = context,
         effectsProcessor = effectsProcessor,
-        detailFeed = detailFeed,
         imageUrlProvider = imageUrlProvider,
-        playbackSourceResolver = playbackSourceResolver,
+        audioTrackResolutionCore = audioTrackResolutionCore,
         playbackRepository = playbackRepository,
         progressReporter = progressReporter,
         libraryBrowser = libraryBrowser,
@@ -656,19 +663,17 @@ class AudioPlaybackManager(
     }
 
     override fun setGaplessEnabled(enabled: Boolean) {
-        _gaplessEnabled.value = enabled
-        if (enabled) {
-            state.setCrossfadeDurationMs(0L)
+        // The chassis owns the crossfade/gapless interplay and returns the
+        // cancel verdict (gapless-on arms it); this adapter only cancels.
+        if (state.setGaplessEnabled(enabled)) {
             crossfader.cancel()
         }
     }
 
     override fun setCrossfadeDurationMs(ms: Long) {
-        state.setCrossfadeDurationMs(ms)
-        if (ms > 0) {
-            _gaplessEnabled.value = false
-        } else {
-            _gaplessEnabled.value = true
+        // Non-positive durations arm the cancel verdict in the chassis;
+        // a positive crossfade leaves any armed fade running.
+        if (state.setCrossfadeDurationMs(ms)) {
             crossfader.cancel()
         }
     }
@@ -935,9 +940,20 @@ class AudioPlaybackManager(
     }
 
     /**
-     * [AudioPlayPath.resolve] seam: the detail round-trip plus the queue-only
-     * local-file fallback ladder (the former ~50-line intra-file duplicate of
-     * the append/build/load choreography now folds into this one resolve).
+     * [AudioPlayPath.resolve] seam: the shared resolution core's
+     * DETAIL_FIRST ladder mapped onto [AudioPlayTrack] — the detail arm's
+     * fields verbatim, or the queue-only local fallback's reduced arm.
+     *
+     * The detail-failure publish rides the core's `onDetailFailure`
+     * callback — it fires BEFORE the local probe (the historical arm's
+     * order) and stays published on fallback (the arm never cleared it —
+     * the preserved quirk [AudioPlayTrack.reportsToServer] documents); the
+     * skeleton's failure arm re-publishes the same text, which StateFlow
+     * conflation drops. Queue-only local fallback: when the server detail
+     * fetch failed but a completed download exists on disk, play the local
+     * file — `resolveLocalSource` performs no getMediaDetail round-trip,
+     * so the COMPLETED classification survives even though the server call
+     * failed.
      *
      * Dead-code note: the historical restored-current-item resume override is
      * gone — `play()` claims `currentItemId = itemId` synchronously before
@@ -945,64 +961,49 @@ class AudioPlaybackManager(
      * recorded desktop parity note; resume is server-ticks only).
      */
     private suspend fun resolvePlayTrack(itemId: String): AudioPlayTrack? {
-        val detailResult = detailFeed.getMediaDetail(itemId, force = false)
-        val detail = detailResult.getOrNull()
+        val resolved = audioTrackResolutionCore.resolve(
+            itemId = itemId,
+            precedence = AudioTrackResolutionPrecedence.DETAIL_FIRST,
+            onDetailFailure = { state.setLoadError(it?.message ?: "Failed to load track") },
+        ) ?: return null
 
-        if (detail != null) {
-            val resumeTicks = detail.item.playbackPositionTicks ?: 0L
-            return AudioPlayTrack(
-                itemId = itemId,
-                startPositionMs = if (resumeTicks > 0) resumeTicks / 10_000 else 0L,
-                mediaSourceId = detail.mediaSources.firstOrNull()?.id,
-                title = detail.item.name,
-                artist = detail.item.albumArtist
-                    ?: detail.item.artistItems.firstOrNull()?.name
-                    ?: "",
-                artistId = detail.item.artistItems.firstOrNull()?.id,
-                album = detail.item.album,
-                lyricArtistName = detail.item.albumArtist
-                    ?: detail.item.artistItems.firstOrNull()?.name,
-                lyricTrackName = detail.item.name,
-                lyricDurationSec = detail.item.runTimeTicks?.let { it / 10_000_000.0 },
-                normalizationGain = detail.item.normalizationGain,
-                durationMs = detail.item.runTimeTicks?.let { it / 10_000 } ?: 0L,
-            )
-        }
-
-        // Queue-only local fallback: when the server detail fetch failed but a
-        // completed download exists on disk, play the local file.
-        // resolveLocalSource performs no getMediaDetail round-trip, so the
-        // COMPLETED classification survives even though the server call
-        // failed — preserving the historical queue-only fallback. The load
-        // error publishes BEFORE the local probe (the historical arm's
-        // order) and stays published on fallback (the arm never cleared it —
-        // the preserved quirk [AudioPlayTrack.reportsToServer] documents);
-        // the skeleton's failure arm re-publishes the same text, which
-        // StateFlow conflation drops).
-        val failureText = detailResult.exceptionOrNull()?.message ?: "Failed to load track"
-        state.setLoadError(failureText)
-        val local = playbackSourceResolver.resolveLocalSource(itemId)
-        return if (local != null) {
-            AudioPlayTrack(
-                itemId = itemId,
-                startPositionMs = 0L,
-                mediaSourceId = local.download.mediaSourceId,
-                title = local.title,
-                artist = local.offlineItem?.seriesName ?: "",
-                artistId = null,
-                album = "",
-                lyricArtistName = null,
-                lyricTrackName = local.title,
-                lyricDurationSec = null,
-                normalizationGain = null,
-                reportsToServer = false,
-                uri = local.uri,
-            )
-        } else {
-            // The specific failure text is already on the chassis error flow
-            // (published above, before the probe) — the skeleton's failure
-            // arm is a null no-op for this manager.
-            null
+        return when (resolved) {
+            is AudioTrackResolution.Local -> {
+                val local = resolved.local
+                AudioPlayTrack(
+                    itemId = itemId,
+                    startPositionMs = 0L,
+                    mediaSourceId = local.download.mediaSourceId,
+                    title = local.title,
+                    artist = local.offlineItem?.seriesName ?: "",
+                    artistId = null,
+                    album = "",
+                    lyricArtistName = null,
+                    lyricTrackName = local.title,
+                    lyricDurationSec = null,
+                    normalizationGain = null,
+                    durationMs = 0L,
+                    reportsToServer = false,
+                    uri = local.uri,
+                )
+            }
+            is AudioTrackResolution.Stream -> {
+                val resumeTicks = resolved.resumePositionTicks ?: 0L
+                AudioPlayTrack(
+                    itemId = itemId,
+                    startPositionMs = if (resumeTicks > 0) resumeTicks / 10_000 else 0L,
+                    mediaSourceId = resolved.mediaSourceId,
+                    title = resolved.detailTitle,
+                    artist = resolved.displayArtist,
+                    artistId = resolved.artistId,
+                    album = resolved.album,
+                    lyricArtistName = resolved.lyricArtistName,
+                    lyricTrackName = resolved.detailTitle,
+                    lyricDurationSec = resolved.runTimeTicks?.let { it / 10_000_000.0 },
+                    normalizationGain = resolved.normalizationGain,
+                    durationMs = resolved.runTimeTicks?.let { it / 10_000 } ?: 0L,
+                )
+            }
         }
     }
 
@@ -1416,7 +1417,7 @@ class AudioPlaybackManager(
      * system [android.media.AudioManager.STREAM_MUSIC] stream so remote
      * "SetVolume" is actually audible (the player software gain alone is
      * silent when the system stream is muted or at zero).
-     * [AudioRemoteControlSurface.setVolume] — the USER volume path.
+     * [AudioRemoteVolumeSurface.setVolume] — the USER volume path.
      */
     override fun setVolume(volume: Float) {
         assertMainThread("setVolume")
@@ -1451,7 +1452,7 @@ class AudioPlaybackManager(
 
     /**
      * Convenience: 5% increment.
-     * [AudioRemoteControlSurface.increaseVolume] — the remote "VolumeUp".
+     * [AudioRemoteVolumeSurface.increaseVolume] — the remote "VolumeUp".
      */
     override fun increaseVolume() {
         assertMainThread("increaseVolume")
@@ -1461,7 +1462,7 @@ class AudioPlaybackManager(
 
     /**
      * Convenience: 5% decrement.
-     * [AudioRemoteControlSurface.decreaseVolume] — the remote "VolumeDown".
+     * [AudioRemoteVolumeSurface.decreaseVolume] — the remote "VolumeDown".
      */
     override fun decreaseVolume() {
         assertMainThread("decreaseVolume")
@@ -1497,7 +1498,7 @@ class AudioPlaybackManager(
         muteDuck = muteDuck.onEngineVolume(exoPlayer?.volume ?: 1f)
     }
 
-    /** [AudioRemoteControlSurface.setMuted] — the remote Mute/Unmute arms. */
+    /** [AudioRemoteVolumeSurface.setMuted] — the remote Mute/Unmute arms. */
     override fun setMuted(muted: Boolean) {
         assertMainThread("setMuted")
         val current = exoPlayer?.volume ?: 1f
@@ -1732,8 +1733,10 @@ class AudioPlaybackManager(
 
     private fun startPositionTracking() {
         positionJob?.cancel()
-        var lastPosition = 0L
-        var lastDuration = 0L
+        // Per-tracking-start ledger (the historical locals' reset shape —
+        // lasts start at 0 with every tracking run): owns the shared
+        // seek → publish → lasts → lyric ladder over the chassis publish.
+        val tickLedger = AudioPositionTickLedger(publishTick = { state.publishTick(it) })
         // Per-tracking-start instance (the historical locals' reset shape):
         // the sample counter + buffered-position baseline start from zero
         // with every tracking run.
@@ -1770,19 +1773,19 @@ class AudioPlaybackManager(
                 val plan = AudioQueuePolicy.positionTickPlan(
                     positionMs = player.currentPosition,
                     durationMs = player.duration,
-                    lastPublishedPositionMs = lastPosition,
-                    lastPublishedDurationMs = lastDuration,
+                    lastPublishedPositionMs = tickLedger.lastPublishedPositionMs,
+                    lastPublishedDurationMs = tickLedger.lastPublishedDurationMs,
                     hasLyrics = lyricsManager.lyrics.value.isNotEmpty(),
                     abLoopStartMs = _abLoopStartMs.value,
                     abLoopEndMs = _abLoopEndMs.value,
                 )
-                plan.seekToMs?.let { player.seekTo(it) }
-                state.publishTick(plan)
-                plan.publishPositionMs?.let { lastPosition = it }
-                plan.publishDurationMs?.let { lastDuration = it }
-                if (plan.updateLyricIndex) {
-                    lyricsManager.updateCurrentLyricIndex(state.currentPosition.value)
-                }
+                tickLedger.execute(
+                    plan = plan,
+                    seekTo = { player.seekTo(it) },
+                    refreshLyricIndex = {
+                        lyricsManager.updateCurrentLyricIndex(state.currentPosition.value)
+                    },
+                )
 
                 // Android-only tick duties (declared divergences — the
                 // desktop ticker stops at the shared plan above).

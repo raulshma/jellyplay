@@ -16,6 +16,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -95,8 +96,66 @@ class ArrQueueViewModelTest {
 
         coVerify(exactly = 1) { arrRepository.refreshQueue() }
         val state = viewModel.state.value
-        assertEquals("offline", state.error)
-        assertFalse(state.isLoading)
+        assertEquals(ArrQueueLoadPhase.Failed("offline"), state.loadPhase)
+    }
+
+    @Test
+    fun stale_refresh_failure_and_settle_never_land_over_a_newer_refresh() = runTest(mainDispatcherRule.testDispatcher) {
+        // The R-FEAT-9 pin: the init refresh parks in flight, a newer
+        // refresh supersedes it (bumping the RefreshEpoch) and settles,
+        // then the stale one fails late — its error arm and its settle
+        // (phase + noServers) must neither land over the newer state.
+        val gate = CompletableDeferred<Unit>()
+        var refreshCalls = 0
+        coEvery { arrRepository.refreshQueue() } coAnswers {
+            refreshCalls++
+            if (refreshCalls == 1) {
+                gate.await()
+                Result.failure(RuntimeException("stale boom"))
+            } else {
+                Result.success(Unit)
+            }
+        }
+
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+        assertEquals(ArrQueueLoadPhase.Loading, viewModel.state.value.loadPhase, "the init refresh is parked in flight")
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(ArrQueueLoadPhase.Ready, viewModel.state.value.loadPhase)
+        assertTrue(viewModel.state.value.noServers, "the newer refresh settled against the empty summary")
+
+        // Arm the stale tail's server summary to disagree with the newer
+        // settle, so an unguarded settle is observable, not a rewrite.
+        coEvery { arrRepository.resolveServers() } returns Result.success(
+            ArrServiceSummary(sonarrServers = listOf(mockk())),
+        )
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(ArrQueueLoadPhase.Ready, viewModel.state.value.loadPhase, "a stale failure must not land Failed over the newer refresh")
+        assertTrue(viewModel.state.value.noServers, "a stale settle must not overwrite the newer refresh's gate")
+    }
+
+    @Test
+    fun refresh_failure_holds_Loading_through_the_server_resolution_tail_then_settles_Failed() = runTest(mainDispatcherRule.testDispatcher) {
+        // The fetch fails immediately, but the settle tail (resolveServers)
+        // is gated: mid-tail the face is still Loading (the former
+        // isLoading-rung-before-error precedence kept the spinner up beside
+        // the parked error); Failed is minted only when the tail settles.
+        coEvery { arrRepository.refreshQueue() } returns Result.failure(RuntimeException("offline"))
+        val gate = CompletableDeferred<Result<ArrServiceSummary>>()
+        coEvery { arrRepository.resolveServers() } coAnswers { gate.await() }
+
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        assertEquals(ArrQueueLoadPhase.Loading, viewModel.state.value.loadPhase)
+
+        gate.complete(Result.success(ArrServiceSummary()))
+        advanceUntilIdle()
+        assertEquals(ArrQueueLoadPhase.Failed("offline"), viewModel.state.value.loadPhase)
     }
 
     @Test
@@ -108,7 +167,7 @@ class ArrQueueViewModelTest {
 
         advanceUntilIdle()
         assertTrue(viewModel.state.value.noServers)
-        assertNull(viewModel.state.value.error)
+        assertEquals(ArrQueueLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 
     @Test

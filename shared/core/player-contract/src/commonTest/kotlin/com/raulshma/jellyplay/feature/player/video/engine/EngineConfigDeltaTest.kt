@@ -1,12 +1,18 @@
 package com.raulshma.jellyplay.feature.player.video.engine
 
+import com.raulshma.jellyplay.core.model.AudioNormalizationMode
+import com.raulshma.jellyplay.core.model.ChannelMixMode
 import com.raulshma.jellyplay.core.model.DecoderMode
 import com.raulshma.jellyplay.core.model.DeinterlaceMode
+import com.raulshma.jellyplay.core.model.EffectStrength
 import com.raulshma.jellyplay.core.model.HdrFormatPreference
+import com.raulshma.jellyplay.core.model.MaxAudioChannelsEnum
 import com.raulshma.jellyplay.core.model.MpvEngineConfig
 import com.raulshma.jellyplay.core.model.SubtitleStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Table-tests the total [EngineConfigDelta.of] diff — no change, each slice
@@ -33,6 +39,7 @@ class EngineConfigDeltaTest {
         audioEffects: Boolean = false,
         channelMix: Boolean = false,
         audioAfChain: Boolean = false,
+        spatialAudio: Boolean = false,
         audioSessionEffects: Boolean = false,
         videoEffects: Boolean = false,
     ) {
@@ -50,6 +57,7 @@ class EngineConfigDeltaTest {
         assertEquals(audioEffects, actual.audioEffectsChanged, "audioEffectsChanged")
         assertEquals(channelMix, actual.channelMixChanged, "channelMixChanged")
         assertEquals(audioAfChain, actual.audioAfChainChanged, "audioAfChainChanged")
+        assertEquals(spatialAudio, actual.spatialAudioChanged, "spatialAudioChanged")
         assertEquals(audioSessionEffects, actual.audioSessionEffectsChanged, "audioSessionEffectsChanged")
         assertEquals(videoEffects, actual.videoEffectsChanged, "videoEffectsChanged")
     }
@@ -230,6 +238,93 @@ class EngineConfigDeltaTest {
     }
 
     @Test
+    fun of_spatialAudioAlone_flipsTheSpatialFlagAndTheSlice() {
+        // The spatial toggle is its own flag (ExoPlayer's pipeline gate) and
+        // belongs to no other Android sub-group — channel-mix and af-chain
+        // stay quiet.
+        assertFlags(
+            changed { copy(audioEffects = audioEffects.copy(spatialAudioEnabled = true)) },
+            audioEffects = true,
+            spatialAudio = true,
+        )
+    }
+
+    @Test
+    fun of_spatialOnlyHeadphonesAlone_flipsOnlyTheSlice() {
+        // Deliberate exclusion (the former predicate's pin): the
+        // headphones-only qualification narrows WHEN the spatial gate
+        // applies — never the processor state — so no gate flag fires.
+        assertFlags(
+            changed { copy(audioEffects = audioEffects.copy(spatialAudioOnlyHeadphones = false)) },
+            audioEffects = true,
+        )
+    }
+
+    @Test
+    fun pipelineGate_channelMixAfChainOrSpatial_matchesTheFormerPredicate() {
+        // Equivalence pin: `channelMixChanged || audioAfChainChanged ||
+        // spatialAudioChanged` must reproduce the deleted
+        // `requiresAudioPipelineReconfiguration(old, new)` field-for-field —
+        // the channel-mix trio, the normalization pair + dialogue-boost
+        // enabled, and the spatial toggle fire it; every other audio-effect
+        // field alone must not.
+        fun formerPredicate(old: AudioEffectsConfig, new: AudioEffectsConfig): Boolean =
+            old.channelMixMode != new.channelMixMode ||
+                old.channelMixEnabled != new.channelMixEnabled ||
+                old.maxAudioChannels != new.maxAudioChannels ||
+                old.audioNormalizationMode != new.audioNormalizationMode ||
+                old.audioNormalizationEnabled != new.audioNormalizationEnabled ||
+                old.dialogueBoostEnabled != new.dialogueBoostEnabled ||
+                old.spatialAudioEnabled != new.spatialAudioEnabled
+
+        fun gate(transform: AudioEffectsConfig.() -> AudioEffectsConfig): Boolean {
+            val new = base.copy(audioEffects = base.audioEffects.transform())
+            val delta = EngineConfigDelta.of(base, new)
+            return delta.channelMixChanged || delta.audioAfChainChanged || delta.spatialAudioChanged
+        }
+
+        // Firing arms — one per predicate field.
+        val firing: List<Pair<String, AudioEffectsConfig.() -> AudioEffectsConfig>> = listOf(
+            "channelMixMode" to { copy(channelMixMode = ChannelMixMode.MONO) },
+            "channelMixEnabled" to { copy(channelMixEnabled = true) },
+            "maxAudioChannels" to {
+                copy(maxAudioChannels = MaxAudioChannelsEnum.MONO)
+            },
+            "audioNormalizationMode" to {
+                copy(audioNormalizationMode = AudioNormalizationMode.DYNAMIC)
+            },
+            "audioNormalizationEnabled" to { copy(audioNormalizationEnabled = true) },
+            "dialogueBoostEnabled" to { copy(dialogueBoostEnabled = true) },
+            "spatialAudioEnabled" to { copy(spatialAudioEnabled = true) },
+        )
+        firing.forEach { (field, transform) ->
+            val newFx = base.audioEffects.transform()
+            assertTrue(formerPredicate(base.audioEffects, newFx), "precondition: $field fires the former predicate")
+            assertTrue(gate(transform), "gate must fire on $field alone")
+        }
+
+        // Non-firing arms — every other audio-effect field alone.
+        val quiet: List<Pair<String, AudioEffectsConfig.() -> AudioEffectsConfig>> = listOf(
+            "dialogueBoostStrength" to {
+                copy(
+                    dialogueBoostStrength =
+                        EffectStrength.HIGH,
+                )
+            },
+            "nightModeEnabled" to { copy(nightModeEnabled = true) },
+            "equalizerEnabled" to { copy(equalizerEnabled = true) },
+            "spatialAudioOnlyHeadphones" to { copy(spatialAudioOnlyHeadphones = false) },
+            "pitchSemitones" to { copy(pitchSemitones = 2f) },
+            "bassBoostEnabled" to { copy(bassBoostEnabled = true) },
+        )
+        quiet.forEach { (field, transform) ->
+            val newFx = base.audioEffects.transform()
+            assertFalse(formerPredicate(base.audioEffects, newFx), "precondition: $field is outside the former predicate")
+            assertFalse(gate(transform), "gate must stay quiet on $field alone")
+        }
+    }
+
+    @Test
     fun of_sessionInputsAlone_flipTheSessionGroupAndTheSlice() {
         assertFlags(
             changed { copy(audioEffects = audioEffects.copy(nightModeEnabled = true)) },
@@ -269,7 +364,7 @@ class EngineConfigDeltaTest {
             deinterlace = DeinterlaceMode.ON,
             hdrSource = true,
             hdrFormatPreference = HdrFormatPreference.DOLBY_VISION_ONLY,
-            audioEffects = base.audioEffects.copy(channelMixEnabled = true),
+            audioEffects = base.audioEffects.copy(channelMixEnabled = true, spatialAudioEnabled = true),
             videoEffects = base.videoEffects.copy(brightness = 0.2f),
         )
         assertFlags(
@@ -284,6 +379,7 @@ class EngineConfigDeltaTest {
             audioEffects = true,
             channelMix = true,
             audioAfChain = false,
+            spatialAudio = true,
             audioSessionEffects = false,
             videoEffects = true,
         )

@@ -89,6 +89,8 @@ class UnifiedMediaDetailProviderImpl(
     private val cacheInvalidation: MediaRepositoryCacheInvalidation,
     private val offlineRepository: OfflineRepository,
     private val downloadRepository: DownloadRepository,
+    /** The artifact-write port (the resolver's local-subtitle reads ride it). */
+    private val downloadWriter: OfflineDownloadWriter,
     private val episodeCatalogue: EpisodeCatalogue,
     private val playbackSourceResolver: PlaybackSourceResolver,
     private val offlineModeManager: OfflineModeManager,
@@ -301,7 +303,7 @@ class UnifiedMediaDetailProviderImpl(
             musicCatalogue = musicCatalogue,
             cacheInvalidation = cacheInvalidation,
             offlineRepository = offlineRepository,
-            downloadRepository = downloadRepository,
+            downloadWriter = downloadWriter,
             episodeCatalogue = episodeCatalogue,
             playbackSourceResolver = playbackSourceResolver,
             localStreamProbe = localStreamProbe,

@@ -10,7 +10,6 @@ import com.raulshma.jellyplay.core.database.entity.PlaybackStateEntity
 import com.raulshma.jellyplay.core.database.entity.SeriesDownloadPolicyEntity
 import com.raulshma.jellyplay.core.database.entity.SyncBaselineEntity
 import com.raulshma.jellyplay.core.model.SystemTimeSource
-import io.mockk.mockk
 import com.raulshma.jellyplay.core.model.OfflinePersonInfo
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -75,27 +74,16 @@ class OfflineRepositoryDeletionTest {
 
     /**
      * The store edge exactly as Koin wires it (the single
-     * `SeriesDownloadPolicyStore` binding resolves DownloadRepositoryImpl): a
-     * real impl over the SAME database this test's repository writes, so the
-     * un-arm reads/writes land in the test's tables. The never-consulted seams
-     * stay relaxed mocks (the DownloadRepositoryImplPolicyTest idiom).
+     * `SeriesDownloadPolicyStore` binding resolves the policy core): a real
+     * core over the SAME database this test's repository writes, so the
+     * un-arm reads/writes land in the test's tables.
      */
     private fun realPolicyStore(): SeriesDownloadPolicyStore =
-        DownloadRepositoryImpl(
+        SeriesDownloadPolicyCore(
+            downloadPolicyDao = database.downloadPolicyDao(),
             downloadDao = database.downloadDao(),
-            offlineMediaDao = database.offlineMediaDao(),
-            playbackStateDao = database.playbackStateDao(),
-            syncBaselineDao = database.syncBaselineDao(),
             database = database,
-            mediaRepository = MediaRepositoryAccess { mockk(relaxed = true) },
-            episodeCatalogue = mockk(relaxed = true),
-            imageUrlProvider = mockk(relaxed = true),
-            downloadsStore = mockk(relaxed = true),
-            storagePolicy = mockk(relaxed = true),
-            downloadEnqueuer = mockk(relaxed = true),
             timeSource = SystemTimeSource(),
-            writer = mockk(relaxed = true),
-            downloadDelegate = mockk(relaxed = true),
         )
 
     @AfterTest

@@ -5,7 +5,9 @@ import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.LiveTvProgram
 import com.raulshma.jellyplay.core.model.ProgramFilters
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
+import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabPhase
 import com.raulshma.jellyplay.feature.livetv.components.RecordDialogState
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
 import com.raulshma.jellyplay.core.ui.message.UiMessage
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_record
@@ -18,13 +20,14 @@ import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -75,6 +78,7 @@ class ProgramsViewModelTest {
         val rows = viewModel.uiState.value.rows
         assertEquals(1, rows.size)
         assertSame(Res.string.livetv_programs_on_now, rows.first().titleRes)
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
     }
 
     @Test
@@ -122,7 +126,11 @@ class ProgramsViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.rows.isEmpty())
-        assertFalse(viewModel.uiState.value.isLoading)
+        // Settled empty is Loaded(empty) — the Empty rung, no flag left raised.
+        assertEquals(
+            LiveTvTabPhase.Loaded(emptyList()),
+            viewModel.uiState.value.phase,
+        )
     }
 
     // ── The 5-minute full-render throttle ────────────────────────────────────
@@ -160,8 +168,8 @@ class ProgramsViewModelTest {
         assertSame(Res.string.livetv_programs_on_now, rows[0].titleRes)
         assertSame(Res.string.livetv_programs_shows, rows[1].titleRes)
         assertEquals(listOf("show-1"), rows[1].programs.map { it.id })
-        assertFalse(viewModel.uiState.value.refreshing)
-        assertFalse(viewModel.uiState.value.isLoading)
+        // Both former settle flags cleared: the phase is settled Loaded.
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
         // The throttled reload added no category queries (initial render only).
         coVerify(exactly = 0) {
             mediaRepository.getRecommendedPrograms(match<ProgramFilters> { it.isSeries == true }, any())
@@ -192,6 +200,109 @@ class ProgramsViewModelTest {
         coVerify(exactly = 1) {
             mediaRepository.getRecommendedPrograms(match<ProgramFilters> { it.isSeries == true }, any())
         }
+    }
+
+    // ── Start-arm flavour (Loading vs Refreshing) ────────────────────────────
+
+    @Test
+    fun full_render_over_an_empty_tab_is_Loading_while_in_flight() = runTest(mainDispatcherRule.testDispatcher) {
+        // Start-arm pin: the initial full render over an empty tab rides
+        // Loading (the spinner rung) — former isLoading raise.
+        val gate = CompletableDeferred<Result<List<LiveTvProgram>>>()
+        coEvery { mediaRepository.getRecommendedPrograms(any(), any()) } coAnswers { gate.await() }
+        val vm = ProgramsViewModel(mediaRepository, imageUrlProvider, fakeTimeSource)
+        testScheduler.runCurrent() // runs the start arm, parks in the fetch
+
+        assertTrue(vm.uiState.value.phase is LiveTvTabPhase.Loading)
+
+        gate.complete(Result.success(emptyList()))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.phase is LiveTvTabPhase.Loaded)
+    }
+
+    @Test
+    fun throttled_reload_over_content_is_Refreshing_not_Loading() = runTest(mainDispatcherRule.testDispatcher) {
+        // Start-arm pin (the blanking risk): a throttled re-entry over live
+        // rows must ride Refreshing(stale) — Loading would blank the tab.
+        val onNow = listOf(sampleProgram(name = "Now A", id = "now-1"))
+        coEvery {
+            mediaRepository.getRecommendedPrograms(match<ProgramFilters> { it.isAiring == true }, any())
+        } returns Result.success(onNow)
+        viewModel = ProgramsViewModel(mediaRepository, imageUrlProvider, fakeTimeSource)
+        advanceUntilIdle()
+        val settledRows = viewModel.uiState.value.phase.payloadOrEmpty(emptyList())
+        assertEquals(1, settledRows.size)
+
+        val gate = CompletableDeferred<Result<List<LiveTvProgram>>>()
+        coEvery {
+            mediaRepository.getRecommendedPrograms(match<ProgramFilters> { it.isAiring == true }, any())
+        } coAnswers { gate.await() }
+        viewModel.load() // within the throttle window (same fake instant)
+        testScheduler.runCurrent() // runs the start arm, parks in the fetch
+
+        val phase = viewModel.uiState.value.phase
+        assertTrue(phase is LiveTvTabPhase.Refreshing, "expected Refreshing(stale), got $phase")
+        assertEquals(settledRows, phase.stale)
+
+        gate.complete(Result.success(onNow))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
+    }
+
+    @Test
+    fun full_render_over_content_is_Refreshing_not_Loading() = runTest(mainDispatcherRule.testDispatcher) {
+        // The former full-render raise (isLoading) was gated on emptiness by
+        // the ladder — over live rows the content rung showed either way.
+        // The phase preserves that visibility: Refreshing(stale), never a
+        // payload-less Loading that would blank the tab.
+        val onNow = listOf(sampleProgram(name = "Now A", id = "now-1"))
+        coEvery {
+            mediaRepository.getRecommendedPrograms(match<ProgramFilters> { it.isAiring == true }, any())
+        } returns Result.success(onNow)
+        viewModel = ProgramsViewModel(mediaRepository, imageUrlProvider, fakeTimeSource)
+        advanceUntilIdle()
+        val settledRows = viewModel.uiState.value.phase.payloadOrEmpty(emptyList())
+        assertEquals(1, settledRows.size)
+
+        val gate = CompletableDeferred<Result<List<LiveTvProgram>>>()
+        coEvery { mediaRepository.getRecommendedPrograms(any(), any()) } coAnswers { gate.await() }
+        fakeTimeSource.nowMs = BOOT_MS + 6 * 60 * 1000L // past the full-render boundary
+        viewModel.load()
+        testScheduler.runCurrent() // runs the start arm, parks in the fetch
+
+        val phase = viewModel.uiState.value.phase
+        assertTrue(phase is LiveTvTabPhase.Refreshing, "expected Refreshing(stale), got $phase")
+        assertEquals(settledRows, phase.stale)
+
+        gate.complete(Result.success(onNow))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.phase is LiveTvTabPhase.Loaded)
+    }
+
+    @Test
+    fun fetch_body_failure_over_content_settles_Loaded_with_the_stale_rows() = runTest(mainDispatcherRule.testDispatcher) {
+        // The outer failure arm (the fetch body itself throwing — per-leg
+        // Result failures degrade inside the body via getOrDefault and never
+        // reach it): the former arm kept the rows beside the error, cleared
+        // both flags; over non-empty rows it settles Loaded(stale).
+        val onNow = listOf(sampleProgram(name = "Now A", id = "now-1"))
+        coEvery {
+            mediaRepository.getRecommendedPrograms(match<ProgramFilters> { it.isAiring == true }, any())
+        } returns Result.success(onNow)
+        viewModel = ProgramsViewModel(mediaRepository, imageUrlProvider, fakeTimeSource)
+        advanceUntilIdle()
+        val settledRows = viewModel.uiState.value.phase.payloadOrEmpty(emptyList())
+        assertEquals(1, settledRows.size)
+
+        coEvery { mediaRepository.getRecommendedPrograms(any(), any()) } coAnswers {
+            throw RuntimeException("guide offline")
+        }
+        viewModel.load() // throttled path still awaits the throwing On Now leg
+        advanceUntilIdle()
+
+        val phase = viewModel.uiState.value.phase
+        assertTrue(phase is LiveTvTabPhase.Loaded, "expected Loaded(stale), got $phase")
+        assertEquals(settledRows, viewModel.uiState.value.rows)
     }
 
     // ── Record-flow dialog state machine ─────────────────────────────────────

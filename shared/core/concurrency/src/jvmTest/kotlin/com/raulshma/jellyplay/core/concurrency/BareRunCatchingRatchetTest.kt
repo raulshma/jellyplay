@@ -471,6 +471,53 @@ class BareRunCatchingRatchetTest {
         )
     }
 
+    /**
+     * Third arm (loop 6): the core suspend funnels whose try-bodies call
+     * bespoke suspend callees (download writers, DAOs, SDK reads) invisible
+     * to the marker heuristic above. In these files EVERY
+     * `catch (…: Exception)` must carry a preceding CancellationException
+     * rethrow arm — a cancelled batch must never report success, persist an
+     * error badge, or keep enqueuing. Add a file here only with a traced
+     * post-cancel side effect; keep its catches armed by discipline.
+     */
+    private val ceArmGuardedFiles = listOf(
+        "shared/core/data/src/jvmShared/kotlin/com/raulshma/jellyplay/core/data/util/DownloadDelegate.kt",
+        "shared/core/data/src/jvmShared/kotlin/com/raulshma/jellyplay/core/data/sync/OfflineSyncManager.kt",
+        "shared/core/data/src/jvmShared/kotlin/com/raulshma/jellyplay/core/data/repository/DownloadRepositoryImpl.kt",
+        "shared/core/data/src/jvmShared/kotlin/com/raulshma/jellyplay/core/data/repository/DownloadRecoveryPort.kt",
+        "shared/core/data/src/jvmShared/kotlin/com/raulshma/jellyplay/core/data/repository/WatchHistoryRepository.kt",
+        "shared/core/data/src/jvmShared/kotlin/com/raulshma/jellyplay/core/data/repository/AdminStatisticsRepositoryImpl.kt",
+        "shared/core/network/src/jvmShared/kotlin/com/raulshma/jellyplay/core/network/api/PlaybackApiClientImpl.kt",
+        "shared/core/network/src/jvmShared/kotlin/com/raulshma/jellyplay/core/network/api/ImageUrlApiClientImpl.kt",
+    )
+
+    @Test
+    fun `listed core funnels keep a CancellationException arm before every catch Exception`() {
+        val root = repoRoot()
+        val violations = mutableListOf<String>()
+        for (relative in ceArmGuardedFiles) {
+            val file = File(root, relative)
+            assertTrue(file.isFile, "CE-arm guarded file missing: $relative")
+            val lines = file.readLines()
+            lines.forEachIndexed { index, line ->
+                if (Regex("""catch\s*\(\s*\w+\s*:\s*Exception\s*\)""").containsMatchIn(line)) {
+                    // Twelve lines back: arms may carry rationale comments
+                    // between the catch clause and its throw (DownloadRecoveryPort).
+                    val window = lines.subList(maxOf(0, index - 12), index)
+                    if (window.none { it.contains("CancellationException") && it.contains("catch") }) {
+                        violations += "  $relative:${index + 1}: $line"
+                    }
+                }
+            }
+        }
+        assertTrue(
+            violations.isEmpty(),
+            "catch(…Exception) without a preceding CancellationException rethrow arm in a guarded " +
+                "core funnel (cancellation would be swallowed and post-cancel side effects land):\n" +
+                violations.joinToString("\n"),
+        )
+    }
+
     @Test
     fun `discovered guard roots cover the hand list they replaced`() {
         val root = repoRoot()

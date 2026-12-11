@@ -94,6 +94,126 @@ class MpvAudioMappingsTest {
         assertNull(audioNormalizationModeToAfFilter(AudioNormalizationMode.NONE))
     }
 
+    // ── DIALOGUE_HIGH_PASS_FILTER ──────────────────────────────────────────
+
+    @Test
+    fun dialogueHighPassFilter_isThe80HzCut() {
+        // The value the desktop chain originated with — one constant so the
+        // Android bare stage and the desktop `lavfi=[...]` stage cannot drift.
+        assertEquals("highpass=f=80", DIALOGUE_HIGH_PASS_FILTER)
+    }
+
+    // ── mpvVideoAfChain (the Android af subset builder) ────────────────────
+
+    @Test
+    fun afChain_nothingEnabled_isEmpty() {
+        assertEquals(emptyList(), mpvVideoAfChain(AudioEffectsConfig()))
+    }
+
+    @Test
+    fun afChain_dynamicNormalizationOnly_isTheCompressorAlone() {
+        assertEquals(
+            listOf("acompressor=ratio=3:threshold=0.05:attack=10:release=200"),
+            mpvVideoAfChain(
+                AudioEffectsConfig(
+                    audioNormalizationEnabled = true,
+                    audioNormalizationMode = AudioNormalizationMode.DYNAMIC,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun afChain_trackNormalization_isTheLoudnormStage() {
+        assertEquals(
+            listOf("loudnorm=I=-23:LRA=7:tp=-1"),
+            mpvVideoAfChain(
+                AudioEffectsConfig(
+                    audioNormalizationEnabled = true,
+                    audioNormalizationMode = AudioNormalizationMode.TRACK,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun afChain_noneNormalizationMode_contributesNoStage() {
+        // Enabled-but-NONE maps to a null filter — omitted from the chain.
+        assertEquals(
+            emptyList(),
+            mpvVideoAfChain(
+                AudioEffectsConfig(
+                    audioNormalizationEnabled = true,
+                    audioNormalizationMode = AudioNormalizationMode.NONE,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun afChain_disabledNormalization_contributesNoStage_evenWithAMode() {
+        // The enabled gate dominates the mode: DYNAMIC-but-disabled is silent.
+        assertEquals(
+            emptyList(),
+            mpvVideoAfChain(
+                AudioEffectsConfig(
+                    audioNormalizationEnabled = false,
+                    audioNormalizationMode = AudioNormalizationMode.DYNAMIC,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun afChain_dialogueBoostOnly_isTheHighpassAlone() {
+        assertEquals(
+            listOf("highpass=f=80"),
+            mpvVideoAfChain(AudioEffectsConfig(dialogueBoostEnabled = true)),
+        )
+    }
+
+    @Test
+    fun afChain_bothStages_normalizationFirstThenHighpass() {
+        // Stage ORDER is the pinned contract (both Android sites built
+        // normalization first, dialogue second).
+        assertEquals(
+            listOf("loudnorm=I=-23:LRA=7:tp=-1", "highpass=f=80"),
+            mpvVideoAfChain(
+                AudioEffectsConfig(
+                    audioNormalizationEnabled = true,
+                    audioNormalizationMode = AudioNormalizationMode.ALBUM,
+                    dialogueBoostEnabled = true,
+                ),
+            ),
+        )
+    }
+
+    // ── splitMpvUserCommand ────────────────────────────────────────────────
+
+    @Test
+    fun splitUserCommand_splitsOnWhitespaceRuns() {
+        assertEquals(
+            listOf("vf", "toggle", "sharpen"),
+            splitMpvUserCommand("vf toggle sharpen"),
+        )
+        assertEquals(
+            listOf("seek", "10", "relative"),
+            splitMpvUserCommand("  seek\t10   relative "),
+        )
+    }
+
+    @Test
+    fun splitUserCommand_blankInput_isEmpty() {
+        // Both hosts refuse an empty arg list before touching the transport.
+        assertEquals(emptyList(), splitMpvUserCommand(""))
+        assertEquals(emptyList(), splitMpvUserCommand("   "))
+    }
+
+    @Test
+    fun splitUserCommand_singleToken_passesThrough() {
+        assertEquals(listOf("stop"), splitMpvUserCommand("stop"))
+    }
+
     // ── MpvConfigMapping.audioSpdif codec-set composition ──────────────────
 
     @Test

@@ -15,11 +15,14 @@ import kotlin.test.assertTrue
  * Two surfaces are pinned:
  *
  *  1. **[DownloadRepository] itself (23)** — the downloads lifecycle/status/
- *     series-batch seam. Its inherited artifact port
- *     ([OfflineDownloadWriter], the 12-member write+read surface the
- *     delegate consumes) is deliberately NOT counted here: that port has its
- *     own narrow contract and its own consumer, so its member count is a
- *     different budget, not part of this interface's.
+ *     series-batch seam. The artifact port ([OfflineDownloadWriter], the
+ *     12-member write+read surface the delegate consumes) is NO LONGER
+ *     inherited: [DownloadRepository] used to extend it (an effective
+ *     35-member surface behind a 23-member declaration), and the inheritance
+ *     plus the impl's one-line forwards to the writer core are retired —
+ *     consumers inject the port they actually call. The port keeps its own
+ *     narrow contract and its own consumers, a different budget, so the
+ *     declared-member baseline is unchanged at 23.
  *  2. **The four promoted read seams (+4)** — [DownloadQueue] (13),
  *     [TrackDownloadStatusWindow] (3), [ActiveDownloadCount] (1),
  *     [SeriesEpisodeDownloads] (1): the DownloadIntake-precedent surfaces

@@ -257,9 +257,9 @@ class AudioQueueStateCore(
     /**
      * The position ticker's display write — applies a [AudioQueuePolicy
      * .positionTickPlan]'s position/duration publishes (null fields leave
-     * their cell untouched, the plan's dedup contract). The adapter keeps
-     * its own `lastPublished*` locals in sync from the same plan — the
-     * command writes only the chassis cells.
+     * their cell untouched, the plan's dedup contract). The adapters'
+     * [AudioPositionTickLedger] keeps the `lastPublished*` dedup inputs in
+     * sync from the same plan — this command writes only the chassis cells.
      */
     internal fun publishTick(plan: AudioQueuePolicy.PositionTickPlan) {
         plan.publishPositionMs?.let { _currentPosition.value = it }
@@ -304,14 +304,33 @@ class AudioQueueStateCore(
 
     /**
      * The crossfade-duration setting write (both managers' `setCrossfadeDurationMs`
-     * / `setGaplessEnabled` bodies). The crossfade/gapless FLAG interplay around
-     * the write stays adapter-side (desktop has no crossfader — its declared
-     * divergence — so its interplay only mirrors the flags); this command owns
-     * only the cell, so the Android adapter's local duplicate crossfade cell
-     * could fold into the chassis's (one cell, one home, same initial value).
+     * body), returning the adapters' `cancelCrossfade` verdict: true arms the
+     * cancel (the historical non-positive arm — `ms <= 0`, the adapters'
+     * original `else` branch), false leaves any armed crossfade alone. The
+     * Android adapter acts on the verdict with its crossfader; the desktop
+     * adapter ignores it (no crossfader — its declared divergence). There is
+     * deliberately NO gapless cell beside the crossfade cell: gapless-on is
+     * exactly the crossfade-0 arm (see [setGaplessEnabled]) and the settings
+     * preference (`audioGaplessEnabled`) stays the one gapless store.
      */
-    internal fun setCrossfadeDurationMs(ms: Long) {
+    internal fun setCrossfadeDurationMs(ms: Long): Boolean {
         _crossfadeDurationMs.value = ms
+        return ms <= 0L
+    }
+
+    /**
+     * The gapless setting write (both managers' `setGaplessEnabled` bodies).
+     * Gapless ON folds into the crossfade cell's 0 arm and returns the
+     * `cancelCrossfade` verdict true; gapless OFF writes nothing and returns
+     * false (neither adapter has ever acted on the off arm beyond the now
+     * deleted dead flag). The verdict is what the Android adapter cancels
+     * its crossfade on; the desktop adapter ignores the return.
+     */
+    internal fun setGaplessEnabled(enabled: Boolean): Boolean {
+        if (enabled) {
+            _crossfadeDurationMs.value = 0L
+        }
+        return enabled
     }
 
     // ── Queue mutations (the AudioQueueManager choreography) ───────────────

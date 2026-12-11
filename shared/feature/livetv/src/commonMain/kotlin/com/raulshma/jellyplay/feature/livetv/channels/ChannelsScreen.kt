@@ -56,7 +56,9 @@ import androidx.compose.runtime.LaunchedEffect
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
+import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabPhase
 import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabScaffold
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
 import com.composables.icons.tabler.outline.*
 import com.composables.icons.tabler.filled.*
 import org.jetbrains.compose.resources.stringResource
@@ -76,8 +78,11 @@ fun ChannelsScreen(
     val networkStatus by com.raulshma.jellyplay.core.ui.components.LocalNetworkStatus.current
         .collectAsStateWithLifecycle()
     val headerStatus = com.raulshma.jellyplay.core.ui.components.resolveHeaderStatus(
-        isLoading = uiState.isLoading,
-        hasError = uiState.error != null,
+        isLoading = uiState.phase is LiveTvTabPhase.Loading || uiState.phase is LiveTvTabPhase.Refreshing,
+        // The former error field lit this dot over live content too — a
+        // refresh failure over content settles Loaded(stale) but leaves the
+        // orthogonal headerError slot set (see ChannelsViewModel).
+        hasError = uiState.phase is LiveTvTabPhase.Failed || uiState.headerError != null,
         networkStatus = networkStatus,
     )
 
@@ -90,12 +95,12 @@ fun ChannelsScreen(
     val bottomPad = adaptiveInfo.bottomPadding(isTv)
 
     val focusRequester = remember { FocusRequester() }
-    val channelsNotEmpty = uiState.channels.isNotEmpty()
+    val channels = uiState.phase.payloadOrEmpty(emptyList())
     val nowPlayingChannelId by viewModel.nowPlayingChannelId.collectAsStateWithLifecycle()
     val favoriteChannelIds by viewModel.favoriteChannelIds.collectAsStateWithLifecycle()
     TvGrabInitialFocus(
         focusRequester = focusRequester,
-        itemCount = uiState.channels.size,
+        itemCount = channels.size,
         tag = "channels_init",
     )
 
@@ -114,12 +119,10 @@ fun ChannelsScreen(
         // loading rung (a first load rendered a blank pull-to-refresh body);
         // riding the shared scaffold fixed that drift for free.
         LiveTvTabScaffold(
-            isLoading = uiState.isLoading,
-            error = uiState.error,
-            isEmpty = uiState.channels.isEmpty(),
+            phase = uiState.phase,
+            isEmpty = channels.isEmpty(),
             emptyIcon = Tabler.Outline.DeviceTv,
             emptyTitleRes = Res.string.livetv_no_channels_available,
-            isRefreshing = uiState.isLoading,
             onRefresh = { viewModel.loadChannels() },
         ) {
             LazyColumn(
@@ -136,7 +139,7 @@ fun ChannelsScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing),
             ) {
                 items(
-                    items = uiState.channels,
+                    items = channels,
                     key = { it.id },
                     contentType = { "channel" },
                 ) { channel ->

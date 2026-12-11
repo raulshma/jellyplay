@@ -1,14 +1,14 @@
 package com.raulshma.jellyplay.core.data.repository
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.session.JellyPlayFeatureGate
+import com.raulshma.jellyplay.core.data.session.JellyPlayPluginGateCall
 import com.raulshma.jellyplay.core.data.session.JellyPlayPluginStatusStore
-import com.raulshma.jellyplay.core.data.session.isAvailableNowOrProbe
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
 import com.raulshma.jellyplay.core.datastore.library.LibraryStore
 import com.raulshma.jellyplay.core.model.JellyPlayPluginFeatures
@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -46,8 +48,7 @@ class MediaTagStoreImpl(
     private val playbackClient: com.raulshma.jellyplay.core.network.api.PlaybackApiClient? = null,
 ) : MediaTagStore {
 
-    private val _entries = MutableStateFlow<Map<String, MediaTagEntry>>(emptyMap())
-    override val entries: StateFlow<Map<String, MediaTagEntry>> = _entries
+    private val gatedCall = JellyPlayPluginGateCall(statusStore, featureGate)
 
     private val _entriesByProvider = MutableStateFlow<Map<String, MediaTagEntry>>(emptyMap())
     override val entriesByProvider: StateFlow<Map<String, MediaTagEntry>> = _entriesByProvider
@@ -68,6 +69,38 @@ class MediaTagStoreImpl(
     private var filterRevision: String? = null
     private var stripDigest: String? = null
 
+    private val mirror = JsonSnapshotMirror(
+        dataStore = dataStore,
+        scope = scope,
+        key = KEY_SNAPSHOT_JSON,
+        serializer = MapSerializer(String.serializer(), MediaTagEntry.serializer()),
+        json = json,
+        initial = emptyMap(),
+        persistTransform = { entries ->
+            if (entries.size > MAX_PERSISTED_ENTRIES) {
+                entries.entries
+                    .sortedByDescending { it.value.revision }
+                    .take(MAX_PERSISTED_ENTRIES)
+                    .associate { it.key to it.value }
+            } else {
+                entries
+            }
+        },
+        extraPersist = { _ ->
+            this[KEY_CURSOR] = cursor
+            filterRevision?.let { this[KEY_FILTER_REVISION] = it }
+            stripDigest?.let { this[KEY_STRIP_DIGEST] = it }
+        },
+        onHydrate = { prefs ->
+            cursor = prefs[KEY_CURSOR] ?: 0L
+            filterRevision = prefs[KEY_FILTER_REVISION]
+            stripDigest = prefs[KEY_STRIP_DIGEST]
+        },
+        onApply = { merged -> _entriesByProvider.value = providerIndex(merged.values) },
+    )
+
+    override val entries: StateFlow<Map<String, MediaTagEntry>> = mirror.value
+
     init {
         val appScope = scope
         if (appScope != null) {
@@ -78,88 +111,72 @@ class MediaTagStoreImpl(
                     }
                 }
             }
-            dataStore?.let { store ->
-                appScope.launch {
-                    runCatchingRethrowingCancellation {
-                        val prefs = store.data.first()
-                        prefs[KEY_SNAPSHOT_JSON]?.let { text ->
-                            runCatchingRethrowingCancellation {
-                                json.decodeFromString<Map<String, MediaTagEntry>>(text)
-                            }.getOrNull()?.let { snapshot ->
-                                _entries.value = snapshot
-                                _entriesByProvider.value = providerIndex(snapshot.values)
-                            }
+        }
+    }
+
+    override fun entryFor(itemId: String): MediaTagEntry? = entries.value[mediaTagKey(itemId)]
+
+    override fun entryForProvider(kind: String, providerId: String): MediaTagEntry? =
+        _entriesByProvider.value[providerKey(kind, providerId)]
+
+    override suspend fun refresh() {
+        // userId first (the former ladder's order): no gate probe is spent
+        // on a call that cannot be made without a signed-in user.
+        val userId = currentUserId() ?: return
+        gatedCall.call(routes, JellyPlayPluginFeatures.TagCache, Unit) { api ->
+            mutex.withLock {
+                mirror.awaitHydrated()
+                val delta = api.getTagCache(
+                    userId = userId,
+                    since = cursor,
+                    filterRevision = filterRevision,
+                    knownStrip = stripDigest,
+                ).getOrNull()
+                if (delta != null) {
+                    val deltaEntries = delta.entries.associateBy { mediaTagKey(it.itemId) }
+                    delta.facets?.let { _facets.value = it }
+                    mirror.update { current ->
+                        val merged = if (delta.full) {
+                            deltaEntries
+                        } else {
+                            current + deltaEntries
                         }
-                        cursor = prefs[KEY_CURSOR] ?: 0L
-                        filterRevision = prefs[KEY_FILTER_REVISION]
-                        stripDigest = prefs[KEY_STRIP_DIGEST]
+                        cursor = delta.headRevision.takeIf { it > 0 } ?: merged.values.maxOfOrNull { it.revision } ?: cursor
+                        filterRevision = delta.filterRevision.takeIf { it.isNotEmpty() }
+                        stripDigest = delta.stripDigest.takeIf { it.isNotEmpty() }
+                        merged
                     }
                 }
             }
         }
     }
 
-    override fun entryFor(itemId: String): MediaTagEntry? = _entries.value[mediaTagKey(itemId)]
-
-    override fun entryForProvider(kind: String, providerId: String): MediaTagEntry? =
-        _entriesByProvider.value[providerKey(kind, providerId)]
-
-    override suspend fun refresh() {
-        val api = routes ?: return
-        val store = statusStore ?: return
+    override suspend fun refreshFacets() {
         val userId = currentUserId() ?: return
-        store.ensureAvailable()
-        if (!featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.TagCache)) return
-        mutex.withLock {
+        gatedCall.call(routes, JellyPlayPluginFeatures.TagCache, Unit) { api ->
             val delta = api.getTagCache(
                 userId = userId,
                 since = cursor,
                 filterRevision = filterRevision,
                 knownStrip = stripDigest,
-            ).getOrNull() ?: return
-            val merged = if (delta.full) {
-                delta.entries.associateBy { mediaTagKey(it.itemId) }
-            } else {
-                _entries.value + delta.entries.associateBy { mediaTagKey(it.itemId) }
-            }
-            applyEntries(merged)
-            cursor = delta.headRevision.takeIf { it > 0 } ?: merged.values.maxOfOrNull { it.revision } ?: cursor
-            filterRevision = delta.filterRevision.takeIf { it.isNotEmpty() }
-            stripDigest = delta.stripDigest.takeIf { it.isNotEmpty() }
-            delta.facets?.let { _facets.value = it }
-            persistLocked()
+                facets = true,
+                limit = 1,
+            ).getOrNull()
+            delta?.facets?.let { _facets.value = it }
         }
-    }
-
-    override suspend fun refreshFacets() {
-        val api = routes ?: return
-        val store = statusStore ?: return
-        val userId = currentUserId() ?: return
-        store.ensureAvailable()
-        if (!featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.TagCache)) return
-        val delta = api.getTagCache(
-            userId = userId,
-            since = cursor,
-            filterRevision = filterRevision,
-            knownStrip = stripDigest,
-            facets = true,
-            limit = 1,
-        ).getOrNull() ?: return
-        delta.facets?.let { _facets.value = it }
     }
 
     override suspend fun ensureEntry(itemId: String): MediaTagEntry? {
         entryFor(itemId)?.let { return it }
-        val api = routes ?: return null
-        val store = statusStore ?: return null
-        store.ensureAvailable()
-        if (!featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.TagCache)) return null
-        val entry = api.getTagCacheItem(itemId).getOrNull() ?: return null
-        mutex.withLock {
-            applyEntries(_entries.value + (mediaTagKey(entry.itemId) to entry))
-            persistLocked()
+        return gatedCall.call(routes, JellyPlayPluginFeatures.TagCache, null) { api ->
+            val entry = api.getTagCacheItem(itemId).getOrNull()
+            if (entry != null) {
+                mutex.withLock {
+                    mirror.update { current -> current + (mediaTagKey(entry.itemId) to entry) }
+                }
+            }
+            entry
         }
-        return entry
     }
 
     override fun recordTranscodeVerdict(itemId: String, wonPlayDirectly: Boolean) {
@@ -169,7 +186,7 @@ class MediaTagStoreImpl(
     override suspend fun probeTranscodeVerdicts(itemIds: Collection<String>) {
         if (!_config.value.transcodeProbeEnabled) return
         val client = playbackClient ?: return
-        if (!gate()) return
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.TagCache)) return
         val pending = itemIds.distinct()
             .filter { mediaTagKey(it) !in _transcodeVerdicts.value }
             .take(MAX_PROBE_BATCH)
@@ -196,43 +213,32 @@ class MediaTagStoreImpl(
 
     override suspend fun lookOverrides(): List<TagLookOverride> {
         val api = routes ?: return emptyList()
-        if (!gate()) return emptyList()
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.TagCache)) return emptyList()
         return api.getTagLookOverrides().getOrNull().orEmpty()
     }
 
     override suspend fun putLookOverride(itemId: String, scope: String, lookJson: String): TagLookOverride? {
         val api = routes ?: return null
-        if (!gate()) return null
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.TagCache)) return null
         return api.putTagLookOverride(itemId, scope, lookJson).getOrNull()
     }
 
     override suspend fun deleteLookOverride(itemId: String, scope: String): Boolean {
         val api = routes ?: return false
-        if (!gate()) return false
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.TagCache)) return false
         return api.deleteTagLookOverride(itemId, scope).isSuccess
     }
 
     override suspend fun rebuildCache(): Int {
         val api = routes ?: return 0
-        if (!gate()) return 0
+        if (!gatedCall.openNow(JellyPlayPluginFeatures.TagCache)) return 0
         return api.rebuildTagCache().getOrNull() ?: 0
     }
 
     // ── Internals ─────────────────────────────────────────────────────────
 
-    private suspend fun gate(): Boolean {
-        val store = statusStore ?: return false
-        store.ensureAvailable()
-        return featureGate.isAvailableNowOrProbe(store, JellyPlayPluginFeatures.TagCache)
-    }
-
     private suspend fun currentUserId(): String? =
         identityStore?.activeUserId?.first()?.takeIf { it.isNotBlank() }
-
-    private fun applyEntries(merged: Map<String, MediaTagEntry>) {
-        _entries.value = merged
-        _entriesByProvider.value = providerIndex(merged.values)
-    }
 
     private fun providerIndex(entries: Collection<MediaTagEntry>): Map<String, MediaTagEntry> {
         val index = mutableMapOf<String, MediaTagEntry>()
@@ -248,28 +254,6 @@ class MediaTagStoreImpl(
 
     private fun providerKey(kind: String, providerId: String): String =
         kind.lowercase() + ":" + providerId.lowercase()
-
-    /** Persists cursor + a capped newest-first snapshot (the offline mirror). Caller holds [mutex]. */
-    private suspend fun persistLocked() {
-        val store = dataStore ?: return
-        val capped = if (_entries.value.size > MAX_PERSISTED_ENTRIES) {
-            _entries.value.entries
-                .sortedByDescending { it.value.revision }
-                .take(MAX_PERSISTED_ENTRIES)
-                .associate { it.key to it.value }
-        } else {
-            _entries.value
-        }
-        val snapshotText = runCatchingRethrowingCancellation {
-            json.encodeToString(capped)
-        }.getOrNull() ?: return
-        store.edit { prefs ->
-            prefs[KEY_SNAPSHOT_JSON] = snapshotText
-            prefs[KEY_CURSOR] = cursor
-            filterRevision?.let { prefs[KEY_FILTER_REVISION] = it }
-            stripDigest?.let { prefs[KEY_STRIP_DIGEST] = it }
-        }
-    }
 
     companion object {
         private val KEY_SNAPSHOT_JSON = stringPreferencesKey("media_tags.snapshot_json")

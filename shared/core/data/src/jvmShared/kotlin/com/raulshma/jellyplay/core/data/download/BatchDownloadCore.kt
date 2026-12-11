@@ -11,8 +11,12 @@ import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.maxBitrate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * One item's outcome from a [BatchDownloadCore] fan-out.
@@ -49,7 +53,10 @@ sealed interface BatchItemStart {
  *
  * One instance is one permit set: Koin binds a single, so batches that
  * overlap (a series download still queueing while a playlist starts) share
- * the same width instead of doubling it.
+ * the same width instead of doubling it. The playlist sheet's byte estimate
+ * rides [resolveDetails] over this same permit set and the same detail
+ * resolve — one width for the whole downloads conveyor, never a second
+ * hand-rolled fan-out beside it.
  *
  * Batches bundle every external subtitle (null selection); the per-item
  * subtitle picker lives only on the single-item `DownloadIntake.start` path.
@@ -138,6 +145,38 @@ class BatchDownloadCore(
                 BatchItemStart.Unavailable(item)
             }
         }
+
+    /**
+     * Resolves every item's detail through the same [permits] width and the
+     * same [resolveDetail] the batch start rides, emitting one
+     * `(item, detail)` pair per item AS IT LANDS (completion order, not
+     * input order — the playlist estimate sums what it has and shows the
+     * rest as pending). A resolve that throws (non-cancellation) emits a
+     * null detail for that item, never a failure of the flow — the
+     * estimate's "unknown size is advisory" contract. Cancelling the
+     * collector cancels the whole fan-out.
+     *
+     * No dedup here: [startAll]'s callers distinct their own lists (the
+     * playlist estimate distincts by id before calling), so this verb
+     * resolves exactly the list it is handed, item for item.
+     */
+    fun resolveDetails(items: List<MediaItem>): Flow<Pair<MediaItem, MediaDetail?>> = channelFlow {
+        for (item in items) {
+            launch {
+                permits.withPermit {
+                    val detail = try {
+                        resolveDetail(item.id)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to resolve ${item.id} (${item.name})", e)
+                        null
+                    }
+                    send(item to detail)
+                }
+            }
+        }
+    }
 
     private companion object {
         const val TAG = "BatchDownloadCore"

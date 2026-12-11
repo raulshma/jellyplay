@@ -1,10 +1,12 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.SonarrSeriesOperations
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +72,14 @@ class ManageSeriesViewModel internal constructor(
     private var loadedSeriesId: String? = null
     private var loadJob: kotlinx.coroutines.Job? = null
 
+    /**
+     * The load/refresh poke's epoch ([RefreshEpoch]): every non-deduped load
+     * and every refresh bumps it synchronously, so a slower earlier landing
+     * cannot overwrite the newest window's episodes/error/loading writes
+     * (refresh is an untracked launch, so job identity alone cannot stop it).
+     */
+    private val refreshEpoch = RefreshEpoch()
+
     /** The single command funnel — routes each intent to its private handler. */
     fun onEvent(event: ManageSeriesUiEvent) {
         when (event) {
@@ -93,7 +103,10 @@ class ManageSeriesViewModel internal constructor(
     /** Loads the series detail (for the tvdb id) then the Sonarr episodes. */
     private fun load(seriesId: String) {
         // Dedupe a reload for the same series while one is already in flight.
+        // The return comes BEFORE the epoch bump: a deduped reload must not
+        // stale the in-flight load it deduped against.
         if (loadedSeriesId == seriesId && loadJob?.isActive == true) return
+        val epoch = refreshEpoch.bump()
         loadedSeriesId = seriesId
         _uiState.update { ManageSeriesUiState(isLoading = true) }
         loadJob = launch {
@@ -101,63 +114,79 @@ class ManageSeriesViewModel internal constructor(
             val detailResult = detailFeed.getMediaDetail(seriesId, force = false)
             val detail = detailResult.getOrNull()
             if (detailResult.isFailure || detail == null) {
-                _uiState.update {
-                    it.copy(isLoading = false, error = strings.get(Res.string.detail_manage_series_load_error))
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update {
+                        it.copy(isLoading = false, error = strings.get(Res.string.detail_manage_series_load_error))
+                    }
                 }
                 return@launch
             }
             val resolvedTvdb = detail.providerIds["tvdb"]?.toIntOrNull()
             if (resolvedTvdb == null) {
-                _uiState.update {
-                    it.copy(isLoading = false, error = strings.get(Res.string.detail_manage_series_no_tvdb))
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update {
+                        it.copy(isLoading = false, error = strings.get(Res.string.detail_manage_series_no_tvdb))
+                    }
                 }
                 return@launch
             }
-            tvdbId = resolvedTvdb
+            // Token-guarded: a superseded load must not overwrite the id the
+            // newer load (and refresh()) reads.
+            if (refreshEpoch.isCurrent(epoch)) tvdbId = resolvedTvdb
 
             // 2. Resolve the owning Sonarr server.
             val resolutionResult = sonarr.resolveSonarrSeries(resolvedTvdb)
             val resolution = resolutionResult.getOrNull()
             if (resolutionResult.isFailure || resolution == null) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = strings.get(Res.string.detail_manage_series_not_tracked),
-                    )
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = strings.get(Res.string.detail_manage_series_not_tracked),
+                        )
+                    }
                 }
                 return@launch
             }
 
-            // 3. Fetch episodes.
-            _uiState.update { it.copy(series = resolution) }
-            loadEpisodesInternal()
+            // 3. Fetch episodes — inside the load job, so the dedupe above
+            // covers this leg while it is in flight.
+            if (refreshEpoch.isCurrent(epoch)) {
+                _uiState.update { it.copy(series = resolution) }
+            }
+            loadEpisodesInternal(epoch)
         }
     }
 
     /** Re-fetches episodes from Sonarr and recomputes the season grouping. */
     private fun refresh() {
         val tvdb = tvdbId ?: return
+        val epoch = refreshEpoch.bump()
         launch {
             val result = sonarr.getSonarrEpisodes(tvdb)
             result.onSuccess { episodes ->
-                _uiState.update {
-                    it.copy(
-                        episodesBySeason = groupBySeason(episodes),
-                        error = null,
-                        isLoading = false,
-                    )
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update {
+                        it.copy(
+                            episodesBySeason = groupBySeason(episodes),
+                            error = null,
+                            isLoading = false,
+                        )
+                    }
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(error = UserErrorMessages.resolve(e, "Couldn't load episodes from Sonarr.")) }
+                if (refreshEpoch.isCurrent(epoch)) {
+                    _uiState.update { it.copy(error = UserErrorMessages.resolve(e, "Couldn't load episodes from Sonarr.")) }
+                }
             }
         }
     }
 
-    private fun loadEpisodesInternal() {
+    private suspend fun loadEpisodesInternal(epoch: Int) {
         val tvdb = tvdbId ?: return
-        launch {
-            val result = sonarr.getSonarrEpisodes(tvdb)
-            result.onSuccess { episodes ->
+        val result = sonarr.getSonarrEpisodes(tvdb)
+        result.onSuccess { episodes ->
+            if (refreshEpoch.isCurrent(epoch)) {
                 _uiState.update {
                     val bySeason = groupBySeason(episodes)
                     it.copy(
@@ -169,7 +198,9 @@ class ManageSeriesViewModel internal constructor(
                         error = null,
                     )
                 }
-            }.onFailure { e ->
+            }
+        }.onFailure { e ->
+            if (refreshEpoch.isCurrent(epoch)) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -189,8 +220,10 @@ class ManageSeriesViewModel internal constructor(
             sonarr.monitorSonarrEpisodes(tvdb, listOf(episode.id), newMonitored)
                 .onSuccess { refresh() }
                 .onFailure { e ->
-                    // Revert on failure.
-                    _uiState.update { it.updateEpisode(episode) }
+                    // Field-restore on failure: only the monitored flag reverts,
+                    // patched onto the current row so any intervening change to
+                    // the row survives.
+                    _uiState.update { it.restoreEpisodeMonitored(episode.id, episode.monitored) }
                     messageChannel.trySend(
                         ManageSeriesMessage.Text(UserErrorMessages.resolve(e, "Couldn't update monitoring.")),
                     )
@@ -206,8 +239,8 @@ class ManageSeriesViewModel internal constructor(
      * [failureFallback]. The optimistic monitor toggles (no busy slot —
      * revert-on-failure only) and [confirmDeleteEpisode] (its
      * isDeleting/pendingDelete settle after the arms) deliberately stay
-     * hand-written. Nothing is caught: a throwing [action] propagates
-     * exactly as the hand-written ladders let it.
+     * hand-written. Nothing is caught: a throwing [action] settles
+     * `actionTarget = null` in the runner's finally and then rethrows.
      */
     private fun runSeriesAction(
         target: ActionTarget,
@@ -217,17 +250,20 @@ class ManageSeriesViewModel internal constructor(
     ) {
         _uiState.update { it.copy(actionTarget = target) }
         launch {
-            action()
-                .onSuccess {
+            runBusyAction(
+                action = action,
+                onSuccess = {
                     _uiState.update { it.copy(actionTarget = null) }
                     messageChannel.trySend(ManageSeriesMessage.Text(successMessage))
-                }
-                .onFailure { e ->
+                },
+                onFailure = { e ->
                     _uiState.update { it.copy(actionTarget = null) }
                     messageChannel.trySend(
                         ManageSeriesMessage.Text(UserErrorMessages.resolve(e, failureFallback)),
                     )
-                }
+                },
+                settle = { _uiState.update { it.copy(actionTarget = null) } },
+            )
         }
     }
 
@@ -291,6 +327,10 @@ class ManageSeriesViewModel internal constructor(
         if (seasonEps.isEmpty()) return
         // Monitor all if any unmonitored; unmonitor all if all monitored.
         val targetMonitored = seasonEps.any { !it.monitored }
+        // Per-episode snapshot for the failure revert: restoring by id keeps
+        // a mixed season mixed (a blanket flip to !targetMonitored would
+        // unmonitor episodes that were already monitored).
+        val monitoredSnapshot = seasonEps.associate { it.id to it.monitored }
         _uiState.update {
             it.updateSeason(seasonNumber) { ep -> ep.copy(monitored = targetMonitored) }
         }
@@ -298,9 +338,11 @@ class ManageSeriesViewModel internal constructor(
             sonarr.monitorSonarrEpisodes(tvdb, seasonEps.map { it.id }, targetMonitored)
                 .onSuccess { refresh() }
                 .onFailure { e ->
-                    // Revert.
+                    // Revert each episode to its own pre-toggle monitored flag.
                     _uiState.update {
-                        it.updateSeason(seasonNumber) { ep -> ep.copy(monitored = !targetMonitored) }
+                        it.updateSeason(seasonNumber) { ep ->
+                            ep.copy(monitored = monitoredSnapshot[ep.id] ?: ep.monitored)
+                        }
                     }
                     messageChannel.trySend(
                         ManageSeriesMessage.Text(UserErrorMessages.resolve(e, "Couldn't update monitoring.")),

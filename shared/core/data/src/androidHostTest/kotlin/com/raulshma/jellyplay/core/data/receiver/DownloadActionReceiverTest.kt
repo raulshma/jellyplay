@@ -112,7 +112,6 @@ class DownloadActionReceiverTest {
         // DownloadRepositoryImpl.resumeDownload — the receiver dispatches it
         // alone, never a receiver-local resume+enqueue pair.
         coVerify(timeout = 5000, exactly = 1) { downloadRepository.resumeDownload("dl-1") }
-        coVerify(timeout = 5000, exactly = 0) { downloadRepository.enqueueDownload(any()) }
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
 import com.raulshma.jellyplay.core.model.Playlist
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.MutableComposeState
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import com.raulshma.jellyplay.feature.music.collection.SimpleListCollection
 import kotlinx.coroutines.flow.StateFlow
 
@@ -158,7 +159,8 @@ internal sealed interface PlaylistMutationFailurePolicy {
  * [PlaylistDetailViewModel]: raise the in-flight [guard], clear the stale
  * [errorState], run [command], settle through [onSuccess] on success, and on
  * failure surface [errorOf] under the site's declared [failurePolicy]. The
- * guard always drops again on the way out. Callers keep their optimistic
+ * guard always drops again on the way out — in the runner's finally, so also
+ * on a throw or cancellation. Callers keep their optimistic
  * pre-state and their `launch` wiring — this owns only the choreography
  * around the command, so the per-site settle arms stay explicit.
  */
@@ -170,15 +172,19 @@ internal suspend fun <E> runPlaylistMutation(
     onSuccess: () -> Unit = {},
     command: suspend () -> Result<*>,
 ) {
-    guard.value = true
-    errorState.value = null
-    command()
-        .onSuccess { onSuccess() }
-        .onFailure { throwable ->
+    runBusyAction(
+        start = {
+            guard.value = true
+            errorState.value = null
+        },
+        action = command,
+        onSuccess = { onSuccess() },
+        onFailure = { throwable ->
             errorState.value = errorOf(throwable)
             (failurePolicy as? PlaylistMutationFailurePolicy.Reload)?.rollback?.invoke()
-        }
-    guard.value = false
+        },
+        settle = { guard.value = false },
+    )
 }
 
 /**

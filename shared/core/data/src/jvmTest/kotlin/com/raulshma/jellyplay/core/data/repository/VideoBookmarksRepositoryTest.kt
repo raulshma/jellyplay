@@ -120,31 +120,35 @@ class VideoBookmarksRepositoryTest {
 
     private lateinit var scope: CoroutineScope
     private lateinit var dataStoreFile: okio.Path
+    private lateinit var dataStore: androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>
     private lateinit var routes: FakeRoutes
     private lateinit var repo: VideoBookmarksRepositoryImpl
+
+    private fun statusStore() = mockk<JellyPlayPluginStatusStore> {
+        every { status } returns MutableStateFlow(JellyPlayPluginStatus.AVAILABLE)
+        every { hasFeature(any()) } returns true
+        coEvery { ensureAvailable() } returns true
+    }
+
+    private fun buildRepo(repoRoutes: FakeRoutes = FakeRoutes()) = VideoBookmarksRepositoryImpl(
+        routes = repoRoutes,
+        statusStore = statusStore(),
+        featureGate = null,
+        dataStore = dataStore,
+        scope = scope,
+    )
 
     @Before
     fun setup() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val tempDir = Files.createTempDirectory("video-bookmarks-test").toFile()
         dataStoreFile = java.io.File(tempDir, "video.preferences_pb").absolutePath.toPath()
-        val dataStore = PreferenceDataStoreFactory.createWithPath(
+        dataStore = PreferenceDataStoreFactory.createWithPath(
             scope = scope,
             produceFile = { dataStoreFile },
         )
-        val statusStore = mockk<JellyPlayPluginStatusStore> {
-            every { status } returns MutableStateFlow(JellyPlayPluginStatus.AVAILABLE)
-            every { hasFeature(any()) } returns true
-            coEvery { ensureAvailable() } returns true
-        }
         routes = FakeRoutes()
-        repo = VideoBookmarksRepositoryImpl(
-            routes = routes,
-            statusStore = statusStore,
-            featureGate = null,
-            dataStore = dataStore,
-            scope = scope,
-        )
+        repo = buildRepo(routes)
     }
 
     @After
@@ -199,5 +203,35 @@ class VideoBookmarksRepositoryTest {
         repo.delete(first.id)
         assertTrue(repo.bookmarks.value.isEmpty())
         assertTrue(routes.rows.isEmpty())
+    }
+
+    @Test
+    fun upsert_ServerFailure_PersistsLocalRowAcrossRestart() = runBlocking {
+        routes.failWrites = true
+        val local = repo.upsert(null, "item-1", 1_000, label = "Offline pin")
+        assertTrue(routes.rows.isEmpty())
+
+        // Fresh impl over the same file: refresh merges the (empty) server
+        // state over the hydrated mirror — the offline row must survive.
+        val restored = buildRepo()
+        restored.refresh()
+        assertEquals(listOf(local.id), restored.bookmarks.value.map { it.id })
+        assertEquals("Offline pin", restored.bookmarks.value.single().label)
+    }
+
+    @Test
+    fun relink_ServerFailure_PersistsLocalRowAcrossRestart() = runBlocking {
+        val created = repo.upsert(null, "item-1", 1_000, label = "Pin")
+
+        routes.failWrites = true
+        val relinked = repo.relink(created.id, "item-2", tmdbId = "42")
+        assertEquals("item-2", relinked?.itemId)
+
+        val restored = buildRepo()
+        restored.refresh()
+        val row = restored.bookmarks.value.single()
+        assertEquals(created.id, row.id)
+        assertEquals("item-2", row.itemId)
+        assertEquals("42", row.tmdbId)
     }
 }

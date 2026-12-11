@@ -11,17 +11,17 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Rule
 
@@ -78,10 +78,9 @@ class AdminBackupsViewModelTest {
         val viewModel = AdminBackupsViewModel(backupRepository, authRepository)
         advanceUntilIdle()
 
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
         assertTrue(viewModel.state.value.isSupported)
         assertEquals(listOf(backup), viewModel.state.value.backups)
-        assertNull(viewModel.state.value.error)
     }
 
     @Test
@@ -92,9 +91,8 @@ class AdminBackupsViewModelTest {
         val viewModel = AdminBackupsViewModel(backupRepository, authRepository)
         advanceUntilIdle()
 
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
         assertFalse(viewModel.state.value.isSupported)
-        assertNull(viewModel.state.value.error)
     }
 
     @Test
@@ -105,7 +103,81 @@ class AdminBackupsViewModelTest {
         val viewModel = AdminBackupsViewModel(backupRepository, authRepository)
         advanceUntilIdle()
 
-        assertEquals("offline", viewModel.state.value.error)
+        assertEquals(AdminBackupsLoadPhase.Failed("offline"), viewModel.state.value.loadPhase)
+    }
+
+    @Test
+    fun `refresh raises Refreshing only from Ready`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = AdminBackupsViewModel(backupRepository, authRepository)
+        advanceUntilIdle()
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
+
+        // From Ready: Refreshing stands for the whole gated flight.
+        val readyGate = CompletableDeferred<Result<AdminBackupsSnapshot>>()
+        coEvery { backupRepository.getBackupsSnapshot() } coAnswers { readyGate.await() }
+        viewModel.refresh()
+        runCurrent()
+        assertEquals(AdminBackupsLoadPhase.Refreshing, viewModel.state.value.loadPhase)
+        readyGate.complete(Result.success(AdminBackupsSnapshot(backups = listOf(backup))))
+        advanceUntilIdle()
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
+
+        // From Failed: no Refreshing raise — the error face stands for the
+        // flight (the Devices fold).
+        coEvery { backupRepository.getBackupsSnapshot() } returns
+            Result.failure(RuntimeException("offline"))
+        viewModel.loadBackups()
+        advanceUntilIdle()
+        assertEquals(AdminBackupsLoadPhase.Failed("offline"), viewModel.state.value.loadPhase)
+
+        val failedGate = CompletableDeferred<Result<AdminBackupsSnapshot>>()
+        coEvery { backupRepository.getBackupsSnapshot() } coAnswers { failedGate.await() }
+        viewModel.refresh()
+        runCurrent()
+        assertEquals(AdminBackupsLoadPhase.Failed("offline"), viewModel.state.value.loadPhase)
+        failedGate.complete(Result.success(AdminBackupsSnapshot(backups = listOf(backup))))
+        advanceUntilIdle()
+        // The shared fetch's success never clears the shown failure.
+        assertEquals(AdminBackupsLoadPhase.Failed("offline"), viewModel.state.value.loadPhase)
+    }
+
+    @Test
+    fun `null-message refresh failure settles Ready and mints no Failed`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = AdminBackupsViewModel(backupRepository, authRepository)
+        advanceUntilIdle()
+
+        coEvery { backupRepository.getBackupsSnapshot() } returns
+            Result.failure(RuntimeException(null as String?))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
+    }
+
+    @Test
+    fun `create start clears a shown failure in flight via errorCleared`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { backupRepository.getBackupsSnapshot() } returns
+            Result.failure(RuntimeException("offline"))
+        val viewModel = AdminBackupsViewModel(backupRepository, authRepository)
+        advanceUntilIdle()
+        assertEquals(AdminBackupsLoadPhase.Failed("offline"), viewModel.state.value.loadPhase)
+
+        // Park the create mid-flight: the start fold has already cleared
+        // Failed to Ready while isCreating stands.
+        val gate = CompletableDeferred<Result<ServerBackup>>()
+        coEvery { backupRepository.createBackup(any()) } coAnswers { gate.await() }
+        viewModel.createBackup(BackupComponentOptions(metadata = true, database = true))
+        runCurrent()
+
+        assertTrue(viewModel.state.value.isCreating)
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
+
+        coEvery { backupRepository.getBackupsSnapshot() } returns
+            Result.success(AdminBackupsSnapshot(backups = listOf(backup)))
+        gate.complete(Result.success(backup))
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.isCreating)
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 
     @Test
@@ -128,7 +200,7 @@ class AdminBackupsViewModelTest {
         // init load + the post-create refresh.
         coVerify(exactly = 2) { backupRepository.getBackupsSnapshot() }
         assertFalse(viewModel.state.value.isCreating)
-        assertNull(viewModel.state.value.error)
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 
     // ── Restore state machine (fire → poll → recover) ──
@@ -163,7 +235,7 @@ class AdminBackupsViewModelTest {
         // Boolean beside it (v0.11.10 cohort: `Restoring && restoreComplete`
         // is unrepresentable now).
         assertEquals(RestorePhase.Complete, viewModel.state.value.restorePhase)
-        assertNull(viewModel.state.value.error)
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 
     @Test
@@ -177,7 +249,7 @@ class AdminBackupsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(RestorePhase.Idle, viewModel.state.value.restorePhase)
-        assertNotNull(viewModel.state.value.error)
+        assertEquals(AdminBackupsLoadPhase.Failed("denied"), viewModel.state.value.loadPhase)
         coVerify(exactly = 0) { authRepository.probeServer(any()) }
         coVerify(exactly = 0) { authRepository.restoreSession() }
     }
@@ -198,7 +270,7 @@ class AdminBackupsViewModelTest {
         // The unreachable-server feedback is the phase's terminal variant —
         // the screen localizes it; the VM carries no user-facing text.
         assertEquals(RestorePhase.ServerUnreachable, viewModel.state.value.restorePhase)
-        assertNull(viewModel.state.value.error)
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 
     @Test
@@ -237,7 +309,7 @@ class AdminBackupsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(RestorePhase.Idle, viewModel.state.value.restorePhase)
-        assertNull(viewModel.state.value.error)
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
         assertTrue(viewModel.state.value.isSupported)
     }
 
@@ -283,6 +355,56 @@ class AdminBackupsViewModelTest {
         // banner standing — legacy `restoreComplete` behavior.
         viewModel.loadBackups()
         advanceUntilIdle()
+        assertEquals(RestorePhase.Complete, viewModel.state.value.restorePhase)
+    }
+
+    @Test
+    fun `a reload in flight clears ServerUnreachable at its start but keeps Complete standing`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = AdminBackupsViewModel(backupRepository, authRepository)
+        advanceUntilIdle()
+        coEvery { backupRepository.restoreBackup(any()) } returns Result.success(Unit)
+
+        // ServerUnreachable leg: the poll budget exhausts.
+        coEvery { authRepository.probeServer(serverAddress) } returns
+            Result.failure(RuntimeException("down forever"))
+        viewModel.restoreBackup("jf.zip")
+        advanceUntilIdle()
+        assertEquals(RestorePhase.ServerUnreachable, viewModel.state.value.restorePhase)
+
+        // Gated reload: the load START fold clears the unreachable outcome
+        // while the reload is still in flight, not only at its settle.
+        val unreachableGate = CompletableDeferred<Result<AdminBackupsSnapshot>>()
+        coEvery { backupRepository.getBackupsSnapshot() } coAnswers { unreachableGate.await() }
+        viewModel.loadBackups()
+        advanceUntilIdle()
+        assertEquals(AdminBackupsLoadPhase.Loading, viewModel.state.value.loadPhase)
+        assertEquals(RestorePhase.Idle, viewModel.state.value.restorePhase, "the load start clears ServerUnreachable immediately")
+
+        unreachableGate.complete(Result.success(AdminBackupsSnapshot(backups = listOf(backup))))
+        advanceUntilIdle()
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
+        assertEquals(RestorePhase.Idle, viewModel.state.value.restorePhase)
+
+        // Complete leg: a successful restore, then a gated reload keeps
+        // the success phase standing for the whole flight.
+        coEvery { authRepository.probeServer(serverAddress) } returns
+            Result.success(ServerInfo(id = "server-1", name = "Jelly", address = serverAddress))
+        coEvery { backupRepository.getBackupsSnapshot() } returns
+            Result.success(AdminBackupsSnapshot(backups = listOf(backup)))
+        viewModel.restoreBackup("jf.zip")
+        advanceUntilIdle()
+        assertEquals(RestorePhase.Complete, viewModel.state.value.restorePhase)
+
+        val completeGate = CompletableDeferred<Result<AdminBackupsSnapshot>>()
+        coEvery { backupRepository.getBackupsSnapshot() } coAnswers { completeGate.await() }
+        viewModel.loadBackups()
+        advanceUntilIdle()
+        assertEquals(AdminBackupsLoadPhase.Loading, viewModel.state.value.loadPhase)
+        assertEquals(RestorePhase.Complete, viewModel.state.value.restorePhase, "Complete deliberately survives the reload flight")
+
+        completeGate.complete(Result.success(AdminBackupsSnapshot(backups = listOf(backup))))
+        advanceUntilIdle()
+        assertEquals(AdminBackupsLoadPhase.Ready, viewModel.state.value.loadPhase)
         assertEquals(RestorePhase.Complete, viewModel.state.value.restorePhase)
     }
 }

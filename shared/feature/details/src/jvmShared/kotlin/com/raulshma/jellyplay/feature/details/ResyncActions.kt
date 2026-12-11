@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.sync.OfflineSyncManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,6 +88,8 @@ internal class ResyncActions(
                         result.steps.lastOrNull { step -> !step.success }?.message ?: "Resync failed",
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ResyncUiState.Error(UserErrorMessages.resolve(e, "Resync failed"))
             }
@@ -130,6 +133,8 @@ internal class ResyncActions(
                         ResyncUiState.Error(result.error ?: "Re-download failed")
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ResyncUiState.Error(UserErrorMessages.resolve(e, "Re-download failed"))
             }

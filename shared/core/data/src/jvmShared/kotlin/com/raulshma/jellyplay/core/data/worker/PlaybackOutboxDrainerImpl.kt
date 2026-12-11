@@ -8,6 +8,7 @@ import com.raulshma.jellyplay.core.data.repository.MediaCacheInvalidator
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.OfflineWatchedReads
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
+import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxAttemptWrites
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEntry
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxEventType
 import com.raulshma.jellyplay.core.data.repository.PlaybackOutboxIntentReads
@@ -18,8 +19,9 @@ import kotlinx.coroutines.sync.Semaphore
 
 /**
  * The moved PlaybackSyncWorker drain body (verbatim, one mechanical fold:
- * `runAttemptCount` became the [PlaybackOutboxDrainer.drainOnce] attempt
- * parameter, and the hand-rolled semaphore + async/awaitAll reconcile ladder
+ * `runAttemptCount` became each entry's persisted `attempts` count — its
+ * pre-increment value at drain time is the old index, so the dead-letter
+ * failure counts are unchanged — and the hand-rolled semaphore + async/awaitAll reconcile ladder
  * folded onto the shared [mapConcurrent] primitive — same permits, same
  * launch shape, same any-folds). `android.util.Log` became the module's Log
  * facade; the notification call sites became [PlaybackOutboxDrainer.Notifier]
@@ -29,6 +31,7 @@ import kotlinx.coroutines.sync.Semaphore
 class PlaybackOutboxDrainerImpl(
     private val outbox: PlaybackOutboxRepository,
     private val outboxIntentReads: PlaybackOutboxIntentReads,
+    private val outboxAttemptWrites: PlaybackOutboxAttemptWrites,
     private val outboxReplay: PlaybackOutboxReplay,
     private val offlineModeManager: OfflineModeManager,
     private val playedStateSync: PlayedStateSync,
@@ -65,7 +68,7 @@ class PlaybackOutboxDrainerImpl(
     private val notifier: PlaybackOutboxDrainer.Notifier = PlaybackOutboxDrainer.Notifier.NONE,
 ) : PlaybackOutboxDrainer {
 
-    override suspend fun drainOnce(attempt: Int): PlaybackOutboxDrainer.DrainResult {
+    override suspend fun drainOnce(): PlaybackOutboxDrainer.DrainResult {
         if (offlineModeManager.isOffline) {
             // A manual offline setting is not a transient delivery failure.
             // Finish this run so it cannot occupy the unique one-shot slot with
@@ -108,7 +111,7 @@ class PlaybackOutboxDrainerImpl(
         var anyFailure = false
         var deadLetteredCount = 0
         if (pending.isNotEmpty()) {
-            val entries = drainPendingEntries(pending, playedIntentItemIds, reconciledItems, attempt)
+            val entries = drainPendingEntries(pending, playedIntentItemIds, reconciledItems)
             anyFailure = entries.anyFailure
             deadLetteredCount = entries.deadLetteredCount
             anyFailure = pushDerivedWatchedFlips(derivedWatchedItemIds, reconciledItems, selfAnnouncedItemIds) || anyFailure
@@ -258,7 +261,6 @@ class PlaybackOutboxDrainerImpl(
         pending: List<PlaybackOutboxEntry>,
         playedIntentItemIds: Set<String>,
         reconciledItems: MutableSet<String>,
-        attempt: Int,
     ): EntryDrainOutcome {
         var anyFailure = false
         var deadLetteredCount = 0
@@ -280,13 +282,25 @@ class PlaybackOutboxDrainerImpl(
                 reconciledItems.add(entry.itemId)
             } else {
                 val budget = if (entry.eventType in USER_INTENT_EVENT_TYPES) MAX_INTENT_RETRIES else MAX_RETRIES
-                when (WorkerRetryVerdict.of(attempt, budget)) {
+                // Persist this failure, then fold the PRE-increment count:
+                // entry.attempts at drain time is the WorkManager
+                // runAttemptCount index it replaces (0 on the row's first
+                // drain, 1 on its second, ...), so dead-lettering lands on
+                // exactly the same failures as before — telemetry on the
+                // 4th failed replay (pre-increment attempts == MAX_RETRIES),
+                // intents on the 11th. Folding the post-increment count
+                // instead would dead-letter one failure early on both.
+                // The increment still lands on the exhausting failure, so
+                // a dead row's attempts == its failed-replay count.
+                val verdict = WorkerRetryVerdict.of(entry.attempts, budget)
+                outboxAttemptWrites.incrementAttempts(entry.id)
+                when (verdict) {
                     WorkerRetryVerdict.Exhausted -> {
                         Log.w(
                             TAG,
                             "Dead-lettering outbox entry ${entry.id} " +
                                 "(item=${entry.itemId}, type=${entry.eventType}) " +
-                                "after $budget attempts",
+                                "after ${entry.attempts + 1} failed replays (budget $budget)",
                         )
                         outbox.markDeadLetter(entry.id)
                         deadLetteredCount++

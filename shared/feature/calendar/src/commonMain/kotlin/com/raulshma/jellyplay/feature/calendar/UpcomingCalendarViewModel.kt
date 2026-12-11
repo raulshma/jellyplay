@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.calendar
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.repository.ArrCalendarUnmonitoredRefresher
 import com.raulshma.jellyplay.core.data.repository.ArrPluginCatalog
@@ -55,6 +56,61 @@ private data class EnrichedCalendarArt(
 )
 
 /**
+ * The calendar load STATUS — the sealed slot that replaced the former
+ * `isLoading` / `error` pair (convention §1). A status slot BESIDE the
+ * `items` list, deliberately not payload-carrying: the month collector
+ * (arr + Shoko merge) is a second writer of the list, publishing on its
+ * own cadence including mid-refresh, so the payload cannot live on the
+ * phase without breaking that publish. The phase decides only which face
+ * renders (delayed-loading / error / content — folded with the
+ * beside-list's emptiness exactly as the former fields were); the list
+ * itself stays [UpcomingCalendarUiState.items] under every arm.
+ *
+ * Declared encodings, pinned across the calendar suites:
+ *
+ *  - **Publish clears the error** (preserved verbatim): a collector
+ *    publish folds [Failed] back to [Ready] and never touches [Loading]
+ *    — the former writes cleared the error field only. A publish landing
+ *    during a refresh's settle tail likewise suppresses that refresh's
+ *    held failure (the publish-epoch guard), as the former `error = null`
+ *    suppressed the parked error. The window-change writes (month/date/
+ *    view swaps) fold the same way and supersede any in-flight refresh
+ *    via the window epoch, so no held failure of theirs survives either.
+ *  - A failure whose exception carries NO message mints no [Failed] arm —
+ *    the former `error = null` fell through to the content face, so a
+ *    null-message failure settles [Ready].
+ *  - [Failed] is minted only at the settle, after the server-resolution
+ *    tail — the former precedence (the loading rung before the error) kept
+ *    the delayed-loading face up beside the parked error until that settle
+ *    dropped the flag. The failure is held locally through `refresh()` so
+ *    the phase stays [Loading] across the tail; minting instantly would
+ *    flip an empty window to the error face for that window.
+ */
+@Immutable
+sealed interface UpcomingCalendarLoadPhase {
+    /** A refresh is in flight — the delayed-loading face over an empty window, pull-to-refresh over a populated one. */
+    data object Loading : UpcomingCalendarLoadPhase
+
+    /** The last refresh settled — the content face over [UpcomingCalendarUiState.items]. */
+    data object Ready : UpcomingCalendarLoadPhase
+
+    /** A refresh failed with a message — the error face over an empty window; invisible over a populated one, as the former stranded `error` was, until the next publish clears it. */
+    data class Failed(val message: String) : UpcomingCalendarLoadPhase
+}
+
+/**
+ * The former `error = null` writes, as one fold: a shown [Failed] clears
+ * to [Ready]; [UpcomingCalendarLoadPhase.Loading] is preserved (those
+ * writes never dropped the loading flag), as is [UpcomingCalendarLoadPhase.Ready].
+ */
+private fun UpcomingCalendarUiState.errorCleared(): UpcomingCalendarUiState =
+    if (loadPhase is UpcomingCalendarLoadPhase.Failed) {
+        copy(loadPhase = UpcomingCalendarLoadPhase.Ready)
+    } else {
+        this
+    }
+
+/**
  * Whole-screen state for the Upcoming Calendar: view mode, presentation style,
  * active dates, combinable OR/AND/NOT filters, preference toggles (first day of
  * week, 12h/24h time, unmonitored items), and per-item flags (watchlist/watched/
@@ -73,8 +129,7 @@ data class UpcomingCalendarUiState(
     val use24hTime: Boolean = false,
     val includeUnmonitored: Boolean = true,
     val itemFlags: Map<String, CalendarItemFlags> = emptyMap(),
-    val isLoading: Boolean = false,
-    val error: String? = null,
+    val loadPhase: UpcomingCalendarLoadPhase = UpcomingCalendarLoadPhase.Ready,
     val noServers: Boolean = false,
     // Shoko source: master toggle + excluded episode types, and the
     // configured-instance facts the filter row + row links read.
@@ -175,9 +230,24 @@ class UpcomingCalendarViewModel(
      * epoch is stale: its error/settle/scratch writes must not land in the new
      * window — even when the restart spans the same dates (e.g. the
      * restart-without-window-change of [setShowShoko]), where a window-match
-     * check alone would let the stale write through.
+     * check alone would let the stale write through. The shared
+     * [RefreshEpoch] holder (core:concurrency) — formerly a bare `Int`
+     * beside five raw compares at the collector/fetch/refresh guards.
      */
-    private var refreshEpoch: Int = 0
+    private val refreshEpoch = RefreshEpoch()
+
+    /**
+     * Monotonic publish generation, bumped by every publish that lands
+     * ([publishItems] past its window guard). A refresh captures it when
+     * its failure is held and mints [UpcomingCalendarLoadPhase.Failed] at
+     * the settle only if it is still current: a publish during the settle
+     * tail wrote `error = null` at HEAD, suppressing the parked error a
+     * held failure would otherwise resurrect. The window-change
+     * `errorCleared()` writes need no bump here — each restarts the
+     * collector (bumping [refreshEpoch]) and starts a fresh refresh, so
+     * the superseded refresh's settle is already epoch-guarded out.
+     */
+    private val publishEpoch = RefreshEpoch()
 
     private var flagsIndex: CalendarFlagsIndex = CalendarFlagsIndex()
 
@@ -242,11 +312,11 @@ class UpcomingCalendarViewModel(
     }
 
     private fun startMonthCollector() {
-        refreshEpoch++
+        refreshEpoch.bump()
         monthCollectorJob?.cancel()
         lastArrItems = emptyList()
         lastShokoEpisodes = emptyList()
-        val epoch = refreshEpoch
+        val epoch = refreshEpoch.capture()
         monthCollectorJob = launch {
             val month = _state.value.visibleMonth
             val (from, to) = activeWindow(_state.value)
@@ -259,7 +329,7 @@ class UpcomingCalendarViewModel(
             // scratch would otherwise contaminate the next publish.
             launch { fetchShokoWindow(from, to, month, epoch) }
             arrRepository.calendar(from, to).collect { items ->
-                if (epoch == refreshEpoch) {
+                if (refreshEpoch.isCurrent(epoch)) {
                     lastArrItems = items
                     publishItems(from, to, month)
                 }
@@ -283,7 +353,13 @@ class UpcomingCalendarViewModel(
             emptyList()
         }
         val merged = (lastArrItems + shokoMapped).distinctBy { it.rowKey() }
-        _state.value = cur.copy(items = merged, error = null)
+        // A landed publish suppresses any error parked at HEAD — hence it
+        // bumps the publish epoch, suppressing a refresh's held failure
+        // captured against the previous epoch (see publishEpoch).
+        publishEpoch.bump()
+        // Publish clears a shown error (the fold above) and writes the
+        // merged window — elapsed loading state is untouched, as before.
+        _state.value = cur.copy(items = merged).errorCleared()
     }
 
     /**
@@ -296,13 +372,13 @@ class UpcomingCalendarViewModel(
         val servers = catalog.shokoServers().getOrDefault(emptyList())
         // A fetch captured against a superseded epoch must not write the
         // server facts or the episode scratch into the new window.
-        if (epoch != refreshEpoch) return
+        if (!refreshEpoch.isCurrent(epoch)) return
         _state.value = _state.value.copy(
             shokoConfigured = servers.isNotEmpty(),
             shokoServers = servers.associate { it.pluginServerId to it.baseUrl },
         )
         if (!_state.value.showShoko || servers.isEmpty()) {
-            if (epoch != refreshEpoch) return
+            if (!refreshEpoch.isCurrent(epoch)) return
             lastShokoEpisodes = emptyList()
             publishItems(from, to, month)
             return
@@ -310,7 +386,7 @@ class UpcomingCalendarViewModel(
         val episodes = servers.flatMap { server ->
             catalog.shokoEpisodes(server.pluginServerId, from, to).getOrDefault(emptyList())
         }
-        if (epoch != refreshEpoch) return
+        if (!refreshEpoch.isCurrent(epoch)) return
         lastShokoEpisodes = episodes
         publishItems(from, to, month)
     }
@@ -474,7 +550,7 @@ class UpcomingCalendarViewModel(
         // coroutine may run after a month/window change, and it must fetch
         // (and be judged against) the window it was issued for, not
         // whatever window is active when it happens to run.
-        val epoch = refreshEpoch
+        val epoch = refreshEpoch.capture()
         val capturedWindow = activeWindow()
         val capturedIncludeUnmonitored = _state.value.includeUnmonitored
         // The epoch is the stale-write guard: a collector restart bumps it
@@ -484,14 +560,21 @@ class UpcomingCalendarViewModel(
         // [setIncludeUnmonitored] arm, which restarts no collector) also
         // supersedes the refresh it replaces.
         fun isCurrent(): Boolean =
-            epoch == refreshEpoch &&
+            refreshEpoch.isCurrent(epoch) &&
                 capturedWindow == activeWindow() &&
                 capturedIncludeUnmonitored == _state.value.includeUnmonitored
         launch {
+            // The failure is held LOCAL to this refresh and minted as
+            // Failed only at the settle below (still current): the phase
+            // rides Loading through the server-resolution tail, as the
+            // former loading-rung-before-error precedence rendered it. A
+            // null message holds nothing (no Failed minted).
+            var heldFailureText: String? = null
+            var heldFailurePublishEpoch: Int? = null
             loadInto(
                 start = {
                     if (isCurrent()) {
-                        _state.value = _state.value.copy(isLoading = true, error = null)
+                        _state.value = _state.value.copy(loadPhase = UpcomingCalendarLoadPhase.Loading)
                     }
                 },
                 fetch = {
@@ -507,15 +590,34 @@ class UpcomingCalendarViewModel(
                     }
                 },
                 onSuccess = { },
-                onFailure = { if (isCurrent()) _state.value = _state.value.copy(error = it.message) },
+                onFailure = { e ->
+                    if (isCurrent()) {
+                        heldFailureText = e.message
+                        heldFailurePublishEpoch = publishEpoch.capture()
+                    }
+                },
             )
             val summary = arrRepository.resolveServers().getOrDefault(ArrServiceSummary())
             // A Shoko-only setup (bridge-configured, no direct *arr) still has a source.
             val shokoConfigured = _state.value.shokoConfigured ||
                 (arrPluginCatalog?.shokoServers()?.getOrDefault(emptyList())?.isNotEmpty() == true)
             if (isCurrent()) {
+                // The settle mints the held failure as Failed — unless a
+                // publish landed since it was held (publish epoch moved),
+                // which at HEAD suppressed the parked error outright;
+                // without a mint it folds Loading to Ready (a phase a
+                // publish since cleared/moved stands, as the former
+                // flag-drop settle left it).
+                val heldFailure = heldFailureText
+                    ?.takeIf { heldFailurePublishEpoch?.let { publishEpoch.isCurrent(it) } == true }
+                    ?.let { UpcomingCalendarLoadPhase.Failed(it) }
                 _state.value = _state.value.copy(
-                    isLoading = false,
+                    loadPhase = heldFailure
+                        ?: if (_state.value.loadPhase is UpcomingCalendarLoadPhase.Loading) {
+                            UpcomingCalendarLoadPhase.Ready
+                        } else {
+                            _state.value.loadPhase
+                        },
                     noServers = summary.isEmpty && !shokoConfigured,
                     shokoConfigured = shokoConfigured,
                 )
@@ -536,8 +638,7 @@ class UpcomingCalendarViewModel(
             visibleMonth = newMonth,
             selectedDate = newSelected,
             items = emptyList(),
-            error = null,
-        )
+        ).errorCleared()
         startMonthCollector()
         refresh()
     }
@@ -569,8 +670,7 @@ class UpcomingCalendarViewModel(
                     selectedDate = nextDate,
                     visibleMonth = nextDate.yearMonth,
                     items = emptyList(),
-                    error = null,
-                )
+                ).errorCleared()
                 startMonthCollector()
                 refresh()
             }
@@ -586,7 +686,7 @@ class UpcomingCalendarViewModel(
         val updated = old.copy(selectedDate = date, visibleMonth = newMonth)
         val newWindow = activeWindow(updated)
         if (oldWindow != newWindow) {
-            _state.value = updated.copy(items = emptyList(), error = null)
+            _state.value = updated.copy(items = emptyList()).errorCleared()
             startMonthCollector()
             refresh()
         } else {
@@ -605,7 +705,7 @@ class UpcomingCalendarViewModel(
         val updated = old.copy(visibleMonth = nowMonth, selectedDate = now)
         val newWindow = activeWindow(updated)
         if (oldWindow != newWindow || old.visibleMonth != nowMonth) {
-            _state.value = updated.copy(items = emptyList(), error = null)
+            _state.value = updated.copy(items = emptyList()).errorCleared()
             startMonthCollector()
             refresh()
         } else {
@@ -647,7 +747,7 @@ class UpcomingCalendarViewModel(
         val oldWindow = activeWindow(old)
         val updated = old.copy(viewMode = mode)
         val newWindow = activeWindow(updated)
-        _state.value = if (oldWindow != newWindow) updated.copy(items = emptyList(), error = null) else updated
+        _state.value = if (oldWindow != newWindow) updated.copy(items = emptyList()).errorCleared() else updated
         persistConfig { it.copy(viewMode = mode) }
         if (oldWindow != newWindow) {
             startMonthCollector()

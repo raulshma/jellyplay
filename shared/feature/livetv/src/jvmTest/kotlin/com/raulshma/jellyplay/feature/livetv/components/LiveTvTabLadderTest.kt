@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.livetv.components
 
 import com.raulshma.jellyplay.core.ui.components.PagedCollectionRung
+import com.raulshma.jellyplay.core.ui.message.UiMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -60,6 +61,61 @@ class LiveTvTabLadderTest {
         assertEquals(
             PagedCollectionRung.Content,
             liveTvTabRung(isLoading = false, hasError = true, isEmpty = false),
+        )
+    }
+
+    // ── Phase fold (the migrated tabs' overload) ─────────────────────────────
+
+    @Test
+    fun `phase Loading is the loading rung`() {
+        assertEquals(
+            PagedCollectionRung.InitialLoading,
+            liveTvTabRung(LiveTvTabPhase.Loading, isEmpty = true),
+        )
+    }
+
+    @Test
+    fun `phase Failed is the error rung`() {
+        assertEquals(
+            PagedCollectionRung.RefreshError,
+            liveTvTabRung(
+                LiveTvTabPhase.Failed(UiMessage.Raw("boom")),
+                isEmpty = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `phase Loaded folds on payload emptiness`() {
+        assertEquals(
+            PagedCollectionRung.Empty,
+            liveTvTabRung(LiveTvTabPhase.Loaded(emptyList<String>()), isEmpty = true),
+        )
+        assertEquals(
+            PagedCollectionRung.Content,
+            liveTvTabRung(LiveTvTabPhase.Loaded(listOf("row")), isEmpty = false),
+        )
+    }
+
+    @Test
+    fun `phase Refreshing over content is the content rung and never blanks the tab`() {
+        // The refresh-arm pin: Refreshing(stale) keeps the content rung (the
+        // scaffold raises the pull indicator from `phase is Refreshing`) —
+        // routing a reload over live rows to Loading would land on
+        // InitialLoading instead.
+        assertEquals(
+            PagedCollectionRung.Content,
+            liveTvTabRung(LiveTvTabPhase.Refreshing(listOf("stale")), isEmpty = false),
+        )
+    }
+
+    @Test
+    fun `phase Refreshing over an empty payload is the empty rung`() {
+        // The Programs throttled-reload-over-empty shape: the boolean ladder
+        // rendered Empty (refreshing raised, rows empty, no loading flag).
+        assertEquals(
+            PagedCollectionRung.Empty,
+            liveTvTabRung(LiveTvTabPhase.Refreshing(emptyList<String>()), isEmpty = true),
         )
     }
 

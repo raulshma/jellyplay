@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.model.MediaCleanupConfig
 import com.raulshma.jellyplay.core.model.ScanPhase
 import com.raulshma.jellyplay.core.model.ScanProgress
 import com.raulshma.jellyplay.core.model.UserInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -14,11 +15,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.suspendCoroutine
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -44,6 +48,13 @@ class MediaCleanupScanStateHolderTest {
     private var detectResult: Result<String> = Result.success("scan-1")
     private val progressFlows = mutableMapOf<String, MutableStateFlow<ScanProgress>>()
     private val resultJsons = mutableMapOf<String, String?>()
+    /**
+     * When true, scan-1's result load parks on a plain (non-cancellable)
+     * continuation captured in [scan1Continuation] instead of returning
+     * instantly — the cancellation test releases it after scan-2 lands.
+     */
+    private var parkScan1Result = false
+    private var scan1Continuation: Continuation<String?>? = null
     private val removedItemIds = mutableListOf<List<String>>()
     private var removeResult: Result<AuditLogEntry> = Result.success(AuditLogEntry(id = "audit-1"))
 
@@ -74,7 +85,13 @@ class MediaCleanupScanStateHolderTest {
         scanProgress = { scanId ->
             progressFlows.getOrPut(scanId) { MutableStateFlow(ScanProgress()) }
         },
-        scanResultJson = { scanId -> resultJsons[scanId] },
+        scanResultJson = { scanId ->
+            if (scanId == "scan-1" && parkScan1Result) {
+                suspendCoroutine { cont -> scan1Continuation = cont }
+            } else {
+                resultJsons[scanId]
+            }
+        },
         removeMediaItems = { itemIds, _, _ ->
             removedItemIds += itemIds
             removeResult
@@ -223,6 +240,38 @@ class MediaCleanupScanStateHolderTest {
 
         assertEquals("scan-2", holder.state.value.scanId)
         assertEquals(ScanPhase.COMPLETED, holder.state.value.scanProgress.phase)
+        assertEquals(listOf("a", "b", "c"), holder.state.value.rawScanResults.map { it.itemId })
+        assertTrue(holder.state.value.rawScanResults.none { it.itemId == "z" })
+    }
+
+    @Test
+    fun `cancelling a parked scan-1 result load does not clobber scan-2 results`() = runTest(mainDispatcher) {
+        // Scan 1 completes, but its result-JSON load parks on a non-cancellable
+        // continuation (a cancellable await would deliver the cancellation
+        // before scan-2's collector runs, hiding any post-cancel write).
+        parkScan1Result = true
+        detectResult = Result.success("scan-1")
+        progressFlows["scan-1"] = MutableStateFlow(ScanProgress(phase = ScanPhase.COMPLETED))
+        val holder = holder()
+        holder.startScan()
+        advanceUntilIdle()
+        assertNotNull(scan1Continuation)
+
+        // Scan 2 starts — cancelling scan 1's progress collector mid-load —
+        // and completes with its own results.
+        detectResult = Result.success("scan-2")
+        progressFlows["scan-2"] = MutableStateFlow(ScanProgress(phase = ScanPhase.COMPLETED))
+        resultJsons["scan-2"] = itemsJson
+        holder.startScan()
+        advanceUntilIdle()
+        assertEquals(listOf("a", "b", "c"), holder.state.value.rawScanResults.map { it.itemId })
+
+        // Releasing scan 1's parked load with the cancellation it was heading
+        // for must not write over scan 2: a cancelled load surfaces nothing.
+        scan1Continuation!!.resumeWith(Result.failure(CancellationException("scan-1 superseded")))
+        advanceUntilIdle()
+
+        assertEquals("scan-2", holder.state.value.scanId)
         assertEquals(listOf("a", "b", "c"), holder.state.value.rawScanResults.map { it.itemId })
         assertTrue(holder.state.value.rawScanResults.none { it.itemId == "z" })
     }

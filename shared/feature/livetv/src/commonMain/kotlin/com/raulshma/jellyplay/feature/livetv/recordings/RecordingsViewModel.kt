@@ -9,16 +9,23 @@ import com.raulshma.jellyplay.core.ui.message.UiMessage
 import com.raulshma.jellyplay.core.ui.viewmodel.ConfirmationHost
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
+import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabPhase
+import com.raulshma.jellyplay.feature.livetv.components.asRefreshingOnContent
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrNull
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_delete_recording
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_load_recordings
 
+/**
+ * The Recordings tab's load state as ONE sealed phase ([LiveTvTabPhase]) —
+ * the former `recordings/isLoading/error` triple (idle default: Loaded over
+ * an empty list, preserved). [isDeleting] is the delete request's in-flight
+ * fact, deliberately outside the load phase (it feeds the confirmation
+ * host's guard, not the tab ladder).
+ */
 @Immutable
 data class RecordingsUiState(
-    val recordings: List<LiveTvRecording> = emptyList(),
-    val isLoading: Boolean = false,
-    /** The load/delete failure — resolved to text at render ([UiMessage.asText]). */
-    val error: UiMessage? = null,
+    val phase: LiveTvTabPhase<List<LiveTvRecording>> = LiveTvTabPhase.Loaded(emptyList()),
     val isDeleting: Boolean = false,
 )
 
@@ -55,17 +62,24 @@ class RecordingsViewModel(
     fun load() {
         launch {
             loadInto(
-                start = { _uiState.update { it.copy(isLoading = true, error = null) } },
+                // Start arm: reload over live content is Refreshing (stale
+                // stays visible); over an empty tab it is Loading.
+                start = {
+                    _uiState.update { state ->
+                        state.copy(phase = state.phase.asRefreshingOnContent { it.isEmpty() })
+                    }
+                },
                 fetch = { mediaRepository.getRecordings(limit = LATEST_LIMIT) },
                 onSuccess = { recordings ->
-                    _uiState.update { s -> s.copy(recordings = recordings, isLoading = false) }
+                    _uiState.update { s -> s.copy(phase = LiveTvTabPhase.Loaded(recordings)) }
                 },
                 onFailure = { e ->
                     // The legacy ladder settled unconditionally with
                     // getOrDefault(emptyList()) — a failure still clears the
-                    // previous list, it does not preserve it.
+                    // previous list, it does not preserve it. The Failed arm
+                    // carries no payload, which is exactly that clearing.
                     _uiState.update {
-                        s -> s.copy(recordings = emptyList(), error = UiMessage.of(e, Res.string.livetv_error_load_recordings), isLoading = false)
+                        s -> s.copy(phase = LiveTvTabPhase.Failed(UiMessage.of(e, Res.string.livetv_error_load_recordings)))
                     }
                 },
             )
@@ -101,12 +115,30 @@ class RecordingsViewModel(
             recording.seriesTimerId?.let { mediaRepository.cancelSeriesTimer(it) }
             val result = mediaInfoApiClient.deleteItem(recording.id)
             if (result.isSuccess) {
-                _uiState.update { it.copy(isDeleting = false, error = null) }
+                // The former arm cleared the error field beside the kept
+                // list; on the phase that is Failed -> Loaded(empty) (the
+                // Empty rung it rendered), other arms unchanged. The reload
+                // below immediately moves it to Loading/Refreshing.
+                _uiState.update { state ->
+                    state.copy(
+                        isDeleting = false,
+                        phase = if (state.phase is LiveTvTabPhase.Failed) LiveTvTabPhase.Loaded(emptyList())
+                        else state.phase,
+                    )
+                }
                 deleteConfirmation.clear()
                 load()
             } else {
-                _uiState.update {
-                    it.copy(isDeleting = false, error = UiMessage.of(result, Res.string.livetv_error_delete_recording))
+                // The former arm set the error field over the kept list:
+                // over non-empty content it never rendered, so settle
+                // Loaded(stale); over an empty tab, Failed.
+                _uiState.update { state ->
+                    val stale = state.phase.payloadOrNull
+                    state.copy(
+                        isDeleting = false,
+                        phase = if (!stale.isNullOrEmpty()) LiveTvTabPhase.Loaded(stale)
+                        else LiveTvTabPhase.Failed(UiMessage.of(result, Res.string.livetv_error_delete_recording)),
+                    )
                 }
             }
         }

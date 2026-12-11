@@ -23,8 +23,10 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -263,6 +265,26 @@ class OfflineSyncManagerTest {
         assertEquals(1, persisted.syncError, "the error must outlive the TTL gate")
         assertEquals(baseline.metadataSignature, persisted.syncedMetadataSignature, "the prior baseline survives")
         assertEquals(0, persisted.syncChecking)
+    }
+
+    @Test
+    fun `cancellation mid-check propagates and never records syncError`() = runTest {
+        val baseline = comparator.baseline(detail())
+        val row = entityFor(baseline, lastSyncedAt = System.currentTimeMillis() - OfflineSyncManager.SYNC_TTL_MS * 2)
+        coEvery { syncBaselineDao.getBaseline(ITEM_ID) } returns row
+        // Gate the detail fetch: the check parks here until cancelled.
+        val gate = CompletableDeferred<Result<MediaDetail>>()
+        coEvery { detailFeed.getMediaDetail(ITEM_ID, force = true) } coAnswers { gate.await() }
+
+        val probe = async { manager.checkForUpdates(ITEM_ID) }
+        testScheduler.runCurrent()
+
+        probe.cancel()
+        probe.join()
+
+        assertTrue(probe.isCancelled, "cancellation must propagate out of checkForUpdates")
+        // No error row: a cancelled check is not a failed check.
+        coVerify(exactly = 0) { syncBaselineDao.upsert(any()) }
     }
 
     @Test

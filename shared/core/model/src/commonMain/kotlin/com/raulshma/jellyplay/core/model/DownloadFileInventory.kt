@@ -40,7 +40,7 @@ enum class DownloadedFileCategory {
 
 /**
  * The full on-disk file inventory for one downloaded item: every enumerated
- * sidecar alongside the media file. Built by `DownloadRepository.getDownloadFileInventory`
+ * sidecar alongside the media file. Built by `OfflineDownloadWriter.getDownloadFileInventory`
  * from the persisted `downloadPath` + the `DownloadArtifacts` naming convention.
  *
  * `entries` is empty (not the inventory itself being null) when the item has a

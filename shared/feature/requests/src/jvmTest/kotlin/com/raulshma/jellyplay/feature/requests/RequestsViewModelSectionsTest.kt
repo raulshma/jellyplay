@@ -207,7 +207,7 @@ class RequestsViewModelSectionsTest {
         assertEquals(3, state.totalResults)
         assertEquals(1, state.totalPages)
         assertTrue(state.notes.isEmpty())
-        assertFalse(state.isLoading)
+        assertEquals(RequestsLoadPhase.Ready, state.loadPhase)
         // The board's rows enrich like any other request rows, and never
         // ask the orphan lookup — the split leaves orphaned rows out.
         assertEquals("Movie", viewModel.mediaInfo.value.getValue(2).title)
@@ -347,13 +347,12 @@ class RequestsViewModelSectionsTest {
 
         viewModel.setFilter(SeerrRequestFilter.PROCESSING)
         advanceUntilIdle()
-        assertEquals("board down", viewModel.state.value.error)
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(RequestsLoadPhase.Failed("board down"), viewModel.state.value.loadPhase)
 
         failing = false
         viewModel.loadRequests(refresh = true)
         advanceUntilIdle()
-        assertNull(viewModel.state.value.error)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
         assertEquals(listOf(1), ids(viewModel))
     }
 
@@ -403,7 +402,8 @@ class RequestsViewModelSectionsTest {
         viewModel.showSection(RequestsSection.Issues())
         advanceUntilIdle()
         assertEquals(IssuesPhase.Failed("issues down"), viewModel.state.value.issues)
-        assertFalse(viewModel.state.value.isLoading)
+        // The section failure rides IssuesPhase; the main slot settles Ready.
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
 
         // A failure with no text of its own still names the tab.
         answer = Result.failure(IllegalStateException())
@@ -488,6 +488,7 @@ class RequestsViewModelSectionsTest {
         viewModel.showSection(RequestsSection.History)
         advanceUntilIdle()
         assertEquals(HistoryPhase.Failed("radarr down"), viewModel.state.value.history)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
         assertTrue(viewModel.state.value.historyPage().isEmpty())
 
         coEvery { historyReader.load() } returns Result.failure(IllegalStateException())
@@ -539,7 +540,8 @@ class RequestsViewModelSectionsTest {
         advanceUntilIdle() // the tab's own read hits the same guard
         assertEquals(listOf(0), requestSkips)
         assertTrue(issueCalls.isEmpty())
-        assertTrue(viewModel.state.value.isLoading)
+        // The init read is still in flight over an empty list: Loading.
+        assertEquals(RequestsLoadPhase.Loading, viewModel.state.value.loadPhase)
 
         parked = false
         gate.complete(Result.success(page(listOf(item(1)))))
@@ -549,7 +551,7 @@ class RequestsViewModelSectionsTest {
         assertTrue(ids(viewModel).isEmpty())
         assertEquals(IssuesPhase.Ready(listOf(issue(5))), viewModel.state.value.issues)
         assertEquals(listOf(0), requestSkips)
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 
     @Test
@@ -614,7 +616,8 @@ class RequestsViewModelSectionsTest {
         viewModel.nextPage()
         runCurrent() // the page-3 read parks
         assertEquals(listOf(0, 0, 10, 20), requestSkips)
-        assertTrue(viewModel.state.value.isLoading)
+        // The page-3 read is in flight over page 2's rows: Refreshing.
+        assertEquals(RequestsLoadPhase.Refreshing, viewModel.state.value.loadPhase)
 
         viewModel.prevPage() // its own read hits the guard
         advanceUntilIdle()
@@ -627,7 +630,7 @@ class RequestsViewModelSectionsTest {
         assertEquals(listOf(0, 0, 10, 20, 10), requestSkips)
         assertEquals(2, viewModel.state.value.currentPage)
         assertEquals(listOf(2), ids(viewModel))
-        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(RequestsLoadPhase.Ready, viewModel.state.value.loadPhase)
     }
 
     @Test

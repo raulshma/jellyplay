@@ -20,6 +20,7 @@ import com.raulshma.jellyplay.core.data.repository.PhotoFolderReads
 import com.raulshma.jellyplay.core.data.repository.SeriesNotificationReads
 import com.raulshma.jellyplay.core.data.repository.OfflineFirstItemResolver
 import com.raulshma.jellyplay.core.data.repository.OfflineFirstItemResolverImpl
+import com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter
 import com.raulshma.jellyplay.core.data.repository.OfflinePlaybackFacade
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSync
 import com.raulshma.jellyplay.core.data.repository.PlayedStateSyncImpl
@@ -329,6 +330,7 @@ internal val dataMediaRepositoryModule: Module = module {
             cacheInvalidation = get(),
             offlineRepository = get(),
             downloadRepository = get(),
+            downloadWriter = get<OfflineDownloadWriter>(),
             episodeCatalogue = get(),
             playbackSourceResolver = get(),
             offlineModeManager = get(),
@@ -352,7 +354,13 @@ internal val dataMediaRepositoryModule: Module = module {
     // Concrete class (no interface). Playback flips: its one former
     // Hilt injector (PlaybackSourceResolverImpl) moved into this module too,
     // so construction AND consumption are all-Koin here.
-    single { OfflinePlaybackFacade(get(), get()) }
+    single {
+        OfflinePlaybackFacade(
+            downloadRepository = get(),
+            offlineRepository = get(),
+            downloadWriter = get<OfflineDownloadWriter>(),
+        )
+    }
 
     // AudioLyricsManager left the DataModule interim direct-construction
     // list with this flip: its sole ctor dep (the LyricsRepository view of

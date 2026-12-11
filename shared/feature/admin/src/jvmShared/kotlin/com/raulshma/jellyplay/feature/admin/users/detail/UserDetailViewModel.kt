@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.users.detail
 
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.log.Log
 import androidx.compose.runtime.Immutable
 import com.raulshma.jellyplay.core.model.DeviceInfo
@@ -48,8 +50,17 @@ class UserDetailViewModel(
 
     private var userId: String = ""
 
+    /**
+     * The [loadUser] poke's epoch ([RefreshEpoch]): every non-deduped load
+     * bumps it synchronously, so a slower earlier user's landing cannot
+     * overwrite the showing user (the load is an untracked launch; job
+     * cancellation alone cannot stop its landing).
+     */
+    private val loadEpoch = RefreshEpoch()
+
     fun loadUser(userId: String) {
         if (this.userId == userId && _uiState.value.user != null) return
+        val epoch = loadEpoch.bump()
         this.userId = userId
         _uiState.set(UserDetailState())
         launch {
@@ -57,19 +68,23 @@ class UserDetailViewModel(
             // screen is reached; the server still 403s as a backstop.
             adminRepository.getUserEditorContext(userId)
                 .onSuccess { editor ->
-                    val user = editor.user
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            user = user,
-                            libraries = editor.libraries,
-                            isSelf = editor.currentUserId != null && editor.currentUserId == user.id,
-                            isLastAdmin = editor.adminCount == 1 && user.policy.isAdministrator && !user.policy.isDisabled,
-                        )
+                    if (loadEpoch.isCurrent(epoch)) {
+                        val user = editor.user
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                user = user,
+                                libraries = editor.libraries,
+                                isSelf = editor.currentUserId != null && editor.currentUserId == user.id,
+                                isLastAdmin = editor.adminCount == 1 && user.policy.isAdministrator && !user.policy.isDisabled,
+                            )
+                        }
                     }
                 }.onFailure { e ->
                     Log.e("UserDetail", "Failed to load user", e)
-                    _uiState.update { it.copy(isLoading = false, error = e.message) }
+                    if (loadEpoch.isCurrent(epoch)) {
+                        _uiState.update { it.copy(isLoading = false, error = e.message) }
+                    }
                 }
         }
     }
@@ -99,7 +114,7 @@ class UserDetailViewModel(
         if (tab in _uiState.value.auxLoadedTabs) return
         _uiState.update { it.copy(auxLoadedTabs = it.auxLoadedTabs + tab) }
         launch {
-            runCatching {
+            runCatchingRethrowingCancellation {
                 when (tab) {
                     UserEditTab.ACCESS -> {
                         val devs = adminRepository.getDevices().getOrThrow()
@@ -141,34 +156,38 @@ class UserDetailViewModel(
         if (editedName == null && editedPolicy == null) return
         _uiState.update { it.copy(isSaving = true, saveError = null) }
         launch {
-            // 1. rename first (if pending)
-            if (editedName != null) {
-                val r = adminRepository.renameUser(id, editedName)
-                if (r.isFailure) {
-                    val e = r.exceptionOrNull()
-                    Log.e("UserDetail", "rename failed", e)
-                    _uiState.update { it.copy(isSaving = false, saveError = e?.message?.let(UiMessage::Raw)) }
-                    return@launch
+            try {
+                // 1. rename first (if pending)
+                if (editedName != null) {
+                    val r = adminRepository.renameUser(id, editedName)
+                    if (r.isFailure) {
+                        val e = r.exceptionOrNull()
+                        Log.e("UserDetail", "rename failed", e)
+                        _uiState.update { it.copy(isSaving = false, saveError = e?.message?.let(UiMessage::Raw)) }
+                        return@launch
+                    }
+                    _uiState.update { it.copy(editedName = null) }
                 }
-                _uiState.update { it.copy(editedName = null) }
-            }
-            // 2. policy second (if pending)
-            if (editedPolicy != null) {
-                val r = adminRepository.updateUserPolicy(id, editedPolicy)
-                if (r.isFailure) {
-                    val e = r.exceptionOrNull()
-                    Log.e("UserDetail", "policy update failed", e)
-                    // keep editedPolicy so user can retry; editedName already cleared
-                    _uiState.update { it.copy(isSaving = false, saveError = e?.message?.let(UiMessage::Raw)) }
-                    return@launch
+                // 2. policy second (if pending)
+                if (editedPolicy != null) {
+                    val r = adminRepository.updateUserPolicy(id, editedPolicy)
+                    if (r.isFailure) {
+                        val e = r.exceptionOrNull()
+                        Log.e("UserDetail", "policy update failed", e)
+                        // keep editedPolicy so user can retry; editedName already cleared
+                        _uiState.update { it.copy(isSaving = false, saveError = e?.message?.let(UiMessage::Raw)) }
+                        return@launch
+                    }
+                    _uiState.update { it.copy(editedPolicy = null) }
                 }
-                _uiState.update { it.copy(editedPolicy = null) }
-            }
-            // 3. reload
-            adminRepository.getManagedUser(id).onSuccess { fresh ->
-                _uiState.update { it.copy(isSaving = false, user = fresh) }
-            }.onFailure {
-                _uiState.update { it.copy(isSaving = false, saveError = UiMessage.Resource(Res.string.admin_could_not_reload)) }
+                // 3. reload
+                adminRepository.getManagedUser(id).onSuccess { fresh ->
+                    _uiState.update { it.copy(isSaving = false, user = fresh) }
+                }.onFailure {
+                    _uiState.update { it.copy(isSaving = false, saveError = UiMessage.Resource(Res.string.admin_could_not_reload)) }
+                }
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
             }
         }
     }

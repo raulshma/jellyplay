@@ -28,6 +28,8 @@ import io.mockk.mockk
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -70,6 +72,7 @@ class DownloadLifecycleActionsTest {
     private val downloadsStore: DownloadsStore = mockk(relaxed = true)
     private val adaptiveBitrateManager: AdaptiveBitrateManager = mockk(relaxed = true)
     private val downloadRepository: DownloadRepository = mockk(relaxed = true)
+    private val downloadWriter: com.raulshma.jellyplay.core.data.repository.OfflineDownloadWriter = mockk(relaxed = true)
     private val mediaDetailProvider: MediaDetailProvider = mockk(relaxed = true)
     private val policyStore: com.raulshma.jellyplay.core.data.repository.SeriesDownloadPolicyStore = mockk(relaxed = true)
     private val autoDownloadScheduler: com.raulshma.jellyplay.core.data.worker.AutoDownloadScheduler = mockk(relaxed = true)
@@ -138,6 +141,7 @@ class DownloadLifecycleActionsTest {
             downloadsStore = downloadsStore,
             adaptiveBitrateManager = adaptiveBitrateManager,
             downloadRepository = downloadRepository,
+            downloadWriter = downloadWriter,
             mediaDetailProvider = mediaDetailProvider,
             policyStore = policyStore,
             autoDownloadScheduler = autoDownloadScheduler,
@@ -170,6 +174,32 @@ class DownloadLifecycleActionsTest {
 
         assertFalse(h.state.value.isDownloading)
         coVerify { downloadIntake.start(detail, null, null) } // ORIGINAL quality → null maxBitrate
+    }
+
+    @Test
+    fun `startDownload cancelled mid-flight emits no error message`() = runTest {
+        val detail = MediaDetail(
+            item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE),
+            mediaSources = listOf(MediaSource(id = "src-1", name = "Source")),
+        )
+        val gate = CompletableDeferred<DownloadResult>()
+        coEvery { downloadIntake.start(any(), any(), any()) } coAnswers { gate.await() }
+        val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
+        val h = makeActions(scope = scope, detail = detail)
+
+        h.startDownload()
+        advanceUntilIdle()
+        assertTrue(h.state.value.isDownloading) // flipped true mid-flight
+
+        // Cancelling the scope mid-download must propagate: no error message
+        // is surfaced for a cancellation, and the post-catch settle is skipped.
+        scope.cancel()
+        advanceUntilIdle()
+        gate.complete(DownloadResult(downloadItem = mockk(relaxed = true), error = null))
+        advanceUntilIdle()
+
+        assertTrue(messages.recorded.isEmpty(), "cancellation must not surface a download error, was ${messages.recorded}")
+        assertTrue(h.state.value.isDownloading, "the non-cancel settle must not run on cancellation")
     }
     // endregion
 
@@ -1238,6 +1268,7 @@ class DownloadLifecycleActionsTest {
             downloadsStore = downloadsStore,
             adaptiveBitrateManager = adaptiveBitrateManager,
             downloadRepository = downloadRepository,
+            downloadWriter = downloadWriter,
             mediaDetailProvider = mediaDetailProvider,
             policyStore = policyStore,
             autoDownloadScheduler = autoDownloadScheduler,
@@ -1275,7 +1306,7 @@ class DownloadLifecycleActionsTest {
     @Test
     fun `loadDownloadFileInventory loads from the repository into state`() = runTest {
         val inventory = mockk<com.raulshma.jellyplay.core.model.DownloadFileInventory>(relaxed = true)
-        coEvery { downloadRepository.getDownloadFileInventory("m1") } returns inventory
+        coEvery { downloadWriter.getDownloadFileInventory("m1") } returns inventory
         val detail = MediaDetail(item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE))
         val h = makeActions(scope = helperScope(), detail = detail)
 

@@ -10,6 +10,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.VideoBookmark
 import com.raulshma.jellyplay.core.model.duplicateVideoBookmarkGroups
+import com.raulshma.jellyplay.core.ui.viewmodel.IdEnricher
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,13 +70,39 @@ class VideoBookmarksViewModel(
     val state: StateFlow<VideoBookmarksUiState> = _state.asStateFlow()
 
     private val resolvedItems = mutableMapOf<String, MediaItem>()
-    private val failedIds = mutableSetOf<String>()
+
+    /** The bookmark list of the latest reconcile — the rows the publish renders. */
+    private var publishedBookmarks: List<VideoBookmark> = emptyList()
     private var hydrateJob: Job? = null
+
+    /** Missing-id fetches the current hydration pass still owes a settle (see [hydrater]). */
+    private var pendingHydrationCount = 0
+
+    /**
+     * The hydration pass — the HiddenContentViewModel template: one detail
+     * fetch at a time (concurrency 1, matching the twin; the pre-adoption
+     * loop was sequential too), the [IdEnricher.Retry.NEVER] failed-id latch
+     * replaces the hand-rolled failed set, and a cancel of the previous pass
+     * so a superseded hydration cannot land. Loading is settle-counted here
+     * (declared deviation from the twin, whose merge/onSettled clear it at
+     * the first settle): it falls only when the last missing id of the pass
+     * settles — the pre-adoption loop-end semantics.
+     */
+    private val hydrater = IdEnricher<String, MediaItem>(
+        scope = scope,
+        concurrency = 1,
+        retry = IdEnricher.Retry.NEVER,
+        fetch = { id -> detailFeed.getMediaDetail(id, force = false).getOrNull()?.item },
+        merge = { id, item ->
+            resolvedItems[id] = item
+            publishRows(publishedBookmarks)
+        },
+    )
 
     init {
         scope.launch { bookmarksRepository.refresh() }
         scope.launch {
-            bookmarksRepository.bookmarks.collect { publish(it) }
+            bookmarksRepository.bookmarks.collect { reconcile(it) }
         }
     }
 
@@ -87,7 +114,9 @@ class VideoBookmarksViewModel(
 
     fun setSearchQuery(query: String) {
         _state.update { it.copy(searchQuery = query) }
-        scope.launch { publish(bookmarksRepository.bookmarks.value) }
+        // Pure re-filter of the published rows (the twin's setSearchQuery
+        // shape): no reconcile, so an in-flight hydration is not restarted.
+        publishRows(publishedBookmarks)
     }
 
     fun toggleSelected(id: String) {
@@ -166,34 +195,34 @@ class VideoBookmarksViewModel(
 
     // ── publish pipeline ──────────────────────────────────────────────────
 
-    private suspend fun publish(bookmarks: List<VideoBookmark>) {
+    private fun reconcile(bookmarks: List<VideoBookmark>) {
         prune(bookmarks.map { it.itemId }.toSet())
-        _state.update { it.copy(loading = true) }
+        publishedBookmarks = bookmarks
         publishRows(bookmarks)
         val missing = bookmarks.map { it.itemId }.distinct()
-            .filter { it !in resolvedItems && it !in failedIds }
+            .filter { it !in resolvedItems && !hydrater.hasFailed(it) }
         if (missing.isEmpty()) {
+            pendingHydrationCount = 0
             _state.update { it.copy(loading = false) }
             return
         }
+        _state.update { it.copy(loading = true) }
+        pendingHydrationCount = missing.size
         hydrateJob?.cancel()
-        hydrateJob = scope.launch {
-            for (id in missing) {
-                val item = detailFeed.getMediaDetail(id, force = false).getOrNull()?.item
-                if (item != null) {
-                    resolvedItems[id] = item
-                } else {
-                    failedIds += id
+        hydrateJob = hydrater.enrich(
+            ids = missing,
+            onSettled = {
+                pendingHydrationCount--
+                if (pendingHydrationCount <= 0) {
+                    _state.update { it.copy(loading = false) }
                 }
-                publishRows(bookmarksRepository.bookmarks.value)
-            }
-            _state.update { it.copy(loading = false) }
-        }
+            },
+        )
     }
 
     private fun prune(ids: Set<String>) {
         resolvedItems.keys.retainAll(ids)
-        failedIds.retainAll(ids)
+        hydrater.pruneFailures(ids)
     }
 
     private fun publishRows(bookmarks: List<VideoBookmark>) {

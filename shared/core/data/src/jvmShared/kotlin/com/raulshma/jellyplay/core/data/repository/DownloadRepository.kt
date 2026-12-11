@@ -50,13 +50,15 @@ data class DownloadCoverage(
  *
  * The offline-artifact-write surface (start, enqueue, saveOfflineMediaItem,
  * saveOfflineMediaDetail, downloadOfflineImage, downloadTrickplayData,
- * downloadExternalSubtitles, downloadMediaSegments) is
- * inherited from [OfflineDownloadWriter] — that narrower port is what
- * [com.raulshma.jellyplay.core.data.util.DownloadDelegate] depends on, so the
- * per-item recipe couples only to writes, not to pause/resume/cancel or
- * series-batch logic.
+ * downloadExternalSubtitles, downloadMediaSegments, the local artifact
+ * reads) lives on the narrower [OfflineDownloadWriter] port — what
+ * [com.raulshma.jellyplay.core.data.util.DownloadDelegate] and the artifact
+ * readers depend on. This interface deliberately does NOT extend it:
+ * lifecycle consumers never again carry write members they cannot call,
+ * and the implementation forwards nothing to the writer core (consumers
+ * that need both inject both).
  */
-interface DownloadRepository : OfflineDownloadWriter {
+interface DownloadRepository {
 
     fun getAllDownloads(): Flow<List<DownloadItem>>
 

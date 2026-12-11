@@ -132,7 +132,7 @@ sealed interface RequestNote {
 
 /**
  * The issue list's rows or the read's failure. Loading is the screen-wide
- * [RequestsUiState.isLoading] — one list load runs at a time, whichever list
+ * [RequestsUiState.loadPhase] — one list load runs at a time, whichever list
  * it reads — and the pager fields sit on the ui state like every list's.
  */
 @Immutable

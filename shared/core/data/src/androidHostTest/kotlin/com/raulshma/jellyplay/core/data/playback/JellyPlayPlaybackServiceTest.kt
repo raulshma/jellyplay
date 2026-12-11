@@ -80,11 +80,14 @@ class JellyPlayPlaybackServiceTest {
             libraryApiClient = mockk<LibraryApiClient>(relaxed = true),
             playlistRepository = mockk<PlaylistRepository>(relaxed = true),
             downloadRepository = mockk<DownloadRepository>(relaxed = true),
-            playbackRepository = mockk<PlaybackRepository>(relaxed = true),
             imageUrlProvider = mockk(relaxed = true),
-            playbackSourceResolver = mockk<PlaybackSourceResolver>(relaxed = true),
-            streamingQualityProvider = { StreamingQuality.AUTO },
-            adaptiveBitrateSelector = mockk<AdaptiveBitrateSelector>(relaxed = true),
+            audioTrackResolutionCore = AudioTrackResolutionCore(
+                detailFeed = mockk<DetailFeed>(relaxed = true),
+                playbackRepository = mockk<PlaybackRepository>(relaxed = true),
+                playbackSourceResolver = mockk<PlaybackSourceResolver>(relaxed = true),
+                adaptiveBitrateSelector = mockk<AdaptiveBitrateSelector>(relaxed = true),
+                streamingQualityProvider = { StreamingQuality.AUTO },
+            ),
             audioQueueFacadeProvider = { mockk<AudioQueueFacade>(relaxed = true) },
         )
     }

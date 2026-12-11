@@ -11,9 +11,12 @@ import com.raulshma.jellyplay.core.ui.message.UiMessage
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.core.ui.viewmodel.loadInto
 import com.raulshma.jellyplay.feature.livetv.LIVE_TV_STALENESS_INTERVAL_MS
+import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabPhase
 import com.raulshma.jellyplay.feature.livetv.components.RecordActions
 import com.raulshma.jellyplay.feature.livetv.components.RecordDialogState
 import com.raulshma.jellyplay.feature.livetv.components.RecordOutcome
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
+import com.raulshma.jellyplay.feature.livetv.components.payloadOrNull
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_load_programs
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_error_record
@@ -38,15 +41,25 @@ data class ProgramRow(
     val programs: List<LiveTvProgram>,
 )
 
+/**
+ * The Programs tab's load state as ONE sealed phase ([LiveTvTabPhase]) — the
+ * former `rows/isLoading/refreshing/error` soup (idle default: Loaded over
+ * an empty list, preserved). [recordDialog] is the orthogonal record-flow
+ * machine, deliberately outside the load phase.
+ */
 @Immutable
 data class ProgramsUiState(
-    val rows: List<ProgramRow> = emptyList(),
-    val isLoading: Boolean = false,
-    val refreshing: Boolean = false,
-    /** The load failure — resolved to text at render ([UiMessage.asText]). */
-    val error: UiMessage? = null,
+    val phase: LiveTvTabPhase<List<ProgramRow>> = LiveTvTabPhase.Loaded(emptyList()),
     val recordDialog: RecordDialogState = RecordDialogState.Idle,
-)
+) {
+    /**
+     * The stale-rows projection the fetch body's throttled branch reads
+     * (`_uiState.value.rows`, kept verbatim — the per-leg `getOrDefault`
+     * degradation inside the fetch is unmoved by this migration). Derived
+     * from [phase], never state of its own.
+     */
+    val rows: List<ProgramRow> get() = phase.payloadOrEmpty(emptyList())
+}
 
 /**
  * Drives the Programs tab — six category rows fetched in parallel from
@@ -94,13 +107,21 @@ class ProgramsViewModel(
             val fullRender = now - lastFullRender > LIVE_TV_STALENESS_INTERVAL_MS
             loadInto(
                 start = {
-                    // The load flavour picks the flag: a full render raises
-                    // isLoading, a throttled re-entry raises refreshing — both
-                    // clear the error.
-                    if (fullRender) {
-                        _uiState.update { it.copy(isLoading = true, error = null) }
-                    } else {
-                        _uiState.update { it.copy(refreshing = true, error = null) }
+                    // The load flavour picks the phase arm over the stale
+                    // rows: a full render over an EMPTY tab is Loading (the
+                    // spinner rung, as the former isLoading raise rendered);
+                    // anything carrying rows — a full render over live rows
+                    // (the former isLoading raise was gated on emptiness by
+                    // the ladder, so the content rung showed either way) and
+                    // every throttled re-entry — is Refreshing(rows), stale
+                    // visible underneath. Routing a rows-carrying reload to
+                    // Loading would blank the tab behind the spinner.
+                    _uiState.update { state ->
+                        val stale = state.phase.payloadOrEmpty(emptyList())
+                        state.copy(
+                            phase = if (fullRender && stale.isEmpty()) LiveTvTabPhase.Loading
+                            else LiveTvTabPhase.Refreshing(stale),
+                        )
                     }
                 },
                 fetch = {
@@ -163,11 +184,20 @@ class ProgramsViewModel(
                     }
                 },
                 onSuccess = { rows ->
-                    _uiState.update { it.copy(rows = rows, isLoading = false, refreshing = false) }
+                    _uiState.update { it.copy(phase = LiveTvTabPhase.Loaded(rows)) }
                 },
                 onFailure = { e ->
-                    _uiState.update {
-                        it.copy(error = UiMessage.of(e, Res.string.livetv_error_load_programs), isLoading = false, refreshing = false)
+                    // Former arm kept the rows beside the error (both flags
+                    // cleared): over non-empty rows the error never rendered,
+                    // so settle Loaded(stale) silently; over an empty tab,
+                    // Failed. (Reachable only when the fetch body itself
+                    // throws — the per-leg failures degrade inside it.)
+                    _uiState.update { state ->
+                        val stale = state.phase.payloadOrNull
+                        state.copy(
+                            phase = if (!stale.isNullOrEmpty()) LiveTvTabPhase.Loaded(stale)
+                            else LiveTvTabPhase.Failed(UiMessage.of(e, Res.string.livetv_error_load_programs)),
+                        )
                     }
                 },
             )

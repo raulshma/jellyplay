@@ -16,27 +16,20 @@ import com.raulshma.jellyplay.core.data.util.SQLITE_HOST_VARIABLE_CHUNK_SIZE
 import com.raulshma.jellyplay.core.datastore.downloads.DownloadsStore
 import com.raulshma.jellyplay.core.database.JellyPlayDatabase
 import com.raulshma.jellyplay.core.database.dao.DownloadDao
-import com.raulshma.jellyplay.core.database.dao.DownloadPolicyDao
 import com.raulshma.jellyplay.core.database.dao.OfflineMediaDao
 import com.raulshma.jellyplay.core.database.dao.PlaybackStateDao
 import com.raulshma.jellyplay.core.database.dao.PlayedFlagRow
 import com.raulshma.jellyplay.core.database.dao.SyncBaselineDao
 import com.raulshma.jellyplay.core.database.entity.DownloadEntity
-import com.raulshma.jellyplay.core.model.AutoDownloadMode
-import com.raulshma.jellyplay.core.model.AutoDownloadSuggestion
-import com.raulshma.jellyplay.core.model.DownloadFileInventory
 import com.raulshma.jellyplay.core.model.DownloadItem
 import com.raulshma.jellyplay.core.model.DownloadStatus
-import com.raulshma.jellyplay.core.model.MediaDetail
-import com.raulshma.jellyplay.core.model.MediaItem
-import com.raulshma.jellyplay.core.model.MediaSegment
-import com.raulshma.jellyplay.core.model.MediaStream
-import com.raulshma.jellyplay.core.model.OfflineSubtitleManifest
 import com.raulshma.jellyplay.core.model.TimeSource
-import com.raulshma.jellyplay.core.model.TrickplayInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,9 +58,9 @@ import java.io.File
 //  - [DownloadDelegate] is a plain dependency (no `dagger.Lazy`): the
 //    artifact-write half lives in [OfflineDownloadWriterCore], a standalone
 //    single over the same DAOs and seams with NO back-reference to this
-//    repository. This class keeps the [DownloadRepository] surface (which
-//    extends [OfflineDownloadWriter]) and forwards those members one-to-one
-//    to the same writer-core single the delegate writes through.
+//    repository. This class keeps only the [DownloadRepository] lifecycle
+//    surface; the [OfflineDownloadWriter] write surface lives on the core
+//    alone (no forwarding shell here).
 //  - `android.util.Log` -> the module's Log facade.
 // Koin (dataJvmModule) owns construction; the legacy DataModule bridges the
 // remaining Hilt injectors via koin().get().
@@ -101,10 +94,9 @@ class DownloadRepositoryImpl(
      * The artifact-write cluster ([OfflineDownloadWriterCore]): row
      * creation, offline metadata + baseline seeding, parent hierarchy seeding,
      * worker enqueue, and the sidecar/artifact surface — over its own DAO and
-     * seam dependencies, with no reference back to this repository. The
-     * inherited [OfflineDownloadWriter] members (and the local manifest /
-     * segments / inventory reads) forward to it one-to-one; [downloadSeries]
-     * reuses its metadata + series-artwork helpers.
+     * seam dependencies, with no reference back to this repository.
+     * [downloadSeries] reuses its metadata + series-artwork helpers, and the
+     * resume/retry composites ride its enqueue half.
      */
     private val writer: OfflineDownloadWriterCore,
     /**
@@ -130,6 +122,21 @@ class DownloadRepositoryImpl(
         downloadsStore = downloadsStore,
         storagePolicy = storagePolicy,
     ),
+    /**
+     * The gh-181 policy + ADR-0015 arm leaf ([SeriesDownloadPolicyCore]):
+     * this repository rides it only for its internal zero-rows un-arm call;
+     * the [SeriesDownloadPolicyStore] surface binds the core's own Koin
+     * single directly. Defaults to a core over this repository's own seams
+     * (the policy DAO resolved from the injected database handle, as
+     * before), so hand-built test repositories need no argument; Koin
+     * passes the shared single.
+     */
+    private val policyCore: SeriesDownloadPolicyCore = SeriesDownloadPolicyCore(
+        downloadPolicyDao = database.downloadPolicyDao(),
+        downloadDao = downloadDao,
+        database = database,
+        timeSource = timeSource,
+    ),
 ) : DownloadRepository,
     // The promoted feature-facing read seams (DownloadQueue,
     // TrackDownloadStatusWindow, ActiveDownloadCount, SeriesEpisodeDownloads)
@@ -142,8 +149,7 @@ class DownloadRepositoryImpl(
     DownloadQueue,
     TrackDownloadStatusWindow,
     ActiveDownloadCount,
-    SeriesEpisodeDownloads,
-    SeriesDownloadPolicyStore {
+    SeriesEpisodeDownloads {
 
     // The shared deletion choreography (see the class KDoc for the six-step
     // ordering spec) — the same collaborator OfflineRepositoryImpl's three
@@ -155,22 +161,6 @@ class DownloadRepositoryImpl(
         offlineMediaDao = offlineMediaDao,
         playbackStateDao = playbackStateDao,
         syncBaselineDao = syncBaselineDao,
-    )
-
-    // The gh-181 policy + suggestion tables, resolved from the already-injected
-    // database handle so the constructor surface (and every test/Koin call
-    // site) stays put.
-    private val downloadPolicyDao: DownloadPolicyDao = database.downloadPolicyDao()
-
-    // The gh-181 policy + ADR-0015 arm cluster (see SeriesDownloadPolicyCore):
-    // constructed from this repo's own seams, like deletionCore / writer
-    // above; the SeriesDownloadPolicyStore overrides below forward to it
-    // one-to-one.
-    private val policyCore = SeriesDownloadPolicyCore(
-        downloadPolicyDao = downloadPolicyDao,
-        downloadDao = downloadDao,
-        database = database,
-        timeSource = timeSource,
     )
 
     // Room re-runs download queries on every 2 s progress tick, and a full
@@ -247,14 +237,6 @@ class DownloadRepositoryImpl(
     override suspend fun getDownloadName(id: String): String? =
         downloadDao.getDownloadById(id)?.name
 
-    /**
-     * Creates (or dedupes to) the PENDING downloads row for [request] — the
-     * write body lives in [OfflineDownloadWriterCore.startDownload]; the
-     * repository only carries the inherited [OfflineDownloadWriter] surface.
-     */
-    override suspend fun startDownload(request: DownloadStartRequest): Result<DownloadItem> =
-        writer.startDownload(request)
-
     override suspend fun cancelDownload(id: String): Result<Unit> = runCatchingRethrowingCancellation {
         val entity = downloadDao.getDownloadById(id) ?: return@runCatchingRethrowingCancellation
         // Cancel any in-flight background work first so the executing transfer
@@ -305,7 +287,7 @@ class DownloadRepositoryImpl(
             // auto-retry budget — the user has taken ownership of this row.
             downloadDao.markPendingForManualResume(id, entity.downloadedBytes)
         }
-        enqueueDownload(id)
+        writer.enqueueDownload(id)
     }
 
     // The DownloadRepository KDoc owns the ADR-0015 verb split and is the
@@ -332,7 +314,7 @@ class DownloadRepositoryImpl(
         // budget and reason, all in one UPDATE.
         downloadDao.markPendingForManualResume(id, 0L)
         // Composite verb: the enqueue follow-up rides inside (see resumeDownload).
-        enqueueDownload(id)
+        writer.enqueueDownload(id)
     }
 
     override suspend fun resumeInterruptedDownloads() {
@@ -340,6 +322,8 @@ class DownloadRepositoryImpl(
             downloadDao.getInterruptedResumeRows(
                 listOf(DownloadStatus.PAUSED.name, DownloadStatus.FAILED.name)
             )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Failed to enumerate interrupted downloads for resume", e)
             return
@@ -367,6 +351,8 @@ class DownloadRepositoryImpl(
         ): List<String> = try {
             update(ids)
             ids
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Failed to resume $label", e)
             emptyList()
@@ -392,7 +378,14 @@ class DownloadRepositoryImpl(
         }
         for (id in resumedIds) {
             try {
-                enqueueDownload(id)
+                // enqueueDownload itself is a plain (non-suspend) fun — the
+                // ensureActive() check is what surfaces caller cancellation
+                // here, so a cancelled pass stops enqueuing instead of
+                // running the remaining ids to completion.
+                currentCoroutineContext().ensureActive()
+                writer.enqueueDownload(id)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 // One bad enqueue must not abort the whole batch — the other
                 // interrupted downloads still resume this pass.
@@ -403,26 +396,6 @@ class DownloadRepositoryImpl(
 
     override suspend fun getTotalDownloadedBytes(): Long =
         downloadDao.getTotalDownloadedBytes()
-
-    /**
-     * Persists the lightweight [MediaItem] form for an offline row (no chapters,
-     * cast, or other [MediaDetail]-only fields). Item-only downloads therefore
-     * remain chapter-less by design — callers that have a full [MediaDetail]
-     * (download worker, resync) must use [saveOfflineMediaDetail] so
-     * `chaptersJson` and other rich blobs are encoded. The write body lives in
-     * [OfflineDownloadWriterCore.saveOfflineMediaItem].
-     */
-    override suspend fun saveOfflineMediaItem(item: MediaItem, imageUrl: String?, backdropUrl: String?, downloadPath: String?) =
-        writer.saveOfflineMediaItem(item, imageUrl, backdropUrl, downloadPath)
-
-    /**
-     * Persist full metadata (overview, genres, ratings, cast, studios, …) for
-     * a downloaded item from a [MediaDetail], seeding the parent series/season
-     * rows for episodes — the write body lives in
-     * [OfflineDownloadWriterCore.saveOfflineMediaDetail].
-     */
-    override suspend fun saveOfflineMediaDetail(detail: MediaDetail, imageUrl: String?, backdropUrl: String?) =
-        writer.saveOfflineMediaDetail(detail, imageUrl, backdropUrl)
 
     override suspend fun episodeIdsForSeries(seriesId: String): Set<String> =
         // Room suspend functions already switch to the Room query executor, so
@@ -552,53 +525,10 @@ class DownloadRepositoryImpl(
         }
     }
 
-    // ── Sidecar/artifact + write surface (forwards one-to-one) ─────────────
-    // The inherited OfflineDownloadWriter members and the local reads forward
-    // to [writer], the OfflineDownloadWriterCore single the DownloadDelegate
-    // also writes through. The behavioral contracts are pinned by
-    // DownloadRepositoryImplSubtitlesTest (androidHostTest),
-    // OfflineDownloadWriterCoreTest and DownloadSidecarCoreTest (jvmTest).
-
-    override suspend fun downloadTrickplayData(
-        itemId: String,
-        trickplayInfo: TrickplayInfo,
-        downloadPath: String,
-    ): Boolean = writer.downloadTrickplayData(itemId, trickplayInfo, downloadPath)
-
-    override suspend fun downloadExternalSubtitles(
-        itemId: String,
-        mediaSourceId: String,
-        mediaStreams: List<MediaStream>,
-        downloadPath: String,
-    ): Boolean = writer.downloadExternalSubtitles(itemId, mediaSourceId, mediaStreams, downloadPath)
-
-    override suspend fun markSubtitlesPending(itemId: String) {
-        writer.markSubtitlesPending(itemId)
-    }
-
-    override suspend fun downloadMediaSegments(itemId: String, downloadPath: String): Boolean =
-        writer.downloadMediaSegments(itemId, downloadPath)
-
-    override suspend fun downloadOfflineImage(
-        itemId: String,
-        imageType: String,
-        maxWidth: Int,
-        parentDir: File,
-        fileName: String,
-    ): String? = writer.downloadOfflineImage(itemId, imageType, maxWidth, parentDir, fileName)
-
-    override suspend fun loadLocalSubtitleManifest(
-        downloadPath: String,
-        itemId: String?,
-    ): OfflineSubtitleManifest? = writer.loadLocalSubtitleManifest(downloadPath, itemId)
-
-    override suspend fun loadLocalSegments(itemId: String): List<MediaSegment>? =
-        writer.loadLocalSegments(itemId)
-
-    override suspend fun getDownloadFileInventory(itemId: String): DownloadFileInventory =
-        writer.getDownloadFileInventory(itemId)
-
-    override fun enqueueDownload(downloadId: String) = writer.enqueueDownload(downloadId)
+    // The [DownloadQueue] seam's enqueue member (the one writer-shaped verb
+    // the queue surface itself declares — the resume composites above ride
+    // it): forwards to the writer core's enqueue half.
+    override fun enqueueDownload(id: String) = writer.enqueueDownload(id)
 
     override suspend fun setDownloadPriority(id: String, priority: Int): Result<Unit> = runCatchingRethrowingCancellation {
         downloadDao.updatePriority(id, priority)
@@ -691,52 +621,6 @@ class DownloadRepositoryImpl(
         return AutoDownloadSweepResult(deletable.size, bytesReclaimed).also {
             Log.i(TAG, "Retention sweep deleted ${it.deletedCount} downloads (${it.bytesReclaimed} bytes)")
         }
-    }
-
-    // ── Series-download policy (forwards one-to-one) ─────────────────────
-    // The bodies live in [SeriesDownloadPolicyCore] (the OfflineDeletionCore /
-    // writer precedent); this repo keeps the SeriesDownloadPolicyStore
-    // supertype so the Koin binding over this single is unchanged.
-
-    override suspend fun seriesPolicy(seriesId: String): AutoDownloadMode? =
-        policyCore.seriesPolicy(seriesId)
-
-    override suspend fun hasSeriesPolicies(): Boolean = policyCore.hasSeriesPolicies()
-
-    override suspend fun armedSeriesIds(): List<String> = policyCore.armedSeriesIds()
-
-    override fun observeArmedSeries(): Flow<List<SeriesDownloadArm>> = policyCore.observeArmedSeries()
-
-    override suspend fun armSeries(seriesId: String, seriesName: String) {
-        policyCore.armSeries(seriesId, seriesName)
-    }
-
-    override suspend fun manualArmSeries(seriesId: String, seriesName: String) {
-        policyCore.manualArmSeries(seriesId, seriesName)
-    }
-
-    override suspend fun clearSeriesArmIfNoDownloads(seriesId: String) {
-        policyCore.clearSeriesArmIfNoDownloads(seriesId)
-    }
-
-    override suspend fun seriesPolicies(seriesIds: List<String>): Map<String, AutoDownloadMode> =
-        policyCore.seriesPolicies(seriesIds)
-
-    override suspend fun setSeriesPolicy(seriesId: String, mode: AutoDownloadMode?) {
-        policyCore.setSeriesPolicy(seriesId, mode)
-    }
-
-    override fun observeAutoDownloadSuggestions(): Flow<List<AutoDownloadSuggestion>> =
-        policyCore.observeAutoDownloadSuggestions()
-
-    override suspend fun recordAutoDownloadSuggestions(suggestions: List<AutoDownloadSuggestion>): Int =
-        policyCore.recordAutoDownloadSuggestions(suggestions)
-
-    override suspend fun autoDownloadSuggestionsByIds(episodeIds: List<String>): List<AutoDownloadSuggestion> =
-        policyCore.autoDownloadSuggestionsByIds(episodeIds)
-
-    override suspend fun dismissAutoDownloadSuggestions(episodeIds: List<String>) {
-        policyCore.dismissAutoDownloadSuggestions(episodeIds)
     }
 
     // The entity/domain mappers (MediaItem/MediaDetail to OfflineMediaEntity,

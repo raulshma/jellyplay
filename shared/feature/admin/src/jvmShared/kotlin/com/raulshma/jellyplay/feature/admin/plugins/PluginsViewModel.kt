@@ -148,19 +148,26 @@ class PluginsViewModel(
 
     private fun fetchCatalog() {
         launch {
-            _state.value = _state.value.copy(isCatalogLoading = true)
-            pluginAdminRepository.getAvailablePackages().onSuccess { packages ->
-                _state.value = _state.value.copy(
-                    availablePackages = packages.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
-                    isCatalogLoading = false,
-                )
-            }.onFailure { e ->
-                Log.e("Plugins", "Failed to fetch catalog", e)
-                _state.value = _state.value.copy(
-                    error = e.message,
-                    isCatalogLoading = false,
-                )
-            }
+            // Canonical per-arm settle (the installed leg's sibling shape):
+            // start raises only the catalog flag — the former ladder cleared
+            // no error — and each arm drops the flag itself.
+            loadInto(
+                start = { _state.value = _state.value.copy(isCatalogLoading = true) },
+                fetch = { pluginAdminRepository.getAvailablePackages() },
+                onSuccess = { packages ->
+                    _state.value = _state.value.copy(
+                        availablePackages = packages.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
+                        isCatalogLoading = false,
+                    )
+                },
+                onFailure = { e ->
+                    Log.e("Plugins", "Failed to fetch catalog", e)
+                    _state.value = _state.value.copy(
+                        error = e.message,
+                        isCatalogLoading = false,
+                    )
+                },
+            )
         }
     }
 
@@ -171,19 +178,25 @@ class PluginsViewModel(
 
     private fun fetchRepositories() {
         launch {
-            _state.value = _state.value.copy(isReposLoading = true)
-            pluginAdminRepository.getRepositories().onSuccess { repos ->
-                _state.value = _state.value.copy(
-                    repositories = repos,
-                    isReposLoading = false,
-                )
-            }.onFailure { e ->
-                Log.e("Plugins", "Failed to fetch repositories", e)
-                _state.value = _state.value.copy(
-                    error = e.message,
-                    isReposLoading = false,
-                )
-            }
+            // Canonical per-arm settle, as the catalog leg above: the flag
+            // rises alone at start and each arm drops it.
+            loadInto(
+                start = { _state.value = _state.value.copy(isReposLoading = true) },
+                fetch = { pluginAdminRepository.getRepositories() },
+                onSuccess = { repos ->
+                    _state.value = _state.value.copy(
+                        repositories = repos,
+                        isReposLoading = false,
+                    )
+                },
+                onFailure = { e ->
+                    Log.e("Plugins", "Failed to fetch repositories", e)
+                    _state.value = _state.value.copy(
+                        error = e.message,
+                        isReposLoading = false,
+                    )
+                },
+            )
         }
     }
 

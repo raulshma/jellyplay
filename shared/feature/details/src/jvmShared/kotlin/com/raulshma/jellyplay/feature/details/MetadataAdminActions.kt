@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.core.model.LibraryFilters
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.MetadataRefreshOption
 import com.raulshma.jellyplay.core.model.toRefreshParams
+import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_identify_applied
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_msg_identify_failed
@@ -184,15 +185,18 @@ internal class MetadataAdminActions(
         val query = _identifyState.value.query ?: return
         if (_identifyState.value.isSearching) return
         scope.launch {
-            _identifyState.update { it.copy(isSearching = true) }
-            editorRepository.identifyRemoteSearch(query)
-                .onSuccess { results ->
+            runBusyAction(
+                start = { _identifyState.update { it.copy(isSearching = true) } },
+                action = { editorRepository.identifyRemoteSearch(query) },
+                onSuccess = { results ->
                     _identifyState.update { it.copy(isSearching = false, results = results, hasSearched = true) }
-                }
-                .onFailure {
+                },
+                onFailure = {
                     _identifyState.update { it.copy(isSearching = false, hasSearched = true) }
                     messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_identify_failed)))
-                }
+                },
+                settle = { _identifyState.update { it.copy(isSearching = false) } },
+            )
         }
     }
 
@@ -206,18 +210,21 @@ internal class MetadataAdminActions(
         val query = _identifyState.value.query ?: return
         if (_identifyState.value.isApplying) return
         scope.launch {
-            _identifyState.update { it.copy(isApplying = true) }
-            editorRepository.applyIdentifyResult(query.itemId, result, replaceAllImages)
-                .onSuccess {
+            runBusyAction(
+                start = { _identifyState.update { it.copy(isApplying = true) } },
+                action = { editorRepository.applyIdentifyResult(query.itemId, result, replaceAllImages) },
+                onSuccess = {
                     messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_identify_applied)))
                     _identifyState.update { it.copy(isApplying = false) }
                     dismissIdentify()
                     _identifyState.update { it.copy(appliedCount = it.appliedCount + 1) }
-                }
-                .onFailure {
+                },
+                onFailure = {
                     _identifyState.update { it.copy(isApplying = false) }
                     messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_identify_failed)))
-                }
+                },
+                settle = { _identifyState.update { it.copy(isApplying = false) } },
+            )
         }
     }
 
@@ -250,17 +257,31 @@ internal class MetadataAdminActions(
         if (item.mediaType != MediaType.MOVIE) return
         _mergeState.value = MergeVersionsUiState(isLoading = true)
         scope.launch {
-            val result = libraryFeed.search(
-                query = item.name,
-                filters = LibraryFilters(mediaTypes = listOf(MediaType.MOVIE)),
-                limit = 30,
-                startIndex = 0,
+            runBusyAction(
+                action = {
+                    libraryFeed.search(
+                        query = item.name,
+                        filters = LibraryFilters(mediaTypes = listOf(MediaType.MOVIE)),
+                        limit = 30,
+                        startIndex = 0,
+                    )
+                },
+                onSuccess = { page ->
+                    val currentName = item.name.trim()
+                    val candidates = page.items
+                        .orEmpty()
+                        .filter { it.id != item.id && it.name.trim().equals(currentName, ignoreCase = true) }
+                    _mergeState.value = MergeVersionsUiState(candidates = candidates)
+                },
+                onFailure = {
+                    _mergeState.value = MergeVersionsUiState(candidates = emptyList())
+                },
+                settle = {
+                    if (_mergeState.value.isLoading) {
+                        _mergeState.update { it.copy(isLoading = false) }
+                    }
+                },
             )
-            val currentName = item.name.trim()
-            val candidates = result.getOrNull()?.items
-                .orEmpty()
-                .filter { it.id != item.id && it.name.trim().equals(currentName, ignoreCase = true) }
-            _mergeState.value = MergeVersionsUiState(candidates = candidates)
         }
     }
 
@@ -280,16 +301,19 @@ internal class MetadataAdminActions(
         val ids = listOf(detail.item.id) + candidateIds
         _mergeState.update { it.copy(isMerging = true) }
         scope.launch {
-            editorRepository.mergeVersions(ids)
-                .onSuccess {
+            runBusyAction(
+                action = { editorRepository.mergeVersions(ids) },
+                onSuccess = {
                     messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_merge_started)))
                     dismissMergeVersions()
                     _mutationCount.value += 1
-                }
-                .onFailure {
+                },
+                onFailure = {
                     _mergeState.update { it.copy(isMerging = false) }
                     messages.tryEmit(DetailMessage.Text(strings.get(Res.string.detail_msg_merge_failed)))
-                }
+                },
+                settle = { _mergeState.update { it.copy(isMerging = false) } },
+            )
         }
     }
 

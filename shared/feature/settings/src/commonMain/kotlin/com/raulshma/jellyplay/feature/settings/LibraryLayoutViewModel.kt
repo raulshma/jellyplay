@@ -1,6 +1,8 @@
 package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.concurrency.RefreshEpoch
+import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
 import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
@@ -104,6 +106,15 @@ class LibraryLayoutViewModel(
     var pinnedBrowseError by composeState<String?>(null)
         private set
 
+    /**
+     * The pinned-browse poke's epoch ([RefreshEpoch]): every
+     * [loadPinnableOptions] (and [clearPinnedBrowse]) bumps it
+     * synchronously, so a slower earlier type's landing cannot overwrite
+     * the showing type's options/loading/error — the tracked-job cancel
+     * alone does not cover a fetch that swallows cancellation.
+     */
+    private val pinnedBrowseEpoch = RefreshEpoch()
+
     private var pinnedBrowseJob: Job? = null
 
     val pinnedHomeSections: List<PinnedHomeSection>
@@ -136,11 +147,14 @@ class LibraryLayoutViewModel(
      * filter, not a discrete item) so the picker can confirm in one tap.
      */
     fun loadPinnableOptions(type: PinnedSectionType) {
+        val epoch = pinnedBrowseEpoch.bump()
         pinnedBrowseJob?.cancel()
         pinnedBrowseJob = launch {
-            pinnedBrowseLoading = true
-            pinnedBrowseError = null
-            val result = runCatching {
+            if (pinnedBrowseEpoch.isCurrent(epoch)) {
+                pinnedBrowseLoading = true
+                pinnedBrowseError = null
+            }
+            val result = runCatchingRethrowingCancellation {
                 when (type) {
                     PinnedSectionType.COLLECTION ->
                         libraryApiClient.getMediaItems(
@@ -172,17 +186,24 @@ class LibraryLayoutViewModel(
                 }
             }
             result.onSuccess {
-                pinnedBrowseOptions = it
-                pinnedBrowseLoading = false
+                if (pinnedBrowseEpoch.isCurrent(epoch)) {
+                    pinnedBrowseOptions = it
+                    pinnedBrowseLoading = false
+                }
             }.onFailure { throwable ->
-                pinnedBrowseOptions = emptyList()
-                pinnedBrowseError = throwable.message ?: throwable::class.simpleName
-                pinnedBrowseLoading = false
+                if (pinnedBrowseEpoch.isCurrent(epoch)) {
+                    pinnedBrowseOptions = emptyList()
+                    pinnedBrowseError = throwable.message ?: throwable::class.simpleName
+                    pinnedBrowseLoading = false
+                }
             }
         }
     }
 
     fun clearPinnedBrowse() {
+        // Bump first (synchronously): an in-flight fetch that later lands
+        // must find itself stale against the cleared state below.
+        pinnedBrowseEpoch.bump()
         pinnedBrowseJob?.cancel()
         pinnedBrowseOptions = emptyList()
         pinnedBrowseLoading = false

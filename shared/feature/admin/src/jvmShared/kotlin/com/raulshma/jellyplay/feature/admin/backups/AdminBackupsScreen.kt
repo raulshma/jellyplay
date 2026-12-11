@@ -95,9 +95,8 @@ fun AdminBackupsScreen(
     // as content — the success banner renders inside the list; the
     // ServerUnreachable outcome does not (it renders the error screen).
     val contentReady = (state.restorePhase is RestorePhase.Idle || state.restorePhase is RestorePhase.Complete) &&
-        !state.isLoading &&
-        state.isSupported &&
-        state.error == null
+        (state.loadPhase is AdminBackupsLoadPhase.Ready || state.loadPhase is AdminBackupsLoadPhase.Refreshing) &&
+        state.isSupported
     val listFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
@@ -158,42 +157,70 @@ fun AdminBackupsScreen(
             }
         },
     ) {
-        when {
-            // The restore ladder owns the whole screen: from the 204 until the
-            // session is re-established there is nothing to interact with.
-            // The terminal outcomes (Complete / ServerUnreachable) are NOT
-            // ladder-busy — they render through the content / error arms
-            // below (legacy: the ladder arm keyed on `phase != Idle`, which
-            // the outcome variants must not trip).
-            state.restorePhase is RestorePhase.Restoring ||
-                state.restorePhase is RestorePhase.Reconnecting -> RestoringState(
+        // The restore ladder owns the top rung: from the 204 until the
+        // session is re-established there is nothing to interact with.
+        // The terminal outcomes (Complete / ServerUnreachable) are NOT
+        // ladder-busy — they render through the load-phase arms below
+        // (legacy: the ladder arm keyed on `phase != Idle`, which the
+        // outcome variants must not trip). Below that rung the load phase
+        // decides, with the unsupported gate outranking the error faces
+        // exactly as the former ladder ordered them.
+        if (state.restorePhase is RestorePhase.Restoring ||
+            state.restorePhase is RestorePhase.Reconnecting
+        ) {
+            RestoringState(
                 phase = state.restorePhase,
                 modifier = Modifier.fillMaxSize(),
             )
+        } else {
+            val unsupportedFace: @Composable () -> Unit = {
+                ScreenEmptyState(
+                    icon = Tabler.Outline.Database,
+                    title = stringResource(Res.string.admin_backups_unsupported_title),
+                    description = stringResource(Res.string.admin_backups_unsupported_body),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            val unreachableFace: @Composable () -> Unit = {
+                ErrorScreen(
+                    message = stringResource(Res.string.admin_backups_restore_server_unreachable),
+                    onRetry = { viewModel.loadBackups() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            when (val phase = state.loadPhase) {
+                AdminBackupsLoadPhase.Loading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
 
-            state.isLoading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
+                is AdminBackupsLoadPhase.Failed -> {
+                    if (!state.isSupported) {
+                        unsupportedFace()
+                    } else {
+                        ErrorScreen(
+                            message = phase.message,
+                            onRetry = { viewModel.loadBackups() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
 
-            !state.isSupported -> ScreenEmptyState(
-                icon = Tabler.Outline.Database,
-                title = stringResource(Res.string.admin_backups_unsupported_title),
-                description = stringResource(Res.string.admin_backups_unsupported_body),
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            state.error != null || state.restorePhase is RestorePhase.ServerUnreachable -> ErrorScreen(
-                message = state.error
-                    ?: stringResource(Res.string.admin_backups_restore_server_unreachable),
-                onRetry = { viewModel.loadBackups() },
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            else -> BackupsContent(
-                state = state,
-                onCreate = { showCreateDialog = true },
-                onRestore = { pendingRestoreFile = it },
-                focusRequester = listFocusRequester,
-                modifier = Modifier.fillMaxSize(),
-            )
+                // ONE content call site: Ready and Refreshing both flow
+                // through this arm (the unsupported gate and the
+                // unreachable outcome outrank the content exactly as
+                // before), so a refresh never remounts the list.
+                else -> {
+                    when {
+                        !state.isSupported -> unsupportedFace()
+                        state.restorePhase is RestorePhase.ServerUnreachable -> unreachableFace()
+                        else -> BackupsContent(
+                            state = state,
+                            onCreate = { showCreateDialog = true },
+                            onRestore = { pendingRestoreFile = it },
+                            focusRequester = listFocusRequester,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
         }
     }
 }

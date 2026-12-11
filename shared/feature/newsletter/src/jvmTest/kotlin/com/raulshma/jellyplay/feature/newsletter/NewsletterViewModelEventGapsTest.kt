@@ -35,10 +35,10 @@ import org.junit.Rule
  * Newsletter ViewModel event-surface gaps NOT pinned by
  * [NewsletterViewModelTest]:
  *
- * 1. The two reload entries differ: [NewsletterUiEvent.Refresh] drives the
- *    full-screen spinner ([NewsletterUiState.isLoading]) while
+ * 1. The two reload entries differ: [NewsletterUiEvent.Refresh] drives
+ *    [NewsletterLoadPhase.Loading] (the full-screen spinner) while
  *    [NewsletterUiEvent.PullToRefresh] drives only
- *    [NewsletterUiState.isRefreshing] — and both clear their flag on settle.
+ *    [NewsletterLoadPhase.Refreshing] — and both settle Ready.
  * 2. [NewsletterUiEvent.Dismiss] writes the viewed timestamp without a reload.
  * 3. [NewsletterUiEvent.ConfirmSend] without a pending action is a guarded
  *    no-op (no repository send, no spinner).
@@ -104,22 +104,21 @@ class NewsletterViewModelEventGapsTest {
     }
 
     @Test
-    fun `refresh drives isLoading while pull-to-refresh drives isRefreshing`() = runTest(mainDispatcherRule.testDispatcher) {
+    fun `refresh drives Loading while pull-to-refresh drives Refreshing`() = runTest(mainDispatcherRule.testDispatcher) {
         val vm = createViewModel()
         advanceUntilIdle()
 
         vm.onEvent(NewsletterUiEvent.PullToRefresh)
         advanceUntilIdle()
         // Settled: pull-to-refresh left the full-screen loader untouched.
-        assertFalse(vm.uiState.value.isLoading)
-        assertFalse(vm.uiState.value.isRefreshing)
+        assertEquals(NewsletterLoadPhase.Ready, vm.uiState.value.loadPhase)
 
         coEvery { mediaRepository.getNewsletterData(any()) } coAnswers {
             Result.success(NewsletterData(serverName = "S2"))
         }
         vm.onEvent(NewsletterUiEvent.Refresh)
         advanceUntilIdle()
-        assertFalse(vm.uiState.value.isLoading)
+        assertEquals(NewsletterLoadPhase.Ready, vm.uiState.value.loadPhase)
         assertEquals("S2", vm.uiState.value.serverName)
     }
 
@@ -134,8 +133,7 @@ class NewsletterViewModelEventGapsTest {
         }
         vm.onEvent(NewsletterUiEvent.PullToRefresh)
         advanceUntilIdle()
-        assertFalse(vm.uiState.value.isRefreshing)
-        assertFalse(vm.uiState.value.isLoading)
+        assertEquals(NewsletterLoadPhase.Ready, vm.uiState.value.loadPhase)
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.data.book.BookTocProber
+import com.raulshma.jellyplay.core.data.repository.BookTocCacheRepository
 import com.raulshma.jellyplay.core.data.repository.DetailLoadState
 import com.raulshma.jellyplay.core.model.DetailOrigin
 import com.raulshma.jellyplay.core.model.HomeFreshness
@@ -10,6 +12,8 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
 import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -70,8 +74,10 @@ class DetailLoadOrchestratorChoreographyTest {
     }
 
     /** Builds the graph on the test scheduler and lets the init-block collector subscribe. */
-    private fun TestScope.buildGraph(): DetailLoadOrchestratorTestGraph =
-        DetailLoadOrchestratorTestGraph(this).also {
+    private fun TestScope.buildGraph(
+        bookArms: DetailBookArms = DetailBookArms(),
+    ): DetailLoadOrchestratorTestGraph =
+        DetailLoadOrchestratorTestGraph(this, bookArms = bookArms).also {
             graph = it
             runCurrent() // the init-block burst collector subscribes
         }
@@ -275,5 +281,37 @@ class DetailLoadOrchestratorChoreographyTest {
                 "a re-resolution adopts its origin, not only the capability slice",
             )
             assertFalse(afterFlip.capabilities.remoteDiscovery)
+        }
+
+    // ── Pin 5: book-extras cancellation is not swallowed ───────────────────
+    //
+    // The book-extras leg wraps its suspending TOC calls in
+    // runCatchingRethrowingCancellation: a CancellationException from
+    // getToc must complete the bookExtrasJob cancelled instead of being
+    // masked as a cache miss — nothing publishes, the probe never runs and
+    // nothing is written through.
+
+    @Test
+    fun bookExtrasGetTocCancellation_completesCancelledAndPublishesNothing() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val tocCache = mockk<BookTocCacheRepository>(relaxed = true)
+            coEvery { tocCache.getToc("b1") } throws CancellationException("cancelled")
+            val tocProber = mockk<BookTocProber>(relaxed = true)
+            coEvery { tocProber.probe(any(), any()) } returns null
+            val g = buildGraph(
+                bookArms = DetailBookArms(tocCacheRepository = tocCache, tocProber = tocProber),
+            )
+
+            g.stubProvider("b1", g.remoteSnapshot(g.bookDetail("b1")))
+            g.orchestrator.load("b1", refresh = false)
+            advanceUntilIdle()
+
+            assertNull(
+                g.orchestrator.state.value.book,
+                "a cancelled getToc must not publish an empty book state",
+            )
+            coVerify(exactly = 1) { tocCache.getToc("b1") }
+            coVerify(exactly = 0) { tocProber.probe(any(), any()) }
+            coVerify(exactly = 0) { tocCache.putToc(any(), any(), any(), any()) }
         }
 }

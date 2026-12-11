@@ -75,7 +75,7 @@ fun NewsletterScreen(
         state.curatedPicks.isNotEmpty()
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (state.isLoading && !hasAnyData) 0 else 1,
+        itemCount = if (state.loadPhase is NewsletterLoadPhase.Loading && !hasAnyData) 0 else 1,
         tag = "newsletter_init",
     )
 
@@ -104,24 +104,34 @@ fun NewsletterScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             PullToRefreshBox(
-                isRefreshing = state.isRefreshing,
+                isRefreshing = state.loadPhase is NewsletterLoadPhase.Refreshing,
                 onRefresh = { viewModel.onEvent(NewsletterUiEvent.PullToRefresh) },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
             ) {
+                // The phase decides the face; the sections beside it fold
+                // in exactly as the former fields were folded: Loading
+                // spins only over empty sections, Failed errors only over
+                // empty sections (populated sections render the content
+                // with the error footer, as the former error field did).
+                // ONE NewsletterContent call site: the empty-payload faces
+                // keep their precedence via the guarded arms, and every
+                // content-bearing phase flows through the else arm, so a
+                // refresh/failure never remounts the sections' state.
+                val phase = state.loadPhase
                 when {
-                    state.isLoading && !hasAnyData -> {
+                    phase is NewsletterLoadPhase.Loading && !hasAnyData -> {
                         ScreenLoadingState(
                             message = stringResource(Res.string.newsletter_preparing_digest),
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    state.error != null && !hasAnyData -> {
+                    phase is NewsletterLoadPhase.Failed && !hasAnyData -> {
                         ScreenEmptyState(
                             icon = Tabler.Outline.Mail,
                             title = stringResource(Res.string.newsletter_could_not_load),
-                            description = state.error,
+                            description = phase.message,
                             actionLabel = stringResource(CoreUiRes.string.core_retry),
                             onAction = { viewModel.onEvent(NewsletterUiEvent.Refresh) },
                             modifier = Modifier.fillMaxSize(),
@@ -129,9 +139,9 @@ fun NewsletterScreen(
                     }
                     else -> {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            if (state.error != null) {
+                            if (phase is NewsletterLoadPhase.Failed) {
                                 AppendErrorFooter(
-                                    message = state.error!!,
+                                    message = phase.message,
                                     onRetry = { viewModel.onEvent(NewsletterUiEvent.Refresh) },
                                     modifier = Modifier
                                         .fillMaxWidth()

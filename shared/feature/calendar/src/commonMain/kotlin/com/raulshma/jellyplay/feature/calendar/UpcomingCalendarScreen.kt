@@ -97,7 +97,6 @@ import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_agen
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_day_selected_empty
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_empty_desc
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_empty_title
-import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_error_unknown
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_filter_all
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_filter_clear
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_filter_downloaded
@@ -182,7 +181,12 @@ fun UpcomingCalendarScreen(
     val listFocusRequester = remember { FocusRequester() }
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
-        itemCount = if (state.noServers || state.isLoading || state.error != null || state.items.isEmpty()) 0 else 1,
+        itemCount = when (state.loadPhase) {
+            UpcomingCalendarLoadPhase.Loading,
+            is UpcomingCalendarLoadPhase.Failed,
+            -> 0
+            else -> if (state.noServers || state.items.isEmpty()) 0 else 1
+        },
         tag = "calendar_init",
     )
 
@@ -273,7 +277,7 @@ fun UpcomingCalendarScreen(
                     onToggleUnmonitored = viewModel::setIncludeUnmonitored,
                 )
             }
-            IconButton(onClick = { viewModel.refresh() }, enabled = !state.isLoading) {
+            IconButton(onClick = { viewModel.refresh() }, enabled = state.loadPhase !is UpcomingCalendarLoadPhase.Loading) {
                 Icon(Tabler.Outline.Refresh, contentDescription = stringResource(Res.string.calendar_refresh_cd))
             }
         },
@@ -281,26 +285,22 @@ fun UpcomingCalendarScreen(
         val bottomPadding = paddingValues.calculateBottomPadding()
 
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                state.noServers -> FeatureDisabledState(
+            // The no-servers gate outranks every load face (its former
+            // first rung); below it, the phase decides — folded with the
+            // beside-list's emptiness exactly as the former fields were.
+            // The content face is one lambda invoked from the single else
+            // site below (its pull-to-refresh indicator reads the phase),
+            // as the former fall-through rendered it.
+            if (state.noServers) {
+                FeatureDisabledState(
                     title = stringResource(Res.string.calendar_no_servers_title),
                     body = stringResource(Res.string.calendar_no_servers_desc),
                     ctaLabel = stringResource(Res.string.calendar_open_settings),
                     onOpenSettings = onOpenArrSettings,
                     modifier = Modifier.fillMaxSize(),
                 )
-
-                state.isLoading && state.items.isEmpty() -> DelayedLoadingScreen(
-                    modifier = Modifier.fillMaxSize(),
-                )
-
-                state.error != null && state.items.isEmpty() -> ErrorScreen(
-                    message = state.error ?: stringResource(Res.string.calendar_error_unknown),
-                    onRetry = { viewModel.refresh() },
-                    modifier = Modifier.fillMaxSize(),
-                )
-
-                else -> {
+            } else {
+                val contentFace: @Composable () -> Unit = {
                     val dateRange: ClosedRange<LocalDate>? = remember(
                         state.viewMode,
                         state.selectedDate,
@@ -355,7 +355,7 @@ fun UpcomingCalendarScreen(
                     }
 
                     PullToRefreshBox(
-                        isRefreshing = state.isLoading && state.items.isNotEmpty(),
+                        isRefreshing = state.loadPhase is UpcomingCalendarLoadPhase.Loading && state.items.isNotEmpty(),
                         onRefresh = { viewModel.refresh() },
                         enabled = !isTv,
                         modifier = Modifier.fillMaxSize(),
@@ -513,6 +513,26 @@ fun UpcomingCalendarScreen(
                             }
                         }
                     }
+                }
+                // ONE content call site: empty-window faces keep their rung
+                // precedence via the guarded arms; every other phase flows
+                // through the else arm, so a refresh never remounts the
+                // calendar list (and its LazyListState) across transitions.
+                val phase = state.loadPhase
+                when {
+                    phase is UpcomingCalendarLoadPhase.Loading && state.items.isEmpty() -> {
+                        DelayedLoadingScreen(
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    phase is UpcomingCalendarLoadPhase.Failed && state.items.isEmpty() -> {
+                        ErrorScreen(
+                            message = phase.message,
+                            onRetry = { viewModel.refresh() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    else -> contentFace()
                 }
             }
         }

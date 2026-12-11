@@ -24,9 +24,42 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+/**
+ * The heatmap load STATUS — the sealed slot that replaced the former
+ * `isLoading` / `error` pair (convention §1).
+ *
+ * Shape evidence (re-verified against loadHeatmapData at migration
+ * time): the load is atomic — one fetch ladder whose success arm writes
+ * activities, streaks and plugin availability together in a single
+ * state copy, so a payload-carrying phase would have been
+ * atomicity-safe. The status slot beside those fields is chosen anyway
+ * because a [Failed] must coexist with the stale activities: the screen
+ * renders the content over a non-empty stale list (the former error
+ * field the ladder only showed when the list was empty), and a
+ * payload-carrying Failed would have to haul the stale grid along to
+ * encode that face. The loaded fields therefore stay beside the phase
+ * under every arm; the phase decides spinner / error / content.
+ *
+ * Declared encoding: raising [Loading] (SetYear / SetFilter / refresh)
+ * drops a shown [Failed] message — the former error field lingered
+ * under the spinner, invisible, until the settle overwrote it either
+ * way; the face is identical and no reader could observe the difference.
+ */
+@Immutable
+sealed interface WatchProgressHeatmapLoadPhase {
+    /** A fetch is in flight — the full-screen spinner, even over a stale grid (the former ladder's first rung). */
+    data object Loading : WatchProgressHeatmapLoadPhase
+
+    /** The last fetch settled — the content over the fields beside the phase. */
+    data object Ready : WatchProgressHeatmapLoadPhase
+
+    /** The last fetch failed — the error face over an empty grid; invisible over a populated one, as the former stranded error was. */
+    data class Failed(val message: String) : WatchProgressHeatmapLoadPhase
+}
+
 @Immutable
 data class WatchProgressHeatmapUiState(
-    val isLoading: Boolean = true,
+    val loadPhase: WatchProgressHeatmapLoadPhase = WatchProgressHeatmapLoadPhase.Loading,
     val year: Int = LocalDate.now().year,
     val filter: HeatmapFilter = HeatmapFilter.ALL,
     val dailyActivities: List<DailyWatchActivity> = emptyList(),
@@ -34,7 +67,6 @@ data class WatchProgressHeatmapUiState(
     val selectedDay: SelectedDayInfo? = null,
     val isPluginAvailable: Boolean = false,
     val minActivityDate: LocalDate? = null,
-    val error: String? = null,
 )
 
 @Immutable
@@ -118,11 +150,11 @@ class WatchProgressHeatmapViewModel(
     fun onEvent(event: HeatmapEvent) {
         when (event) {
             is HeatmapEvent.SetYear -> {
-                _uiState.update { it.copy(year = event.year, isLoading = true) }
+                _uiState.update { it.copy(year = event.year, loadPhase = WatchProgressHeatmapLoadPhase.Loading) }
                 loadHeatmapData()
             }
             is HeatmapEvent.SetFilter -> {
-                _uiState.update { it.copy(filter = event.filter, isLoading = true, selectedDay = null) }
+                _uiState.update { it.copy(filter = event.filter, loadPhase = WatchProgressHeatmapLoadPhase.Loading, selectedDay = null) }
                 loadHeatmapData()
             }
             is HeatmapEvent.SelectDay -> selectDay(event.date)
@@ -132,7 +164,7 @@ class WatchProgressHeatmapViewModel(
 
     /** Force a fresh fetch (e.g. pull-to-refresh or error retry). */
     fun refresh() {
-        _uiState.update { it.copy(isLoading = true) }
+        _uiState.update { it.copy(loadPhase = WatchProgressHeatmapLoadPhase.Loading) }
         loadHeatmapData()
     }
 
@@ -146,8 +178,8 @@ class WatchProgressHeatmapViewModel(
             val filter = state.filter
 
             loadInto(
-                // The flag is raised by the entry points (SetYear, SetFilter,
-                // refresh); the cold init path rides the state's isLoading=true
+                // Loading is raised by the entry points (SetYear, SetFilter,
+                // refresh); the cold init path rides the state's Loading
                 // default — nothing to raise here.
                 start = { },
                 fetch = {
@@ -167,23 +199,23 @@ class WatchProgressHeatmapViewModel(
                 onSuccess = { (activities, streaks, isPluginAvailable) ->
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
+                            loadPhase = WatchProgressHeatmapLoadPhase.Ready,
                             dailyActivities = activities,
                             streakInfo = streaks,
                             isPluginAvailable = isPluginAvailable,
-                            error = null,
                         )
                     }
                 },
                 onFailure = { e ->
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
                             // UserErrorMessages fold (message ?: fallback); the
                             // former ladder preferred localizedMessage, which on
                             // both JVM and Android defaults to message unless a
                             // subclass overrides it — the fold expresses this.
-                            error = UserErrorMessages.resolve(e, ""),
+                            loadPhase = WatchProgressHeatmapLoadPhase.Failed(
+                                UserErrorMessages.resolve(e, ""),
+                            ),
                         )
                     }
                 },
