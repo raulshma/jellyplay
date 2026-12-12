@@ -1499,11 +1499,11 @@
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_mediatags_leaving_hide_watched">In scadenza: nascondi quelli visti</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="settings_home_hero_height">Hero Height</string>
-    <string name="settings_home_hero_height_subtitle">How tall the home hero banner is</string>
-    <string name="settings_home_hero_height_compact">Compact</string>
+    <string name="settings_home_hero_height">Altezza hero</string>
+    <string name="settings_home_hero_height_subtitle">Altezza del banner hero della home</string>
+    <string name="settings_home_hero_height_compact">Compatto</string>
     <string name="settings_home_hero_height_standard">Standard</string>
-    <string name="settings_home_hero_height_large">Large</string>
-    <string name="ss_home_hero_height_title">Home Hero Height</string>
-    <string name="ss_home_hero_height_subtitle">Compact, standard or large home hero banner</string>
+    <string name="settings_home_hero_height_large">Grande</string>
+    <string name="ss_home_hero_height_title">Altezza hero della home</string>
+    <string name="ss_home_hero_height_subtitle">Banner hero della home compatto, standard o grande</string>
 </resources>

@@ -311,31 +311,38 @@ private fun SeerrUpcomingBadge(modifier: Modifier = Modifier) {
  * unlabeled sticker; the vector glyphs + screen-reader label state the
  * meaning plainly.
  */
+/** One status-corner badge decision: glyph, badge [color], screen-reader [labelRes]; a null [icon] renders nothing. */
+internal data class SeerrStatusBadgePresentation(
+    val icon: ImageVector?,
+    val color: Color,
+    val labelRes: StringResource?,
+)
+
 internal fun seerrStatusBadgePresentation(
     mediaStatus: SeerrMediaStatus,
     hasRequest: Boolean,
-): Triple<ImageVector?, Color, StringResource?> = when {
-    mediaStatus.isAvailable -> Triple(
+): SeerrStatusBadgePresentation = when {
+    mediaStatus.isAvailable -> SeerrStatusBadgePresentation(
         Tabler.Outline.Check,
         StatusColors.available,
         Res.string.core_ui_seerr_collection_status_available,
     )
-    mediaStatus.isProcessing -> Triple(
+    mediaStatus.isProcessing -> SeerrStatusBadgePresentation(
         Tabler.Outline.Refresh,
         StatusColors.info,
         Res.string.core_ui_seerr_collection_status_processing,
     )
-    mediaStatus.isPending -> Triple(
+    mediaStatus.isPending -> SeerrStatusBadgePresentation(
         Tabler.Outline.Clock,
         StatusColors.pending,
         Res.string.core_ui_seerr_collection_status_pending,
     )
-    hasRequest -> Triple(
+    hasRequest -> SeerrStatusBadgePresentation(
         Tabler.Outline.ArrowRight,
         StatusColors.requested,
         Res.string.core_ui_seerr_collection_status_requested,
     )
-    else -> Triple(null, Color.Transparent, null)
+    else -> SeerrStatusBadgePresentation(null, Color.Transparent, null)
 }
 
 /**

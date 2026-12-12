@@ -469,19 +469,21 @@ internal fun PhoneContent(
                 // background-colored gradient fades over the status inset
                 // plus a small tail — content-only (no touch target), drawn
                 // under every floating chrome element below.
+                val scrimBackground = MaterialTheme.colorScheme.background
+                val statusBarScrimBrush = remember(scrimBackground) {
+                    Brush.verticalGradient(
+                        listOf(
+                            scrimBackground.copy(alpha = 0.9f),
+                            Color.Transparent,
+                        ),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .height(statusBarTop + 24.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.9f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        ),
+                        .background(statusBarScrimBrush),
                 )
                 if (showMiniPlayer) {
                     if (isExpanded) {

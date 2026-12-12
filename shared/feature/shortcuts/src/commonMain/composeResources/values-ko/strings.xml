@@ -23,7 +23,7 @@
     <string name="shortcuts_item_requests_description">영화와 TV 프로그램을 요청하세요.</string>
     <string name="shortcuts_item_newsletters_title">뉴스레터</string>
     <string name="shortcuts_item_newsletters_description">최신 뉴스레터 및 업데이트.</string>
-    <string name="shortcuts_item_seerr_description">Seerr 연동 구성.</string>
+    <string name="shortcuts_item_seerr_description">Seerr 서버, 요청 및 미디어 설정.</string>
     <string name="shortcuts_item_activity_queue_title">활동 대기열</string>
     <string name="shortcuts_item_activity_queue_description">Radarr/Sonarr 다운로드 대기열 통합 및 관리.</string>
     <string name="shortcuts_item_upcoming_title">예정</string>

@@ -222,13 +222,15 @@ private fun MediaTagBand(
     // white chip text (V-03) — bright tints fall back to the neutral black
     // scrim so every band reads dark.
     val bandColor = if (tint != null && !isLightColor(tint)) tint else Color.Black
-    val brush = Brush.verticalGradient(
-        colors = if (top) {
-            listOf(bandColor.copy(alpha = 0.72f), Color.Transparent)
-        } else {
-            listOf(Color.Transparent, bandColor.copy(alpha = 0.72f))
-        },
-    )
+    val brush = remember(bandColor, top) {
+        Brush.verticalGradient(
+            colors = if (top) {
+                listOf(bandColor.copy(alpha = 0.72f), Color.Transparent)
+            } else {
+                listOf(Color.Transparent, bandColor.copy(alpha = 0.72f))
+            },
+        )
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier

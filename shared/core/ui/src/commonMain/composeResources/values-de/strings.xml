@@ -540,7 +540,7 @@
     <string name="arrRelease_grab">Abrufen</string>
     <string name="arrRelease_unknown_error">Unbekannter Fehler</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_unwatched_count">%1$d unwatched</string>
-    <string name="core_ui_seerr_collection_status_requested">Requested</string>
-    <string name="core_ui_seerr_upcoming">Upcoming</string>
+    <string name="core_unwatched_count">%1$d ungesehen</string>
+    <string name="core_ui_seerr_collection_status_requested">Angefragt</string>
+    <string name="core_ui_seerr_upcoming">Anstehend</string>
 </resources>

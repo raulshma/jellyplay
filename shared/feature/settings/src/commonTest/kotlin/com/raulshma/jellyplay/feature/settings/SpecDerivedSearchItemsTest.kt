@@ -514,6 +514,12 @@ class SpecDerivedSearchItemsTest {
         assertEquals(3, HomeHubSearchItems.size)
         assertEquals(8, HomeTuningSearchItems.size)
         assertEquals(29, HomeDisplayMainSearchItems.size)
+        // The 29th display-main row is the home_hero_height pref leaf — pin
+        // the member itself, not just the count, so a future row swap that
+        // keeps the size still fails here.
+        assertIs<Route.HomeDisplaySettings>(
+            HomeDisplayMainSearchItems.single { it.id == HomeRows.HomeHeroHeight.id }.route,
+        )
         assertEquals(HomeRows.HomeMode.id, HomeDisplayMainSearchItems.first().id)
         assertEquals(HomeRows.ContinueWatchingClick.id, HomeDisplayMainSearchItems.last().id)
         assertEquals(6, HomeNextUpSearchItems.size)

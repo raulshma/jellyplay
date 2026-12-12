@@ -1497,11 +1497,11 @@
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_mediatags_leaving_hide_watched">即将下架：隐藏已观看</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="settings_home_hero_height">Hero Height</string>
-    <string name="settings_home_hero_height_subtitle">How tall the home hero banner is</string>
-    <string name="settings_home_hero_height_compact">Compact</string>
-    <string name="settings_home_hero_height_standard">Standard</string>
-    <string name="settings_home_hero_height_large">Large</string>
-    <string name="ss_home_hero_height_title">Home Hero Height</string>
-    <string name="ss_home_hero_height_subtitle">Compact, standard or large home hero banner</string>
+    <string name="settings_home_hero_height">主视觉高度</string>
+    <string name="settings_home_hero_height_subtitle">首页主视觉横幅的高度</string>
+    <string name="settings_home_hero_height_compact">紧凑</string>
+    <string name="settings_home_hero_height_standard">标准</string>
+    <string name="settings_home_hero_height_large">大</string>
+    <string name="ss_home_hero_height_title">首页主视觉高度</string>
+    <string name="ss_home_hero_height_subtitle">紧凑、标准或大尺寸的首页主视觉横幅</string>
 </resources>

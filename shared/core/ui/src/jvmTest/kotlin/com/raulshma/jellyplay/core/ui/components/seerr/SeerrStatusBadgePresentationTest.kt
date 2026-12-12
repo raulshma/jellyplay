@@ -30,11 +30,11 @@ class SeerrStatusBadgePresentationTest {
     fun `available and partially available render the available check`() {
         for (status in listOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.PARTIALLY_AVAILABLE)) {
             assertEquals(
-                Triple(Tabler.Outline.Check, StatusColors.available, Res.string.core_ui_seerr_collection_status_available),
+                SeerrStatusBadgePresentation(Tabler.Outline.Check, StatusColors.available, Res.string.core_ui_seerr_collection_status_available),
                 seerrStatusBadgePresentation(status, hasRequest = false),
             )
             assertEquals(
-                Triple(Tabler.Outline.Check, StatusColors.available, Res.string.core_ui_seerr_collection_status_available),
+                SeerrStatusBadgePresentation(Tabler.Outline.Check, StatusColors.available, Res.string.core_ui_seerr_collection_status_available),
                 seerrStatusBadgePresentation(status, hasRequest = true),
             )
         }
@@ -43,11 +43,11 @@ class SeerrStatusBadgePresentationTest {
     @Test
     fun `processing renders its own in-flight state, not pending`() {
         assertEquals(
-            Triple(Tabler.Outline.Refresh, StatusColors.info, Res.string.core_ui_seerr_collection_status_processing),
+            SeerrStatusBadgePresentation(Tabler.Outline.Refresh, StatusColors.info, Res.string.core_ui_seerr_collection_status_processing),
             seerrStatusBadgePresentation(SeerrMediaStatus.PROCESSING, hasRequest = false),
         )
         assertEquals(
-            Triple(Tabler.Outline.Refresh, StatusColors.info, Res.string.core_ui_seerr_collection_status_processing),
+            SeerrStatusBadgePresentation(Tabler.Outline.Refresh, StatusColors.info, Res.string.core_ui_seerr_collection_status_processing),
             seerrStatusBadgePresentation(SeerrMediaStatus.PROCESSING, hasRequest = true),
         )
     }
@@ -55,7 +55,7 @@ class SeerrStatusBadgePresentationTest {
     @Test
     fun `pending renders the pending clock`() {
         assertEquals(
-            Triple(Tabler.Outline.Clock, StatusColors.pending, Res.string.core_ui_seerr_collection_status_pending),
+            SeerrStatusBadgePresentation(Tabler.Outline.Clock, StatusColors.pending, Res.string.core_ui_seerr_collection_status_pending),
             seerrStatusBadgePresentation(SeerrMediaStatus.PENDING, hasRequest = false),
         )
     }
@@ -63,11 +63,11 @@ class SeerrStatusBadgePresentationTest {
     @Test
     fun `a request entry without a recognizable status renders requested`() {
         assertEquals(
-            Triple(Tabler.Outline.ArrowRight, StatusColors.requested, Res.string.core_ui_seerr_collection_status_requested),
+            SeerrStatusBadgePresentation(Tabler.Outline.ArrowRight, StatusColors.requested, Res.string.core_ui_seerr_collection_status_requested),
             seerrStatusBadgePresentation(SeerrMediaStatus.UNKNOWN, hasRequest = true),
         )
         assertEquals(
-            Triple(Tabler.Outline.ArrowRight, StatusColors.requested, Res.string.core_ui_seerr_collection_status_requested),
+            SeerrStatusBadgePresentation(Tabler.Outline.ArrowRight, StatusColors.requested, Res.string.core_ui_seerr_collection_status_requested),
             seerrStatusBadgePresentation(SeerrMediaStatus.DELETED, hasRequest = true),
         )
     }
@@ -75,11 +75,11 @@ class SeerrStatusBadgePresentationTest {
     @Test
     fun `nothing renders without an available or requested state`() {
         assertEquals(
-            Triple(null, Color.Transparent, null),
+            SeerrStatusBadgePresentation(null, Color.Transparent, null),
             seerrStatusBadgePresentation(SeerrMediaStatus.UNKNOWN, hasRequest = false),
         )
         assertEquals(
-            Triple(null, Color.Transparent, null),
+            SeerrStatusBadgePresentation(null, Color.Transparent, null),
             seerrStatusBadgePresentation(SeerrMediaStatus.DELETED, hasRequest = false),
         )
     }

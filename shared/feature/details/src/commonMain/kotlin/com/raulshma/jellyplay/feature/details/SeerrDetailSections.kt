@@ -85,6 +85,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_s
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_unknown
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_video
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_videos
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -241,22 +242,22 @@ internal fun RatingsRow(
             // total here; the null arm is unreachable by construction.
             val source = ratingChipSource(chip) ?: return@forEach
             val (url, scoreText, labelRes) = when (source) {
-                RatingChipSource.RT_CRITICS -> Triple(
+                RatingChipSource.RT_CRITICS -> RatingChipPlan(
                     chip.rtUrl,
                     "${chip.critics}%",
                     Res.string.detail_rating_cd_rt_critics,
                 )
-                RatingChipSource.RT_AUDIENCE -> Triple(
+                RatingChipSource.RT_AUDIENCE -> RatingChipPlan(
                     chip.rtUrl,
                     "${chip.audience}%",
                     Res.string.detail_rating_cd_rt_audience,
                 )
-                RatingChipSource.IMDB -> Triple(
+                RatingChipSource.IMDB -> RatingChipPlan(
                     chip.imdbUrl,
                     formatRatingOneDecimal(chip.imdb!!),
                     Res.string.detail_rating_cd_imdb,
                 )
-                RatingChipSource.TMDB -> Triple(
+                RatingChipSource.TMDB -> RatingChipPlan(
                     chip.tmdbUrl,
                     // One-decimal vote, NOT a percent (V-24): as a percent
                     // this chip duplicated the RT critics percent whenever
@@ -336,6 +337,13 @@ internal fun RatingsRow(
         }
     }
 }
+
+/** One rating chip's render plan: deep link, score text, a11y label resource. */
+private data class RatingChipPlan(
+    val url: String?,
+    val scoreText: String,
+    val labelRes: StringResource,
+)
 
 /** The awards badge's one-line width cap — long award lists ellipsize inside it. */
 private val AwardsBadgeMaxWidth = 220.dp

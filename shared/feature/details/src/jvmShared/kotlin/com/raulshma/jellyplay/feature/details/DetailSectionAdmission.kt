@@ -36,10 +36,12 @@ internal enum class DetailSectionKind(val delayIndex: Int) {
     BOOK_READING_CARD(2),
 
     /**
-     * Stream quality/audio/subtitle info. Branch selection (remote MediaInfoSection
-     * vs local badges vs subtitle picker, keyed on media-source presence) is a
-     * render-side gate — the section still emits (and occupies a spacedBy gap)
-     * when no branch renders, exactly as before.
+     * Stream quality/audio/subtitle info. Admitted only when a branch would
+     * actually render ([MediaInfoSectionModule] reads
+     * `mediaInfoHasRenderableContent` — a remote source carrying a
+     * VIDEO/AUDIO/SUBTITLE stream, local badges, or local subtitle options);
+     * a source-less or image-only item admits nothing, so no dead band is
+     * reserved under the action row.
      */
     MEDIA_INFO(2),
 

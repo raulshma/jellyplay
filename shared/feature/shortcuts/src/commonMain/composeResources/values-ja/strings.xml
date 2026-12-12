@@ -23,7 +23,7 @@
     <string name="shortcuts_item_requests_description">映画や TV 番組をリクエスト。</string>
     <string name="shortcuts_item_newsletters_title">ニュースレター</string>
     <string name="shortcuts_item_newsletters_description">最新のニュースレターと更新情報。</string>
-    <string name="shortcuts_item_seerr_description">Seerr 連携を設定。</string>
+    <string name="shortcuts_item_seerr_description">Seerrサーバー、リクエスト、メディア設定。</string>
     <string name="shortcuts_item_activity_queue_title">アクティビティキュー</string>
     <string name="shortcuts_item_activity_queue_description">Radarr/Sonarr のダウンロードキューと管理を統合。</string>
     <string name="shortcuts_item_upcoming_title">今後の予定</string>

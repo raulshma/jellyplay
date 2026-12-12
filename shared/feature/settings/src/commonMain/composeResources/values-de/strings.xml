@@ -1496,11 +1496,11 @@
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_mediatags_leaving_hide_watched">Leaving Soon: Gesehene ausblenden</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="settings_home_hero_height">Hero Height</string>
-    <string name="settings_home_hero_height_subtitle">How tall the home hero banner is</string>
-    <string name="settings_home_hero_height_compact">Compact</string>
+    <string name="settings_home_hero_height">Hero-Höhe</string>
+    <string name="settings_home_hero_height_subtitle">Wie hoch das Hero-Banner der Startseite ist</string>
+    <string name="settings_home_hero_height_compact">Kompakt</string>
     <string name="settings_home_hero_height_standard">Standard</string>
-    <string name="settings_home_hero_height_large">Large</string>
-    <string name="ss_home_hero_height_title">Home Hero Height</string>
-    <string name="ss_home_hero_height_subtitle">Compact, standard or large home hero banner</string>
+    <string name="settings_home_hero_height_large">Groß</string>
+    <string name="ss_home_hero_height_title">Hero-Höhe der Startseite</string>
+    <string name="ss_home_hero_height_subtitle">Kompaktes, Standard- oder großes Hero-Banner auf der Startseite</string>
 </resources>

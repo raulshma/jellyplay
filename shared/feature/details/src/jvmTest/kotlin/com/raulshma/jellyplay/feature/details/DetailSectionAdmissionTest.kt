@@ -93,6 +93,7 @@ class DetailSectionAdmissionTest {
         hasAttachedDownload: Boolean = false,
         hasMediaSource: Boolean = true,
         hasMediaStreams: Boolean = true,
+        customMediaStreams: List<MediaStream>? = null,
     ): DetailContentState {
         val item = MediaItem(id = "i1", name = "Item", mediaType = mediaType)
         val detail = MediaDetail(
@@ -107,7 +108,7 @@ class DetailSectionAdmissionTest {
                     MediaSource(
                         id = "src1",
                         name = "Source",
-                        mediaStreams = if (hasMediaStreams) {
+                        mediaStreams = customMediaStreams ?: if (hasMediaStreams) {
                             listOf(
                                 MediaStream(index = 0, type = StreamType.VIDEO),
                                 MediaStream(index = 1, type = StreamType.AUDIO),
@@ -288,6 +289,18 @@ class DetailSectionAdmissionTest {
         // A present-but-empty source renders no pills either
         // (MediaInfoSection's own silent-absence gate) — same dead-slot rule.
         val movie = moduleState(MediaType.MOVIE, hasMediaStreams = false)
+        assertFalse(MediaInfoSectionModule.isAdmitted(movie, moduleDetail(movie), showMediaInfo = true))
+    }
+
+    @Test
+    fun imageOnlySource_mediaInfoNotAdmitted() {
+        // An EMBEDDED_IMAGE-only source passes MediaInfoSection's isNotEmpty
+        // gate but renders no pills (its gate needs VIDEO/AUDIO/SUBTITLE) —
+        // admission must mirror the render gate, not mere stream presence.
+        val movie = moduleState(
+            MediaType.MOVIE,
+            customMediaStreams = listOf(MediaStream(index = 0, type = StreamType.EMBEDDED_IMAGE)),
+        )
         assertFalse(MediaInfoSectionModule.isAdmitted(movie, moduleDetail(movie), showMediaInfo = true))
     }
 

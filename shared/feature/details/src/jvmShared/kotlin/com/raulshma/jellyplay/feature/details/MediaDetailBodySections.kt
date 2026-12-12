@@ -1518,7 +1518,12 @@ internal fun mediaInfoHasRenderableContent(
     }
     return when {
         capabilities.remoteStreamSelection && source != null ->
-            source.mediaStreams.isNotEmpty()
+            // Mirror MediaInfoSection's own gate: it renders nothing unless a
+            // VIDEO/AUDIO/SUBTITLE stream exists, so an image-only source
+            // (EMBEDDED_IMAGE art) must not admit the slot either.
+            source.mediaStreams.any {
+                it.type == StreamType.VIDEO || it.type == StreamType.AUDIO || it.type == StreamType.SUBTITLE
+            }
         capabilities.localStreamInfo && source != null ->
             source.mediaStreams.any {
                 it.type == StreamType.VIDEO || it.type == StreamType.AUDIO

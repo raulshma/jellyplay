@@ -8,9 +8,56 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/**
+ * The fade-mask pair for one axis: the leading edge runs transparent→black
+ * over [lengthPx] from the start, the trailing edge black→transparent ending
+ * at [size]. Horizontal when [horizontal], vertical otherwise.
+ */
+private fun fadeBrushes(
+    horizontal: Boolean,
+    size: Float,
+    lengthPx: Float,
+): Pair<Brush, Brush> =
+    if (horizontal) {
+        Brush.horizontalGradient(
+            colors = listOf(Color.Transparent, Color.Black),
+            startX = 0f,
+            endX = lengthPx,
+        ) to Brush.horizontalGradient(
+            colors = listOf(Color.Black, Color.Transparent),
+            startX = size - lengthPx,
+            endX = size,
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color.Black),
+            startY = 0f,
+            endY = lengthPx,
+        ) to Brush.verticalGradient(
+            colors = listOf(Color.Black, Color.Transparent),
+            startY = size - lengthPx,
+            endY = size,
+        )
+    }
+
+private fun DrawScope.drawFadingEdges(
+    leadingFade: Brush,
+    trailingFade: Brush,
+    canScrollBackward: Boolean,
+    canScrollForward: Boolean,
+) {
+    if (canScrollBackward) {
+        drawRect(brush = leadingFade, blendMode = BlendMode.DstIn)
+    }
+    if (canScrollForward) {
+        drawRect(brush = trailingFade, blendMode = BlendMode.DstIn)
+    }
+}
 
 /**
  * Horizontally fades the edges of a horizontally-scrollable row so users can
@@ -26,35 +73,20 @@ fun Modifier.horizontalFadingEdges(
 ): Modifier = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithCache {
-        val width = size.width
-        val lengthPx = length.toPx()
-        val leadingFade = Brush.horizontalGradient(
-            colors = listOf(Color.Transparent, Color.Black),
-            startX = 0f,
-            endX = lengthPx,
-        )
-        val trailingFade = Brush.horizontalGradient(
-            colors = listOf(Color.Black, Color.Transparent),
-            startX = width - lengthPx,
-            endX = width,
+        val (leadingFade, trailingFade) = fadeBrushes(
+            horizontal = true,
+            size = size.width,
+            lengthPx = length.toPx(),
         )
 
         onDrawWithContent {
             drawContent()
-
-            if (scrollState.value > 0) {
-                drawRect(
-                    brush = leadingFade,
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-
-            if (scrollState.value < scrollState.maxValue) {
-                drawRect(
-                    brush = trailingFade,
-                    blendMode = BlendMode.DstIn,
-                )
-            }
+            drawFadingEdges(
+                leadingFade = leadingFade,
+                trailingFade = trailingFade,
+                canScrollBackward = scrollState.value > 0,
+                canScrollForward = scrollState.value < scrollState.maxValue,
+            )
         }
     }
 
@@ -71,17 +103,10 @@ fun Modifier.lazyHorizontalFadingEdges(
 ): Modifier = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithCache {
-        val width = size.width
-        val lengthPx = length.toPx()
-        val leadingFade = Brush.horizontalGradient(
-            colors = listOf(Color.Transparent, Color.Black),
-            startX = 0f,
-            endX = lengthPx,
-        )
-        val trailingFade = Brush.horizontalGradient(
-            colors = listOf(Color.Black, Color.Transparent),
-            startX = width - lengthPx,
-            endX = width,
+        val (leadingFade, trailingFade) = fadeBrushes(
+            horizontal = true,
+            size = size.width,
+            lengthPx = length.toPx(),
         )
 
         onDrawWithContent {
@@ -93,12 +118,12 @@ fun Modifier.lazyHorizontalFadingEdges(
             val canScrollForward =
                 (info.visibleItemsInfo.lastOrNull()?.index ?: 0) < info.totalItemsCount - 1
 
-            if (canScrollBackward) {
-                drawRect(brush = leadingFade, blendMode = BlendMode.DstIn)
-            }
-            if (canScrollForward) {
-                drawRect(brush = trailingFade, blendMode = BlendMode.DstIn)
-            }
+            drawFadingEdges(
+                leadingFade = leadingFade,
+                trailingFade = trailingFade,
+                canScrollBackward = canScrollBackward,
+                canScrollForward = canScrollForward,
+            )
         }
     }
 
@@ -117,34 +142,19 @@ fun Modifier.verticalFadingEdges(
 ): Modifier = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithCache {
-        val height = size.height
-        val lengthPx = length.toPx()
-        val leadingFade = Brush.verticalGradient(
-            colors = listOf(Color.Transparent, Color.Black),
-            startY = 0f,
-            endY = lengthPx,
-        )
-        val trailingFade = Brush.verticalGradient(
-            colors = listOf(Color.Black, Color.Transparent),
-            startY = height - lengthPx,
-            endY = height,
+        val (leadingFade, trailingFade) = fadeBrushes(
+            horizontal = false,
+            size = size.height,
+            lengthPx = length.toPx(),
         )
 
         onDrawWithContent {
             drawContent()
-
-            if (scrollState.value > 0) {
-                drawRect(
-                    brush = leadingFade,
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-
-            if (scrollState.value < scrollState.maxValue) {
-                drawRect(
-                    brush = trailingFade,
-                    blendMode = BlendMode.DstIn,
-                )
-            }
+            drawFadingEdges(
+                leadingFade = leadingFade,
+                trailingFade = trailingFade,
+                canScrollBackward = scrollState.value > 0,
+                canScrollForward = scrollState.value < scrollState.maxValue,
+            )
         }
     }

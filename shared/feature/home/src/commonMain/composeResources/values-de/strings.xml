@@ -202,5 +202,5 @@
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">Schließen</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="activity_empty_title">No activity yet</string>
+    <string name="activity_empty_title">Noch keine Aktivität</string>
 </resources>

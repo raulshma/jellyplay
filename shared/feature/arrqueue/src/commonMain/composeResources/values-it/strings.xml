@@ -55,5 +55,5 @@
     <string name="arrqueue_remove_search">Rimuovi e cerca di nuovo</string>
     <string name="arrqueue_blocklist_search">Blocklist e ricerca</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="arrqueue_row_options">Queue item options</string>
+    <string name="arrqueue_row_options">Opzioni per elemento della coda</string>
 </resources>
