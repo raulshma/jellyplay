@@ -135,11 +135,6 @@ internal fun MainContent(
     val navigator = navRequests.navigator
     val currentTopLevel by navigationState.topLevelRoute
     val currentRoute = navigator.currentRoute()
-    // Tab-root predicate behind the floating-nav presence locals below
-    // (V-05): the bar paints only on top-level routes, so pushed screens
-    // neither render it nor reserve its clearance. PhoneContent derives the
-    // same fact for the bar's own composition gate.
-    val isTopLevelRoute = (currentRoute as? Route)?.let { it in ALL_TOP_LEVEL_ROUTE_KEYS } == true
 
     val isPlayerScreen = currentRoute is Route.VideoPlayer ||
             currentRoute is Route.LiveTvChannelPlayer
@@ -318,16 +313,15 @@ internal fun MainContent(
             CompositionLocalProvider(
                 com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope provides if (sharedElementsEnabled) this else null,
                 com.raulshma.jellyplay.core.ui.components.LocalNavigationBarColor provides environment.navBarColorState,
-                com.raulshma.jellyplay.core.ui.components.LocalFloatingNavOffset provides (if (!isExpanded && !isFullScreenRoute && isTopLevelRoute) environment.bottomNav.floatingNavOffset else ({ 0f })),
+                com.raulshma.jellyplay.core.ui.components.LocalFloatingNavOffset provides (if (!isExpanded && !isFullScreenRoute) environment.bottomNav.floatingNavOffset else ({ 0f })),
                 // The floating bottom nav paints ONLY in the compact phone branch
-                // at a tab root (PhoneContent's `showFloatingNav` gate; TV
-                // composes TvContent, full-screen routes FullScreenContent,
-                // expanded widths a rail, pushed routes no bar at all — V-05).
+                // (PhoneContent's `if (!isExpanded)` bar; TV composes TvContent,
+                // full-screen routes FullScreenContent, expanded widths a rail).
                 // Bottom-floating elements read this to skip the nav clearance
                 // wherever no bar is painted — the same fork as the offset above
                 // plus the !isTv guard.
                 com.raulshma.jellyplay.core.ui.components.LocalFloatingNavPresent
-                    provides (!isTv && !isExpanded && !isFullScreenRoute && isTopLevelRoute),
+                    provides (!isTv && !isExpanded && !isFullScreenRoute),
                 // The 24-hour clock override (the `time_use_24h` pref): every
                 // wall-clock consumer reads it through rememberIs24HourFormat.
                 com.raulshma.jellyplay.core.ui.components.LocalTimeFormat24hOverride

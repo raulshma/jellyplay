@@ -29,19 +29,6 @@ class ShellChromePlacementTest {
     }
 
     @Test
-    fun `riders drop to near-flush when no floating nav is painted`() {
-        // Pushed routes (V-05): the bar leaves the tree, so the mini player /
-        // Play On bar dock at the expanded-layout clearances instead of
-        // reserving space for the absent bar.
-        assertEquals(2.dp, shellChromeBottomClearance(ShellChromeElement.MiniPlayer, isExpanded = false, floatingNavPresent = false))
-        assertEquals(8.dp, shellChromeBottomClearance(ShellChromeElement.PlayOnMiniBar, isExpanded = false, floatingNavPresent = false))
-        assertEquals(4.dp, shellChromeBottomClearance(ShellChromeElement.FloatingNavBar, isExpanded = false, floatingNavPresent = false))
-        // Painted bar keeps the phone clearances (the default).
-        assertEquals(60.dp, shellChromeBottomClearance(ShellChromeElement.MiniPlayer, isExpanded = false, floatingNavPresent = true))
-        assertEquals(72.dp, shellChromeBottomClearance(ShellChromeElement.PlayOnMiniBar, isExpanded = false, floatingNavPresent = true))
-    }
-
-    @Test
     fun `floating nav bar keeps its own breathing room in both layouts`() {
         assertEquals(4.dp, shellChromeBottomClearance(ShellChromeElement.FloatingNavBar, isExpanded = false))
         assertEquals(4.dp, shellChromeBottomClearance(ShellChromeElement.FloatingNavBar, isExpanded = true))

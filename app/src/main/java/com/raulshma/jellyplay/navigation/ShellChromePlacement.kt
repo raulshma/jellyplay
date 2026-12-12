@@ -41,26 +41,16 @@ internal enum class ShellChromeElement {
  *    expanded widths.
  *  - FloatingNavBar: 4.dp — the bar's own breathing room.
  *
- * [floatingNavPresent] is the same fact [LocalFloatingNavPresent] publishes:
- * the bar paints only in the compact phone layout at a tab root — on pushed
- * routes (detail, settings, admin…) the bar is absent entirely (V-05), so
- * riders drop to the near-flush clearance instead of floating a bar-height
- * above a nav that is not there.
- *
  * @param isExpanded whether the phone-family shell is in the expanded
  *   (NavigationRail) layout — the same `isExpanded` PhoneContent forks on.
  */
 internal fun shellChromeBottomClearance(
     element: ShellChromeElement,
     isExpanded: Boolean,
-    floatingNavPresent: Boolean = true,
-): Dp {
-    val clearsFloatingBar = floatingNavPresent && !isExpanded
-    return when (element) {
-        ShellChromeElement.MiniPlayer -> if (clearsFloatingBar) 60.dp else 2.dp
-        ShellChromeElement.PlayOnMiniBar -> if (clearsFloatingBar) 72.dp else 8.dp
-        ShellChromeElement.FloatingNavBar -> 4.dp
-    }
+): Dp = when (element) {
+    ShellChromeElement.MiniPlayer -> if (isExpanded) 2.dp else 60.dp
+    ShellChromeElement.PlayOnMiniBar -> if (isExpanded) 8.dp else 72.dp
+    ShellChromeElement.FloatingNavBar -> 4.dp
 }
 
 /**

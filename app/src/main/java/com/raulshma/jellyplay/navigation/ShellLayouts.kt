@@ -56,7 +56,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.Dimensions
 import com.raulshma.jellyplay.core.designsystem.theme.backgroundBrush
 import com.raulshma.jellyplay.core.ui.components.ScrollDirectionVisibility
 import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
-import com.raulshma.jellyplay.core.ui.navigation.ALL_TOP_LEVEL_ROUTE_KEYS
 import com.raulshma.jellyplay.core.ui.navigation.NavigationState
 import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
@@ -285,13 +284,6 @@ internal fun PhoneContent(
     // expanded view).
     val currentRoute = navigationState.backStacks[navigationState.topLevelRoute.value]?.lastOrNull()
     val isPlayOnCompanionOpen = currentRoute is Route.PlayOnCompanion
-    // The floating nav bar paints only at a tab root (V-05): on pushed routes
-    // (detail, settings, album, admin…) it covered primary content while
-    // showing a stale selected tab. Pushed routes also drop the clearance
-    // reservation shell-wide via LocalFloatingNavPresent (MainContent gates
-    // on this same predicate), so content gets the full height.
-    val isTopLevelRoute = (currentRoute as? Route)?.let { it in ALL_TOP_LEVEL_ROUTE_KEYS } == true
-    val showFloatingNav = !isExpanded && isTopLevelRoute
     // Arriving on any route starts with the bar shown (V-04): the
     // hide-on-scroll state must not leak across pushes/deeplinks, where
     // taps at the bar's coordinates would land on the content beneath it.
@@ -517,22 +509,15 @@ internal fun PhoneContent(
                                     bottom = systemNavBarBottom + shellChromeBottomClearance(
                                         ShellChromeElement.MiniPlayer,
                                         isExpanded = false,
-                                        floatingNavPresent = showFloatingNav,
                                     )
                                 )
                                 .offset {
                                     IntOffset(
                                         x = 0,
-                                        // No painted bar (pushed route, V-05):
-                                        // nothing to ride with — dock still.
-                                        y = if (showFloatingNav) {
-                                            miniPlayerNavCoupledOffsetYpx(
-                                                bottomNavHideOffsetPx = bottomNavOffsetHeightPx.floatValue,
-                                                floatingNavHeightPx = Dimensions.floatingNavHeight.toPx(),
-                                            )
-                                        } else {
-                                            0
-                                        },
+                                        y = miniPlayerNavCoupledOffsetYpx(
+                                            bottomNavHideOffsetPx = bottomNavOffsetHeightPx.floatValue,
+                                            floatingNavHeightPx = Dimensions.floatingNavHeight.toPx(),
+                                        ),
                                     )
                                 }
                         )
@@ -565,11 +550,7 @@ internal fun PhoneContent(
                             .align(Alignment.BottomCenter)
                             .padding(
                                 bottom = systemNavBarBottom +
-                                    shellChromeBottomClearance(
-                                        ShellChromeElement.PlayOnMiniBar,
-                                        isExpanded,
-                                        floatingNavPresent = showFloatingNav,
-                                    )
+                                    shellChromeBottomClearance(ShellChromeElement.PlayOnMiniBar, isExpanded)
                             ),
                     )
                 }
@@ -629,7 +610,7 @@ internal fun PhoneContent(
                             .padding(end = overflowInsets.end, bottom = overflowInsets.bottom)
                     },
                 )
-                if (showFloatingNav) {
+                if (!isExpanded) {
                     val navBarModifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(
