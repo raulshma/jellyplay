@@ -1495,9 +1495,6 @@
     <string name="settings_mediatags_apply_import">Aplicar importação</string>
     <string name="settings_mediatags_import_invalid">Esse JSON não é uma configuração de tags válida.</string>
     <string name="settings_mediatags_diff_none">Sem alterações.</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="settings_mediatags_leaving_hide_watched">Saindo em breve: ocultar assistidos</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_home_hero_height">Altura do herói</string>
     <string name="settings_home_hero_height_subtitle">Altura do banner principal do início</string>
     <string name="settings_home_hero_height_compact">Compacto</string>
@@ -1505,4 +1502,7 @@
     <string name="settings_home_hero_height_large">Grande</string>
     <string name="ss_home_hero_height_title">Altura do herói do início</string>
     <string name="ss_home_hero_height_subtitle">Banner principal do início compacto, padrão ou grande</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="settings_mediatags_leaving_hide_watched">Saindo em breve: ocultar assistidos</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

@@ -484,6 +484,9 @@
     <string name="core_input_key_7">7</string>
     <string name="core_input_key_8">8</string>
     <string name="core_input_key_9">9</string>
+    <string name="core_unwatched_count">%1$d ungesehen</string>
+    <string name="core_ui_seerr_collection_status_requested">Angefragt</string>
+    <string name="core_ui_seerr_upcoming">Anstehend</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
     <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
@@ -540,7 +543,4 @@
     <string name="arrRelease_grab">Abrufen</string>
     <string name="arrRelease_unknown_error">Unbekannter Fehler</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_unwatched_count">%1$d ungesehen</string>
-    <string name="core_ui_seerr_collection_status_requested">Angefragt</string>
-    <string name="core_ui_seerr_upcoming">Anstehend</string>
 </resources>

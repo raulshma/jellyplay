@@ -1492,9 +1492,6 @@
     <string name="settings_mediatags_apply_import">インポートを適用</string>
     <string name="settings_mediatags_import_invalid">そのJSONは有効なメディアタグ設定ではありません。</string>
     <string name="settings_mediatags_diff_none">変更なし。</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="settings_mediatags_leaving_hide_watched">まもなく終了：視聴済みを非表示</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_home_hero_height">ヒーローの高さ</string>
     <string name="settings_home_hero_height_subtitle">ホームのヒーローバナーの高さ</string>
     <string name="settings_home_hero_height_compact">コンパクト</string>
@@ -1502,4 +1499,7 @@
     <string name="settings_home_hero_height_large">大</string>
     <string name="ss_home_hero_height_title">ホームヒーローの高さ</string>
     <string name="ss_home_hero_height_subtitle">コンパクト、標準、または大きなホームヒーローバナー</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="settings_mediatags_leaving_hide_watched">まもなく終了：視聴済みを非表示</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

@@ -54,6 +54,5 @@
     <string name="arrqueue_remove_only">Nur entfernen</string>
     <string name="arrqueue_remove_search">Entfernen &amp; erneut suchen</string>
     <string name="arrqueue_blocklist_search">Blockliste &amp; Suche</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="arrqueue_row_options">Optionen des Warteschlangeneintrags</string>
-</resources>
+    </resources>

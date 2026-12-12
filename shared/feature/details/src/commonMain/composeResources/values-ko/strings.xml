@@ -679,6 +679,17 @@
     <string name="detail_ribbon_certified_fresh">RT 인증 프레시</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d위</string>
     <string name="detail_person_awards_title">수상 내역</string>
+    <string name="detail_cd_sort_oldest_first_label">오래된순</string>
+    <string name="detail_cd_sort_newest_first_label">최신순</string>
+    <string name="detail_cd_layout_list_label">목록</string>
+    <string name="detail_cd_layout_cards_label">카드</string>
+    <string name="detail_hide">숨기기</string>
+    <string name="detail_option_visibility">표시</string>
+    <string name="video_bookmarks_empty_title">아직 북마크가 없습니다</string>
+    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes 비평가 평점 %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 관객 평점 %1$s</string>
+    <string name="detail_rating_cd_imdb">IMDb 평점 %1$s</string>
+    <string name="detail_rating_cd_tmdb">TMDB 평점 %1$s</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_anilist_reviews_title">AniList 리뷰</string>
     <string name="detail_reviews_translate">번역</string>
@@ -689,16 +700,5 @@
     <string name="detail_option_leaving_mark">삭제 예정으로 표시</string>
     <string name="detail_option_leaving_request_removal">삭제 요청</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="detail_cd_sort_oldest_first_label">오래된순</string>
-    <string name="detail_cd_sort_newest_first_label">최신순</string>
-    <string name="detail_cd_layout_list_label">목록</string>
-    <string name="detail_cd_layout_cards_label">카드</string>
-    <string name="detail_hide">숨기기</string>
-    <string name="detail_option_visibility">표시</string>
-    <string name="video_bookmarks_empty_title">아직 북마크가 없습니다</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes 비평가 평점 %1$s</string>
-    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 관객 평점 %1$s</string>
-    <string name="detail_rating_cd_imdb">IMDb 평점 %1$s</string>
-    <string name="detail_rating_cd_tmdb">TMDB 평점 %1$s</string>
 </resources>

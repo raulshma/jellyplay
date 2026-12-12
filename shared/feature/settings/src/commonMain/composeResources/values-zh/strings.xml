@@ -1494,9 +1494,6 @@
     <string name="settings_mediatags_apply_import">应用导入</string>
     <string name="settings_mediatags_import_invalid">该 JSON 不是有效的媒体标签配置。</string>
     <string name="settings_mediatags_diff_none">无更改。</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="settings_mediatags_leaving_hide_watched">即将下架：隐藏已观看</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_home_hero_height">主视觉高度</string>
     <string name="settings_home_hero_height_subtitle">首页主视觉横幅的高度</string>
     <string name="settings_home_hero_height_compact">紧凑</string>
@@ -1504,4 +1501,7 @@
     <string name="settings_home_hero_height_large">大</string>
     <string name="ss_home_hero_height_title">首页主视觉高度</string>
     <string name="ss_home_hero_height_subtitle">紧凑、标准或大尺寸的首页主视觉横幅</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="settings_mediatags_leaving_hide_watched">即将下架：隐藏已观看</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

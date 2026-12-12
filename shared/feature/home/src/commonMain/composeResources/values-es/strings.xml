@@ -202,6 +202,5 @@
     <string name="home_active_streams_title">%1$d transmisiones activas</string>
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">Cerrar</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="activity_empty_title">Aún no hay actividad</string>
-</resources>
+    </resources>

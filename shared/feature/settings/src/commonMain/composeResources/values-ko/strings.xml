@@ -1492,9 +1492,6 @@
     <string name="settings_mediatags_apply_import">가져오기 적용</string>
     <string name="settings_mediatags_import_invalid">해당 JSON은 유효한 미디어 태그 설정이 아닙니다.</string>
     <string name="settings_mediatags_diff_none">변경 사항 없음.</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="settings_mediatags_leaving_hide_watched">곧 종료: 시청함 숨기기</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_home_hero_height">히어로 높이</string>
     <string name="settings_home_hero_height_subtitle">홈 히어로 배너의 높이</string>
     <string name="settings_home_hero_height_compact">컴팩트</string>
@@ -1502,4 +1499,7 @@
     <string name="settings_home_hero_height_large">크게</string>
     <string name="ss_home_hero_height_title">홈 히어로 높이</string>
     <string name="ss_home_hero_height_subtitle">컴팩트, 표준 또는 큰 홈 히어로 배너</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="settings_mediatags_leaving_hide_watched">곧 종료: 시청함 숨기기</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

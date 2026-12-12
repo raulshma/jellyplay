@@ -483,6 +483,9 @@
     <string name="core_input_key_7">7</string>
     <string name="core_input_key_8">8</string>
     <string name="core_input_key_9">9</string>
+    <string name="core_unwatched_count">%1$d da vedere</string>
+    <string name="core_ui_seerr_collection_status_requested">Richiesto</string>
+    <string name="core_ui_seerr_upcoming">In arrivo</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
     <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
@@ -539,7 +542,4 @@
     <string name="arrRelease_grab">Forza</string>
     <string name="arrRelease_unknown_error">Errore sconosciuto</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_unwatched_count">%1$d da vedere</string>
-    <string name="core_ui_seerr_collection_status_requested">Richiesto</string>
-    <string name="core_ui_seerr_upcoming">In arrivo</string>
 </resources>

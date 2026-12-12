@@ -679,6 +679,17 @@
     <string name="detail_ribbon_certified_fresh">RT 新鲜认证</string>
     <string name="detail_ribbon_letterboxd">Letterboxd 前 250 #%1$d</string>
     <string name="detail_person_awards_title">奖项</string>
+    <string name="detail_cd_sort_oldest_first_label">最早优先</string>
+    <string name="detail_cd_sort_newest_first_label">最新优先</string>
+    <string name="detail_cd_layout_list_label">列表</string>
+    <string name="detail_cd_layout_cards_label">海报卡片</string>
+    <string name="detail_hide">隐藏</string>
+    <string name="detail_option_visibility">可见性</string>
+    <string name="video_bookmarks_empty_title">暂无书签</string>
+    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes 评论家评分 %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 观众评分 %1$s</string>
+    <string name="detail_rating_cd_imdb">IMDb 评分 %1$s</string>
+    <string name="detail_rating_cd_tmdb">TMDB 评分 %1$s</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_anilist_reviews_title">AniList 评论</string>
     <string name="detail_reviews_translate">翻译</string>
@@ -689,16 +700,5 @@
     <string name="detail_option_leaving_mark">标记为待移除</string>
     <string name="detail_option_leaving_request_removal">申请移除</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="detail_cd_sort_oldest_first_label">最早优先</string>
-    <string name="detail_cd_sort_newest_first_label">最新优先</string>
-    <string name="detail_cd_layout_list_label">列表</string>
-    <string name="detail_cd_layout_cards_label">海报卡片</string>
-    <string name="detail_hide">隐藏</string>
-    <string name="detail_option_visibility">可见性</string>
-    <string name="video_bookmarks_empty_title">暂无书签</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes 评论家评分 %1$s</string>
-    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 观众评分 %1$s</string>
-    <string name="detail_rating_cd_imdb">IMDb 评分 %1$s</string>
-    <string name="detail_rating_cd_tmdb">TMDB 评分 %1$s</string>
 </resources>

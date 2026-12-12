@@ -54,6 +54,5 @@
     <string name="arrqueue_remove_only">削除のみ</string>
     <string name="arrqueue_remove_search">削除して再検索</string>
     <string name="arrqueue_blocklist_search">ブロックリスト＆検索</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="arrqueue_row_options">キューのアイテムのオプション</string>
-</resources>
+    </resources>

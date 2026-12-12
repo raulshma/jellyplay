@@ -692,6 +692,17 @@
     <string name="detail_ribbon_certified_fresh">RT Certified Fresh</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d</string>
     <string name="detail_person_awards_title">Premi</string>
+    <string name="detail_cd_sort_oldest_first_label">Più vecchi prima</string>
+    <string name="detail_cd_sort_newest_first_label">Più recenti prima</string>
+    <string name="detail_cd_layout_list_label">Elenco</string>
+    <string name="detail_cd_layout_cards_label">Schede</string>
+    <string name="detail_hide">Nascondi</string>
+    <string name="detail_option_visibility">Visibilità</string>
+    <string name="video_bookmarks_empty_title">Nessun segnalibro ancora</string>
+    <string name="detail_rating_cd_rt_critics">Valutazione della critica Rotten Tomatoes %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Valutazione del pubblico Rotten Tomatoes %1$s</string>
+    <string name="detail_rating_cd_imdb">Valutazione IMDb %1$s</string>
+    <string name="detail_rating_cd_tmdb">Valutazione TMDB %1$s</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_anilist_reviews_title">Recensioni AniList</string>
     <string name="detail_reviews_translate">Traduci</string>
@@ -702,16 +713,5 @@
     <string name="detail_option_leaving_mark">Segna per rimozione</string>
     <string name="detail_option_leaving_request_removal">Richiedi rimozione</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="detail_cd_sort_oldest_first_label">Più vecchi prima</string>
-    <string name="detail_cd_sort_newest_first_label">Più recenti prima</string>
-    <string name="detail_cd_layout_list_label">Elenco</string>
-    <string name="detail_cd_layout_cards_label">Schede</string>
-    <string name="detail_hide">Nascondi</string>
-    <string name="detail_option_visibility">Visibilità</string>
-    <string name="video_bookmarks_empty_title">Nessun segnalibro ancora</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="detail_rating_cd_rt_critics">Valutazione della critica Rotten Tomatoes %1$s</string>
-    <string name="detail_rating_cd_rt_audience">Valutazione del pubblico Rotten Tomatoes %1$s</string>
-    <string name="detail_rating_cd_imdb">Valutazione IMDb %1$s</string>
-    <string name="detail_rating_cd_tmdb">Valutazione TMDB %1$s</string>
 </resources>
