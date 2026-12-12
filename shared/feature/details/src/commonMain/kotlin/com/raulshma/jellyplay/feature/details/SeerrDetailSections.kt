@@ -47,6 +47,7 @@ import com.composables.icons.tabler.outline.Cash
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.Language
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.composables.icons.tabler.outline.Trophy
 import com.composables.icons.tabler.outline.Wallet
 import com.composables.icons.tabler.outline.World
 import com.raulshma.jellyplay.core.designsystem.theme.BrandColors
@@ -200,9 +201,23 @@ internal fun RatingsRow(
     ) {
         chips.forEach { chip ->
             when {
-                // Rotten Tomatoes Critics
+                // Rotten Tomatoes Critics — a text RT badge in the strip's
+                // brand-badge grammar (V-24; the 🍅 emoji clashed with the
+                // monochrome iconography everywhere else).
                 chip.critics != null -> RatingChip(url = chip.rtUrl) {
-                    Text(text = "🍅", modifier = Modifier.padding(end = 4.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(BrandColors.rt, ShapeCache.smooth4)
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "RT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = "${chip.critics}%",
                         style = MaterialTheme.typography.bodyMedium,
@@ -211,14 +226,33 @@ internal fun RatingsRow(
                     )
                 }
 
-                // Rotten Tomatoes Audience
+                // Rotten Tomatoes Audience — same RT badge, with an "aud"
+                // suffix so the pair never reads as the same score twice.
                 chip.audience != null -> RatingChip(url = chip.rtUrl) {
-                    Text(text = "🍿", modifier = Modifier.padding(end = 4.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(BrandColors.rt, ShapeCache.smooth4)
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "RT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = "${chip.audience}%",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    Text(
+                        text = "aud",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -267,8 +301,11 @@ internal fun RatingsRow(
                         )
                     }
                     Spacer(Modifier.width(6.dp))
+                    // One-decimal vote, NOT a percent (V-24): as a percent
+                    // this chip duplicated the RT critics percent whenever
+                    // both landed on 100 ("🍅100% ☆100%").
                     Text(
-                        text = "${(chip.tmdb * 10).toInt()}%",
+                        text = formatRatingOneDecimal(chip.tmdb),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -286,7 +323,12 @@ internal fun RatingsRow(
                 url = null,
                 contentDescription = awards,
             ) {
-                Text(text = "🏆", modifier = Modifier.padding(end = 4.dp))
+                Icon(
+                    imageVector = Tabler.Outline.Trophy,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(end = 4.dp).size(18.dp),
+                )
                 Text(
                     text = awards,
                     style = MaterialTheme.typography.bodyMedium,

@@ -387,7 +387,9 @@ internal fun AppearanceThemeGroup(
                         ThemeMode.SCHEDULED -> stringResource(Res.string.settings_theme_scheduled, preferences.scheduledThemeStartHour, preferences.scheduledThemeEndHour)
                     }
                 },
-                trailingText = if (isDarkLocked) "-" else preferences.themeMode.name,
+                // Title-cased enum face (V-56): raw .name rendered "SYSTEM"
+                // beside title-case neighbors ("Standard", "Material (filled)").
+                trailingText = if (isDarkLocked) "-" else preferences.themeMode.name.lowercase().replaceFirstChar { it.uppercase() },
                 highlighted = highlightSettingId in THEME_HIGHLIGHT_IDS,
                 onClick = {
                     if (!isDarkLocked) {
@@ -419,6 +421,9 @@ internal fun AppearanceThemeGroup(
                         title = styleTitle,
                         items = ThemeVariant.entries,
                         label = { it.displayName },
+                        // Representative swatch per variant (V-57): nine
+                        // look-alike text rows become scannable at a glance.
+                        leadingColor = { it.previewColor },
                         isSelected = { it == themeVariant },
                         onSelect = { viewModel.edit { scope -> scope.appearance.setThemeVariant(it.name.lowercase()) } },
                     )
@@ -514,15 +519,18 @@ internal fun AppearanceThemeGroup(
                 )
             }
             if (showAdvanced) {
+                // Trailing value reuses the localized subtitle label (V-56):
+                // raw enum .name rendered "DEFAULT" beside title-case values.
+                val contrastLabel = when (preferences.contrastLevel) {
+                    ContrastLevel.DEFAULT -> stringResource(Res.string.settings_contrast_standard)
+                    ContrastLevel.MEDIUM -> stringResource(Res.string.settings_contrast_medium)
+                    ContrastLevel.HIGH -> stringResource(Res.string.settings_contrast_high)
+                }
                 SettingListItem(
                     icon = rowIcon(AppearanceRows.Contrast),
                     title = rowTitle(AppearanceRows.Contrast),
-                    subtitle = when (preferences.contrastLevel) {
-                        ContrastLevel.DEFAULT -> stringResource(Res.string.settings_contrast_standard)
-                        ContrastLevel.MEDIUM -> stringResource(Res.string.settings_contrast_medium)
-                        ContrastLevel.HIGH -> stringResource(Res.string.settings_contrast_high)
-                    },
-                    trailingText = preferences.contrastLevel.name,
+                    subtitle = contrastLabel,
+                    trailingText = contrastLabel,
                     highlighted = highlightSettingId == AppearanceRows.Contrast.id,
                     onClick = {
                         val next = when (preferences.contrastLevel) {
@@ -577,16 +585,19 @@ internal fun AppearanceThemeGroup(
                         )
                     },
                 )
+                // Trailing value reuses the localized subtitle label (V-56),
+                // same as the Contrast row above.
+                val libraryViewLabel = when (preferences.libraryViewMode) {
+                    LibraryViewMode.GRID -> stringResource(Res.string.settings_library_view_grid)
+                    LibraryViewMode.LIST -> stringResource(Res.string.settings_library_view_list)
+                    LibraryViewMode.THUMB -> stringResource(Res.string.settings_library_view_thumb)
+                    LibraryViewMode.MASONRY -> stringResource(Res.string.settings_library_view_masonry)
+                }
                 SettingListItem(
                     icon = rowIcon(AppearanceRows.LibraryViewMode),
                     title = rowTitle(AppearanceRows.LibraryViewMode),
-                    subtitle = when (preferences.libraryViewMode) {
-                        LibraryViewMode.GRID -> stringResource(Res.string.settings_library_view_grid)
-                        LibraryViewMode.LIST -> stringResource(Res.string.settings_library_view_list)
-                        LibraryViewMode.THUMB -> stringResource(Res.string.settings_library_view_thumb)
-                        LibraryViewMode.MASONRY -> stringResource(Res.string.settings_library_view_masonry)
-                    },
-                    trailingText = preferences.libraryViewMode.name,
+                    subtitle = libraryViewLabel,
+                    trailingText = libraryViewLabel,
                     highlighted = highlightSettingId == AppearanceRows.LibraryViewMode.id,
                     onClick = {
                         viewModel.edit { it.library.setLibraryViewMode(preferences.libraryViewMode.next) }

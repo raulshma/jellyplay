@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
-import com.raulshma.jellyplay.core.designsystem.theme.BrandColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.DetailOrigin
@@ -106,7 +105,6 @@ internal fun DetailExternalLinksRow(
             )
         }
         links.forEach { link ->
-            val brandColor = externalLinkBrandColor(link.url)
             SuggestionChip(
                 onClick = { uriHandler.openUri(link.url) },
                 label = {
@@ -116,31 +114,17 @@ internal fun DetailExternalLinksRow(
                     )
                 },
                 modifier = Modifier.focusIndicator(ShapeCache.smoothPill),
+                // Neutral chrome for every host (V-25): the site identity
+                // rides the chip NAME; per-brand saturated fills turned the
+                // row into a garish rainbow against the muted theme.
                 colors = SuggestionChipDefaults.suggestionChipColors(
-                    containerColor = (brandColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
-                        .copy(alpha = 0.2f),
-                    labelColor = brandColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    labelColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 border = null
             )
         }
     }
-}
-
-/**
- * The brand accent for a link chip, read off the url host: the three hosts the
- * detail surfaces carry dedicated [BrandColors] entries; every other host (the
- * server's official-site / social links) renders the neutral fallback. Host
- * containment (not equality) matches how [resolveTmdbId] / [resolveImdbId]
- * recognize the same sites.
- */
-private fun externalLinkBrandColor(url: String): Color? = when {
-    url.contains("themoviedb.org") -> BrandColors.tmdb
-    url.contains("imdb.com") -> BrandColors.imdb
-    url.contains("thetvdb.com") -> BrandColors.tvdb
-    url.contains("letterboxd.com") -> BrandColors.letterboxd
-    url.contains("simkl.com") -> BrandColors.simkl
-    else -> null
 }
 
 /**

@@ -28,6 +28,20 @@ import kotlinx.coroutines.flow.Flow
  * them.
  */
 internal class JellyfinPagingSource(
+    /**
+     * Opt-in within-page dedupe (V-41): when set, each loaded page drops
+     * later items whose key repeats an earlier item IN THE SAME PAGE,
+     * preferring the duplicate that carries Primary art. Off by default —
+     * the music artists/albums queries opt in because the server returns
+     * the same artist/album under several ids (virtual track artists,
+     * multi-library scans), which NAME sorts line up adjacently. The
+     * page's `nextKey` math stays on the RAW item count (server offsets),
+     * so a dropped duplicate never shifts the paging windows.
+     *
+     * Declared BEFORE [fetch] so existing trailing-lambda call sites keep
+     * binding their fetch lambda to the last parameter.
+     */
+    private val dedupeKey: ((MediaItem) -> String?)? = null,
     private val fetch: suspend (startIndex: Int, limit: Int) -> Result<SearchResult>,
 ) : PagingSource<Int, MediaItem>() {
 
@@ -61,7 +75,7 @@ internal class JellyfinPagingSource(
                     }
 
                     LoadResult.Page(
-                        data = items,
+                        data = dedupeKey?.let { keyOf -> dedupePageItems(items, keyOf) } ?: items,
                         prevKey = prevKey,
                         nextKey = nextKey,
                     )
@@ -76,6 +90,39 @@ internal class JellyfinPagingSource(
             LoadResult.Error(exception)
         }
     }
+}
+
+/**
+ * Within-page dedupe (V-41): first occurrence per [keyOf] key wins, except
+ * a later duplicate carrying Primary art replaces an art-less earlier one
+ * in place (position preserved). Null keys never dedupe. Order-preserving;
+ * pure → directly unit-testable (the [JellyfinPagingSourceTest] convention).
+ */
+internal fun dedupePageItems(
+    items: List<MediaItem>,
+    keyOf: (MediaItem) -> String?,
+): List<MediaItem> {
+    if (items.size < 2) return items
+    val indexByKey = HashMap<String, Int>()
+    val out = ArrayList<MediaItem>(items.size)
+    for (item in items) {
+        val key = keyOf(item)
+        if (key == null) {
+            out += item
+            continue
+        }
+        val existingIndex = indexByKey[key]
+        when {
+            existingIndex == null -> {
+                indexByKey[key] = out.size
+                out += item
+            }
+            out[existingIndex].imageTags.primary == null && item.imageTags.primary != null ->
+                out[existingIndex] = item
+            else -> Unit // duplicate: dropped
+        }
+    }
+    return out
 }
 
 /**

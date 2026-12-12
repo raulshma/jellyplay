@@ -610,7 +610,10 @@ private fun ImagePlaceholder(placeholderIcon: ImageVector) {
             imageVector = placeholderIcon,
             contentDescription = stringResource(Res.string.core_ui_image_placeholder),
             modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            // onSurface@0.6, not onSurfaceVariant (V-40): the variant-on-
+            // variant pairing rendered the missing-art glyph near-invisible
+            // — a flat grey void that read as perpetual loading.
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
     }
 }

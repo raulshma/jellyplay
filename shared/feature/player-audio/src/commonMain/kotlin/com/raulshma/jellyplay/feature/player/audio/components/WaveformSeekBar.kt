@@ -184,13 +184,19 @@ fun WaveformSeekBar(
                             drawPath(wavePath, color = activeColor, style = waveStroke)
                         }
 
-                        val dotY = centerY + amplitude * sin(
-                            (clamped * WAVE_FREQUENCY * 2 * PI + phaseState.floatValue).toFloat()
-                        ).toFloat()
+                        // Thumb clamped inside the track and centered on the
+                        // wave's midline (V-44): at progress ~0 the raw
+                        // center sat ON the left edge (half-clipped blob)
+                        // and riding the sine made it read as a droplet.
+                        val knobRadius = strokeWidthPx * 1.8f
+                        val knobX = progressX.coerceIn(
+                            knobRadius,
+                            (width - knobRadius).coerceAtLeast(knobRadius),
+                        )
                         drawCircle(
                             color = activeColor,
-                            radius = strokeWidthPx * 1.8f,
-                            center = Offset(progressX, dotY),
+                            radius = knobRadius,
+                            center = Offset(knobX, centerY),
                         )
                     }
                 },

@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +92,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_hide_up_next
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hide
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_more_like_this_on_device
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_cast_crew
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_chapters
@@ -411,11 +413,25 @@ internal fun UpNextSection(
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = ShapeCache.smooth16,
                 ) {
-                    Icon(
-                        imageVector = Tabler.Outline.EyeOff,
-                        contentDescription = stringResource(Res.string.detail_cd_hide_up_next),
-                        modifier = Modifier.padding(8.dp).size(20.dp),
-                    )
+                    // Visible "Hide" label beside the glyph (V-28): icon-only
+                    // read as an unlabeled privacy toggle; the full action
+                    // stays the icon's screen-reader description.
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Tabler.Outline.EyeOff,
+                            contentDescription = stringResource(Res.string.detail_cd_hide_up_next),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.detail_hide),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.semantics { invisibleToUser() },
+                        )
+                    }
                 }
             }
         }

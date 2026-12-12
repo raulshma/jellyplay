@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
@@ -46,6 +50,7 @@ import com.composables.icons.tabler.outline.DotsVertical
 import com.composables.icons.tabler.outline.Volume2
 import com.composables.icons.tabler.outline.VolumeOff
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.verticalFadingEdges
 import com.raulshma.jellyplay.core.ui.components.ArtworkIconScrim
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -98,6 +103,12 @@ internal fun DetailTopBar(
     /** The per-series memory the chip's icon reflects (muted → VolumeOff). */
     themeMusicMuted: Boolean = false,
     onToggleThemeMusicMuted: (Boolean) -> Unit = {},
+    /**
+     * Reports the options menu's open state to the host (V-29): the detail
+     * backdrop holds its ambient trailer still while the menu is up, so the
+     * artwork doesn't change behind the panel the user is reading.
+     */
+    onOptionsMenuOpenChange: (Boolean) -> Unit = {},
 ) {
     // Per-frame values are read as State refs: the container colour inside the
     // drawBehind below, the collapse progress inside the title's graphicsLayer,
@@ -110,6 +121,9 @@ internal fun DetailTopBar(
     }
     val isTv = LocalTvMode.current
     var optionsMenu by remember { mutableStateOf<DetailOptionsMenu?>(null) }
+    androidx.compose.runtime.LaunchedEffect(optionsMenu) {
+        onOptionsMenuOpenChange(optionsMenu != null)
+    }
 
     Box(
         modifier = modifier
@@ -187,20 +201,68 @@ internal fun DetailTopBar(
                         )
                     }
                     if (!isTv) {
+                        // Bounded panel (V-23): the flat 15+-item list
+                        // previously grew to ~90% of screen height and
+                        // ~62% width over the hero. The cap keeps the panel
+                        // a menu. The body is a plain scroll Column with its
+                        // OWN scroll state (not the menu's silent internal
+                        // scroller) so the vertical fading edges can show
+                        // while more items remain below/above — the plain
+                        // DropdownMenu column gave no cue that the list
+                        // continued past the cap. A lazy list cannot live
+                        // here: DropdownMenu intrinsically measures its
+                        // content to size the panel, and lazy layouts throw
+                        // on intrinsic measurement (device-verified crash).
+                        val menuScrollState = rememberScrollState()
+                        // DropdownMenuItem rows are 48dp; a section header is
+                        // labelMedium text + 12/4dp padding ≈ 32dp. The
+                        // estimate only sizes the panel (capped at 600dp,
+                        // the player overflow's cap); a few dp of
+                        // mis-estimate just shifts the fade, never clips
+                        // interactability (the list scrolls).
+                        val estimatedMenuHeight = mediaOptions.fold(0.dp) { acc, option ->
+                            acc + 48.dp + if (option.sectionHeader != null) 32.dp else 0.dp
+                        }
                         DropdownMenu(
                             expanded = optionsMenu == DetailOptionsMenu.Dropdown,
                             onDismissRequest = { optionsMenu = null },
+                            modifier = Modifier.widthIn(max = 320.dp),
                         ) {
-                            mediaOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.label) },
-                                    // Clear the slot BEFORE the option command fires.
-                                    onClick = { optionsMenu = null; option.onClick() },
-                                    enabled = option.enabled,
-                                    leadingIcon = {
-                                        MediaOptionIcon(option)
-                                    },
-                                )
+                            Column(
+                                // Fading OUTSIDE the scroll modifier: inside it, the
+                                // layer measures the full content height and the
+                                // bottom fade lands past the viewport (device pass).
+                                // 44dp ≈ a full row: at the default 24dp the fade only
+                                // covered row padding and read as no cue at all.
+                                modifier = Modifier
+                                    .height(minOf(estimatedMenuHeight, 600.dp))
+                                    .verticalFadingEdges(menuScrollState, length = 44.dp)
+                                    .verticalScroll(menuScrollState),
+                            ) {
+                                mediaOptions.forEach { option ->
+                                    option.sectionHeader?.let { header ->
+                                        Text(
+                                            text = header,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(
+                                                start = 16.dp,
+                                                end = 16.dp,
+                                                top = 12.dp,
+                                                bottom = 4.dp,
+                                            ),
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(option.label) },
+                                        // Clear the slot BEFORE the option command fires.
+                                        onClick = { optionsMenu = null; option.onClick() },
+                                        enabled = option.enabled,
+                                        leadingIcon = {
+                                            MediaOptionIcon(option)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -228,6 +290,19 @@ internal fun DetailTopBar(
                     .padding(bottom = 8.dp),
             ) {
                 mediaOptions.forEach { option ->
+                    option.sectionHeader?.let { header ->
+                        Text(
+                            text = header,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 12.dp,
+                                bottom = 4.dp,
+                            ),
+                        )
+                    }
                     TvOptionItem(
                         icon = option.icon,
                         label = option.label,

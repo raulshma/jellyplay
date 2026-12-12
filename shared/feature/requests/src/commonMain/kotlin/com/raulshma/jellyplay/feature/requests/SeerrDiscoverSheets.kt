@@ -92,7 +92,17 @@ fun SeerrDiscoverFiltersSheet(
     onDismiss: () -> Unit,
 ) {
     val media = if (state.mediaType == "tv") SeerrRowMedia.TV else SeerrRowMedia.MOVIE
-    var draft by remember(state.params, state.mediaType) { mutableStateOf(state.params) }
+    // Preselect the effective default sort (V-51): a blank stored sortBy
+    // matched no chip, so the sheet opened with nothing selected.
+    var draft by remember(state.params, state.mediaType) {
+        mutableStateOf(
+            if (state.params.sortBy.isNullOrBlank()) {
+                state.params.copy(sortBy = SeerrRowSort.POPULARITY.apiValueFor(media))
+            } else {
+                state.params
+            },
+        )
+    }
     var yearFrom by remember(state.params) { mutableStateOf(state.params.yearFrom?.toString().orEmpty()) }
     var yearTo by remember(state.params) { mutableStateOf(state.params.yearTo?.toString().orEmpty()) }
     var scoreMin by remember(state.params) { mutableStateOf(state.params.minVoteAverage.takeIf { it > 0f }?.toString().orEmpty()) }

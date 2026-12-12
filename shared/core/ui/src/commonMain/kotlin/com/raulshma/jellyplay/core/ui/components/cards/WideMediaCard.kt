@@ -192,7 +192,7 @@ fun WideMediaCard(
                 }
                 QualityBadgeRow(badges = if (mediaTagsActive) null else qualityBadges)
                 if (mediaTagsInTopLeftStack) {
-                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = backdropUrl)
+                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = backdropUrl, dedupeCommunityRating = true)
                 }
             }
             if (mediaTagsActive && !mediaTagsInTopLeftStack) {
@@ -216,6 +216,7 @@ fun WideMediaCard(
                     item = item,
                     surface = MediaCardSurface.GRID,
                     imageUrl = backdropUrl,
+                    dedupeCommunityRating = true,
                     modifier = when (mediaTagLayout) {
                         MediaTagLayout.BANDS -> Modifier.matchParentSize()
                         MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)

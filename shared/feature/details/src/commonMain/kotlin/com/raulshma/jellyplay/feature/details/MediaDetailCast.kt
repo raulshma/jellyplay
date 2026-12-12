@@ -140,12 +140,15 @@ internal fun PersonItem(
             overflow = TextOverflow.Ellipsis,
         )
         person.role?.let {
+            // Two lines (V-27): "Name (voice)"-shaped roles ellipsized on
+            // nearly every entry at the rail's narrow column width.
             Text(
                 text = it,
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
         // People tags: age / death / birthplace from the hoisted

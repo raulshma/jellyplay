@@ -28,11 +28,17 @@ import com.composables.icons.tabler.filled.DeviceSpeaker
 import com.composables.icons.tabler.filled.Eye
 import com.composables.icons.tabler.filled.Star
 import com.composables.icons.tabler.filled.Video
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.composables.icons.tabler.outline.Brightness
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.DeviceSpeaker
 import com.composables.icons.tabler.outline.Eye
+import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Video
+import com.raulshma.jellyplay.core.ui.generated.resources.Res
+import com.raulshma.jellyplay.core.ui.generated.resources.core_unwatched_count
+import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
@@ -192,7 +198,9 @@ fun EpisodeWatchedTag(
 }
 
 /**
- * Unwatched-episode-count badge for series/seasons/collections.
+ * Unwatched-episode-count badge for series/seasons/collections. The bare
+ * number previously read as an arbitrary counter (V-31); it now carries a
+ * small eye-off glyph plus a screen-reader label ("11 unwatched").
  */
 @Composable
 fun UnwatchedCountBadge(
@@ -200,7 +208,14 @@ fun UnwatchedCountBadge(
     modifier: Modifier = Modifier,
     textColor: Color = Color.White,
 ) {
-    GlassBadge(modifier = modifier) {
+    val label = stringResource(Res.string.core_unwatched_count, count)
+    GlassBadge(modifier = modifier.semantics { contentDescription = label }) {
+        Icon(
+            imageVector = Tabler.Outline.EyeOff,
+            contentDescription = null,
+            tint = textColor,
+            modifier = Modifier.size(11.dp),
+        )
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelSmall,

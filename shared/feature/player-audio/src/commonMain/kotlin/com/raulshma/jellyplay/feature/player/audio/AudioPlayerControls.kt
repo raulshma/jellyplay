@@ -280,8 +280,11 @@ internal fun PixelSecondaryControls(
                         .size(22.dp)
                         .semantics { this.contentDescription = label },
                 ) {
+                    // Always "A-B" (V-44): the bare "A" read as a stray text
+                    // glyph; the full notation names the feature at rest,
+                    // state rides the tint + screen-reader label.
                     Text(
-                        text = if (abLoopEndMs != null) abLoopActiveLabel else abPointALabel,
+                        text = abLoopActiveLabel,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = if (abLoopStartMs != null) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -401,7 +404,7 @@ internal fun NextTrackBar(
     }
 }
 
-/** Pixel Player play/pause: rounded-square, light accent background */
+/** Pixel Player play/pause: circular, primary accent background (V-44) */
 @Composable
 internal fun PixelPlayPauseButton(
     isPlaying: Boolean,
@@ -433,8 +436,11 @@ internal fun PixelPlayPauseButton(
         }
     } else Modifier
 
-    val buttonBg = MaterialTheme.colorScheme.primaryContainer
-    val iconColor = MaterialTheme.colorScheme.onPrimaryContainer
+    // Primary fill + onPrimary ink (V-44): primaryContainer read as a
+    // second, clashing accent (rust, from the artwork seed) against the
+    // primary knob/timestamps/"Up next" — one accent family now.
+    val buttonBg = MaterialTheme.colorScheme.primary
+    val iconColor = MaterialTheme.colorScheme.onPrimary
 
     // Light confirmation haptic on play/pause toggle (matches video player).
     // Gated by the in-app `hapticsEnabled` preference.
@@ -452,8 +458,8 @@ internal fun PixelPlayPauseButton(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(focusState.focusModifier)
-            .tvFocusIndicator(focusState, ShapeCache.smooth20)
-            .clip(ShapeCache.smooth20)
+            .tvFocusIndicator(focusState, CircleShape)
+            .clip(CircleShape)
             .background(buttonBg)
 
             .clickable(

@@ -24,6 +24,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Star
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.SyncStatusColors
+import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
 import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.core.ui.components.rememberIs24HourFormat
@@ -151,7 +152,9 @@ internal fun EndsAtLabel(
     Text(
         text = stringResource(Res.string.player_video_ends_at, endsAt),
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+        // On-scrim ink (V-34): theme onSurface@0.8 washed out over bright
+        // frames at the header's right edge.
+        color = playerOnScrim().copy(alpha = 0.9f),
     )
 }
 

@@ -72,7 +72,9 @@ import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.LocalNetworkStatus
 import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
 import com.raulshma.jellyplay.core.ui.components.resolveHeaderStatus
@@ -161,6 +163,30 @@ fun PlaylistsScreen(
                         ErrorScreen(
                             message = loadErrorText,
                             onRetry = { viewModel.load() },
+                        )
+                    }
+                    // First load: centered spinner instead of a blank body
+                    // (V-45) — the chassis empty rung used to be the only
+                    // non-error state, so an empty library and a pending
+                    // load rendered identically: nothing.
+                    isLoading && playlists.isEmpty() -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            JellyPlayLoadingIndicator()
+                        }
+                    }
+                    // Empty library: the chassis empty state with a create
+                    // CTA (V-45/F-A2) — formerly a blank-black body under
+                    // the header + FAB with no explanation.
+                    playlists.isEmpty() -> {
+                        ScreenEmptyState(
+                            icon = MusicCollectionKind.PLAYLISTS.emptyIcon,
+                            title = stringResource(MusicCollectionKind.PLAYLISTS.emptyTitleRes),
+                            actionLabel = stringResource(Res.string.music_new_playlist),
+                            onAction = { viewModel.openCreateDialog() },
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                     else -> {

@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -73,7 +74,10 @@ internal fun AlphabetJumpRail(
     if (letters.isEmpty()) return
     val isLight = LocalIsLightTheme.current
     val railShape = ShapeCache.smooth12
-    val railBg = if (isLight) Color.Black.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.08f)
+    // Near-opaque dock backing (V-16): at white@0.08 the rail was a ghost
+    // stripe — white letters over bright posters with nothing behind them.
+    val railBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+    val railBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
     val contentColor = MaterialTheme.colorScheme.onBackground
     val primaryColor = MaterialTheme.colorScheme.primary
     val density = LocalDensity.current
@@ -130,9 +134,10 @@ internal fun AlphabetJumpRail(
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .width(28.dp)
+                .width(36.dp)
                 .clip(railShape)
-                .background(railBg),
+                .background(railBg)
+                .border(1.dp, railBorder, railShape),
         ) {
             // Letters. Each row delegates to a skippable [LetterItem] that owns its
             // own TV-focus state and fisheye draw-layer. The fisheye scale is read
@@ -303,7 +308,9 @@ private fun LetterItem(
     Box(
         modifier = Modifier
             .height(LETTER_ROW_HEIGHT)
-            .width(LETTER_ROW_HEIGHT)
+            // Full rail width (V-16): the fisheye-scaled letter was clipped
+            // by the 28dp rail at peak magnification.
+            .width(36.dp)
             .graphicsLayer {
                 // Combined fisheye + TV focus scale, read in the draw phase so
                 // finger motion animates the bell-curve with zero recomposition.
@@ -323,7 +330,9 @@ private fun LetterItem(
     ) {
         Text(
             text = letter.uppercaseChar().toString(),
-            style = MaterialTheme.typography.labelSmall,
+            // labelMedium (V-16): labelSmall at rail size was illegible
+            // white-on-artwork at arm's length.
+            style = MaterialTheme.typography.labelMedium,
             color = letterColor,
             fontWeight = FontWeight.SemiBold,
         )

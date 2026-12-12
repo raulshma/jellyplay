@@ -28,7 +28,11 @@ data class DetailExternalRatings(
     val audience: Int? = null,
     /** IMDb user rating, 0..10 (rendered with exactly one decimal). */
     val imdb: Float? = null,
-    /** TMDB vote average, 0..10 (rendered as a 0..100 percent). */
+    /**
+     * TMDB vote average, 0..10 (rendered with one decimal — the IMDb chip's
+     * grammar, NOT a percent: a percent TMDB chip read as a duplicate of the
+     * RT critics percent whenever both landed on 100, V-24).
+     */
     val tmdb: Float? = null,
     /** Deep link for the RT chips (one url serves both scores). */
     val rtUrl: String? = null,

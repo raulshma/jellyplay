@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.outline.Disc
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
@@ -127,11 +128,12 @@ fun TrackRow(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            if (imageUrl != null) {
+            if (!imageUrl.isNullOrBlank()) {
                 MediaImage(
                     url = imageUrl,
                     contentDescription = name,
                     blurHash = blurHash,
+                    placeholderIcon = Tabler.Outline.Disc,
                     contentScale = ContentScale.Crop,
                     size = rememberDpDecodeSize(48.dp),
                     modifier = Modifier

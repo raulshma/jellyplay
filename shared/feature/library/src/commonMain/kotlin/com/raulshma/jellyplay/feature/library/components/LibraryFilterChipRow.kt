@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,8 +83,11 @@ fun LibraryFilterChipRow(
      *  navigation that hops between the header rows. */
     firstChipFocus: FocusRequester? = null,
 ) {
+    val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
+        state = rowState,
         modifier = modifier
+            .lazyHorizontalFadingEdges(rowState)
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             // Same focus contract as the folder-pill row above: group + restorer so D-pad

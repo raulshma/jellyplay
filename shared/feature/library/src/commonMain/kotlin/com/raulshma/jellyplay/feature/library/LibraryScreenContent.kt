@@ -409,7 +409,13 @@ internal fun LibraryContentSection(
                 },
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp),
+                    // Lifted clear of the floating nav (V-16): centered at
+                    // full height, the rail's tail slid UNDER the bottom
+                    // bar and its letters drew over the nav capsules.
+                    .padding(
+                        end = 8.dp,
+                        bottom = com.raulshma.jellyplay.core.ui.components.floatingNavClearanceDp,
+                    ),
             )
         }
 

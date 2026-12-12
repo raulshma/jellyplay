@@ -188,7 +188,10 @@ internal fun PlaybackMetadataRow(
     val hdrGold = HdrColors.hdr10Gold
     val dolbyVisionGold = HdrColors.dolbyVisionGold
     val onScrim = playerOnScrim()
-    val defaultBackground = playerScrimColor().copy(alpha = 0.55f)
+    // 0.65 (V-36): at 0.55 the translucent fill picked up the video's hue
+    // (olive over yellow-green fields) and the spec chips stopped matching
+    // the row's other pills.
+    val defaultBackground = playerScrimColor().copy(alpha = 0.65f)
     val defaultBorder = onScrim.copy(alpha = 0.16f)
 
     val isDirectPlay = !isDirectPlayForced && playMethod.equals("Direct Play", ignoreCase = true)

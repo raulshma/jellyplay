@@ -67,6 +67,7 @@ fun TvSafeSheet(
         MobileBottomSheet(
             onDismissRequest = onDismissRequest,
             modifier = modifier,
+            title = title,
             sheetState = sheetState,
             showDragHandle = showDragHandle,
             scrollable = scrollable,
@@ -163,6 +164,7 @@ private fun TvSheetDialog(
 private fun MobileBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
     sheetState: SheetState = rememberModalBottomSheetState(),
     showDragHandle: Boolean = true,
     scrollable: Boolean = false,
@@ -218,6 +220,19 @@ private fun MobileBottomSheet(
                     .navigationBarsPadding()
                     .imePadding(),
             ) {
+                // The title the TV branch renders (V-51): the mobile branch
+                // used to drop it silently, so titled sheets opened
+                // title-less on phones while showing the title on TV.
+                // Callers that render their own in-content header pass no
+                // title and are unaffected.
+                if (title != null) {
+                    androidx.compose.material3.Text(
+                        text = title,
+                        style = typography.headlineSmall,
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 8.dp),
+                    )
+                }
                 content()
             }
         }

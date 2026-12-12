@@ -85,10 +85,11 @@ data class DetailScrollState internal constructor(
      */
     val backgroundColorState: State<Color>,
     /**
-     * Snapshot-read top-bar container colour: transparent lerped to the
-     * background at 0.95 alpha as the bar collapses. Read inside a
-     * `drawBehind` lambda (or, for M3 `colors` APIs that take plain Colors,
-     * in a scope isolated to the bar itself).
+     * Snapshot-read top-bar container colour: transparent while the hero
+     * fills the top, lerped to the background at 0.97 alpha by half the
+     * backdrop scroll (V-22 — continuous with the fraction, not the binary
+     * collapse flip). Read inside a `drawBehind` lambda (or, for M3 `colors`
+     * APIs that take plain Colors, in a scope isolated to the bar itself).
      */
     val containerColorState: State<Color>,
 )
@@ -215,15 +216,20 @@ internal fun rememberDetailScrollState(
         label = "scrollCollapsed",
     )
 
-    // Container colour derivation of the two animated states, behind
-    // derivedStateOf so consumers read it as a State (draw-phase reads) instead
-    // of recomposing per animation tick.
-    val containerColorState = remember(backgroundColorState, scrollCollapsedState) {
+    // Container colour tracks the scroll FRACTION continuously (V-22): the
+    // shipped fold keyed on the binary collapse animation (flips at fraction
+    // 0.7), so for the first 70% of the scroll the header background stayed
+    // fully transparent and scrolled content ghost-exposed through the
+    // title/icons. The bar is now solid (0.97 alpha) by halfway — the point
+    // where the collapsed bar actually starts covering content — and fully
+    // transparent only while the hero still fills the top.
+    val containerColorState = remember(backgroundColorState, scrollFractionState) {
         derivedStateOf {
+            val solidBy = (scrollFractionState.value / 0.5f).coerceIn(0f, 1f)
             lerp(
                 Color.Transparent,
-                backgroundColorState.value.copy(alpha = 0.95f),
-                scrollCollapsedState.value,
+                backgroundColorState.value.copy(alpha = 0.97f),
+                solidBy,
             )
         }
     }

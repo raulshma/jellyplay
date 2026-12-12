@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.User
 import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
 import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -193,11 +195,12 @@ fun ArtistCard(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            if (imageUrl != null) {
+            if (!imageUrl.isNullOrBlank()) {
                 MediaImage(
                     url = imageUrl,
                     contentDescription = name,
                     blurHash = blurHash,
+                    placeholderIcon = Tabler.Outline.User,
                     size = rowCardDecodeSize(width = 360, aspectRatio = 1f),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

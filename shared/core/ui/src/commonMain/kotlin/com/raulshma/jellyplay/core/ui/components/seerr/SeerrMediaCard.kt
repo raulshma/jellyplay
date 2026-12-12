@@ -1,6 +1,11 @@
 package com.raulshma.jellyplay.core.ui.components.seerr
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_request
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_collection_status_available
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_collection_status_pending
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_collection_status_processing
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_collection_status_requested
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_upcoming
 import com.raulshma.jellyplay.core.ui.components.GlassBadge
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.MediaCardScaffold
@@ -8,9 +13,12 @@ import com.raulshma.jellyplay.core.ui.components.RatingBadge
 import com.raulshma.jellyplay.core.ui.components.isoDateIsAfterToday
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -157,13 +169,21 @@ fun SeerrMediaCard(
                     )
                 }
 
-                SeerrMediaLabelBadge(
-                    isUpcoming = isUpcoming,
-                    mediaType = item.mediaType,
+                // Kind pill + upcoming marker as SEPARATE badges (V-50):
+                // the single pill previously switched meaning between
+                // MOVIE/SERIES (kind) and UPCOMING (release state).
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(6.dp),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SeerrMediaLabelBadge(mediaType = item.mediaType)
+                    if (isUpcoming) {
+                        SeerrUpcomingBadge()
+                    }
+                }
 
                 if (isAvailable || isProcessing || isPending || hasRequest) {
                     SeerrStatusBadge(
@@ -210,45 +230,31 @@ fun SeerrMediaCard(
 }
 
 /**
- * Bottom-left UPCOMING / SERIES / MOVIE label for Seerr cards. Routes through
- * [GlassBadge] (the shared badge primitive) instead of a hand-rolled
- * background box, so badge styling stays consistent with the rest of the app.
- * The kind reads the model's [SeerrMediaKind.fromWire] (the one ignoreCase
- * parse); an exotic mediaType keeps the raw uppercase passthrough.
+ * Bottom-left SERIES / MOVIE kind label for Seerr cards (V-50: kind ONLY —
+ * the upcoming state rides its own marker beside it, so this pill's
+ * meaning never switches). Routes through [GlassBadge] (the shared badge
+ * primitive) instead of a hand-rolled background box, so badge styling
+ * stays consistent with the rest of the app. The kind reads the model's
+ * [SeerrMediaKind.fromWire] (the one ignoreCase parse); an exotic
+ * mediaType keeps the raw uppercase passthrough.
  */
 @Composable
 private fun SeerrMediaLabelBadge(
-    isUpcoming: Boolean,
     mediaType: String,
     modifier: Modifier = Modifier,
 ) {
-    val label = remember(isUpcoming, mediaType) {
-        when {
-            isUpcoming -> "UPCOMING"
-            else -> when (SeerrMediaKind.fromWire(mediaType)) {
-                SeerrMediaKind.TV -> "SERIES"
-                SeerrMediaKind.MOVIE -> "MOVIE"
-                SeerrMediaKind.UNKNOWN -> mediaType.uppercase()
-            }
+    val label = remember(mediaType) {
+        when (SeerrMediaKind.fromWire(mediaType)) {
+            SeerrMediaKind.TV -> "SERIES"
+            SeerrMediaKind.MOVIE -> "MOVIE"
+            SeerrMediaKind.UNKNOWN -> mediaType.uppercase()
         }
     }
-    val tertiaryContainer = MaterialTheme.colorScheme.tertiaryContainer
     val surface = MaterialTheme.colorScheme.surface
-    val background = remember(isUpcoming, tertiaryContainer, surface) {
-        if (isUpcoming) tertiaryContainer.copy(alpha = 0.9f) else surface.copy(alpha = 0.6f)
-    }
-    val borderColor = remember(isUpcoming) {
-        if (isUpcoming) tertiaryContainer.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.18f)
-    }
-    val textColor = if (isUpcoming) {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
     GlassBadge(
         modifier = modifier,
-        background = background,
-        borderColor = borderColor,
+        background = surface.copy(alpha = 0.6f),
+        borderColor = Color.White.copy(alpha = 0.18f),
         shape = ShapeCache.smooth4,
         horizontalPadding = 6.dp,
         verticalPadding = 2.dp,
@@ -260,36 +266,82 @@ private fun SeerrMediaLabelBadge(
                 fontSize = 8.sp,
                 letterSpacing = 0.5.sp,
             ),
-            color = textColor,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
 /**
- * The Seerr card's status-corner presentation table — (glyph, badge color)
- * per media status, the card-badge counterpart of the requests feature's
- * `requestStatusPresentation` and the Seerr detail screen's action-button
- * `when`: every branch is a static [StatusColors] value, PROCESSING renders
- * as its own in-flight state (info blue, matching both of those tables)
- * instead of masquerading as pending. Precedence: available (partial
- * counts) > processing > pending > bare "requested" (a request entry
- * without a recognizable media status).
+ * The upcoming-release marker beside the kind pill (V-50): tertiary-tinted
+ * calendar glyph with a screen-reader label, kept separate from the kind
+ * so neither badge's meaning ever changes.
+ */
+@Composable
+private fun SeerrUpcomingBadge(modifier: Modifier = Modifier) {
+    val tertiaryContainer = MaterialTheme.colorScheme.tertiaryContainer
+    val label = stringResource(Res.string.core_ui_seerr_upcoming)
+    GlassBadge(
+        modifier = modifier.semantics { contentDescription = label },
+        background = tertiaryContainer.copy(alpha = 0.9f),
+        borderColor = tertiaryContainer.copy(alpha = 0.7f),
+        shape = ShapeCache.smooth4,
+        horizontalPadding = 5.dp,
+        verticalPadding = 3.dp,
+    ) {
+        Icon(
+            imageVector = Tabler.Outline.CalendarEvent,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+            modifier = Modifier.size(11.dp),
+        )
+    }
+}
+
+/**
+ * The Seerr card's status-corner presentation table — (icon, badge color,
+ * label) per media status, the card-badge counterpart of the requests
+ * feature's `requestStatusPresentation` and the Seerr detail screen's
+ * action-button `when`: every branch is a static [StatusColors] value,
+ * PROCESSING renders as its own in-flight state (info blue, matching both
+ * of those tables) instead of masquerading as pending. Precedence:
+ * available (partial counts) > processing > pending > bare "requested"
+ * (a request entry without a recognizable media status).
+ *
+ * Icons, not text glyphs (V-50): the ✓/⟳/⏳/→ characters read as a tiny
+ * unlabeled sticker; the vector glyphs + screen-reader label state the
+ * meaning plainly.
  */
 internal fun seerrStatusBadgePresentation(
     mediaStatus: SeerrMediaStatus,
     hasRequest: Boolean,
-): Pair<String, Color> = when {
-    mediaStatus.isAvailable -> "✓" to StatusColors.available
-    mediaStatus.isProcessing -> "⟳" to StatusColors.info
-    mediaStatus.isPending -> "⏳" to StatusColors.pending
-    hasRequest -> "→" to StatusColors.requested
-    else -> "" to Color.Transparent
+): Triple<ImageVector?, Color, StringResource?> = when {
+    mediaStatus.isAvailable -> Triple(
+        Tabler.Outline.Check,
+        StatusColors.available,
+        Res.string.core_ui_seerr_collection_status_available,
+    )
+    mediaStatus.isProcessing -> Triple(
+        Tabler.Outline.Refresh,
+        StatusColors.info,
+        Res.string.core_ui_seerr_collection_status_processing,
+    )
+    mediaStatus.isPending -> Triple(
+        Tabler.Outline.Clock,
+        StatusColors.pending,
+        Res.string.core_ui_seerr_collection_status_pending,
+    )
+    hasRequest -> Triple(
+        Tabler.Outline.ArrowRight,
+        StatusColors.requested,
+        Res.string.core_ui_seerr_collection_status_requested,
+    )
+    else -> Triple(null, Color.Transparent, null)
 }
 
 /**
- * Top-end availability/status glyph (✓ available, ⟳ processing, ⏳ pending,
- * → requested) for Seerr cards. Built on [GlassBadge]; the decision is
- * [seerrStatusBadgePresentation]'s.
+ * Top-end availability/status badge (check available, refresh processing,
+ * clock pending, arrow requested) for Seerr cards. Built on [GlassBadge];
+ * the decision is [seerrStatusBadgePresentation]'s.
  */
 @Composable
 private fun SeerrStatusBadge(
@@ -297,22 +349,26 @@ private fun SeerrStatusBadge(
     hasRequest: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val (glyph, badgeColor) = seerrStatusBadgePresentation(mediaStatus, hasRequest)
-    if (badgeColor == Color.Transparent) return
+    val (icon, badgeColor, labelRes) = seerrStatusBadgePresentation(mediaStatus, hasRequest)
+    if (icon == null || badgeColor == Color.Transparent) return
     val badgeTextColor = remember(badgeColor) {
         if (isLightColor(badgeColor)) Color.Black else Color.White
     }
+    val label = labelRes?.let { stringResource(it) }
     GlassBadge(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (label != null) Modifier.semantics { contentDescription = label } else Modifier,
+        ),
         background = badgeColor.copy(alpha = 0.9f),
         shape = ShapeCache.smooth4,
-        horizontalPadding = 6.dp,
-        verticalPadding = 2.dp,
+        horizontalPadding = 5.dp,
+        verticalPadding = 3.dp,
     ) {
-        Text(
-            text = glyph,
-            style = MaterialTheme.typography.labelSmall,
-            color = badgeTextColor,
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = badgeTextColor,
+            modifier = Modifier.size(12.dp),
         )
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,11 +104,15 @@ internal fun mediaQualityLabel(video: MediaStream?): String =
     com.raulshma.jellyplay.core.model.mediaQualityLabel(video)
 
 /**
- * Compact audio pill label ("<LANG> - <CHANNELS>") for the selected/default
+ * Compact audio pill label ("<LANG> · <CHANNELS>") for the selected/default
  * audio stream. [channelsFormat] is the resource template for uncommon channel
  * counts (hoisted by callers since `stringResource` is composable-only). Returns
  * "AUTO" when there is no audio stream. Extracted from [MediaInfoSection] for
  * reuse by the offline [LocalStreamBadges].
+ *
+ * The separator and the 1ch/2ch words are abbreviated (V-26): "UND - STEREO"
+ * ellipsized mid-word inside its third-of-row pill ("UND - …"); "UND · 2.0"
+ * fits whole at the same weight.
  */
 internal fun mediaAudioLabel(audio: MediaStream?, channelsFormat: String): String = buildString {
     append(
@@ -117,11 +122,11 @@ internal fun mediaAudioLabel(audio: MediaStream?, channelsFormat: String): Strin
             ?: "AUTO"
     )
     audio?.channels?.let { channels ->
-        append(" - ")
+        append(" · ")
         append(
             when (channels) {
-                1 -> "MONO"
-                2 -> "STEREO"
+                1 -> "1.0"
+                2 -> "2.0"
                 6 -> "5.1"
                 8 -> "7.1"
                 else -> channelsFormat.format(channels)
@@ -285,7 +290,7 @@ internal fun MediaInfoSection(
 
                 val qualityLabel = remember(videoStream) { mediaQualityLabel(videoStream) }
 
-                FadingItem(modifier = Modifier.weight(1f)) {
+                FadingItem(modifier = Modifier.weight(0.9f)) {
                     QuickInfoPill(
                         icon = Tabler.Outline.BadgeHd,
                         text = qualityLabel,
@@ -303,7 +308,10 @@ internal fun MediaInfoSection(
                         null
                     }
 
-                FadingItem(modifier = Modifier.weight(1f)) {
+                // The audio pill carries the widest label ("UND · 5.1") —
+                // it takes the row's largest share so it never ellipsizes
+                // mid-word (V-26); quality/subtitle labels are short.
+                FadingItem(modifier = Modifier.weight(1.25f)) {
                     QuickInfoPill(
                         icon = Tabler.Outline.WaveSine,
                         text = audioLabel,
@@ -328,7 +336,7 @@ internal fun MediaInfoSection(
                         null
                     }
 
-                FadingItem(modifier = Modifier.weight(1f)) {
+                FadingItem(modifier = Modifier.weight(0.9f)) {
                     QuickInfoPill(
                         icon = Tabler.Outline.Subtitles,
                         text = subtitleLabel,
@@ -500,18 +508,36 @@ internal fun MediaInfoSection(
  */
 @Composable
 private fun SpecCaption(videoStream: MediaStream?, audioStream: MediaStream?, container: String?) {
-    val caption = remember(videoStream, audioStream, container) {
-        mediaSpecChips(videoStream, audioStream, container).joinToString(" · ")
+    val parts = remember(videoStream, audioStream, container) {
+        mediaSpecChips(videoStream, audioStream, container)
     }
-    if (caption.isNotEmpty()) {
-        // Rides the page's entrance fade one step behind its pills.
+    if (parts.isNotEmpty()) {
+        // Rides the page's entrance fade one step behind its pills. Each part
+        // is its own mini-pill in the header metric pills' style (smooth4,
+        // onSurface 10% fill, labelMedium), the row centered under the track
+        // pills — the previous naked grey text line looked like stray fine
+        // print under the track pills.
         FadingItem(delayIndex = 1) {
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                parts.forEach { part ->
+                    Box(
+                        modifier = Modifier
+                            .clip(ShapeCache.smooth4)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = part,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -584,14 +610,14 @@ internal fun LocalMediaInfoSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (hasStreamBadges) {
-                    FadingItem(modifier = Modifier.weight(1f)) {
+                    FadingItem(modifier = Modifier.weight(0.9f)) {
                         QuickInfoPill(
                             icon = Tabler.Outline.BadgeHd,
                             text = qualityLabel,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    FadingItem(modifier = Modifier.weight(1f)) {
+                    FadingItem(modifier = Modifier.weight(1.25f)) {
                         QuickInfoPill(
                             icon = Tabler.Outline.WaveSine,
                             text = audioLabel,
@@ -606,7 +632,7 @@ internal fun LocalMediaInfoSection(
                         null
                     }
 
-                FadingItem(modifier = Modifier.weight(1f)) {
+                FadingItem(modifier = Modifier.weight(0.9f)) {
                     QuickInfoPill(
                         icon = Tabler.Outline.Subtitles,
                         text = subtitleLabel,
@@ -807,10 +833,14 @@ internal fun buildDetailStreamPickerOptions(
  * read-only quality pill. The tint [QuickInfoPill] takes when it has no
  * [QuickInfoPill.onClick]; call sites that keep an interactive pill quiet
  * (the offline rows) pass it as `containerColor`.
+ *
+ * A neutral surface fill (V-26): the shipped translucent-primary fill
+ * composited muddy brown over the artwork-tinted detail background and
+ * fought the salmon Play pill beside it.
  */
 @Composable
 internal fun restingPillContainerColor(): Color =
-    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
 
 /** Tint of an info pill that opens a picker. */
 @Composable
@@ -834,6 +864,14 @@ internal fun QuickInfoPill(
     val pillFocusState = rememberTvFocusState(focusedScale = 1.05f)
     val resolvedContainerColor = containerColor
         ?: if (onClick != null) actionablePillContainerColor() else restingPillContainerColor()
+    // Foreground pairs with the container (V-26): the vivid primary fill
+    // takes onPrimary; every resting surface (default or caller-overridden)
+    // takes onSurface — onPrimary on the neutral surface was illegible.
+    val contentColor = if (onClick != null && containerColor == null) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
 
     Row(
         modifier = modifier
@@ -847,20 +885,20 @@ internal fun QuickInfoPill(
                         .clickable { onClick() }
                 } else Modifier
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
+            tint = contentColor,
             modifier = Modifier.size(18.dp),
         )
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
@@ -869,8 +907,8 @@ internal fun QuickInfoPill(
             Icon(
                 imageVector = Tabler.Outline.ChevronDown,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                modifier = Modifier.size(16.dp),
+                tint = contentColor.copy(alpha = 0.8f),
+                modifier = Modifier.size(14.dp),
             )
         }
     }

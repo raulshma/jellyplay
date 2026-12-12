@@ -95,7 +95,7 @@ import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowLeft
 import com.composables.icons.tabler.outline.Cast
-import com.composables.icons.tabler.outline.Dice
+import com.composables.icons.tabler.outline.ArrowsShuffle
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Settings
@@ -346,7 +346,7 @@ private fun RowScope.SearchExpandedContent(
     ) {
         IconButton(
             onClick = onBack,
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(44.dp),
         ) {
             Icon(
                 Tabler.Outline.ArrowLeft,
@@ -400,7 +400,7 @@ private fun RowScope.SearchExpandedContent(
             IconButton(
                 onClick = onClear,
                 shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Icon(
                     Tabler.Outline.X,
@@ -422,7 +422,7 @@ private fun OfflineToggleIcon(
     IconButton(
         onClick = onToggleOffline,
         enabled = !isGoingOnline,
-        modifier = Modifier.size(38.dp),
+        modifier = Modifier.size(44.dp),
     ) {
         if (isGoingOnline) {
             LoadingIndicator(
@@ -493,7 +493,7 @@ private fun SyncStatusIcon(
         ) {
             IconButton(
                 onClick = onClick,
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Icon(
                     imageVector = Tabler.Outline.Refresh,
@@ -512,7 +512,7 @@ private fun SyncStatusIcon(
 }
 
 /**
- * One user shortcut in the dock's end capsule — the same 38dp/22dp icon-button
+ * One user shortcut in the dock's end capsule — the same 44dp/22dp icon-button
  * grammar as the search button beside it (TV focus glow included). Long-press
  * (touch only) opens the shortcuts editor; TV uses plain select.
  */
@@ -531,7 +531,7 @@ private fun HeaderShortcutIcon(
     // Box's long-press never fires — the icon must be a bare child instead.
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(44.dp)
             .then(focusState.focusModifier)
             .tvFocusIndicator(focusState, CircleShape)
             .clip(CircleShape)
@@ -780,10 +780,12 @@ private fun CollapsedDockContent(
                 ) {
                     IconButton(
                         onClick = callbacks.onOpenRandomPicker,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         DockTintedIcon(
-                            imageVector = Tabler.Outline.Dice,
+                            // Shuffle arrows, not the dice face: the old glyph
+                            // read as a generic grid at dock size (V-12).
+                            imageVector = Tabler.Outline.ArrowsShuffle,
                             contentDescription = stringResource(Res.string.home_random_picker),
                             tintState = appBarIconColorFadedState,
                             modifier = Modifier.size(22.dp),
@@ -800,7 +802,7 @@ private fun CollapsedDockContent(
                 ) {
                     IconButton(
                         onClick = remember(callbacks) { { callbacks.onSearchExpanded(true) } },
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         DockTintedIcon(
                             imageVector = Tabler.Outline.Search,

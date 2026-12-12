@@ -15,7 +15,10 @@
     <string name="calendar_filter_series">Series</string>
 
     <!-- Day header -->
-    <string name="calendar_releases_count">%1$d releases</string>
+    <plurals name="calendar_releases_count">
+        <item quantity="one">%1$d release</item>
+        <item quantity="other">%1$d releases</item>
+    </plurals>
 
     <!-- Empty / error -->
     <string name="calendar_empty_title">Nothing upcoming</string>

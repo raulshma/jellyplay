@@ -394,16 +394,14 @@ private fun AlbumDetailContent(
             }
 
             itemsIndexed(tracks, key = { _, track -> track.id }, contentType = { _, _ -> "mediaItem" }) { index, track ->
-                // Memoize per-track so the poster URL + click lambdas aren't
-                // rebuilt on every recomposition of the visible row.
-                val imageUrl = remember(track, artworkUrls) { artworkUrls.poster(track) }
+                // Memoize per-track so the click lambdas aren't rebuilt on
+                // every recomposition of the visible row.
                 val onClick = remember(track.id) { { onTrackClick(track.id) } }
                 val onAddToQueue = remember(track.id) { { onAddToQueue(track) } }
                 val onDownloadClick = remember(track.id) { { onDownloadTrack(track) } }
                 TrackItem(
                     track = track,
                     index = index + 1,
-                    imageUrl = imageUrl,
                     downloadItem = trackDownloads[track.id],
                     onClick = onClick,
                     onAddToQueue = onAddToQueue,
@@ -429,7 +427,6 @@ private fun AlbumDetailContent(
 private fun TrackItem(
     track: MediaItem,
     index: Int,
-    imageUrl: String,
     downloadItem: DownloadItem?,
     onClick: () -> Unit,
     onAddToQueue: (() -> Unit)? = null,
@@ -455,21 +452,10 @@ private fun TrackItem(
             modifier = Modifier.width(24.dp),
         )
 
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(ShapeCache.smooth4),
-        ) {
-            MediaImage(
-                url = imageUrl,
-                contentDescription = track.name,
-                blurHash = track.blurHashes.primary,
-                size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(48.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        }
-
+        // No per-row cover thumb or artist line (V-43): on an album page
+        // both repeat the header's art and artist on every row, and the
+        // thumb's 48dp + gaps were what truncated long titles here while
+        // the queue sheet (no thumb) fit them whole.
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.name,
@@ -479,15 +465,19 @@ private fun TrackItem(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.enableMarqueeOnFocus(focused = tvFocusState.isFocused),
             )
-            track.albumArtist?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            // Featuring credits only ("feat. …" in the artist string): a
+            // plain album-artist repeat under every title is noise (V-43).
+            track.albumArtist
+                ?.takeIf { it.contains("feat", ignoreCase = true) }
+                ?.let { artist ->
+                    Text(
+                        text = artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
         }
 
         if (onDownloadClick != null) {
@@ -537,10 +527,7 @@ private fun TrackItem(
 
         track.runTimeTicks?.let { ticks ->
             val durationText = remember(ticks) {
-                val minutes = (ticks / 600_000_000)
-                val seconds = ((ticks / 10_000_000) % 60)
-                // Manual render.
-                "$minutes:${seconds.toString().padStart(2, '0')}"
+                com.raulshma.jellyplay.core.ui.components.formatDurationMs(ticks / 10_000)
             }
             Text(
                 text = durationText,

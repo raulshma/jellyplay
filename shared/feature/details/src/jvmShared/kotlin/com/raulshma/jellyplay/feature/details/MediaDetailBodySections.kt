@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -68,14 +69,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.filled.BuildingBroadcastTower
 import com.composables.icons.tabler.filled.Category
-import com.composables.icons.tabler.filled.DeviceSpeaker
 import com.composables.icons.tabler.filled.Tag
 import com.composables.icons.tabler.outline.ArrowDown
 import com.composables.icons.tabler.outline.ArrowUp
 import com.composables.icons.tabler.outline.BuildingBroadcastTower
 import com.composables.icons.tabler.outline.Category
 import com.composables.icons.tabler.outline.Check
-import com.composables.icons.tabler.outline.DeviceSpeaker
 import com.composables.icons.tabler.outline.DotsVertical
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.GripVertical
@@ -134,7 +133,6 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_se
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_dtdd_track_triggers
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_last
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_air_next
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_audio_language_format
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_bitrate_total
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_bitrate_video
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_header_progress_count_remaining
@@ -267,7 +265,9 @@ internal fun TagChip(
  *
  * [lucide] / [material] / [emoji] name the row's glyph together (the three
  * IconStyle faces of one concept — see [ScopedIcon]); every chip of the row
- * leads with it.
+ * leads with it. All three null renders text-only chips (V-26: the genre
+ * and tag rows dropped their generic repeated glyphs — a wall of identical
+ * grid/tag icons said nothing the label didn't).
  */
 @Composable
 private fun <T> DetailChipRow(
@@ -277,15 +277,20 @@ private fun <T> DetailChipRow(
     containerColor: Color,
     contentColor: Color,
     navigable: Boolean,
-    lucide: ImageVector,
-    material: ImageVector,
-    emoji: String,
+    lucide: ImageVector? = null,
+    material: ImageVector? = null,
+    emoji: String? = null,
     onClick: (T) -> Unit,
     contentType: String? = null,
 ) {
+    val chipRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
+        state = chipRowState,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Edge fades (V-08): genre/tag rows clipped mid-pill at the right
+        // edge with no scroll cue.
         modifier = Modifier
+            .lazyHorizontalFadingEdges(chipRowState)
             .tvFocusGroupRestorer(),
     ) {
         items(chips, key = key, contentType = { contentType }) { chip ->
@@ -295,14 +300,18 @@ private fun <T> DetailChipRow(
                     containerColor = containerColor,
                     contentColor = contentColor,
                     enabled = navigable,
-                    leadingIcon = {
-                        ScopedIcon(
-                            lucide = lucide,
-                            material = material,
-                            emoji = emoji,
-                            modifier = Modifier.size(16.dp),
-                            tint = contentColor,
-                        )
+                    leadingIcon = if (lucide != null && material != null && emoji != null) {
+                        {
+                            ScopedIcon(
+                                lucide = lucide,
+                                material = material,
+                                emoji = emoji,
+                                modifier = Modifier.size(16.dp),
+                                tint = contentColor,
+                            )
+                        }
+                    } else {
+                        null
                     },
                     onClick = { onClick(chip) },
                 )
@@ -582,14 +591,17 @@ internal fun DetailHeaderSection(
 
             Spacer(Modifier.height(12.dp))
             FadingItem {
+                // One text scale for the whole meta row (V-26): year/runtime
+                // at bodyMedium sit level with the rating pills instead of
+                // towering over them at titleMedium with ragged baselines.
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 ) {
                     item.year?.let {
                         Text(
                             text = it.toString(),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         )
                     }
@@ -608,14 +620,14 @@ internal fun DetailHeaderSection(
                                 stats.itemCount,
                                 stats.itemCount,
                             ),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         )
                         stats.runtimeTicks?.let { ticks ->
                             formatRuntimeLabelFromTicks(ticks)?.let { runtime ->
                                 Text(
                                     text = runtime,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 )
                             }
@@ -624,7 +636,7 @@ internal fun DetailHeaderSection(
                         formatRuntimeLabelFromTicks(item.runTimeTicks)?.let { runtime ->
                             Text(
                                 text = runtime,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                             )
                         }
@@ -649,7 +661,7 @@ internal fun DetailHeaderSection(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = ratingText,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                             )
                         }
@@ -667,7 +679,7 @@ internal fun DetailHeaderSection(
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     text = "$criticText%",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 )
                             }
@@ -705,7 +717,7 @@ internal fun DetailHeaderSection(
                         val comicLabel = stringResource(Res.string.detail_book_format_comic)
                         Text(
                             text = bookFormatLabel(book.format, comicLabel),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         )
                         when (
@@ -736,7 +748,7 @@ internal fun DetailHeaderSection(
                                         Res.string.detail_book_percent_progress,
                                         (progress.percent * 100).toInt().coerceIn(0, 100),
                                     ),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 )
                             }
@@ -747,7 +759,7 @@ internal fun DetailHeaderSection(
                                         progress.page,
                                         progress.pageCount,
                                     ),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 )
                             }
@@ -931,9 +943,6 @@ internal fun DetailHeaderSection(
                     navigable = genreNavEnabled,
                     containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                     contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
-                    lucide = Tabler.Outline.Category,
-                    material = Tabler.Filled.Category,
-                    emoji = "🎭",
                     label = { it },
                     onClick = { genre ->
                         callbacks.navigation.onNavigate(
@@ -960,9 +969,6 @@ internal fun DetailHeaderSection(
                     navigable = true,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.95f),
-                    lucide = Tabler.Outline.Tag,
-                    material = Tabler.Filled.Tag,
-                    emoji = "🔖",
                     label = { it.name },
                     onClick = { tag ->
                         callbacks.navigation.onNavigate(
@@ -1080,36 +1086,12 @@ internal fun DetailHeaderSection(
                 }
             }
 
-            val audioLanguages = remember(detail, state.selectedVersionId) {
-                resolveDetailAudioLanguages(detail, state.selectedVersionId, ::languageDisplayName)
-            }
-            if (audioLanguages.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                val audioTagNavEnabled = state.core.capabilities.tagNavigation
-                val audioChipsLabeled = audioLanguages.map { chip ->
-                    chip to stringResource(Res.string.detail_header_audio_language_format, chip.displayName)
-                }
-                DetailChipRow(
-                    chips = audioChipsLabeled,
-                    key = { it.first.rawLanguage },
-                    contentType = "audio_language",
-                    navigable = audioTagNavEnabled,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.95f),
-                    lucide = Tabler.Outline.DeviceSpeaker,
-                    material = Tabler.Filled.DeviceSpeaker,
-                    emoji = "🔊",
-                    label = { it.second },
-                    onClick = { (chip, _) ->
-                        callbacks.navigation.onNavigate(
-                            Route.LibrarySection(
-                                title = chip.displayName,
-                                tag = chip.filterTag,
-                            ),
-                        )
-                    },
-                )
-            }
+            // No audio-language chip row: it duplicated the audio pill below
+            // (selected language + channels; every track is listed in the
+            // pill's picker sheet) and its tap fabricated a library TAG
+            // filter from a stream property — Jellyfin has no audio-language
+            // item filter, so taps dead-ended at "No results" unless the
+            // item happened to carry a user tag with the language's name.
 
             detail.studios.takeIf { it.isNotEmpty() && !isBook && state.preferences.showStudioChips }?.let { studios ->
                 Spacer(Modifier.height(10.dp))

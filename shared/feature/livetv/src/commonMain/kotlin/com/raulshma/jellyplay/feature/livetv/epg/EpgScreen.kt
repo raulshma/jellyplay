@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -586,6 +588,7 @@ private fun ProgramCell(
     modifier: Modifier = Modifier,
 ) {
     val focusState = rememberTvFocusState()
+    val recordLabel = stringResource(Res.string.livetv_record_once)
     val containerColor = if (isCurrent) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
     } else {
@@ -647,19 +650,24 @@ private fun ProgramCell(
             }
             if (onRecordClick != null) {
                 Spacer(Modifier.height(2.dp))
+                // Filled record dot (V-20): the bare outline circle read as
+                // an empty radio/loading placeholder in every cell.
                 Row(
                     modifier = Modifier
                         .focusIndicator(CircleShape)
                         .clip(CircleShape)
                         .clickable(onClick = onRecordClick)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .semantics {
+                            contentDescription = recordLabel
+                        }
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Tabler.Outline.Circle,
-                        contentDescription = stringResource(Res.string.livetv_record_once),
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(12.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error),
                     )
                 }
             }

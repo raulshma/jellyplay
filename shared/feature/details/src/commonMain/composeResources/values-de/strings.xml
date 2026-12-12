@@ -580,7 +580,6 @@
     <string name="detail_header_release_physical">Physisch · %1$s</string>
     <string name="detail_header_air_next">Nächste Ausstrahlung · %1$s</string>
     <string name="detail_header_air_last">Letzte Ausstrahlung · %1$s</string>
-    <string name="detail_header_audio_language_format">Ton · %1$s</string>
     <string name="detail_elsewhere_title">Verfügbarkeit</string>
     <string name="detail_elsewhere_search_country">Ländercode suchen (z. B. DE, US, GB)</string>
     <string name="detail_elsewhere_open_justwatch">Auf TMDB ansehen</string>
@@ -701,4 +700,12 @@
     <string name="detail_option_leaving_postpone">Entfernung 30 Tage aufschieben</string>
     <string name="detail_option_leaving_mark">Zur Entfernung markieren</string>
     <string name="detail_option_leaving_request_removal">Entfernung beantragen</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_cd_sort_oldest_first_label">Oldest first</string>
+    <string name="detail_cd_sort_newest_first_label">Newest first</string>
+    <string name="detail_cd_layout_list_label">List</string>
+    <string name="detail_cd_layout_cards_label">Cards</string>
+    <string name="detail_hide">Hide</string>
+    <string name="detail_option_visibility">Visibility</string>
+    <string name="video_bookmarks_empty_title">No bookmarks yet</string>
 </resources>

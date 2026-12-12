@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Archive
+import com.composables.icons.tabler.outline.ChartBar
 import com.composables.icons.tabler.outline.Broadcast
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.DeviceDesktop
@@ -135,7 +136,9 @@ fun QuickActionsSection(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             QuickActionButton(
-                icon = Tabler.Outline.Users,
+                // Chart, not people (V-58): the Users glyph belongs to the
+                // Users tile below; Statistics is play-count data.
+                icon = Tabler.Outline.ChartBar,
                 label = stringResource(Res.string.admin_qa_statistics),
                 iconBackgroundColor = MaterialTheme.colorScheme.primaryContainer,
                 iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -143,7 +146,9 @@ fun QuickActionsSection(
                 modifier = Modifier.weight(1f),
             )
             QuickActionButton(
-                icon = Tabler.Outline.PlayerPlay,
+                // Clock, not a play triangle (V-58): scheduled tasks are
+                // time-driven jobs, not playback.
+                icon = Tabler.Outline.Clock,
                 label = stringResource(Res.string.admin_qa_tasks),
                 iconBackgroundColor = MaterialTheme.colorScheme.secondaryContainer,
                 iconTint = MaterialTheme.colorScheme.onSecondaryContainer,

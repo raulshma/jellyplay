@@ -685,12 +685,24 @@ private fun PlayButton(
         contentAlignment = Alignment.Center,
     ) {
         if (progress > 0f) {
+            // Feathered trailing edge (V-30): the progress fill's hard
+            // rectangle edge read as a rendering seam split across the pill.
+            val progressFill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+            val featherBrush = remember(progressFill) {
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.0f to progressFill,
+                        0.82f to progressFill,
+                        1.0f to androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(progress)
                     .align(Alignment.CenterStart)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)),
+                    .background(featherBrush),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

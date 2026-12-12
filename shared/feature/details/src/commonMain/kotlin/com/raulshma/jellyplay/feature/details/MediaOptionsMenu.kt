@@ -84,6 +84,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_mark
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_postpone
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_leaving_request_removal
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_visibility
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_video_bookmarks
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_unhide_everywhere
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
@@ -132,6 +133,12 @@ internal data class MediaOption(
     val badge: String? = null,
     /** Tints the icon with the pending (amber) accent — the open-issue indicator. */
     val accentIcon: Boolean = false,
+    /**
+     * Section subheader rendered above this entry in the menus (V-23): the
+     * five eye-off visibility toggles cluster under one "Visibility" header
+     * instead of reading as five identical flat rows. Null = no header.
+     */
+    val sectionHeader: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -483,6 +490,7 @@ internal fun rememberMediaOptions(
     val labelEnableSpoilerGuard = stringResource(Res.string.detail_option_enable_spoiler_guard)
     val labelDisableSpoilerGuard = stringResource(Res.string.detail_option_disable_spoiler_guard)
     val labelHideEverywhere = stringResource(Res.string.detail_option_hide_everywhere)
+    val labelVisibility = stringResource(Res.string.detail_option_visibility)
     val labelLeavingKeep = stringResource(Res.string.detail_option_leaving_keep)
     val labelLeavingPostpone = stringResource(Res.string.detail_option_leaving_postpone)
     val labelLeavingMark = stringResource(Res.string.detail_option_leaving_mark)
@@ -528,7 +536,7 @@ internal fun rememberMediaOptions(
         canPickVersion, canMergeVersions, canSplitVersions, labelManageSeries,
         labelRefreshMetadata, labelIdentify, labelStartRadio, labelVersion, labelMergeVersions, labelSplitVersions,
         labelAddToPlaylist, labelDeleteDownloads, labelInstantMix, labelAddToCollection,
-        labelHideDetailUpNext, labelShowDetailUpNext, labelWatchParty,
+        labelHideDetailUpNext, labelShowDetailUpNext, labelWatchParty, labelVisibility,
         labelPlayNextInQueue, labelPlayLastInQueue, labelPlayWithPrerolls,
         seriesNotificationsEnabled, platformSupportsNotifications,
         labelNotifyNewEpisodes, labelStopNotifyingNewEpisodes,
@@ -539,6 +547,18 @@ internal fun rememberMediaOptions(
         labelLeavingKeep, labelLeavingPostpone, labelLeavingMark, labelLeavingRequestRemoval,
         canRenamePlaylist, canDeletePlaylist, labelRenamePlaylist, labelDeletePlaylist) {
         buildList {
+            // The visibility cluster's subheader lands on whichever
+            // visibility entry renders FIRST (the set is conditional per
+            // item type), so the five eye-off toggles read as one group
+            // under "Visibility" instead of five identical flat rows (V-23).
+            var visibilityHeaderPending = true
+            fun MediaOption.withVisibilityHeader(): MediaOption =
+                if (visibilityHeaderPending) {
+                    visibilityHeaderPending = false
+                    copy(sectionHeader = labelVisibility)
+                } else {
+                    this
+                }
             if (canRenamePlaylist) {
                 add(MediaOption("rename_playlist", labelRenamePlaylist, Tabler.Outline.Pencil) {
                     onClose(); onRenamePlaylist()
@@ -763,7 +783,7 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         if (isHiddenFromNextUp) onShowFromNextUp() else onHideFromNextUp()
-                    }
+                    }.withVisibilityHeader()
                 )
             }
             // "Notify me about new episodes" — the checkmark mirrors the
@@ -802,7 +822,7 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         if (isDetailUpNextHidden) onShowDetailUpNext() else onHideDetailUpNext()
-                    }
+                    }.withVisibilityHeader()
                 )
             }
             if (!isPlaylist) {
@@ -815,7 +835,7 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         if (isHiddenFromCw) onShowFromContinueWatching() else onHideFromContinueWatching()
-                    }
+                    }.withVisibilityHeader()
                 )
             }
             if (canToggleSpoilerGuard && !isPlaylist) {
@@ -827,7 +847,7 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         onToggleSpoilerGuard()
-                    }
+                    }.withVisibilityHeader()
                 )
             }
             if (canToggleHiddenContent && !isPlaylist) {
@@ -839,7 +859,7 @@ internal fun rememberMediaOptions(
                     ) {
                         onClose()
                         onToggleHiddenContent()
-                    }
+                    }.withVisibilityHeader()
                 )
             }
             // Leaving Soon: Keep/Postpone while leaving; Mark/Request otherwise.

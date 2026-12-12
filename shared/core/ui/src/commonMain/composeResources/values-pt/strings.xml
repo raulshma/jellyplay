@@ -536,4 +536,8 @@
     <string name="releaseSearch_seeders_leechers">%1$d seeders · %2$d leechers</string>
     <string name="arrRelease_grab">Forçar</string>
     <string name="arrRelease_unknown_error">Erro desconhecido</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_unwatched_count">%1$d unwatched</string>
+    <string name="core_ui_seerr_collection_status_requested">Requested</string>
+    <string name="core_ui_seerr_upcoming">Upcoming</string>
 </resources>

@@ -56,7 +56,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Apps
 import com.composables.icons.tabler.outline.ChevronRight
+import androidx.compose.foundation.layout.heightIn
 import com.composables.icons.tabler.outline.Download
+import com.composables.icons.tabler.outline.Library
 import com.composables.icons.tabler.outline.LayoutGrid
 import com.composables.icons.tabler.outline.Pencil
 import com.composables.icons.tabler.outline.Puzzle
@@ -123,7 +125,9 @@ private val ShortcutFilter.icon: ImageVector
     get() = when (this) {
         ShortcutFilter.All -> Tabler.Outline.LayoutGrid
         is ShortcutFilter.Category -> when (category) {
-            ShortcutCategory.LIBRARY -> Tabler.Outline.Download
+            // Library glyph, not Download (V-61): the download arrow read as
+            // a transfers action on the Library filter pill.
+            ShortcutCategory.LIBRARY -> Tabler.Outline.Library
             ShortcutCategory.SERVICES -> Tabler.Outline.Puzzle
             ShortcutCategory.SYSTEM -> Tabler.Outline.Settings
             // The screen lists destinations only — shell actions never reach
@@ -207,7 +211,10 @@ fun ShortcutsScreen(
     }
 
     val displayedCategories = remember(state.categories, activeFilter, filteredItemsByQuery) {
+        // No Shortcuts row inside Shortcuts (V-61): the catalog carries a
+        // self-destination that read as a System-section duplicate entry.
         ShortcutListPolicy.displayedCategories(state.categories, activeFilter, filteredItemsByQuery)
+            .mapValues { (_, items) -> items.filter { it.route != Route.Shortcuts } }
     }
 
     JellyPlayBackHandler(enabled = isSearchActive || searchQuery.isNotEmpty() || activeFilter != ShortcutFilter.All) {
@@ -657,12 +664,15 @@ private fun ShortcutCard(
                         AdminBadge()
                     }
                 }
+                // Fixed two-line slot (V-61): 1-line descriptions made
+                // sibling rows ragged against their 2-line neighbors.
                 Text(
                     text = stringResource(item.descriptionRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.heightIn(min = 34.dp),
                 )
             }
 

@@ -124,7 +124,11 @@ private const val HERO_RATING_PULSE_DURATION_MS = 2_000
 // Static constant animation states reused when the hero is hidden, not prominent,
 // or under reduced motion — avoids allocating State holders per recomposition.
 private val StaticHeroOne: androidx.compose.runtime.State<Float> = StaticState(1.0f)
-private val StaticHeroPlayPulseAlpha: androidx.compose.runtime.State<Float> = StaticState(0.45f)
+// The pulse rests INVISIBLE (V-09): at the old frame-0 alpha (0.45) every
+// still frame showed a permanent halo ring around the Play pill that read
+// as an accidental double outline. The collapse now matches the pulse's
+// faded end state; the running animation still breathes (peak 0.28 below).
+private val StaticHeroPlayPulseAlpha: androidx.compose.runtime.State<Float> = StaticState(0.0f)
 private val StaticHeroRatingPulse: androidx.compose.runtime.State<Float> = StaticState(0.9f)
 
 // Reference height the hero dissolve's fractional stops were tuned on: the
@@ -527,7 +531,8 @@ fun HeroHeader(
     // 12 s breath and the high-frequency (1.8 s) play-pulse loops otherwise
     // drive continuous draw-phase layer redraws that compete with scroll work
     // and stack on the 1920×1080 backdrop decode; collapsed values match each
-    // animation's frame-0 state so the layers render identically at rest.
+    // animation's frame-0 state (the play pulse rests at its faded end,
+    // V-09) so the layers render identically at rest.
     if (isVisible && isProminent && !reducedMotion) {
         val heroTransition = rememberInfiniteTransition(label = "hero_animations")
         breathScaleState = heroTransition.animateFloat(
@@ -549,7 +554,7 @@ fun HeroHeader(
             label = "playPulseScale"
         )
         playPulseAlphaState = heroTransition.animateFloat(
-            initialValue = 0.45f,
+            initialValue = 0.28f,
             targetValue = 0.0f,
             animationSpec = infiniteRepeatable(
                 animation = tween(HERO_PLAY_PULSE_DURATION_MS, easing = AlphaEasing),

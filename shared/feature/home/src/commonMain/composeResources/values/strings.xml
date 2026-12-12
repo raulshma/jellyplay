@@ -182,6 +182,7 @@
     <string name="hidden_content_unknown">Unknown title</string>
     <string name="activity_title">Activity</string>
     <string name="activity_empty">No household activity yet. Watched, favorited and reviewed titles will appear here.</string>
+    <string name="activity_empty_title">No activity yet</string>
     <string name="activity_day_today">Today</string>
     <string name="activity_day_yesterday">Yesterday</string>
     <string name="activity_day_earlier">Earlier</string>

@@ -1,7 +1,17 @@
 package com.raulshma.jellyplay.core.ui.components.seerr
 
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.ArrowRight
+import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.Clock
+import com.composables.icons.tabler.outline.Refresh
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaStatus
+import com.raulshma.jellyplay.core.ui.generated.resources.Res
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_collection_status_available
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_collection_status_pending
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_collection_status_processing
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_seerr_collection_status_requested
 import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,31 +29,58 @@ class SeerrStatusBadgePresentationTest {
     @Test
     fun `available and partially available render the available check`() {
         for (status in listOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.PARTIALLY_AVAILABLE)) {
-            assertEquals("✓" to StatusColors.available, seerrStatusBadgePresentation(status, hasRequest = false))
-            assertEquals("✓" to StatusColors.available, seerrStatusBadgePresentation(status, hasRequest = true))
+            assertEquals(
+                Triple(Tabler.Outline.Check, StatusColors.available, Res.string.core_ui_seerr_collection_status_available),
+                seerrStatusBadgePresentation(status, hasRequest = false),
+            )
+            assertEquals(
+                Triple(Tabler.Outline.Check, StatusColors.available, Res.string.core_ui_seerr_collection_status_available),
+                seerrStatusBadgePresentation(status, hasRequest = true),
+            )
         }
     }
 
     @Test
     fun `processing renders its own in-flight state, not pending`() {
-        assertEquals("⟳" to StatusColors.info, seerrStatusBadgePresentation(SeerrMediaStatus.PROCESSING, hasRequest = false))
-        assertEquals("⟳" to StatusColors.info, seerrStatusBadgePresentation(SeerrMediaStatus.PROCESSING, hasRequest = true))
+        assertEquals(
+            Triple(Tabler.Outline.Refresh, StatusColors.info, Res.string.core_ui_seerr_collection_status_processing),
+            seerrStatusBadgePresentation(SeerrMediaStatus.PROCESSING, hasRequest = false),
+        )
+        assertEquals(
+            Triple(Tabler.Outline.Refresh, StatusColors.info, Res.string.core_ui_seerr_collection_status_processing),
+            seerrStatusBadgePresentation(SeerrMediaStatus.PROCESSING, hasRequest = true),
+        )
     }
 
     @Test
-    fun `pending renders the pending hourglass`() {
-        assertEquals("⏳" to StatusColors.pending, seerrStatusBadgePresentation(SeerrMediaStatus.PENDING, hasRequest = false))
+    fun `pending renders the pending clock`() {
+        assertEquals(
+            Triple(Tabler.Outline.Clock, StatusColors.pending, Res.string.core_ui_seerr_collection_status_pending),
+            seerrStatusBadgePresentation(SeerrMediaStatus.PENDING, hasRequest = false),
+        )
     }
 
     @Test
     fun `a request entry without a recognizable status renders requested`() {
-        assertEquals("→" to StatusColors.requested, seerrStatusBadgePresentation(SeerrMediaStatus.UNKNOWN, hasRequest = true))
-        assertEquals("→" to StatusColors.requested, seerrStatusBadgePresentation(SeerrMediaStatus.DELETED, hasRequest = true))
+        assertEquals(
+            Triple(Tabler.Outline.ArrowRight, StatusColors.requested, Res.string.core_ui_seerr_collection_status_requested),
+            seerrStatusBadgePresentation(SeerrMediaStatus.UNKNOWN, hasRequest = true),
+        )
+        assertEquals(
+            Triple(Tabler.Outline.ArrowRight, StatusColors.requested, Res.string.core_ui_seerr_collection_status_requested),
+            seerrStatusBadgePresentation(SeerrMediaStatus.DELETED, hasRequest = true),
+        )
     }
 
     @Test
     fun `nothing renders without an available or requested state`() {
-        assertEquals("" to Color.Transparent, seerrStatusBadgePresentation(SeerrMediaStatus.UNKNOWN, hasRequest = false))
-        assertEquals("" to Color.Transparent, seerrStatusBadgePresentation(SeerrMediaStatus.DELETED, hasRequest = false))
+        assertEquals(
+            Triple(null, Color.Transparent, null),
+            seerrStatusBadgePresentation(SeerrMediaStatus.UNKNOWN, hasRequest = false),
+        )
+        assertEquals(
+            Triple(null, Color.Transparent, null),
+            seerrStatusBadgePresentation(SeerrMediaStatus.DELETED, hasRequest = false),
+        )
     }
 }

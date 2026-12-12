@@ -19,10 +19,13 @@ fun Modifier.playerTopScrim(): Modifier {
     return remember(scrim) {
         Modifier.background(
             Brush.verticalGradient(
+                // Strengthened (V-34): at 0.6/0.3/0.08 the scrim had already
+                // faded to ~0.1 by the subtitle line, so title/subtitle/
+                // "Ends at" washed out over bright frames (pale sky, snow).
                 colors = listOf(
-                    scrim.copy(alpha = 0.6f),
-                    scrim.copy(alpha = 0.3f),
-                    scrim.copy(alpha = 0.08f),
+                    scrim.copy(alpha = 0.78f),
+                    scrim.copy(alpha = 0.55f),
+                    scrim.copy(alpha = 0.28f),
                     Color.Transparent,
                 ),
             ),
@@ -40,11 +43,15 @@ fun Modifier.playerBottomScrim(): Modifier {
     return remember(scrim) {
         Modifier.background(
             Brush.verticalGradient(
+                // Strengthened with the top scrim (V-34/V-37): the seekbar
+                // and button row sit in the lower third, where the shipped
+                // 0.1 mid-stop left metadata chips and icon discs washed
+                // out over bright frames.
                 colors = listOf(
                     Color.Transparent,
-                    scrim.copy(alpha = 0.1f),
-                    scrim.copy(alpha = 0.5f),
-                    scrim.copy(alpha = 0.7f),
+                    scrim.copy(alpha = 0.18f),
+                    scrim.copy(alpha = 0.62f),
+                    scrim.copy(alpha = 0.82f),
                 ),
             ),
         )

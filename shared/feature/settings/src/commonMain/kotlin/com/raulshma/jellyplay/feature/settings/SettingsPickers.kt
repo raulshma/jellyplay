@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -294,6 +295,7 @@ internal fun <T> SettingsListPickerSheet(
     items: List<T>,
     label: (T) -> String,
     subtitle: (T) -> String = { "" },
+    leadingColor: (T) -> androidx.compose.ui.graphics.Color? = { null },
     isSelected: (T) -> Boolean,
     onDismiss: () -> Unit,
     onSelect: (T) -> Unit,
@@ -390,6 +392,15 @@ internal fun <T> SettingsListPickerSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        leadingColor(item)?.let { dotColor ->
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 label(item),

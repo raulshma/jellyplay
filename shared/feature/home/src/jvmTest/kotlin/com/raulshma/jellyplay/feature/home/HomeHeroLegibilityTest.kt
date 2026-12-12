@@ -10,12 +10,12 @@ import kotlin.test.Test
 /**
  * Covers the pure legibility factories backing the home hero's metadata leg
  * ([heroLegibilityColors], [heroScrimColorStops]):
- *  - the dark branch reproduces the shipped inline chrome exactly (dark mode
- *    must stay byte-identical),
+ *  - the dark branch deepens the shipped inline chrome (V-11: the 0.1–0.2
+ *    alpha frosted chips washed out over bright artwork),
  *  - the light branch frosts the badges light so near-black `onSurface` text
  *    keeps WCAG AA contrast even over a worst-case black backdrop,
- *  - the light scrim washes the text zone onto the background early, while the
- *    dark branches keep the shipped gradients.
+ *  - the light scrim washes the text zone onto the background early, and the
+ *    dark+backdrop scrim darkens the metadata band (V-11).
  *
  * No Compose composition needed — plain functions over colours.
  */
@@ -35,25 +35,25 @@ class HomeHeroLegibilityTest {
     // -- heroLegibilityColors -------------------------------------------------
 
     @Test
-    fun `dark branch reproduces the shipped chrome exactly`() {
+    fun `dark branch deepens the shipped chrome for bright-artwork legibility`() {
         val onSurface = lightScheme.onSurface
         val dark = heroLegibilityColors(lightScheme, isLightTheme = false)
-        assertEquals(onSurface.copy(alpha = 0.1f), dark.badgeContainer)
-        assertEquals(onSurface.copy(alpha = 0.15f), dark.badgeBorder)
-        assertEquals(onSurface.copy(alpha = 0.9f), dark.badgeText)
-        assertEquals(lightScheme.primaryContainer.copy(alpha = 0.2f), dark.accentContainer)
-        assertEquals(lightScheme.primary.copy(alpha = 0.4f), dark.accentBorder)
+        assertEquals(onSurface.copy(alpha = 0.18f), dark.badgeContainer)
+        assertEquals(onSurface.copy(alpha = 0.28f), dark.badgeBorder)
+        assertEquals(onSurface.copy(alpha = 0.95f), dark.badgeText)
+        assertEquals(lightScheme.primaryContainer.copy(alpha = 0.34f), dark.accentContainer)
+        assertEquals(lightScheme.primary.copy(alpha = 0.6f), dark.accentBorder)
         assertEquals(lightScheme.primary, dark.accentText)
-        assertEquals(onSurface.copy(alpha = 0.12f), dark.genreContainer)
-        assertEquals(onSurface.copy(alpha = 0.08f), dark.genreBorder)
-        assertEquals(onSurface.copy(alpha = 0.85f), dark.genreText)
-        assertEquals(onSurface.copy(alpha = 0.1f), dark.pillContainer)
-        assertEquals(lightScheme.outline.copy(alpha = 0.15f), dark.pillBorder)
+        assertEquals(onSurface.copy(alpha = 0.18f), dark.genreContainer)
+        assertEquals(onSurface.copy(alpha = 0.16f), dark.genreBorder)
+        assertEquals(onSurface.copy(alpha = 0.92f), dark.genreText)
+        assertEquals(onSurface.copy(alpha = 0.16f), dark.pillContainer)
+        assertEquals(lightScheme.outline.copy(alpha = 0.3f), dark.pillBorder)
         assertEquals(onSurface, dark.pillText)
-        assertEquals(onSurface.copy(alpha = 0.35f), dark.pauseContainer)
+        assertEquals(onSurface.copy(alpha = 0.4f), dark.pauseContainer)
         assertEquals(onSurface, dark.pauseContent)
-        assertEquals(onSurface.copy(alpha = 0.85f), dark.kickerText)
-        assertEquals(onSurface.copy(alpha = 0.7f), dark.overviewText)
+        assertEquals(onSurface.copy(alpha = 0.9f), dark.kickerText)
+        assertEquals(onSurface.copy(alpha = 0.82f), dark.overviewText)
     }
 
     @Test
@@ -95,12 +95,13 @@ class HomeHeroLegibilityTest {
     // -- heroScrimColorStops --------------------------------------------------
 
     @Test
-    fun `dark with backdrop keeps the shipped top-only scrim`() {
+    fun `dark with backdrop darkens the metadata band over the artwork (V-11)`() {
         assertEquals(
             listOf(
                 0.0f to Color.Black.copy(alpha = 0.45f),
                 0.3f to Color.Transparent,
-                0.6f to Color.Transparent,
+                0.5f to Color.Black.copy(alpha = 0.32f),
+                0.72f to Color.Black.copy(alpha = 0.52f),
                 1.0f to Color.Transparent,
             ),
             heroScrimColorStops(backgroundColor, homeBackdropEnabled = true, isLightTheme = false),

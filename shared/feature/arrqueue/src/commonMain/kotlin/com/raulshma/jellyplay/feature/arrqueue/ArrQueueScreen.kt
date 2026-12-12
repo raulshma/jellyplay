@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -83,6 +84,7 @@ import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_bloc
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_cancel
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_clear_selection
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_delete
+import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_row_options
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_no_servers_body
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_no_servers_title
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_empty_body
@@ -497,38 +499,57 @@ private fun QueueRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // Compact content padding + single-line labels (V-47):
+                    // at the default 24dp button padding the icon+label
+                    // overflowed each third-of-row share and wrapped
+                    // MID-WORD ("Delet/e", "Impo/rt").
                     OutlinedButton(
                         onClick = onDelete,
                         enabled = !actionInProgress,
                         modifier = Modifier.weight(1f),
                         shape = ShapeCache.smooth12,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error,
                         ),
                     ) {
-                        Icon(Tabler.Outline.Trash, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.arrqueue_delete))
+                        Icon(Tabler.Outline.Trash, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(Res.string.arrqueue_delete),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     OutlinedButton(
                         onClick = onGrab,
                         enabled = !actionInProgress,
                         modifier = Modifier.weight(1f),
                         shape = ShapeCache.smooth12,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
-                        Icon(Tabler.Outline.PlayerPlay, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.arrqueue_grab))
+                        Icon(Tabler.Outline.PlayerPlay, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(Res.string.arrqueue_grab),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     OutlinedButton(
                         onClick = onImport,
                         enabled = !actionInProgress,
                         modifier = Modifier.weight(1f),
                         shape = ShapeCache.smooth12,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
-                        Icon(Tabler.Outline.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.arrqueue_import))
+                        Icon(Tabler.Outline.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(Res.string.arrqueue_import),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -556,7 +577,8 @@ private fun QueueRowOverflowMenu(
     IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.size(32.dp)) {
         Icon(
             Tabler.Outline.DotsVertical,
-            contentDescription = null,
+            // Labeled (V-47 adjacent): was a bare unlabeled glyph.
+            contentDescription = stringResource(Res.string.arrqueue_row_options),
             modifier = Modifier.size(16.dp),
         )
     }

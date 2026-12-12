@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -97,6 +99,11 @@ internal fun DetailContent(
     val contentVisible = state.core.detail != null && item != null
 
     val scrollState = rememberDetailScrollState(listState, contentVisible)
+
+    // Options-menu open state, lifted so the backdrop can hold its ambient
+    // trailer still while the menu is up (V-29 — the artwork changed behind
+    // the open panel).
+    var optionsMenuOpen by remember { mutableStateOf(false) }
 
     val targetBackdropId = item
         ?.takeIf { showsParentSeriesContext(it.mediaType) }?.seriesId
@@ -361,7 +368,15 @@ internal fun DetailContent(
         // poster card (the portrait hero's hideBookPoster) since the hero
         // already shows it.
         val isBook = item?.mediaType == MediaType.BOOK
+        // Missing-backdrop fallback (V-21): an item with no backdrop tag (and
+        // no on-disk backdrop) rendered a full-height black void — the hero
+        // band was empty scrim. The poster then fills the band blurred (the
+        // book BLURRED treatment), so the hero always carries art. Episodes
+        // resolve through the series id (raw getter below) and are untouched.
+        val posterFallbackHero = !isBook && item != null &&
+            item.imageTags.backdrop == null && state.core.assets.backdropPath == null
         val coverHero = when {
+            posterFallbackHero -> BookCoverHero.BLURRED
             !isBook -> BookCoverHero.NONE
             !isTv && !isExpanded -> BookCoverHero.SHARP
             else -> BookCoverHero.BLURRED
@@ -373,10 +388,12 @@ internal fun DetailContent(
         // getter on [ArtworkCallbacks] (an id this scope holds no MediaItem
         // for), same target id as before. Remembered on the item (not its id)
         // so a tag change re-keys, per the bundle-resolver pattern.
-        val getBackdropUrl = remember(item, isBook, callbacks.artwork) {
+        val getBackdropUrl = remember(item, isBook, posterFallbackHero, callbacks.artwork) {
             { backdropId: String ->
                 when {
                     item != null && backdropId == item.id && isBook ->
+                        callbacks.artwork.urls.poster(item)
+                    item != null && backdropId == item.id && posterFallbackHero ->
                         callbacks.artwork.urls.poster(item)
                     item != null && backdropId == item.id ->
                         callbacks.artwork.urls.backdrop(item)
@@ -387,10 +404,12 @@ internal fun DetailContent(
         // Matches Home's wide-row backdrop URL (`maxWidth = WIDE_CARD_BACKDROP_WIDTH`)
         // so DetailBackdrop's `placeholderMemoryCacheKey` hits Coil's memory cache
         // while the full-resolution backdrop decodes (books reuse their poster URL).
-        val getPlaceholderBackdropUrl = remember(item, isBook, callbacks.artwork) {
+        val getPlaceholderBackdropUrl = remember(item, isBook, posterFallbackHero, callbacks.artwork) {
             { backdropId: String ->
                 when {
                     item != null && backdropId == item.id && isBook ->
+                        callbacks.artwork.urls.poster(item)
+                    item != null && backdropId == item.id && posterFallbackHero ->
                         callbacks.artwork.urls.poster(item)
                     item != null && backdropId == item.id ->
                         callbacks.artwork.urls.backdrop(
@@ -403,7 +422,7 @@ internal fun DetailContent(
         }
         DetailBackdropHost(
             targetBackdropId = targetBackdropId,
-            backdropBlurHash = if (isBook) item?.blurHashes?.primary else item?.blurHashes?.backdrop,
+            backdropBlurHash = if (isBook || posterFallbackHero) item?.blurHashes?.primary else item?.blurHashes?.backdrop,
             getBackdropUrl = getBackdropUrl,
             getPlaceholderBackdropUrl = getPlaceholderBackdropUrl,
             preferences = state.preferences,
@@ -411,6 +430,7 @@ internal fun DetailContent(
             localBackdropPath = if (isBook) state.core.assets.posterPath else state.core.assets.backdropPath,
             coverHero = coverHero,
             trailerFocusPreview = trailerFocusPreview,
+            suppressAmbientPreview = optionsMenuOpen,
         )
 
         // The port reaches the Play button through the composition
@@ -476,6 +496,7 @@ internal fun DetailContent(
                 item?.seriesId ?: state.itemId,
             ),
             onToggleThemeMusicMuted = callbacks.screen.onToggleThemeMusicMuted,
+            onOptionsMenuOpenChange = { optionsMenuOpen = it },
         )
     }
 
@@ -694,6 +715,7 @@ private fun DetailBackdropHost(
     localBackdropPath: String?,
     coverHero: BookCoverHero,
     trailerFocusPreview: TrailerFocusPreviewState,
+    suppressAmbientPreview: Boolean = false,
 ) {
     val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(DetailLateEnrichments())
     DetailBackdrop(
@@ -708,5 +730,6 @@ private fun DetailBackdropHost(
         coverHero = coverHero,
         themeVideoStreamUrl = late.themeVideoStreamUrl,
         trailerFocusPreview = trailerFocusPreview,
+        suppressAmbientPreview = suppressAmbientPreview,
     )
 }

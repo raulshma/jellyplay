@@ -568,7 +568,6 @@
     <string name="detail_header_release_physical">ソフト発売 · %1$s</string>
     <string name="detail_header_air_next">次回放送 · %1$s</string>
     <string name="detail_header_air_last">前回放送 · %1$s</string>
-    <string name="detail_header_audio_language_format">音声 · %1$s</string>
     <string name="detail_elsewhere_title">視聴できるサービス</string>
     <string name="detail_elsewhere_search_country">国コードを検索 (例: JP, US, GB)</string>
     <string name="detail_elsewhere_open_justwatch">TMDBで見る</string>
@@ -689,4 +688,12 @@
     <string name="detail_option_leaving_postpone">削除を30日延期</string>
     <string name="detail_option_leaving_mark">削除予定にする</string>
     <string name="detail_option_leaving_request_removal">削除をリクエスト</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_cd_sort_oldest_first_label">Oldest first</string>
+    <string name="detail_cd_sort_newest_first_label">Newest first</string>
+    <string name="detail_cd_layout_list_label">List</string>
+    <string name="detail_cd_layout_cards_label">Cards</string>
+    <string name="detail_hide">Hide</string>
+    <string name="detail_option_visibility">Visibility</string>
+    <string name="video_bookmarks_empty_title">No bookmarks yet</string>
 </resources>

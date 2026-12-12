@@ -18,6 +18,8 @@ object BrandColors {
     val tmdbBackground = Color(0xFF90CEA1)
     val letterboxd = Color(0xFF00E054)
     val simkl = Color(0xFF00B7FF)
+    /** Rotten Tomatoes brand red — the ratings strip's RT badge fill (V-24). */
+    val rt = Color(0xFFFA320A)
 }
 
 object SyncStatusColors {

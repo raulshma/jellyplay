@@ -60,8 +60,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,8 +102,12 @@ import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_airs_date_format
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_season_options
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_layout_cards_label
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_layout_list_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_newest_first
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_newest_first_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_oldest_first
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_oldest_first_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_switch_to_cards
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_switch_to_list
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_episode_cd
@@ -646,46 +652,90 @@ internal fun SeasonsSectionHeader(
                 // use the horizontal focus row.
                 if (showLayoutToggle) {
                     val layoutFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                    // Visible current-state label beside the glyph (V-28):
+                    // the bare icon never said which layout was active; the
+                    // action stays the screen-reader description.
+                    val layoutActionLabel = stringResource(
+                        if (presentation.compactEpisodeList) Res.string.detail_cd_switch_to_cards
+                        else Res.string.detail_cd_switch_to_list,
+                    )
+                    val layoutStateLabel = stringResource(
+                        if (presentation.compactEpisodeList) Res.string.detail_cd_layout_list_label
+                        else Res.string.detail_cd_layout_cards_label,
+                    )
                     Surface(
                         modifier = Modifier
                             .clip(ShapeCache.smooth16)
                             .then(layoutFocusState.focusModifier)
                             .then(Modifier.tvFocusIndicator(layoutFocusState, ShapeCache.smooth16))
-                            .clickable { callbacks.onCompactEpisodeListChange(!presentation.compactEpisodeList) },
+                            .clickable { callbacks.onCompactEpisodeListChange(!presentation.compactEpisodeList) }
+                            .semantics {
+                                contentDescription = layoutActionLabel
+                                stateDescription = layoutStateLabel
+                            },
                         color = if (presentation.compactEpisodeList) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         shape = ShapeCache.smooth16,
                     ) {
-                        Icon(
-                            imageVector = if (presentation.compactEpisodeList) Tabler.Outline.LayoutGrid else Tabler.Outline.List,
-                            contentDescription = stringResource(
-                                if (presentation.compactEpisodeList) Res.string.detail_cd_switch_to_cards
-                                else Res.string.detail_cd_switch_to_list
-                            ),
-                            modifier = Modifier.padding(8.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (presentation.compactEpisodeList) Tabler.Outline.LayoutGrid else Tabler.Outline.List,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = layoutStateLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
                 val sortFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                // Visible current-order label (V-28): a descending list
+                // opening at Ep24 gave no hint the sort was reversible; the
+                // glyph now carries its state ("Newest first") in text.
+                val sortActionLabel = stringResource(
+                    if (presentation.episodesDescending) Res.string.detail_cd_sort_oldest_first
+                    else Res.string.detail_cd_sort_newest_first,
+                )
+                val sortStateLabel = stringResource(
+                    if (presentation.episodesDescending) Res.string.detail_cd_sort_newest_first_label
+                    else Res.string.detail_cd_sort_oldest_first_label,
+                )
                 Surface(
                     modifier = Modifier
                         .clip(ShapeCache.smooth16)
                         .then(sortFocusState.focusModifier)
                         .then(Modifier.tvFocusIndicator(sortFocusState, ShapeCache.smooth16))
-                        .clickable { callbacks.onEpisodesDescendingChange(!presentation.episodesDescending) },
+                        .clickable { callbacks.onEpisodesDescendingChange(!presentation.episodesDescending) }
+                        .semantics {
+                            contentDescription = sortActionLabel
+                            stateDescription = sortStateLabel
+                        },
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = ShapeCache.smooth16,
                 ) {
-                    Icon(
-                        imageVector = if (presentation.episodesDescending) Tabler.Outline.SortDescending2 else Tabler.Outline.SortAscending2,
-                        contentDescription = stringResource(
-                            if (presentation.episodesDescending) Res.string.detail_cd_sort_oldest_first
-                            else Res.string.detail_cd_sort_newest_first
-                        ),
-                        modifier = Modifier.padding(8.dp),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (presentation.episodesDescending) Tabler.Outline.SortDescending2 else Tabler.Outline.SortAscending2,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = sortStateLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }
@@ -1676,10 +1726,7 @@ private fun ColumnScope.EpisodeMetaLines(
     showStreamBadges: Boolean = false,
 ) {
     Text(
-        text = buildString {
-            episode.indexNumber?.let { append("$it. ") }
-            append(episode.name)
-        },
+        text = episodeRowTitle(episode.indexNumber, episode.name),
         style = titleStyle,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,

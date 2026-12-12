@@ -320,12 +320,14 @@ internal fun SearchScreen(
     val focusManager = LocalFocusManager.current
     var isSearchFocused by remember { mutableStateOf(false) }
 
-    // Grab focus into the search field on TV entry. Without this the first D-pad press drifts to
-    // the drawer rail and expands it. LaunchedEffect(Unit) re-fires on every composition entry
-    // (including back-nav from a detail page), which is the desired behavior for a top-level screen.
-    val isTvEntry = LocalTvMode.current
+    // Grab focus into the search field on entry (TV and touch alike, V-18):
+    // without this the first D-pad press drifts to the drawer rail and
+    // expands it (TV), and deeplink arrivals on touch land on a dead field
+    // with no keyboard. LaunchedEffect(Unit) re-fires on every composition
+    // entry (including back-nav from a detail page), which is the desired
+    // behavior for a top-level screen.
     RequestOrRestoreFocus(
-        focusRequester = if (isTvEntry) focusRequester else null,
+        focusRequester = focusRequester,
         debugKey = "search_field",
     )
 
@@ -940,7 +942,7 @@ internal fun SearchScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(bottom = 12.dp),
+                                            .padding(bottom = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -965,7 +967,7 @@ internal fun SearchScreen(
                                     }
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
                                         searchHistory.forEach { item ->
                                             val historyRowFocusState = rememberTvFocusState()
@@ -978,7 +980,11 @@ internal fun SearchScreen(
                                                     .clickable {
                                                         viewModel.onEvent(SearchUiEvent.Search(item.query))
                                                     }
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    // Tighter rows (V-18): 10dp
+                                                    // vertical padding + stack
+                                                    // spacing read airy against
+                                                    // the rest of the screen.
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {

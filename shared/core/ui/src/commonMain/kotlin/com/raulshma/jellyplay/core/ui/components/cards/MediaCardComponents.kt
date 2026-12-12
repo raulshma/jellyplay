@@ -295,6 +295,21 @@ fun PlayButtonWithProgress(
     }
 }
 
+/**
+ * The empty-artwork glyph for a poster card, by media kind (V-31/V-40): a
+ * missing poster previously rendered a bare dark rectangle; the card now
+ * states what kind of thing is missing instead of showing a void.
+ */
+private fun posterPlaceholderIcon(type: MediaType): ImageVector = when (type) {
+    MediaType.BOOK -> Tabler.Outline.Book
+    MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE,
+    MediaType.LIVE_TV, MediaType.CHANNEL -> Tabler.Outline.DeviceTv
+    MediaType.MUSIC, MediaType.AUDIO, MediaType.ALBUM,
+    MediaType.ARTIST, MediaType.MUSIC_VIDEO -> Tabler.Outline.Disc
+    MediaType.PHOTO, MediaType.PHOTO_FOLDER -> Tabler.Outline.Photo
+    else -> Tabler.Outline.Movie
+}
+
 @Composable
 fun PosterCard(
     item: MediaItem,
@@ -432,6 +447,7 @@ fun PosterCard(
                     fallbackUrls = fallbackUrls,
                     contentDescription = item.name,
                     blurHash = blurHash,
+                    placeholderIcon = posterPlaceholderIcon(item.mediaType),
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop,
                     crossfade = false,
@@ -513,7 +529,9 @@ fun PosterCard(
                 }
                 QualityBadgeRow(badges = if (mediaTagsActive) null else qualityBadges)
                 if (mediaTagsInTopLeftStack) {
-                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = imageUrl)
+                    // The ★ RatingBadge above already shows the community
+                    // score — dedupe the tag system's restatement (V-01).
+                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = imageUrl, dedupeCommunityRating = true)
                 }
             }
 
@@ -540,6 +558,7 @@ fun PosterCard(
                     item = item,
                     surface = MediaCardSurface.GRID,
                     imageUrl = imageUrl,
+                    dedupeCommunityRating = true,
                     modifier = when (mediaTagLayout) {
                         MediaTagLayout.BANDS -> Modifier.matchParentSize()
                         MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
@@ -560,17 +579,9 @@ fun PosterCard(
                     .padding(end = 6.dp, bottom = 6.dp),
             )
 
-            // Bottom-left season/episode chip for episode cards surfaced in
-            // Latest Media rows; the series name is shown as the card title.
-            if (showEpisodeSeriesBadge && item.mediaType == MediaType.EPISODE) {
-                EpisodeChip(
-                    seasonNumber = item.seasonNumber,
-                    episodeNumber = item.episodeNumber,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 6.dp, bottom = 6.dp),
-                )
-            }
+            // No bottom-left S#/E# chip on the artwork (V-14): the footer
+            // meta line below already carries "S3 E08 • 45m" for these cards,
+            // so the poster chip was the same fact printed twice.
         },
         footer = {
             // Items with no year/runtime (e.g. freshly-added episodes) would

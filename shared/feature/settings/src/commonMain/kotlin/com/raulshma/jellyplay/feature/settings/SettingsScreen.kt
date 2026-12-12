@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -461,13 +462,29 @@ fun SettingsScreen(
                             )
                         }
                     } else {
+                        // Screen title (V-54): the scaffold title is suppressed
+                        // (TopBarStyle.None owns its own header), so without
+                        // this row the screen opened on a bare search bar with
+                        // no heading at all.
+                        Text(
+                            text = stringResource(Res.string.settings_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(
+                                start = adaptiveInfo.contentPadding(LocalTvMode.current),
+                                end = adaptiveInfo.contentPadding(LocalTvMode.current),
+                                top = 16.dp,
+                                bottom = 4.dp,
+                            ),
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
                                     start = adaptiveInfo.contentPadding(LocalTvMode.current),
                                     end = adaptiveInfo.contentPadding(LocalTvMode.current),
-                                    top = 16.dp,
+                                    top = 8.dp,
                                     bottom = 8.dp
                                 ),
                             verticalAlignment = Alignment.CenterVertically,
@@ -488,7 +505,10 @@ fun SettingsScreen(
                                     }
                                 },
                                 shape = CircleShape,
-                                color = groupedItemContainerColor(darkAlpha = 0.4f),
+                                // More opaque (V-54/V-06): at 0.4 alpha the
+                                // pinned search pill sliced scrolled row
+                                // titles mid-glyph behind it.
+                                color = groupedItemContainerColor(darkAlpha = 0.75f),
                                 border = BorderStroke(1.dp, hairlineBorderColor()),
                                 modifier = Modifier
                                     .weight(1f)

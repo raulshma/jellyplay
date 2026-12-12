@@ -278,7 +278,11 @@ fun MediaCardScaffold(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            // Inset from the card corners (V-17): flush at the
+                            // bottom edge, the shape clip ate the bar's ends
+                            // into a clipped hairline at the radius.
+                            .padding(start = 6.dp, end = 6.dp, bottom = 3.dp),
                     ) {
                         if (progressStyle == com.raulshma.jellyplay.core.model.HomeCwProgressStyle.PERCENT) {
                             Text(

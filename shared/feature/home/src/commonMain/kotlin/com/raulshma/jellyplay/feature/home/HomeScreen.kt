@@ -741,8 +741,20 @@ private fun MainHomeContent(
         LocalCardShape provides cardShapeOverride,
         LocalCardProgressStyle provides state.homeCwProgressStyle,
     ) {
+    // The artwork theming seed freezes at the first hero shown during this
+    // Home visit (V-13): the hero auto-rotates on its idle timer, and
+    // re-deriving the whole Home scheme per rotation made the accents churn
+    // (mint ↔ salmon) while the bottom nav — outside this wrapper — kept
+    // the app scheme. Leaving Home disposes this composition, so re-entry
+    // re-seeds from whatever hero is then featured.
+    var themedBackdropUrl by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(heroController.backdropUrl) {
+        if (themedBackdropUrl.isNullOrBlank()) {
+            themedBackdropUrl = heroController.backdropUrl
+        }
+    }
     ArtworkThemeWrapper(
-        imageUrl = heroController.backdropUrl,
+        imageUrl = themedBackdropUrl,
         dynamicTheming = state.appearance.dynamicTheming,
         darkTheme = !isLightTheme,
         oledMode = state.appearance.oledMode,

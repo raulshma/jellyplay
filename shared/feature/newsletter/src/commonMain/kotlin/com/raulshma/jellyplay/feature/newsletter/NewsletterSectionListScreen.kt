@@ -60,7 +60,9 @@ fun NewsletterSectionListScreen(
         "RECENTLY_ADDED" -> stringResource(Res.string.newsletter_recently_added)
         "CONTINUE_WATCHING" -> stringResource(Res.string.newsletter_continue_watching)
         "NEXT_UP" -> stringResource(Res.string.newsletter_next_up)
-        else -> sectionType
+        // Title-cased fallback (V-60): the deeplink segment arrived raw
+        // ("WEEKLY") as the screen title.
+        else -> sectionType.lowercase().replaceFirstChar { it.titlecase() }
     }
 
     val items: List<MediaItem> = when (sectionType) {

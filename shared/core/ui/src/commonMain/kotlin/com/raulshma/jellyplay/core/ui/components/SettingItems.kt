@@ -266,6 +266,9 @@ private fun SettingListItemImpl(
                     collapsedMaxLines = 2,
                     style = MaterialTheme.typography.bodySmall,
                     color = supportingColor,
+                    // Neutral toggle (V-54): the primary-lavender default
+                    // dotted every long subtitle with a colored link.
+                    toggleColor = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -394,9 +397,11 @@ private fun SettingToggleItemImpl(
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
     val interactionSource = remember { MutableInteractionSource() }
     val confirmHaptic = rememberConfirmHaptic()
+    // Icon does NOT tint on check (V-56): the Switch already carries the
+    // state; a lavender icon encoded it a second time, inconsistently
+    // with the non-toggle rows beside it.
     val iconColor by animateColorAsState(
         targetValue = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-        else if (checked) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "toggleIconColor",
@@ -448,6 +453,7 @@ private fun SettingToggleItemImpl(
                     collapsedMaxLines = 2,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    toggleColor = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -464,6 +470,13 @@ private fun SettingToggleItemImpl(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
+                // Stronger OFF state (V-56): the default unchecked track/
+                // thumb nearly vanished on dark grouped containers.
+                colors = androidx.compose.material3.SwitchDefaults.colors(
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
             )
         },
         colors = ListItemDefaults.colors(

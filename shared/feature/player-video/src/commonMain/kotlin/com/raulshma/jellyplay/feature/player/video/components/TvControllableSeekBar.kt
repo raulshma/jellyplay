@@ -415,7 +415,9 @@ internal fun TvControllableSeekBar(
                 // old window while the back-buffer survives behind the
                 // playhead).
                 if (showBufferedRange && bufferedBands.isNotEmpty()) {
-                    val bufferColor = activeColor.copy(alpha = 0.25f)
+                    // Softened (V-36): at 0.25 the buffered tail past the
+                    // playhead read as a stray bright dash on the track.
+                    val bufferColor = activeColor.copy(alpha = 0.16f)
                     bufferedBands.forEach { band ->
                         drawRoundRect(
                             color = bufferColor,

@@ -11,16 +11,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class ThemeVariant(val displayName: String) {
-    STANDARD("Standard"),
-    SYNTHWAVE("Synthwave"),
-    SOOTHING("Soothing"),
-    MONOCHROME("Monochrome"),
-    VIVID("Vivid"),
-    AURORA("Aurora"),
-    SAKURA("Sakura"),
-    VECTOR_POP("Vector Pop"),
-    EXPRESSIVE("Expressive");
+/**
+ * @param previewColor a representative swatch for picker rows (V-57): each
+ * variant's DEFAULT accent dark tone (Standard = the M3 baseline seed,
+ * Monochrome a mid grey that reads on either theme), so the nine variants
+ * are distinguishable without tapping each one.
+ */
+enum class ThemeVariant(val displayName: String, val previewColor: Color) {
+    STANDARD("Standard", Color(0xFF6750A4)),
+    SYNTHWAVE("Synthwave", Color(0xFFFF007F)),
+    SOOTHING("Soothing", Color(0xFF6CACDE)),
+    MONOCHROME("Monochrome", Color(0xFF9E9E9E)),
+    VIVID("Vivid", Color(0xFFFF6B9D)),
+    AURORA("Aurora", Color(0xFF6EE7B7)),
+    SAKURA("Sakura", Color(0xFFF2A3BC)),
+    VECTOR_POP("Vector Pop", Color(0xFF5B8DEF)),
+    EXPRESSIVE("Expressive", Color(0xFF8EC4EC));
 
     companion object {
         /** Parses a persisted variant string ("standard", "vector_pop", …), defaulting to [STANDARD]. */

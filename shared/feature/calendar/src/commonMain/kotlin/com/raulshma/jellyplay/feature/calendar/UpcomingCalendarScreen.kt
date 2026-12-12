@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -137,6 +138,7 @@ import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shok
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_specials
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_trailers
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_releases_count
+import org.jetbrains.compose.resources.pluralStringResource
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_12h
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_24h
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_format_label
@@ -855,7 +857,10 @@ private fun CombinableFilterChipsRow(
         CalendarFilterTag.MISSING to stringResource(Res.string.calendar_filter_missing),
     )
 
+    val filterRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
+        state = filterRowState,
+        modifier = Modifier.lazyHorizontalFadingEdges(filterRowState),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -932,7 +937,10 @@ private fun ShokoFilterChipsRow(
         "Parodies" to stringResource(Res.string.calendar_shoko_type_parodies),
         "Other" to stringResource(Res.string.calendar_shoko_type_other),
     )
+    val shokoRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
+        state = shokoRowState,
+        modifier = Modifier.lazyHorizontalFadingEdges(shokoRowState),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1107,10 +1115,15 @@ private fun MonthCalendarGrid(
                                     .then(Modifier.tvFocusIndicator(cellFocus, ShapeCache.smooth8))
                                     .clickable { onSelectDate(date) },
                                 shape = ShapeCache.smooth8,
+                                // Every day gets a defined cell (V-52): empty
+                                // days were surfaceContainer on a
+                                // surfaceContainer grid — invisible, so the
+                                // month floated unstructured around the few
+                                // release days that lifted to High.
                                 color = when {
                                     isSelected -> MaterialTheme.colorScheme.primaryContainer
                                     count > 0 -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    else -> MaterialTheme.colorScheme.surfaceContainer
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLow
                                 },
                                 border = if (isToday) {
                                     BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
@@ -1286,7 +1299,9 @@ private fun DayHeader(date: LocalDate, today: LocalDate, count: Int) {
         }
         Spacer(Modifier.size(8.dp))
         Text(
-            text = stringResource(Res.string.calendar_releases_count, count),
+            // Plurals (V-52): the flat "%d releases" string read
+            // "1 releases" on every single-release day.
+            text = pluralStringResource(Res.plurals.calendar_releases_count, count, count),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

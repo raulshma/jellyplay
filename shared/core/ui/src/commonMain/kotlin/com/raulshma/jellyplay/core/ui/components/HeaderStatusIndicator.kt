@@ -126,10 +126,13 @@ fun HeaderStatusIndicator(
                 Box(modifier = Modifier.size(0.dp))
             }
             is HeaderStatus.Loading -> {
-                @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-                LoadingIndicator(
-                    modifier = Modifier.size(28.dp).padding(horizontal = 4.dp),
+                // Plain circular spinner (V-18): the morphing expressive
+                // LoadingIndicator read as an unidentified grey blob beside
+                // screen titles at this size.
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp).padding(horizontal = 2.dp),
                     color = tint,
+                    strokeWidth = 2.dp,
                 )
             }
             is HeaderStatus.Error -> {

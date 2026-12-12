@@ -1021,11 +1021,17 @@ internal fun HomeRowTitle(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onLongClick != null && !isTv) {
+                // The whole header row is the tap surface (V-15): sections
+                // with a See-All destination navigate on any header tap (the
+                // pill/dice children keep their own clicks), and the
+                // long-press section-config rides the same surface. Before,
+                // only the ~30dp pill was tappable and the title was inert,
+                // so the affordance read as present-or-absent per section.
+                if ((onLongClick != null || onSeeAllClick != null) && !isTv) {
                     Modifier.combinedClickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = {},
+                        onClick = { onSeeAllClick?.invoke() },
                         onLongClick = onLongClick,
                     )
                 } else Modifier,
@@ -1125,7 +1131,8 @@ private fun SeeAllPill(
         onClick = onClick,
         modifier = modifier,
         containerColor = bgColor,
-        contentPadding = PaddingValues(6.dp),
+        // ≥38dp target (V-15): the bare 6dp padding left a ~30dp pill.
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
     ) {
         Icon(
             imageVector = Tabler.Outline.ChevronRight,

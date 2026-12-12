@@ -14,6 +14,7 @@ import com.raulshma.jellyplay.core.network.realtime.ScheduledTasksRealtimeChanne
 import com.raulshma.jellyplay.core.network.realtime.UserDataRealtimeChannel
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,6 +99,16 @@ class NetworkKoinModulesTest {
             dataDir.toFile().deleteRecursively()
             configDir.toFile().deleteRecursively()
         }
+    }
+
+    @Test
+    fun longReadTagFloorsPresetReadTimeout() {
+        // *arr release search (120s tag) outlasts every preset incl. Very
+        // Relaxed (60s); untagged requests keep the preset untouched.
+        assertEquals(120, flooredReadTimeoutSec(presetReadSec = 15, longReadTagSec = 120))
+        assertEquals(120, flooredReadTimeoutSec(presetReadSec = 60, longReadTagSec = 120))
+        assertEquals(60, flooredReadTimeoutSec(presetReadSec = 60, longReadTagSec = 30))
+        assertEquals(15, flooredReadTimeoutSec(presetReadSec = 15, longReadTagSec = null))
     }
 
     private inline fun <reified T : Any> assertResolves(koin: org.koin.core.Koin) {

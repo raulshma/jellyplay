@@ -216,9 +216,9 @@ fun ModeSwitch(
     val musicModeLabel = stringResource(Res.string.a11y_mode_music)
     val videoModeLabel = stringResource(Res.string.a11y_mode_video)
 
-    val width = 76.dp
-    val height = 36.dp
-    val thumbSize = 28.dp
+    val width = 82.dp
+    val height = 40.dp
+    val thumbSize = 32.dp
 
     Box(
         modifier = modifier
@@ -257,8 +257,8 @@ fun ModeSwitch(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 10.dp)
-                    .size(16.dp)
+                    .padding(start = 11.dp)
+                    .size(18.dp)
             )
             Icon(
                 imageVector = Tabler.Outline.Movie,
@@ -266,15 +266,15 @@ fun ModeSwitch(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 10.dp)
-                    .size(16.dp)
+                    .padding(end = 11.dp)
+                    .size(18.dp)
             )
         }
 
         Box(
             modifier = Modifier
                 .offset {
-                    val maxOffset = (width - thumbSize - 8.dp) // 76.dp - 28.dp - 8.dp = 40.dp
+                    val maxOffset = (width - thumbSize - 8.dp) // 82.dp - 32.dp - 8.dp = 42.dp
                     val xPx = progress * maxOffset.toPx()
                     // Mirror the thumb's travel in RTL: the parent Box aligns the thumb to
                     // TopStart (which becomes TopEnd visually in RTL), so a positive `x`
@@ -308,8 +308,15 @@ fun ModeSwitch(
         ) {
             MorphingMusicVideoIcon(
                 progress = progress,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(19.dp)
+                // The thumb fill is primary (music) / tertiary (video); the
+                // glyph must ride each disc's matching on-color — onPrimary
+                // on the tertiary disc vanished (V-12).
+                color = if (isMusic) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onTertiary
+                },
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -361,7 +368,7 @@ fun ExpressiveModeSwitcherPill(
                     } else {
                         scheme.onSurfaceVariant
                     },
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             ExpressiveModeSegment(
@@ -377,14 +384,14 @@ fun ExpressiveModeSwitcherPill(
                     } else {
                         scheme.onSurfaceVariant
                     },
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             // Search segment: never selected — it expands the dock search.
             val searchFocusState = rememberTvFocusState()
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .then(searchFocusState.focusModifier)
                     .tvFocusIndicator(searchFocusState, CircleShape)
                     .clip(CircleShape)
@@ -396,7 +403,7 @@ fun ExpressiveModeSwitcherPill(
                     imageVector = Tabler.Outline.Search,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -413,7 +420,7 @@ private fun ExpressiveModeSegment(
     val focusState = rememberTvFocusState()
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(40.dp)
             .then(focusState.focusModifier)
             .tvFocusIndicator(focusState, CircleShape)
             .clip(CircleShape)

@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Disc
 import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
@@ -105,7 +107,7 @@ fun AlbumCard(
         ) {
             val isPeekExpanded = tvFocusState.isFocused || isPressed
 
-            if (imageUrl != null) {
+            if (!imageUrl.isNullOrBlank()) {
                 VinylRecordPeek(
                     isHoveredOrFocused = isPeekExpanded,
                     size = 114.dp,
@@ -129,11 +131,12 @@ fun AlbumCard(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                if (imageUrl != null) {
+                if (!imageUrl.isNullOrBlank()) {
                     MediaImage(
                         url = imageUrl,
                         contentDescription = name,
                         blurHash = blurHash,
+                        placeholderIcon = Tabler.Outline.Disc,
                         size = rememberDpDecodeSize(114.dp),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

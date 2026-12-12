@@ -87,6 +87,11 @@
     <string name="detail_cd_expand">Expand</string>
     <string name="detail_cd_sort_oldest_first">Sort oldest first</string>
     <string name="detail_cd_sort_newest_first">Sort newest first</string>
+    <string name="detail_cd_sort_oldest_first_label">Oldest first</string>
+    <string name="detail_cd_sort_newest_first_label">Newest first</string>
+    <string name="detail_cd_layout_list_label">List</string>
+    <string name="detail_cd_layout_cards_label">Cards</string>
+    <string name="detail_hide">Hide</string>
     <string name="detail_cd_hide_up_next">Hide Up Next section</string>
 
     <!-- ── Episode / season card labels ─────────────────────────────────── -->
@@ -638,7 +643,6 @@
     <string name="detail_header_release_physical">Physical · %1$s</string>
     <string name="detail_header_air_next">Next air · %1$s</string>
     <string name="detail_header_air_last">Last air · %1$s</string>
-    <string name="detail_header_audio_language_format">Audio · %1$s</string>
     <string name="detail_elsewhere_title">Where to Watch</string>
     <string name="detail_elsewhere_search_country">Search country code (e.g. US, GB, DE)</string>
     <string name="detail_elsewhere_open_justwatch">View on TMDB</string>
@@ -697,6 +701,7 @@
     <string name="detail_option_spoiler_guard_pending">Spoiler Guard (pending)</string>
     <string name="detail_option_hide_everywhere">Hide everywhere</string>
     <string name="detail_option_unhide_everywhere">Unhide everywhere</string>
+    <string name="detail_option_visibility">Visibility</string>
     <string name="detail_msg_hidden_everywhere">Hidden everywhere</string>
     <string name="detail_msg_unhidden_everywhere">Visible again</string>
     <string name="detail_hidden_confirm_title">Hide this title?</string>
@@ -705,6 +710,7 @@
     <string name="detail_option_video_bookmarks">Video bookmarks</string>
     <string name="video_bookmarks_title">Video bookmarks</string>
     <string name="video_bookmarks_empty">No bookmarks yet. Add one from the player overflow menu while watching.</string>
+    <string name="video_bookmarks_empty_title">No bookmarks yet</string>
     <string name="video_bookmarks_search_hint">Search bookmarks</string>
     <string name="video_bookmarks_tab_movies">Movies</string>
     <string name="video_bookmarks_tab_series">Series</string>

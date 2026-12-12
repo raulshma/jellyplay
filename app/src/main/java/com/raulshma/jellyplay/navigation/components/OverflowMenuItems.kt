@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.navigation.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -15,11 +16,13 @@ import androidx.compose.ui.graphics.TransformOrigin
 import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -193,13 +196,37 @@ fun OverflowMenuItems(
     val transformOrigin = overflowMenuTransformOrigin(alignToStart)
     val totalItems = entries.size
 
+    // One-menu backdrop (V-62): the pills previously floated as staggered
+    // islands over the content with no container tying them together. The
+    // panel fades with the menu's own visibility while the pills keep
+    // their dock fly-out/stagger animation above it.
+    val backdropAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "overflowBackdropAlpha",
+    )
+
+    Box(modifier = modifier) {
+        if (backdropAlpha > 0f) {
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f * backdropAlpha),
+                tonalElevation = 2.dp,
+                shadowElevation = 8.dp,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f * backdropAlpha),
+                ),
+                modifier = Modifier.matchParentSize(),
+            ) {}
+        }
     Column(
         horizontalAlignment = if (alignToStart) Alignment.Start else Alignment.End,
         verticalArrangement = Arrangement.spacedBy(
             space = 6.dp,
             alignment = if (alignToStart) Alignment.Top else Alignment.Bottom,
         ),
-        modifier = modifier,
+        modifier = Modifier.padding(8.dp),
     ) {
         entries.forEachIndexed { index, entry ->
             val enterStagger = overflowEnterStaggerIndex(index, totalItems, alignToStart)
@@ -268,6 +295,7 @@ fun OverflowMenuItems(
             }
         }
     }
+    } // Box (backdrop wrap, V-62)
 }
 
 @Composable
@@ -303,6 +331,10 @@ private fun OverflowPill(
         color = Color.Transparent,
         tonalElevation = 2.dp,
         shadowElevation = 6.dp,
+        // Uniform floor width (V-62): pills previously sized ragged per
+        // label and staggered like loose chips; a shared minimum aligns
+        // the column while longer labels still grow naturally.
+        modifier = Modifier.widthIn(min = 220.dp),
         border = BorderStroke(
             width = 1.dp,
             color = if (isHighlighted) {

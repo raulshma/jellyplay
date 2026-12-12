@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -108,9 +109,13 @@ fun AccentColorPicker(
         Spacer(modifier = Modifier.height(12.dp))
 
         val swatches = AccentColorSwatch.entries
+        val swatchRowState = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyRow(
+            state = swatchRowState,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().tvFocusGroupRestorer()
+            // Edge fade (V-56/V-08): the swatch row clipped its last circle
+            // mid-swatch at the card edge with no scroll cue.
+            modifier = Modifier.fillMaxWidth().lazyHorizontalFadingEdges(swatchRowState).tvFocusGroupRestorer()
         ) {
             items(count = swatches.size, key = { swatches[it].name }, contentType = { "swatch" }) { i ->
                 val swatch = swatches[i]
@@ -330,9 +335,11 @@ fun ColorStylePicker(
         Spacer(modifier = Modifier.height(12.dp))
 
         val styles = ColorStyle.entries
+        val styleRowState = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyRow(
+            state = styleRowState,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().tvFocusGroupRestorer()
+            modifier = Modifier.fillMaxWidth().lazyHorizontalFadingEdges(styleRowState).tvFocusGroupRestorer()
         ) {
             items(count = styles.size, key = { styles[it].name }, contentType = { "style" }) { i ->
                 val style = styles[i]

@@ -44,6 +44,13 @@ sealed interface PickerState<out T> {
         val items: kotlin.collections.List<T>,
         val label: (T) -> String,
         val subtitle: (T) -> String = { "" },
+        /**
+         * Optional per-option preview swatch (V-57): a small color dot
+         * leading the row (e.g. each theme variant's representative color),
+         * so options that differ by color are distinguishable without
+         * tapping each one. Null renders no dot.
+         */
+        val leadingColor: (T) -> androidx.compose.ui.graphics.Color? = { null },
         val isSelected: (T) -> Boolean,
         val onSelect: (T) -> Unit,
     ) : PickerState<T>
@@ -144,6 +151,7 @@ internal fun SettingsPickerDialog(
                 items = list.items,
                 label = list.label,
                 subtitle = list.subtitle,
+                leadingColor = list.leadingColor,
                 isSelected = list.isSelected,
                 onDismiss = onDismiss,
                 onSelect = { selected ->

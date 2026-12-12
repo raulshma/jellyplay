@@ -93,6 +93,12 @@ internal fun DetailBackdrop(
      * immediate mount.
      */
     trailerFocusPreview: TrailerFocusPreviewState? = null,
+    /**
+     * Holds the ambient trailer/theme-video mount while an overlay (the
+     * options menu) is up (V-29): the hero must not change its artwork
+     * behind a panel the user is reading. The mount resumes on dismiss.
+     */
+    suppressAmbientPreview: Boolean = false,
 ) {
     val baseBackdropHeight = scrollState.baseBackdropHeight
     val backdropHeight = scrollState.backdropHeight
@@ -130,7 +136,7 @@ internal fun DetailBackdrop(
         }
     }
     val windowVisible = rememberWindowVisible()
-    val mountPreview = trailerPreviewShouldMount(
+    val mountPreview = !suppressAmbientPreview && trailerPreviewShouldMount(
         trailerAutoplayEnabled = preferences.trailerAutoplay,
         focusPreviewEnabled = preferences.trailerPreviewOnFocus,
         isTv = isTv,

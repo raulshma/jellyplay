@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyRow
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -144,6 +145,8 @@ internal fun LibraryHeaderSection(
     val firstFolderPillFocus = remember { FocusRequester() }
     val firstFilterChipFocus = remember { FocusRequester() }
     val firstActionChipFocus = remember { FocusRequester() }
+    // Folder-row scroll state for the edge fades (V-08).
+    val folderRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     // The title row's focusable anchor: the back button in section mode, the
     // Reset pill otherwise (the title text itself is not focusable).
     val headerEntryLeaf = when {
@@ -293,8 +296,11 @@ internal fun LibraryHeaderSection(
             ),
         ) {
             Column {
-                Spacer(Modifier.height(8.dp))
+                // Tighter lead-in (V-17): title + folder + filter + action
+                // rows stacked to ~27% of screen height before content.
+                Spacer(Modifier.height(4.dp))
                 LazyRow(
+                    state = folderRowState,
                     contentPadding = PaddingValues(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     // Vertical D-pad hops out of this row are redirected
@@ -303,6 +309,7 @@ internal fun LibraryHeaderSection(
                     // alphabet rail interleaves on the right edge, so the
                     // geometric search lands on the wrong row.
                     modifier = Modifier
+                        .lazyHorizontalFadingEdges(folderRowState)
                         .onDpadKey(
                             onUp = { headerEntryLeaf?.tryRequestFocus("lib_header_nav") ?: false },
                             onDown = { firstFilterChipFocus.tryRequestFocus("lib_header_nav") },

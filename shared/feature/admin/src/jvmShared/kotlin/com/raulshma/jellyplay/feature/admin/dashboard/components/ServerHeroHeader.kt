@@ -50,7 +50,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_restarting
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scan_library
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scan_progress_pct
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scanning_library
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_shutdown_cd
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_shutdown
 import com.raulshma.jellyplay.feature.admin.dashboard.LibraryScanState
 
 @Composable
@@ -167,12 +167,13 @@ fun ServerHeroHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // Blank-filtered join (V-58): an empty OS field used to
+                    // strand a leading "• Jellyfin Server" bullet.
                     Text(
-                        buildString {
-                            append(systemInfo.operatingSystemDisplayName)
-                            append(" \u2022 ")
-                            append(systemInfo.productName)
-                        },
+                        listOfNotNull(
+                            systemInfo.operatingSystemDisplayName.takeIf { it.isNotBlank() },
+                            systemInfo.productName.takeIf { it.isNotBlank() },
+                        ).joinToString(" \u2022 "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -223,14 +224,19 @@ fun ServerHeroHeader(
                     Spacer(Modifier.width(6.dp))
                     Text(if (isRestarting) stringResource(Res.string.admin_restarting) else stringResource(Res.string.admin_restart))
                 }
-                FilledTonalIconButton(
+                // Labeled like Restart (V-58): the bare power glyph beside a
+                // text button read as an unlabeled icon-only action.
+                FilledTonalButton(
                     onClick = onShutdown,
                     enabled = !isRestarting && !isShuttingDown,
                     modifier = Modifier
+                        .weight(1f)
                         .then(shutdownFocusState.focusModifier)
                         .tvFocusIndicator(shutdownFocusState, ShapeCache.smooth12),
                 ) {
-                    Icon(Tabler.Outline.Power, contentDescription = stringResource(Res.string.admin_shutdown_cd), modifier = Modifier.size(18.dp))
+                    Icon(Tabler.Outline.Power, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.admin_shutdown))
                 }
             }
         }

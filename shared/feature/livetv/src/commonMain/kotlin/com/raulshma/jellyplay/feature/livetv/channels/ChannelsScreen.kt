@@ -213,8 +213,11 @@ private fun ChannelCard(
                     url = imageUrl,
                     contentDescription = channel.name,
                     blurHash = channel.primaryBlurHash,
+                    // Fit, inset (V-20): the default crop sliced wide logos
+                    // ("Colors HD" rendered "olors HD").
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     size = rememberDpDecodeSize(width = 64.dp, height = 48.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(6.dp),
                 )
             } else {
                 Icon(

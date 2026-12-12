@@ -199,7 +199,8 @@ data class MediaTagConfig(
     val anchor: MediaTagAnchor = MediaTagAnchor.TOP_START,
     val edgeSpacing: MediaTagSpacing = MediaTagSpacing.DEFAULT,
     val showQuality: Boolean = true,
-    val showGenres: Boolean = true,
+    /** Genre badges on posters are opt-in (default off); the KIDS preset opts in explicitly. */
+    val showGenres: Boolean = false,
     val showLanguages: Boolean = true,
     val showAgeRating: Boolean = true,
     val showNamedRatings: Boolean = true,
@@ -368,6 +369,13 @@ fun mediaTagChips(
     surface: MediaCardSurface = MediaCardSurface.GRID,
     nowMs: Long = 0L,
     transcodeWonPlay: Boolean? = null,
+    /**
+     * Drops the named-rating chip that merely restates the community rating
+     * when the host card already renders it as chrome (the ★ [RatingBadge]
+     * on poster/wide cards) — one score, one pill (V-01). Hosts without that
+     * chrome (episode thumbs) keep the chip.
+     */
+    dedupeCommunityRating: Boolean = false,
 ): List<MediaTagChip> {
     if (!config.enabled) return emptyList()
     val typeName = entry?.type ?: item?.mediaType?.name ?: return emptyList()
@@ -438,10 +446,24 @@ fun mediaTagChips(
 
     // Named ratings (scaled per config; minimum-score gate on the /10 normalization).
     if (effective.showNamedRatings && entry != null) {
+        val communityRating = entry.communityRating ?: item?.communityRating?.toDouble()
         val ratings = entry.namedRatings
             .filter { rating ->
                 val normalized = if (rating.scaleMax > 0) rating.value / rating.scaleMax * 10.0 else 0.0
-                normalized >= effective.minimumScore
+                if (normalized < effective.minimumScore) {
+                    false
+                } else if (
+                    dedupeCommunityRating &&
+                    communityRating != null &&
+                    rating.source.equals("community", ignoreCase = true) &&
+                    kotlin.math.abs(normalized - communityRating) < 0.05
+                ) {
+                    // The host card's ★ chrome already shows this exact score;
+                    // a second plain-number pill is a duplicate (V-01).
+                    false
+                } else {
+                    true
+                }
             }
             .take(effective.maxNamedRatings.coerceAtLeast(0))
         ratings.forEach { rating ->

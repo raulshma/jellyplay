@@ -80,6 +80,7 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
+import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.ui.components.rememberWallClockTimeString
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_back
@@ -536,7 +537,10 @@ internal fun PlayerControls(
                         Icon(
                             Tabler.Outline.ArrowLeft,
                             stringResource(Res.string.player_video_back),
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            // On-scrim ink (V-34): theme onSurface is paired
+                            // with the light scrim in light mode but washed
+                            // out over bright frames in dark mode.
+                            tint = playerOnScrim(),
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -545,7 +549,7 @@ internal fun PlayerControls(
                         Text(
                             title,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = playerOnScrim(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -558,7 +562,7 @@ internal fun PlayerControls(
                                     Text(
                                         subtitle,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = playerOnScrim().copy(alpha = 0.85f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false),
@@ -607,13 +611,13 @@ internal fun PlayerControls(
                                     Icon(
                                         imageVector = Tabler.Outline.Clock,
                                         contentDescription = stringResource(Res.string.player_video_current_time),
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                        tint = playerOnScrim().copy(alpha = 0.9f),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = rememberWallClockTimeString(),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                        color = playerOnScrim().copy(alpha = 0.9f),
                                     )
                                 }
                             }
@@ -621,7 +625,7 @@ internal fun PlayerControls(
                                 Text(
                                     text = "•",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    color = playerOnScrim().copy(alpha = 0.55f),
                                 )
                             }
                             if (showEndsAt) {
@@ -707,6 +711,12 @@ internal fun PlayerControls(
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
+                                // Disabled stays READABLE (V-35): the default
+                                // disabled tonal wash vanished over bright
+                                // frames, so the previous-episode button at
+                                // episode 1 read as a missing/broken control.
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                             ),
                         ) {
                             Icon(
@@ -768,6 +778,10 @@ internal fun PlayerControls(
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
+                                // Disabled stays READABLE (V-35) — see the
+                                // previous-episode button above.
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                             ),
                         ) {
                             Icon(

@@ -535,4 +535,8 @@
     <string name="releaseSearch_seeders_leechers">시더 %1$d · 리처 %2$d</string>
     <string name="arrRelease_grab">강제 가져오기</string>
     <string name="arrRelease_unknown_error">알 수 없는 오류</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_unwatched_count">%1$d unwatched</string>
+    <string name="core_ui_seerr_collection_status_requested">Requested</string>
+    <string name="core_ui_seerr_upcoming">Upcoming</string>
 </resources>

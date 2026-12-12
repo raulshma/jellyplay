@@ -54,4 +54,6 @@
     <string name="arrqueue_remove_only">제거만</string>
     <string name="arrqueue_remove_search">제거 후 다시 검색</string>
     <string name="arrqueue_blocklist_search">차단 목록 및 검색</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="arrqueue_row_options">Queue item options</string>
 </resources>

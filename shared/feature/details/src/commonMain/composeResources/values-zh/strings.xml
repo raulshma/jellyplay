@@ -568,7 +568,6 @@
     <string name="detail_header_release_physical">实体碟片 · %1$s</string>
     <string name="detail_header_air_next">下次播出 · %1$s</string>
     <string name="detail_header_air_last">上次播出 · %1$s</string>
-    <string name="detail_header_audio_language_format">音轨 · %1$s</string>
     <string name="detail_elsewhere_title">观看平台</string>
     <string name="detail_elsewhere_search_country">搜索国家代码 (如 US, GB, JP)</string>
     <string name="detail_elsewhere_open_justwatch">在 TMDB 上查看</string>
@@ -689,4 +688,12 @@
     <string name="detail_option_leaving_postpone">移除延期 30 天</string>
     <string name="detail_option_leaving_mark">标记为待移除</string>
     <string name="detail_option_leaving_request_removal">申请移除</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_cd_sort_oldest_first_label">Oldest first</string>
+    <string name="detail_cd_sort_newest_first_label">Newest first</string>
+    <string name="detail_cd_layout_list_label">List</string>
+    <string name="detail_cd_layout_cards_label">Cards</string>
+    <string name="detail_hide">Hide</string>
+    <string name="detail_option_visibility">Visibility</string>
+    <string name="video_bookmarks_empty_title">No bookmarks yet</string>
 </resources>

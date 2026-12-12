@@ -163,7 +163,10 @@ internal fun SettingsProfileBanner(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Avatar (Clean circle without flashy border)
+            // Avatar (Clean circle without flashy border). The initial
+            // renders UNDER the image unconditionally (V-55): a 404'd or
+            // still-loading avatar previously left a blank grey disc,
+            // while a loaded one simply covers the letter.
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -171,19 +174,18 @@ internal fun SettingsProfileBanner(
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
+                Text(
+                    text = if (userName.isNotBlank()) userName.take(1).uppercase() else "U",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
                 if (avatarUrl != null) {
                     AsyncImage(
                         model = avatarUrl,
                         contentDescription = userName,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Text(
-                        text = if (userName.isNotBlank()) userName.take(1).uppercase() else "U",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -347,11 +349,13 @@ internal fun PowerUserModeCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(1.dp))
+            // Two lines (V-55): the one-line cap ellipsized the description
+            // against the switch on every narrow width.
             Text(
                 text = stringResource(Res.string.settings_power_user_mode_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

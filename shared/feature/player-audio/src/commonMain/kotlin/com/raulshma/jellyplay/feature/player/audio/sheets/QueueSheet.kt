@@ -92,7 +92,9 @@ internal fun QueueSheet(
 ) {
     PlayerModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(),
+        // Fully expanded on open (V-46): the half-expanded stop left the
+        // player's top-bar icons sliced behind the sheet's top edge.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
             modifier = Modifier
@@ -262,21 +264,23 @@ internal fun AnimatedQueueItem(
         backgroundContent = {
             val isError = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart ||
                 dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        if (isError) MaterialTheme.colorScheme.errorContainer
-                        else MaterialTheme.colorScheme.surface,
+            // Only while a swipe is actually exposing this layer (V-46):
+            // the row foreground is transparent, so an always-composed
+            // background bled a pink trash icon through every row at rest.
+            if (isError) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(
+                        imageVector = Tabler.Outline.Trash,
+                        contentDescription = stringResource(Res.string.audio_queue_remove),
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
                     )
-                    .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(
-                    imageVector = Tabler.Outline.Trash,
-                    contentDescription = stringResource(Res.string.audio_queue_remove),
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                )
+                }
             }
         },
         enableDismissFromStartToEnd = false,
@@ -284,6 +288,9 @@ internal fun AnimatedQueueItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // End inset so the drag grip never sits flush against (and
+                // visually clips at) the sheet edge (V-46).
+                .padding(end = 8.dp)
                 .onSizeChanged { onMeasure(it.height) }
                 .graphicsLayer { alpha = if (isDragging) 0.85f else 1f }
                 .semantics {

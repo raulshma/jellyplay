@@ -152,6 +152,11 @@ private fun PersonFilmography(
     val visibleFilmography by remember(filmography, filter, activeRoleFilter, credits) {
         derivedStateOf {
             filmography
+                // Season containers are not titles (V-31): the server's
+                // person query surfaces them beside the series/episodes,
+                // where they read as stray "S02" cards in the grid. The
+                // series card itself carries the credit.
+                .filter { it.mediaType != MediaType.SEASON }
                 .filter(filter.match)
                 .filter { item ->
                     activeRoleFilter.matches(credits[item.id]?.let { filmographyRoleGroup(it.type) })
@@ -274,6 +279,10 @@ private fun PersonFilmography(
                     imageUrl = remember(item) { posterUrl(item) },
                     onClick = clickHandler,
                     modifier = Modifier.fillMaxWidth(),
+                    // Episode stills are landscape (V-31): the shared 2:3
+                    // portrait card center-cropped them and decapitated
+                    // faces at the card top. Episodes render 16:9.
+                    aspectRatio = if (item.mediaType == MediaType.EPISODE) 16f / 9f else 2f / 3f,
                 )
                 val roleLabel = creditRoleLabel(credits[item.id])
                 if (roleLabel != null) {

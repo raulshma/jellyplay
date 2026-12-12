@@ -54,4 +54,6 @@
     <string name="arrqueue_remove_only">Solo eliminar</string>
     <string name="arrqueue_remove_search">Eliminar y buscar de nuevo</string>
     <string name="arrqueue_blocklist_search">Lista de bloqueo y buscar</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="arrqueue_row_options">Queue item options</string>
 </resources>

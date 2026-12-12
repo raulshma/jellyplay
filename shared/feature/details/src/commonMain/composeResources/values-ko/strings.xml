@@ -568,7 +568,6 @@
     <string name="detail_header_release_physical">실물 매체 · %1$s</string>
     <string name="detail_header_air_next">다음 방영 · %1$s</string>
     <string name="detail_header_air_last">마지막 방영 · %1$s</string>
-    <string name="detail_header_audio_language_format">오디오 · %1$s</string>
     <string name="detail_elsewhere_title">시청 가능한 곳</string>
     <string name="detail_elsewhere_search_country">국가 코드 검색 (예: KR, US, GB)</string>
     <string name="detail_elsewhere_open_justwatch">TMDB에서 보기</string>
@@ -689,4 +688,12 @@
     <string name="detail_option_leaving_postpone">삭제 30일 연기</string>
     <string name="detail_option_leaving_mark">삭제 예정으로 표시</string>
     <string name="detail_option_leaving_request_removal">삭제 요청</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_cd_sort_oldest_first_label">Oldest first</string>
+    <string name="detail_cd_sort_newest_first_label">Newest first</string>
+    <string name="detail_cd_layout_list_label">List</string>
+    <string name="detail_cd_layout_cards_label">Cards</string>
+    <string name="detail_hide">Hide</string>
+    <string name="detail_option_visibility">Visibility</string>
+    <string name="video_bookmarks_empty_title">No bookmarks yet</string>
 </resources>

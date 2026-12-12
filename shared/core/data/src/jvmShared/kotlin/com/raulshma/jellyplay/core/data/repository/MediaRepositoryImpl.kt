@@ -321,17 +321,38 @@ class MediaRepositoryImpl internal constructor(
         studioIds: List<String>?,
         kindFilter: com.raulshma.jellyplay.core.model.ItemKindFilter,
     ): Flow<PagingData<MediaItem>> = pagedMediaPager {
-        JellyfinPagingSource { startIndex, limit ->
-            libraryApiClient.getMediaItems(
-                parentId = parentId,
-                filters = filters,
-                studioIds = studioIds,
-                startIndex = startIndex,
-                limit = limit,
-                kindFilter = kindFilter,
-            )
-        }
+        JellyfinPagingSource(
+            fetch = { startIndex, limit ->
+                libraryApiClient.getMediaItems(
+                    parentId = parentId,
+                    filters = filters,
+                    studioIds = studioIds,
+                    startIndex = startIndex,
+                    limit = limit,
+                    kindFilter = kindFilter,
+                )
+            },
+            // Music artists/albums opt into within-page dedupe (V-41): the
+            // server repeats one artist/album under several ids, and the
+            // browse grids rendered each twin as its own card.
+            dedupeKey = musicDedupeKey(filters.mediaTypes),
+        )
     }
+
+    /**
+     * The within-page dedupe key for the music browse queries (V-41):
+     * artists by normalized name, albums by name + album artist. Any other
+     * media-type set (mixed, empty, non-music) never dedupes — the same
+     * name is legitimate distinct content there.
+     */
+    private fun musicDedupeKey(mediaTypes: List<MediaType>): ((MediaItem) -> String?)? =
+        when (mediaTypes.singleOrNull()) {
+            MediaType.ARTIST -> { item -> item.name.trim().lowercase() }
+            MediaType.ALBUM -> { item ->
+                "${item.name.trim().lowercase()}|${item.albumArtist?.trim()?.lowercase().orEmpty()}"
+            }
+            else -> null
+        }
 
     override fun searchPaged(
         query: String,

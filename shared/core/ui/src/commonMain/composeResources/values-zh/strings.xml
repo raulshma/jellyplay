@@ -535,4 +535,8 @@
     <string name="releaseSearch_seeders_leechers">%1$d 做种 · %2$d 下载</string>
     <string name="arrRelease_grab">强制抓取</string>
     <string name="arrRelease_unknown_error">未知错误</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="core_unwatched_count">%1$d unwatched</string>
+    <string name="core_ui_seerr_collection_status_requested">Requested</string>
+    <string name="core_ui_seerr_upcoming">Upcoming</string>
 </resources>
