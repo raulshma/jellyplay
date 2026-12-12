@@ -499,7 +499,7 @@ private fun MainHomeContent(
         surpriseRequests.collect { heroController.toggleSurprise() }
     }
 
-    val headerHeight = rememberHeroHeight()
+    val headerHeight = rememberHeroHeight(state.homeHeroHeight)
 
     val bgState = rememberHomeBackgroundState(
         dynamicTheming = state.appearance.dynamicTheming,

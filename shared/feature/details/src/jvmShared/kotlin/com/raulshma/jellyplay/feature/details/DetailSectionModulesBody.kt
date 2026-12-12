@@ -104,12 +104,12 @@ internal object BookReadingCardSectionModule : DetailSectionModule {
 
 /**
  * The MEDIA_INFO section module: stream quality/audio/subtitle info. Admitted
- * whenever the caller shows the media-info slot and the item is not an audio
- * type — the `showMediaInfo && !mediaType.isAudioType` fold row verbatim.
- * Branch selection (remote MediaInfoSection vs local badges vs subtitle
- * picker, keyed on media-source presence) is a render-side gate — the section
- * still emits (and occupies a spacedBy gap) when no branch renders, exactly
- * as before.
+ * when the caller shows the media-info slot, the item is not an audio type,
+ * AND a branch would actually render ([mediaInfoHasRenderableContent]) —
+ * a source-less item (every SERIES, whose episodes own the sources) or a
+ * still-loading source admits nothing, so no empty slot reserves a section
+ * pad as a dead band under the action row (the former always-admit row
+ * left a 48dp hole on series details).
  */
 internal object MediaInfoSectionModule : DetailSectionModule {
 
@@ -120,7 +120,8 @@ internal object MediaInfoSectionModule : DetailSectionModule {
         detail: MediaDetail,
         showActionButtons: Boolean,
         showMediaInfo: Boolean,
-    ): Boolean = showMediaInfo && !detail.item.mediaType.isAudioType
+    ): Boolean = showMediaInfo && !detail.item.mediaType.isAudioType &&
+        mediaInfoHasRenderableContent(state, detail)
 
     @Composable
     override fun Content(scope: DetailSectionRenderScope) {

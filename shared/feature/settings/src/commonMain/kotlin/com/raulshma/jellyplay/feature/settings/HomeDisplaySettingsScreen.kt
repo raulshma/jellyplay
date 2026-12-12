@@ -27,6 +27,7 @@ import com.composables.icons.tabler.outline.Video
 import com.raulshma.jellyplay.core.model.ContinueWatchingClickBehavior
 import com.raulshma.jellyplay.core.model.HomeDiscoveryPreferenceSpecsDefaults
 import com.raulshma.jellyplay.core.model.HomeDiscoverPattern
+import com.raulshma.jellyplay.core.model.HomeHeroHeight
 import com.raulshma.jellyplay.core.model.HomeHeroStyle
 import com.raulshma.jellyplay.core.model.HomeMode
 import com.raulshma.jellyplay.core.model.HomeScreenPreferences
@@ -223,6 +224,30 @@ internal fun HomeDisplayMainGroupBody(
                                     label = { heroStyleLabels.getValue(it) },
                                     isSelected = { it == preferences.homeHeroStyle },
                                     onSelect = { viewModel.edit { scope -> scope.homeDiscovery.setHomeHeroStyle(it) } },
+                                )
+                            },
+                        )
+                    }
+                    // The hero's height scale over the adaptive base —
+                    // rides beside the style row (the presentation it
+                    // qualifies). Default COMPACT (the decreased height).
+                    HomeRows.HomeHeroHeight.id -> {
+                        val heroHeightTitle = rowTitle(HomeRows.HomeHeroHeight)
+                        val heroHeightLabels = HomeHeroHeight.entries.associateWith { stringResource(homeHeroHeightLabelRes(it)) }
+                        SettingListItem(
+                            icon = rowIcon(HomeRows.HomeHeroHeight),
+                            title = heroHeightTitle,
+                            subtitle = rowSubtitle(HomeRows.HomeHeroHeight),
+                            trailingText = heroHeightLabels[preferences.homeHeroHeight]
+                                ?: preferences.homeHeroHeight.name,
+                            highlighted = highlightSettingId == HomeRows.HomeHeroHeight.id,
+                            onClick = {
+                                activePicker.value = PickerState.List(
+                                    title = heroHeightTitle,
+                                    items = HomeHeroHeight.entries,
+                                    label = { heroHeightLabels.getValue(it) },
+                                    isSelected = { it == preferences.homeHeroHeight },
+                                    onSelect = { viewModel.edit { scope -> scope.homeDiscovery.setHomeHeroHeight(it) } },
                                 )
                             },
                         )

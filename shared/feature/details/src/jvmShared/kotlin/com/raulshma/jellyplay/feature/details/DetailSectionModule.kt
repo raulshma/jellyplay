@@ -509,6 +509,8 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                                 externalSuppressedByPlugin = scope.state.core.externalRatingsSuppressedByPlugin,
                             )
                         ) {
+                            // Non-compact: these chips sit beside the plugin
+                            // TagChips above, whose height they keep.
                             RatingsRow(
                                 critics = scope.state.core.externalRatings.critics,
                                 audience = scope.state.core.externalRatings.audience,
@@ -518,6 +520,7 @@ internal object PluginRatingsSectionModule : DetailSectionModule {
                                 imdbUrl = scope.state.core.externalRatings.imdbUrl,
                                 tmdbUrl = scope.state.core.externalRatings.tmdbUrl,
                                 awards = scope.state.core.externalRatings.awards,
+                                compact = false,
                             )
                         }
                     }

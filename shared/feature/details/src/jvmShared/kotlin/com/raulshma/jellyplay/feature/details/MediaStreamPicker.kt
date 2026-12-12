@@ -856,7 +856,10 @@ internal fun QuickInfoPill(
                 } else Modifier
             )
             .padding(horizontal = 6.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        // Centered as a group: the pill rows stretch pills to fixed shares
+        // regardless of label length, so start-aligned content left a dead
+        // tail inside short-label pills ("OFF" in the widest share).
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -871,7 +874,6 @@ internal fun QuickInfoPill(
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
         )
         if (onClick != null) {
             Icon(

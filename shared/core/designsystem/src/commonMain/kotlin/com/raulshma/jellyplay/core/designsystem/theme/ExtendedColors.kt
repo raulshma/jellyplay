@@ -11,17 +11,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-object BrandColors {
-    val tmdb = Color(0xFF01B4E4)
-    val imdb = Color(0xFFF5C518)
-    val tvdb = Color(0xFF32A852)
-    val tmdbBackground = Color(0xFF90CEA1)
-    val letterboxd = Color(0xFF00E054)
-    val simkl = Color(0xFF00B7FF)
-    /** Rotten Tomatoes brand red — the ratings strip's RT badge fill (V-24). */
-    val rt = Color(0xFFFA320A)
-}
-
 object SyncStatusColors {
     val synced = Color(0xFF4CAF50)
     val syncing = Color(0xFF2196F3)

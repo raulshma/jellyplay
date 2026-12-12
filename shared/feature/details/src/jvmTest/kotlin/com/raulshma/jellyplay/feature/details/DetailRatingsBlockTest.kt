@@ -118,6 +118,31 @@ class DetailRatingsBlockTest {
         assertTrue(externalRatingChipSources(DetailExternalRatings()).isEmpty())
     }
 
+    // ── Chip source (the shared RatingsRow's glyph / label fold) ─────────
+
+    @Test
+    fun `each one-score chip folds to its source`() {
+        val chips = externalRatingChipSources(
+            DetailExternalRatings(critics = 96, audience = 88, imdb = 8.7f, tmdb = 7.9f),
+        )
+        assertEquals(
+            listOf(
+                RatingChipSource.RT_CRITICS,
+                RatingChipSource.RT_AUDIENCE,
+                RatingChipSource.IMDB,
+                RatingChipSource.TMDB,
+            ),
+            chips.map { ratingChipSource(it) },
+        )
+    }
+
+    @Test
+    fun `a scoreless chip has no source`() {
+        assertNull(ratingChipSource(DetailExternalRatings()))
+        // Urls alone do not name a source — no score, no chip.
+        assertNull(ratingChipSource(DetailExternalRatings(rtUrl = "rt", imdbUrl = "imdb")))
+    }
+
     // ── Placement: standalone in the header metadata row ───────────────
 
     @Test

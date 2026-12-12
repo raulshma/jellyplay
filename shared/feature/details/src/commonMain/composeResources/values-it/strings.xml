@@ -709,4 +709,9 @@
     <string name="detail_hide">Hide</string>
     <string name="detail_option_visibility">Visibility</string>
     <string name="video_bookmarks_empty_title">No bookmarks yet</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes critics %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes audience %1$s</string>
+    <string name="detail_rating_cd_imdb">IMDb rating %1$s</string>
+    <string name="detail_rating_cd_tmdb">TMDB rating %1$s</string>
 </resources>

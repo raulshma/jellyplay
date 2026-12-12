@@ -1494,4 +1494,12 @@
     <string name="settings_mediatags_diff_none">변경 사항 없음.</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_mediatags_leaving_hide_watched">곧 종료: 시청함 숨기기</string>
+    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="settings_home_hero_height">Hero Height</string>
+    <string name="settings_home_hero_height_subtitle">How tall the home hero banner is</string>
+    <string name="settings_home_hero_height_compact">Compact</string>
+    <string name="settings_home_hero_height_standard">Standard</string>
+    <string name="settings_home_hero_height_large">Large</string>
+    <string name="ss_home_hero_height_title">Home Hero Height</string>
+    <string name="ss_home_hero_height_subtitle">Compact, standard or large home hero banner</string>
 </resources>

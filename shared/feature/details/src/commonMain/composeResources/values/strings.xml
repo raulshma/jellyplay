@@ -390,6 +390,14 @@
     <string name="detail_link_imdb" translatable="false">IMDb</string>
     <string name="detail_link_tvdb" translatable="false">TVDB</string>
 
+    <!-- External-rating chip content descriptions: the chips are icon-only
+         (source glyph + score), so the source name + score rides the
+         screen-reader label. %1$s is the rendered score ("18%", "6.5"). -->
+    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes critics %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes audience %1$s</string>
+    <string name="detail_rating_cd_imdb">IMDb rating %1$s</string>
+    <string name="detail_rating_cd_tmdb">TMDB rating %1$s</string>
+
     <!-- ── Release-type icons (TalkBack) ───────────────────────────────── -->
     <string name="detail_cd_release_theatrical">Theatrical Release</string>
     <string name="detail_cd_release_digital">Digital Release</string>

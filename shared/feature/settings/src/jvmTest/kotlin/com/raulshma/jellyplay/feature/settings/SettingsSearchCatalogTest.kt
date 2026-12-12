@@ -81,7 +81,7 @@ class SettingsSearchCatalogTest {
         // card-chrome trio moved off the former display group).
         assertEquals(3, SettingsScreenGroups.homeHub.items.size)
         assertEquals(8, SettingsScreenGroups.homeTuning.items.size)
-        assertEquals(28, SettingsScreenGroups.homeDisplayMain.items.size)
+        assertEquals(29, SettingsScreenGroups.homeDisplayMain.items.size)
         assertEquals(6, SettingsScreenGroups.homeNextUp.items.size)
         assertEquals(5, SettingsScreenGroups.homeLayout.items.size)
         assertEquals(4, SettingsScreenGroups.homeCuration.items.size)

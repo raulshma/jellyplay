@@ -96,6 +96,7 @@ import com.raulshma.jellyplay.core.model.dtddUnreportedTracked
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isAudioType
 import com.raulshma.jellyplay.core.model.isVideoType
+import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.preferredMediaSource
 import com.raulshma.jellyplay.core.model.progressFraction
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
@@ -1061,6 +1062,10 @@ internal fun DetailHeaderIdentity(
             FadingItem {
                 Column {
                     Spacer(Modifier.height(8.dp))
+                    // Tier-2 (beside the poster): single-line scrollable
+                    // with a fading right edge — four chips + awards
+                    // overflow the identity column and must not wrap
+                    // under the title. Full-width placements flow.
                     RatingsRow(
                         critics = state.core.externalRatings.critics,
                         audience = state.core.externalRatings.audience,
@@ -1070,6 +1075,7 @@ internal fun DetailHeaderIdentity(
                         imdbUrl = state.core.externalRatings.imdbUrl,
                         tmdbUrl = state.core.externalRatings.tmdbUrl,
                         awards = state.core.externalRatings.awards,
+                        scrollable = tier2Compact,
                     )
                 }
             }
@@ -1490,6 +1496,39 @@ internal fun DetailBookReadingCardSection(
 
 // ── Media info (delayIndex 2) ─────────────────────────────────────────────
 
+/**
+ * Whether [DetailMediaInfoSection] would render anything — the admission
+ * mirror of its branch gates below (remote source with streams / local
+ * badges or subtitles / local subtitle picker with options). The
+ * MEDIA_INFO module's admission reads this so a slot with nothing to show
+ * (a SERIES, which carries no media source of its own, or a source still
+ * loading) drops out of the body entirely instead of reserving its
+ * section-spacing pad as a dead band under the action row.
+ */
+internal fun mediaInfoHasRenderableContent(
+    state: DetailContentState,
+    detail: MediaDetail,
+): Boolean {
+    val capabilities = state.core.capabilities
+    val source = detail.preferredMediaSource(state.selectedVersionId)
+    val localSubtitles = if (capabilities.localSubtitleSelection) {
+        state.core.localSubtitles
+    } else {
+        emptyList()
+    }
+    return when {
+        capabilities.remoteStreamSelection && source != null ->
+            source.mediaStreams.isNotEmpty()
+        capabilities.localStreamInfo && source != null ->
+            source.mediaStreams.any {
+                it.type == StreamType.VIDEO || it.type == StreamType.AUDIO
+            } || localSubtitles.isNotEmpty()
+        capabilities.localSubtitleSelection ->
+            localSubtitles.isNotEmpty()
+        else -> false
+    }
+}
+
 @Composable
 internal fun DetailMediaInfoSection(
     delayIndex: Int,
@@ -1655,7 +1694,10 @@ internal fun DetailOverviewSection(
             }
             if (showExternalLinks) {
                 if (overview != null || showChips) {
-                    Spacer(Modifier.height(12.dp))
+                    // After chip rows the demoted links row needs more air
+                    // than after the synopsis paragraph, or it reads as a
+                    // footnote trapped between the chips and the next heading.
+                    Spacer(Modifier.height(if (showChips) 16.dp else 12.dp))
                 }
                 FadingItem {
                     DetailExternalLinksRow(

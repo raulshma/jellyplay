@@ -632,6 +632,7 @@ internal fun toHomeScreenPreferences(home: HomeDiscoverySlice): HomeScreenPrefer
         homeMode = home.homeMode,
         homeHeroEnabled = home.homeHeroEnabled,
         homeHeroStyle = home.homeHeroStyle,
+        homeHeroHeight = home.homeHeroHeight,
         homeHeroSlideshowIntervalSec = home.homeHeroSlideshowIntervalSec,
         homeHeroVideoEnabled = home.homeHeroVideoEnabled,
         homeHeroVideoTvEnabled = home.homeHeroVideoTvEnabled,

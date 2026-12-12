@@ -739,6 +739,7 @@ private val homeDiscoveryDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_home_mode_title", { it.homeDiscovery.homeMode }, { v -> v.enumDisplay() })
     spec("ss_hero_section_title", { it.homeDiscovery.homeHeroEnabled }, Boolean::onOff)
     spec("ss_home_hero_style_title", { it.homeDiscovery.homeHeroStyle }, enumLabel = ::homeHeroStyleLabelRes)
+    spec("ss_home_hero_height_title", { it.homeDiscovery.homeHeroHeight }, enumLabel = ::homeHeroHeightLabelRes)
     spec("ss_home_hero_slideshow_interval_title", { it.homeDiscovery.homeHeroSlideshowIntervalSec }, Int::toString)
     spec("ss_hide_top_header_title", { it.homeDiscovery.hideTopHeaderOnScroll }, Boolean::onOff)
     hand(DiffField(Res.string.diff_enabled_home_sections, { it.homeDiscovery.enabledHomeSectionTypes }, { it.size.sections() }))

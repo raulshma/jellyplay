@@ -624,6 +624,8 @@
     <string name="ss_awards_badges_subtitle">Award badges on details pages</string>
     <string name="ss_home_hero_style_title">Home Hero Style</string>
     <string name="ss_home_hero_style_subtitle">Carousel, slideshow, detailed or TV slider hero</string>
+    <string name="ss_home_hero_height_title">Home Hero Height</string>
+    <string name="ss_home_hero_height_subtitle">Compact, standard or large home hero banner</string>
     <string name="ss_home_hero_slideshow_interval_title">Hero Slideshow Interval</string>
     <string name="ss_home_hero_slideshow_interval_subtitle">Seconds each slideshow hero stays on screen</string>
     <string name="ss_home_backdrop_title">Home Backdrop</string>

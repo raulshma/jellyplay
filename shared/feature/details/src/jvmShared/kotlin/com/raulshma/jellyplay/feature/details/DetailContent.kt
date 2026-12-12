@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +43,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.LoadingScreen
+import com.raulshma.jellyplay.core.ui.components.floatingNavClearanceDp
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKeyEvent
@@ -623,6 +625,11 @@ private fun DetailScrollContent(
     ) {
         LazyColumn(
             state = listState,
+            // Bottom clearance for the floating nav bar (presence-gated in
+            // core/ui): without it the last slot's 48dp tail alone could
+            // not scroll the final section clear of the bar. Top stays 0 —
+            // the backdrop spacer item owns the top inset.
+            contentPadding = PaddingValues(bottom = floatingNavClearanceDp),
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (isTv) Modifier.tvFocusGroupRestorer() else Modifier),

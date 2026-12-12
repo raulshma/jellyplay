@@ -98,6 +98,37 @@ internal fun externalRatingChipSources(ratings: DetailExternalRatings): List<Det
     ).filterNot { it.isEmpty }
 
 /**
+ * Which provider/icon a single-chip [DetailExternalRatings] (one entry of
+ * [externalRatingChipSources]) belongs to — the shared [RatingsRow] picks
+ * the source GLYPH and the screen-reader label from this instead of
+ * re-deriving which score field is set at each render site. Null for an
+ * empty chip (no score set), which the chip plan never emits. Pure →
+ * directly unit-testable.
+ */
+internal enum class RatingChipSource {
+    /** Rotten Tomatoes critics score (tomato-fruit glyph). */
+    RT_CRITICS,
+
+    /** Rotten Tomatoes audience score (popcorn glyph). */
+    RT_AUDIENCE,
+
+    /** IMDb user rating (filled-star glyph). */
+    IMDB,
+
+    /** TMDB vote average (north-star glyph). */
+    TMDB,
+}
+
+/** The [RatingChipSource] of a one-score chip, or null when it carries no score. */
+internal fun ratingChipSource(chip: DetailExternalRatings): RatingChipSource? = when {
+    chip.critics != null -> RatingChipSource.RT_CRITICS
+    chip.audience != null -> RatingChipSource.RT_AUDIENCE
+    chip.imdb != null -> RatingChipSource.IMDB
+    chip.tmdb != null -> RatingChipSource.TMDB
+    else -> null
+}
+
+/**
  * Whether the external-ratings chips render STANDALONE in the header metadata row (after the
  * critic chip): the preference is on, the resolution yielded chips, and the
  * plugin ratings row is ABSENT — when it is present the chips merge into that

@@ -77,6 +77,16 @@ internal val DETAIL_SECTION_SPACING: Dp = 24.dp
 internal val DETAIL_BODY_TAIL_SPACING: Dp = 48.dp
 
 /**
+ * Tier-2 compact hero-zone gap: the three gaps around the action row
+ * (identity → Play, Play → stream pills, stream pills → synopsis) sit at
+ * this tighter, even rhythm on phones instead of the full section token
+ * — the identity block's own gaps run 6–12dp, so a 24/28dp section pad
+ * read as uneven dead bands stacked through the hero (device pass).
+ * Tier-2 only; the shipped layouts keep [sectionSpacing] untouched.
+ */
+internal val DETAIL_TIER2_HERO_GAP: Dp = 16.dp
+
+/**
  * The portrait body's items: the hero band (poster + the pinned header/action
  * sections), then every remaining admitted section in the registry's emission
  * order, with the seasons slot expanded into its band's items. [state] is the
@@ -127,7 +137,15 @@ internal fun LazyListScope.detailBodyPortraitItems(
     item(key = "detail_hero", contentType = "detail_hero") {
         DetailBodyHeroSlot(
             scrollState = scrollState,
-            bottomSpacing = if (remainingSections.isEmpty()) DETAIL_BODY_TAIL_SPACING else sectionSpacing,
+            // Tier-2: the gap under the Play row is the tight hero gap, not
+            // the full section token (see DETAIL_TIER2_HERO_GAP).
+            bottomSpacing = if (remainingSections.isEmpty()) {
+                DETAIL_BODY_TAIL_SPACING
+            } else if (tier2Compact) {
+                DETAIL_TIER2_HERO_GAP
+            } else {
+                sectionSpacing
+            },
         ) {
             DetailPortraitHeroContent(
                 state = state,
@@ -161,7 +179,13 @@ internal fun LazyListScope.detailBodyPortraitItems(
             ) {
                 DetailBodySectionSlot(
                     scrollState = scrollState,
-                    bottomSpacing = if (kind == lastSection) DETAIL_BODY_TAIL_SPACING else sectionSpacing,
+                    // Tier-2: the gap under the stream pills matches the
+                    // hero gap above the Play row (DETAIL_TIER2_HERO_GAP).
+                    bottomSpacing = when {
+                        kind == lastSection -> DETAIL_BODY_TAIL_SPACING
+                        tier2Compact && kind == DetailSectionKind.MEDIA_INFO -> DETAIL_TIER2_HERO_GAP
+                        else -> sectionSpacing
+                    },
                 ) {
                     // Every kind is module-owned (DetailSectionRegistryTest's
                     // completeness pin), so the dispatch cannot miss.
@@ -225,17 +249,19 @@ private fun DetailPortraitHeroContent(
     // Tier-2 poster width adapts (device pass): a fixed 104dp poster left
     // the identity column ~208dp on a 360dp phone — long titles wrapped to
     // the 3-line ellipsis beside it. The poster takes ~30% of the padded
-    // width (80–104dp), shrinking further for long titles so the identity
-    // column keeps the wider share. Height stays true 2:3.
+    // width (88–104dp), shrinking only for very long titles so the
+    // identity column keeps the wider share — the range stays narrow so
+    // the poster's scale doesn't visibly jump between titles. Height
+    // stays true 2:3.
     val tier2PosterWidth: Dp = if (tier2Compact) {
         val windowWidth = with(LocalDensity.current) {
             LocalWindowInfo.current.containerSize.width.toDp()
         }
         val availableWidth = windowWidth - adaptiveInfo.contentPadding(isTv) * 2
-        when {
-            (item?.name?.length ?: 0) > 28 -> 72.dp
-            (item?.name?.length ?: 0) > 18 -> 84.dp
-            else -> (availableWidth * 0.30f).coerceIn(80.dp, 104.dp)
+        if ((item?.name?.length ?: 0) > 28) {
+            88.dp
+        } else {
+            (availableWidth * 0.30f).coerceIn(88.dp, 104.dp)
         }
     } else {
         104.dp
@@ -250,6 +276,15 @@ private fun DetailPortraitHeroContent(
             // transparent head, where bright artwork washed the text out
             // (device-verified under 2:1 on pale backdrops). The poster and
             // identity draw on top of the scrim, untouched.
+            // The standalone external-ratings strip renders INSIDE the
+            // identity column under its meta row (DetailHeaderIdentity's
+            // own placement): the chips are icon-only and compact now, so
+            // the strip fits the
+            // beside-poster column (~208dp) in the free space right of the
+            // poster instead of taking a full-width line under it. The
+            // former measured full-width hosting (onSizeChanged + offset
+            // under the row) retired with the text-label chips that
+            // wrapped and orphaned their last pill inside the column.
             Box(modifier = Modifier.fillMaxWidth()) {
                 Tier2IdentityScrim(scrollState = scrollState)
                 Row(
@@ -284,9 +319,10 @@ private fun DetailPortraitHeroContent(
                     }
                 }
             }
-            // 8dp layout spacer + the row's -16dp visual offset = the hero
-            // section rhythm (24dp) below the identity row.
-            Spacer(modifier = Modifier.height(8.dp))
+            // No layout spacer below the identity row: the row's -16dp
+            // visual offset alone leaves the even DETAIL_TIER2_HERO_GAP
+            // (16dp) between the identity block and the Play row, matching
+            // the gaps under the Play row and the stream pills.
         } else {
             if (!hideBookPoster) {
                 val posterWidth = when {

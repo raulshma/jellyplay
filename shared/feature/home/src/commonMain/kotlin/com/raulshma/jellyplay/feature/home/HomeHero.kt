@@ -29,16 +29,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -835,7 +834,11 @@ fun HeroHeader(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(horizontal = contentPadding)
-                .padding(bottom = 32.dp)
+                // 16dp (was 32): the dead band between the action pills
+                // and the first section header below the hero — with the
+                // header's own top pad the rhythm matches the
+                // section-to-section spacing instead of stranding a gap.
+                .padding(bottom = 16.dp)
         ) {
             // ── the metadata leg ── Hidden until revealed in the MINIMAL
             // (SLIDESHOW) chrome; always composed for STANDARD/RICH, so the
@@ -895,73 +898,73 @@ fun HeroHeader(
 
             Spacer(Modifier.height(12.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                yearText?.let {
-                    InfoChip(
-                        text = it,
-                        containerColor = legibility.badgeContainer,
-                        borderColor = legibility.badgeBorder,
-                        textColor = legibility.badgeText,
-                    )
-                }
-                runtimeText?.let {
-                    InfoChip(
-                        text = it,
-                        containerColor = legibility.badgeContainer,
-                        borderColor = legibility.badgeBorder,
-                        textColor = legibility.badgeText,
-                    )
-                }
-                item.officialRating?.let {
-                    InfoChip(
-                        text = it,
-                        containerColor = legibility.accentContainer,
-                        borderColor = legibility.accentBorder,
-                        textColor = legibility.accentText,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                    )
-                }
-                ratingText?.let {
-                    Box(
-                        modifier = Modifier
-                            .clip(ShapeCache.smooth8)
-                            .background(legibility.badgeContainer)
-                            .border(BorderStroke(1.dp, legibility.badgeBorder), ShapeCache.smooth8)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Icon(
-                                Tabler.Outline.Heart,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .graphicsLayer {
-                                        scaleX = ratingPulseState.value
-                                        scaleY = ratingPulseState.value
-                                    },
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = ratingText,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = legibility.badgeText,
-                            )
+            // One wrapping chip group: the year/runtime/rating badges and
+            // the genre chips share a single FlowRow, so genre chips fill
+            // the badges line's dead space to the right instead of
+            // occupying a second row (the former scrollable genre row) —
+            // and wrap onto a second line only when they no longer fit.
+            val hasMetaChips = yearText != null || runtimeText != null ||
+                item.officialRating != null || ratingText != null
+            if (hasMetaChips || item.genres.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    yearText?.let {
+                        InfoChip(
+                            text = it,
+                            containerColor = legibility.badgeContainer,
+                            borderColor = legibility.badgeBorder,
+                            textColor = legibility.badgeText,
+                        )
+                    }
+                    runtimeText?.let {
+                        InfoChip(
+                            text = it,
+                            containerColor = legibility.badgeContainer,
+                            borderColor = legibility.badgeBorder,
+                            textColor = legibility.badgeText,
+                        )
+                    }
+                    item.officialRating?.let {
+                        InfoChip(
+                            text = it,
+                            containerColor = legibility.accentContainer,
+                            borderColor = legibility.accentBorder,
+                            textColor = legibility.accentText,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                        )
+                    }
+                    ratingText?.let {
+                        Box(
+                            modifier = Modifier
+                                .clip(ShapeCache.smooth8)
+                                .background(legibility.badgeContainer)
+                                .border(BorderStroke(1.dp, legibility.badgeBorder), ShapeCache.smooth8)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Icon(
+                                    Tabler.Outline.Heart,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .graphicsLayer {
+                                            scaleX = ratingPulseState.value
+                                            scaleY = ratingPulseState.value
+                                        },
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = ratingText,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = legibility.badgeText,
+                                )
+                            }
                         }
                     }
-                }
-            }
-
-            if (item.genres.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                ) {
                     item.genres.forEach { genre ->
                         Box(
                             modifier = Modifier
