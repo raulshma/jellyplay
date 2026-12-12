@@ -134,6 +134,13 @@ internal data class DetailSectionRenderScope(
     val isLocalOrigin: Boolean,
     val bodyContentPad: Dp,
     val contentFocusRequester: FocusRequester?,
+    /**
+     * Tier-2 compact-phone header restructure (poster beside title, stream
+     * pills under the Play row, demoted external links): set only by the
+     * portrait body on compact non-TV widths; every other body/region reads
+     * the shipped layout. Default false keeps every other scope untouched.
+     */
+    val tier2Compact: Boolean = false,
 )
 
 /**

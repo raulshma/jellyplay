@@ -80,9 +80,11 @@ import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.GripVertical
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.composables.icons.tabler.outline.PlayerTrackNext
 import com.composables.icons.tabler.outline.Star
 import com.composables.icons.tabler.outline.Tag
 import com.composables.icons.tabler.outline.Trash
+import com.composables.icons.tabler.outline.Users
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -231,6 +233,8 @@ internal fun TagChip(
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit = {},
+    /** Tier-2 compact: smaller padding/type (used under the synopsis). */
+    compact: Boolean = false,
 ) {
     val focusState = rememberTvFocusState(focusedScale = 1.05f)
     Row(
@@ -241,7 +245,10 @@ internal fun TagChip(
             .then(if (enabled) focusState.focusModifier else Modifier)
             .then(if (enabled) Modifier.tvFocusIndicator(focusState, ShapeCache.smooth16) else Modifier)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(
+                horizontal = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 5.dp else 7.dp,
+            ),
     ) {
         if (leadingIcon != null) {
             leadingIcon()
@@ -249,7 +256,7 @@ internal fun TagChip(
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.titleSmall,
+            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
             color = contentColor,
         )
     }
@@ -277,6 +284,7 @@ private fun <T> DetailChipRow(
     containerColor: Color,
     contentColor: Color,
     navigable: Boolean,
+    compact: Boolean = false,
     lucide: ImageVector? = null,
     material: ImageVector? = null,
     emoji: String? = null,
@@ -288,9 +296,11 @@ private fun <T> DetailChipRow(
         state = chipRowState,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         // Edge fades (V-08): genre/tag rows clipped mid-pill at the right
-        // edge with no scroll cue.
+        // edge with no scroll cue. 32dp (not the 16dp default): at 16dp the
+        // fade over the dark chip fill was effectively invisible and the
+        // clipped chip read as a hard cut (device pass).
         modifier = Modifier
-            .lazyHorizontalFadingEdges(chipRowState)
+            .lazyHorizontalFadingEdges(chipRowState, length = 32.dp)
             .tvFocusGroupRestorer(),
     ) {
         items(chips, key = key, contentType = { contentType }) { chip ->
@@ -300,6 +310,7 @@ private fun <T> DetailChipRow(
                     containerColor = containerColor,
                     contentColor = contentColor,
                     enabled = navigable,
+                    compact = compact,
                     leadingIcon = if (lucide != null && material != null && emoji != null) {
                         {
                             ScopedIcon(
@@ -415,18 +426,75 @@ internal fun DetailHeaderSection(
     item: MediaItem,
     bodyContentPad: Dp,
 ) {
-    // Book branch: the shared body flow stays, but the metadata row, the
-    // reading card and the Contents section come from the book state (null
-    // for every other media type), and the video-only sections hide.
-    val isBook = item.mediaType == MediaType.BOOK
-    val book = state.core.book
-
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = bodyContentPad),
         ) {
+            DetailHeaderIdentity(
+                state = state,
+                callbacks = callbacks,
+                detail = detail,
+                item = item,
+                tier2Compact = false,
+            )
+            DetailHeaderChipsBlock(
+                state = state,
+                callbacks = callbacks,
+                detail = detail,
+                item = item,
+                compactChips = false,
+            )
+        }
+    }
+}
+
+/**
+ * The header's identity block: the series/episode eyebrow, title (text or
+ * preferred logo), original title, tagline, book author, and the metadata
+ * row. Rendered by [DetailHeaderSection] on the shipped layout and beside
+ * the poster by the tier-2 compact hero — there [tier2Compact] demotes the
+ * eyebrow to one muted line and flattens the metadata row to plain text,
+ * dropping the size/bitrate/date/progress pills (they live in
+ * ⋮ → Technical Info, or in the Play button's progress fill).
+ */
+@Composable
+internal fun DetailHeaderIdentity(
+    state: DetailContentState,
+    callbacks: DetailContentCallbacks,
+    detail: MediaDetail,
+    item: MediaItem,
+    tier2Compact: Boolean,
+) {
+    val isBook = item.mediaType == MediaType.BOOK
+    val book = state.core.book
+    // Tier-2 renders this block over the backdrop's fade zone (beside the
+    // poster, where the hero-slot gradient is still mostly transparent), so
+    // the shipped muted alphas wash out over bright artwork — title-adjacent
+    // tagline/meta text measured under 2:1 on light backdrops. Tier-2 lifts
+    // every identity text to near-full onSurface; the shipped layout (over
+    // the opaque slot background) keeps its muted hierarchy verbatim.
+    val metaTextColor = if (tier2Compact) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    }
+    val softTextColor = if (tier2Compact) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+    }
+    val taglineColor = if (tier2Compact) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (tier2Compact) {
+            Tier2HeaderEyebrow(item = item, callbacks = callbacks)
+        } else {
             if (showsParentSeriesContext(item.mediaType) && item.seriesId != null) {
                 val seriesNavFocusState = rememberTvFocusState(focusedScale = 1.02f)
                 FadingItem {
@@ -505,64 +573,50 @@ internal fun DetailHeaderSection(
                     }
                 }
             }
+        }
 
-            FadingItem {
-                val logoTag = detail.logoImageTag
-                // Keyed on the item (not its id) so a tag change re-keys; the
-                // resolver forwards the item's own Logo tag (the same value the
-                // logoTag gate reads).
-                val logoUrl = remember(item, logoTag) {
-                    if (logoTag != null) callbacks.artwork.urls.logo(item) else ""
-                }
-                if (preferLogoTitleEnabled(state.preferences.preferLogos, logoTag, logoUrl)) {
-                    DetailLogoTitle(
-                        title = item.name,
-                        logoUrl = logoUrl,
-                    )
-                } else {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
+        FadingItem {
+            val logoTag = detail.logoImageTag
+            // Keyed on the item (not its id) so a tag change re-keys; the
+            // resolver forwards the item's own Logo tag (the same value the
+            // logoTag gate reads).
+            val logoUrl = remember(item, logoTag) {
+                if (logoTag != null) callbacks.artwork.urls.logo(item) else ""
             }
+            if (preferLogoTitleEnabled(state.preferences.preferLogos, logoTag, logoUrl)) {
+                DetailLogoTitle(
+                    title = item.name,
+                    logoUrl = logoUrl,
+                )
+            } else {
+                Text(
+                    text = item.name,
+                    // Tier-2 squeezes the title beside the poster (~208dp):
+                    // a long title steps down one size so more of it fits
+                    // before the 3-line ellipsis (device pass).
+                    style = if (tier2Compact && item.name.length > 28) {
+                        MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                    } else {
+                        MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
+                    },
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+        }
 
-            item.originalTitle
-                ?.takeIf { it.isNotBlank() && !it.equals(item.name, ignoreCase = true) }
-                ?.let { originalTitle ->
-                    FadingItem {
-                        Column {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = originalTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-            // The item's first tagline under the title — italic, muted,
-            // capped at two lines. Silent absence is the contract when the
-            // snapshot carries no taglines (older servers / offline) or the
-            // show_tagline preference is off.
-            detailHeaderTagline(
-                taglines = detail.taglines,
-                showTagline = state.preferences.showTagline,
-            )?.let { tagline ->
+        item.originalTitle
+            ?.takeIf { it.isNotBlank() && !it.equals(item.name, ignoreCase = true) }
+            ?.let { originalTitle ->
                 FadingItem {
                     Column {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = tagline,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = originalTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = softTextColor,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -570,250 +624,311 @@ internal fun DetailHeaderSection(
                 }
             }
 
-            // Book author line — the one credit a book carries. From
-            // whichever field the server populated (person or artist item).
-            if (isBook) {
-                bookAuthorLabel(detail, item)?.let { author ->
-                    FadingItem {
-                        Column {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = author,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+        // The item's first tagline under the title — italic, muted,
+        // capped at two lines. Silent absence is the contract when the
+        // snapshot carries no taglines (older servers / offline) or the
+        // show_tagline preference is off.
+        detailHeaderTagline(
+            taglines = detail.taglines,
+            showTagline = state.preferences.showTagline,
+        )?.let { tagline ->
+            FadingItem {
+                Column {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = tagline,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                        color = taglineColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        // Book author line — the one credit a book carries. From
+        // whichever field the server populated (person or artist item).
+        if (isBook) {
+            bookAuthorLabel(detail, item)?.let { author ->
+                FadingItem {
+                    Column {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = author,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = softTextColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
+        }
 
-            Spacer(Modifier.height(12.dp))
-            FadingItem {
-                // One text scale for the whole meta row (V-26): year/runtime
-                // at bodyMedium sit level with the rating pills instead of
-                // towering over them at titleMedium with ragged baselines.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                ) {
-                    item.year?.let {
+        Spacer(Modifier.height(12.dp))
+        // The standalone external-ratings strip renders on its OWN row
+        // below the meta row (device pass): inside the meta FlowRow the
+        // wide RT/IMDb strip wrapped to a third line, orphaning the critic
+        // star on line two, and the whole row reshuffled when the async
+        // ratings landed. Extracted, the arrival only appends a line under
+        // a stable meta row. Standalone placement only — when the plugin
+        // ratings row is present the chips merge into THAT row's FlowRow
+        // instead (PluginRatingsSectionModule), so the strip never renders
+        // twice (the externalRatingsStandaloneInHeader contract).
+        val criticRating = if (state.preferences.showExternalRatings) detail.criticRating else null
+        val standaloneRatings = externalRatingsStandaloneInHeader(
+            showExternalRatings = state.preferences.showExternalRatings,
+            hasPluginRatings = state.core.pluginRatings.isNotEmpty(),
+            external = state.core.externalRatings,
+        )
+        FadingItem {
+            // One text scale for the whole meta row (V-26): year/runtime
+            // at bodyMedium sit level with the rating pills instead of
+            // towering over them at titleMedium with ragged baselines.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
+                item.year?.let {
+                    Text(
+                        text = it.toString(),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = metaTextColor,
+                    )
+                }
+                // A playlist's count and runtime are its swept list's, not
+                // the item's own (the runtime lands once the sweep
+                // completes). The server DOES fill a playlist item's
+                // runtime, so the generic chip below is skipped for a
+                // playlist: printed beside the stats it laid the runtime
+                // down twice, and its copy went stale after an in-place
+                // remove, which re-sweeps the list but not the header item.
+                if (item.mediaType == MediaType.PLAYLIST) {
+                    val stats = remember(state.core.playlistState) { playlistStats(state.core.playlistState) }
+                    Text(
+                        text = pluralStringResource(
+                            Res.plurals.detail_playlist_item_count,
+                            stats.itemCount,
+                            stats.itemCount,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = metaTextColor,
+                    )
+                    stats.runtimeTicks?.let { ticks ->
+                        formatRuntimeLabelFromTicks(ticks)?.let { runtime ->
+                            Text(
+                                text = runtime,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = metaTextColor,
+                            )
+                        }
+                    }
+                } else {
+                    formatRuntimeLabelFromTicks(item.runTimeTicks)?.let { runtime ->
                         Text(
-                            text = it.toString(),
+                            text = runtime,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                            color = metaTextColor,
                         )
                     }
-                    // A playlist's count and runtime are its swept list's, not
-                    // the item's own (the runtime lands once the sweep
-                    // completes). The server DOES fill a playlist item's
-                    // runtime, so the generic chip below is skipped for a
-                    // playlist: printed beside the stats it laid the runtime
-                    // down twice, and its copy went stale after an in-place
-                    // remove, which re-sweeps the list but not the header item.
-                    if (item.mediaType == MediaType.PLAYLIST) {
-                        val stats = remember(state.core.playlistState) { playlistStats(state.core.playlistState) }
-                        Text(
-                            text = pluralStringResource(
-                                Res.plurals.detail_playlist_item_count,
-                                stats.itemCount,
-                                stats.itemCount,
-                            ),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                }
+                // The details page's rating box: board-aware colours when
+                // `colored_ratings_enabled` is on, the neutral pill off.
+                item.officialRating?.let { ParentalRatingPill(rating = it) }
+                item.communityRating?.let { rating ->
+                    // The "%.1f" route (core/ui's formatOneDecimal): the
+                    // exact String.format("%.1f", …) rendering this site
+                    // shipped — HALF_UP at the first decimal, host-locale
+                    // separator (Float.toDouble() is exact, so the pinned
+                    // rounding inputs are unaffected).
+                    val ratingText = remember(rating) { formatOneDecimal(rating.toDouble()) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Users, not Heart: the heart glyph already means
+                        // Favorite on this screen (the action-row button
+                        // below) — the community score wearing it read as a
+                        // favorite count at a glance.
+                        Icon(
+                            Tabler.Outline.Users,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
                         )
-                        stats.runtimeTicks?.let { ticks ->
-                            formatRuntimeLabelFromTicks(ticks)?.let { runtime ->
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = ratingText,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = metaTextColor,
+                        )
+                    }
+                }
+                // The critic score stays in the meta row (the badges row
+                // below is standalone-only — see its note).
+                criticRating?.let { rating ->
+                    val criticText = remember(rating) { String.format("%.0f", rating) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Tabler.Outline.Star,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "$criticText%",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = metaTextColor,
+                        )
+                    }
+                }
+                // Book meta: file format + reading progress (the
+                // video-oriented year/runtime/rating set above renders
+                // mostly empty for books; these are the slots that count).
+                if (isBook && book != null) {
+                    val comicLabel = stringResource(Res.string.detail_book_format_comic)
+                    Text(
+                        text = bookFormatLabel(book.format, comicLabel),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = metaTextColor,
+                    )
+                    when (
+                        val progress = resolveBookReadingProgress(
+                            isPlayed = item.isPlayed,
+                            ticks = item.playbackPositionTicks ?: 0L,
+                            format = book.format,
+                            pageCount = book.pageCount,
+                        )
+                    ) {
+                        BookReadingProgress.Finished -> {
+                            Box(
+                                modifier = Modifier
+                                    .clip(ShapeCache.smooth4)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            ) {
                                 Text(
-                                    text = runtime,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                    text = stringResource(Res.string.detail_book_finished_badge),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        is BookReadingProgress.Percent -> if (progress.percent > 0f) {
+                            Text(
+                                text = stringResource(
+                                    Res.string.detail_book_percent_progress,
+                                    (progress.percent * 100).toInt().coerceIn(0, 100),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = metaTextColor,
+                            )
+                        }
+                        is BookReadingProgress.Pages -> {
+                            Text(
+                                text = stringResource(
+                                    Res.string.detail_book_page_progress,
+                                    progress.page,
+                                    progress.pageCount,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = metaTextColor,
+                            )
+                        }
+                        BookReadingProgress.NotStarted, BookReadingProgress.Unknown -> Unit
+                    }
+                }
+                // The skip-intro/credits availability chips (the
+                // detail_show_skip_chips pref; on by default).
+                if (state.preferences.showSkipChips) {
+                    if (tier2Compact) {
+                        // Tier-2: quiet plain-text segment in the meta line
+                        // instead of the blue availability pill.
+                        segmentAvailabilityLabel(
+                            hasIntro = state.core.hasIntroSegment,
+                            hasCredits = state.core.hasCreditSegment,
+                        )?.let { label ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    Tabler.Outline.PlayerTrackNext,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                                 )
                             }
                         }
                     } else {
-                        formatRuntimeLabelFromTicks(item.runTimeTicks)?.let { runtime ->
-                            Text(
-                                text = runtime,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            )
-                        }
-                    }
-                    // The details page's rating box: board-aware colours when
-                    // `colored_ratings_enabled` is on, the neutral pill off.
-                    item.officialRating?.let { ParentalRatingPill(rating = it) }
-                    item.communityRating?.let { rating ->
-                        // The "%.1f" route (core/ui's formatOneDecimal): the
-                        // exact String.format("%.1f", …) rendering this site
-                        // shipped — HALF_UP at the first decimal, host-locale
-                        // separator (Float.toDouble() is exact, so the pinned
-                        // rounding inputs are unaffected).
-                        val ratingText = remember(rating) { formatOneDecimal(rating.toDouble()) }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Tabler.Outline.Heart,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = ratingText,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            )
-                        }
-                    }
-                    if (state.preferences.showExternalRatings) {
-                        detail.criticRating?.let { criticRating ->
-                            val criticText = remember(criticRating) { String.format("%.0f", criticRating) }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Tabler.Outline.Star,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "$criticText%",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                )
-                            }
-                        }
-                    }
-                    // The no-plugin ratings strip (Seerr first, TMDB
-                    // fallback), rendered after the critic chip. Standalone
-                    // placement only — when the plugin ratings row is present
-                    // the chips merge into THAT row's FlowRow instead
-                    // (PluginRatingsSectionModule), so the strip never
-                    // renders twice. Chips deep-link to the provider when
-                    // their source carries a url (the shared RatingsRow).
-                    if (
-                        externalRatingsStandaloneInHeader(
-                            showExternalRatings = state.preferences.showExternalRatings,
-                            hasPluginRatings = state.core.pluginRatings.isNotEmpty(),
-                            external = state.core.externalRatings,
-                        )
-                    ) {
-                        RatingsRow(
-                            critics = state.core.externalRatings.critics,
-                            audience = state.core.externalRatings.audience,
-                            imdb = state.core.externalRatings.imdb,
-                            tmdb = state.core.externalRatings.tmdb,
-                            rtUrl = state.core.externalRatings.rtUrl,
-                            imdbUrl = state.core.externalRatings.imdbUrl,
-                            tmdbUrl = state.core.externalRatings.tmdbUrl,
-                            awards = state.core.externalRatings.awards,
-                        )
-                    }
-                    // Book meta: file format + reading progress (the
-                    // video-oriented year/runtime/rating set above renders
-                    // mostly empty for books; these are the slots that count).
-                    if (isBook && book != null) {
-                        val comicLabel = stringResource(Res.string.detail_book_format_comic)
-                        Text(
-                            text = bookFormatLabel(book.format, comicLabel),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        )
-                        when (
-                            val progress = resolveBookReadingProgress(
-                                isPlayed = item.isPlayed,
-                                ticks = item.playbackPositionTicks ?: 0L,
-                                format = book.format,
-                                pageCount = book.pageCount,
-                            )
-                        ) {
-                            BookReadingProgress.Finished -> {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(ShapeCache.smooth4)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.detail_book_finished_badge),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
-                            is BookReadingProgress.Percent -> if (progress.percent > 0f) {
-                                Text(
-                                    text = stringResource(
-                                        Res.string.detail_book_percent_progress,
-                                        (progress.percent * 100).toInt().coerceIn(0, 100),
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                )
-                            }
-                            is BookReadingProgress.Pages -> {
-                                Text(
-                                    text = stringResource(
-                                        Res.string.detail_book_page_progress,
-                                        progress.page,
-                                        progress.pageCount,
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                )
-                            }
-                            BookReadingProgress.NotStarted, BookReadingProgress.Unknown -> Unit
-                        }
-                    }
-                    // The skip-intro/credits availability chips (the
-                    // detail_show_skip_chips pref; on by default).
-                    if (state.preferences.showSkipChips) {
                         SegmentAvailabilityChip(
                             hasIntro = state.core.hasIntroSegment,
                             hasCredits = state.core.hasCreditSegment,
                         )
                     }
-                    // Watch Progress cycling pill (% -> Watched -> Remaining)
-                    val watchProgress = remember(
-                        detail,
-                        state.core.sortedEpisodes,
-                        state.core.episodes,
-                        state.core.collectionItems,
-                        state.core.playlistState,
-                    ) { resolveDetailWatchProgress(state.core, detail) }
-                    watchProgress?.let { progress ->
-                        var progressMode by remember(item.id) { mutableStateOf(DetailWatchProgressMode.PERCENT) }
-                        val progressText = when (progressMode) {
-                            DetailWatchProgressMode.PERCENT -> if (progress.isContainer) {
-                                "${progress.percentInt}% (${progress.watchedCount}/${progress.totalCount})"
-                            } else {
-                                "${progress.percentInt}%"
-                            }
-                            DetailWatchProgressMode.WATCHED -> if (progress.totalTicks > 0L) {
-                                stringResource(
-                                    Res.string.detail_header_progress_watched,
-                                    formatDurationFromTicks(progress.watchedTicks),
-                                )
-                            } else {
-                                stringResource(
-                                    Res.string.detail_header_progress_count_watched,
-                                    progress.watchedCount,
-                                    progress.totalCount,
-                                )
-                            }
-                            DetailWatchProgressMode.REMAINING -> if (progress.totalTicks > 0L) {
-                                stringResource(
-                                    Res.string.detail_header_progress_remaining,
-                                    formatDurationFromTicks(progress.remainingTicks),
-                                )
-                            } else {
-                                stringResource(
-                                    Res.string.detail_header_progress_count_remaining,
-                                    (progress.totalCount - progress.watchedCount).coerceAtLeast(0),
-                                )
-                            }
+                }
+                // Watch Progress cycling pill (% -> Watched -> Remaining)
+                val watchProgress = remember(
+                    detail,
+                    state.core.sortedEpisodes,
+                    state.core.episodes,
+                    state.core.collectionItems,
+                    state.core.playlistState,
+                ) { resolveDetailWatchProgress(state.core, detail) }
+                watchProgress?.let { progress ->
+                    var progressMode by remember(item.id) { mutableStateOf(DetailWatchProgressMode.PERCENT) }
+                    val progressText = when (progressMode) {
+                        DetailWatchProgressMode.PERCENT -> if (progress.isContainer) {
+                            "${progress.percentInt}% (${progress.watchedCount}/${progress.totalCount})"
+                        } else {
+                            "${progress.percentInt}%"
                         }
+                        DetailWatchProgressMode.WATCHED -> if (progress.totalTicks > 0L) {
+                            stringResource(
+                                Res.string.detail_header_progress_watched,
+                                formatDurationFromTicks(progress.watchedTicks),
+                            )
+                        } else {
+                            stringResource(
+                                Res.string.detail_header_progress_count_watched,
+                                progress.watchedCount,
+                                progress.totalCount,
+                            )
+                        }
+                        DetailWatchProgressMode.REMAINING -> if (progress.totalTicks > 0L) {
+                            stringResource(
+                                Res.string.detail_header_progress_remaining,
+                                formatDurationFromTicks(progress.remainingTicks),
+                            )
+                        } else {
+                            stringResource(
+                                Res.string.detail_header_progress_count_remaining,
+                                (progress.totalCount - progress.watchedCount).coerceAtLeast(0),
+                            )
+                        }
+                    }
+                    if (tier2Compact) {
+                        // Tier-2: plain-text percent segment (the cycling pill
+                        // interaction stays on the shipped layout; the Play
+                        // button's own progress fill carries position). A 0%
+                        // segment says nothing and orphan-wraps the narrow
+                        // beside-poster meta line, so it renders only above 0.
+                        if (progress.percentInt > 0) {
+                            Text(
+                                text = if (progress.isContainer) {
+                                    "${progress.percentInt}% (${progress.watchedCount}/${progress.totalCount})"
+                                } else {
+                                    "${progress.percentInt}%"
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = metaTextColor,
+                            )
+                        }
+                    } else {
                         val progressFocus = rememberTvFocusState(focusedScale = 1.05f)
                         Box(
                             modifier = Modifier
@@ -831,95 +946,100 @@ internal fun DetailHeaderSection(
                             )
                         }
                     }
-                    // File size & Video <-> Total Bitrate toggle pill
-                    val mediaMetrics = remember(detail, state.selectedVersionId) {
-                        resolveDetailMediaMetrics(detail, state.selectedVersionId)
+                }
+                // File size & Video <-> Total Bitrate toggle pill
+                val mediaMetrics = remember(detail, state.selectedVersionId) {
+                    resolveDetailMediaMetrics(detail, state.selectedVersionId)
+                }
+                // Tier-2 drops the probe pills from the meta line (size and
+                // bitrates live in ⋮ → Technical Info).
+                if (!tier2Compact) mediaMetrics?.fileSizeBytes?.let { bytes ->
+                    Box(
+                        modifier = Modifier
+                            .clip(ShapeCache.smooth4)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = formatFileSize(bytes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        )
                     }
-                    mediaMetrics?.fileSizeBytes?.let { bytes ->
+                }
+                if (!tier2Compact && (mediaMetrics?.videoBitrateBps != null || mediaMetrics?.totalBitrateBps != null)) {
+                    var showTotalBitrate by remember(item.id, state.selectedVersionId) { mutableStateOf(false) }
+                    val canToggleBitrate =
+                        mediaMetrics.videoBitrateBps != null && mediaMetrics.totalBitrateBps != null
+                    val activeBps = if (showTotalBitrate) {
+                        mediaMetrics.totalBitrateBps ?: mediaMetrics.videoBitrateBps
+                    } else {
+                        mediaMetrics.videoBitrateBps ?: mediaMetrics.totalBitrateBps
+                    }
+                    if (activeBps != null) {
+                        val formattedBps = remember(activeBps) { MediaInfoFormat.formatBitrate(activeBps) }
+                        val bitrateLabel = if (showTotalBitrate || mediaMetrics.videoBitrateBps == null) {
+                            stringResource(Res.string.detail_header_bitrate_total, formattedBps)
+                        } else {
+                            stringResource(Res.string.detail_header_bitrate_video, formattedBps)
+                        }
+                        val bitrateFocus = rememberTvFocusState(focusedScale = 1.05f)
                         Box(
                             modifier = Modifier
                                 .clip(ShapeCache.smooth4)
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                .then(if (canToggleBitrate) bitrateFocus.focusModifier else Modifier)
+                                .then(if (canToggleBitrate) Modifier.tvFocusIndicator(bitrateFocus, ShapeCache.smooth4) else Modifier)
+                                .then(
+                                    if (canToggleBitrate) {
+                                        Modifier.clickable { showTotalBitrate = !showTotalBitrate }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) {
                             Text(
-                                text = formatFileSize(bytes),
+                                text = bitrateLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                             )
                         }
                     }
-                    if (mediaMetrics?.videoBitrateBps != null || mediaMetrics?.totalBitrateBps != null) {
-                        var showTotalBitrate by remember(item.id, state.selectedVersionId) { mutableStateOf(false) }
-                        val canToggleBitrate =
-                            mediaMetrics.videoBitrateBps != null && mediaMetrics.totalBitrateBps != null
-                        val activeBps = if (showTotalBitrate) {
-                            mediaMetrics.totalBitrateBps ?: mediaMetrics.videoBitrateBps
-                        } else {
-                            mediaMetrics.videoBitrateBps ?: mediaMetrics.totalBitrateBps
+                }
+                // Movie Cinema / Digital / Physical release date pills
+                // (shipped layout only — tier-2 compact keeps the meta line plain)
+                if (!tier2Compact && item.mediaType == MediaType.MOVIE) {
+                    state.core.releaseDates?.let { dates ->
+                        dates.cinemaDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                            HeaderDatePill(stringResource(Res.string.detail_header_release_cinema, formatDate(iso)))
                         }
-                        if (activeBps != null) {
-                            val formattedBps = remember(activeBps) { MediaInfoFormat.formatBitrate(activeBps) }
-                            val bitrateLabel = if (showTotalBitrate || mediaMetrics.videoBitrateBps == null) {
-                                stringResource(Res.string.detail_header_bitrate_total, formattedBps)
-                            } else {
-                                stringResource(Res.string.detail_header_bitrate_video, formattedBps)
-                            }
-                            val bitrateFocus = rememberTvFocusState(focusedScale = 1.05f)
-                            Box(
-                                modifier = Modifier
-                                    .clip(ShapeCache.smooth4)
-                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                                    .then(if (canToggleBitrate) bitrateFocus.focusModifier else Modifier)
-                                    .then(if (canToggleBitrate) Modifier.tvFocusIndicator(bitrateFocus, ShapeCache.smooth4) else Modifier)
-                                    .then(
-                                        if (canToggleBitrate) {
-                                            Modifier.clickable { showTotalBitrate = !showTotalBitrate }
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = bitrateLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                                )
-                            }
+                        dates.digitalDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                            HeaderDatePill(stringResource(Res.string.detail_header_release_digital, formatDate(iso)))
+                        }
+                        dates.physicalDate?.takeIf { it.isNotBlank() }?.let { iso ->
+                            HeaderDatePill(stringResource(Res.string.detail_header_release_physical, formatDate(iso)))
                         }
                     }
-                    // Movie Cinema / Digital / Physical release date pills
-                    if (item.mediaType == MediaType.MOVIE) {
-                        state.core.releaseDates?.let { dates ->
-                            dates.cinemaDate?.takeIf { it.isNotBlank() }?.let { iso ->
-                                HeaderDatePill(stringResource(Res.string.detail_header_release_cinema, formatDate(iso)))
-                            }
-                            dates.digitalDate?.takeIf { it.isNotBlank() }?.let { iso ->
-                                HeaderDatePill(stringResource(Res.string.detail_header_release_digital, formatDate(iso)))
-                            }
-                            dates.physicalDate?.takeIf { it.isNotBlank() }?.let { iso ->
-                                HeaderDatePill(stringResource(Res.string.detail_header_release_physical, formatDate(iso)))
-                            }
-                        }
-                    }
-                    // Series / Season Next & Last Air Date pills
-                    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
-                    val airDates = remember(
-                        item,
-                        state.core.upcomingEpisodes,
-                        state.core.episodes,
-                        state.core.sortedEpisodes,
-                        today,
-                    ) {
-                        resolveSeriesAirDates(
-                            item = item,
-                            upcomingEpisodes = state.core.upcomingEpisodes,
-                            episodes = state.core.episodes,
-                            sortedEpisodes = state.core.sortedEpisodes,
-                            today = today,
-                        )
-                    }
+                }
+                // Series / Season Next & Last Air Date pills
+                val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+                val airDates = remember(
+                    item,
+                    state.core.upcomingEpisodes,
+                    state.core.episodes,
+                    state.core.sortedEpisodes,
+                    today,
+                ) {
+                    resolveSeriesAirDates(
+                        item = item,
+                        upcomingEpisodes = state.core.upcomingEpisodes,
+                        episodes = state.core.episodes,
+                        sortedEpisodes = state.core.sortedEpisodes,
+                        today = today,
+                    )
+                }
+                if (!tier2Compact) {
                     airDates?.nextAirDate?.let { iso ->
                         HeaderDatePill(stringResource(Res.string.detail_header_air_next, formatDate(iso)))
                     }
@@ -928,227 +1048,362 @@ internal fun DetailHeaderSection(
                     }
                 }
             }
-
-            item.genres.takeIf { it.isNotEmpty() && state.preferences.showGenreChips }?.let { genres ->
-                Spacer(Modifier.height(14.dp))
-                // Genre chips: tappable → a filtered library section (REMOTE only).
-                // LOCAL origin renders as non-clickable labels — gated by
-                // capabilities.tagNavigation so a local origin never offers a
-                // drill-in it can't fulfill. Mirrors the studio chip pattern.
-                val genreNavEnabled = state.core.capabilities.tagNavigation
-                DetailChipRow(
-                    chips = genres,
-                    key = { it },
-                    contentType = "genre",
-                    navigable = genreNavEnabled,
-                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
-                    contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
-                    label = { it },
-                    onClick = { genre ->
-                        callbacks.navigation.onNavigate(
-                            Route.LibrarySection(
-                                title = genre,
-                                genre = genre,
-                            ),
-                        )
-                    },
-                )
-            }
-
-            detail.tagItems.takeIf {
-                it.isNotEmpty() && state.preferences.showTagChips && state.core.capabilities.tagNavigation
-            }?.let { tags ->
-                Spacer(Modifier.height(10.dp))
-                // Tag chips: tappable → a filtered library section (REMOTE only).
-                // Same tagNavigation gate as genres; tagItems carry a name + id
-                // but the library query filters tags by name, so name is all we pass.
-                DetailChipRow(
-                    chips = tags,
-                    key = { it.name },
-                    contentType = "tag",
-                    navigable = true,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.95f),
-                    label = { it.name },
-                    onClick = { tag ->
-                        callbacks.navigation.onNavigate(
-                            Route.LibrarySection(
-                                title = tag.name,
-                                tag = tag.name,
-                            ),
-                        )
-                    },
-                )
-            }
-
-            // DoesTheDogDie content warnings: severity chips for
-            // reported topics + green chips for tracked-but-unreported
-            // triggers; the header button opens the tracked-topic picker.
-            val contentWarnings = state.core.contentWarnings
-            if (contentWarnings != null && (contentWarnings.found || contentWarnings.confirmed)) {
-                var showDtddPicker by remember { mutableStateOf(false) }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.detail_content_warnings_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    TextButton(onClick = { showDtddPicker = true }) {
-                        Text(stringResource(Res.string.detail_dtdd_track_triggers))
-                    }
-                }
-                if (showDtddPicker) {
-                    DtddTrackedTriggersDialog(
-                        tracked = state.core.dtddTrackedTriggers,
-                        onDismiss = { showDtddPicker = false },
+        }
+        // The standalone external-ratings strip on its OWN row below the
+        // meta row — extracted from the meta FlowRow (see the grouping note
+        // at the criticRating declaration). The critic star stays in the
+        // meta row: pairing it with RatingsRow here nested a FlowRow in a
+        // FlowRow, and the inner row's full-width measure pushed the badges
+        // under the star, orphaning it anyway (device-verified). Chips
+        // deep-link to the provider when their source carries a url (the
+        // shared RatingsRow).
+        if (standaloneRatings) {
+            FadingItem {
+                Column {
+                    Spacer(Modifier.height(8.dp))
+                    RatingsRow(
+                        critics = state.core.externalRatings.critics,
+                        audience = state.core.externalRatings.audience,
+                        imdb = state.core.externalRatings.imdb,
+                        tmdb = state.core.externalRatings.tmdb,
+                        rtUrl = state.core.externalRatings.rtUrl,
+                        imdbUrl = state.core.externalRatings.imdbUrl,
+                        tmdbUrl = state.core.externalRatings.tmdbUrl,
+                        awards = state.core.externalRatings.awards,
                     )
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    contentWarnings.topics.forEach { topic ->
-                        val (container, content) = dtddSeverityColors(topic.severity)
-                        TagChip(
-                            label = "${topic.name} ${topic.yesPercent}% · ${topic.totalVotes}",
-                            containerColor = container,
-                            contentColor = content,
-                            enabled = false,
-                        )
-                    }
-                    dtddUnreportedTracked(state.core.dtddTrackedTriggers, contentWarnings).forEach { name ->
-                        TagChip(
-                            label = stringResource(Res.string.detail_dtdd_not_reported, name),
-                            containerColor = Color(0xFF2E7D32).copy(alpha = 0.85f),
-                            contentColor = Color.White,
-                            enabled = false,
-                        )
-                    }
-                }
             }
+        }
+    }
+}
 
-            // Wikidata detailed awards + chart ribbons.
-            val wikidataAwards = state.core.wikidataAwards
-            val awardRibbons = state.core.awardRibbons
-            if (wikidataAwards.isNotEmpty() || awardRibbons?.certifiedFresh == true || awardRibbons?.letterboxdRank != null) {
-                var awardsExpanded by remember { mutableStateOf(false) }
-                Spacer(Modifier.height(12.dp))
+/**
+ * Tier-2 compact eyebrow: series (› season) and the episode's S/E context
+ * collapsed into ONE muted line beside the poster, replacing the shipped two
+ * stacked rows (bright series row + standalone S2·E7 line). The whole line
+ * still navigates to the series when a series context exists.
+ */
+@Composable
+private fun Tier2HeaderEyebrow(item: MediaItem, callbacks: DetailContentCallbacks) {
+    val hasSeriesContext = showsParentSeriesContext(item.mediaType) && item.seriesId != null
+    val season = item.seasonNumber ?: item.parentId?.toIntOrNull()
+    val episode = item.episodeNumber ?: item.indexNumber
+    val episodeContext = buildString {
+        if (season != null) append("S$season")
+        if (episode != null) {
+            if (isNotEmpty()) append(" · ")
+            append("E$episode")
+        }
+    }
+    if (!hasSeriesContext && episodeContext.isBlank() && !item.isPlayed) return
+    val seriesNavFocusState = rememberTvFocusState(focusedScale = 1.02f)
+    FadingItem {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(ShapeCache.smooth8)
+                .then(if (hasSeriesContext) seriesNavFocusState.focusModifier else Modifier)
+                .then(if (hasSeriesContext) Modifier.tvFocusIndicator(seriesNavFocusState, ShapeCache.smooth8) else Modifier)
+                .clickable(enabled = hasSeriesContext) { item.seriesId?.let(callbacks.navigation.onNavigateToSeries) }
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (hasSeriesContext) {
                 Text(
-                    text = stringResource(Res.string.detail_wikidata_awards_title),
+                    text = item.seriesName ?: "Series",
+                    style = MaterialTheme.typography.titleSmall,
+                    // Tier-2 only: this line sits over artwork (see the
+                    // metaTextColor note in DetailHeaderIdentity).
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                val seasonLabel = if (item.mediaType == MediaType.SEASON) item.name else item.seasonName
+                seasonLabel?.let { seasonName ->
+                    Text(
+                        text = " › ",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    )
+                    Text(
+                        text = seasonName,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (episodeContext.isNotBlank()) {
+                    Text(
+                        text = " · $episodeContext",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            } else if (episodeContext.isNotBlank()) {
+                Text(
+                    text = episodeContext,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (item.isPlayed) {
+                Spacer(Modifier.width(8.dp))
+                EpisodeWatchedTag(label = stringResource(Res.string.detail_watched_badge))
+            }
+        }
+    }
+}
+
+/**
+ * The header's chip rows below the metadata row: genres, tags, content
+ * warnings, award ribbons, studios, and the local-series aggregate. Rendered
+ * by [DetailHeaderSection] on the shipped layout and under the synopsis by
+ * the tier-2 compact overview ([compactChips] shrinks the pills one step
+ * there). Every sub-block keeps its own gate and leading spacer.
+ */
+@Composable
+internal fun DetailHeaderChipsBlock(
+    state: DetailContentState,
+    callbacks: DetailContentCallbacks,
+    detail: MediaDetail,
+    item: MediaItem,
+    compactChips: Boolean,
+) {
+    val isBook = item.mediaType == MediaType.BOOK
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        item.genres.takeIf { it.isNotEmpty() && state.preferences.showGenreChips }?.let { genres ->
+            Spacer(Modifier.height(14.dp))
+            // Genre chips: tappable → a filtered library section (REMOTE only).
+            // LOCAL origin renders as non-clickable labels — gated by
+            // capabilities.tagNavigation so a local origin never offers a
+            // drill-in it can't fulfill. Mirrors the studio chip pattern.
+            val genreNavEnabled = state.core.capabilities.tagNavigation
+            DetailChipRow(
+                chips = genres,
+                key = { it },
+                contentType = "genre",
+                navigable = genreNavEnabled,
+                compact = compactChips,
+                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
+                label = { it },
+                onClick = { genre ->
+                    callbacks.navigation.onNavigate(
+                        Route.LibrarySection(
+                            title = genre,
+                            genre = genre,
+                        ),
+                    )
+                },
+            )
+        }
+
+        detail.tagItems.takeIf {
+            it.isNotEmpty() && state.preferences.showTagChips && state.core.capabilities.tagNavigation
+        }?.let { tags ->
+            Spacer(Modifier.height(10.dp))
+            // Tag chips: tappable → a filtered library section (REMOTE only).
+            // Same tagNavigation gate as genres; tagItems carry a name + id
+            // but the library query filters tags by name, so name is all we pass.
+            DetailChipRow(
+                chips = tags,
+                key = { it.name },
+                contentType = "tag",
+                navigable = true,
+                compact = compactChips,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.95f),
+                label = { it.name },
+                onClick = { tag ->
+                    callbacks.navigation.onNavigate(
+                        Route.LibrarySection(
+                            title = tag.name,
+                            tag = tag.name,
+                        ),
+                    )
+                },
+            )
+        }
+
+        // DoesTheDogDie content warnings: severity chips for
+        // reported topics + green chips for tracked-but-unreported
+        // triggers; the header button opens the tracked-topic picker.
+        val contentWarnings = state.core.contentWarnings
+        if (contentWarnings != null && (contentWarnings.found || contentWarnings.confirmed)) {
+            var showDtddPicker by remember { mutableStateOf(false) }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.detail_content_warnings_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { awardsExpanded = !awardsExpanded },
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                TextButton(onClick = { showDtddPicker = true }) {
+                    Text(stringResource(Res.string.detail_dtdd_track_triggers))
+                }
+            }
+            if (showDtddPicker) {
+                DtddTrackedTriggersDialog(
+                    tracked = state.core.dtddTrackedTriggers,
+                    onDismiss = { showDtddPicker = false },
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                contentWarnings.topics.forEach { topic ->
+                    val (container, content) = dtddSeverityColors(topic.severity)
+                    TagChip(
+                        label = "${topic.name} ${topic.yesPercent}% · ${topic.totalVotes}",
+                        containerColor = container,
+                        contentColor = content,
+                        enabled = false,
+                        compact = compactChips,
+                    )
+                }
+                dtddUnreportedTracked(state.core.dtddTrackedTriggers, contentWarnings).forEach { name ->
+                    TagChip(
+                        label = stringResource(Res.string.detail_dtdd_not_reported, name),
+                        containerColor = Color(0xFF2E7D32).copy(alpha = 0.85f),
+                        contentColor = Color.White,
+                        enabled = false,
+                        compact = compactChips,
+                    )
+                }
+            }
+        }
+
+        // Wikidata detailed awards + chart ribbons.
+        val wikidataAwards = state.core.wikidataAwards
+        val awardRibbons = state.core.awardRibbons
+        if (wikidataAwards.isNotEmpty() || awardRibbons?.certifiedFresh == true || awardRibbons?.letterboxdRank != null) {
+            var awardsExpanded by remember { mutableStateOf(false) }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(Res.string.detail_wikidata_awards_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { awardsExpanded = !awardsExpanded },
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 6.dp),
+            ) {
+                if (awardRibbons?.certifiedFresh == true) {
+                    TagChip(
+                        label = stringResource(Res.string.detail_ribbon_certified_fresh),
+                        containerColor = Color(0xFFB3261E).copy(alpha = 0.88f),
+                        contentColor = Color.White,
+                        enabled = false,
+                        compact = compactChips,
+                    )
+                }
+                awardRibbons?.letterboxdRank?.let { rank ->
+                    TagChip(
+                        label = stringResource(Res.string.detail_ribbon_letterboxd, rank),
+                        containerColor = Color(0xFF00C030).copy(alpha = 0.85f),
+                        contentColor = Color.Black,
+                        enabled = false,
+                        compact = compactChips,
+                    )
+                }
+            }
+            if (awardsExpanded) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(top = 6.dp),
                 ) {
-                    if (awardRibbons?.certifiedFresh == true) {
-                        TagChip(
-                            label = stringResource(Res.string.detail_ribbon_certified_fresh),
-                            containerColor = Color(0xFFB3261E).copy(alpha = 0.88f),
-                            contentColor = Color.White,
-                            enabled = false,
-                        )
-                    }
-                    awardRibbons?.letterboxdRank?.let { rank ->
-                        TagChip(
-                            label = stringResource(Res.string.detail_ribbon_letterboxd, rank),
-                            containerColor = Color(0xFF00C030).copy(alpha = 0.85f),
-                            contentColor = Color.Black,
-                            enabled = false,
+                    wikidataAwards.forEach { award ->
+                        val details = listOfNotNull(
+                            award.result.takeIf { it.isNotBlank() },
+                            award.year?.toString(),
+                            award.recipients.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                            award.works.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                        ).joinToString(" · ")
+                        Text(
+                            text = if (details.isBlank()) award.award else "${award.award} — $details",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
-                if (awardsExpanded) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(top = 6.dp),
-                    ) {
-                        wikidataAwards.forEach { award ->
-                            val details = listOfNotNull(
-                                award.result.takeIf { it.isNotBlank() },
-                                award.year?.toString(),
-                                award.recipients.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                                award.works.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                            ).joinToString(" · ")
-                            Text(
-                                text = if (details.isBlank()) award.award else "${award.award} — $details",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
             }
+        }
 
-            // No audio-language chip row: it duplicated the audio pill below
-            // (selected language + channels; every track is listed in the
-            // pill's picker sheet) and its tap fabricated a library TAG
-            // filter from a stream property — Jellyfin has no audio-language
-            // item filter, so taps dead-ended at "No results" unless the
-            // item happened to carry a user tag with the language's name.
+        // No audio-language chip row: it duplicated the audio pill below
+        // (selected language + channels; every track is listed in the
+        // pill's picker sheet) and its tap fabricated a library TAG
+        // filter from a stream property — Jellyfin has no audio-language
+        // item filter, so taps dead-ended at "No results" unless the
+        // item happened to carry a user tag with the language's name.
 
-            detail.studios.takeIf { it.isNotEmpty() && !isBook && state.preferences.showStudioChips }?.let { studios ->
-                Spacer(Modifier.height(10.dp))
-                // Studio chips: REMOTE keeps click -> StudioDetail; LOCAL
-                // (detail.item.studios names only, no server id) renders as
-                // non-clickable labels. Gated by capabilities.studioNavigation
-                // so a local origin never offers a drill-in it can't fulfill.
-                val studioNavEnabled = state.core.capabilities.studioNavigation
-                DetailChipRow(
-                    chips = studios,
-                    key = { it.id },
-                    contentType = "studio",
-                    navigable = studioNavEnabled,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.95f),
-                    lucide = Tabler.Outline.BuildingBroadcastTower,
-                    material = Tabler.Filled.BuildingBroadcastTower,
-                    emoji = "🏢",
-                    label = { it.name },
-                    onClick = { studio ->
-                        callbacks.navigation.onNavigate(
-                            Route.StudioDetail(studio.id, studio.name),
-                        )
-                    },
-                )
-            }
+        detail.studios.takeIf { it.isNotEmpty() && !isBook && state.preferences.showStudioChips }?.let { studios ->
+            Spacer(Modifier.height(10.dp))
+            // Studio chips: REMOTE keeps click -> StudioDetail; LOCAL
+            // (detail.item.studios names only, no server id) renders as
+            // non-clickable labels. Gated by capabilities.studioNavigation
+            // so a local origin never offers a drill-in it can't fulfill.
+            val studioNavEnabled = state.core.capabilities.studioNavigation
+            DetailChipRow(
+                chips = studios,
+                key = { it.id },
+                contentType = "studio",
+                navigable = studioNavEnabled,
+                compact = compactChips,
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.95f),
+                lucide = Tabler.Outline.BuildingBroadcastTower,
+                material = Tabler.Filled.BuildingBroadcastTower,
+                emoji = "🏢",
+                label = { it.name },
+                onClick = { studio ->
+                    callbacks.navigation.onNavigate(
+                        Route.StudioDetail(studio.id, studio.name),
+                    )
+                },
+            )
+        }
 
-            // ── Aggregate local-series header ("N episodes · size") ──
-            // Mirrors OfflineSeriesScreen. Rendered only for a local series
-            // (detailContext.seriesAggregate != null on a SERIES item). Placed
-            // in the title metadata block so the count is visible alongside
-            // genres/studios.
-            if (item.mediaType == MediaType.SERIES) {
-                state.core.detailContext?.seriesAggregate?.let { aggregate ->
-                    if (aggregate.downloadedEpisodeCount > 0 || aggregate.totalSizeBytes > 0L) {
-                        Spacer(Modifier.height(10.dp))
-                        FadingItem {
-                            val parts = buildList {
-                                if (aggregate.downloadedEpisodeCount > 0) {
-                                    add(
-                                        pluralStringResource(
-                                            Res.plurals.detail_episodes_count,
-                                            aggregate.downloadedEpisodeCount,
-                                            aggregate.downloadedEpisodeCount,
-                                        ),
-                                    )
-                                }
-                                if (aggregate.totalSizeBytes > 0L) {
-                                    add(aggregate.totalSizeBytes.formatBytes())
-                                }
+        // ── Aggregate local-series header ("N episodes · size") ──
+        // Mirrors OfflineSeriesScreen. Rendered only for a local series
+        // (detailContext.seriesAggregate != null on a SERIES item). Placed
+        // in the title metadata block so the count is visible alongside
+        // genres/studios.
+        if (item.mediaType == MediaType.SERIES) {
+            state.core.detailContext?.seriesAggregate?.let { aggregate ->
+                if (aggregate.downloadedEpisodeCount > 0 || aggregate.totalSizeBytes > 0L) {
+                    Spacer(Modifier.height(10.dp))
+                    FadingItem {
+                        val parts = buildList {
+                            if (aggregate.downloadedEpisodeCount > 0) {
+                                add(
+                                    pluralStringResource(
+                                        Res.plurals.detail_episodes_count,
+                                        aggregate.downloadedEpisodeCount,
+                                        aggregate.downloadedEpisodeCount,
+                                    ),
+                                )
                             }
-                            Text(
-                                text = parts.joinToString(" · "),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (aggregate.totalSizeBytes > 0L) {
+                                add(aggregate.totalSizeBytes.formatBytes())
+                            }
                         }
+                        Text(
+                            text = parts.joinToString(" · "),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -1158,12 +1413,35 @@ internal fun DetailHeaderSection(
 
 // ── Action row (delayIndex 1) ─────────────────────────────────────────────
 
+/**
+ * Whether [DetailHeaderChipsBlock] would render anything — the tier-2
+ * overview's chips-under-synopsis gate mirrors the block's own sub-gates so
+ * the slot only opens when a chip row exists.
+ */
+private fun detailHeaderHasChips(
+    state: DetailContentState,
+    detail: MediaDetail,
+    item: MediaItem,
+): Boolean {
+    val prefs = state.preferences
+    if (item.genres.isNotEmpty() && prefs.showGenreChips) return true
+    if (detail.tagItems.isNotEmpty() && prefs.showTagChips && state.core.capabilities.tagNavigation) return true
+    if (detail.studios.isNotEmpty() && item.mediaType != MediaType.BOOK && prefs.showStudioChips) return true
+    val warnings = state.core.contentWarnings
+    if (warnings != null && (warnings.found || warnings.confirmed)) return true
+    if (state.core.wikidataAwards.isNotEmpty()) return true
+    val ribbons = state.core.awardRibbons
+    if (ribbons?.certifiedFresh == true || ribbons?.letterboxdRank != null) return true
+    return false
+}
+
 @Composable
 internal fun DetailActionRowSection(
     delayIndex: Int,
     state: DetailContentState,
     callbacks: DetailContentCallbacks,
     contentFocusRequester: FocusRequester?,
+    tier2Compact: Boolean = false,
 ) {
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         DetailActionButtons(
@@ -1171,6 +1449,7 @@ internal fun DetailActionRowSection(
             callbacks = callbacks,
             vertical = false,
             contentFocusRequester = contentFocusRequester,
+            tier2Compact = tier2Compact,
         )
     }
 }
@@ -1281,6 +1560,7 @@ internal fun DetailOverviewSection(
     detail: MediaDetail,
     item: MediaItem,
     bodyContentPad: Dp,
+    tier2Compact: Boolean = false,
 ) {
     // External-link chips — the server's externalUrls first, then
     // TMDB/IMDb constructed from the provider ids, deduped by host so
@@ -1335,7 +1615,10 @@ internal fun DetailOverviewSection(
         (arrKindServers.isNotEmpty() || state.core.bazarrBridgeServers.isNotEmpty())
 
     val overview = item.overview?.takeIf { it.isNotBlank() }
-    if (overview == null && !showExternalLinks && !showArrStatus) return
+    // Tier-2 compact renders the header chip rows under the synopsis, so the
+    // slot must also open when only chips exist.
+    val showChips = tier2Compact && detailHeaderHasChips(state, detail, item)
+    if (overview == null && !showExternalLinks && !showArrStatus && !showChips) return
 
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         Column(
@@ -1359,8 +1642,19 @@ internal fun DetailOverviewSection(
                     )
                 }
             }
+            if (showChips) {
+                // Tier-2 compact: the header's chip rows live under the
+                // synopsis (they shipped above Play, ahead of the synopsis).
+                DetailHeaderChipsBlock(
+                    state = state,
+                    callbacks = callbacks,
+                    detail = detail,
+                    item = item,
+                    compactChips = true,
+                )
+            }
             if (showExternalLinks) {
-                if (overview != null) {
+                if (overview != null || showChips) {
                     Spacer(Modifier.height(12.dp))
                 }
                 FadingItem {
@@ -1368,6 +1662,7 @@ internal fun DetailOverviewSection(
                         links = externalLinks,
                         arrangement = Arrangement.spacedBy(12.dp),
                         downloadProgressFraction = state.core.arrProgressFraction,
+                        demoteToText = tier2Compact,
                     )
                 }
             }

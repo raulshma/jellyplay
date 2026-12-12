@@ -52,7 +52,6 @@ import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.isLanguageMatch
-import com.raulshma.jellyplay.core.model.mediaSpecChips
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -276,8 +275,9 @@ internal fun MediaInfoSection(
         val canPickAudio = audioOptions.size > 1
         val canPickSubtitle = subtitleOptions.size > 1
 
-        // The pills and their spec caption share a tighter rhythm than the
-        // section's own 12dp.
+        // The pills share a tighter rhythm than the section's own 12dp. (No
+        // spec-caption row follows them any more: resolution/codec/container
+        // duplicated the pills above and live in ⋮ → Technical Info.)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -308,25 +308,39 @@ internal fun MediaInfoSection(
                         null
                     }
 
-                // The audio pill carries the widest label ("UND · 5.1") —
-                // it takes the row's largest share so it never ellipsizes
-                // mid-word (V-26); quality/subtitle labels are short.
-                FadingItem(modifier = Modifier.weight(1.25f)) {
+                // The subtitle pill carries the widest label (full display
+                // titles like "Amharic") — it takes the row's largest share
+                // so it never ellipsizes mid-word; the audio label is the
+                // compact "ENG · 5.1" form.
+                FadingItem(modifier = Modifier.weight(1.1f)) {
                     QuickInfoPill(
                         icon = Tabler.Outline.WaveSine,
                         text = audioLabel,
                         onClick = audioOnClick,
+                        // Neutral resting tint even though tappable: the vivid
+                        // primary fill competed with the Play CTA directly
+                        // above it; the chevron is the affordance.
+                        containerColor = restingPillContainerColor(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
                 val subtitleLabel = remember(selectedSubtitle, subtitleOff) {
-                    selectedSubtitle
-                        ?.displayTitle
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { if (it.length > 10) it.take(10) + "…" else it }
-                        ?: selectedSubtitle?.language?.uppercase()?.take(3)
-                        ?: subtitleOff
+                    // No hard 10-char cut (which rendered "Am…" on device).
+                    // Long display titles ("American English", "Amharic
+                    // (srt)") collapse to their first word so the pill never
+                    // ellipsizes mid-word; the picker sheet shows the full
+                    // title. Single-word long titles fall back to the
+                    // language code.
+                    val title = selectedSubtitle?.displayTitle?.takeIf { it.isNotBlank() }
+                    when {
+                        title == null -> selectedSubtitle?.language?.uppercase()?.take(3) ?: subtitleOff
+                        title.length <= 12 -> title
+                        else -> title.substringBefore(' ')
+                            .takeIf { it.length >= 3 }
+                            ?: selectedSubtitle?.language?.uppercase()?.take(3)
+                            ?: title.take(12)
+                    }
                 }
 
                 val subtitleOnClick: (() -> Unit)? =
@@ -336,17 +350,18 @@ internal fun MediaInfoSection(
                         null
                     }
 
-                FadingItem(modifier = Modifier.weight(0.9f)) {
+                FadingItem(modifier = Modifier.weight(1.3f)) {
                     QuickInfoPill(
                         icon = Tabler.Outline.Subtitles,
                         text = subtitleLabel,
                         onClick = subtitleOnClick,
+                        // Neutral resting tint (see the audio pill above).
+                        containerColor = restingPillContainerColor(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
 
-            SpecCaption(videoStream = videoStream, audioStream = selectedAudio, container = container)
         }
 
         if (picker != null) {
@@ -500,49 +515,6 @@ internal fun MediaInfoSection(
 }
 
 /**
- * The picked version's spec caption — fine print of the pills above it. It
- * carries only what the page doesn't already show: no size or bitrate (the
- * header's) and no audio channels (the audio pill's). The one home for the
- * caption both media-info sections render; renders nothing when the picked
- * version has no spec to show.
- */
-@Composable
-private fun SpecCaption(videoStream: MediaStream?, audioStream: MediaStream?, container: String?) {
-    val parts = remember(videoStream, audioStream, container) {
-        mediaSpecChips(videoStream, audioStream, container)
-    }
-    if (parts.isNotEmpty()) {
-        // Rides the page's entrance fade one step behind its pills. Each part
-        // is its own mini-pill in the header metric pills' style (smooth4,
-        // onSurface 10% fill, labelMedium), the row centered under the track
-        // pills — the previous naked grey text line looked like stray fine
-        // print under the track pills.
-        FadingItem(delayIndex = 1) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                parts.forEach { part ->
-                    Box(
-                        modifier = Modifier
-                            .clip(ShapeCache.smooth4)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            text = part,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
  * Offline (local) media-info section: a single row of read-only quality + audio
  * badges (probed from the downloaded file) followed by the interactive local
  * subtitle pill, mirroring the remote [MediaInfoSection] badge row so the two
@@ -553,8 +525,7 @@ private fun SpecCaption(videoStream: MediaStream?, audioStream: MediaStream?, co
  * the audio pill has no picker. The subtitle pill opens the manifest-backed
  * local subtitle sheet (reusing [LocalSubtitleOptionRow]). Like the remote
  * section's pill it always renders; with no local subtitles it shows the OFF
- * label without a chevron or click handling. The row is followed by the picked
- * version's spec caption, as on the remote section.
+ * label without a chevron or click handling.
  * Gated by `capabilities.localStreamInfo` at the call site.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -617,7 +588,7 @@ internal fun LocalMediaInfoSection(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    FadingItem(modifier = Modifier.weight(1.25f)) {
+                    FadingItem(modifier = Modifier.weight(1.1f)) {
                         QuickInfoPill(
                             icon = Tabler.Outline.WaveSine,
                             text = audioLabel,
@@ -632,7 +603,7 @@ internal fun LocalMediaInfoSection(
                         null
                     }
 
-                FadingItem(modifier = Modifier.weight(0.9f)) {
+                FadingItem(modifier = Modifier.weight(1.3f)) {
                     QuickInfoPill(
                         icon = Tabler.Outline.Subtitles,
                         text = subtitleLabel,
@@ -643,7 +614,6 @@ internal fun LocalMediaInfoSection(
                 }
             }
 
-            SpecCaption(videoStream = videoStream, audioStream = defaultAudio, container = container)
         }
 
         if (subtitleSheetOpen) {
@@ -885,15 +855,15 @@ internal fun QuickInfoPill(
                         .clickable { onClick() }
                 } else Modifier
             )
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(15.dp),
         )
         Text(
             text = text,
@@ -908,7 +878,7 @@ internal fun QuickInfoPill(
                 imageVector = Tabler.Outline.ChevronDown,
                 contentDescription = null,
                 tint = contentColor.copy(alpha = 0.8f),
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(12.dp),
             )
         }
     }

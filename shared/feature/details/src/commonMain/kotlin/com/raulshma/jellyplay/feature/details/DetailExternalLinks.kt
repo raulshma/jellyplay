@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,9 +81,60 @@ internal fun DetailExternalLinksRow(
         Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     /** Live *arr download fraction; null renders no chip. */
     downloadProgressFraction: Float? = null,
+    /**
+     * Tier-2 compact detail: render the links as a quiet muted text row
+     * (·-separated, still tappable) instead of pill chips, so the row stops
+     * competing with the genre chips above it. The download fraction, when
+     * present, becomes a leading muted text segment. Default false keeps
+     * the chip row every other surface renders.
+     */
+    demoteToText: Boolean = false,
 ) {
     if (links.isEmpty() && downloadProgressFraction == null) return
     val uriHandler = LocalUriHandler.current
+
+    if (demoteToText) {
+        FlowRow(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            downloadProgressFraction?.let { fraction ->
+                Text(
+                    text = stringResource(
+                        Res.string.detail_arr_downloading_percent,
+                        (fraction.coerceIn(0f, 1f) * 100).toInt(),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            }
+            links.forEachIndexed { index, link ->
+                if (index > 0 || downloadProgressFraction != null) {
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+                Text(
+                    text = link.name.ifBlank { externalLinkHost(link.url) ?: link.url },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .focusIndicator(ShapeCache.smooth8)
+                        .clickable { uriHandler.openUri(link.url) }
+                        .padding(horizontal = 2.dp, vertical = 4.dp),
+                )
+            }
+        }
+        return
+    }
 
     FlowRow(
         modifier = modifier.fillMaxWidth(),

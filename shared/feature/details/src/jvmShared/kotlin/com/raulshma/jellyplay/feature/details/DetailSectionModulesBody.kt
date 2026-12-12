@@ -69,6 +69,7 @@ internal object ActionRowSectionModule : DetailSectionModule {
             state = scope.state,
             callbacks = scope.callbacks,
             contentFocusRequester = scope.contentFocusRequester,
+            tier2Compact = scope.tier2Compact,
         )
     }
 }
@@ -160,6 +161,7 @@ internal object OverviewSectionModule : DetailSectionModule {
             detail = scope.detail,
             item = scope.item,
             bodyContentPad = scope.bodyContentPad,
+            tier2Compact = scope.tier2Compact,
         )
     }
 }

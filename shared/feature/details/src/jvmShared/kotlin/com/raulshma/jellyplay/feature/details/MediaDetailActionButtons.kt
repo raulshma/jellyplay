@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.filled.Heart
+import com.composables.icons.tabler.filled.PlayerPlay
 import com.composables.icons.tabler.outline.ArrowsShuffle
 import com.composables.icons.tabler.outline.Book
 import com.composables.icons.tabler.outline.ChevronDown
@@ -95,6 +96,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_skip_av
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_delete_downloads
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_download
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_shuffle_playlist
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_up_next
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_version_select
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -120,6 +122,13 @@ internal fun DetailActionButtons(
     modifier: Modifier = Modifier,
     vertical: Boolean = false,
     contentFocusRequester: FocusRequester? = null,
+    /**
+     * Tier-2 compact-phone header: Play fills the row width (instead of the
+     * fixed 200dp), uses the filled glyph, and drops the target label's
+     * "S2:E7" suffix (the eyebrow already names the episode). Horizontal
+     * branch only; the vertical rail never sets it.
+     */
+    tier2Compact: Boolean = false,
 ) {
     val detail = state.core.detail ?: return
     val item = detail.item
@@ -212,7 +221,19 @@ internal fun DetailActionButtons(
         isReadableBook && bookPage != null -> stringResource(Res.string.detail_continue_page, bookPage)
         isReadableBook && bookPercent != null -> stringResource(Res.string.detail_continue_percent, bookPercent)
         isReadableBook || isFormatUnknownBook -> stringResource(Res.string.detail_read)
-        target != null -> target.label
+        target != null -> if (tier2Compact) {
+            // Tier-2 compact: the eyebrow beside the poster already names the
+            // episode, so the CTA drops its "S2:E7" suffix. Replay has no
+            // generic string — it keeps its suffixed label.
+            when (target.labelKind) {
+                LabelKind.RESUME_EPISODE -> stringResource(Res.string.detail_play_resume)
+                LabelKind.PLAY_EPISODE -> stringResource(Res.string.detail_play_play)
+                LabelKind.NEXT_UP_EPISODE -> stringResource(Res.string.detail_up_next)
+                else -> target.label
+            }
+        } else {
+            target.label
+        }
         isResolvingSeriesTarget -> stringResource(Res.string.detail_play_finding_episode)
         hasNoEpisodes -> stringResource(Res.string.detail_play_no_episodes_available)
         isSeriesLike -> stringResource(Res.string.detail_play_no_episodes)
@@ -389,12 +410,17 @@ internal fun DetailActionButtons(
             val markHFocusState = rememberTvFocusState(focusedScale = 1.08f)
             val favoriteHFocusState = rememberTvFocusState(focusedScale = 1.08f)
 
-            FadingItem {
+            FadingItem(modifier = if (tier2Compact) Modifier.weight(1f) else Modifier) {
                 if (!isFolder && (isReadableBook || isFormatUnknownBook || !isBook)) {
                     PlayButton(
                         style = PlayButtonStyle.Horizontal,
                         label = playLabel,
-                        icon = if (isBook) Tabler.Outline.Book else Tabler.Outline.PlayerPlay,
+                        icon = when {
+                            isBook -> Tabler.Outline.Book
+                            tier2Compact -> Tabler.Filled.PlayerPlay
+                            else -> Tabler.Outline.PlayerPlay
+                        },
+                        fillWidth = tier2Compact,
                         canPlayPrimary = canPlayPrimary,
                         progress = progress,
                         playScale = playScale,
@@ -623,6 +649,8 @@ private fun PlayButton(
     contentFocusRequester: FocusRequester?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Horizontal-only: fill the row's remaining width instead of the fixed 200dp (tier-2 compact). */
+    fillWidth: Boolean = false,
 ) {
     val isTv = LocalTvMode.current
     val playFocusState = rememberTvFocusState(focusedScale = 1.05f)
@@ -654,6 +682,8 @@ private fun PlayButton(
 
     val baseModifier = if (style == PlayButtonStyle.Vertical) {
         Modifier.fillMaxWidth().height(if (expressive) 48.dp else 52.dp)
+    } else if (fillWidth) {
+        Modifier.fillMaxWidth().height(56.dp)
     } else {
         Modifier.height(56.dp).width(200.dp)
     }
@@ -854,18 +884,22 @@ private fun FavoriteButton(
  * @param hasIntro true when an INTRO segment was resolved.
  * @param hasCredits true when an OUTRO (credits) segment was resolved.
  */
+/** The skip-availability label, or null when neither segment resolved. */
+@Composable
+internal fun segmentAvailabilityLabel(hasIntro: Boolean, hasCredits: Boolean): String? = when {
+    !hasIntro && !hasCredits -> null
+    hasIntro && hasCredits -> stringResource(Res.string.detail_skip_available_both)
+    hasIntro -> stringResource(Res.string.detail_skip_available_intro)
+    else -> stringResource(Res.string.detail_skip_available_credits)
+}
+
 @Composable
 internal fun SegmentAvailabilityChip(
     hasIntro: Boolean,
     hasCredits: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (!hasIntro && !hasCredits) return
-    val label = when {
-        hasIntro && hasCredits -> stringResource(Res.string.detail_skip_available_both)
-        hasIntro -> stringResource(Res.string.detail_skip_available_intro)
-        else -> stringResource(Res.string.detail_skip_available_credits)
-    }
+    val label = segmentAvailabilityLabel(hasIntro, hasCredits) ?: return
     Box(
         modifier = modifier
             .clip(ShapeCache.smooth8)

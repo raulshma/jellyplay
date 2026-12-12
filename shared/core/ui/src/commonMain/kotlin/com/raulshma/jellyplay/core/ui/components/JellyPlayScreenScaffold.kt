@@ -248,8 +248,12 @@ private fun ScreenTitle(text: String, isCollapsing: Boolean = false) {
  * light themes and erases the icon exactly when there is no artwork behind it
  * (gh-228). Paired with white icon tints; theme-owned `onSurface` chrome
  * (solid-background screens) must not use it.
+ *
+ * Alpha 0.5, not the shipped 0.3: at 0.3 a white glyph over bright artwork
+ * (pale skin tones, sky) measured under the 3:1 non-text contrast floor —
+ * the detail overflow dots all but vanished on light backdrops.
  */
-val ArtworkIconScrim: Color = Color.Black.copy(alpha = 0.3f)
+val ArtworkIconScrim: Color = Color.Black.copy(alpha = 0.5f)
 
 @Composable
 fun CircleBgBackButton(

@@ -316,5 +316,32 @@ internal fun DetailBackdrop(
                     }
                 },
         )
+
+        // Top-edge scrim behind the status bar: the system time/battery
+        // icons draw over this backdrop's top strip with no app scrim
+        // behind them, so a bright-topped artwork washed them out
+        // (device pass). A 64dp fade in the animated body colour — inside
+        // the parallax Box, so it fades with the backdrop as the top bar
+        // solidifies over it. Deliberately independent of the backdrop-dim
+        // multiplier for the same reason as the tier-2 identity scrim.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .drawWithCache {
+                    val topScrimColor = backgroundColorState.value
+                    val topScrimBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            topScrimColor.copy(alpha = 0.45f),
+                            Color.Transparent,
+                        ),
+                        startY = 0f,
+                        endY = size.height,
+                    )
+                    onDrawBehind {
+                        drawRect(topScrimBrush)
+                    }
+                },
+        )
     }
 }

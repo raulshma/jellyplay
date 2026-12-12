@@ -155,6 +155,28 @@ private val PINNED_SECTION_KINDS: Set<DetailSectionKind> = setOf(
  * in canonical order, regardless of the stored tokens. Pure → directly
  * unit-testable.
  */
+/**
+ * The tier-2 compact default: the stream-info slot
+ * ([DetailSectionKind.MEDIA_INFO] — the quality/audio/subtitle pills) sits
+ * directly under the Play row, ahead of the synopsis
+ * ([DetailSectionKind.OVERVIEW]) — poster/title → Play → stream pills →
+ * synopsis. Applied by the portrait body only when the user stores NO custom
+ * section order — a stored permutation always wins verbatim. No-op when
+ * either kind is absent or the media-info slot already precedes the overview
+ * (the canonical order). Pure → directly unit-testable.
+ */
+internal fun mediaInfoBeforeOverview(
+    sections: List<DetailSectionKind>,
+): List<DetailSectionKind> {
+    val overviewIndex = sections.indexOf(DetailSectionKind.OVERVIEW)
+    val mediaInfoIndex = sections.indexOf(DetailSectionKind.MEDIA_INFO)
+    if (overviewIndex < 0 || mediaInfoIndex < 0 || mediaInfoIndex < overviewIndex) return sections
+    val reordered = sections.toMutableList()
+    val mediaInfo = reordered.removeAt(mediaInfoIndex)
+    reordered.add(overviewIndex, mediaInfo)
+    return reordered
+}
+
 internal fun applyDetailSectionOrder(
     admitted: List<DetailSectionKind>,
     orderTokens: List<String>,

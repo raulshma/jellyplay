@@ -195,7 +195,9 @@ fun ParentalRatingPill(
     }
     val containerColor = colors?.container ?: MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
     val contentColor = colors?.content ?: MaterialTheme.colorScheme.onSurface
-    val borderColor = colors?.border ?: MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    // 0.75 (not the shipped 0.45): over artwork the neutral pill's outline
+    // nearly vanished, leaving the text floating on the container fill.
+    val borderColor = colors?.border ?: MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
 
     Surface(
         modifier = modifier,

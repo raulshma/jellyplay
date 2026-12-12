@@ -36,9 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,6 +75,12 @@ internal enum class DetailOptionsMenu {
     Dropdown,
     TvSheet,
 }
+
+/**
+ * How far below the collapsed bar the top-bar container colour fades to
+ * transparent (see the brush in [DetailTopBar]).
+ */
+private val detailTopBarFadeHeight = 40.dp
 
 /** The surface fork (formerly inline in the overflow button's onClick). */
 internal fun detailOptionsMenuForTv(isTv: Boolean): DetailOptionsMenu =
@@ -111,7 +118,7 @@ internal fun DetailTopBar(
     onOptionsMenuOpenChange: (Boolean) -> Unit = {},
 ) {
     // Per-frame values are read as State refs: the container colour inside the
-    // drawBehind below, the collapse progress inside the title's graphicsLayer,
+    // drawWithCache below, the collapse progress inside the title's graphicsLayer,
     // and threshold decisions behind a derived boolean that recomposes only on
     // the flip (never per collapse-animation tick).
     val scrollCollapsedState = scrollState.scrollCollapsedState
@@ -125,10 +132,39 @@ internal fun DetailTopBar(
         onOptionsMenuOpenChange(optionsMenu != null)
     }
 
+    // The container colour fades to transparent over the bottom
+    // [detailTopBarFadeHeight] instead of ending in a hard rect edge at the
+    // bar's bottom: a solid rect read as an abrupt line across the backdrop
+    // as soon as the scroll fraction lifted it off transparent. The extra
+    // height is bottom padding on the bar's box (no input/focus surface), so
+    // the brush stays solid through the whole bar — title and icons never
+    // ghost against scrolling content — and only its tail below the bar
+    // fades. drawWithCache rebuilds the brush only when the container colour
+    // actually changes, mirroring DetailBackdrop's scrim.
+    val topBarFadeHeight = detailTopBarFadeHeight
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { drawRect(containerColorState.value) },
+            .drawWithCache {
+                val containerColor = containerColorState.value
+                val fadePx = topBarFadeHeight.toPx()
+                val solidEndFraction = if (size.height > fadePx) {
+                    (size.height - fadePx) / size.height
+                } else {
+                    0f
+                }
+                val containerBrush = Brush.verticalGradient(
+                    0f to containerColor,
+                    solidEndFraction to containerColor,
+                    1f to Color.Transparent,
+                    startY = 0f,
+                    endY = size.height,
+                )
+                onDrawBehind {
+                    drawRect(containerBrush)
+                }
+            }
+            .padding(bottom = topBarFadeHeight),
     ) {
         MediumTopAppBar(
             title = {
