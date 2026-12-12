@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -56,7 +57,10 @@ import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.PlayerTrackNext
 import com.composables.icons.tabler.outline.Trash
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
 import com.raulshma.jellyplay.core.model.MediaDetail
@@ -635,12 +639,21 @@ private fun PlayButton(
     DisposableEffect(Unit) {
         onDispose { trailerFocusPort.playTargetFocused = false }
     }
-    val shape = if (style == PlayButtonStyle.Vertical) ShapeCache.smooth14 else ShapeCache.smooth16
+    // Expressive paints Play as the design's flat neutral pill: ctaNeutral
+    // fill with onCtaNeutral ink at 48dp, full-pill geometry.
+    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
+    val shape = if (expressive) {
+        CircleShape
+    } else if (style == PlayButtonStyle.Vertical) {
+        ShapeCache.smooth14
+    } else {
+        ShapeCache.smooth16
+    }
     val iconSize = if (style == PlayButtonStyle.Vertical) 22.dp else 24.dp
     val spacerSize = if (style == PlayButtonStyle.Vertical) 6.dp else 8.dp
 
     val baseModifier = if (style == PlayButtonStyle.Vertical) {
-        Modifier.fillMaxWidth().height(52.dp)
+        Modifier.fillMaxWidth().height(if (expressive) 48.dp else 52.dp)
     } else {
         Modifier.height(56.dp).width(200.dp)
     }
@@ -649,9 +662,13 @@ private fun PlayButton(
         modifier = modifier.then(baseModifier)
             .clip(shape)
             .background(
-                if (isTv && playFocusState.isFocused) MaterialTheme.colorScheme.onPrimary
-                else if (canPlayPrimary) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                when {
+                    isTv && playFocusState.isFocused -> MaterialTheme.colorScheme.onPrimary
+                    expressive && canPlayPrimary -> ExpressiveColors.ctaNeutral
+                    expressive -> ExpressiveColors.ctaNeutral.copy(alpha = 0.45f)
+                    canPlayPrimary -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                },
             )
             .then(
                 contentFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier,
@@ -677,17 +694,26 @@ private fun PlayButton(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val playContentColor = when {
+                isTv && playFocusState.isFocused -> MaterialTheme.colorScheme.primary
+                expressive -> ExpressiveColors.onCtaNeutral
+                else -> MaterialTheme.colorScheme.onPrimary
+            }
             Icon(
                 icon,
                 contentDescription = null,
                 modifier = Modifier.size(iconSize),
-                tint = if (isTv && playFocusState.isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                tint = playContentColor,
             )
             Spacer(Modifier.size(spacerSize))
             Text(
                 label,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isTv && playFocusState.isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                style = if (expressive) {
+                    MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
+                color = playContentColor,
             )
         }
     }
@@ -706,7 +732,10 @@ private fun MarkWatchedButton(
 ) {
     val confirmHaptic = rememberConfirmHaptic()
     val isTv = LocalTvMode.current
-    val shape = if (style == IconButtonStyle.Vertical) ShapeCache.smooth12 else ShapeCache.smooth16
+    // Expressive's secondary tiles sit on surfaceContainerHigh at the
+    // design's rounded-md (16dp) — tonal steps, no translucent wash.
+    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
+    val shape = if (style == IconButtonStyle.Vertical && !expressive) ShapeCache.smooth12 else ShapeCache.smooth16
     val baseModifier = if (style == IconButtonStyle.Vertical) {
         Modifier.fillMaxWidth().height(48.dp)
     } else {
@@ -717,7 +746,10 @@ private fun MarkWatchedButton(
         contentAlignment = Alignment.Center,
         modifier = baseModifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
+            .background(
+                if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+            )
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(focusState.focusModifier)
             .then(Modifier.tvFocusIndicator(focusState, shape))
@@ -747,7 +779,8 @@ private fun FavoriteButton(
     onClick: () -> Unit,
 ) {
     val confirmHaptic = rememberConfirmHaptic()
-    val shape = if (style == IconButtonStyle.Vertical) ShapeCache.smooth12 else ShapeCache.smooth16
+    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
+    val shape = if (style == IconButtonStyle.Vertical && !expressive) ShapeCache.smooth12 else ShapeCache.smooth16
     val baseModifier = if (style == IconButtonStyle.Vertical) {
         Modifier.fillMaxWidth().height(48.dp)
     } else {
@@ -763,7 +796,10 @@ private fun FavoriteButton(
         contentAlignment = Alignment.Center,
         modifier = baseModifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
+            .background(
+                if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+            )
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(focusState.focusModifier)
             .then(Modifier.tvFocusIndicator(focusState, shape))

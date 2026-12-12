@@ -29,6 +29,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveMonoStyle
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -156,8 +159,24 @@ internal fun TvControllableSeekBar(
 
     val progress = seekController.progress(currentPosition)
 
-    val activeColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+    // Expressive paints the scrubber on primaryContainer over the
+    // surfaceContainerHighest track, with Fira Code mono timestamps
+    // (the design's mono-sm token).
+    val expressiveSeek = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
+    val activeColor = if (expressiveSeek) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
+    val trackColor = if (expressiveSeek) {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+    }
+    val timestampStyle = if (expressiveSeek) {
+        ExpressiveMonoStyle
+    } else {
+        MaterialTheme.typography.labelSmall.copy(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium,
+        )
+    }
     val isActive = isPressed || isDragging || (isTv && isSeekBarFocused)
     // The style knob scales the stock geometry — TALL ≈ 1.75x the track
     // thickness (and the thumb with it, so the head stays proportional).
@@ -543,10 +562,7 @@ internal fun TvControllableSeekBar(
                 if (seekPreviewTime) {
                     Text(
                         formatDuration(displayMs),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style = timestampStyle,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -566,10 +582,7 @@ internal fun TvControllableSeekBar(
             ) {
                 Text(
                     currentPositionText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
-                    ),
+                    style = timestampStyle,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                 )
                 // The buffered-percentage readout sits BETWEEN the pair —
@@ -579,10 +592,7 @@ internal fun TvControllableSeekBar(
                 if (bufferPercentText != null) {
                     Text(
                         bufferPercentText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style = timestampStyle,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     )
                 }
@@ -593,10 +603,7 @@ internal fun TvControllableSeekBar(
                 }
                 Text(
                     endLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
-                    ),
+                    style = timestampStyle,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                 )
             }

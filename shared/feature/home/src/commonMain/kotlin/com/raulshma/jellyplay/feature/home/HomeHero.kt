@@ -83,8 +83,11 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
 import com.raulshma.jellyplay.core.designsystem.theme.FancyTransitionEasing
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.formatFixed
 import com.raulshma.jellyplay.core.model.hasPlaybackPosition
@@ -384,6 +387,10 @@ fun HeroHeader(
     onChromeRevealRequest: () -> Unit = {},
 ) {
     val isTv = LocalTvMode.current
+    // Expressive hero treatments (display token title, flat neutral Play
+    // pill) fold off the one variant read here — title and actions below
+    // live in sibling scopes that cannot see a block-local declaration.
+    val expressiveHero = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
     val adaptiveInfo = LocalAdaptiveInfo.current
     // The resolved posture's reduced-motion fold (animation suppression OR
     // the accessibility flag — at all-AUTO exactly the legacy
@@ -853,17 +860,29 @@ fun HeroHeader(
                 Spacer(Modifier.height(6.dp))
             }
 
+            // Expressive's hero title is the design's display-lg-mobile
+            // token (32/36 semibold) verbatim — no weight/tracking overrides.
             Text(
                 text = headline?.takeIf { it.isNotBlank() } ?: item.name,
-                style = MaterialTheme.typography.displayMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1.5).sp,
-                    shadow = androidx.compose.ui.graphics.Shadow(
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                        offset = androidx.compose.ui.geometry.Offset(2f, 4f),
-                        blurRadius = 8f
+                style = if (expressiveHero) {
+                    MaterialTheme.typography.displaySmall.copy(
+                        shadow = androidx.compose.ui.graphics.Shadow(
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                            offset = androidx.compose.ui.geometry.Offset(2f, 4f),
+                            blurRadius = 8f
+                        )
                     )
-                ),
+                } else {
+                    MaterialTheme.typography.displayMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.5).sp,
+                        shadow = androidx.compose.ui.graphics.Shadow(
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                            offset = androidx.compose.ui.geometry.Offset(2f, 4f),
+                            blurRadius = 8f
+                        )
+                    )
+                },
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -988,7 +1007,7 @@ fun HeroHeader(
 
                 Box(
                     modifier = Modifier
-                        .height(48.dp)
+                        .height(if (expressiveHero) 44.dp else 48.dp)
                         .tvFocusIndicator(playTvFocusState, ShapeCache.smoothPill, Color.White)
                         .graphicsLayer { scaleX = playScaleState.value; scaleY = playScaleState.value }
                 ) {
@@ -1003,18 +1022,29 @@ fun HeroHeader(
                                     scaleY = playPulseScaleState.value
                                     alpha = playPulseAlphaState.value
                                 }
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), ShapeCache.smoothPill)
+                                .background(
+                                    (if (expressiveHero) ExpressiveColors.ctaNeutral else MaterialTheme.colorScheme.primary)
+                                        .copy(alpha = 0.5f),
+                                    ShapeCache.smoothPill,
+                                )
                         )
                     }
 
-                    val primaryColor = MaterialTheme.colorScheme.primary
-                    val playGradientBrush = remember(primaryColor) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                primaryColor,
-                                primaryColor.copy(alpha = 0.85f),
+                    // Expressive reserves the flat neutral CTA for Play
+                    // (no gradient): ctaNeutral fill, onCtaNeutral ink.
+                    val primaryColor = if (expressiveHero) ExpressiveColors.ctaNeutral else MaterialTheme.colorScheme.primary
+                    val playContentColor = if (expressiveHero) ExpressiveColors.onCtaNeutral else MaterialTheme.colorScheme.onPrimary
+                    val playGradientBrush = remember(primaryColor, expressiveHero) {
+                        if (expressiveHero) {
+                            Brush.verticalGradient(colors = listOf(primaryColor, primaryColor))
+                        } else {
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    primaryColor,
+                                    primaryColor.copy(alpha = 0.85f),
+                                )
                             )
-                        )
+                        }
                     }
                     Box(
                         modifier = Modifier
@@ -1033,21 +1063,25 @@ fun HeroHeader(
                                 indication = null,
                                 onClick = onClick,
                             )
-                            .padding(horizontal = 28.dp),
+                            .padding(horizontal = if (expressiveHero) 24.dp else 28.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(
                                 Tabler.Outline.PlayerPlay,
                                 contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(if (expressiveHero) 20.dp else 22.dp),
+                                tint = playContentColor,
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 if (hasProgress) stringResource(Res.string.home_resume) else stringResource(Res.string.home_play),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = if (expressiveHero) {
+                                    MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                } else {
+                                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                },
+                                color = playContentColor,
                             )
                         }
                     }

@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Search
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.feedback.rememberSelectionTickHaptic
 import com.raulshma.jellyplay.navigation.NavIcon
@@ -61,6 +63,26 @@ fun ExpressiveFloatingNavigationBar(
     val searchEntry = routes.entries.find { it.key is Route.Search }
     val mainRoutes = routes.filterKeys { it !is Route.Search }
 
+    // Expressive paints the design's dual-pill chrome: surfaceContainer at
+    // 90% under a 1dp outlineVariant/40 ghost border, no shadow (tonal
+    // layering), and the active tab on secondaryContainer with primary ink.
+    val scheme = MaterialTheme.colorScheme
+    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
+    val pillAlpha = if (expressive) 0.90f else 0.85f
+    val pillBorderColor = if (expressive) {
+        scheme.outlineVariant.copy(alpha = 0.4f)
+    } else {
+        scheme.onSurface.copy(alpha = 0.08f)
+    }
+    val pillShadow = if (expressive) 0.dp else 6.dp
+    val pillTonal = if (expressive) 0.dp else 2.dp
+    val pillTonalMore = if (expressive) 0.dp else 3.dp
+    val activeContainer = if (expressive) scheme.secondaryContainer else scheme.primaryContainer.copy(alpha = 0.85f)
+    val activeContent = if (expressive) scheme.primary else scheme.onPrimaryContainer
+    val utilityContent = if (expressive) scheme.onSurfaceVariant else scheme.onSurface
+    val utilitySelectedBg = if (expressive) scheme.secondaryContainer else scheme.primaryContainer
+    val navIconSize = if (expressive) 20.dp else 24.dp
+
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -69,12 +91,12 @@ fun ExpressiveFloatingNavigationBar(
             // ── 1. Main Navigation Capsule Pill ──
             Surface(
                 shape = ShapeCache.smoothPill,
-                color = containerColor.copy(alpha = 0.85f),
-                tonalElevation = 2.dp,
-                shadowElevation = 6.dp,
+                color = containerColor.copy(alpha = pillAlpha),
+                tonalElevation = pillTonal,
+                shadowElevation = pillShadow,
                 border = BorderStroke(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    color = pillBorderColor
                 ),
                 modifier = Modifier.height(56.dp)
             ) {
@@ -94,13 +116,13 @@ fun ExpressiveFloatingNavigationBar(
                             val selectionTick = rememberSelectionTickHaptic()
                             val selected = route == currentTopLevel
                             val activeContainerColor = if (selected) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                activeContainer
                             } else {
                                 Color.Transparent
                             }
                             val contentColor by animateColorAsState(
                                 targetValue = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    activeContent
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -138,13 +160,17 @@ fun ExpressiveFloatingNavigationBar(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    NavIcon(route, label, selected = selected, tint = contentColor, iconSize = 24.dp)
+                                    NavIcon(route, label, selected = selected, tint = contentColor, iconSize = navIconSize)
                                     if (shouldShowLabel) {
                                         Text(
                                             text = label,
                                             color = contentColor,
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            fontWeight = when {
+                                                !selected -> FontWeight.Medium
+                                                expressive -> FontWeight.SemiBold
+                                                else -> FontWeight.Bold
+                                            },
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -164,25 +190,25 @@ fun ExpressiveFloatingNavigationBar(
                 val isSearchSelected = currentTopLevel is Route.Search
                 val searchTint by animateColorAsState(
                     targetValue = if (isSearchSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        activeContent
                     } else {
-                        MaterialTheme.colorScheme.onSurface
+                        utilityContent
                     },
                     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                     label = "searchIconTint",
                 )
                 val moreTint by animateColorAsState(
                     targetValue = if (isOverflowExpanded) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        activeContent
                     } else {
-                        MaterialTheme.colorScheme.onSurface
+                        utilityContent
                     },
                     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                     label = "moreIconTint",
                 )
                 val searchBg by animateColorAsState(
                     targetValue = if (isSearchSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        utilitySelectedBg
                     } else {
                         Color.Transparent
                     },
@@ -191,7 +217,7 @@ fun ExpressiveFloatingNavigationBar(
                 )
                 val moreBg by animateColorAsState(
                     targetValue = if (isOverflowExpanded) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        utilitySelectedBg
                     } else {
                         Color.Transparent
                     },
@@ -201,12 +227,12 @@ fun ExpressiveFloatingNavigationBar(
 
                 Surface(
                     shape = ShapeCache.smoothPill,
-                    color = containerColor.copy(alpha = 0.85f),
-                    tonalElevation = 3.dp,
-                    shadowElevation = 6.dp,
+                    color = containerColor.copy(alpha = pillAlpha),
+                    tonalElevation = pillTonalMore,
+                    shadowElevation = pillShadow,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        color = pillBorderColor,
                     ),
                     modifier = Modifier.height(56.dp),
                 ) {
@@ -262,9 +288,9 @@ fun ExpressiveFloatingNavigationBar(
                 // No Search route in this nav set — still expose "More".
                 val moreFabColor by animateColorAsState(
                     targetValue = if (isOverflowExpanded) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        utilitySelectedBg
                     } else {
-                        containerColor.copy(alpha = 0.85f)
+                        containerColor.copy(alpha = pillAlpha)
                     },
                     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                     label = "moreFabColor",
@@ -272,11 +298,11 @@ fun ExpressiveFloatingNavigationBar(
                 Surface(
                     shape = CircleShape,
                     color = moreFabColor,
-                    tonalElevation = 3.dp,
-                    shadowElevation = 6.dp,
+                    tonalElevation = pillTonalMore,
+                    shadowElevation = pillShadow,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        color = pillBorderColor,
                     ),
                     modifier = Modifier
                         .size(56.dp)
@@ -291,9 +317,9 @@ fun ExpressiveFloatingNavigationBar(
                         MoreToggleIcon(
                             isExpanded = isOverflowExpanded,
                             tint = if (isOverflowExpanded) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+                                activeContent
                             } else {
-                                MaterialTheme.colorScheme.onSurface
+                                utilityContent
                             },
                             badgeCount = downloadCount,
                         )

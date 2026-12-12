@@ -60,7 +60,9 @@ import com.composables.icons.tabler.outline.Star
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.detailCardBorder
 import com.raulshma.jellyplay.core.model.MediaDetail
@@ -257,7 +259,10 @@ internal fun DetailContentBody(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            // Expressive section rhythm: the design's 28dp section token.
+            verticalArrangement = Arrangement.spacedBy(
+                if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) ExpressiveSpacing.section else 24.dp,
+            ),
         ) {
             admittedSections.forEach { section ->
                 // Key each slot by its kind so a membership change on item

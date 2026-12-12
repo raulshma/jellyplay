@@ -165,7 +165,7 @@ private fun accentIdFor(variant: ThemeVariant, preferences: AppearanceScreenPref
     ThemeVariant.AURORA -> preferences.auroraAccent
     ThemeVariant.SAKURA -> preferences.sakuraAccent
     ThemeVariant.VECTOR_POP -> preferences.vectorPopAccent
-    ThemeVariant.STANDARD, ThemeVariant.MONOCHROME -> null
+    ThemeVariant.STANDARD, ThemeVariant.MONOCHROME, ThemeVariant.EXPRESSIVE -> null
 }
 
 // ── Named group summaries (the collapsed-header one-liners) ─────────────

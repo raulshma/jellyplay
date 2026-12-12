@@ -38,8 +38,12 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.Wifi
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveMonoStyle
 import com.raulshma.jellyplay.core.designsystem.theme.HdrColors
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.model.MediaStream
@@ -190,7 +194,16 @@ internal fun PlaybackMetadataRow(
     val isDirectPlay = !isDirectPlayForced && playMethod.equals("Direct Play", ignoreCase = true)
     val isTranscode = isDirectPlayForced || playMethod.lowercase().contains("transcod")
 
+    // Expressive paints Direct Play as the design's plum admin badge
+    // (badgeAdmin fill, onBadgeAdmin ink) instead of the primary wash.
+    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
     val (playMethodTextColor, playMethodContainerColor, playMethodBorderColor, playMethodHasDot) = when {
+        isDirectPlay && expressive -> Quadruple(
+            ExpressiveColors.onBadgeAdmin,
+            ExpressiveColors.badgeAdmin,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+            true,
+        )
         isDirectPlay -> Quadruple(
             primaryColor,
             primaryColor.copy(alpha = 0.14f),
@@ -250,6 +263,7 @@ internal fun PlaybackMetadataRow(
                     textColor = onScrim,
                     containerColor = defaultBackground,
                     borderColor = defaultBorder,
+                    mono = true,
                 )
             },
             videoCodec?.let {
@@ -258,6 +272,7 @@ internal fun PlaybackMetadataRow(
                     textColor = onScrim,
                     containerColor = defaultBackground,
                     borderColor = defaultBorder,
+                    mono = true,
                 )
             },
             hdrLabel?.let {
@@ -293,6 +308,7 @@ internal fun PlaybackMetadataRow(
                         textColor = onScrim.copy(alpha = 0.95f),
                         containerColor = defaultBackground,
                         borderColor = defaultBorder,
+                        mono = true,
                     )
                 }
             } else null,
@@ -302,6 +318,7 @@ internal fun PlaybackMetadataRow(
                     textColor = onScrim.copy(alpha = 0.90f),
                     containerColor = defaultBackground,
                     borderColor = defaultBorder,
+                    mono = true,
                 )
             },
             if (subtitleDelayMs != 0L) {
@@ -442,11 +459,17 @@ private fun MetadataChip(
             Text(
                 text = item.text,
                 color = item.textColor,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    fontSize = 12.sp,
-                ),
+                style = if (item.mono && LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
+                    // Design spec chips (480p / H.264 / AAC / Stereo) render
+                    // in the mono-sm token (Fira Code 12/16).
+                    ExpressiveMonoStyle
+                } else {
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                        fontSize = 12.sp,
+                    )
+                },
             )
         }
     }
@@ -526,5 +549,7 @@ private data class MetadataItem(
     val hasIndicatorDot: Boolean = false,
     val dotColor: Color = Color.Unspecified,
     val onClick: (() -> Unit)? = null,
+    /** Technical spec chips (480p, H.264, AAC…): mono face under Expressive. */
+    val mono: Boolean = false,
 )
 

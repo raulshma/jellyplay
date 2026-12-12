@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -24,7 +25,10 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -511,7 +515,15 @@ internal fun PlayerControls(
                     )
                     .playerTopScrim()
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    // Expressive player chrome insets at gutter-xl (24dp).
+                    .padding(
+                        horizontal = if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
+                            ExpressiveSpacing.gutterXl
+                        } else {
+                            8.dp
+                        },
+                        vertical = 8.dp,
+                    ),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
@@ -706,6 +718,10 @@ internal fun PlayerControls(
                 }
 
                 val playPauseButton: @Composable () -> Unit = {
+                    // Expressive transport: primaryContainer fill with
+                    // onPrimaryContainer ink; the paused state morphs to the
+                    // design's squircle (rounded-xl, 24dp) play shape.
+                    val expressiveTransport = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
                     FilledIconButton(
                         onClick = transport.onPlayPause,
                         modifier = Modifier
@@ -713,16 +729,28 @@ internal fun PlayerControls(
                             .then(tvPlayPauseFocusState.focusModifier)
                             .tvFocusIndicator(tvPlayPauseFocusState, CircleShape)
                             .ifElse(isTv, Modifier.focusRequester(tvPlayPauseFocusRequester)),
-                        shape = CircleShape,
+                        shape = if (expressiveTransport && !transport.isPlaying) {
+                            RoundedCornerShape(24.dp)
+                        } else {
+                            CircleShape
+                        },
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = if (expressiveTransport) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            contentColor = if (expressiveTransport) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimary
+                            },
                         ),
                     ) {
                         Icon(
                             if (transport.isPlaying) Tabler.Outline.PlayerPause else Tabler.Outline.PlayerPlay,
                             if (transport.isPlaying) stringResource(Res.string.player_video_pause) else stringResource(Res.string.player_video_play),
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(if (expressiveTransport) 36.dp else 40.dp),
                         )
                     }
                 }
@@ -773,7 +801,11 @@ internal fun PlayerControls(
                     .fillMaxWidth()
                     .playerBottomScrim()
                     .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 16.dp),
+                    .padding(
+                        start = if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) ExpressiveSpacing.gutterXl else 12.dp,
+                        end = if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) ExpressiveSpacing.gutterXl else 12.dp,
+                        top = 16.dp,
+                    ),
             ) {
                 if (tracks.showPlaybackMetadata) {
                     PlaybackMetadataRow(

@@ -83,3 +83,19 @@ internal fun motionSchemeFor(
     reduceMotion: Boolean,
 ): MotionScheme =
     if (suppressAnimations || reduceMotion) ReducedMotionScheme else ExpressiveMotionScheme
+
+/**
+ * The variant-aware fold: the reduced scheme still wins first; the
+ * [ThemeVariant.EXPRESSIVE] variant then paints its own token-duration
+ * [DesignSystemMotionScheme]; every other variant keeps the shared
+ * [ExpressiveMotionScheme].
+ */
+internal fun motionSchemeFor(
+    variant: ThemeVariant,
+    suppressAnimations: Boolean,
+    reduceMotion: Boolean,
+): MotionScheme = when {
+    suppressAnimations || reduceMotion -> ReducedMotionScheme
+    variant == ThemeVariant.EXPRESSIVE -> DesignSystemMotionScheme
+    else -> ExpressiveMotionScheme
+}

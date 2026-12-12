@@ -2,7 +2,7 @@
  * JellyPlay website theming — 1:1 port of the app's design system
  * (shared/core/designsystem/.../theme/{Theme,ColorGenerator,*Theme}.kt).
  *
- * Owns: color scheme resolution for all 8 theme variants, light/dark/OLED,
+ * Owns: color scheme resolution for all 9 theme variants, light/dark/OLED,
  * contrast levels, accent seeds, per-variant fonts/shapes/borders/gradients.
  * Writes Material 3 role values as CSS custom properties on <html>.
  */
@@ -403,6 +403,36 @@
     };
   }
 
+  // Fixed Expressive palettes (ExpressiveTheme.kt) — role-for-role, both modes.
+  function getExpressiveColorScheme(isDark) {
+    if (isDark) {
+      return {
+        primary: 0xb6dfff, onPrimary: 0x00344d, primaryContainer: 0x8ec4ec, onPrimaryContainer: 0x0e5274,
+        secondary: 0xb5c9db, onSecondary: 0x1f3240, secondaryContainer: 0x384b5a, onSecondaryContainer: 0xa7bbcc,
+        tertiary: 0xe1d4f7, onTertiary: 0x342c46, tertiaryContainer: 0xc4b9da, onTertiaryContainer: 0x514864,
+        error: 0xffb4ab, onError: 0x690005, errorContainer: 0x93000a, onErrorContainer: 0xffdad6,
+        background: 0x121314, onBackground: 0xe3e2e3,
+        surface: 0x121314, onSurface: 0xe3e2e3,
+        surfaceVariant: 0x41484e, onSurfaceVariant: 0xc1c7ce,
+        outline: 0x8b9198, outlineVariant: 0x41484e,
+        surfaceContainerLowest: 0x0d0e0f, surfaceContainerLow: 0x1b1c1d, surfaceContainer: 0x1f2021,
+        surfaceContainerHigh: 0x292a2b, surfaceContainerHighest: 0x343536,
+      };
+    }
+    return {
+      primary: 0x296487, onPrimary: 0xffffff, primaryContainer: 0x8ec4ec, onPrimaryContainer: 0x0e5274,
+      secondary: 0x4d6170, onSecondary: 0xffffff, secondaryContainer: 0xcee2f4, onSecondaryContainer: 0x526574,
+      tertiary: 0x635a77, onTertiary: 0xffffff, tertiaryContainer: 0xc4b9da, onTertiaryContainer: 0x514864,
+      error: 0xba1a1a, onError: 0xffffff, errorContainer: 0xffdad6, onErrorContainer: 0x93000a,
+      background: 0xfaf9fa, onBackground: 0x1b1c1d,
+      surface: 0xfaf9fa, onSurface: 0x1b1c1d,
+      surfaceVariant: 0xdde3eb, onSurfaceVariant: 0x41484e,
+      outline: 0x6e747a, outlineVariant: 0xc1c7ce,
+      surfaceContainerLowest: 0xffffff, surfaceContainerLow: 0xf5f3f4, surfaceContainer: 0xefedee,
+      surfaceContainerHigh: 0xe9e8e9, surfaceContainerHighest: 0xe3e2e3,
+    };
+  }
+
   const AURORA_SURFACES = {
     background: 0x040a18, onBackground: 0xe2ecf5,
     surface: 0x081426, onSurface: 0xe2ecf5,
@@ -581,6 +611,16 @@
         if (state.oled && dark) s = withOledSurfaces(s);
         return s;
       },
+    },
+    expressive: {
+      label: 'Expressive',
+      darkLocked: false,
+      allowsOled: false,
+      hasContrast: false,
+      fonts: { display: "'Radio Canada Big'", body: "'Plus Jakarta Sans'" },
+      shapes: { xs: 8, sm: 12, md: 16, lg: 24, xl: 28 },
+      border: { width: 1, formula: 'outline40' },
+      resolve(state, dark) { return getExpressiveColorScheme(dark); },
     },
   };
 

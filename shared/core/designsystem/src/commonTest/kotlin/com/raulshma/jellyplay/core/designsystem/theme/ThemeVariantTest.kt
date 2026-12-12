@@ -23,8 +23,9 @@ import kotlin.test.assertTrue
  *    the dark-locked gradients and Soothing/Monochrome suppress the OLED
  *    pure-black treatment.
  *  - [ThemeVariant.accentOptions] returns a non-null, id-unique accent list
- *    for the six accent variants and `null` for STANDARD (global swatch) and
- *    MONOCHROME (fixed) — the settings screen keys its picker on this.
+ *    for the six accent variants and `null` for STANDARD (global swatch),
+ *    MONOCHROME and EXPRESSIVE (fixed palettes) — the settings screen keys
+ *    its picker on this.
  *  - [ThemeVariant.backgroundBrush] is non-null only for the two gradient
  *    variants; [ThemeVariant.cardBorder] returns a non-null border for every
  *    variant, with the documented widths.
@@ -74,14 +75,15 @@ class ThemeVariantTest {
     // ── accentOptions ────────────────────────────────────────────────────────
 
     @Test
-    fun `standard and monochrome have no accent picker`() {
+    fun `standard monochrome and expressive have no accent picker`() {
         assertNull(ThemeVariant.STANDARD.accentOptions())
         assertNull(ThemeVariant.MONOCHROME.accentOptions())
+        assertNull(ThemeVariant.EXPRESSIVE.accentOptions())
     }
 
     @Test
     fun `every other variant exposes a non-empty accent list with unique ids`() {
-        for (variant in ThemeVariant.entries - ThemeVariant.STANDARD - ThemeVariant.MONOCHROME) {
+        for (variant in ThemeVariant.entries - ThemeVariant.STANDARD - ThemeVariant.MONOCHROME - ThemeVariant.EXPRESSIVE) {
             val accents = assertNotNull(variant.accentOptions(), variant.name)
             assertTrue(accents.isNotEmpty(), variant.name)
             assertEquals(accents.map { it.id }.toSet().size, accents.size, variant.name)
@@ -152,6 +154,7 @@ class ThemeVariantTest {
         assertEquals(1.dp, ThemeVariant.MONOCHROME.cardBorder(primary, secondary, outline)!!.width)
         assertEquals(2.dp, ThemeVariant.VECTOR_POP.cardBorder(primary, secondary, outline)!!.width)
         assertEquals(1.25.dp, ThemeVariant.VIVID.cardBorder(primary, secondary, outline)!!.width)
+        assertEquals(1.dp, ThemeVariant.EXPRESSIVE.cardBorder(primary, secondary, outline)!!.width)
         assertEquals(1.dp, ThemeVariant.STANDARD.cardBorder(primary, secondary, outline)!!.width)
     }
 
@@ -200,7 +203,9 @@ class ThemeVariantTest {
 
     @Test
     fun `rotation covers every variant within a month`() {
-        val picks = (0L until 30L).map { dailyThemeVariant(true, ThemeVariant.STANDARD, 20_795L + it) }
+        // Base day picked so the 30-day window covers all nine variants
+        // (the 20_795 window needs 34 days once EXPRESSIVE joined).
+        val picks = (0L until 30L).map { dailyThemeVariant(true, ThemeVariant.STANDARD, 20_799L + it) }
         assertEquals(ThemeVariant.entries.toSet(), picks.toSet())
     }
 }

@@ -41,7 +41,10 @@ import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 
 /**
  * The portrait detail body's VIRTUALIZED composition: instead of one
@@ -93,6 +96,12 @@ internal fun LazyListScope.detailBodyPortraitItems(
     admittedSections: List<DetailSectionKind>,
     /** The hoisted seasons band (null while nothing is loaded / the tree has no seasons). */
     seasonsBand: SeasonsBandModel?,
+    /**
+     * The section rhythm, folded by the composable caller (this lazy scope
+     * cannot read composition locals): [DETAIL_SECTION_SPACING] normally,
+     * the design's section token (28dp) under Expressive.
+     */
+    sectionSpacing: Dp = DETAIL_SECTION_SPACING,
 ) {
     // The hero band owns the body's first slots: the pinned chrome kinds
     // (HEADER, then ACTION_ROW — their canonical pinned order) are what sat
@@ -106,7 +115,7 @@ internal fun LazyListScope.detailBodyPortraitItems(
     item(key = "detail_hero", contentType = "detail_hero") {
         DetailBodyHeroSlot(
             scrollState = scrollState,
-            bottomSpacing = if (remainingSections.isEmpty()) DETAIL_BODY_TAIL_SPACING else DETAIL_SECTION_SPACING,
+            bottomSpacing = if (remainingSections.isEmpty()) DETAIL_BODY_TAIL_SPACING else sectionSpacing,
         ) {
             DetailPortraitHeroContent(
                 state = state,
@@ -131,7 +140,7 @@ internal fun LazyListScope.detailBodyPortraitItems(
             detailSeasonBandItems(
                 band = seasonsBand,
                 scrollState = scrollState,
-                sectionTailSpacing = if (kind == lastSection) DETAIL_BODY_TAIL_SPACING else DETAIL_SECTION_SPACING,
+                sectionTailSpacing = if (kind == lastSection) DETAIL_BODY_TAIL_SPACING else sectionSpacing,
             )
         } else {
             item(
@@ -140,7 +149,7 @@ internal fun LazyListScope.detailBodyPortraitItems(
             ) {
                 DetailBodySectionSlot(
                     scrollState = scrollState,
-                    bottomSpacing = if (kind == lastSection) DETAIL_BODY_TAIL_SPACING else DETAIL_SECTION_SPACING,
+                    bottomSpacing = if (kind == lastSection) DETAIL_BODY_TAIL_SPACING else sectionSpacing,
                 ) {
                     // Every kind is module-owned (DetailSectionRegistryTest's
                     // completeness pin), so the dispatch cannot miss.
@@ -183,6 +192,13 @@ private fun DetailPortraitHeroContent(
     heroKinds: List<DetailSectionKind>,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
+    // Expressive section rhythm (28dp) inside the hero band, matching the
+    // caller-folded sectionSpacing for the lazy slots below the hero.
+    val heroSectionSpacing = if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
+        ExpressiveSpacing.section
+    } else {
+        DETAIL_SECTION_SPACING
+    }
     // Books on compact phones: the hero backdrop already shows the cover
     // sharp edge-to-edge (BookCoverHero.SHARP), so the poster card would be
     // a duplicate. Tablet/TV/desktop keep the poster next to the blurred hero.
@@ -255,7 +271,7 @@ private fun DetailPortraitHeroContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(heroSectionSpacing))
 
         if (detail != null && item != null) {
             AnimatedVisibility(
@@ -265,7 +281,7 @@ private fun DetailPortraitHeroContent(
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(DETAIL_SECTION_SPACING),
+                    verticalArrangement = Arrangement.spacedBy(heroSectionSpacing),
                 ) {
                     heroKinds.forEach { kind ->
                         // Key each slot by its kind so a membership change on item

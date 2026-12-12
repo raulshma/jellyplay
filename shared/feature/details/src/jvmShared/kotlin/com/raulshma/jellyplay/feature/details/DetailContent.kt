@@ -30,6 +30,9 @@ import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.isAudioType
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.backgroundBrush
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
@@ -546,6 +549,14 @@ private fun DetailScrollContent(
     // and the poster/action row all share the same left edge.
     val bodyContentPad = adaptiveInfo.contentPadding(isTv)
 
+    // The section rhythm, folded here in composition (the lazy scope below
+    // cannot read locals): Expressive uses the design's 28dp section token.
+    val detailSectionSpacing = if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
+        ExpressiveSpacing.section
+    } else {
+        DETAIL_SECTION_SPACING
+    }
+
     // The single shared entrance animation drives every FadingItem /
     // StaggeredDetailSection in the body — one driver for both layout branches.
     val staggerStep = state.preferences.staggerStyle.step
@@ -657,6 +668,7 @@ private fun DetailScrollContent(
                     bodyContentPad = bodyContentPad,
                     admittedSections = admittedSections,
                     seasonsBand = seasonsBand,
+                    sectionSpacing = detailSectionSpacing,
                 )
             }
         }

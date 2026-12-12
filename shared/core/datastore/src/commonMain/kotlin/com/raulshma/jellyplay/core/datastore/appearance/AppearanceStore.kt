@@ -42,7 +42,7 @@ import kotlinx.serialization.Serializable
 /**
  * Deep module owning the **appearance &amp; accessibility** preference domain:
  * theme/contrast/oled/dynamic/accent/color-style, the theme style variant
- * (standard/synthwave/soothing/monochrome/vivid/aurora/sakura/vector_pop) with
+ * (standard/synthwave/soothing/monochrome/vivid/aurora/sakura/vector_pop/expressive) with
  * its per-variant accents, reduce-motion, blue-light filter,
  * font scale, date format, colour-blind mode, hand mode, haptics, scheduled
  * theme hours, backdrop theme music, the master performance level with its
@@ -393,7 +393,7 @@ class AppearanceStore constructor(
     /**
      * Selects the active theme style (a [com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant]
      * name in lowercase: "standard", "synthwave", "soothing", "monochrome",
-     * "vivid", "aurora", "sakura", "vector_pop"). A single key — variants are
+     * "vivid", "aurora", "sakura", "vector_pop", "expressive"). A single key — variants are
      * inherently mutually exclusive. Normalizes to lowercase so the persisted
      * canonical form stays stable for the raw-string comparisons downstream.
      */

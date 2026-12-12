@@ -61,9 +61,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.model.HomeSection
 import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -277,7 +280,13 @@ internal fun homeRowMetrics(widthScale: Float? = null): HomeRowMetrics {
             ?.let { scale -> (baseWidth * scale).coerceAtLeast(WIDE_CARD_MIN_WIDTH) }
             ?: baseWidth,
         contentPad = adaptiveInfo.contentPadding(isTv),
-        spacing = adaptiveInfo.itemSpacing(isTv),
+        // Expressive carousel gaps use the design's gutter-md (12dp) on
+        // touch; TV keeps the adaptive spacing.
+        spacing = if (!isTv && LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
+            ExpressiveSpacing.gutterMd
+        } else {
+            adaptiveInfo.itemSpacing(isTv)
+        },
     )
 }
 
@@ -1003,6 +1012,10 @@ internal fun HomeRowTitle(
 ) {
     val isTv = LocalTvMode.current
     val interactionSource = remember { MutableInteractionSource() }
+    // Expressive section rhythm: headline-md titles (22/28) with the
+    // design's section (28dp) / gutter-lg (16dp) top pads and gutter-md
+    // (12dp) header-to-cards gap.
+    val expressiveTitle = !isTv && LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -1020,16 +1033,22 @@ internal fun HomeRowTitle(
             .padding(
                 start = contentPad,
                 end = contentPad,
-                top = if (standalone) 24.dp else 8.dp,
-                bottom = 8.dp,
+                top = when {
+                    expressiveTitle && standalone -> ExpressiveSpacing.section
+                    expressiveTitle -> ExpressiveSpacing.gutterLg
+                    standalone -> 24.dp
+                    else -> 8.dp
+                },
+                bottom = if (expressiveTitle) ExpressiveSpacing.gutterMd else 8.dp,
             ),
     ) {
         Text(
             text = title,
-            style = (
-                if (isTv && !standalone) MaterialTheme.typography.headlineSmall
-                else MaterialTheme.typography.titleLarge
-                ).copy(fontWeight = FontWeight.SemiBold),
+            style = when {
+                expressiveTitle -> MaterialTheme.typography.headlineMedium
+                isTv && !standalone -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold)
+                else -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+            },
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -157,8 +157,11 @@ fun MediaCardScaffold(
     val focusScale = chrome.focus.scale
     val themeVariant = LocalThemeVariant.current
     // The shape override (the home screen's card-radius pref) wins; the
-    // default null renders the shipped smooth-12.
-    val cardShape = LocalCardShape.current ?: ShapeCache.smooth12
+    // default null renders the shipped smooth-12 — except Expressive, whose
+    // poster radius is the design's rounded-md (16dp).
+    val cardShape = LocalCardShape.current ?: if (
+        themeVariant == com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant.EXPRESSIVE
+    ) ShapeCache.smooth16 else ShapeCache.smooth12
 
     // Anti-spoiler: the scaffold owns the card's progress surfaces (the
     // bottom bar AND the play ring's arc), so it owns the suppression gate —
@@ -306,7 +309,15 @@ fun MediaCardScaffold(
         ) {
             Text(
                 text = title,
-                style = if (isTv) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                style = if (isTv) {
+                    MaterialTheme.typography.bodyMedium
+                } else if (themeVariant == com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant.EXPRESSIVE) {
+                    // The design's card title is title-sm (14/20 semibold);
+                    // the meta line below it stays body-sm.
+                    MaterialTheme.typography.titleSmall
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = titleColor,

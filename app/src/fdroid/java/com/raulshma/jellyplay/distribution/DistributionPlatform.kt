@@ -25,7 +25,7 @@ import org.koin.dsl.module
  * com.google.android.gms identifiers):
  *  - cast: no Play services on this classpath, so [preinitCast] is always
  *    false and the hidden media-route button is never composed.
- *  - fonts: fdroid installs the 11 theme families from bundled TTFs via
+ *  - fonts: fdroid installs the 14 theme families from bundled TTFs via
  *    ThemeFontRegistry (see [installBundledFonts] for the mapping).
  *  - self-update: none (updates come from the F-Droid client; the fdroid
  *    manifest strips REQUEST_INSTALL_PACKAGES) — [UpdateSheetOverlay] is a
@@ -126,6 +126,19 @@ object DistributionPlatform {
                     R.font.outfit_semibold,
                     R.font.outfit_bold,
                 ),
+                FamilyKey.EXPRESSIVE_DISPLAY to weightedFamily(
+                    R.font.radio_canada_big_regular,
+                    R.font.radio_canada_big_medium,
+                    R.font.radio_canada_big_semibold,
+                    R.font.radio_canada_big_bold,
+                ),
+                FamilyKey.EXPRESSIVE_BODY to weightedFamily(
+                    R.font.plus_jakarta_sans_regular,
+                    R.font.plus_jakarta_sans_medium,
+                    R.font.plus_jakarta_sans_semibold,
+                    R.font.plus_jakarta_sans_bold,
+                ),
+                FamilyKey.EXPRESSIVE_MONO to FontFamily(Font(R.font.fira_code_regular, FontWeight.Normal)),
             ),
         )
     }

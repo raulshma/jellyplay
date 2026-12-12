@@ -346,6 +346,7 @@ fun JellyPlayTheme(
                     ThemeVariant.AURORA -> getAuroraColorScheme(auroraAccent)
                     ThemeVariant.SAKURA -> withOled { getSakuraColorScheme(sakuraAccent, effectiveDarkTheme) }
                     ThemeVariant.VECTOR_POP -> withOled { getVectorPopColorScheme(vectorPopAccent, effectiveDarkTheme) }
+                    ThemeVariant.EXPRESSIVE -> getExpressiveColorScheme(effectiveDarkTheme)
                     ThemeVariant.STANDARD -> error("handled by the standard cascade below")
                 }
             }
@@ -461,6 +462,18 @@ fun JellyPlayTheme(
                     extraLarge = AbsoluteSmoothCornerShape(36.dp, 60),
                 )
             }
+            // The design's rounded scale (sm 8 / DEFAULT 12 / md 16 / xl 24 /
+            // 2xl 28) mapped onto the five MD3 slots; poster cards land on
+            // medium = 16 (rounded-md in the design HTML).
+            ThemeVariant.EXPRESSIVE -> {
+                Shapes(
+                    extraSmall = AbsoluteSmoothCornerShape(8.dp, 60),
+                    small = AbsoluteSmoothCornerShape(12.dp, 60),
+                    medium = AbsoluteSmoothCornerShape(16.dp, 60),
+                    large = AbsoluteSmoothCornerShape(24.dp, 60),
+                    extraLarge = AbsoluteSmoothCornerShape(28.dp, 60),
+                )
+            }
             ThemeVariant.STANDARD -> {
                 DefaultShapes
             }
@@ -480,6 +493,7 @@ fun JellyPlayTheme(
         ThemeVariant.AURORA -> AuroraTypography
         ThemeVariant.SAKURA -> SakuraTypography
         ThemeVariant.VECTOR_POP -> VectorPopTypography
+        ThemeVariant.EXPRESSIVE -> ExpressiveTypography
         ThemeVariant.STANDARD -> if (isTv) TvTypography else JellyPlayTypography
     }
     val typography = remember(baseTypography, appFontScale) {
@@ -518,8 +532,9 @@ fun JellyPlayTheme(
     // also flips the scheme.
     val suppressAnimations = LocalPerformanceConfig.current.suppressAnimations
     val reduceMotion = LocalReduceMotionEnabled.current
-    val motionScheme = remember(suppressAnimations, reduceMotion) {
+    val motionScheme = remember(variant, suppressAnimations, reduceMotion) {
         motionSchemeFor(
+            variant = variant,
             suppressAnimations = suppressAnimations,
             reduceMotion = reduceMotion,
         )
@@ -578,7 +593,14 @@ private fun ColorScheme.withOledSurfaces(): ColorScheme = copy(
 @Composable
 fun PlayerDarkTheme(content: @Composable () -> Unit) {
     val ambient = MaterialTheme.colorScheme
-    val darkScheme = remember(ambient.primary, ambient.secondary, ambient.tertiary) {
+    // Expressive paints the player's dark chrome from its own fixed dark
+    // palette (the design's #0D0E0F canvas + primaryContainer transport), in
+    // both ambient modes — the carried-accent build below would lose the
+    // container roles the transport and badges read.
+    val variant = LocalThemeVariant.current
+    val darkScheme = if (variant == ThemeVariant.EXPRESSIVE) {
+        remember { getExpressiveColorScheme(isDark = true) }
+    } else remember(ambient.primary, ambient.secondary, ambient.tertiary) {
         darkColorScheme(
             primary = ambient.primary,
             onPrimary = ambient.onPrimary,

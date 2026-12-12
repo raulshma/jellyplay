@@ -19,7 +19,8 @@ enum class ThemeVariant(val displayName: String) {
     VIVID("Vivid"),
     AURORA("Aurora"),
     SAKURA("Sakura"),
-    VECTOR_POP("Vector Pop");
+    VECTOR_POP("Vector Pop"),
+    EXPRESSIVE("Expressive");
 
     companion object {
         /** Parses a persisted variant string ("standard", "vector_pop", …), defaulting to [STANDARD]. */
@@ -38,7 +39,8 @@ enum class ThemeVariant(val displayName: String) {
     /**
      * Whether the OLED pure-black surface treatment may apply on top of this
      * variant. Suppressed for the dark-locked gradients (their backgrounds
-     * aren't pure black) and for Soothing (own tints) / Monochrome (already
+     * aren't pure black), for Soothing / Expressive (own fixed tints — the
+     * Expressive tonal tiers ARE the treatment) and for Monochrome (already
      * implies OLED by itself).
      */
     val allowsOled: Boolean get() = this == STANDARD || this == VIVID || this == SAKURA || this == VECTOR_POP
@@ -84,9 +86,9 @@ data class VariantAccent(
 
 /**
  * The accent swatches selectable for this variant, or null when the variant has
- * no accent picker (Standard uses the global accent swatch; Monochrome is
- * fixed). Synthwave/Soothing keep their historical accent palettes; the four
- * new variants own theirs in their theme files.
+ * no accent picker (Standard uses the global accent swatch; Monochrome and
+ * Expressive are fixed palettes). Synthwave/Soothing keep their historical
+ * accent palettes; the four new variants own theirs in their theme files.
  */
 fun ThemeVariant.accentOptions(): List<VariantAccent>? = when (this) {
     ThemeVariant.SYNTHWAVE -> listOf(
@@ -107,7 +109,7 @@ fun ThemeVariant.accentOptions(): List<VariantAccent>? = when (this) {
     ThemeVariant.AURORA -> AuroraAccents
     ThemeVariant.SAKURA -> SakuraAccents
     ThemeVariant.VECTOR_POP -> VectorPopAccents
-    ThemeVariant.STANDARD, ThemeVariant.MONOCHROME -> null
+    ThemeVariant.STANDARD, ThemeVariant.MONOCHROME, ThemeVariant.EXPRESSIVE -> null
 }
 
 object ThemeVariantColors {
@@ -226,6 +228,12 @@ fun ThemeVariant.cardBorder(
         width = 1.25.dp,
         color = primary.copy(alpha = 0.4f)
     )
+    // Expressive's ghost border: 1px low-contrast outline (the floating-chrome
+    // `outlineVariant/40` treatment) over tonal surface steps, never a shadow.
+    ThemeVariant.EXPRESSIVE -> BorderStroke(
+        width = 1.dp,
+        color = outline.copy(alpha = 0.4f)
+    )
     ThemeVariant.STANDARD -> BorderStroke(
         width = 1.dp,
         color = outline.copy(alpha = 0.3f)
@@ -259,7 +267,8 @@ fun rememberThemeCardBorder(themeVariant: ThemeVariant): BorderStroke? {
  * those copies were deleted in favour of this helper. Three of them pass
  * `includeAurora = false` to keep their historical no-border look under
  * Aurora — letting the Aurora glow show there too may be an improvement, but
- * it is a visual change to make deliberately, not implicitly.
+ * it is a visual change to make deliberately, not implicitly. Expressive
+ * detail cards likewise stay borderless here: tonal steps carry them.
  */
 fun ThemeVariant.detailCardBorder(
     primary: Color,
@@ -308,14 +317,14 @@ fun ThemeVariant.scaffoldContainerColor(defaultColor: Color): Color = when (this
 @ReadOnlyComposable
 fun ThemeVariant.shadowElevation(defaultElevation: Dp = 8.dp): Dp = when (this) {
     ThemeVariant.SOOTHING, ThemeVariant.SAKURA -> 4.dp
-    ThemeVariant.SYNTHWAVE, ThemeVariant.AURORA, ThemeVariant.VECTOR_POP -> 0.dp
+    ThemeVariant.SYNTHWAVE, ThemeVariant.AURORA, ThemeVariant.VECTOR_POP, ThemeVariant.EXPRESSIVE -> 0.dp
     else -> defaultElevation
 }
 
 @Composable
 @ReadOnlyComposable
 fun ThemeVariant.tonalElevation(defaultElevation: Dp = 4.dp): Dp = when (this) {
-    ThemeVariant.SOOTHING, ThemeVariant.VECTOR_POP -> 0.dp
+    ThemeVariant.SOOTHING, ThemeVariant.VECTOR_POP, ThemeVariant.EXPRESSIVE -> 0.dp
     else -> defaultElevation
 }
 
@@ -330,7 +339,7 @@ fun ThemeVariant.cardElevation(
     isTvFocused -> 16.dp
     isTv -> 12.dp
     this == ThemeVariant.SOOTHING || this == ThemeVariant.SAKURA -> 1.5.dp
-    this == ThemeVariant.VECTOR_POP -> 0.dp
+    this == ThemeVariant.VECTOR_POP || this == ThemeVariant.EXPRESSIVE -> 0.dp
     else -> 4.dp
 }
 // NOTE: per-card drop shadows were removed from Home section cards for GPU

@@ -47,7 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.feature.home.generated.resources.home_active_stream_line
@@ -425,7 +428,13 @@ internal fun HomeContentList(
         androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
     }
     val discoverRowWidth = discoverScreenWidth - state.contentPad * 2
-    val discoverSpacing = adaptiveInfo.itemSpacing(isTv)
+    // Expressive discover carousels use the design's gutter-md (12dp) gap
+    // on touch, matching the media-row metrics fold.
+    val discoverSpacing = if (!isTv && LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
+        ExpressiveSpacing.gutterMd
+    } else {
+        adaptiveInfo.itemSpacing(isTv)
+    }
     val discoverPattern = discoverPatternFor(state.core.discoverPattern, adaptiveInfo.windowSizeClass)
     // The nine SeerrDiscoverRow arguments the discover and *arr rows share,
     // bundled once so both call sites pass only what differs (DiscoverRowSlot).

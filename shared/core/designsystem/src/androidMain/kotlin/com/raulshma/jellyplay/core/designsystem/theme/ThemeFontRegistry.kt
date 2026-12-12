@@ -5,7 +5,7 @@ import androidx.compose.ui.text.font.FontFamily
 /**
  * Runtime override point for the Android theme font families.
  *
- * Designsystem's android actual ([FontFamilies.android.kt]) resolves the 11
+ * Designsystem's android actual ([FontFamilies.android.kt]) resolves the 14
  * expect/actual family slots through the GMS downloadable-fonts provider,
  * which needs Google Play services on the device. An app flavor that must
  * stay free of GMS (fdroid) installs bundled-TTF [FontFamily]s here before
@@ -22,7 +22,7 @@ import androidx.compose.ui.text.font.FontFamily
  */
 object ThemeFontRegistry {
 
-    /** Keys mirror the 11 expect/actual family slots (see Type.kt). */
+    /** Keys mirror the 14 expect/actual family slots (see Type.kt). */
     enum class FamilyKey {
         DISPLAY,
         BODY,
@@ -35,6 +35,9 @@ object ThemeFontRegistry {
         SAKURA,
         VECTOR_POP,
         VIVID,
+        EXPRESSIVE_DISPLAY,
+        EXPRESSIVE_BODY,
+        EXPRESSIVE_MONO,
     }
 
     @Volatile
