@@ -74,8 +74,10 @@ private val CriticAccentColor = Color(0xFFEF5350)
  * The pause-details overlay (#13 parity): a quiet bottom-start
  * panel over the paused frame with ClearLogo / title fallback, optional disc
  * artwork, production year, board-aware colored parental rating pill, ratings,
- * genres, synopsis, top-billed cast ribbon, live playback progress bar + `%`
- * watched + **Ends at** (reusing [EndsAtLabel]), and optional tap-to-resume.
+ * genres, synopsis, top-billed cast ribbon, the live progress footer
+ * (`%` watched + **Ends at**, reusing [EndsAtLabel] — suppressed while the
+ * player chrome is up, where the real seekbar already shows both), and
+ * optional tap-to-resume.
  *
  * [currentPositionFlow] is leaf-collected inside the progress row so position
  * ticks never invalidate the player root.
@@ -97,6 +99,8 @@ internal fun PauseDetailsOverlay(
     currentPositionFlow: StateFlow<Long> = MutableStateFlow(0L),
     durationMs: Long = 0L,
     playbackSpeed: Float = 1f,
+    /** False while the player chrome/seekbar is up (no duplicate progress read). */
+    showProgressFooter: Boolean = true,
     tapToResume: Boolean = false,
     onResume: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -290,7 +294,7 @@ internal fun PauseDetailsOverlay(
                 )
             }
 
-            if (durationMs > 0L) {
+            if (durationMs > 0L && showProgressFooter) {
                 Spacer(Modifier.height(10.dp))
                 PauseDetailsProgressFooter(
                     currentPositionFlow = currentPositionFlow,
@@ -345,14 +349,17 @@ private fun PauseDetailsProgressFooter(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
+        // Deliberately NOT seekbar-shaped: hairline height + scrim-muted
+        // fill (never the primary/accent the real seekbar uses) so the
+        // footer reads as a caption, not a second slider.
         LinearProgressIndicator(
             progress = { fraction },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(4.dp)
+                .height(3.dp)
                 .clip(RoundedCornerShape(2.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = playerOnScrim().copy(alpha = 0.22f),
+            color = playerOnScrim().copy(alpha = 0.72f),
+            trackColor = playerOnScrim().copy(alpha = 0.16f),
             strokeCap = StrokeCap.Round,
             drawStopIndicator = {},
         )

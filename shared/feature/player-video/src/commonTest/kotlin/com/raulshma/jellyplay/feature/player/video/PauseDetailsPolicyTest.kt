@@ -74,6 +74,18 @@ class PauseDetailsPolicyTest {
     }
 
     @Test
+    fun progressFooterShowsOnlyWhileControlsAreHidden() {
+        assertFalse(
+            pauseDetailsProgressFooterVisible(controlsVisible = true),
+            "with chrome/seekbar up, the footer duplicates the seekbar read",
+        )
+        assertTrue(
+            pauseDetailsProgressFooterVisible(controlsVisible = false),
+            "chrome auto-hides while paused — the footer is then the only progress read",
+        )
+    }
+
+    @Test
     fun advisoryCardRequiresEnabledPlayingNormalModeAndRatingOrAdvisoryTags() {
         assertTrue(
             shouldShowPlaybackAdvisoryCard(

@@ -197,6 +197,16 @@ internal fun shouldShowPauseDetails(
 ): Boolean = enabled && isPaused && hasDetails && !screensaverActive && delayElapsed
 
 /**
+ * Whether the pause-details progress footer (bar + `% watched` + Ends at)
+ * renders: only while the player chrome is HIDDEN. With controls up, the
+ * real seekbar + header clock already show both, and a second full-width
+ * bar reads as a duplicate, interactive slider (device-pass confusion).
+ * Chrome still auto-hides while paused, so the footer keeps its long-pause
+ * readout role exactly when nothing else shows progress.
+ */
+internal fun pauseDetailsProgressFooterVisible(controlsVisible: Boolean): Boolean = !controlsVisible
+
+/**
  * Gate for the 5-second playback-start content advisory card: shown only when
  * the pref is enabled, playback is actively running past initialization, no
  * PiP/lock/cast surface covers the player, and the item carries either an

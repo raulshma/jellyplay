@@ -1409,6 +1409,7 @@ fun VideoPlayerScreen(
                 isInPipMode = isInPipMode,
                 isScreenLocked = isScreenLocked,
                 isCasting = isCastConnected,
+                controlsVisible = chrome.visible,
                 onResume = doPlay,
             )
 

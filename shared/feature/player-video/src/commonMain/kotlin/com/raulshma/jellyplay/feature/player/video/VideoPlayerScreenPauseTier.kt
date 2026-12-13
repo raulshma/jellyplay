@@ -48,6 +48,7 @@ internal fun BoxScope.PlayerPauseAndAdvisoryTier(
     isInPipMode: Boolean,
     isScreenLocked: Boolean,
     isCasting: Boolean,
+    controlsVisible: Boolean,
     onResume: () -> Unit,
 ) {
     val isPaused = !isPlaying && !uiState.isInitializing
@@ -102,6 +103,7 @@ internal fun BoxScope.PlayerPauseAndAdvisoryTier(
             currentPositionFlow = currentPositionFlow,
             durationMs = durationMs,
             playbackSpeed = playbackSpeed,
+            showProgressFooter = pauseDetailsProgressFooterVisible(controlsVisible),
             tapToResume = uiState.uiPrefs.pauseDetailsTapToResume,
             onResume = onResume,
         )
