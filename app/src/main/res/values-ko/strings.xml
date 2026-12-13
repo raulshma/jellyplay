@@ -190,7 +190,7 @@
     <string name="whatsnew_sheet_title">새로운 기능</string>
     <string name="whatsnew_release_title">v%1$s 새로운 기능</string>
     <string name="whatsnew_got_it">확인</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="update_auto_download_label">Download updates automatically</string>
-    <string name="update_auto_download_subtitle">New updates download right away for this device</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
+    <string name="update_auto_download_label">업데이트 자동 다운로드</string>
+    <string name="update_auto_download_subtitle">새 업데이트는 이 기기에 즉시 다운로드됩니다</string>
 </resources>

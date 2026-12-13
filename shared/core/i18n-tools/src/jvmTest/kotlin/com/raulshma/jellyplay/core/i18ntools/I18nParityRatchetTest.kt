@@ -67,106 +67,17 @@ class I18nParityRatchetTest {
      * `"shared/feature/settings/src/commonMain/composeResources:de"`. Absent
      * key means 0 — no missing keys allowed.
      *
-     * The accepted gaps are pre-existing drift, baselined deliberately
-     * (no translations invented), in two groups:
-     *
-     * Android-`res` drift surfaced when the guard was widened to
-     * `res/values/strings.xml` roots (S1):
-     *  - `shared/core/ui/src/androidMain/res` (5 × 8 locales):
-     *    `core_ui_auth_device_credential_prompt`,
-     *    `core_ui_auth_no_unlock_method`, `core_ui_auth_unlock_screen_lock`,
-     *    `core_ui_auth_use_screen_lock`, `ui_text_test_server_reported`;
-     *  - `shared/core/data/src/androidMain/res` (2 × 8):
-     *    `data_auto_download_suggestions`, `data_auto_download_suggestions_text`;
-     *  - `app/src/main/res` (2 × 8): `update_auto_download_label`,
-     *    `update_auto_download_subtitle`.
-     *
-     * CMP `composeResources` drift already present (and already tripping
-     * this ratchet) on the branch when S1 landed — measured from the
-     * ratchet's own failure output:
-     *  - `shared/core/ui/src/commonMain/composeResources` (52 × 8): the
-     *    `arrRelease_*` / `releaseSearch_*` / `core_ui_seerr_*` families
-     *    plus `core_ui_see_all` (exact set = the PENDING blocks
-     *    `propagateStrings` scaffolds in that root's locale files);
-     *  - `shared/feature/details/src/commonMain/composeResources` (7 × 8):
-     *    `detail_anilist_reviews_title`, `detail_option_leaving_keep`,
-     *    `detail_option_leaving_mark`, `detail_option_leaving_postpone`,
-     *    `detail_option_leaving_request_removal`,
-     *    `detail_reviews_show_original`, `detail_reviews_translate`;
-     *  - `shared/feature/search/src/commonMain/composeResources` (4 × 8):
-     *    `search_seerr_collection_quota_stopped`,
-     *    `search_seerr_collection_requested`, `search_seerr_collections`,
-     *    `search_seerr_only`;
-     *  - `shared/feature/settings/src/commonMain/composeResources` (1 × 8):
-     *    `settings_mediatags_leaving_hide_watched`.
-     *
-     * (`app/src/tv/res` is at parity — no entries.) `propagateStrings`
-     * scaffolds every gap above verbatim as PENDING entries, which still
-     * count missing here, so the numbers fall only when real translations
-     * land.
-     * A new untranslated key must be translated (preferred) or added here as
-     * a deliberate baseline entry with a KDoc reference to the tracking
-     * issue — https://github.com/raulshma/jellyplay/issues/246 — never raise
-     * an existing number, and delete entries once translated.
+     * Currently empty (zero-tolerance across all guarded roots): the drift
+     * baselined when the guard widened to Android `res` roots (core/ui
+     * androidMain 5, core/data androidMain 2, app main 2 — each x 8 locales)
+     * and the pre-existing composeResources drift (core/ui 52, details 7,
+     * search 4, settings 1 — each x 8) was translated in full on 2026-12-13
+     * and these entries deleted per the lower-a-baseline rule (#246). A new
+     * untranslated key must be translated (preferred) or added here as a
+     * deliberate baseline entry with its reason recorded in this KDoc —
+     * never raise an existing number, and delete the entry once translated.
      */
-    private val baselineMissingKeys: Map<String, Int> = mapOf(
-        "app/src/main/res:de" to 2,
-        "app/src/main/res:es" to 2,
-        "app/src/main/res:fr" to 2,
-        "app/src/main/res:it" to 2,
-        "app/src/main/res:ja" to 2,
-        "app/src/main/res:ko" to 2,
-        "app/src/main/res:pt" to 2,
-        "app/src/main/res:zh" to 2,
-        "shared/core/data/src/androidMain/res:de" to 2,
-        "shared/core/data/src/androidMain/res:es" to 2,
-        "shared/core/data/src/androidMain/res:fr" to 2,
-        "shared/core/data/src/androidMain/res:it" to 2,
-        "shared/core/data/src/androidMain/res:ja" to 2,
-        "shared/core/data/src/androidMain/res:ko" to 2,
-        "shared/core/data/src/androidMain/res:pt" to 2,
-        "shared/core/data/src/androidMain/res:zh" to 2,
-        "shared/core/ui/src/androidMain/res:de" to 5,
-        "shared/core/ui/src/androidMain/res:es" to 5,
-        "shared/core/ui/src/androidMain/res:fr" to 5,
-        "shared/core/ui/src/androidMain/res:it" to 5,
-        "shared/core/ui/src/androidMain/res:ja" to 5,
-        "shared/core/ui/src/androidMain/res:ko" to 5,
-        "shared/core/ui/src/androidMain/res:pt" to 5,
-        "shared/core/ui/src/androidMain/res:zh" to 5,
-        "shared/core/ui/src/commonMain/composeResources:de" to 52,
-        "shared/core/ui/src/commonMain/composeResources:es" to 52,
-        "shared/core/ui/src/commonMain/composeResources:fr" to 52,
-        "shared/core/ui/src/commonMain/composeResources:it" to 52,
-        "shared/core/ui/src/commonMain/composeResources:ja" to 52,
-        "shared/core/ui/src/commonMain/composeResources:ko" to 52,
-        "shared/core/ui/src/commonMain/composeResources:pt" to 52,
-        "shared/core/ui/src/commonMain/composeResources:zh" to 52,
-        "shared/feature/details/src/commonMain/composeResources:de" to 7,
-        "shared/feature/details/src/commonMain/composeResources:es" to 7,
-        "shared/feature/details/src/commonMain/composeResources:fr" to 7,
-        "shared/feature/details/src/commonMain/composeResources:it" to 7,
-        "shared/feature/details/src/commonMain/composeResources:ja" to 7,
-        "shared/feature/details/src/commonMain/composeResources:ko" to 7,
-        "shared/feature/details/src/commonMain/composeResources:pt" to 7,
-        "shared/feature/details/src/commonMain/composeResources:zh" to 7,
-        "shared/feature/search/src/commonMain/composeResources:de" to 4,
-        "shared/feature/search/src/commonMain/composeResources:es" to 4,
-        "shared/feature/search/src/commonMain/composeResources:fr" to 4,
-        "shared/feature/search/src/commonMain/composeResources:it" to 4,
-        "shared/feature/search/src/commonMain/composeResources:ja" to 4,
-        "shared/feature/search/src/commonMain/composeResources:ko" to 4,
-        "shared/feature/search/src/commonMain/composeResources:pt" to 4,
-        "shared/feature/search/src/commonMain/composeResources:zh" to 4,
-        "shared/feature/settings/src/commonMain/composeResources:de" to 1,
-        "shared/feature/settings/src/commonMain/composeResources:es" to 1,
-        "shared/feature/settings/src/commonMain/composeResources:fr" to 1,
-        "shared/feature/settings/src/commonMain/composeResources:it" to 1,
-        "shared/feature/settings/src/commonMain/composeResources:ja" to 1,
-        "shared/feature/settings/src/commonMain/composeResources:ko" to 1,
-        "shared/feature/settings/src/commonMain/composeResources:pt" to 1,
-        "shared/feature/settings/src/commonMain/composeResources:zh" to 1,
-    )
+    private val baselineMissingKeys: Map<String, Int> = emptyMap()
 
     @Test
     fun `locale missing-key counts never rise above baseline`() {

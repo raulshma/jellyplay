@@ -690,15 +690,12 @@
     <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 観客評価 %1$s</string>
     <string name="detail_rating_cd_imdb">IMDb評価 %1$s</string>
     <string name="detail_rating_cd_tmdb">TMDB評価 %1$s</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">AniListレビュー</string>
     <string name="detail_reviews_translate">翻訳</string>
     <string name="detail_reviews_show_original">原文を表示</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">保持（削除を中止）</string>
     <string name="detail_option_leaving_postpone">削除を30日延期</string>
     <string name="detail_option_leaving_mark">削除予定にする</string>
     <string name="detail_option_leaving_request_removal">削除をリクエスト</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

@@ -483,33 +483,32 @@
     <string name="core_unwatched_count">未視聴%1$d件</string>
     <string name="core_ui_seerr_collection_status_requested">リクエスト</string>
     <string name="core_ui_seerr_upcoming">今後の予定</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
-    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
-    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
-    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
-    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
-    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
-    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
-    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
-    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
+    <string name="core_ui_seerr_quota_remaining">残り %1$d / %2$d 件のリクエスト</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">次の枠まで %1$d 分</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">次の枠まで %1$d 時間</string>
+    <string name="core_ui_seerr_quota_resets_in_days">次の枠まで %1$d 日</string>
+    <string name="core_ui_seerr_quota_reset_now">今すぐ枠が空いています</string>
+    <string name="core_ui_seerr_quota_exceeded_title">リクエスト上限に達しました</string>
+    <string name="core_ui_seerr_quota_exceeded_body">この期間のリクエストをすべて使い切りました。</string>
+    <string name="core_ui_seerr_tvdb_match_title">TheTVDB の一致</string>
+    <string name="core_ui_seerr_tvdb_match_body">Seerr はこの番組を TheTVDB で見つけられませんでした。Sonarr の一致結果を選ぶか、TVDB ID を手動で入力してください。</string>
     <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
-    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
-    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
-    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
-    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
-    <string name="core_ui_seerr_issue_season">Season</string>
-    <string name="core_ui_seerr_issue_episode">Episode</string>
-    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
-    <string name="core_ui_seerr_issue_submit">Report issue</string>
-    <string name="core_ui_seerr_issue_sending">Reporting…</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
-    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
-    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
-    <string name="core_ui_seerr_collection_status_available">Available</string>
-    <string name="core_ui_seerr_collection_status_pending">Pending</string>
-    <string name="core_ui_seerr_collection_status_processing">Processing</string>
+    <string name="core_ui_seerr_tvdb_automatic">自動</string>
+    <string name="core_ui_seerr_issue_loading">問題を読み込み中…</string>
+    <string name="core_ui_seerr_issue_none">このタイトルではまだ問題が報告されていません</string>
+    <string name="core_ui_seerr_issue_report_new">新しい問題を報告</string>
+    <string name="core_ui_seerr_issue_season">シーズン</string>
+    <string name="core_ui_seerr_issue_episode">エピソード</string>
+    <string name="core_ui_seerr_issue_message_hint">問題を説明してください…</string>
+    <string name="core_ui_seerr_issue_submit">問題を報告</string>
+    <string name="core_ui_seerr_issue_sending">報告中…</string>
+    <string name="core_ui_seerr_collection_loading">コレクションを読み込み中…</string>
+    <string name="core_ui_seerr_collection_select_all">すべての映画を選択</string>
+    <string name="core_ui_seerr_collection_request">映画をリクエスト (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">利用可能</string>
+    <string name="core_ui_seerr_collection_status_pending">保留中</string>
+    <string name="core_ui_seerr_collection_status_processing">処理中</string>
 
     <string name="core_ui_see_all">すべて表示</string>
     <string name="core_ui_seerr_discover_movies">映画</string>
@@ -538,5 +537,4 @@
     <string name="releaseSearch_seeders_leechers">シーダー %1$d · リーチャー %2$d</string>
     <string name="arrRelease_grab">強制取得</string>
     <string name="arrRelease_unknown_error">不明なエラー</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

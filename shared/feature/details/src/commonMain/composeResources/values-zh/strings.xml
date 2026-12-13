@@ -690,15 +690,12 @@
     <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 观众评分 %1$s</string>
     <string name="detail_rating_cd_imdb">IMDb 评分 %1$s</string>
     <string name="detail_rating_cd_tmdb">TMDB 评分 %1$s</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">AniList 评论</string>
     <string name="detail_reviews_translate">翻译</string>
     <string name="detail_reviews_show_original">显示原文</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">保留（取消移除）</string>
     <string name="detail_option_leaving_postpone">移除延期 30 天</string>
     <string name="detail_option_leaving_mark">标记为待移除</string>
     <string name="detail_option_leaving_request_removal">申请移除</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

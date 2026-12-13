@@ -1504,6 +1504,6 @@
     <string name="settings_home_hero_height_large">Grande</string>
     <string name="ss_home_hero_height_title">Altezza hero della home</string>
     <string name="ss_home_hero_height_subtitle">Banner hero della home compatto, standard o grande</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="settings_mediatags_leaving_hide_watched">In scadenza: nascondi quelli visti</string>
 </resources>

@@ -703,15 +703,12 @@
     <string name="detail_rating_cd_rt_audience">Valutazione del pubblico Rotten Tomatoes %1$s</string>
     <string name="detail_rating_cd_imdb">Valutazione IMDb %1$s</string>
     <string name="detail_rating_cd_tmdb">Valutazione TMDB %1$s</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">Recensioni AniList</string>
     <string name="detail_reviews_translate">Traduci</string>
     <string name="detail_reviews_show_original">Mostra originale</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">Tieni (ferma rimozione)</string>
     <string name="detail_option_leaving_postpone">Rimanda rimozione di 30 giorni</string>
     <string name="detail_option_leaving_mark">Segna per rimozione</string>
     <string name="detail_option_leaving_request_removal">Richiedi rimozione</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

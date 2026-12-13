@@ -702,15 +702,12 @@
     <string name="detail_rating_cd_rt_audience">Rotten Tomatoes Publikumswertung %1$s</string>
     <string name="detail_rating_cd_imdb">IMDb-Bewertung %1$s</string>
     <string name="detail_rating_cd_tmdb">TMDB-Bewertung %1$s</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">AniList-Bewertungen</string>
     <string name="detail_reviews_translate">Übersetzen</string>
     <string name="detail_reviews_show_original">Original anzeigen</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">Behalten (Entfernung stoppen)</string>
     <string name="detail_option_leaving_postpone">Entfernung 30 Tage aufschieben</string>
     <string name="detail_option_leaving_mark">Zur Entfernung markieren</string>
     <string name="detail_option_leaving_request_removal">Entfernung beantragen</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

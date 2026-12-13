@@ -63,9 +63,9 @@
     <!-- auto-localized: previously translatable="false" (2) -->
     <string name="search_request_via_seerr">Demander via Seerr</string>
     <string name="search_seerr_search_failed">La recherche Seerr a échoué</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="search_seerr_only">Seerr only</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
+    <string name="search_seerr_only">Seerr uniquement</string>
     <string name="search_seerr_collections">Collections</string>
-    <string name="search_seerr_collection_requested">Requested %1$d of %2$d movies</string>
-    <string name="search_seerr_collection_quota_stopped"> — stopped: quota reached</string>
+    <string name="search_seerr_collection_requested">%1$d sur %2$d films demandés</string>
+    <string name="search_seerr_collection_quota_stopped">— arrêté : quota atteint</string>
 </resources>

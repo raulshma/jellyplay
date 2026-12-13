@@ -1502,6 +1502,6 @@
     <string name="settings_home_hero_height_large">Grand</string>
     <string name="ss_home_hero_height_title">Hauteur du héros de l’accueil</string>
     <string name="ss_home_hero_height_subtitle">Bannière principale de l’accueil compacte, standard ou grande</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="settings_mediatags_leaving_hide_watched">Bientôt supprimé : masquer les vus</string>
 </resources>

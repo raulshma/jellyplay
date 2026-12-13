@@ -690,15 +690,12 @@
     <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 관객 평점 %1$s</string>
     <string name="detail_rating_cd_imdb">IMDb 평점 %1$s</string>
     <string name="detail_rating_cd_tmdb">TMDB 평점 %1$s</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">AniList 리뷰</string>
     <string name="detail_reviews_translate">번역</string>
     <string name="detail_reviews_show_original">원문 표시</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">유지 (삭제 중단)</string>
     <string name="detail_option_leaving_postpone">삭제 30일 연기</string>
     <string name="detail_option_leaving_mark">삭제 예정으로 표시</string>
     <string name="detail_option_leaving_request_removal">삭제 요청</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

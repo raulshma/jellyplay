@@ -1500,6 +1500,6 @@
     <string name="settings_home_hero_height_large">크게</string>
     <string name="ss_home_hero_height_title">홈 히어로 높이</string>
     <string name="ss_home_hero_height_subtitle">컴팩트, 표준 또는 큰 홈 히어로 배너</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="settings_mediatags_leaving_hide_watched">곧 종료: 시청함 숨기기</string>
 </resources>

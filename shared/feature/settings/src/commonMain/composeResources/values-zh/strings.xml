@@ -1502,6 +1502,6 @@
     <string name="settings_home_hero_height_large">大</string>
     <string name="ss_home_hero_height_title">首页主视觉高度</string>
     <string name="ss_home_hero_height_subtitle">紧凑、标准或大尺寸的首页主视觉横幅</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="settings_mediatags_leaving_hide_watched">即将下架：隐藏已观看</string>
 </resources>
