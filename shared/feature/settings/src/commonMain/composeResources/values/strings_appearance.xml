@@ -363,6 +363,7 @@
     <string name="settings_mediatags_export">Export config JSON</string>
     <string name="settings_mediatags_import_hint">Paste config JSON to import</string>
     <string name="settings_mediatags_preview_diff">Preview diff</string>
+    <string name="settings_mediatags_preview">Live preview</string>
     <string name="settings_mediatags_apply_import">Apply import</string>
     <string name="settings_mediatags_import_invalid">That JSON is not a valid media-tag config.</string>
     <string name="settings_mediatags_diff_none">No changes.</string>

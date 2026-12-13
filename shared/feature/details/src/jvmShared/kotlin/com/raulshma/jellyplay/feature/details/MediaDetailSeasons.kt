@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -463,14 +464,31 @@ internal fun LazyListScope.detailSeasonBandItems(
     /** The spacing after the band's last item (the section tail or the body tail). */
     sectionTailSpacing: Dp,
 ) {
+    // Seamless band arrivals (see the section slots in DetailBodyItems): the
+    // header/loading/empty/block items fade + slide as they take their place,
+    // and compact episode rows at least spring their placement so everything
+    // below the band glides instead of jumping when rows land. Episode rows
+    // deliberately ride placement ONLY (no fade specs): a season switch
+    // replaces the rows wholesale under season-keyed ids, and retained
+    // fade-out ghosts would double the band's height mid-switch.
     if (band == null) {
         item(key = "detail_section_SEASONS", contentType = "detail_section_SEASONS") {
-            DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = sectionTailSpacing) { }
+            val placementSpec = lazyItemPlacementSpec()
+            val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            DetailBodySectionSlot(
+                modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+                scrollState = scrollState, bottomSpacing = sectionTailSpacing,
+            ) { }
         }
         return
     }
     item(key = "detail_section_SEASONS", contentType = "detail_section_SEASONS") {
-        DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = 0.dp) {
+        val placementSpec = lazyItemPlacementSpec()
+        val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        DetailBodySectionSlot(
+            modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+            scrollState = scrollState, bottomSpacing = 0.dp,
+        ) {
             SeasonsBandHeaderItem(band)
         }
     }
@@ -479,7 +497,12 @@ internal fun LazyListScope.detailSeasonBandItems(
             key = "detail_season_loading_${band.selectedSeason?.id.orEmpty()}",
             contentType = "detail_season_loading",
         ) {
-            DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = sectionTailSpacing) {
+            val placementSpec = lazyItemPlacementSpec()
+            val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            DetailBodySectionSlot(
+                modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+                scrollState = scrollState, bottomSpacing = sectionTailSpacing,
+            ) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     SeasonLoadingSlot()
                 }
@@ -493,7 +516,9 @@ internal fun LazyListScope.detailSeasonBandItems(
                         key = "detail_episode_${band.selectedSeason?.id.orEmpty()}_${episode.id}",
                         contentType = "detail_compact_episode",
                     ) {
+                        val placementSpec = lazyItemPlacementSpec()
                         DetailBodySectionSlot(
+                            modifier = Modifier.animateItem(placementSpec = placementSpec),
                             scrollState = scrollState,
                             bottomSpacing = if (episodeIndex == episodes.lastIndex) {
                                 sectionTailSpacing
@@ -536,7 +561,12 @@ internal fun LazyListScope.detailSeasonBandItems(
                     key = "detail_season_empty_${band.selectedSeason?.id.orEmpty()}",
                     contentType = "detail_season_empty",
                 ) {
-                    DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = sectionTailSpacing) {
+                    val placementSpec = lazyItemPlacementSpec()
+                    val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                    DetailBodySectionSlot(
+                        modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+                        scrollState = scrollState, bottomSpacing = sectionTailSpacing,
+                    ) {
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             SeasonEmptySlot()
                         }
@@ -548,7 +578,12 @@ internal fun LazyListScope.detailSeasonBandItems(
             key = "detail_section_SEASONS_episodes",
             contentType = "detail_section_SEASONS_episodes",
         ) {
-            DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = sectionTailSpacing) {
+            val placementSpec = lazyItemPlacementSpec()
+            val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            DetailBodySectionSlot(
+                modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+                scrollState = scrollState, bottomSpacing = sectionTailSpacing,
+            ) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     SeasonsEpisodesBlock(
                         presentation = band.presentation,

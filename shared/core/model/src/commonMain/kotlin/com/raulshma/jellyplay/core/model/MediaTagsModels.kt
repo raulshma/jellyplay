@@ -202,7 +202,8 @@ data class MediaTagConfig(
     /** Genre badges on posters are opt-in (default off); the KIDS preset opts in explicitly. */
     val showGenres: Boolean = false,
     val showLanguages: Boolean = true,
-    val showAgeRating: Boolean = true,
+    /** Age-rating (PG/R/…) badges on posters are opt-in (default off); the KIDS preset opts in explicitly. */
+    val showAgeRating: Boolean = false,
     val showNamedRatings: Boolean = true,
     val showAwards: Boolean = true,
     val showStatus: Boolean = true,

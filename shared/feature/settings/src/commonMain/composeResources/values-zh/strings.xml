@@ -1491,6 +1491,7 @@
     <string name="settings_mediatags_export">导出配置 JSON</string>
     <string name="settings_mediatags_import_hint">粘贴要导入的配置 JSON</string>
     <string name="settings_mediatags_preview_diff">预览差异</string>
+    <string name="settings_mediatags_preview">实时预览</string>
     <string name="settings_mediatags_apply_import">应用导入</string>
     <string name="settings_mediatags_import_invalid">该 JSON 不是有效的媒体标签配置。</string>
     <string name="settings_mediatags_diff_none">无更改。</string>
@@ -1503,5 +1504,4 @@
     <string name="ss_home_hero_height_subtitle">紧凑、标准或大尺寸的首页主视觉横幅</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_mediatags_leaving_hide_watched">即将下架：隐藏已观看</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

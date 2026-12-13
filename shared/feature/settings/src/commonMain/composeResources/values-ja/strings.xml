@@ -1489,6 +1489,7 @@
     <string name="settings_mediatags_export">設定をJSONでエクスポート</string>
     <string name="settings_mediatags_import_hint">インポートする設定JSONを貼り付け</string>
     <string name="settings_mediatags_preview_diff">差分をプレビュー</string>
+    <string name="settings_mediatags_preview">ライブプレビュー</string>
     <string name="settings_mediatags_apply_import">インポートを適用</string>
     <string name="settings_mediatags_import_invalid">そのJSONは有効なメディアタグ設定ではありません。</string>
     <string name="settings_mediatags_diff_none">変更なし。</string>
@@ -1501,5 +1502,4 @@
     <string name="ss_home_hero_height_subtitle">コンパクト、標準、または大きなホームヒーローバナー</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_mediatags_leaving_hide_watched">まもなく終了：視聴済みを非表示</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

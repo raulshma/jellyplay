@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -148,6 +149,11 @@ internal fun DetailBackdrop(
         modifier = modifier
             .fillMaxWidth()
             .height(backdropHeight)
+            // Clip the scaled artwork to this band: the parallax zoom and the
+            // swap scale-in grow the image past its bounds (center-scaled),
+            // and unclipped it bled sideways over the tablet navigation rail
+            // beside the content column.
+            .clipToBounds()
             .graphicsLayer {
                 // The alpha fade always runs; the translate/zoom parallax is
                 // the detail_backdrop_parallax pref (off = a static backdrop

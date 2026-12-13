@@ -601,7 +601,15 @@ internal fun PlayerControls(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(end = 12.dp)
+                            // Start gap only when the engine badge precedes this
+                            // cluster: the badge carries its own leading spacer,
+                            // but nothing separated it from the clock/"ends at"
+                            // readout (the cluster's end padding never applied
+                            // at its start edge).
+                            modifier = Modifier.padding(
+                                start = if (showEngineBadge && engineBadgeLabel.isNotBlank()) 8.dp else 0.dp,
+                                end = 12.dp,
+                            )
                         ) {
                             if (showClock) {
                                 Row(

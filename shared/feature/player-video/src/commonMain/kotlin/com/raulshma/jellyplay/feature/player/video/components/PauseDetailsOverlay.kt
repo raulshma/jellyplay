@@ -62,9 +62,9 @@ private const val PAUSE_DETAILS_GENRE_LIMIT = 3
 
 // Constant inputs, so the scrim isn't re-allocated on every uiState recomposition.
 private val PauseDetailsScrimBrush = Brush.verticalGradient(
-    0f to Color.Black.copy(alpha = 0.14f),
-    0.40f to Color.Black.copy(alpha = 0.25f),
-    1f to Color.Black.copy(alpha = 0.78f),
+    0f to Color.Black.copy(alpha = 0.28f),
+    0.40f to Color.Black.copy(alpha = 0.42f),
+    1f to Color.Black.copy(alpha = 0.86f),
 )
 
 private val StarAccentColor = Color(0xFFFFCA28)
@@ -130,12 +130,22 @@ internal fun PauseDetailsOverlay(
         var logoFailed by remember(logoImageUrl) { mutableStateOf(false) }
         var discFailed by remember(discImageUrl) { mutableStateOf(false) }
 
+        // Full-player cover: the details column spans the whole frame width
+        // (bottom-anchored, clear of the seek cluster below) instead of the
+        // former bottom-start panel capped at 76% / 620dp, so the paused
+        // frame reads as a full details screen. Height WRAPS the content
+        // (bottom-anchored): a fillMaxSize column clipped the cast line and
+        // progress footer on short landscape frames, where logo + badges +
+        // synopsis + cast + footer exceed the padded height (device pass).
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .widthIn(max = 620.dp)
-                .fillMaxWidth(0.76f)
-                .padding(start = 48.dp, bottom = 128.dp, end = 24.dp),
+                .fillMaxWidth()
+                // Bottom clearance must clear the controls' metadata pill row
+                // + seek cluster (~160dp on device): at 112dp the progress
+                // footer slid behind the pills, leaving only specks of its
+                // text visible in the gaps between them (device pass).
+                .padding(start = 48.dp, end = 48.dp, bottom = 168.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -161,13 +171,13 @@ internal fun PauseDetailsOverlay(
                             alignment = Alignment.CenterStart,
                             onError = { logoFailed = true },
                             modifier = Modifier
-                                .heightIn(max = 54.dp)
+                                .heightIn(max = 44.dp)
                                 .widthIn(max = 300.dp),
                         )
                     } else if (title.isNotBlank()) {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = playerOnScrim(),
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
@@ -257,9 +267,14 @@ internal fun PauseDetailsOverlay(
                     text = synopsis,
                     style = MaterialTheme.typography.bodyMedium,
                     color = playerOnScrim().copy(alpha = 0.84f),
-                    maxLines = 4,
+                    // 3 lines: at 4+ the stack (logo+badges+synopsis+cast+
+                    // footer ≈296dp) plus the 168dp bottom clearance exceeds
+                    // a short landscape frame (443dp) and the measured column
+                    // CLIPS its last children — the progress footer vanished
+                    // entirely (device pass).
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
@@ -271,12 +286,12 @@ internal fun PauseDetailsOverlay(
                     color = playerOnScrim().copy(alpha = 0.68f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
             if (durationMs > 0L) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
                 PauseDetailsProgressFooter(
                     currentPositionFlow = currentPositionFlow,
                     durationMs = durationMs,
@@ -328,7 +343,7 @@ private fun PauseDetailsProgressFooter(
 
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth(0.75f),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         LinearProgressIndicator(
             progress = { fraction },
@@ -347,7 +362,10 @@ private fun PauseDetailsProgressFooter(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(Res.string.pause_details_watched_percent, percent),
+                // The percent sign rides a %2$s arg, not a literal %% in the
+                // template: CMP's replaceWithArgs only substitutes %N$d/%N$s,
+                // so %% rendered literally ("42%% watched").
+                text = stringResource(Res.string.pause_details_watched_percent, percent, "%"),
                 style = MaterialTheme.typography.labelSmall,
                 color = playerOnScrim().copy(alpha = 0.78f),
             )

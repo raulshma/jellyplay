@@ -151,11 +151,47 @@ internal fun StaggeredDetailSection(
     val progress = LocalDetailEntrance.current
     val staggerStep = LocalDetailStaggerStep.current
     val sectionProgress = (progress - delayIndex * staggerStep).coerceIn(0f, 1f)
-    Box(modifier = Modifier.graphicsLayer {
-        alpha = sectionProgress
-        translationY = (1f - sectionProgress) * 24f
-    }) {
-        content()
+    // A section that mounts AFTER the shared cascade has finished is a late
+    // enrichment landing (trailers/reviews/similar/…): the shared progress is
+    // already 1, so without its own enter it would cut in at full alpha and
+    // shove everything below it down in one frame. In the eager landscape
+    // column ([LocalDetailSeamlessSectionExpand]) it instead fades and
+    // EXPANDS into place, sliding the sections below smoothly; the flattened
+    // portrait list rides `animateItem` placement for the same arrival (see
+    // DetailBodyItems), so the expand stays off there.
+    val landedLate = remember { progress >= 1f }
+    val seamlessExpand = LocalDetailSeamlessSectionExpand.current
+    val seamlessEnter = landedLate && seamlessExpand
+    val enter = if (seamlessEnter) {
+        androidx.compose.animation.fadeIn(
+            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
+        ) + androidx.compose.animation.expandVertically(
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        ) + androidx.compose.animation.slideInVertically(
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            initialOffsetY = { it / 4 },
+        )
+    } else {
+        androidx.compose.animation.EnterTransition.None
+    }
+    // Drive the enter with a real false→true flip: AnimatedVisibility mounted
+    // already-visible does not reliably run its enter transition, so a late
+    // section starts hidden this frame and flips visible next frame, playing
+    // the fade+expand for certain. Non-late sections start visible (the
+    // shared cascade above owns their entrance; enter is None there anyway).
+    var entered by remember { mutableStateOf(!seamlessEnter) }
+    LaunchedEffect(Unit) { entered = true }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = entered,
+        enter = enter,
+        exit = androidx.compose.animation.ExitTransition.None,
+    ) {
+        Box(modifier = Modifier.graphicsLayer {
+            alpha = sectionProgress
+            translationY = (1f - sectionProgress) * 24f
+        }) {
+            content()
+        }
     }
 }
 
@@ -313,14 +349,14 @@ internal fun MediaInfoSection(
                 // so it never ellipsizes mid-word; the audio label is the
                 // compact "ENG · 5.1" form.
                 FadingItem(modifier = Modifier.weight(1.1f)) {
+                    // No forced resting tint: a tappable pill takes the
+                    // actionable primary fill (see QuickInfoPill), so the
+                    // row reads at a glance — vivid = pickable, muted = info
+                    // only (the quality pill beside it).
                     QuickInfoPill(
                         icon = Tabler.Outline.WaveSine,
                         text = audioLabel,
                         onClick = audioOnClick,
-                        // Neutral resting tint even though tappable: the vivid
-                        // primary fill competed with the Play CTA directly
-                        // above it; the chevron is the affordance.
-                        containerColor = restingPillContainerColor(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -351,12 +387,11 @@ internal fun MediaInfoSection(
                     }
 
                 FadingItem(modifier = Modifier.weight(1.3f)) {
+                    // No forced resting tint (see the audio pill above).
                     QuickInfoPill(
                         icon = Tabler.Outline.Subtitles,
                         text = subtitleLabel,
                         onClick = subtitleOnClick,
-                        // Neutral resting tint (see the audio pill above).
-                        containerColor = restingPillContainerColor(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -604,11 +639,13 @@ internal fun LocalMediaInfoSection(
                     }
 
                 FadingItem(modifier = Modifier.weight(1.3f)) {
+                    // No forced resting tint (see the remote section above):
+                    // tappable only when local subtitles exist, and the pill
+                    // fills vivid exactly then.
                     QuickInfoPill(
                         icon = Tabler.Outline.Subtitles,
                         text = subtitleLabel,
                         onClick = subtitleOnClick,
-                        containerColor = restingPillContainerColor(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -801,16 +838,16 @@ internal fun buildDetailStreamPickerOptions(
 /**
  * Resting tint of an info pill that only reports a value — the look of the
  * read-only quality pill. The tint [QuickInfoPill] takes when it has no
- * [QuickInfoPill.onClick]; call sites that keep an interactive pill quiet
- * (the offline rows) pass it as `containerColor`.
+ * [QuickInfoPill.onClick].
  *
- * A neutral surface fill (V-26): the shipped translucent-primary fill
- * composited muddy brown over the artwork-tinted detail background and
- * fought the salmon Play pill beside it.
+ * Deliberately MUTED (a translucent neutral surface with variant ink): the
+ * quality/audio/subtitle row must read at a glance — vivid primary fill =
+ * tappable picker, washed neutral = information only. The former shared
+ * 0.85-alpha surface made the two indistinguishable apart from the chevron.
  */
 @Composable
 internal fun restingPillContainerColor(): Color =
-    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
 
 /** Tint of an info pill that opens a picker. */
 @Composable
@@ -834,13 +871,14 @@ internal fun QuickInfoPill(
     val pillFocusState = rememberTvFocusState(focusedScale = 1.05f)
     val resolvedContainerColor = containerColor
         ?: if (onClick != null) actionablePillContainerColor() else restingPillContainerColor()
-    // Foreground pairs with the container (V-26): the vivid primary fill
-    // takes onPrimary; every resting surface (default or caller-overridden)
-    // takes onSurface — onPrimary on the neutral surface was illegible.
-    val contentColor = if (onClick != null && containerColor == null) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    // Foreground pairs with the container: the vivid primary fill takes
+    // onPrimary; a caller-overridden container keeps onSurface; a static
+    // (non-tappable) pill drops to onSurfaceVariant so it never reads as a
+    // control next to its tappable siblings.
+    val contentColor = when {
+        onClick != null && containerColor == null -> MaterialTheme.colorScheme.onPrimary
+        onClick == null && containerColor == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
     }
 
     Row(

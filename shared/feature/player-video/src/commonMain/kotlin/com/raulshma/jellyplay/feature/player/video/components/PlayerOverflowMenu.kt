@@ -88,6 +88,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 import com.raulshma.jellyplay.feature.player.video.generated.resources.player_video_video_filters_on
 
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.verticalFadingEdges
 import com.raulshma.jellyplay.core.model.AudioNormalizationMode
 import com.raulshma.jellyplay.core.model.ChannelMixMode
 import com.raulshma.jellyplay.core.model.EffectStrength
@@ -409,9 +410,18 @@ internal fun BoxScope.PlayerOverflowMenu(
             .widthIn(max = 288.dp)
             .heightIn(max = 600.dp),
     ) {
+        // Hoisted so the fading edges read the same scroll position the column
+        // scrolls with (the detail ⋮ menu's technique): the top/bottom edges
+        // fade only while more items remain beyond them, so the panel reads
+        // as scrollable instead of ending abruptly at the height cap.
+        val overflowScrollState = rememberScrollState()
         Column(
             modifier = Modifier
-                .verticalScroll(rememberScrollState())
+                // Fading OUTSIDE the scroll modifier (the detail-menu order):
+                // inside it, the layer measures the full content height and
+                // the bottom fade lands past the viewport.
+                .verticalFadingEdges(overflowScrollState, length = 44.dp)
+                .verticalScroll(overflowScrollState)
                 // Keep Up/Down inside the panel: cycling at the edges beats
                 // letting focus escape onto chrome hidden behind it.
                 .verticalWrapAround()

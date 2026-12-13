@@ -92,6 +92,10 @@ internal fun DetailExternalLinksRow(
 ) {
     if (links.isEmpty() && downloadProgressFraction == null) return
     val uriHandler = LocalUriHandler.current
+    // %% renders literally under CMP formatting — the percent sign rides the
+    // %2$s arg instead. One fold for both render branches below.
+    val downloadingPercent = downloadProgressFraction
+        ?.let { (it.coerceIn(0f, 1f) * 100).toInt() }
 
     if (demoteToText) {
         FlowRow(
@@ -99,11 +103,12 @@ internal fun DetailExternalLinksRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            downloadProgressFraction?.let { fraction ->
+            downloadingPercent?.let { percent ->
                 Text(
                     text = stringResource(
                         Res.string.detail_arr_downloading_percent,
-                        (fraction.coerceIn(0f, 1f) * 100).toInt(),
+                        percent,
+                        "%",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -141,7 +146,7 @@ internal fun DetailExternalLinksRow(
         horizontalArrangement = arrangement,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        downloadProgressFraction?.let { fraction ->
+        downloadingPercent?.let { percent ->
             SuggestionChip(
                 onClick = {},
                 enabled = false,
@@ -149,7 +154,8 @@ internal fun DetailExternalLinksRow(
                     Text(
                         text = stringResource(
                             Res.string.detail_arr_downloading_percent,
-                            (fraction.coerceIn(0f, 1f) * 100).toInt(),
+                            percent,
+                            "%",
                         ),
                         fontWeight = FontWeight.Bold,
                     )

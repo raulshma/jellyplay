@@ -50,8 +50,13 @@ class MediaTagsModelsTest {
 
     @Test
     fun `chips render in priority order across groups`() {
-        // Genres opted in explicitly: the shipped default keeps them off.
-        val chips = mediaTagChips(entry(), item = null, config = MediaTagConfig(showGenres = true), nowMs = nowMs)
+        // Genres and age rating opted in explicitly: the shipped defaults
+        // keep both off.
+        val chips = mediaTagChips(
+            entry(), item = null,
+            config = MediaTagConfig(showGenres = true, showAgeRating = true),
+            nowMs = nowMs,
+        )
         val groups = chips.map { it.group }
         assertEquals(MediaTagGroup.QUALITY, groups.first())
         assertTrue(groups.indexOf(MediaTagGroup.AGE_RATING) < groups.indexOf(MediaTagGroup.GENRE))
@@ -287,7 +292,11 @@ class MediaTagsModelsTest {
         assertTrue("4K" in chips)
         assertTrue("DV" in chips)
         assertTrue("Atmos" in chips)
-        assertTrue("R" in chips)
+        // Age rating is off by default; opting in surfaces the local rating.
+        assertTrue("R" !in chips)
+        assertTrue(
+            "R" in labels(mediaTagChips(null, item, MediaTagConfig(showAgeRating = true), nowMs = nowMs)),
+        )
         assertTrue("CC" in chips)
         assertTrue("Multi" in chips)
     }
@@ -320,9 +329,10 @@ class MediaTagsModelsTest {
 
     @Test
     fun `presets set coherent config states`() {
-        // Genre badges are opt-in: the shipped default is off (the KIDS
-        // preset below opts in explicitly).
+        // Genre and age-rating badges are opt-in: the shipped defaults are
+        // off (the KIDS preset below opts in explicitly).
         assertEquals(false, MediaTagConfig().showGenres)
+        assertEquals(false, MediaTagConfig().showAgeRating)
         val cinephile = MediaTagConfig().withPreset(MediaTagPreset.CINEPHILE)
         assertEquals(MediaTagDistinctMode.HIGHEST_ONLY, cinephile.soundMode)
         val minimal = MediaTagConfig().withPreset(MediaTagPreset.MINIMAL)
@@ -330,6 +340,7 @@ class MediaTagsModelsTest {
         assertEquals(false, minimal.showGenres)
         val kids = MediaTagConfig().withPreset(MediaTagPreset.KIDS)
         assertEquals(true, kids.showGenres)
+        assertEquals(true, kids.showAgeRating)
         assertEquals(115, kids.scalePercent)
         assertEquals(false, kids.showNamedRatings)
         val artwork = MediaTagConfig().withPreset(MediaTagPreset.ARTWORK_COLOR)

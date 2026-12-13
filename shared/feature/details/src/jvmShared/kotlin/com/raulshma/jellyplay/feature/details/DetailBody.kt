@@ -216,8 +216,10 @@ private fun DetailPoster(
 
 /**
  * The landscape/TV detail rail's promoted actions: the fixed subset of
- * the ⋮ options list ([PromotedMediaOptionIds]) rendered as icon+label rows
- * under [DetailActionButtons], so the top actions escape the overflow sheet
+ * the ⋮ options list ([PromotedMediaOptionIds]) rendered under
+ * [DetailActionButtons] — paired two-per-row as equal-weight stacked tiles
+ * (the watched/favorite pair's shape), a lone trailing action as a
+ * full-width icon+label row — so the top actions escape the overflow sheet
  * where TV D-pad cost is highest. Availability logic is unchanged — an option
  * the menu disabled (e.g. an in-flight download row) stays disabled here.
  * Renders nothing when the caller resolved no promoted options (gate off /
@@ -233,48 +235,107 @@ internal fun DetailPromotedActions(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEach { option -> DetailPromotedAction(option = option) }
+        // Two promoted actions share a row (the watched/favorite tile pair in
+        // the action row above): Download + Start watch party read as one
+        // equal-weight pair instead of two full-width stacked rows. A lone
+        // trailing action keeps the full-width row tile.
+        options.chunked(2).forEach { pair ->
+            if (pair.size == 1) {
+                DetailPromotedAction(option = pair.single())
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    pair.forEach { option ->
+                        DetailPromotedAction(
+                            option = option,
+                            stacked = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-/** One promoted rail row: the ⋮ entry's icon + label at the rail's button chrome. */
+/**
+ * One promoted rail action at the rail's button chrome: the full-width
+ * icon+label row tile, or — in a paired row ([stacked]) — an equal-weight
+ * tile with the glyph above its label so "Start watch party" fits a
+ * half-rail tile whole instead of ellipsizing.
+ */
 @Composable
-private fun DetailPromotedAction(option: MediaOption) {
+private fun DetailPromotedAction(
+    option: MediaOption,
+    stacked: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val focusState = rememberTvFocusState(focusedScale = 1.05f)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(ShapeCache.smooth12)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
-            // A disabled option stays visible-but-inert (the TV sheet's
-            // disabled-item treatment): no focus chrome, no click.
-            .then(if (option.enabled) focusState.focusModifier else Modifier)
-            .then(
-                if (option.enabled) Modifier.tvFocusIndicator(focusState, ShapeCache.smooth12)
-                else Modifier
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = option.enabled,
-                onClick = option.onClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .graphicsLayer { alpha = if (option.enabled) 1f else 0.38f },
-    ) {
-        MediaOptionGlyph(
-            icon = option.icon,
-            badge = option.badge,
-            accentIcon = option.accentIcon,
-            iconSizeDp = 20.dp,
+    // A disabled option stays visible-but-inert (the TV sheet's
+    // disabled-item treatment): no focus chrome, no click.
+    val tileModifier = modifier
+        .clip(ShapeCache.smooth12)
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
+        .then(if (option.enabled) focusState.focusModifier else Modifier)
+        .then(
+            if (option.enabled) Modifier.tvFocusIndicator(focusState, ShapeCache.smooth12)
+            else Modifier
         )
-        Text(
-            text = option.label,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            enabled = option.enabled,
+            onClick = option.onClick,
         )
+        .graphicsLayer { alpha = if (option.enabled) 1f else 0.38f }
+    if (stacked) {
+        Column(
+            modifier = tileModifier
+                // 78dp: icon (20) + gap (4) + two label lines (~36) + vertical
+                // padding (16) — at 64dp the second line clipped and
+                // "Start watch party" ellipsized to one line (device pass).
+                .height(78.dp)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            MediaOptionGlyph(
+                icon = option.icon,
+                badge = option.badge,
+                accentIcon = option.accentIcon,
+                iconSizeDp = 20.dp,
+            )
+            Text(
+                text = option.label,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = tileModifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            MediaOptionGlyph(
+                icon = option.icon,
+                badge = option.badge,
+                accentIcon = option.accentIcon,
+                iconSizeDp = 20.dp,
+            )
+            Text(
+                text = option.label,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

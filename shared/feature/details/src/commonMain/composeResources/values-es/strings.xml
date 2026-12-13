@@ -683,7 +683,7 @@
     <string name="detail_household_body_hint">Comparte tu opinión (opcional)</string>
     <string name="detail_household_save">Guardar</string>
     <string name="detail_household_cancel">Cancelar</string>
-    <string name="detail_arr_downloading_percent">Descargando %1$d%%</string>
+    <string name="detail_arr_downloading_percent">Descargando %1$d%2$s</string>
     <string name="detail_content_warnings_title">Advertencias de contenido</string>
     <string name="detail_dtdd_track_triggers">Seguir desencadenantes</string>
     <string name="detail_dtdd_not_reported">%1$s: no reportado</string>

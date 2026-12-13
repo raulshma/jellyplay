@@ -177,7 +177,19 @@ internal fun LazyListScope.detailBodyPortraitItems(
                 key = "detail_section_${kind.name}",
                 contentType = "detail_section_${kind.name}",
             ) {
+                // Seamless late arrivals: a section admitted after the initial
+                // load (a late enrichment landing) fades in while the slots
+                // below it spring to their new positions instead of jumping
+                // a full section height in one frame.
+                val placementSpec = com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec()
+                val fadeSpec = androidx.compose.material3.MaterialTheme.motionScheme
+                    .defaultEffectsSpec<Float>()
                 DetailBodySectionSlot(
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = fadeSpec,
+                        fadeOutSpec = fadeSpec,
+                        placementSpec = placementSpec,
+                    ),
                     scrollState = scrollState,
                     // Tier-2: the gap under the stream pills matches the
                     // hero gap above the Play row (DETAIL_TIER2_HERO_GAP).
@@ -577,11 +589,12 @@ private fun DetailBodyHeroSlot(
 internal fun DetailBodySectionSlot(
     scrollState: DetailScrollState,
     bottomSpacing: Dp,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val backgroundColorState = scrollState.backgroundColorState
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .drawBehind { drawRect(backgroundColorState.value) }
             .padding(bottom = bottomSpacing),

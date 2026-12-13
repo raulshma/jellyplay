@@ -60,10 +60,10 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalIsMonochromeTheme
 import com.raulshma.jellyplay.core.model.MediaCardSurface
 import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagLayout
-import com.raulshma.jellyplay.core.model.MediaTagSpacing
 import com.raulshma.jellyplay.core.model.effectiveFor
 import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
 import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagOverlayPlacement
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
 import com.raulshma.jellyplay.core.designsystem.theme.LocalPerformanceConfig
@@ -538,32 +538,12 @@ fun PosterCard(
             // Extended media tags outside the top-left stack:
             // other corners anchors, bands, caption strip, summary/minimal.
             if (mediaTagsActive && !mediaTagsInTopLeftStack) {
-                val edgePad = when (mediaTagConfig.edgeSpacing) {
-                    MediaTagSpacing.TIGHT -> 4.dp
-                    MediaTagSpacing.DEFAULT -> 6.dp
-                    MediaTagSpacing.ROOMY -> 10.dp
-                }
-                val anchorAlignment = when (mediaTagConfig.anchor) {
-                    MediaTagAnchor.TOP_START -> Alignment.TopStart
-                    MediaTagAnchor.TOP_CENTER -> Alignment.TopCenter
-                    MediaTagAnchor.TOP_END -> Alignment.TopEnd
-                    MediaTagAnchor.CENTER_START -> Alignment.CenterStart
-                    MediaTagAnchor.CENTER -> Alignment.Center
-                    MediaTagAnchor.CENTER_END -> Alignment.CenterEnd
-                    MediaTagAnchor.BOTTOM_START -> Alignment.BottomStart
-                    MediaTagAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
-                    MediaTagAnchor.BOTTOM_END -> Alignment.BottomEnd
-                }
                 MediaTagOverlay(
                     item = item,
                     surface = MediaCardSurface.GRID,
                     imageUrl = imageUrl,
                     dedupeCommunityRating = true,
-                    modifier = when (mediaTagLayout) {
-                        MediaTagLayout.BANDS -> Modifier.matchParentSize()
-                        MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
-                        else -> Modifier.align(anchorAlignment).padding(edgePad)
-                    },
+                    modifier = mediaTagOverlayPlacement(mediaTagConfig, mediaTagLayout),
                 )
             }
 
@@ -579,9 +559,22 @@ fun PosterCard(
                     .padding(end = 6.dp, bottom = 6.dp),
             )
 
-            // No bottom-left S#/E# chip on the artwork (V-14): the footer
-            // meta line below already carries "S3 E08 • 45m" for these cards,
-            // so the poster chip was the same fact printed twice.
+            // Bottom-left S#/E# chip on the artwork for EVERY episode poster:
+            // the chip reads at a glance in grids, search, favorites and
+            // detail rows alike (the footer meta repeats the code as text
+            // where the surface shows it). EpisodeChip renders nothing when
+            // both numbers are absent, so unnumbered episodes stay clean.
+            // (The showEpisodeSeriesBadge param still gates only the
+            // series-name title + footer code, not this artwork chip.)
+            if (item.mediaType == MediaType.EPISODE) {
+                EpisodeChip(
+                    seasonNumber = item.seasonNumber,
+                    episodeNumber = item.episodeNumber,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp),
+                )
+            }
         },
         footer = {
             // Items with no year/runtime (e.g. freshly-added episodes) would

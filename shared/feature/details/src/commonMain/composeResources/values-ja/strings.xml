@@ -669,7 +669,7 @@
     <string name="detail_household_body_hint">感想を共有（任意）</string>
     <string name="detail_household_save">保存</string>
     <string name="detail_household_cancel">キャンセル</string>
-    <string name="detail_arr_downloading_percent">ダウンロード中 %1$d%%</string>
+    <string name="detail_arr_downloading_percent">ダウンロード中 %1$d%2$s</string>
     <string name="detail_content_warnings_title">コンテンツ警告</string>
     <string name="detail_dtdd_track_triggers">トリガーを追跡</string>
     <string name="detail_dtdd_not_reported">%1$s: 報告なし</string>

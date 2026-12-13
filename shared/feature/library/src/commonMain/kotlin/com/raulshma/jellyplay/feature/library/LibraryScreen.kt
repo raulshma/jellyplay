@@ -367,13 +367,16 @@ internal fun LibraryScreen(
                         )
 
                         // The genre/tag "More from…" Seerr strip —
-                        // section mode only, under the header. Renders
-                        // nothing while hidden/loading, so non-genre/tag
+                        // section mode only, under the header. Collapsed to
+                        // its heading badge by default: the fixed full row
+                        // crowded the actual items out of the first screen.
+                        // Renders nothing while hidden/loading, so non-genre/tag
                         // sections are untouched.
                         com.raulshma.jellyplay.core.ui.components.seerr.SeerrMoreFromStrip(
                             state = moreFromState,
                             onItemClick = onSeerrItemClick,
                             onSeeAll = onOpenDiscover,
+                            initiallyCollapsed = true,
                         )
 
                         LibraryContentSection(

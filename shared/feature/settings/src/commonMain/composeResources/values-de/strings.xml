@@ -1490,6 +1490,7 @@
     <string name="settings_mediatags_export">Konfiguration als JSON exportieren</string>
     <string name="settings_mediatags_import_hint">Konfigurations-JSON zum Importieren einfügen</string>
     <string name="settings_mediatags_preview_diff">Diff anzeigen</string>
+    <string name="settings_mediatags_preview">Live-Vorschau</string>
     <string name="settings_mediatags_apply_import">Import anwenden</string>
     <string name="settings_mediatags_import_invalid">Das JSON ist keine gültige Medientag-Konfiguration.</string>
     <string name="settings_mediatags_diff_none">Keine Änderungen.</string>
@@ -1502,5 +1503,4 @@
     <string name="ss_home_hero_height_subtitle">Kompaktes, Standard- oder großes Hero-Banner auf der Startseite</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_mediatags_leaving_hide_watched">Leaving Soon: Gesehene ausblenden</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>

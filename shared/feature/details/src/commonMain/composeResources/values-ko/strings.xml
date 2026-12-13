@@ -669,7 +669,7 @@
     <string name="detail_household_body_hint">생각을 공유하세요 (선택 사항)</string>
     <string name="detail_household_save">저장</string>
     <string name="detail_household_cancel">취소</string>
-    <string name="detail_arr_downloading_percent">다운로드 중 %1$d%%</string>
+    <string name="detail_arr_downloading_percent">다운로드 중 %1$d%2$s</string>
     <string name="detail_content_warnings_title">콘텐츠 경고</string>
     <string name="detail_dtdd_track_triggers">트리거 추적</string>
     <string name="detail_dtdd_not_reported">%1$s: 보고 없음</string>

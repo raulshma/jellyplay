@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raulshma.jellyplay.core.model.MediaCardSurface
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagChip
 import com.raulshma.jellyplay.core.model.MediaTagConfig
 import com.raulshma.jellyplay.core.model.MediaTagDensity
@@ -334,6 +336,40 @@ private fun parseHexColor(hex: String): Color? {
         6 -> Color(0xFF000000L or value)
         8 -> Color(value)
         else -> null
+    }
+}
+
+/**
+ * The placement modifier for a card's [MediaTagOverlay] when it does NOT
+ * ride the top-left stack (the CORNERS/TOP_START case, which callers mount
+ * inside their badge column instead): BANDS fills the card, CAPTION hugs
+ * the bottom edge, every other layout anchors per the config's nine-anchor
+ * choice with the edge-spacing inset. The ONE placement fold shared by
+ * [com.raulshma.jellyplay.core.ui.components.PosterCard],
+ * [com.raulshma.jellyplay.core.ui.components.WideMediaCard] and the settings
+ * live preview, so the three hosts can never drift apart.
+ */
+fun BoxScope.mediaTagOverlayPlacement(config: MediaTagConfig, layout: MediaTagLayout): Modifier {
+    val edgePad = when (config.edgeSpacing) {
+        MediaTagSpacing.TIGHT -> 4.dp
+        MediaTagSpacing.DEFAULT -> 6.dp
+        MediaTagSpacing.ROOMY -> 10.dp
+    }
+    val anchorAlignment = when (config.anchor) {
+        MediaTagAnchor.TOP_START -> Alignment.TopStart
+        MediaTagAnchor.TOP_CENTER -> Alignment.TopCenter
+        MediaTagAnchor.TOP_END -> Alignment.TopEnd
+        MediaTagAnchor.CENTER_START -> Alignment.CenterStart
+        MediaTagAnchor.CENTER -> Alignment.Center
+        MediaTagAnchor.CENTER_END -> Alignment.CenterEnd
+        MediaTagAnchor.BOTTOM_START -> Alignment.BottomStart
+        MediaTagAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
+        MediaTagAnchor.BOTTOM_END -> Alignment.BottomEnd
+    }
+    return when (layout) {
+        MediaTagLayout.BANDS -> Modifier.matchParentSize()
+        MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
+        else -> Modifier.align(anchorAlignment).padding(edgePad)
     }
 }
 

@@ -669,7 +669,7 @@
     <string name="detail_household_body_hint">分享你的想法（可选）</string>
     <string name="detail_household_save">保存</string>
     <string name="detail_household_cancel">取消</string>
-    <string name="detail_arr_downloading_percent">正在下载 %1$d%%</string>
+    <string name="detail_arr_downloading_percent">正在下载 %1$d%2$s</string>
     <string name="detail_content_warnings_title">内容警告</string>
     <string name="detail_dtdd_track_triggers">跟踪触发项</string>
     <string name="detail_dtdd_not_reported">%1$s：未报告</string>

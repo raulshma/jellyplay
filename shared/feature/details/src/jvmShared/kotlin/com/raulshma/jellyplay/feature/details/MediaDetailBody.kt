@@ -141,6 +141,14 @@ internal val LocalDetailEntrance = compositionLocalOf<Float> { 1f }
 internal val LocalDetailStaggerStep = compositionLocalOf { DETAIL_STAGGER_STEP }
 
 /**
+ * Marks the eager landscape column (where no lazy item placement animation
+ * exists): late-landing sections expand/fade into place instead of cutting
+ * in, so the content below them slides smoothly to its new position. The
+ * flattened portrait list leaves this false and rides `animateItem` instead.
+ */
+internal val LocalDetailSeamlessSectionExpand = compositionLocalOf { false }
+
+/**
  * Drives the single shared entrance animation. Returns the current progress as a
  * snapshot-read [Float] so consumers re-render only while the animation runs.
  *
@@ -257,6 +265,7 @@ internal fun DetailContentBody(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = contentAlignment,
     ) {
+        CompositionLocalProvider(LocalDetailSeamlessSectionExpand provides true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -287,6 +296,7 @@ internal fun DetailContentBody(
                     }.Content(moduleScope)
                 }
             }
+        }
         }
     }
 }

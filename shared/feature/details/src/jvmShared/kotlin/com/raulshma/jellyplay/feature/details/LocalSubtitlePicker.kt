@@ -73,11 +73,12 @@ internal fun LocalSubtitlePicker(
     val offLabel = stringResource(Res.string.detail_local_subtitle_off)
     val label = current?.displayLabel() ?: offLabel
 
+    // Always tappable (the empty-list case returns above), so no forced
+    // resting tint — the actionable fill marks it as a picker.
     QuickInfoPill(
         icon = Tabler.Outline.Subtitles,
         text = label,
         onClick = { sheetOpen = true },
-        containerColor = restingPillContainerColor(),
         modifier = modifier.fillMaxWidth(),
     )
 

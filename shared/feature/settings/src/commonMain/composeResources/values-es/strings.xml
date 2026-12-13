@@ -1491,6 +1491,7 @@
     <string name="settings_mediatags_export">Exportar configuración JSON</string>
     <string name="settings_mediatags_import_hint">Pega el JSON de configuración para importar</string>
     <string name="settings_mediatags_preview_diff">Vista previa del diff</string>
+    <string name="settings_mediatags_preview">Vista previa en directo</string>
     <string name="settings_mediatags_apply_import">Aplicar importación</string>
     <string name="settings_mediatags_import_invalid">Ese JSON no es una configuración de etiquetas válida.</string>
     <string name="settings_mediatags_diff_none">Sin cambios.</string>
@@ -1503,5 +1504,4 @@
     <string name="ss_home_hero_height_subtitle">Banner principal del inicio compacto, estándar o grande</string>
     <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="settings_mediatags_leaving_hide_watched">Saliendo pronto: ocultar vistos</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
 </resources>
