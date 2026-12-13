@@ -482,7 +482,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">Stärke der Dialog-Verstärkung</string>
     <string name="ss_reset_engine_defaults_subtitle">MPV-, LibVLC- oder ExoPlayer-Einstellungen wiederherstellen</string>
     <string name="ss_MEDIA_CARD_PEEK_title">Drück-Halte-Vorschau</string>
-    <string name="ss_theme_style_subtitle">Design-Look wählen: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura oder Vector Pop</string>
+    <string name="ss_theme_style_subtitle">Design-Look wählen: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive oder Minimal</string>
     <string name="ss_style_accent_title">Designstil-Akzent</string>
     <string name="ss_style_accent_subtitle">Akzentfarbe für den aktiven Designstil</string>
     <string name="ss_mpv_shader_pack_title">MPV-Shaderpaket</string>

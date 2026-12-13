@@ -11,7 +11,17 @@ import com.raulshma.jellyplay.core.model.AudioNormalizationMode
 import com.raulshma.jellyplay.core.model.AudioPassthroughCodec
 import com.raulshma.jellyplay.core.model.BackdropDimLevel
 import com.raulshma.jellyplay.core.model.ChannelMixMode
+import com.raulshma.jellyplay.core.model.BorderStylePreference
+import com.raulshma.jellyplay.core.model.ChipSelectionPreference
 import com.raulshma.jellyplay.core.model.ColorBlindMode
+import com.raulshma.jellyplay.core.model.CornerRadiusPreference
+import com.raulshma.jellyplay.core.model.ElevationPreference
+import com.raulshma.jellyplay.core.model.MonoValuesPreference
+import com.raulshma.jellyplay.core.model.MotionStylePreference
+import com.raulshma.jellyplay.core.model.PanelStylePreference
+import com.raulshma.jellyplay.core.model.PrimaryFillPreference
+import com.raulshma.jellyplay.core.model.SpacingScalePreference
+import com.raulshma.jellyplay.core.model.TitleWeightPreference
 import com.raulshma.jellyplay.core.model.ColorStyle
 import com.raulshma.jellyplay.core.model.ContrastLevel
 import com.raulshma.jellyplay.core.model.DateFormatPreference
@@ -162,6 +172,16 @@ class SliceCategoryMergersTest {
         coloredRatingsEnabled = false,
         dailyThemeRotationEnabled = true,
         iconStyle = IconStyle.EMOJI,
+        appearanceCornerRadius = CornerRadiusPreference.TIGHT,
+        appearanceBorderStyle = BorderStylePreference.HAIRLINE,
+        appearancePanelStyle = PanelStylePreference.FLAT,
+        appearanceSpacingScale = SpacingScalePreference.ROOMY,
+        appearanceElevation = ElevationPreference.FLAT,
+        appearanceChipSelection = ChipSelectionPreference.SURFACE_STEP,
+        appearanceMotionStyle = MotionStylePreference.INSTANT,
+        appearanceMonoValues = MonoValuesPreference.ON,
+        appearanceTitleWeight = TitleWeightPreference.MEDIUM,
+        appearancePrimaryFill = PrimaryFillPreference.NEUTRAL,
     )
 
     @Test

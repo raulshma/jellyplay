@@ -447,7 +447,7 @@ internal fun PhoneContent(
         ) {
             // Gradient variants (Synthwave, Aurora) paint a full-bleed vertical
             // gradient instead of the flat M3 background colour.
-            val variantBrush = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current
+            val variantBrush = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current
                 .backgroundBrush()
             val appBackgroundModifier = if (variantBrush != null) {
                 Modifier.background(variantBrush)

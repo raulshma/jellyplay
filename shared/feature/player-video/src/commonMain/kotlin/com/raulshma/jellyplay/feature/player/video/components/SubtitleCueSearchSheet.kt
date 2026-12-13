@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -440,7 +443,7 @@ private fun CueSearchRow(
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
         border = if (isNearest) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+            LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)))
         } else null,
         modifier = Modifier.fillMaxWidth(),
     ) {

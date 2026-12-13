@@ -33,8 +33,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
@@ -225,8 +226,9 @@ internal fun TvOptionRowLabel(
  * row is fully rounded `smooth16`, the last row of [itemCount] gets the
  * expressive outer-corner treatment, rows in between stay `smooth8`.
  */
+@Composable
 internal fun pickerRowShape(itemCount: Int, isLast: Boolean): Shape = when {
     itemCount == 1 -> ShapeCache.smooth16
-    isLast -> expressiveListShape(itemCount - 1, itemCount)
+    isLast -> LocalThemeAppearance.current.groupedShape(itemCount - 1, itemCount)
     else -> ShapeCache.smooth8
 }

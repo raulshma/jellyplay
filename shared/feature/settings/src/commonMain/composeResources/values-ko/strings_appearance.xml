@@ -152,7 +152,7 @@
     <string name="settings_nav_item_shortcuts">바로가기</string>
     <string name="settings_nav_item_shortcuts_subtitle">빠른 접근 바로가기</string>
     <string name="settings_theme_style">테마 스타일</string>
-    <string name="settings_theme_style_subtitle">전체 테마 룩 선택 — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop</string>
+    <string name="settings_theme_style_subtitle">전체 테마 룩 선택 — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive, Minimal</string>
     <string name="settings_style_summary">%1$s (%2$s)</string>
     <string name="settings_overridden_variant">%1$s에 의해 재정의됨</string>
     <string name="settings_confirm_library_reset">라이브러리 초기화 확인</string>

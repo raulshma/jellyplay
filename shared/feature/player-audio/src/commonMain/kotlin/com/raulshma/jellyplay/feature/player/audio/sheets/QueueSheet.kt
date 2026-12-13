@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,6 +61,12 @@ import com.composables.icons.tabler.outline.Radio
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -390,7 +397,7 @@ private fun QueueMoveButton(
     Box(
         modifier = Modifier
             .size(32.dp)
-            .clip(ShapeCache.smoothPill)
+            .clip(LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smoothPill))
             .background(
                 if (enabled) MaterialTheme.colorScheme.surfaceVariant
                 else MaterialTheme.colorScheme.surface,
@@ -473,10 +480,20 @@ private fun QueueItemContent(
  */
 @Composable
 private fun RadioChip(onStopRadio: () -> Unit) {
+    val appearance = LocalThemeAppearance.current
+    val flatPanels = appearance.flatPanels
+    val radioShape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smoothPill)
     Row(
         modifier = Modifier
-            .clip(ShapeCache.smoothPill)
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clip(radioShape)
+            .background(
+                if (flatPanels) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                },
+            )
+            .appearanceBorder(appearance.panelHairline(), radioShape)
             .clickable(onClick = onStopRadio)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -485,13 +502,21 @@ private fun RadioChip(onStopRadio: () -> Unit) {
         Icon(
             imageVector = Tabler.Outline.Radio,
             contentDescription = stringResource(Res.string.audio_queue_radio_stop),
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = if (flatPanels) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
             modifier = Modifier.size(14.dp),
         )
         Text(
             stringResource(Res.string.audio_queue_radio),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = if (flatPanels) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
         )
     }
 }

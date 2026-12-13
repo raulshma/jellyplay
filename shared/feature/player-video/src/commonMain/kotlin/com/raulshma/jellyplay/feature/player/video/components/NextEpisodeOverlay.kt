@@ -6,6 +6,9 @@ import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -158,7 +161,7 @@ fun NextEpisodeOverlay(
             modifier = Modifier.width(300.dp),
             shape = ShapeCache.smooth24,
             color = playerScrimColor().copy(alpha = 0.8f),
-            border = BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.1f))
+            border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.1f)))
         ) {
             Column {
                 if (!thumbnailUrl.isNullOrBlank()) {
@@ -198,7 +201,7 @@ fun NextEpisodeOverlay(
                                 .tvFocusIndicator(playFocusState, CircleShape)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-                                .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), CircleShape)
+                                .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))), CircleShape)
                                 .ifElse(isTv, Modifier.focusRequester(tvPlayNextFocusRequester))
                                 .then(playFocusState.focusModifier)
                                 .clickable(

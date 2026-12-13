@@ -35,7 +35,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -145,7 +147,9 @@ private fun InWindowPlayerSheet(
                 .heightIn(max = maxHeight * SHEET_HEIGHT_FRACTION)
                 .imePadding()
                 .offset { IntOffset(0, (sheetOffset.value + liveDrag).coerceAtLeast(0f).roundToInt()) }
-                .clip(SheetTopShape)
+                .clip(
+                    LocalThemeAppearance.current.topSheetShape(SheetTopShape),
+                )
                 // surface (not surfaceContainer) so the sheet matches the app/screen
                 // background in every mode — in OLED that is pure #000, identical to
                 // the Library / MediaDetail screens, instead of the slightly-lifted

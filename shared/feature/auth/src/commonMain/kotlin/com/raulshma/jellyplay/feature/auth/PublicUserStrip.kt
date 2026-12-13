@@ -24,6 +24,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.PublicUser
 import com.raulshma.jellyplay.core.model.buildUserImageUrl
@@ -156,7 +159,7 @@ private fun PublicUserAvatarItem(
                 modifier = Modifier
                     .clearAndSetSemantics { }
                     .then(
-                        if (selected) Modifier.border(2.dp, selectionColor, CircleShape) else Modifier,
+                        if (selected) Modifier.appearanceBorder(LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(2.dp, selectionColor)), CircleShape) else Modifier,
                     ),
             )
             Spacer(modifier = Modifier.height(6.dp))

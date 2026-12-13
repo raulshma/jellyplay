@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,9 @@ import com.composables.icons.tabler.outline.AlertTriangle
 import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.InfoCircle
 import com.composables.icons.tabler.outline.Subtitles
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.AssOverrideMode
 import com.raulshma.jellyplay.core.model.SubtitleBorderStyle
@@ -767,7 +771,7 @@ private fun MpvConfigOwnershipNotice(
         modifier = modifier
             .clip(ShapeCache.smooth8)
             .background(warningColor.copy(alpha = 0.10f))
-            .border(1.dp, warningColor.copy(alpha = 0.28f), ShapeCache.smooth8)
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, warningColor.copy(alpha = 0.28f))), ShapeCache.smooth8)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -886,7 +890,7 @@ private fun MpvConfigKeyPill(
         modifier = Modifier
             .clip(ShapeCache.smoothPill)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-            .border(1.dp, borderColor, ShapeCache.smoothPill)
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, borderColor)), ShapeCache.smoothPill)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
@@ -909,9 +913,9 @@ private fun ColorChip(
             .background(color.copy(alpha = alpha * color.alpha))
             .then(
                 if (isSelected && enabled) {
-                    Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    Modifier.appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(3.dp, MaterialTheme.colorScheme.primary)), CircleShape)
                 } else {
-                    Modifier.border(1.dp, Color.Gray.copy(alpha = 0.5f * alpha), CircleShape)
+                    Modifier.appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.Gray.copy(alpha = 0.5f * alpha))), CircleShape)
                 }
             )
             .then(focusState.focusModifier)

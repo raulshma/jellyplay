@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
@@ -100,10 +104,9 @@ fun BufferingDiagnosticsPill(
             modifier = Modifier
                 .clip(ShapeCache.smoothPill)
                 .background(playerScrimColor().copy(alpha = 0.85f))
-                .border(
-                    width = 1.dp,
-                    color = playerOnScrim().copy(alpha = 0.15f),
-                    shape = ShapeCache.smoothPill,
+                .appearanceBorder(
+                    LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.15f))),
+                    ShapeCache.smoothPill,
                 )
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {

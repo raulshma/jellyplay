@@ -61,11 +61,9 @@ import com.composables.icons.tabler.outline.Star
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.detailCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -270,9 +268,10 @@ internal fun DetailContentBody(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 48.dp),
-            // Expressive section rhythm: the design's 28dp section token.
+            // Section rhythm is the row's spacing token: Expressive's
+            // design 28dp, Minimal's T3 20dp, 24dp elsewhere.
             verticalArrangement = Arrangement.spacedBy(
-                if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) ExpressiveSpacing.section else 24.dp,
+                LocalThemeAppearance.current.spacing.section,
             ),
         ) {
             admittedSections.forEach { section ->
@@ -381,15 +380,9 @@ internal fun UpNextSection(
     // in remember so the Modifier + gradient aren't rebuilt per recomposition.
     // includeAurora = false keeps the historical no-border look under Aurora
     // (only the Seerr detail cards glow there).
-    val themeVariant = LocalThemeVariant.current
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val outlineColor = MaterialTheme.colorScheme.outline
-    val borderModifier = remember(themeVariant, primaryColor, secondaryColor, outlineColor) {
-        themeVariant.detailCardBorder(primaryColor, secondaryColor, outlineColor, includeAurora = false)
-            ?.let { Modifier.border(it, ShapeCache.smooth16) }
-            ?: Modifier
-    }
+    val appearance = LocalThemeAppearance.current
+    val detailBorder = appearance.rememberDetailCardBorder(includeAurora = false)
+    val borderModifier = detailBorder?.let { Modifier.border(it, ShapeCache.smooth16) } ?: Modifier
 
     val cardFocusState = rememberTvFocusState(focusedScale = 1.02f)
     val hideFocusState = rememberTvFocusState(focusedScale = 1.1f)

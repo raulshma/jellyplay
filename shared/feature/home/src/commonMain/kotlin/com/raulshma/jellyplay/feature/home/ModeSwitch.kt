@@ -48,6 +48,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chromeBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
 import com.raulshma.jellyplay.core.model.HomeMode
 import com.composables.icons.tabler.Tabler
@@ -345,7 +347,7 @@ fun ExpressiveModeSwitcherPill(
     Surface(
         shape = CircleShape,
         color = scheme.surfaceContainer.copy(alpha = 0.8f),
-        border = BorderStroke(width = 1.dp, color = scheme.outlineVariant.copy(alpha = 0.4f)),
+        border = LocalThemeAppearance.current.chromeBorder(scheme.outlineVariant.copy(alpha = 0.4f)),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         modifier = modifier,

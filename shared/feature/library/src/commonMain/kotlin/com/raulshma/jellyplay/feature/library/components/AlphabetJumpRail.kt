@@ -39,6 +39,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -73,11 +79,20 @@ internal fun AlphabetJumpRail(
 ) {
     if (letters.isEmpty()) return
     val isLight = LocalIsLightTheme.current
-    val railShape = ShapeCache.smooth12
+    val appearance = LocalThemeAppearance.current
+    val railShape = appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth12)
     // Near-opaque dock backing (V-16): at white@0.08 the rail was a ghost
     // stripe — white letters over bright posters with nothing behind them.
-    val railBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
-    val railBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    val railBg = if (appearance.flatPanels) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+    }
+    val railBorder = if (appearance.flatPanels) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    }
     val contentColor = MaterialTheme.colorScheme.onBackground
     val primaryColor = MaterialTheme.colorScheme.primary
     val density = LocalDensity.current
@@ -137,7 +152,7 @@ internal fun AlphabetJumpRail(
                 .width(36.dp)
                 .clip(railShape)
                 .background(railBg)
-                .border(1.dp, railBorder, railShape),
+                .appearanceBorder(appearance.panelHairline() ?: androidx.compose.foundation.BorderStroke(1.dp, railBorder), railShape),
         ) {
             // Letters. Each row delegates to a skippable [LetterItem] that owns its
             // own TV-focus state and fisheye draw-layer. The fisheye scale is read

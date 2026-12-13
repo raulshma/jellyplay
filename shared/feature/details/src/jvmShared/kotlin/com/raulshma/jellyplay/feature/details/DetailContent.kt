@@ -33,9 +33,7 @@ import com.raulshma.jellyplay.core.data.util.ImageUrlProvider
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.isAudioType
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.backgroundBrush
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
@@ -308,10 +306,10 @@ internal fun DetailContent(
     val overflowOptions = remember(mediaOptions, promotedOptionIds) { mediaOptions.excludingIds(promotedOptionIds) }
     val promotedActions = remember(mediaOptions, promotedOptionIds) { mediaOptions.promotedOptions(promotedOptionIds) }
 
-    val themeVariant = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current
+    val appearance = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current
     val backgroundColorState = scrollState.backgroundColorState
-    val backgroundModifier = remember(themeVariant) {
-        val variantBrush = themeVariant.backgroundBrush()
+    val backgroundModifier = remember(appearance) {
+        val variantBrush = appearance.backgroundBrush()
         if (variantBrush != null) {
             Modifier.background(variantBrush)
         } else {
@@ -573,12 +571,9 @@ private fun DetailScrollContent(
     val bodyContentPad = adaptiveInfo.contentPadding(isTv)
 
     // The section rhythm, folded here in composition (the lazy scope below
-    // cannot read locals): Expressive uses the design's 28dp section token.
-    val detailSectionSpacing = if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
-        ExpressiveSpacing.section
-    } else {
-        DETAIL_SECTION_SPACING
-    }
+    // cannot read locals): Expressive uses the design's 28dp section token,
+    // Minimal T3 Code's 20dp.
+    val detailSectionSpacing = LocalThemeAppearance.current.spacing.section
 
     // The single shared entrance animation drives every FadingItem /
     // StaggeredDetailSection in the body — one driver for both layout branches.

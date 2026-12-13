@@ -85,17 +85,34 @@ internal fun motionSchemeFor(
     if (suppressAnimations || reduceMotion) ReducedMotionScheme else ExpressiveMotionScheme
 
 /**
- * The variant-aware fold: the reduced scheme still wins first; the
- * [ThemeVariant.EXPRESSIVE] variant then paints its own token-duration
- * [DesignSystemMotionScheme]; every other variant keeps the shared
- * [ExpressiveMotionScheme].
+ * The variant-aware fold: the reduced scheme still wins first; then the
+ * row's [MotionKind] decides — DESIGN_SYSTEM (Expressive) paints its own
+ * token-duration [DesignSystemMotionScheme], INSTANT (Minimal) rides the
+ * [ReducedMotionScheme] by identity (a Minimal user cannot opt back into
+ * motion), and every DEFAULT row keeps the shared [ExpressiveMotionScheme].
  */
 internal fun motionSchemeFor(
     variant: ThemeVariant,
     suppressAnimations: Boolean,
     reduceMotion: Boolean,
+): MotionScheme = motionSchemeFor(
+    motionKind = variant.appearance.motion.kind,
+    suppressAnimations = suppressAnimations,
+    reduceMotion = reduceMotion,
+)
+
+/**
+ * The kind-based fold behind [motionSchemeFor] — reads the APPLIED row's
+ * motion kind, so a customization INSTANT/STANDARD override rides the same
+ * derivation (the applied row is what JellyPlayTheme folds).
+ */
+internal fun motionSchemeFor(
+    motionKind: MotionKind,
+    suppressAnimations: Boolean,
+    reduceMotion: Boolean,
 ): MotionScheme = when {
     suppressAnimations || reduceMotion -> ReducedMotionScheme
-    variant == ThemeVariant.EXPRESSIVE -> DesignSystemMotionScheme
+    motionKind == MotionKind.DESIGN_SYSTEM -> DesignSystemMotionScheme
+    motionKind == MotionKind.INSTANT -> ReducedMotionScheme
     else -> ExpressiveMotionScheme
 }

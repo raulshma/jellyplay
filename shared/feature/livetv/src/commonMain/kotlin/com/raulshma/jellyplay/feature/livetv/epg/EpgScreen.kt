@@ -56,6 +56,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.LiveTvProgram
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -612,7 +615,7 @@ private fun ProgramCell(
                 .tvFocusIndicator(focusState, ShapeCache.smooth8)
                 .clip(ShapeCache.smooth8)
                 .background(containerColor)
-                .border(width = 1.dp, color = borderColor, shape = ShapeCache.smooth8)
+                .appearanceBorder(LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, borderColor)), ShapeCache.smooth8)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

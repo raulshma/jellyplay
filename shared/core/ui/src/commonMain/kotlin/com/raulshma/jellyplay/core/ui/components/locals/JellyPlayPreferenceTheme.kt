@@ -231,6 +231,7 @@ fun JellyPlayPreferenceTheme(
             sakuraAccent = preferences.sakuraAccent,
             vectorPopAccent = preferences.vectorPopAccent,
             appFontScale = preferences.appFontScale,
+            appearanceCustomization = preferences.appearanceCustomization,
         ) {
             HandModeProvider(mode = preferences.handMode) {
                 BlueLightFilterBox(

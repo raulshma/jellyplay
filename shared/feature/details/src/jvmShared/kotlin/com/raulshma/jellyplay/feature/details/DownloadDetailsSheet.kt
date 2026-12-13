@@ -51,6 +51,9 @@ import com.composables.icons.tabler.outline.Music
 import com.composables.icons.tabler.outline.Photo
 import com.composables.icons.tabler.outline.Subtitles
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.DownloadAttachment
 import com.raulshma.jellyplay.core.model.DownloadFileEntry
@@ -442,7 +445,7 @@ private fun HeroMediaCard(
                         val statusColor = statusBadgeColor(download.status)
                         Box(
                             modifier = Modifier
-                                .clip(ShapeCache.smoothPill)
+                                .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill))
                                 .background(statusColor.copy(alpha = 0.20f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
@@ -571,7 +574,7 @@ private fun SpecPill(
 ) {
     Box(
         modifier = Modifier
-            .clip(ShapeCache.smoothPill)
+            .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill))
             .background(containerColor)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
@@ -613,7 +616,7 @@ private fun DownloadLifecycleSection(download: DownloadAttachment) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
-                    .clip(ShapeCache.smoothPill),
+                    .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill)),
                 color = StatusColors.requested,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
@@ -705,7 +708,7 @@ private fun StorageBreakdownSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(10.dp)
-                .clip(ShapeCache.smoothPill)
+                .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
         ) {
             DownloadedFileCategory.entries.forEach { category ->
@@ -740,7 +743,7 @@ private fun StorageBreakdownSection(
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
-                                .clip(ShapeCache.smoothPill)
+                                .clip(LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill))
                                 .background(categoryColor(category)),
                         )
                         Text(

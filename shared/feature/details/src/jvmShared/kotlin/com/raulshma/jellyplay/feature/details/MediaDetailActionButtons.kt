@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
@@ -58,10 +60,17 @@ import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.PlayerTrackNext
 import com.composables.icons.tabler.outline.Trash
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.PrimaryActionKind
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.playLabelStyle
+import com.raulshma.jellyplay.core.designsystem.theme.primaryActionColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryActionContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.BookFormat
 import com.raulshma.jellyplay.core.model.BookProgressPolicy
 import com.raulshma.jellyplay.core.model.MediaDetail
@@ -129,6 +138,13 @@ internal fun DetailActionButtons(
      * branch only; the vertical rail never sets it.
      */
     tier2Compact: Boolean = false,
+    /**
+     * Horizontal inset of the horizontal branch, threaded from the body's
+     * single content pad so the play row's edges align with the poster,
+     * stream row and badges above/below. Vertical branch ignores it (the
+     * rail pads itself).
+     */
+    bodyContentPad: Dp = 24.dp,
 ) {
     val detail = state.core.detail ?: return
     val item = detail.item
@@ -403,7 +419,7 @@ internal fun DetailActionButtons(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = bodyContentPad),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.Start),
         ) {
             val playHFocusState = rememberTvFocusState(focusedScale = 1.05f)
@@ -569,11 +585,16 @@ private fun PlayAdjacentButton(
 ) {
     val focusState = rememberTvFocusState(focusedScale = 1.08f)
     val shape = if (style == PlayButtonStyle.Vertical) ShapeCache.smooth14 else ShapeCache.smooth16
-    val baseModifier = if (style == PlayButtonStyle.Vertical) {
-        Modifier.height(52.dp).width(52.dp)
-    } else {
-        Modifier.height(56.dp).width(52.dp)
-    }
+    // Height tracks Play's declared height (Minimal 56dp, Expressive 48dp)
+    // so the pair still reads as one control; width follows the
+    // secondary-tile size when declared. Null tokens keep the 52/56dp legacy.
+    val appearance = LocalThemeAppearance.current
+    val playHeight = appearance.primaryAction.playButtonHeight
+        ?: if (style == PlayButtonStyle.Vertical) 52.dp else 56.dp
+    val tileWidth = appearance.primaryAction.secondaryTileSize
+        ?: appearance.primaryAction.playButtonHeight
+        ?: 52.dp
+    val baseModifier = Modifier.height(playHeight).width(tileWidth)
     Box(
         contentAlignment = Alignment.Center,
         modifier = baseModifier
@@ -606,10 +627,14 @@ private fun DownloadOnlyBadge(style: PlayButtonStyle) {
     val shape = if (style == PlayButtonStyle.Vertical) ShapeCache.smooth14 else ShapeCache.smooth16
     val iconSize = if (style == PlayButtonStyle.Vertical) 22.dp else 24.dp
     val spacerSize = if (style == PlayButtonStyle.Vertical) 6.dp else 8.dp
+    // Occupies Play's slot, so it tracks Play's token height like PlayButton.
+    val appearance = LocalThemeAppearance.current
+    val playHeight = appearance.primaryAction.playButtonHeight
+        ?: if (style == PlayButtonStyle.Vertical) 52.dp else 56.dp
     val baseModifier = if (style == PlayButtonStyle.Vertical) {
-        Modifier.fillMaxWidth().height(52.dp)
+        Modifier.fillMaxWidth().height(playHeight)
     } else {
-        Modifier.height(56.dp).width(200.dp)
+        Modifier.height(playHeight).width(200.dp)
     }
     Box(
         modifier = baseModifier
@@ -667,25 +692,31 @@ private fun PlayButton(
     DisposableEffect(Unit) {
         onDispose { trailerFocusPort.playTargetFocused = false }
     }
-    // Expressive paints Play as the design's flat neutral pill: ctaNeutral
-    // fill with onCtaNeutral ink at 48dp, full-pill geometry.
-    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
-    val shape = if (expressive) {
-        CircleShape
-    } else if (style == PlayButtonStyle.Vertical) {
-        ShapeCache.smooth14
-    } else {
-        ShapeCache.smooth16
-    }
+    // Play fill/geometry are primary-action tokens: Expressive paints the
+    // flat neutral pill (full-pill geometry); Minimal is T3 Code's primary
+    // button (accent fill, variant radius, pinned to its own tokens — the
+    // artwork-derived ambient scheme replaces the root primary in this
+    // subtree ~1s after mount, and the accent must stay exact T3 blue).
+    val appearance = LocalThemeAppearance.current
+    val legacyShape = if (style == PlayButtonStyle.Vertical) ShapeCache.smooth14 else ShapeCache.smooth16
+    val shape = appearance.shape(
+        AppearanceShape.MEDIUM,
+        fallback = if (appearance.primaryAction.kind == PrimaryActionKind.NEUTRAL_CTA) CircleShape else legacyShape,
+    )
     val iconSize = if (style == PlayButtonStyle.Vertical) 22.dp else 24.dp
     val spacerSize = if (style == PlayButtonStyle.Vertical) 6.dp else 8.dp
 
+    // One resolved height for every orientation: the declared token height
+    // applies in the horizontal row too, not just the vertical rail —
+    // beside-tile heights key off the same token, so the row is one height.
+    val playHeight = appearance.primaryAction.playButtonHeight
+        ?: if (style == PlayButtonStyle.Vertical) 52.dp else 56.dp
     val baseModifier = if (style == PlayButtonStyle.Vertical) {
-        Modifier.fillMaxWidth().height(if (expressive) 48.dp else 52.dp)
+        Modifier.fillMaxWidth().height(playHeight)
     } else if (fillWidth) {
-        Modifier.fillMaxWidth().height(56.dp)
+        Modifier.fillMaxWidth().height(playHeight)
     } else {
-        Modifier.height(56.dp).width(200.dp)
+        Modifier.height(playHeight).width(200.dp)
     }
 
     Box(
@@ -694,10 +725,8 @@ private fun PlayButton(
             .background(
                 when {
                     isTv && playFocusState.isFocused -> MaterialTheme.colorScheme.onPrimary
-                    expressive && canPlayPrimary -> ExpressiveColors.ctaNeutral
-                    expressive -> ExpressiveColors.ctaNeutral.copy(alpha = 0.45f)
-                    canPlayPrimary -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    canPlayPrimary -> appearance.primaryActionColor()
+                    else -> appearance.primaryActionColor().copy(alpha = 0.45f)
                 },
             )
             .then(
@@ -738,8 +767,7 @@ private fun PlayButton(
         Row(verticalAlignment = Alignment.CenterVertically) {
             val playContentColor = when {
                 isTv && playFocusState.isFocused -> MaterialTheme.colorScheme.primary
-                expressive -> ExpressiveColors.onCtaNeutral
-                else -> MaterialTheme.colorScheme.onPrimary
+                else -> appearance.primaryActionContentColor()
             }
             Icon(
                 icon,
@@ -750,11 +778,7 @@ private fun PlayButton(
             Spacer(Modifier.size(spacerSize))
             Text(
                 label,
-                style = if (expressive) {
-                    MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                } else {
-                    MaterialTheme.typography.titleMedium
-                },
+                style = appearance.playLabelStyle(MaterialTheme.typography.titleMedium),
                 color = playContentColor,
             )
         }
@@ -774,14 +798,27 @@ private fun MarkWatchedButton(
 ) {
     val confirmHaptic = rememberConfirmHaptic()
     val isTv = LocalTvMode.current
-    // Expressive's secondary tiles sit on surfaceContainerHigh at the
-    // design's rounded-md (16dp) — tonal steps, no translucent wash.
-    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
-    val shape = if (style == IconButtonStyle.Vertical && !expressive) ShapeCache.smooth12 else ShapeCache.smooth16
+    // Secondary tiles sit on surfaceContainerHigh under the neutral-CTA /
+    // flat-panel rows (tonal steps, no translucent wash); flat-panel rows
+    // add the outline hairline on the variant radius.
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val shape = when {
+        appearance.primaryAction.kind == PrimaryActionKind.NEUTRAL_CTA -> ShapeCache.smooth16
+        else -> appearance.shape(
+            AppearanceShape.MEDIUM,
+            fallback = if (style == IconButtonStyle.Vertical) ShapeCache.smooth12 else ShapeCache.smooth16,
+        )
+    }
+    // Tiles beside Play match Play's height exactly: declared tile size,
+    // else Play's height, else legacy (56dp square horizontal / 48dp
+    // vertical). Rows with no tokens keep the legacy sizes untouched.
+    val tileSize = appearance.primaryAction.secondaryTileSize
+        ?: appearance.primaryAction.playButtonHeight
     val baseModifier = if (style == IconButtonStyle.Vertical) {
-        Modifier.fillMaxWidth().height(48.dp)
+        Modifier.fillMaxWidth().height(tileSize ?: 48.dp)
     } else {
-        Modifier.size(56.dp)
+        Modifier.size(tileSize ?: 56.dp)
     }
 
     Box(
@@ -789,9 +826,13 @@ private fun MarkWatchedButton(
         modifier = baseModifier
             .clip(shape)
             .background(
-                if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+                if (appearance.primaryAction.kind == PrimaryActionKind.NEUTRAL_CTA || appearance.flatPanels) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                },
             )
+            .appearanceBorder(panelStroke, shape)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(focusState.focusModifier)
             .then(Modifier.tvFocusIndicator(focusState, shape))
@@ -821,12 +862,23 @@ private fun FavoriteButton(
     onClick: () -> Unit,
 ) {
     val confirmHaptic = rememberConfirmHaptic()
-    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
-    val shape = if (style == IconButtonStyle.Vertical && !expressive) ShapeCache.smooth12 else ShapeCache.smooth16
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val shape = when {
+        appearance.primaryAction.kind == PrimaryActionKind.NEUTRAL_CTA -> ShapeCache.smooth16
+        else -> appearance.shape(
+            AppearanceShape.MEDIUM,
+            fallback = if (style == IconButtonStyle.Vertical) ShapeCache.smooth12 else ShapeCache.smooth16,
+        )
+    }
+    // Same resolved tile size as MarkWatchedButton (see there): beside Play
+    // the tile height always equals Play's height on token rows.
+    val tileSize = appearance.primaryAction.secondaryTileSize
+        ?: appearance.primaryAction.playButtonHeight
     val baseModifier = if (style == IconButtonStyle.Vertical) {
-        Modifier.fillMaxWidth().height(48.dp)
+        Modifier.fillMaxWidth().height(tileSize ?: 48.dp)
     } else {
-        Modifier.size(56.dp)
+        Modifier.size(tileSize ?: 56.dp)
     }
     // Heart swap: a tiny scale crossfade between outline/filled, so the toggle
     // reads as an event rather than an icon swap. Specs captured in composition
@@ -839,9 +891,13 @@ private fun FavoriteButton(
         modifier = baseModifier
             .clip(shape)
             .background(
-                if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+                if (appearance.primaryAction.kind == PrimaryActionKind.NEUTRAL_CTA || appearance.flatPanels) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                },
             )
+            .appearanceBorder(panelStroke, shape)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(focusState.focusModifier)
             .then(Modifier.tvFocusIndicator(focusState, shape))

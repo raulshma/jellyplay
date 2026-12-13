@@ -29,8 +29,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberAuthCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -264,26 +265,7 @@ private fun UserCard(
     var showRemoveConfirm by remember { mutableStateOf(false) }
     val isSynthwave = LocalIsSynthwave.current
     val isSoothing = LocalIsSoothingTheme.current
-    val border = when {
-        isSynthwave -> {
-            androidx.compose.foundation.BorderStroke(
-                width = 1.5.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
-                    )
-                )
-            )
-        }
-        isSoothing -> {
-            androidx.compose.foundation.BorderStroke(
-                width = 0.8.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-            )
-        }
-        else -> null
-    }
+    val border = LocalThemeAppearance.current.rememberAuthCardBorder()
 
     // ShapeCache tokens already flatten to sharp corners while the synthwave
     // variant is active (the flag branch in ShapeCache), so only soothing's larger

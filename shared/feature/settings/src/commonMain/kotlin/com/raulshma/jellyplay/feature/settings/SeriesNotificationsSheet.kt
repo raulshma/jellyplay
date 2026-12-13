@@ -35,8 +35,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.size.Size
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.BellOff
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -164,7 +165,7 @@ private fun SeriesNotificationRow(
     posterUrl: String,
     onRemove: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
     val item = row.item
     // A not-yet-hydrated (or vanished) series still shows and still removes

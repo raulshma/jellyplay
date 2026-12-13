@@ -8,7 +8,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.model.AppearanceCustomization
 import com.raulshma.jellyplay.core.model.AppearanceScreenPreferences
+import com.raulshma.jellyplay.core.model.BorderStylePreference
+import com.raulshma.jellyplay.core.model.ChipSelectionPreference
+import com.raulshma.jellyplay.core.model.CornerRadiusPreference
+import com.raulshma.jellyplay.core.model.ElevationPreference
+import com.raulshma.jellyplay.core.model.MonoValuesPreference
+import com.raulshma.jellyplay.core.model.MotionStylePreference
+import com.raulshma.jellyplay.core.model.PanelStylePreference
+import com.raulshma.jellyplay.core.model.PrimaryFillPreference
+import com.raulshma.jellyplay.core.model.SpacingScalePreference
+import com.raulshma.jellyplay.core.model.TitleWeightPreference
 import com.raulshma.jellyplay.core.model.PerformanceLevel
 import com.raulshma.jellyplay.core.model.NewsletterSectionType
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
@@ -21,6 +32,38 @@ import com.composables.icons.tabler.outline.*
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_blue_light_filter_summary
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_primary_flat_panel
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_primary_neutral
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_primary_accent
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_title_bold
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_title_medium
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_mono_off
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_mono_on
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_motion_standard
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_motion_instant
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_chip_surface
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_chip_accent
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_elevation_raised
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_elevation_soft
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_elevation_flat
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_spacing_roomy
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_spacing_default
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_spacing_compact
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_panel_legacy
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_panel_flat
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_border_strong
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_border_hairline
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_border_soft
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_border_none
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_corner_roomy
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_corner_standard
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_corner_balanced
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_corner_tight
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_corner_square
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_variant_default
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_customization_summary_default
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_customization_summary_count
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_customization
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_comfort_eye_care
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_day_friday
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_day_monday
@@ -293,5 +336,227 @@ internal fun AppearanceNewsletterGroup(
             }
         }
         }
+    }
+}
+
+/** One customization picker row: current label trailing, full enum list in the shared picker sheet. */
+@Composable
+private fun <T> CustomizationPickerRow(
+    row: SettingsRow,
+    index: Int,
+    count: Int,
+    highlighted: Boolean,
+    entries: List<T>,
+    current: T,
+    labels: Map<T, String>,
+    activePicker: MutableState<PickerState<*>?>,
+    onSelect: (T) -> Unit,
+) {
+    val title = rowTitle(row)
+    SettingListItem(
+        icon = rowIcon(row),
+        title = title,
+        subtitle = rowSubtitle(row),
+        trailingText = labels.getValue(current),
+        highlighted = highlighted,
+        index = index,
+        count = count,
+        onClick = {
+            activePicker.value = PickerState.List(
+                title = title,
+                items = entries,
+                label = { labels.getValue(it) },
+                isSelected = { it == current },
+                onSelect = onSelect,
+            )
+        },
+    )
+}
+
+/**
+ * The advanced-gated "Advanced customization" group (ADR-0024 amendment):
+ * the ten bundle-level characteristics restyled over the active variant
+ * row. Every picker writes the whole bundle atomically (copy-and-write);
+ * "Variant default" returns that characteristic to the shipped row.
+ */
+@Composable
+internal fun AppearanceCustomizationGroupBody(
+    preferences: AppearanceScreenPreferences,
+    highlightSettingId: String?,
+    viewModel: AppearanceSettingsViewModel,
+    activePicker: MutableState<PickerState<*>?>,
+) {
+    val customization = preferences.appearanceCustomization
+    val variantDefaultLabel = stringResource(Res.string.settings_appearance_custom_variant_default)
+    SettingsGroup(
+        icon = Tabler.Outline.Adjustments,
+        title = stringResource(Res.string.settings_appearance_customization),
+        summary = {
+            val count = customization.customizedFieldCount
+            if (count == 0) {
+                stringResource(Res.string.settings_appearance_customization_summary_default)
+            } else {
+                stringResource(Res.string.settings_appearance_customization_summary_count, count)
+            }
+        },
+        modifier = Modifier.padding(vertical = 8.dp),
+        initiallyExpanded = highlightSettingId in SettingsScreenGroups.appearanceCustomization.itemIdSet,
+    ) {
+        val total = rowTotalFor(
+            SettingsScreenGroups.appearanceCustomization,
+            RowAdmissionFlags(showAdvanced = true),
+        )
+        fun write(transform: AppearanceCustomization.() -> AppearanceCustomization) {
+            viewModel.setAppearanceCustomization(transform(customization))
+        }
+
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearanceCornerRadius,
+            index = 0, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearanceCornerRadius.id,
+            entries = CornerRadiusPreference.entries,
+            current = customization.cornerRadius,
+            labels = mapOf(
+                CornerRadiusPreference.VARIANT_DEFAULT to variantDefaultLabel,
+                CornerRadiusPreference.SQUARE to stringResource(Res.string.settings_appearance_custom_corner_square),
+                CornerRadiusPreference.TIGHT to stringResource(Res.string.settings_appearance_custom_corner_tight),
+                CornerRadiusPreference.BALANCED to stringResource(Res.string.settings_appearance_custom_corner_balanced),
+                CornerRadiusPreference.STANDARD to stringResource(Res.string.settings_appearance_custom_corner_standard),
+                CornerRadiusPreference.ROOMY to stringResource(Res.string.settings_appearance_custom_corner_roomy),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(cornerRadius = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearanceBorderStyle,
+            index = 1, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearanceBorderStyle.id,
+            entries = BorderStylePreference.entries,
+            current = customization.borderStyle,
+            labels = mapOf(
+                BorderStylePreference.VARIANT_DEFAULT to variantDefaultLabel,
+                BorderStylePreference.NONE to stringResource(Res.string.settings_appearance_custom_border_none),
+                BorderStylePreference.SOFT to stringResource(Res.string.settings_appearance_custom_border_soft),
+                BorderStylePreference.HAIRLINE to stringResource(Res.string.settings_appearance_custom_border_hairline),
+                BorderStylePreference.STRONG to stringResource(Res.string.settings_appearance_custom_border_strong),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(borderStyle = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearancePanelStyle,
+            index = 2, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearancePanelStyle.id,
+            entries = PanelStylePreference.entries,
+            current = customization.panelStyle,
+            labels = mapOf(
+                PanelStylePreference.VARIANT_DEFAULT to variantDefaultLabel,
+                PanelStylePreference.FLAT to stringResource(Res.string.settings_appearance_custom_panel_flat),
+                PanelStylePreference.LEGACY_CHROME to stringResource(Res.string.settings_appearance_custom_panel_legacy),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(panelStyle = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearanceSpacingScale,
+            index = 3, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearanceSpacingScale.id,
+            entries = SpacingScalePreference.entries,
+            current = customization.spacingScale,
+            labels = mapOf(
+                SpacingScalePreference.VARIANT_DEFAULT to variantDefaultLabel,
+                SpacingScalePreference.COMPACT to stringResource(Res.string.settings_appearance_custom_spacing_compact),
+                SpacingScalePreference.DEFAULT to stringResource(Res.string.settings_appearance_custom_spacing_default),
+                SpacingScalePreference.ROOMY to stringResource(Res.string.settings_appearance_custom_spacing_roomy),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(spacingScale = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearanceElevation,
+            index = 4, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearanceElevation.id,
+            entries = ElevationPreference.entries,
+            current = customization.elevation,
+            labels = mapOf(
+                ElevationPreference.VARIANT_DEFAULT to variantDefaultLabel,
+                ElevationPreference.FLAT to stringResource(Res.string.settings_appearance_custom_elevation_flat),
+                ElevationPreference.SOFT to stringResource(Res.string.settings_appearance_custom_elevation_soft),
+                ElevationPreference.RAISED to stringResource(Res.string.settings_appearance_custom_elevation_raised),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(elevation = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearanceChipSelection,
+            index = 5, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearanceChipSelection.id,
+            entries = ChipSelectionPreference.entries,
+            current = customization.chipSelection,
+            labels = mapOf(
+                ChipSelectionPreference.VARIANT_DEFAULT to variantDefaultLabel,
+                ChipSelectionPreference.ACCENT to stringResource(Res.string.settings_appearance_custom_chip_accent),
+                ChipSelectionPreference.SURFACE_STEP to stringResource(Res.string.settings_appearance_custom_chip_surface),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(chipSelection = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearanceMotionStyle,
+            index = 6, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearanceMotionStyle.id,
+            entries = MotionStylePreference.entries,
+            current = customization.motionStyle,
+            labels = mapOf(
+                MotionStylePreference.VARIANT_DEFAULT to variantDefaultLabel,
+                MotionStylePreference.INSTANT to stringResource(Res.string.settings_appearance_custom_motion_instant),
+                MotionStylePreference.STANDARD to stringResource(Res.string.settings_appearance_custom_motion_standard),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(motionStyle = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearanceMonoValues,
+            index = 7, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearanceMonoValues.id,
+            entries = MonoValuesPreference.entries,
+            current = customization.monoValues,
+            labels = mapOf(
+                MonoValuesPreference.VARIANT_DEFAULT to variantDefaultLabel,
+                MonoValuesPreference.ON to stringResource(Res.string.settings_appearance_custom_mono_on),
+                MonoValuesPreference.OFF to stringResource(Res.string.settings_appearance_custom_mono_off),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(monoValues = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearanceTitleWeight,
+            index = 8, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearanceTitleWeight.id,
+            entries = TitleWeightPreference.entries,
+            current = customization.titleWeight,
+            labels = mapOf(
+                TitleWeightPreference.VARIANT_DEFAULT to variantDefaultLabel,
+                TitleWeightPreference.MEDIUM to stringResource(Res.string.settings_appearance_custom_title_medium),
+                TitleWeightPreference.BOLD to stringResource(Res.string.settings_appearance_custom_title_bold),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(titleWeight = it) } },
+        )
+        CustomizationPickerRow(
+            row = AppearanceRows.AppearancePrimaryFill,
+            index = 9, count = total,
+            highlighted = highlightSettingId == AppearanceRows.AppearancePrimaryFill.id,
+            entries = PrimaryFillPreference.entries,
+            current = customization.primaryFill,
+            labels = mapOf(
+                PrimaryFillPreference.VARIANT_DEFAULT to variantDefaultLabel,
+                PrimaryFillPreference.ACCENT to stringResource(Res.string.settings_appearance_custom_primary_accent),
+                PrimaryFillPreference.NEUTRAL to stringResource(Res.string.settings_appearance_custom_primary_neutral),
+                PrimaryFillPreference.FLAT_PANEL to stringResource(Res.string.settings_appearance_custom_primary_flat_panel),
+            ),
+            activePicker = activePicker,
+            onSelect = { write { copy(primaryFill = it) } },
+        )
     }
 }

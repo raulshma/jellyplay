@@ -417,6 +417,8 @@ data class MainPreferences(
     val dailyThemeRotationEnabled: Boolean = false,
     /** The scoped icon style for tags / badges / detail chips / activity icons. */
     val iconStyle: IconStyle = IconStyle.LUCIDE,
+    /** Advanced customization bundle (ADR-0024 amendment), applied over the variant row at the theme root. */
+    val appearanceCustomization: AppearanceCustomization = AppearanceCustomization(),
 ) : PerformancePosture
 
 /** Convenience helper mirroring the legacy `UserPreferences.isExperimentalEnabled`. */

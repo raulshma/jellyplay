@@ -50,7 +50,8 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilityMatrix
 import androidx.compose.ui.draw.clip
@@ -873,7 +874,7 @@ private fun SubtitleColorSheetList(
     ) {
         itemsIndexed(SubtitleColor.entries, key = { _, color -> color.name }, contentType = { _, _ -> "color" }) { index, color ->
             val selected = color == selectedColor && customArgb == null
-            val shape = expressiveListShape(index, SubtitleColor.entries.size)
+            val shape = LocalThemeAppearance.current.groupedShape(index, SubtitleColor.entries.size)
             val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
             Row(
                 modifier = Modifier

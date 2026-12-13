@@ -37,10 +37,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.defaultContentSizeSpec
 import com.raulshma.jellyplay.core.designsystem.theme.defaultSpatialSpring
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_collapse
@@ -115,7 +116,7 @@ fun SeasonEpisodeRow(
     // The horizontal inset replaces the padding a Column around the episode
     // list used to apply; the LazyColumn's 4 dp item spacing supplies the rest.
     Column(modifier = Modifier.padding(start = 12.dp, end = 4.dp)) {
-        val shape = expressiveListShape(
+        val shape = LocalThemeAppearance.current.groupedShape(
             index = index,
             count = count,
             outerRadius = 14.dp,

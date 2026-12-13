@@ -41,6 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
@@ -137,7 +140,7 @@ private fun SettingsSearchResultRow(
     query: String = "",
     onClick: () -> Unit,
 ) {
-    val shape = com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val itemTvFocusState = rememberTvFocusState(focusedScale = 1.01f)
     ListItem(
         headlineContent = {
@@ -244,9 +247,11 @@ private fun SettingsCategoryChip(
         onClick = onClick,
         shape = CircleShape,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else groupedItemContainerColor(darkAlpha = 0.4f),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else hairlineBorderColor(),
+        border = LocalThemeAppearance.current.bundleBorder(
+            BorderStroke(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else hairlineBorderColor(),
+            ),
         ),
         modifier = modifier
             .then(focusState.focusModifier)
@@ -335,7 +340,7 @@ private fun SettingsQuickCategoriesGrid(
                         },
                         shape = ShapeCache.smooth16,
                         color = groupedItemContainerColor(darkAlpha = 0.45f),
-                        border = BorderStroke(1.dp, hairlineBorderColor().copy(alpha = 0.6f)),
+                        border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, hairlineBorderColor().copy(alpha = 0.6f))),
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)

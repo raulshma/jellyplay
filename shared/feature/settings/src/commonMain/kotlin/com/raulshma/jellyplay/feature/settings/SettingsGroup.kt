@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,13 @@ import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
 import com.raulshma.jellyplay.core.designsystem.theme.FancyTransitionEasing
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
@@ -72,16 +79,28 @@ internal fun SettingsGroup(
         lastInitiallyExpanded = initiallyExpanded
     }
 
+    // Flat-panel rows (Minimal) flatten the group chrome: no primary wash
+    // on the expanded header, a plain 8dp container with a solid hairline,
+    // and the variant's own 12dp gutters — T3 Code borders every panel
+    // instead of tinting it.
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val (iconBgTarget, iconTintTarget) = appearance.selectionTileColors(
+        active = expanded,
+        legacyActiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+        legacyInactiveBg = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+        legacyActiveTint = MaterialTheme.colorScheme.primary,
+        legacyInactiveTint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
     val iconColor by animateColorAsState(
-        targetValue = if (expanded) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = iconTintTarget,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "groupIconColor",
     )
 
     val iconBgColor by animateColorAsState(
-        targetValue = if (expanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+        targetValue = iconBgTarget,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "groupIconBgColor",
     )
@@ -101,16 +120,25 @@ internal fun SettingsGroup(
     // groups switch to a rounded outline — fully interactive including the
     // last rows, square-corner override retained; collapsed groups keep the
     // theme's smooth clip.
-    val groupShape = if (expanded) ShapeCache.rounded24 else ShapeCache.smooth24
+    val groupShape = appearance.shape(
+        AppearanceShape.MEDIUM,
+        fallback = if (expanded) ShapeCache.rounded24 else ShapeCache.smooth24,
+    )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isLight) Modifier.shadow(2.dp, groupShape) else Modifier)
+            .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, groupShape) else Modifier)
             .clip(groupShape)
             .background(settingsGroupContainerColor())
-            .lightModeHairlineBorder(groupShape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .then(
+                panelStroke?.let { Modifier.border(it, groupShape) }
+                    ?: Modifier.lightModeHairlineBorder(groupShape),
+            )
+            .padding(
+                horizontal = appearance.spacing.groupPaddingHorizontal ?: 16.dp,
+                vertical = appearance.spacing.groupPaddingVertical ?: 14.dp,
+            ),
     ) {
         Row(
             modifier = Modifier
@@ -120,8 +148,11 @@ internal fun SettingsGroup(
                     defaultScale = 0.98f,
                     spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 )
-                .tvFocusIndicator(headerTvFocusState, ShapeCache.smooth16)
-                .clip(ShapeCache.smooth16)
+                .tvFocusIndicator(
+                    headerTvFocusState,
+                    appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16),
+                )
+                .clip(appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16))
                 .then(headerTvFocusState.focusModifier)
                 .clickable(
                     interactionSource = headerInteractionSource,
@@ -133,7 +164,7 @@ internal fun SettingsGroup(
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(ShapeCache.smooth12)
+                    .clip(appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12))
                     .background(iconBgColor),
                 contentAlignment = Alignment.Center,
             ) {
@@ -149,7 +180,7 @@ internal fun SettingsGroup(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = appearance.typography.sectionTitleWeight,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

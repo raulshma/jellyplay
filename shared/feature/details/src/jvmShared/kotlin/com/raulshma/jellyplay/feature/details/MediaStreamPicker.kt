@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,13 @@ import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.WaveSine
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.SelectionFillKind
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.DetailPreferences
 import com.raulshma.jellyplay.core.model.LocalSubtitleOption
 import com.raulshma.jellyplay.core.model.MediaStream
@@ -847,12 +855,22 @@ internal fun buildDetailStreamPickerOptions(
  */
 @Composable
 internal fun restingPillContainerColor(): Color =
-    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+    if (LocalThemeAppearance.current.chips.selectionFill == SelectionFillKind.SURFACE_STEP) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+    }
 
 /** Tint of an info pill that opens a picker. */
 @Composable
 private fun actionablePillContainerColor(): Color =
-    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+    if (LocalThemeAppearance.current.chips.selectionFill == SelectionFillKind.SURFACE_STEP) {
+        // Surface-step rows keep the vivid fill for Play alone; a picker
+        // pill takes the lighter step (its chevron + hairline carry "tappable").
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+    }
 
 /**
  * Media-info pill. An actionable pill ([onClick] set) draws the chevron and
@@ -875,21 +893,28 @@ internal fun QuickInfoPill(
     // onPrimary; a caller-overridden container keeps onSurface; a static
     // (non-tappable) pill drops to onSurfaceVariant so it never reads as a
     // control next to its tappable siblings.
+    val appearance = LocalThemeAppearance.current
+    val flatPanels = appearance.flatPanels
     val contentColor = when {
+        flatPanels && onClick == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        flatPanels -> MaterialTheme.colorScheme.onSurface
         onClick != null && containerColor == null -> MaterialTheme.colorScheme.onPrimary
         onClick == null && containerColor == null -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val pillShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth14)
+    val panelStroke = appearance.panelHairline()
 
     Row(
         modifier = modifier
-            .clip(ShapeCache.smooth14)
+            .clip(pillShape)
             .background(resolvedContainerColor)
+            .appearanceBorder(panelStroke, pillShape)
             .then(
                 if (onClick != null) {
                     Modifier
                         .then(pillFocusState.focusModifier)
-                        .then(Modifier.tvFocusIndicator(pillFocusState, ShapeCache.smooth14))
+                        .then(Modifier.tvFocusIndicator(pillFocusState, pillShape))
                         .clickable { onClick() }
                 } else Modifier
             )

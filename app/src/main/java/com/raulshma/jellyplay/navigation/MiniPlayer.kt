@@ -47,12 +47,12 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsMonochromeTheme
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
-import com.raulshma.jellyplay.core.designsystem.theme.rememberThemeCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MiniPlayerKind
 import com.raulshma.jellyplay.core.designsystem.theme.containerTint
-import com.raulshma.jellyplay.core.designsystem.theme.shadowElevation
-import com.raulshma.jellyplay.core.designsystem.theme.tonalElevation
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.rememberCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import coil3.size.Size as CoilSize
 import androidx.compose.ui.graphics.Brush
 import com.raulshma.jellyplay.core.ui.components.LocalNavigationBarColor
@@ -116,8 +116,18 @@ fun MiniPlayer(
             blue = (baseColor.blue * 0.55f + 0.08f).coerceIn(0f, 1f),
             alpha = 0.92f,
         )
-        val themeVariant = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current
-        val targetTint = themeVariant.containerTint(pixelTint)
+        val appearance = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current
+        // Surface-step rows drop the artwork-tinted pill: T3 Code paints
+        // every surface from its own ramp, so the bar sits on
+        // `accentSurface` (the scheme's surfaceContainerHigh) with its icon
+        // buttons one ladder step above — the card hairline is the only
+        // chrome left.
+        val surfaceStepBar = appearance.chromeExtras.miniPlayerKind == MiniPlayerKind.SURFACE_STEP
+        val targetTint = if (surfaceStepBar) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            appearance.containerTint(pixelTint)
+        }
 
         val animatedColor by animateColorAsState(
             targetValue = targetTint,
@@ -128,9 +138,15 @@ fun MiniPlayer(
         val contentTextColor = MaterialTheme.colorScheme.onSurface
         val contentTextColorSecondary = MaterialTheme.colorScheme.onSurfaceVariant
         val contentIconTint = MaterialTheme.colorScheme.onSurfaceVariant
-        val iconButtonContainer = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        val iconButtonContainer = if (surfaceStepBar) {
+            // One step up T3's surface ladder from the bar itself, so the
+            // buttons still read as buttons against it.
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        }
         val iconButtonContent = MaterialTheme.colorScheme.onSurface
-        val fallbackIconBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        val fallbackIconBg = iconButtonContainer
         val fallbackIconTint = MaterialTheme.colorScheme.onSurfaceVariant
 
         val boundsSpec = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.geometry.Rect>()
@@ -147,20 +163,22 @@ fun MiniPlayer(
             }
         } else Modifier
 
-        val border = rememberThemeCardBorder(themeVariant)
+        val border = appearance.rememberCardBorder()
 
-        val shape = when (themeVariant) {
-            com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant.SOOTHING -> ShapeCache.smooth16
-            com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant.MONOCHROME -> ShapeCache.smooth16
-            else -> ShapeCache.smoothPill
-        }
+        // Shape-scale rows take the plain radius (T3's rounded-xl, 12dp);
+        // legacy rows keep their corner token (smooth16 Soothing/
+        // Monochrome, the 50dp pill elsewhere).
+        val shape = appearance.shape(
+            AppearanceShape.LARGE,
+            fallback = appearance.corners.miniPlayerFallbackShape,
+        )
 
         Surface(
             shape = shape,
             color = animatedColor,
             border = border,
-            shadowElevation = themeVariant.shadowElevation(8.dp),
-            tonalElevation = themeVariant.tonalElevation(2.dp),
+            shadowElevation = appearance.elevation.shadow ?: 8.dp,
+            tonalElevation = appearance.elevation.tonal ?: 2.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp)

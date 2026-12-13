@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raulshma.jellyplay.core.designsystem.theme.ArtworkThemeWrapper
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.backgroundBrush
-import com.raulshma.jellyplay.core.designsystem.theme.detailCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import com.raulshma.jellyplay.core.model.ExternalUrl
@@ -357,17 +359,12 @@ private fun SeerrDetailContent(
     val density = LocalDensity.current
 
     val isSoothing = LocalIsSoothingTheme.current
-    val themeVariant = LocalThemeVariant.current
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
-    val outline = MaterialTheme.colorScheme.outline
-    // Rebuilt only when the variant / palette change so the consuming Cards
-    // see a stable BorderStroke instance between scroll frames. This screen
-    // includes the Aurora arm; the other detail-card borders opt out via
-    // includeAurora = false to keep their historical no-border Aurora look.
-    val cardBorder = remember(themeVariant, primary, secondary, outline) {
-        themeVariant.detailCardBorder(primary, secondary, outline)
-    }
+    // Rebuilt only when the appearance / palette change so the consuming
+    // Cards see a stable BorderStroke instance between scroll frames. This
+    // screen includes the Aurora arm; the other detail-card borders opt
+    // out via includeAurora = false to keep their historical no-border look.
+    val appearance = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current
+    val cardBorder = appearance.rememberDetailCardBorder()
 
     // The screen's one fold of the movie/tv union (computed at the screen
     // root, passed down) — the header art, ids, external links and rating
@@ -418,7 +415,7 @@ private fun SeerrDetailContent(
         }
     }
 
-    val variantBrush = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current.backgroundBrush()
+    val variantBrush = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.backgroundBrush()
     val backgroundModifier = if (variantBrush != null) {
         Modifier.background(variantBrush)
     } else {
@@ -703,7 +700,7 @@ private fun SeerrDetailContent(
                                             Spacer(Modifier.width(8.dp))
                                             Surface(
                                                 color = Color.Transparent,
-                                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)),
+                                                border = LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))),
                                                 shape = ShapeCache.smooth4
                                             ) {
                                                 Text(

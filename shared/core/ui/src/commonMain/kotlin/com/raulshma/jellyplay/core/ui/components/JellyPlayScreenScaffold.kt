@@ -76,11 +76,11 @@ fun rememberScreenBackgroundColorState(
     artworkColor: Color? = null,
     isLightTheme: Boolean = com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme.current,
 ): State<Color> {
-    val themeVariant = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current
+    val appearance = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current
     // Gradient variants (Synthwave, Aurora) paint their own full-bleed background,
     // so the remembered screen background must stay transparent over them.
-    return if (themeVariant.backgroundBrush() != null) {
-        remember(themeVariant) { mutableStateOf(Color.Transparent) }
+    return if (appearance.backgroundBrush() != null) {
+        remember(appearance) { mutableStateOf(Color.Transparent) }
     } else {
         val baseColor = artworkColor
             ?: MaterialTheme.colorScheme.background
@@ -168,8 +168,7 @@ fun JellyPlayScreenScaffold(
 
     val isTv = LocalJellyPlayUi.current.isTv
 
-    val themeVariant = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current
-    val variantBrush = themeVariant.backgroundBrush()
+    val variantBrush = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.backgroundBrush()
     val backgroundModifier = if (variantBrush != null) {
         Modifier.background(variantBrush)
     } else {
@@ -230,10 +229,11 @@ fun JellyPlayScreenScaffold(
 
 @Composable
 private fun ScreenTitle(text: String, isCollapsing: Boolean = false) {
+    val appearance = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current
     Text(
         text = text,
         style = (if (isCollapsing) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleLarge).copy(
-            fontWeight = FontWeight.Bold,
+            fontWeight = appearance.typography.screenTitleWeight,
         ),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,

@@ -61,12 +61,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.SectionHeaderKind
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.sectionHeaderStyle
 import com.raulshma.jellyplay.core.model.HomeSection
 import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -281,12 +281,11 @@ internal fun homeRowMetrics(widthScale: Float? = null): HomeRowMetrics {
             ?: baseWidth,
         contentPad = adaptiveInfo.contentPadding(isTv),
         // Expressive carousel gaps use the design's gutter-md (12dp) on
-        // touch; TV keeps the adaptive spacing.
-        spacing = if (!isTv && LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
-            ExpressiveSpacing.gutterMd
-        } else {
-            adaptiveInfo.itemSpacing(isTv)
-        },
+        // touch; Minimal uses its own gutter-md, so the gap stops growing
+        // with the window class on tablets. TV keeps the adaptive spacing.
+        spacing = LocalThemeAppearance.current.spacing.itemSpacingOverride
+            ?.takeIf { !isTv }
+            ?: adaptiveInfo.itemSpacing(isTv),
     )
 }
 
@@ -1012,10 +1011,13 @@ internal fun HomeRowTitle(
 ) {
     val isTv = LocalTvMode.current
     val interactionSource = remember { MutableInteractionSource() }
-    // Expressive section rhythm: headline-md titles (22/28) with the
-    // design's section (28dp) / gutter-lg (16dp) top pads and gutter-md
-    // (12dp) header-to-cards gap.
-    val expressiveTitle = !isTv && LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
+    // Section rhythm is spacing/typography tokens: Expressive headline-md
+    // titles with 28/16dp top pads and a 12dp header gap; Minimal's 20dp
+    // section token and a titleMedium-Medium title (T3's 14/20 panel
+    // headers), not the 22sp semibold default.
+    val appearance = LocalThemeAppearance.current
+    val expressiveTitle = !isTv &&
+        appearance.typography.sectionHeaderKind == SectionHeaderKind.EXPRESSIVE_HEADLINE
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -1040,21 +1042,20 @@ internal fun HomeRowTitle(
                 start = contentPad,
                 end = contentPad,
                 top = when {
-                    expressiveTitle && standalone -> ExpressiveSpacing.section
-                    expressiveTitle -> ExpressiveSpacing.gutterLg
+                    expressiveTitle && standalone -> appearance.spacing.section
+                    expressiveTitle -> appearance.spacing.lg
+                    !isTv &&
+                        appearance.typography.sectionHeaderKind == SectionHeaderKind.MINIMAL_TITLE_MEDIUM &&
+                        standalone -> appearance.spacing.section
                     standalone -> 24.dp
                     else -> 8.dp
                 },
-                bottom = if (expressiveTitle) ExpressiveSpacing.gutterMd else 8.dp,
+                bottom = if (expressiveTitle) appearance.spacing.md else 8.dp,
             ),
     ) {
         Text(
             text = title,
-            style = when {
-                expressiveTitle -> MaterialTheme.typography.headlineMedium
-                isTv && !standalone -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold)
-                else -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
-            },
+            style = appearance.sectionHeaderStyle(isTv = isTv, standalone = standalone),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

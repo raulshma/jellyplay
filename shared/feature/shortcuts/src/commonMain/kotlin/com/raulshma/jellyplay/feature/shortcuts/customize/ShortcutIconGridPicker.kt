@@ -25,6 +25,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.icons.ShortcutIconRegistry
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -76,9 +79,9 @@ private fun ShortcutIconTile(
     val tvFocusState = rememberTvFocusState(focusedScale = 1.1f)
     val shape = ShapeCache.smooth14
     val border = if (isSelected) {
-        Modifier.border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary), shape)
+        Modifier.appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(2.dp, MaterialTheme.colorScheme.primary)), shape)
     } else {
-        Modifier.border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)), shape)
+        Modifier.appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))), shape)
     }
     Box(
         modifier = modifier

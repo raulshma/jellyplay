@@ -30,8 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.DiscoverRowConfig
 import com.raulshma.jellyplay.core.model.DiscoverRowSource
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayName
@@ -129,7 +130,7 @@ private fun DiscoverRowListEntry(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
 
     ListItem(
@@ -269,7 +270,7 @@ private fun DiscoverRowTemplatesPresentation(
     )
     Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
         templates.forEachIndexed { index, (icon, template) ->
-            val shape = expressiveListShape(index, templates.size, innerRadius = 0.dp)
+            val shape = LocalThemeAppearance.current.groupedShape(index, templates.size, innerRadius = 0.dp)
             val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
             // Resolved once per composition: the visible label and the title
             // baked into the created config stay identical, whichever locale
@@ -320,7 +321,7 @@ private fun AddDiscoverRowRow(
     highlighted: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
     Row(
         modifier = Modifier

@@ -76,6 +76,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.home_no_downloads
 import com.raulshma.jellyplay.feature.home.generated.resources.home_no_downloads_yet
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.core.designsystem.theme.ArtworkThemeWrapper
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.model.DiscoverRowSource
@@ -732,8 +733,18 @@ private fun MainHomeContent(
             rowsAnimations = state.homeRowsAnimations,
         )
     }
-    val cardShapeOverride = remember(state.homeCardCornerRadius) {
-        homeCardShapeFor(state.homeCardCornerRadius)
+    // The home card-radius pref's override yields to an explicit Appearance
+    // corner customization (the scaffold also guards this; providing null
+    // here keeps the stale-remember case impossible). The appearance keys
+    // are remember inputs because ShapeCache shapes resolve against the
+    // active corner style at read time — a bundle flip must re-resolve.
+    val appearanceCorners = LocalThemeAppearance.current.corners
+    val cardShapeOverride = remember(
+        state.homeCardCornerRadius,
+        appearanceCorners.customized,
+        appearanceCorners.style,
+    ) {
+        if (appearanceCorners.customized) null else homeCardShapeFor(state.homeCardCornerRadius)
     }
     CompositionLocalProvider(
         LocalImageReloadEpoch provides state.imageReloadEpoch,

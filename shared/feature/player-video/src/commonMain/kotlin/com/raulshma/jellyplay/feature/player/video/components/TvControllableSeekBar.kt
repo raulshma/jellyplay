@@ -29,9 +29,10 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveMonoStyle
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.seekActiveColor
+import com.raulshma.jellyplay.core.designsystem.theme.seekTrackColor
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -159,24 +160,19 @@ internal fun TvControllableSeekBar(
 
     val progress = seekController.progress(currentPosition)
 
-    // Expressive paints the scrubber on primaryContainer over the
-    // surfaceContainerHighest track, with Fira Code mono timestamps
-    // (the design's mono-sm token).
-    val expressiveSeek = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
-    val activeColor = if (expressiveSeek) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
-    val trackColor = if (expressiveSeek) {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
-    }
-    val timestampStyle = if (expressiveSeek) {
-        ExpressiveMonoStyle
-    } else {
+    // Scrubber colours + timestamp mono are player tokens: Expressive
+    // paints on primaryContainer over the surfaceContainerHighest track
+    // with Fira Code timestamps; Minimal takes the accent over T3's own
+    // border colour (flat hairline track) with its mono timestamps.
+    val appearance = LocalThemeAppearance.current
+    val activeColor = appearance.seekActiveColor()
+    val trackColor = appearance.seekTrackColor(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
+    val timestampStyle = appearance.monoStyleOr(
         MaterialTheme.typography.labelSmall.copy(
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Medium,
-        )
-    }
+        ),
+    )
     val isActive = isPressed || isDragging || (isTv && isSeekBarFocused)
     // The style knob scales the stock geometry — TALL ≈ 1.75x the track
     // thickness (and the thumb with it, so the head stays proportional).

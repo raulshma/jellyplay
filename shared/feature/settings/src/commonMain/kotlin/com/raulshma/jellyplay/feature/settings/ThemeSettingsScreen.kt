@@ -102,6 +102,7 @@ internal val ThemeSettingsScreenSlots: List<PreferenceScreenGroup> = listOf(
     SettingsScreenGroups.appearanceTheme.asScreenGroup(),
     SettingsScreenGroups.appearancePerformance.asScreenGroup(advancedOnly = true),
     SettingsScreenGroups.appearanceEyeCare.asScreenGroup(advancedOnly = true),
+    SettingsScreenGroups.appearanceCustomization.asScreenGroup(advancedOnly = true),
 )
 
 /**
@@ -150,6 +151,14 @@ private fun themeScreenGroups(
             onShowStrengthSheet = showBlueLightStrengthSheet,
         )
     },
+    { activePicker ->
+        AppearanceCustomizationGroupBody(
+            preferences = preferences,
+            highlightSettingId = highlightSettingId,
+            viewModel = viewModel,
+            activePicker = activePicker,
+        )
+    },
         ),
     )
 
@@ -165,7 +174,7 @@ private fun accentIdFor(variant: ThemeVariant, preferences: AppearanceScreenPref
     ThemeVariant.AURORA -> preferences.auroraAccent
     ThemeVariant.SAKURA -> preferences.sakuraAccent
     ThemeVariant.VECTOR_POP -> preferences.vectorPopAccent
-    ThemeVariant.STANDARD, ThemeVariant.MONOCHROME, ThemeVariant.EXPRESSIVE -> null
+    ThemeVariant.STANDARD, ThemeVariant.MONOCHROME, ThemeVariant.EXPRESSIVE, ThemeVariant.MINIMAL -> null
 }
 
 // ── Named group summaries (the collapsed-header one-liners) ─────────────

@@ -21,6 +21,10 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemeOnPrimary
+import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemePrimary
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
@@ -42,6 +46,33 @@ fun PlayShuffleSplitButton(
     downFocusRequester: FocusRequester? = null,
 ) {
     var shuffleChecked by remember { mutableStateOf(false) }
+    val appearance = LocalThemeAppearance.current
+    val flatPanels = appearance.flatPanels
+    // Split radii from the row's scale on flat-panel rows (6dp outer / 2dp
+    // inner joining radii); the legacy 20/8dp split elsewhere.
+    val (splitOuter, splitInner) = if (flatPanels) {
+        appearance.corners.radii.small to 2.dp
+    } else {
+        20.dp to 8.dp
+    }
+    val leadingShape = RoundedCornerShape(
+        topStart = splitOuter,
+        bottomStart = splitOuter,
+        topEnd = splitInner,
+        bottomEnd = splitInner,
+    )
+    val trailingShape = RoundedCornerShape(
+        topStart = splitInner,
+        bottomStart = splitInner,
+        topEnd = splitOuter,
+        bottomEnd = splitOuter,
+    )
+    val splitContainer = appearance.pinnedOrSchemePrimary()
+    val splitContent = appearance.pinnedOrSchemeOnPrimary()
+    val leadingShapes =
+        androidx.compose.material3.SplitButtonShapes(leadingShape, leadingShape, leadingShape)
+    val trailingShapes =
+        androidx.compose.material3.SplitButtonShapes(trailingShape, trailingShape, trailingShape)
     val playFocusState = rememberTvFocusState()
     val shuffleFocusState = rememberTvFocusState()
 
@@ -58,12 +89,12 @@ fun PlayShuffleSplitButton(
                         down = downFocusRequester ?: FocusRequester.Default
                     }
                     .then(playFocusState.focusModifier)
-                    .tvFocusIndicator(playFocusState, RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)),
-                shapes = SplitButtonDefaults.leadingButtonShapesFor(40.dp),
+                    .tvFocusIndicator(playFocusState, leadingShape),
+                shapes = if (flatPanels) leadingShapes else SplitButtonDefaults.leadingButtonShapesFor(40.dp),
                 contentPadding = SplitButtonDefaults.leadingButtonContentPaddingFor(40.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = splitContainer,
+                    contentColor = splitContent,
                 ),
             ) {
                 Icon(
@@ -92,12 +123,12 @@ fun PlayShuffleSplitButton(
                         down = downFocusRequester ?: FocusRequester.Default
                     }
                     .then(shuffleFocusState.focusModifier)
-                    .tvFocusIndicator(shuffleFocusState, RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)),
-                shapes = SplitButtonDefaults.trailingButtonShapesFor(40.dp),
+                    .tvFocusIndicator(shuffleFocusState, trailingShape),
+                shapes = if (flatPanels) trailingShapes else SplitButtonDefaults.trailingButtonShapesFor(40.dp),
                 contentPadding = SplitButtonDefaults.trailingButtonContentPaddingFor(40.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = splitContainer,
+                    contentColor = splitContent,
                 ),
             ) {
                 Icon(

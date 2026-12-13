@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,7 +23,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
@@ -61,7 +67,15 @@ fun ExpressiveChipContainer(
     // Derived boolean so the shape swap invalidates the composition only when
     // the morph crosses 0.5f, not on every animation frame.
     val morphed by remember { derivedStateOf { shapeMorphProgress > 0.5f } }
-    val shape = if (morphed) ShapeCache.smooth20 else ShapeCache.smooth16
+    // Shape-scale rows (Minimal) pin every chip to the plain 6dp corner with
+    // a solid hairline — no morph, no pill. The caller still owns the
+    // container color (its selected/resting pair already reads from the scheme).
+    val appearance = LocalThemeAppearance.current
+    val shape = appearance.shape(
+        AppearanceShape.SMALL,
+        fallback = if (morphed) ShapeCache.smooth20 else ShapeCache.smooth16,
+    )
+    val panelStroke = appearance.panelHairline()
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -73,6 +87,7 @@ fun ExpressiveChipContainer(
             }
             .clip(shape)
             .background(containerColor)
+            .appearanceBorder(panelStroke, shape)
             .then(focusState.focusModifier)
             .tvFocusIndicator(focusState, shape)
             .clickable(

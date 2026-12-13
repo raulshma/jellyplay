@@ -1925,6 +1925,7 @@ class SettingsCatalogScreenContractTest {
             SettingsScreenGroups.appearanceTheme,
             SettingsScreenGroups.appearancePerformance,
             SettingsScreenGroups.appearanceEyeCare,
+            SettingsScreenGroups.appearanceCustomization,
         )
         assertEquals(
             hiddenRowsFor(themeLeafGroups, RowAdmissionFlags(showAdvanced = false, isTv = false)),
@@ -2198,6 +2199,7 @@ class SettingsCatalogScreenContractTest {
             SettingsScreenGroups.appearanceTheme,
             SettingsScreenGroups.appearancePerformance,
             SettingsScreenGroups.appearanceEyeCare,
+            SettingsScreenGroups.appearanceCustomization,
         ),
         Route.LibraryDisplaySettings::class to listOf(
             SettingsScreenGroups.appearanceLibraryViews,

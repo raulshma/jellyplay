@@ -76,11 +76,17 @@ import com.raulshma.jellyplay.core.ui.tv.RequestOrRestoreFocus
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
-import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.chromeBorder
+import com.raulshma.jellyplay.core.designsystem.theme.dockAlpha
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.HomeMode
 import com.raulshma.jellyplay.core.model.OfflineMode
 import com.raulshma.jellyplay.core.ui.navigation.ResolvedShortcut
@@ -206,9 +212,13 @@ internal fun HomeTopDock(
     searchResultsMaxHeightDp: Dp = 400.dp,
 ) {
     val isTv = LocalTvMode.current
-    // Expressive paints the dock inset on the design's page margin (16dp)
-    // with the gutter-lg (16dp) top clearance below the status bar.
-    val expressiveDock = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
+    // Dock insets are spacing tokens: Expressive paints the dock inset on
+    // the design's page margin (16dp) with a 16dp top clearance; Minimal
+    // opens the top clearance to T3 Code's own 8dp chrome gap.
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val dockScrim = dockScrimAlpha(state.homeOpaqueDock)
+    val expandedAlpha = if (appearance.flatPanels) 1f else dockScrim
 
     // The pending-sync count and server-user list are collected here, not by
     // the caller's orchestrator: only the dock (and for the count, only the
@@ -233,9 +243,9 @@ internal fun HomeTopDock(
             // section header).
             .imePadding()
             .padding(
-                start = if (expressiveDock) ExpressiveSpacing.pageMargin else 16.dp,
-                top = if (expressiveDock) ExpressiveSpacing.gutterLg else 4.dp,
-                end = if (expressiveDock) ExpressiveSpacing.pageMargin else 16.dp,
+                start = appearance.spacing.pageMargin,
+                top = appearance.spacing.dockTopPadding ?: 4.dp,
+                end = appearance.spacing.pageMargin,
                 bottom = 0.dp,
             )
             // Back while the search field is focused collapses it. The
@@ -254,11 +264,11 @@ internal fun HomeTopDock(
     ) {
         if (state.isSearchFocused) {
             Surface(
-                shape = ShapeCache.smooth24,
-                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockScrimAlpha(state.homeOpaqueDock)),
-                tonalElevation = 3.dp,
-                shadowElevation = 6.dp,
-                border = BorderStroke(
+                shape = appearance.shape(AppearanceShape.LARGE, ShapeCache.smooth24),
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = expandedAlpha),
+                tonalElevation = if (appearance.flatPanels) 0.dp else 3.dp,
+                shadowElevation = if (appearance.flatPanels) 0.dp else 6.dp,
+                border = panelStroke ?: BorderStroke(
                     width = 1.dp,
                     color = hairlineBorderColor(),
                 ),
@@ -270,7 +280,7 @@ internal fun HomeTopDock(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(appearance.floatingChrome.capsuleHeight ?: 52.dp)
                             .padding(
                                 start = 4.dp,
                                 top = 0.dp,
@@ -298,7 +308,7 @@ internal fun HomeTopDock(
                             .fillMaxWidth()
                             .heightIn(max = searchResultsMaxHeightDp)
                             .background(
-                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockScrimAlpha(state.homeOpaqueDock))
+                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = expandedAlpha),
                             ),
                     ) {
                         searchResultsContent()
@@ -611,28 +621,33 @@ private fun CollapsedDockContent(
     // outlineVariant/40 ghost border with no shadow (tonal layering); the
     // opaque-dock pref still wins (fully solid). The mode pill replaces the
     // morphing thumb + standalone search button in the end capsule.
-    val expressiveDock = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
-    val dockAlpha = if (expressiveDock && !state.homeOpaqueDock) 0.8f else dockScrimAlpha(state.homeOpaqueDock)
-    val dockBorderColor = if (expressiveDock) {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-    } else {
-        hairlineBorderColor()
-    }
-    val dockTonal = if (expressiveDock) 0.dp else 2.dp
-    val dockShadow = if (expressiveDock) 0.dp else 6.dp
-    val showExpressivePill = expressiveDock && state.homeShowModeSwitch
+    val appearance = LocalThemeAppearance.current
+    // Flat-panel rows (Minimal): T3 Code renders no translucent and no
+    // elevated surface, so the capsules are fully opaque under a solid
+    // hairline on the plain radius scale. The opaque-dock pref is a no-op
+    // there (opaque ∩ opaque) — a redundancy, not a contradiction
+    // (ADR-0023, "chrome floor, not ceiling").
+    val dockAlpha = appearance.dockAlpha(
+        opaquePref = state.homeOpaqueDock,
+        legacyScrimAlpha = dockScrimAlpha(state.homeOpaqueDock),
+    )
+    val dockBorder = appearance.chromeBorder(hairlineBorderColor())
+    val dockTonal = if (appearance.floatingChrome.flatCapsules) 0.dp else 2.dp
+    val dockShadow = if (appearance.floatingChrome.flatCapsules) 0.dp else 6.dp
+    val dockShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smoothPill)
+    // Compact capsule/button tokens (Minimal 48/40dp); legacy 52/44dp else.
+    val dockHeight = appearance.floatingChrome.capsuleHeight ?: 52.dp
+    val utilitySize = appearance.floatingChrome.utilityButtonSize ?: 44.dp
+    val showModeSwitchPill = appearance.floatingChrome.showModeSwitch && state.homeShowModeSwitch
     // ── Start Side: Connectivity & Status Expressive Capsule (Only shown when indicators exist) ──
     if (hasStatusIndicators) {
         Surface(
-            shape = ShapeCache.smoothPill,
+            shape = dockShape,
             color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockAlpha),
             tonalElevation = dockTonal,
             shadowElevation = dockShadow,
-            border = BorderStroke(
-                width = 1.dp,
-                color = dockBorderColor,
-            ),
-            modifier = Modifier.height(52.dp),
+            border = dockBorder,
+            modifier = Modifier.height(dockHeight),
         ) {
             Row(
                 modifier = Modifier
@@ -715,15 +730,12 @@ private fun CollapsedDockContent(
 
     // ── End Side: Navigation, Actions & User Expressive Capsule ──
     Surface(
-        shape = ShapeCache.smoothPill,
+        shape = dockShape,
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = dockAlpha),
         tonalElevation = dockTonal,
         shadowElevation = dockShadow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = dockBorderColor,
-        ),
-        modifier = Modifier.height(52.dp),
+        border = dockBorder,
+        modifier = Modifier.height(dockHeight),
     ) {
         Row(
             modifier = Modifier
@@ -741,7 +753,7 @@ private fun CollapsedDockContent(
                     onUserSwitch = callbacks.onUserSwitch,
                 )
             }
-            if (showExpressivePill) {
+            if (showModeSwitchPill) {
                 // The design's floating mode pill (music / movie / search);
                 // the search segment replaces the standalone search button
                 // below, which renders only when this pill is absent.
@@ -780,7 +792,7 @@ private fun CollapsedDockContent(
                 ) {
                     IconButton(
                         onClick = callbacks.onOpenRandomPicker,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(utilitySize),
                     ) {
                         DockTintedIcon(
                             // Shuffle arrows, not the dice face: the old glyph
@@ -793,7 +805,7 @@ private fun CollapsedDockContent(
                     }
                 }
             }
-            if (!showExpressivePill) {
+            if (!showModeSwitchPill) {
                 val searchFocusState = rememberTvFocusState()
                 Box(
                     modifier = Modifier
@@ -802,7 +814,7 @@ private fun CollapsedDockContent(
                 ) {
                     IconButton(
                         onClick = remember(callbacks) { { callbacks.onSearchExpanded(true) } },
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(utilitySize),
                     ) {
                         DockTintedIcon(
                             imageVector = Tabler.Outline.Search,
@@ -875,10 +887,14 @@ private fun UserSwitcherChip(
                 .tvFocusIndicator(chipFocusState, CircleShape)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                .border(
-                    width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
-                    shape = CircleShape,
+                .appearanceBorder(
+                    LocalThemeAppearance.current.bundleBorder(
+                        BorderStroke(
+                            width = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                        ),
+                    ),
+                    CircleShape,
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

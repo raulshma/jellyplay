@@ -29,7 +29,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.BorderStroke
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 
@@ -102,13 +109,15 @@ private fun TvSheetDialog(
             colorScheme = colorScheme,
             typography = typography,
         ) {
+            val appearance = LocalThemeAppearance.current
             Surface(
                 modifier = modifier
                     .fillMaxSize()
                     .padding(horizontal = 48.dp, vertical = 48.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shape = ShapeCache.smooth20,
-                tonalElevation = 6.dp,
+                shape = appearance.shape(AppearanceShape.LARGE, ShapeCache.smooth20),
+                border = appearance.panelHairline(),
+                tonalElevation = if (appearance.flatPanels) 0.dp else 6.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -187,11 +196,12 @@ private fun MobileBottomSheet(
             rememberModalBottomSheetState(skipPartiallyExpanded = true)
         }
 
+    val appearance = LocalThemeAppearance.current
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         sheetState = effectiveSheetState,
-        shape = ShapeCache.smoothTop28,
+        shape = appearance.topSheetShape(ShapeCache.smoothTop28),
         // surface (not surfaceContainer) so the sheet matches the app/screen
         // background in every mode — pure #000 in OLED, identical to Library /
         // MediaDetail, instead of the slightly-lifted surfaceContainer #111.

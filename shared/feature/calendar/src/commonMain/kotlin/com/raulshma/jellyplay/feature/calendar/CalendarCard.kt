@@ -40,6 +40,8 @@ import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.Checks
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Heart
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
@@ -83,6 +85,7 @@ fun CalendarCard(
         flags.isWatched -> BorderStroke(1.dp, StatusColors.available.copy(alpha = 0.45f))
         else -> null
     }
+        ?.let { LocalThemeAppearance.current.bundleBorder(it) }
 
     Card(
         modifier = modifier
@@ -329,7 +332,7 @@ fun CalendarPosterGridCard(
         flags.isWatchlist -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
         flags.isWatched -> BorderStroke(1.dp, StatusColors.available.copy(alpha = 0.6f))
         else -> null
-    }
+    }?.let { LocalThemeAppearance.current.bundleBorder(it) }
 
     Card(
         modifier = modifier

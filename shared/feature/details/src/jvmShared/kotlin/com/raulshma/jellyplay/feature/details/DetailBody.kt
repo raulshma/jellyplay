@@ -34,7 +34,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -75,6 +78,15 @@ internal fun DetailBodyLandscape(
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isTv = com.raulshma.jellyplay.core.ui.tv.LocalTvMode.current
     val detail = state.core.detail
+    // Customized corners drive the rail poster too (the bundle's medium
+    // slot / card fallback), matching MediaCardScaffold; uncustomized rows
+    // keep the shipped smooth12 clip.
+    val appearance = LocalThemeAppearance.current
+    val landscapePosterShape = if (appearance.corners.customized) {
+        appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
+    } else {
+        ShapeCache.smooth12
+    }
 
     Row(
         modifier = Modifier
@@ -110,7 +122,7 @@ internal fun DetailBodyLandscape(
                         posterHeight = 330.dp,
                         contentAlphaState = scrollState.contentAlphaState,
                         sharedElementKey = "poster_${state.itemId}",
-                        smoothShape = ShapeCache.smooth12,
+                        smoothShape = landscapePosterShape,
                         decodeWidth = 660,
                         decodeHeight = 990,
                     )

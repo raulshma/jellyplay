@@ -60,8 +60,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -240,7 +241,7 @@ private fun ChipOptionRow(
 ) {
     val shape = when {
         count == 1 -> ShapeCache.smooth16
-        index == 0 || index == count - 1 -> expressiveListShape(index, count)
+        index == 0 || index == count - 1 -> LocalThemeAppearance.current.groupedShape(index, count)
         else -> ShapeCache.smooth8
     }
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
@@ -367,7 +368,7 @@ internal fun <T> SettingsListPickerSheet(
                     val selected = isSelected(item)
                     val shape = when {
                         visibleItems.size == 1 -> ShapeCache.smooth16
-                        index == 0 || index == visibleItems.lastIndex -> expressiveListShape(index, visibleItems.size)
+                        index == 0 || index == visibleItems.lastIndex -> LocalThemeAppearance.current.groupedShape(index, visibleItems.size)
                         else -> ShapeCache.smooth8
                     }
 

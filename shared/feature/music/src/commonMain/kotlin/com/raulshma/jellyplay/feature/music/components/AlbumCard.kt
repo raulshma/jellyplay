@@ -41,6 +41,9 @@ import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 
 @Composable
 fun AlbumCard(
@@ -53,6 +56,8 @@ fun AlbumCard(
     blurHash: String? = null,
 ) {
     val isTv = LocalTvMode.current
+    val appearance = LocalThemeAppearance.current
+    val albumShape = appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth12)
     val tvFocusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -91,7 +96,7 @@ fun AlbumCard(
                 // Subtle rotation on press for expressive feel
                 rotationZ = if (isPressed) -1f else 0f
             }
-            .tvFocusIndicator(tvFocusState, ShapeCache.smooth8)
+            .tvFocusIndicator(tvFocusState, appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -127,7 +132,7 @@ fun AlbumCard(
                         scaleX = morphScale
                         scaleY = morphScale
                     }
-                    .clip(ShapeCache.smooth12)
+                    .clip(albumShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
@@ -141,7 +146,7 @@ fun AlbumCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(ShapeCache.smooth12),
+                            .clip(albumShape),
                     )
                 } else {
                     Text(

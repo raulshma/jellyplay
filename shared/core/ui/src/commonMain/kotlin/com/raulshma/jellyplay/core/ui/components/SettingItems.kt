@@ -46,8 +46,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronRight
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
 import com.raulshma.jellyplay.core.ui.animation.pressScale
@@ -110,6 +115,7 @@ private fun rememberHighlightGlow(highlighted: Boolean): Float {
  * The shadow + background + border modifiers that visualize [rememberHighlightGlow]'s alpha.
  * Pass the glow alpha and the clip [shape]; returns [Modifier] (identity when `glowAlpha <= 0f`).
  */
+@Composable
 private fun Modifier.highlightGlow(glowAlpha: Float, shape: androidx.compose.ui.graphics.Shape, primaryColor: Color): Modifier =
     this
         .then(
@@ -130,10 +136,14 @@ private fun Modifier.highlightGlow(glowAlpha: Float, shape: androidx.compose.ui.
         )
         .then(
             if (glowAlpha > 0f) {
-                Modifier.border(
-                    width = 2.dp,
-                    color = primaryColor.copy(alpha = glowAlpha),
-                    shape = shape,
+                Modifier.appearanceBorder(
+                    LocalThemeAppearance.current.bundleBorder(
+                        androidx.compose.foundation.BorderStroke(
+                            width = 2.dp,
+                            color = primaryColor.copy(alpha = glowAlpha),
+                        ),
+                    ),
+                    shape,
                 )
             } else Modifier
         )
@@ -222,7 +232,9 @@ private fun SettingListItemImpl(
     val iconColor = if (isDestructive) MaterialTheme.colorScheme.error
     else MaterialTheme.colorScheme.onSurfaceVariant
 
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val appearance = LocalThemeAppearance.current
+    val shape = appearance.groupedShape(index, count, innerRadius = 0.dp)
+    val panelStroke = appearance.panelHairline()
 
     val focusRequester = remember { FocusRequester() }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -288,7 +300,7 @@ private fun SettingListItemImpl(
                 if (trailingText != null) {
                     Text(
                         text = trailingText,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = appearance.monoStyleOr(MaterialTheme.typography.labelMedium),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -332,7 +344,10 @@ private fun SettingListItemImpl(
                 pressedAlpha = 0.7f,
             )
             .highlightGlow(glowAlpha, shape, primaryColor)
-            .lightModeHairlineBorder(shape)
+            .then(
+                panelStroke?.let { Modifier.border(it, shape) }
+                    ?: Modifier.lightModeHairlineBorder(shape),
+            )
             .focusRequester(focusRequester)
             .bringIntoViewRequester(bringIntoViewRequester)
             .then(tvFocusState.focusModifier)
@@ -409,7 +424,9 @@ private fun SettingToggleItemImpl(
     val headlineColor = if (!enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
     else MaterialTheme.colorScheme.onSurface
 
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val appearance = LocalThemeAppearance.current
+    val shape = appearance.groupedShape(index, count, innerRadius = 0.dp)
+    val panelStroke = appearance.panelHairline()
 
     val focusRequester = remember { FocusRequester() }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -498,7 +515,10 @@ private fun SettingToggleItemImpl(
                 pressedAlpha = 0.7f,
             )
             .highlightGlow(glowAlpha, shape, primaryColor)
-            .lightModeHairlineBorder(shape)
+            .then(
+                panelStroke?.let { Modifier.border(it, shape) }
+                    ?: Modifier.lightModeHairlineBorder(shape),
+            )
             .focusRequester(focusRequester)
             .bringIntoViewRequester(bringIntoViewRequester)
             .then(tvFocusState.focusModifier)

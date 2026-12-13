@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Moon
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
@@ -119,7 +122,7 @@ fun StillWatchingOverlay(
         Surface(
             shape = ShapeCache.smooth24,
             color = playerScrimColor().copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.1f)),
+            border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.1f))),
             modifier = Modifier.width(320.dp),
         ) {
             Column(
@@ -180,7 +183,7 @@ fun StillWatchingOverlay(
                     Surface(
                         shape = ShapeCache.smoothPill,
                         color = playerOnScrim().copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.2f)),
+                        border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.2f))),
                         modifier = Modifier
                             .weight(1f)
                             .tvFocusIndicator(stopFocusState, ShapeCache.smoothPill)

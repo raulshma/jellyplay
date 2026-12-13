@@ -43,6 +43,8 @@ import com.raulshma.jellyplay.core.model.LibraryBrowserState
 import com.raulshma.jellyplay.core.model.LibraryFilterDimension
 import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
 import com.raulshma.jellyplay.core.ui.components.ActiveFiltersBar
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
@@ -218,7 +220,7 @@ internal fun LibraryHeaderSection(
                     // headlineLarge / Bold — keeps the library header
                     // visually consistent with the detail screen.
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -235,11 +237,14 @@ internal fun LibraryHeaderSection(
                 // the shell-rooted picker sheet.
                 ExpressiveChipContainer(
                     onClick = onOpenRandomPicker,
-                    containerColor = if (LocalIsLightTheme.current) {
-                        Color.Black.copy(alpha = 0.06f)
-                    } else {
-                        Color.White.copy(alpha = 0.12f)
-                    },
+                    containerColor = LocalThemeAppearance.current.chipContainerColor(
+                        selected = false,
+                        legacyUnselected = if (LocalIsLightTheme.current) {
+                            Color.Black.copy(alpha = 0.06f)
+                        } else {
+                            Color.White.copy(alpha = 0.12f)
+                        },
+                    ),
                     modifier = Modifier.padding(start = 8.dp),
                 ) {
                     Icon(
@@ -260,11 +265,14 @@ internal fun LibraryHeaderSection(
                     // language (glass chip, press scale, TV focus glow).
                     ExpressiveChipContainer(
                         onClick = { viewModel.onEvent(LibraryUiEvent.ResetClicked) },
-                        containerColor = if (LocalIsLightTheme.current) {
-                            Color.Black.copy(alpha = 0.06f)
-                        } else {
-                            Color.White.copy(alpha = 0.12f)
-                        },
+                        containerColor = LocalThemeAppearance.current.chipContainerColor(
+                            selected = false,
+                            legacyUnselected = if (LocalIsLightTheme.current) {
+                                Color.Black.copy(alpha = 0.06f)
+                            } else {
+                                Color.White.copy(alpha = 0.12f)
+                            },
+                        ),
                         modifier = Modifier
                             .padding(start = 4.dp)
                             .focusRequester(resetPillFocus),

@@ -282,6 +282,8 @@ internal object SettingsScreenGroups {
     val appearanceEyeCare = AppearanceEyeCareGroup
     /** Derives from [AppearanceNewsletterRows]: three advanced residual rows — rendered on the HUB (the declared hub exception). */
     val appearanceNewsletter = AppearanceNewsletterGroup
+    /** Derives from [AppearanceCustomizationRows]: the ten advanced customization rows — a Theme & display leaf group. */
+    val appearanceCustomization = AppearanceCustomizationGroup
 
     // ── PerformanceSettingsScreen (the Performance hub) ────────────────
     // The hub's five groups derive from the fused rows in
@@ -429,6 +431,7 @@ internal object SettingsScreenGroups {
         appearancePerformance,
         appearanceEyeCare,
         appearanceNewsletter,
+        appearanceCustomization,
         performanceLevel,
         performanceMotion,
         performanceImages,

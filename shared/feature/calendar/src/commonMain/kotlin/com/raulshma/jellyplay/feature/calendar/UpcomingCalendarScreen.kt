@@ -68,6 +68,8 @@ import com.composables.icons.tabler.outline.LayoutList
 import com.composables.icons.tabler.outline.Photo
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.CalendarFirstDayOfWeek
@@ -1010,7 +1012,7 @@ private fun WeekDayStrip(
                     MaterialTheme.colorScheme.surfaceContainer
                 },
                 border = if (isToday && !isSelected) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                    LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.primary))
                 } else {
                     null
                 },
@@ -1126,7 +1128,7 @@ private fun MonthCalendarGrid(
                                     else -> MaterialTheme.colorScheme.surfaceContainerLow
                                 },
                                 border = if (isToday) {
-                                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                    LocalThemeAppearance.current.bundleBorder(BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary))
                                 } else {
                                     null
                                 },

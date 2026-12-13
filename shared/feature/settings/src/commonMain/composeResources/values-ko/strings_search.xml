@@ -482,7 +482,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">대화 증폭 수준</string>
     <string name="ss_reset_engine_defaults_subtitle">MPV, LibVLC 또는 ExoPlayer 설정 복원</string>
     <string name="ss_MEDIA_CARD_PEEK_title">길게 눌러 미리보기</string>
-    <string name="ss_theme_style_subtitle">테마 룩 선택: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop</string>
+    <string name="ss_theme_style_subtitle">테마 룩 선택: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive, Minimal</string>
     <string name="ss_style_accent_title">테마 스타일 강조색</string>
     <string name="ss_style_accent_subtitle">활성 테마 스타일의 강조색</string>
     <string name="ss_mpv_shader_pack_title">MPV 셰이더 팩</string>

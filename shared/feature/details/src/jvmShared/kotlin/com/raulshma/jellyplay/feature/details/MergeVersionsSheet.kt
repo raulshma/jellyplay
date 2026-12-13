@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Stack2
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -185,14 +188,14 @@ internal fun MergeVersionsSheet(
             }
             TextButton(
                 onClick = onDismiss,
-                shape = ShapeCache.smoothPill,
+                shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
             ) {
                 Text(stringResource(Res.string.detail_cancel))
             }
             Button(
                 onClick = { onMerge(selectedIds) },
                 enabled = canConfirm,
-                shape = ShapeCache.smoothPill,
+                shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = Tabler.Outline.Stack2,

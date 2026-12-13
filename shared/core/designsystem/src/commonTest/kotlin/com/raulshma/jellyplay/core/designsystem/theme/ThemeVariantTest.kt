@@ -19,13 +19,13 @@ import kotlin.test.assertTrue
  *  - [ThemeVariant.isDarkLocked] is exactly SYNTHWAVE and AURORA (their
  *    gradient backgrounds only read against dark tones); every other variant
  *    is not dark-locked.
- *  - [ThemeVariant.allowsOled] is exactly STANDARD/VIVID/SAKURA/VECTOR_POP —
- *    the dark-locked gradients and Soothing/Monochrome suppress the OLED
- *    pure-black treatment.
+ *  - [ThemeVariant.allowsOled] is exactly STANDARD/VIVID/SAKURA/VECTOR_POP/
+ *    MINIMAL — the dark-locked gradients and Soothing/Monochrome/Expressive
+ *    suppress the OLED pure-black treatment.
  *  - [ThemeVariant.accentOptions] returns a non-null, id-unique accent list
  *    for the six accent variants and `null` for STANDARD (global swatch),
- *    MONOCHROME and EXPRESSIVE (fixed palettes) — the settings screen keys
- *    its picker on this.
+ *    MONOCHROME, EXPRESSIVE and MINIMAL (fixed palettes) — the settings
+ *    screen keys its picker on this.
  *  - [ThemeVariant.backgroundBrush] is non-null only for the two gradient
  *    variants; [ThemeVariant.cardBorder] returns a non-null border for every
  *    variant, with the documented widths.
@@ -60,9 +60,15 @@ class ThemeVariantTest {
     }
 
     @Test
-    fun `oled is allowed only for standard vivid sakura and vector pop`() {
+    fun `oled is allowed only for standard vivid sakura vector pop and minimal`() {
         assertEquals(
-            setOf(ThemeVariant.STANDARD, ThemeVariant.VIVID, ThemeVariant.SAKURA, ThemeVariant.VECTOR_POP),
+            setOf(
+                ThemeVariant.STANDARD,
+                ThemeVariant.VIVID,
+                ThemeVariant.SAKURA,
+                ThemeVariant.VECTOR_POP,
+                ThemeVariant.MINIMAL,
+            ),
             ThemeVariant.entries.filter { it.allowsOled }.toSet(),
         )
         // The dark-locked gradients and the tinted/fixed variants suppress OLED.
@@ -75,15 +81,22 @@ class ThemeVariantTest {
     // ── accentOptions ────────────────────────────────────────────────────────
 
     @Test
-    fun `standard monochrome and expressive have no accent picker`() {
+    fun `standard monochrome expressive and minimal have no accent picker`() {
         assertNull(ThemeVariant.STANDARD.accentOptions())
         assertNull(ThemeVariant.MONOCHROME.accentOptions())
         assertNull(ThemeVariant.EXPRESSIVE.accentOptions())
+        assertNull(ThemeVariant.MINIMAL.accentOptions())
     }
 
     @Test
     fun `every other variant exposes a non-empty accent list with unique ids`() {
-        for (variant in ThemeVariant.entries - ThemeVariant.STANDARD - ThemeVariant.MONOCHROME - ThemeVariant.EXPRESSIVE) {
+        val fixedPalettes = setOf(
+            ThemeVariant.STANDARD,
+            ThemeVariant.MONOCHROME,
+            ThemeVariant.EXPRESSIVE,
+            ThemeVariant.MINIMAL,
+        )
+        for (variant in ThemeVariant.entries - fixedPalettes) {
             val accents = assertNotNull(variant.accentOptions(), variant.name)
             assertTrue(accents.isNotEmpty(), variant.name)
             assertEquals(accents.map { it.id }.toSet().size, accents.size, variant.name)
@@ -155,7 +168,17 @@ class ThemeVariantTest {
         assertEquals(2.dp, ThemeVariant.VECTOR_POP.cardBorder(primary, secondary, outline)!!.width)
         assertEquals(1.25.dp, ThemeVariant.VIVID.cardBorder(primary, secondary, outline)!!.width)
         assertEquals(1.dp, ThemeVariant.EXPRESSIVE.cardBorder(primary, secondary, outline)!!.width)
+        assertEquals(1.dp, ThemeVariant.MINIMAL.cardBorder(primary, secondary, outline)!!.width)
         assertEquals(1.dp, ThemeVariant.STANDARD.cardBorder(primary, secondary, outline)!!.width)
+    }
+
+    @Test
+    fun `minimal borders detail surfaces too`() {
+        // Expressive's detail cards are borderless (tonal steps carry them);
+        // Minimal keeps its hairline everywhere.
+        val outline = Color(0xFF888888)
+        assertEquals(1.dp, ThemeVariant.MINIMAL.detailCardBorder(Color.Unspecified, Color.Unspecified, outline)!!.width)
+        assertNull(ThemeVariant.EXPRESSIVE.detailCardBorder(Color.Unspecified, Color.Unspecified, outline))
     }
 
     @Test
@@ -202,10 +225,11 @@ class ThemeVariantTest {
     }
 
     @Test
-    fun `rotation covers every variant within a month`() {
-        // Base day picked so the 30-day window covers all nine variants
-        // (the 20_795 window needs 34 days once EXPRESSIVE joined).
-        val picks = (0L until 30L).map { dailyThemeVariant(true, ThemeVariant.STANDARD, 20_799L + it) }
+    fun `rotation covers every variant within the pinned window`() {
+        // The pool grew from nine to ten when MINIMAL joined, and the 30-day
+        // window that covered nine covers only eight of ten — the pinned
+        // window is 40 days from the same base day.
+        val picks = (0L until 40L).map { dailyThemeVariant(true, ThemeVariant.STANDARD, 20_799L + it) }
         assertEquals(ThemeVariant.entries.toSet(), picks.toSet())
     }
 }

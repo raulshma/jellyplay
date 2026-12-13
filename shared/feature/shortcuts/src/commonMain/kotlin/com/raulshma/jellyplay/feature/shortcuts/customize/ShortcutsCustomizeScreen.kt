@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.shortcuts.customize
 
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1139,11 +1141,13 @@ private fun SurfacePinCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        border = if (checked) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
-        },
+        border = LocalThemeAppearance.current.bundleBorder(
+            if (checked) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
+            },
+        ),
     ) {
         Box(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(),

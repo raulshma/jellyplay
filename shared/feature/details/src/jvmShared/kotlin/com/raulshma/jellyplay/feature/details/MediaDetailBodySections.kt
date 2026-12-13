@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -88,6 +89,12 @@ import com.composables.icons.tabler.outline.Users
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -238,17 +245,26 @@ internal fun TagChip(
     compact: Boolean = false,
 ) {
     val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    // Flat-panel rows square the facet chips onto the surface ladder with
+    // the solid hairline — caller tints (translucent washes, the studio
+    // row's ambient primaryContainer) flatten to surfaceContainer.
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val chipShape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth16)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .clip(ShapeCache.smooth16)
-            .background(containerColor)
+            .clip(chipShape)
+            .background(
+                if (appearance.flatPanels) MaterialTheme.colorScheme.surfaceContainer else containerColor,
+            )
+            .appearanceBorder(panelStroke, chipShape)
             .then(if (enabled) focusState.focusModifier else Modifier)
-            .then(if (enabled) Modifier.tvFocusIndicator(focusState, ShapeCache.smooth16) else Modifier)
+            .then(if (enabled) Modifier.tvFocusIndicator(focusState, chipShape) else Modifier)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(
-                horizontal = if (compact) 10.dp else 14.dp,
-                vertical = if (compact) 5.dp else 7.dp,
+                horizontal = appearance.chips.badgeHorizontalPadding ?: if (compact) 10.dp else 14.dp,
+                vertical = appearance.chips.badgeVerticalPadding ?: if (compact) 5.dp else 7.dp,
             ),
     ) {
         if (leadingIcon != null) {
@@ -1448,6 +1464,7 @@ internal fun DetailActionRowSection(
     callbacks: DetailContentCallbacks,
     contentFocusRequester: FocusRequester?,
     tier2Compact: Boolean = false,
+    bodyContentPad: Dp,
 ) {
     StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
         DetailActionButtons(
@@ -1456,6 +1473,7 @@ internal fun DetailActionRowSection(
             vertical = false,
             contentFocusRequester = contentFocusRequester,
             tier2Compact = tier2Compact,
+            bodyContentPad = bodyContentPad,
         )
     }
 }
@@ -1565,6 +1583,9 @@ internal fun DetailMediaInfoSection(
                     onAudioSelect = callbacks.playback.onAudioSelect,
                     onSubtitleSelect = callbacks.playback.onSubtitleSelect,
                     preferences = state.preferences,
+                    // Shared body pad (like the local branch below) so the
+                    // stream pills' edges align with poster/play/badges.
+                    horizontalPadding = bodyContentPad,
                 )
             }
             state.core.capabilities.localStreamInfo && source != null -> {
@@ -1770,7 +1791,7 @@ internal fun DetailChaptersSection(
                     FadingItem {
                         Text(
                             text = stringResource(Res.string.detail_section_chapters),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                             modifier = Modifier
                                 .padding(horizontal = bodyContentPad)
                                 .semantics { heading() },
@@ -1835,7 +1856,7 @@ internal fun DetailAlbumTracksSection(
             FadingItem {
                 Text(
                     text = stringResource(Res.string.detail_section_tracks),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -1942,7 +1963,7 @@ internal fun DetailUpcomingEpisodesSection(
             FadingItem {
                 Text(
                     text = stringResource(Res.string.detail_section_airing_next),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                     modifier = Modifier
                         .padding(horizontal = bodyContentPad)
                         .semantics { heading() },
@@ -2108,7 +2129,7 @@ internal fun DetailCollectionItemsSection(
             FadingItem {
                 Text(
                     text = stringResource(Res.string.detail_section_items),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                     modifier = Modifier
                         .padding(horizontal = bodyContentPad)
                         .semantics { heading() },
@@ -2172,7 +2193,7 @@ internal fun DetailPlaylistItemsSection(
             FadingItem {
                 Text(
                     text = stringResource(Res.string.detail_section_items),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                     modifier = Modifier.semantics { heading() },
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -2692,7 +2713,7 @@ internal fun DetailCastSection(
                     ) {
                         Text(
                             text = stringResource(Res.string.detail_section_cast_crew),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                             modifier = Modifier.semantics { heading() },
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -2819,7 +2840,7 @@ internal fun DetailMoreLikeThisSection(
                     ) {
                         Text(
                             text = stringResource(Res.string.detail_section_more_like_this),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                             modifier = Modifier.semantics { heading() },
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -2908,7 +2929,7 @@ internal fun DetailJellyPlaySimilarSection(
                 ) {
                     Text(
                         text = stringResource(Res.string.detail_section_more_like_this),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                         modifier = Modifier.semantics { heading() },
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -2997,7 +3018,7 @@ internal fun DetailSpecialFeaturesSection(
             FadingItem {
                 Text(
                     text = stringResource(Res.string.detail_section_special_features),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = LocalThemeAppearance.current.typography.sectionTitleWeight),
                     modifier = Modifier
                         .padding(horizontal = bodyContentPad)
                         .semantics { heading() },

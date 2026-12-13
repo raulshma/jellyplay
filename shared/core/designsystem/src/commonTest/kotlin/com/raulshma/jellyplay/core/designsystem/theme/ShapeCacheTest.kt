@@ -20,14 +20,14 @@ import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
  *  - Cache entries are process-wide singletons (smooth shapes cached behind the
  *    accessors): repeated reads of smooth4/smooth8 return the SAME instance, so
  *    LazyColumn items share one expensive smooth-corner shape per radius.
- *  - With the synthwave flag off, every accessor resolves to its
+ *  - With a non-square corner style, every accessor resolves to its
  *    [AbsoluteSmoothCornerShape] singleton.
- *  - With the synthwave flag on, EVERY accessor collapses to the one shared
+ *  - With the SQUARE corner style (Synthwave), EVERY accessor collapses to the one shared
  *    zero-corner instance, whose outline is an [Outline.Rectangle] covering
  *    exactly the requested size.
- *  - A flag flip changes the RETURNED instance (not a draw-time flag read) —
+ *  - A style flip changes the RETURNED instance (not a draw-time flag read) —
  *    that instance change is the draw input that makes already-composed
- *    surfaces redraw when synthwave mode toggles.
+ *    surfaces redraw when the variant's corner style toggles.
  *
  * The zero-corner branch is outlined directly because both [Outline.Rounded]
  * and [Outline.Generic] eagerly build a Skia `Path` in this compose version,
@@ -35,7 +35,7 @@ import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
  * lane); the zero-corner rectangle outline is Path-free. Smooth singletons are
  * asserted by type/identity only, never outlined.
  *
- * The flag is module-internal state, so the test lives in the same package and
+ * The style state is module-internal state, so the test lives in the same package and
  * always restores it (Before/After) to avoid leaking state across suites.
  */
 class ShapeCacheTest {
@@ -44,13 +44,13 @@ class ShapeCacheTest {
     private val density = Density(1f)
 
     @BeforeTest
-    fun resetSynthwaveFlag() {
-        _isSynthwaveActive.value = false
+    fun resetCornerStyle() {
+        _activeCornerStyle.value = CornerStyle.SMOOTH
     }
 
     @AfterTest
-    fun restoreSynthwaveFlag() {
-        _isSynthwaveActive.value = false
+    fun restoreCornerStyle() {
+        _activeCornerStyle.value = CornerStyle.SMOOTH
     }
 
     @Test
@@ -69,8 +69,8 @@ class ShapeCacheTest {
     }
 
     @Test
-    fun synthwaveActive_everyAccessorCollapsesToOneZeroCornerInstance() {
-        _isSynthwaveActive.value = true
+    fun squareCornerStyle_everyAccessorCollapsesToOneZeroCornerInstance() {
+        _activeCornerStyle.value = CornerStyle.SQUARE
         val zero = ShapeCache.smooth4
         assertSame(zero, ShapeCache.smooth8)
         assertSame(zero, ShapeCache.smoothTop28)
@@ -89,11 +89,11 @@ class ShapeCacheTest {
         val smooth = ShapeCache.smooth4
         assertTrue(smooth is AbsoluteSmoothCornerShape)
 
-        _isSynthwaveActive.value = true
+        _activeCornerStyle.value = CornerStyle.SQUARE
         val zero = ShapeCache.smooth4
         assertNotSame(smooth, zero)
 
-        _isSynthwaveActive.value = false
+        _activeCornerStyle.value = CornerStyle.SMOOTH
         assertSame(smooth, ShapeCache.smooth4)
     }
 
@@ -109,13 +109,13 @@ class ShapeCacheTest {
     }
 
     @Test
-    fun expressiveListShape_synthwaveActiveCollapsesToZeroCornerInstance() {
-        _isSynthwaveActive.value = true
+    fun expressiveListShape_squareCornerStyleCollapsesToZeroCornerInstance() {
+        _activeCornerStyle.value = CornerStyle.SQUARE
         // Short-circuits before the LRU to the same shared zero-corner shape the
         // accessors hand out, so a flip changes the instance identity at call sites.
         assertSame(ShapeCache.smooth4, expressiveListShape(index = 0, count = 3))
 
-        _isSynthwaveActive.value = false
+        _activeCornerStyle.value = CornerStyle.SMOOTH
         assertSame(
             expressiveListShape(index = 0, count = 3),
             expressiveListShape(index = 0, count = 3),

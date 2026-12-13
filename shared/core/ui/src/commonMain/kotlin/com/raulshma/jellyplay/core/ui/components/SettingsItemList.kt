@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -11,7 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
  *
  * **Why this is deep.** Every settings screen used to hand-roll the same
  * `var idx = 0; val total = run { var c = N; if (showAdvanced) c += M; … }`
- * stanza so each row could feed `expressiveListShape(index, count)` via
+ * stanza so each row could feed `LocalThemeAppearance.current.groupedShape(index, count)` via
  * `SettingListItem(index = idx++, count = total)`. Forgetting `idx++` (or
  * the count arithmetic after adding a conditional row) was the recurring
  * bug. This module owns the index increment: rows compose inside it, each
@@ -38,7 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
  * or a `Column`, where rows compose eagerly.
  *
  * @param total total number of rows that will compose in [content]. Feeds
- *   [LocalSettingsItemCount] for `expressiveListShape(index, count)`.
+ *   [LocalSettingsItemCount] for `LocalThemeAppearance.current.groupedShape(index, count)`.
  */
 @Composable
 fun SettingsItemList(
@@ -71,7 +74,7 @@ val LocalSettingsItemCount = compositionLocalOf { 1 }
  * of the [SettingsItemList] count but do not render a [SettingListItem] /
  * [SettingToggleItem] (which bump the counter themselves). Call this inside a
  * picker or custom row that occupies a slot, so subsequent list items get the
- * correct index for `expressiveListShape(index, count)`.
+ * correct index for `LocalThemeAppearance.current.groupedShape(index, count)`.
  *
  * No-op outside a [SettingsItemList].
  */

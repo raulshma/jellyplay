@@ -482,7 +482,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">Niveau d'amplification des dialogues</string>
     <string name="ss_reset_engine_defaults_subtitle">Restaurer les paramètres MPV, LibVLC ou ExoPlayer</string>
     <string name="ss_MEDIA_CARD_PEEK_title">Aperçu appui-maintien</string>
-    <string name="ss_theme_style_subtitle">Choisissez un thème : Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura ou Vector Pop</string>
+    <string name="ss_theme_style_subtitle">Choisissez un thème : Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive ou Minimal</string>
     <string name="ss_style_accent_title">Accent du style de thème</string>
     <string name="ss_style_accent_subtitle">Couleur d'accent du style de thème actif</string>
     <string name="ss_mpv_shader_pack_title">Pack de shaders MPV</string>

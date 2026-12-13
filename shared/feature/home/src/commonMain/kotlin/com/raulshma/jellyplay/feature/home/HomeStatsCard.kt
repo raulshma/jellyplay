@@ -223,7 +223,9 @@ internal fun HomeStatsCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            // Same compact symmetric outer rhythm as the newsletter banner
+            // (the two pre-section cards share one spacing contract).
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(ShapeCache.smooth20)
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f))
             .then(
@@ -235,15 +237,15 @@ internal fun HomeStatsCard(
                     Modifier
                 },
             )
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .clip(ShapeCache.smooth12)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,

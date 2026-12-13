@@ -56,7 +56,16 @@ import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
@@ -148,15 +157,24 @@ internal fun SettingsProfileBanner(
 
     val isLight = LocalIsLightTheme.current
     val isTv = LocalTvMode.current
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val bannerShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth24)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isLight) Modifier.shadow(2.dp, ShapeCache.smooth24) else Modifier)
-            .clip(ShapeCache.smooth24)
+            .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, bannerShape) else Modifier)
+            .clip(bannerShape)
             .background(settingsGroupContainerColor())
-            .lightModeHairlineBorder(ShapeCache.smooth24)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .then(
+                panelStroke?.let { Modifier.border(it, bannerShape) }
+                    ?: Modifier.lightModeHairlineBorder(bannerShape),
+            )
+            .padding(
+                horizontal = appearance.spacing.groupPaddingHorizontal ?: 16.dp,
+                vertical = appearance.spacing.groupPaddingVertical ?: 14.dp,
+            ),
     ) {
         // Profile Info Row
         Row(
@@ -178,7 +196,11 @@ internal fun SettingsProfileBanner(
                     text = if (userName.isNotBlank()) userName.take(1).uppercase() else "U",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (appearance.flatPanels) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
                 )
                 if (avatarUrl != null) {
                     AsyncImage(
@@ -201,7 +223,7 @@ internal fun SettingsProfileBanner(
                     Text(
                         text = userName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = appearance.typography.sectionTitleWeight,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -234,7 +256,7 @@ internal fun SettingsProfileBanner(
                     )
                     Text(
                         text = serverAddress?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.settings_connected_server),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = appearance.monoStyleOr(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -285,32 +307,43 @@ internal fun PowerUserModeCard(
     val interactionSource = remember { MutableInteractionSource() }
     val confirmHaptic = rememberConfirmHaptic()
 
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val (iconTileTarget, iconTintTarget) = appearance.selectionTileColors(
+        active = checked,
+        legacyActiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+        legacyInactiveBg = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+        legacyActiveTint = MaterialTheme.colorScheme.primary,
+        legacyInactiveTint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     val iconTint by animateColorAsState(
-        targetValue = if (checked) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = iconTintTarget,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "powerUserIconTint",
     )
     val iconTileColor by animateColorAsState(
-        targetValue = if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+        targetValue = iconTileTarget,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "powerUserIconTile",
     )
 
+    val cardShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth24)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isLight) Modifier.shadow(2.dp, ShapeCache.smooth24) else Modifier)
+            .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, cardShape) else Modifier)
             .pressScale(
                 interactionSource = interactionSource,
                 defaultScale = 0.98f,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
             )
-            .tvFocusIndicator(tvFocusState, ShapeCache.smooth24)
-            .clip(ShapeCache.smooth24)
+            .tvFocusIndicator(tvFocusState, cardShape)
+            .clip(cardShape)
             .background(settingsGroupContainerColor())
-            .lightModeHairlineBorder(ShapeCache.smooth24)
+            .then(
+                panelStroke?.let { Modifier.border(it, cardShape) }
+                    ?: Modifier.lightModeHairlineBorder(cardShape),
+            )
             .then(tvFocusState.focusModifier)
             .clickable(
                 interactionSource = interactionSource,
@@ -325,7 +358,7 @@ internal fun PowerUserModeCard(
         Box(
             modifier = Modifier
                 .size(30.dp)
-                .clip(ShapeCache.smooth12)
+                .clip(appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12))
                 .background(iconTileColor),
             contentAlignment = Alignment.Center,
         ) {
@@ -343,7 +376,7 @@ internal fun PowerUserModeCard(
             Text(
                 text = stringResource(Res.string.settings_power_user_mode),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = appearance.typography.sectionTitleWeight,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -413,11 +446,16 @@ internal fun LazyListScope.settingsSection(
  */
 @Composable
 internal fun SettingsCategoryHeader(title: String) {
+    val flatPanels = LocalThemeAppearance.current.flatPanels
     Text(
         text = title,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
+        style = if (flatPanels) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+        fontWeight = if (flatPanels) FontWeight.Medium else FontWeight.SemiBold,
+        color = if (flatPanels) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
         modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
     )
 }
@@ -494,18 +532,28 @@ internal fun SettingsTvCollapsedSearchRow(
     searchBoxFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    val appearance = LocalThemeAppearance.current
+    val searchShape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth16)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .border(
-                width = 1.dp,
-                color = hairlineBorderColor(),
-                shape = ShapeCache.smooth16
+            .appearanceBorder(
+                appearance.bundleBorder(
+                    androidx.compose.foundation.BorderStroke(
+                        width = 1.dp,
+                        color = if (appearance.flatPanels) {
+                            MaterialTheme.colorScheme.outline
+                        } else {
+                            hairlineBorderColor()
+                        },
+                    ),
+                ),
+                searchShape,
             )
             .background(
                 color = groupedItemContainerColor(darkAlpha = 0.4f),
-                shape = ShapeCache.smooth16
+                shape = searchShape
             )
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -517,7 +565,7 @@ internal fun SettingsTvCollapsedSearchRow(
                 .height(48.dp)
                 .focusRequester(searchBoxFocusRequester)
                 .then(searchBoxFocusState.focusModifier)
-                .tvFocusIndicator(searchBoxFocusState, ShapeCache.smooth12)
+                .tvFocusIndicator(searchBoxFocusState, appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12))
                 .clickable(onClick = onSearchClicked)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

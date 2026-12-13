@@ -36,8 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
 import com.raulshma.jellyplay.core.ui.animation.pressScale
@@ -107,7 +108,7 @@ internal fun SettingReorderableToggleItem(
         label = "reorderableToggleIconColor",
     )
 
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
 
     ListItem(
         headlineContent = {
@@ -227,7 +228,7 @@ internal fun SettingReorderableItem(
 ) {
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
 
     ListItem(
         headlineContent = {
@@ -316,7 +317,7 @@ internal fun SettingInfoItem(
     copiedLabel: String = stringResource(CoreUiRes.string.core_copied_to_clipboard),
     modifier: Modifier = Modifier,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val bus = LocalUserMessageBus.current
 

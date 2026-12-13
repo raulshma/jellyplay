@@ -54,7 +54,12 @@ import com.raulshma.jellyplay.core.ui.tv.TvFocusDefaults
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKeyEvent
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
 import com.raulshma.jellyplay.core.ui.settingssearch.ResolvedSettingsItem
@@ -490,12 +495,15 @@ fun SettingsScreen(
                                         searchFocusRequester.tryRequestFocus()
                                     }
                                 },
-                                shape = CircleShape,
+                                shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, CircleShape),
                                 // More opaque (V-54/V-06): at 0.4 alpha the
                                 // pinned search pill sliced scrolled row
                                 // titles mid-glyph behind it.
                                 color = groupedItemContainerColor(darkAlpha = 0.75f),
-                                border = BorderStroke(1.dp, hairlineBorderColor()),
+                                border = LocalThemeAppearance.current.panelHairline() ?: BorderStroke(
+                                    1.dp,
+                                    hairlineBorderColor(),
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(46.dp)
@@ -552,12 +560,14 @@ fun SettingsScreen(
                         )
 
                         Surface(
-                            shape = ShapeCache.smooth16,
+                            shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth16),
                             color = groupedItemContainerColor(darkAlpha = 0.4f),
-                            border = BorderStroke(
-                                width = if (isSearchFocused && isTv) TvFocusDefaults.BorderWidth else 1.dp,
-                                color = if (isSearchFocused && isTv) MaterialTheme.colorScheme.primary else hairlineBorderColor()
-                            ),
+                            border = if (isSearchFocused && isTv) {
+                                BorderStroke(TvFocusDefaults.BorderWidth, MaterialTheme.colorScheme.primary)
+                            } else {
+                                LocalThemeAppearance.current.panelHairline()
+                                    ?: BorderStroke(1.dp, hairlineBorderColor())
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -565,7 +575,7 @@ fun SettingsScreen(
                                     if (isSearchFocused && isTv) {
                                         Modifier.shadow(
                                             elevation = TvFocusDefaults.GlowElevation,
-                                            shape = ShapeCache.smooth16,
+                                            shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth16),
                                             clip = false,
                                             ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = TvFocusDefaults.GlowAmbientAlpha),
                                             spotColor = MaterialTheme.colorScheme.primary.copy(alpha = TvFocusDefaults.GlowSpotAlpha),

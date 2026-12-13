@@ -482,7 +482,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">对白增强程度</string>
     <string name="ss_reset_engine_defaults_subtitle">恢复 MPV、LibVLC 或 ExoPlayer 设置</string>
     <string name="ss_MEDIA_CARD_PEEK_title">长按预览</string>
-    <string name="ss_theme_style_subtitle">选择主题：Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura 或 Vector Pop</string>
+    <string name="ss_theme_style_subtitle">选择主题：Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura、Vector Pop、Expressive 或 Minimal</string>
     <string name="ss_style_accent_title">主题样式强调色</string>
     <string name="ss_style_accent_subtitle">当前主题样式的强调色</string>
     <string name="ss_mpv_shader_pack_title">MPV 着色器包</string>

@@ -43,10 +43,10 @@ import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 
 /**
  * The portrait detail body's VIRTUALIZED composition: instead of one
@@ -242,12 +242,9 @@ private fun DetailPortraitHeroContent(
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     // Expressive section rhythm (28dp) inside the hero band, matching the
-    // caller-folded sectionSpacing for the lazy slots below the hero.
-    val heroSectionSpacing = if (LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
-        ExpressiveSpacing.section
-    } else {
-        DETAIL_SECTION_SPACING
-    }
+    // caller-folded sectionSpacing for the lazy slots below the hero; Minimal
+    // uses T3 Code's 20dp.
+    val heroSectionSpacing = LocalThemeAppearance.current.spacing.section
     // Books on compact phones: the hero backdrop already shows the cover
     // sharp edge-to-edge (BookCoverHero.SHARP), so the poster card would be
     // a duplicate. Tablet/TV/desktop keep the poster next to the blurred hero.
@@ -269,7 +266,7 @@ private fun DetailPortraitHeroContent(
         val windowWidth = with(LocalDensity.current) {
             LocalWindowInfo.current.containerSize.width.toDp()
         }
-        val availableWidth = windowWidth - adaptiveInfo.contentPadding(isTv) * 2
+        val availableWidth = windowWidth - bodyContentPad * 2
         if ((item?.name?.length ?: 0) > 28) {
             88.dp
         } else {
@@ -302,7 +299,7 @@ private fun DetailPortraitHeroContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = adaptiveInfo.contentPadding(isTv))
+                        .padding(horizontal = bodyContentPad)
                         .offset(y = (-16).dp),
                     verticalAlignment = Alignment.Top,
                 ) {
@@ -352,7 +349,7 @@ private fun DetailPortraitHeroContent(
                 ) {
                     Row(
                         modifier = Modifier
-                            .padding(horizontal = adaptiveInfo.contentPadding(isTv))
+                            .padding(horizontal = bodyContentPad)
                             .offset(y = -overlap),
                         verticalAlignment = Alignment.Bottom,
                     ) {
@@ -447,6 +444,15 @@ private fun DetailHeroPoster(
                 .width(width)
                 .requiredHeight(height),
         ) {
+            // Customized corners drive the hero poster too (the bundle's
+            // medium slot / card fallback), matching MediaCardScaffold;
+            // uncustomized rows keep the shipped smooth8 clip.
+            val appearance = LocalThemeAppearance.current
+            val posterShape = if (appearance.corners.customized) {
+                appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
+            } else {
+                ShapeCache.smooth8
+            }
             // The list→detail handoff: the grid tile the user
             // tapped (PosterCard) decoded this same poster URL
             // at 360×540 — pass that request's memory-cache key
@@ -473,7 +479,7 @@ private fun DetailHeroPoster(
                 size = coil3.size.Size(480, 600),
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(ShapeCache.smooth8)
+                    .clip(posterShape)
                     .graphicsLayer { alpha = scrollState.contentAlphaState.value },
                 contentScale = ContentScale.Crop,
             )

@@ -39,8 +39,9 @@ import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.text.KeyboardOptions
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.HomeLayoutConfig
 import com.raulshma.jellyplay.core.model.HomeLayoutPreset
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
@@ -330,7 +331,7 @@ private fun ActionRow(
     isDestructive: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     androidx.compose.material3.ListItem(
@@ -389,7 +390,7 @@ private fun PresetRow(
     count: Int,
     onClick: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
     val dateLabel = remember(preset.createdAt) {
         runCatching { formatDate(preset.createdAt, DateFormatPreference.LONG) }
@@ -579,7 +580,7 @@ private fun PresetActionSheet(
                 items(actions.size, key = { actions[it].second }, contentType = { "preset_action" }) { index ->
                     val (icon, title, subtitle) = actions[index]
                     val isDestructive = title == "Delete"
-                    val shape = expressiveListShape(index, actions.size, innerRadius = 0.dp)
+                    val shape = LocalThemeAppearance.current.groupedShape(index, actions.size, innerRadius = 0.dp)
                     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
                     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurface

@@ -433,6 +433,37 @@
     };
   }
 
+  // Fixed Minimal palettes (MinimalTheme.kt) — T3 Code's unthemed neutral
+  // default in both appearances, role-for-role. NOT the pink `t3-chat` built-in.
+  function getMinimalColorScheme(isDark) {
+    if (isDark) {
+      return {
+        primary: 0x346bf1, onPrimary: 0xffffff, primaryContainer: 0x121b34, onPrimaryContainer: 0x51a2ff,
+        secondary: 0xa3a3a3, onSecondary: 0x000000, secondaryContainer: 0x141414, onSecondaryContainer: 0xf5f5f5,
+        tertiary: 0xa3a3a3, onTertiary: 0x000000, tertiaryContainer: 0x141414, onTertiaryContainer: 0xf5f5f5,
+        error: 0xfb414a, onError: 0xffffff, errorContainer: 0x301214, onErrorContainer: 0xff6467,
+        background: 0x000000, onBackground: 0xf5f5f5,
+        surface: 0x111111, onSurface: 0xf5f5f5,
+        surfaceVariant: 0x1e1e1e, onSurfaceVariant: 0x818181,
+        outline: 0x191919, outlineVariant: 0x141414,
+        surfaceContainerLowest: 0x000000, surfaceContainerLow: 0x0a0a0a, surfaceContainer: 0x111111,
+        surfaceContainerHigh: 0x141414, surfaceContainerHighest: 0x1e1e1e,
+      };
+    }
+    return {
+      primary: 0x1b4ed8, onPrimary: 0xffffff, primaryContainer: 0xe0e6f7, onPrimaryContainer: 0x1b4ed8,
+      secondary: 0x71717b, onSecondary: 0xffffff, secondaryContainer: 0xf4f4f5, onSecondaryContainer: 0x18181b,
+      tertiary: 0x71717b, onTertiary: 0xffffff, tertiaryContainer: 0xf4f4f5, onTertiaryContainer: 0x18181b,
+      error: 0xfb2c36, onError: 0xffffff, errorContainer: 0xfcebec, onErrorContainer: 0xc10007,
+      background: 0xfcfcfc, onBackground: 0x27272a,
+      surface: 0xffffff, onSurface: 0x27272a,
+      surfaceVariant: 0xf4f4f5, onSurfaceVariant: 0x71717b,
+      outline: 0xe4e4e7, outlineVariant: 0xe4e4e7,
+      surfaceContainerLowest: 0xffffff, surfaceContainerLow: 0xfafafa, surfaceContainer: 0xf4f4f5,
+      surfaceContainerHigh: 0xebebed, surfaceContainerHighest: 0xd4d4d8,
+    };
+  }
+
   const AURORA_SURFACES = {
     background: 0x040a18, onBackground: 0xe2ecf5,
     surface: 0x081426, onSurface: 0xe2ecf5,
@@ -621,6 +652,24 @@
       shapes: { xs: 8, sm: 12, md: 16, lg: 24, xl: 28 },
       border: { width: 1, formula: 'outline40' },
       resolve(state, dark) { return getExpressiveColorScheme(dark); },
+    },
+    minimal: {
+      label: 'Minimal',
+      darkLocked: false,
+      allowsOled: true,
+      hasContrast: false,
+      // The app's Minimal variant uses the platform sans (FontFamily.Default);
+      // T3 Code itself renders Inter with a system-ui fallback.
+      fonts: { display: 'system-ui', body: 'system-ui' },
+      // T3 Code's own radius scale (--radius: .5rem → sm 4 / md 6 / lg 8 /
+      // xl 12 / 2xl 16).
+      shapes: { xs: 4, sm: 6, md: 8, lg: 12, xl: 16 },
+      // Solid hairline: the scheme's `outline` already IS T3's border colour.
+      border: { width: 1, formula: 'outline100' },
+      resolve(state, dark) {
+        const s = getMinimalColorScheme(dark);
+        return state.oled && dark ? withOledSurfaces(s) : s;
+      },
     },
   };
 

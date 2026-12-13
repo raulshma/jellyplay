@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -38,7 +41,6 @@ import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.Trash
 import com.composables.icons.tabler.outline.Typography
 import com.composables.icons.tabler.outline.X
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.LanguageRule
 import com.raulshma.jellyplay.core.model.LanguageRuleSet
 import com.raulshma.jellyplay.core.model.RuleContentType
@@ -122,7 +124,7 @@ internal fun OrderedLanguagesEditorSheet(
                     ).tvFocusGroupRestorer(),
                 ) {
                     itemsIndexed(ordered, key = { _, code -> code }) { index, code ->
-                        val shape = expressiveListShape(index, ordered.size)
+                        val shape = LocalThemeAppearance.current.groupedShape(index, ordered.size)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -246,7 +248,7 @@ internal fun TrackRulesEditorSheet(
                 ).tvFocusGroupRestorer(),
             ) {
                 itemsIndexed(rules.rules, key = { _, rule -> rule.id }) { index, rule ->
-                    val shape = expressiveListShape(index, rules.rules.size)
+                    val shape = LocalThemeAppearance.current.groupedShape(index, rules.rules.size)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

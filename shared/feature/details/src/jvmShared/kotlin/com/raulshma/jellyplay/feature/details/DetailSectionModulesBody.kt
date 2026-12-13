@@ -70,6 +70,7 @@ internal object ActionRowSectionModule : DetailSectionModule {
             callbacks = scope.callbacks,
             contentFocusRequester = scope.contentFocusRequester,
             tier2Compact = scope.tier2Compact,
+            bodyContentPad = scope.bodyContentPad,
         )
     }
 }

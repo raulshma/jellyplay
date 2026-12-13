@@ -55,6 +55,8 @@ import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Settings
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
@@ -422,13 +424,15 @@ private fun InputBindingsHeader(
         Surface(
             shape = CircleShape,
             color = groupedItemContainerColor(darkAlpha = 0.4f),
-            border = BorderStroke(
-                width = if (isSearchFocused && isTv) TvFocusDefaults.BorderWidth else 1.dp,
-                color = if (isSearchFocused && isTv) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    hairlineBorderColor()
-                },
+            border = LocalThemeAppearance.current.bundleBorder(
+                BorderStroke(
+                    width = if (isSearchFocused && isTv) TvFocusDefaults.BorderWidth else 1.dp,
+                    color = if (isSearchFocused && isTv) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        hairlineBorderColor()
+                    },
+                ),
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -505,7 +509,7 @@ private fun InputBindingsHeader(
             Surface(
                 shape = ShapeCache.smooth16,
                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                border = BorderStroke(1.dp, hairlineBorderColor()),
+                border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, hairlineBorderColor())),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(

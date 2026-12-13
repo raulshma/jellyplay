@@ -37,10 +37,13 @@ import com.composables.icons.tabler.outline.PlayerPlay
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_play
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
-import com.raulshma.jellyplay.core.designsystem.theme.rememberThemeCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.cardTitleStyle
+import com.raulshma.jellyplay.core.designsystem.theme.rememberCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.animation.hoverScale
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
@@ -97,7 +100,7 @@ internal val DefaultCardScrimHeight = 60.dp
  * The deep module behind the media-card family.
  *
  * Owns the card scaffold that every poster/wide card re-implemented by hand:
- * the [Card] container, the themed border ([ThemeVariant.cardBorder]), the
+ * the [Card] container, the themed border ([cardBorder]), the
  * bottom scrim, the shared-element transition wiring, the play affordance,
  * the progress bar, and the Column layout (image + title + footer). The
  * interaction chrome itself — focus + press feedback, combined click, the
@@ -155,13 +158,20 @@ fun MediaCardScaffold(
     // the shared layer; this scaffold is one of its layouts.
     val chrome = rememberCardChrome(previewFactory = previewFactory)
     val focusScale = chrome.focus.scale
-    val themeVariant = LocalThemeVariant.current
-    // The shape override (the home screen's card-radius pref) wins; the
-    // default null renders the shipped smooth-12 — except Expressive, whose
-    // poster radius is the design's rounded-md (16dp).
-    val cardShape = LocalCardShape.current ?: if (
-        themeVariant == com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant.EXPRESSIVE
-    ) ShapeCache.smooth16 else ShapeCache.smooth12
+    val appearance = LocalThemeAppearance.current
+    // The shape override (the home screen's card-radius pref) wins — unless
+    // the user customized corner radii in Appearance advanced customization:
+    // that explicit config outranks the older home pref, so the scaffold
+    // renders the bundle's poster corner (its medium slot / card fallback,
+    // which the bundle fold keeps in step). Default null renders the row's
+    // poster corner — Expressive's rounded-md (16dp) via its card fallback,
+    // Minimal's T3 rounded-lg (8dp) on the shape scale, smooth-12 elsewhere.
+    val cardShape = if (appearance.corners.customized) {
+        appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
+    } else {
+        LocalCardShape.current
+            ?: appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
+    }
 
     // Anti-spoiler: the scaffold owns the card's progress surfaces (the
     // bottom bar AND the play ring's arc), so it owns the suppression gate —
@@ -201,7 +211,7 @@ fun MediaCardScaffold(
     val resolvedBorder = if (com.raulshma.jellyplay.core.ui.components.LocalFlatCards.current) {
         null
     } else {
-        border?.stroke ?: rememberThemeCardBorder(themeVariant)
+        border?.stroke ?: appearance.rememberCardBorder()
     }
     val borderAlpha = border?.alpha
     val surfaceColor = MaterialTheme.colorScheme.surface
@@ -315,12 +325,10 @@ fun MediaCardScaffold(
                 text = title,
                 style = if (isTv) {
                     MaterialTheme.typography.bodyMedium
-                } else if (themeVariant == com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant.EXPRESSIVE) {
-                    // The design's card title is title-sm (14/20 semibold);
-                    // the meta line below it stays body-sm.
-                    MaterialTheme.typography.titleSmall
                 } else {
-                    MaterialTheme.typography.bodySmall
+                    // Expressive: title-sm (14/20 semibold). Minimal: T3's
+                    // 14/20 row title at Medium. Else body-sm.
+                    appearance.cardTitleStyle(MaterialTheme.typography.bodySmall)
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

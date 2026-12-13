@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,12 +39,14 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.Wifi
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveMonoStyle
+import com.raulshma.jellyplay.core.designsystem.theme.DirectPlayBadgeKind
 import com.raulshma.jellyplay.core.designsystem.theme.HdrColors
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.model.MediaStream
@@ -197,14 +200,21 @@ internal fun PlaybackMetadataRow(
     val isDirectPlay = !isDirectPlayForced && playMethod.equals("Direct Play", ignoreCase = true)
     val isTranscode = isDirectPlayForced || playMethod.lowercase().contains("transcod")
 
-    // Expressive paints Direct Play as the design's plum admin badge
-    // (badgeAdmin fill, onBadgeAdmin ink) instead of the primary wash.
-    val expressive = LocalThemeVariant.current == ThemeVariant.EXPRESSIVE
+    // The Direct Play badge kind is a player token: Expressive paints the
+    // plum admin badge; flat-panel rows take T3's accent-on-surface hairline
+    // badge; everyone else the primary wash.
+    val directPlayBadgeKind = LocalThemeAppearance.current.player.directPlayBadgeKind
     val (playMethodTextColor, playMethodContainerColor, playMethodBorderColor, playMethodHasDot) = when {
-        isDirectPlay && expressive -> Quadruple(
+        isDirectPlay && directPlayBadgeKind == DirectPlayBadgeKind.ADMIN -> Quadruple(
             ExpressiveColors.onBadgeAdmin,
             ExpressiveColors.badgeAdmin,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+            true,
+        )
+        isDirectPlay && directPlayBadgeKind == DirectPlayBadgeKind.HAIRLINE_ACCENT -> Quadruple(
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
+            MaterialTheme.colorScheme.outline,
             true,
         )
         isDirectPlay -> Quadruple(
@@ -420,7 +430,7 @@ private fun MetadataChip(
             )
             .clip(ShapeCache.smoothPill)
             .background(item.containerColor)
-            .border(1.dp, item.borderColor, ShapeCache.smoothPill)
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, item.borderColor)), ShapeCache.smoothPill)
             .then(
                 if (onClick != null) {
                     Modifier
@@ -462,21 +472,25 @@ private fun MetadataChip(
             Text(
                 text = item.text,
                 color = item.textColor,
-                style = if (item.mono && LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
-                    // Design spec chips (480p / H.264 / AAC / Stereo) render
-                    // in the mono-sm token (Fira Code 12/16).
-                    ExpressiveMonoStyle
+                // Spec chips (480p / H.264 / AAC / Stereo) render in the
+                // row's mono token where the variant declares one.
+                style = if (item.mono) {
+                    LocalThemeAppearance.current.monoStyleOr(legacySpecChipStyle())
                 } else {
-                    MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        fontSize = 12.sp,
-                    )
+                    legacySpecChipStyle()
                 },
             )
         }
     }
 }
+
+/** Legacy spec-chip fallback style (Bold tracked labelSmall) when the row declares no mono. */
+@Composable
+private fun legacySpecChipStyle() = MaterialTheme.typography.labelSmall.copy(
+    fontWeight = FontWeight.Bold,
+    letterSpacing = 0.5.sp,
+    fontSize = 12.sp,
+)
 
 private fun deriveResolutionLabel(
     videoStream: MediaStream?,

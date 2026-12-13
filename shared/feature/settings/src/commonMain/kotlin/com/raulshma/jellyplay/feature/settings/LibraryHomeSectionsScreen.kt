@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -37,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -150,7 +152,7 @@ private fun LibrarySectionRow(
     onToggleExpand: () -> Unit,
     onToggleSection: (HomeSectionType, Boolean) -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
 
     Column(modifier = Modifier.padding(vertical = 2.dp)) {
@@ -224,7 +226,7 @@ private fun SubSectionToggle(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
-    val shape = expressiveListShape(0, 1, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(0, 1, innerRadius = 0.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()

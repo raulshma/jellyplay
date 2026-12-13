@@ -152,7 +152,7 @@
     <string name="settings_nav_item_shortcuts">Atalhos</string>
     <string name="settings_nav_item_shortcuts_subtitle">Atalhos de acesso rápido</string>
     <string name="settings_theme_style">Estilo de tema</string>
-    <string name="settings_theme_style_subtitle">Escolha uma aparência completa — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura ou Vector Pop</string>
+    <string name="settings_theme_style_subtitle">Escolha uma aparência completa — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive ou Minimal</string>
     <string name="settings_style_summary">%1$s (%2$s)</string>
     <string name="settings_overridden_variant">Substituído por %1$s</string>
     <string name="settings_confirm_library_reset">Confirmar reposição da biblioteca</string>

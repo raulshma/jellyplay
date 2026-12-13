@@ -152,7 +152,7 @@
     <string name="settings_nav_item_shortcuts">Raccourcis</string>
     <string name="settings_nav_item_shortcuts_subtitle">Raccourcis d acces rapide</string>
     <string name="settings_theme_style">Style de thème</string>
-    <string name="settings_theme_style_subtitle">Choisissez un look complet — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura ou Vector Pop</string>
+    <string name="settings_theme_style_subtitle">Choisissez un look complet — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive ou Minimal</string>
     <string name="settings_style_summary">%1$s (%2$s)</string>
     <string name="settings_overridden_variant">Remplacé par %1$s</string>
     <string name="settings_confirm_library_reset">Confirmer la réinitialisation de la bibliothèque</string>

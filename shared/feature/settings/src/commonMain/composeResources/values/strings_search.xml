@@ -47,7 +47,7 @@
     <string name="ss_theme_scheduler_subtitle">Automatically switch between light and dark theme by time of day</string>
     <string name="ss_theme_mode_title">Theme Mode</string>
     <string name="ss_theme_mode_subtitle">Follow system setting, light mode, or dark mode</string>
-    <string name="ss_theme_style_subtitle">Pick a themed look: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, or Vector Pop</string>
+    <string name="ss_theme_style_subtitle">Pick a themed look: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive, or Minimal</string>
     <string name="ss_style_accent_title">Theme Style Accent</string>
     <string name="ss_style_accent_subtitle">Accent color for the active theme style</string>
     <string name="ss_dynamic_theming_title">Dynamic Theming</string>
@@ -781,4 +781,26 @@
     <string name="ss_daily_theme_rotation_today">On — today’s theme: %1$s</string>
     <string name="ss_icon_style_title">Icon Style</string>
     <string name="ss_icon_style_subtitle">Glyph set for tags, badges, detail chips and activity icons</string>
+
+    <!-- Advanced appearance customization search faces (ADR-0024 amendment). -->
+    <string name="ss_appearance_corner_radius_title">Corner radius</string>
+    <string name="ss_appearance_corner_radius_subtitle">Square to roomy corners over the variant</string>
+    <string name="ss_appearance_border_style_title">Borders</string>
+    <string name="ss_appearance_border_style_subtitle">Card and panel outline strength</string>
+    <string name="ss_appearance_panel_style_title">Panel style</string>
+    <string name="ss_appearance_panel_style_subtitle">Flat hairline panels or legacy chrome</string>
+    <string name="ss_appearance_spacing_scale_title">Spacing</string>
+    <string name="ss_appearance_spacing_scale_subtitle">Scale every padding and rhythm token</string>
+    <string name="ss_appearance_elevation_title">Elevation</string>
+    <string name="ss_appearance_elevation_subtitle">Shadow and tonal depth of cards and chrome</string>
+    <string name="ss_appearance_chip_selection_title">Chip selection</string>
+    <string name="ss_appearance_chip_selection_subtitle">Accent fill or quiet surface step</string>
+    <string name="ss_appearance_motion_style_title">Motion</string>
+    <string name="ss_appearance_motion_style_subtitle">Instant panels or standard transitions</string>
+    <string name="ss_appearance_mono_values_title">Number font</string>
+    <string name="ss_appearance_mono_values_subtitle">Monospace for values and timestamps</string>
+    <string name="ss_appearance_title_weight_title">Title weight</string>
+    <string name="ss_appearance_title_weight_subtitle">Screen and section heading weight</string>
+    <string name="ss_appearance_primary_fill_title">Play button fill</string>
+    <string name="ss_appearance_primary_fill_subtitle">Accent, neutral, or flat panel</string>
 </resources>

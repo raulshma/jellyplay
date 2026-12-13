@@ -137,6 +137,10 @@ import com.raulshma.jellyplay.feature.search.components.SearchSortSheet
 import com.raulshma.jellyplay.feature.search.components.SearchStatusSheet
 import com.raulshma.jellyplay.feature.search.components.playedStatusLabel
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import org.jetbrains.compose.resources.pluralStringResource
@@ -422,10 +426,9 @@ internal fun SearchScreen(
             // The gradient brush is rebuilt in the draw cache only when the
             // animated background color actually changes, not per recomposition.
             val headlineLarge = MaterialTheme.typography.headlineLarge
-            val headerTitleStyle = remember(headlineLarge) {
-                headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                )
+            val screenTitleWeight = LocalThemeAppearance.current.typography.screenTitleWeight
+            val headerTitleStyle = remember(headlineLarge, screenTitleWeight) {
+                headlineLarge.copy(fontWeight = screenTitleWeight)
             }
             Column(
                 modifier = Modifier
@@ -1390,9 +1393,12 @@ private fun SearchInputBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
-            shape = ShapeCache.smooth16,
+            shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth16),
             colors = SearchBarDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                containerColor = LocalThemeAppearance.current.chipContainerColor(
+                    selected = false,
+                    legacyUnselected = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                ),
             ),
         ) { }
     }

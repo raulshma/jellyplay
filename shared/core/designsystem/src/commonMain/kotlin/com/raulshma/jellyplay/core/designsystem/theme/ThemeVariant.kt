@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 /**
  * @param previewColor a representative swatch for picker rows (V-57): each
  * variant's DEFAULT accent dark tone (Standard = the M3 baseline seed,
- * Monochrome a mid grey that reads on either theme), so the nine variants
+ * Monochrome a mid grey that reads on either theme), so the ten variants
  * are distinguishable without tapping each one.
  */
 enum class ThemeVariant(val displayName: String, val previewColor: Color) {
@@ -26,7 +26,8 @@ enum class ThemeVariant(val displayName: String, val previewColor: Color) {
     AURORA("Aurora", Color(0xFF6EE7B7)),
     SAKURA("Sakura", Color(0xFFF2A3BC)),
     VECTOR_POP("Vector Pop", Color(0xFF5B8DEF)),
-    EXPRESSIVE("Expressive", Color(0xFF8EC4EC));
+    EXPRESSIVE("Expressive", Color(0xFF8EC4EC)),
+    MINIMAL("Minimal", Color(0xFF346BF1));
 
     companion object {
         /** Parses a persisted variant string ("standard", "vector_pop", …), defaulting to [STANDARD]. */
@@ -40,16 +41,16 @@ enum class ThemeVariant(val displayName: String, val previewColor: Color) {
      * every "is this variant dark no matter what" check should read this
      * instead of re-listing the members.
      */
-    val isDarkLocked: Boolean get() = this == SYNTHWAVE || this == AURORA
+    val isDarkLocked: Boolean get() = appearance.facts.isDarkLocked
 
     /**
      * Whether the OLED pure-black surface treatment may apply on top of this
-     * variant. Suppressed for the dark-locked gradients (their backgrounds
-     * aren't pure black), for Soothing / Expressive (own fixed tints — the
-     * Expressive tonal tiers ARE the treatment) and for Monochrome (already
-     * implies OLED by itself).
+     * variant — declared per variant in the appearance registry
+     * ([ThemeAppearance.facts]); suppressed for the dark-locked gradients
+     * (their backgrounds aren't pure black), for Soothing / Expressive (own
+     * fixed tints) and for Monochrome (already implies OLED by itself).
      */
-    val allowsOled: Boolean get() = this == STANDARD || this == VIVID || this == SAKURA || this == VECTOR_POP
+    val allowsOled: Boolean get() = appearance.facts.allowsOled
 }
 
 /**
@@ -59,7 +60,8 @@ enum class ThemeVariant(val displayName: String, val previewColor: Color) {
  * off, the [stored] variant applies. Pure and stateless — the same day
  * yields the same pick on every launch and every recomposition (no flicker,
  * no persisted pick to drift), and the splitmix64 day hash spreads the picks
- * so every variant shows up within a month. Callers own the clock: the shell
+ * so no variant is starved (`ThemeVariantTest` pins the window that covers
+ * every variant). Callers own the clock: the shell
  * feeds `LocalDate.now().toEpochDay()` (the [com.raulshma.jellyplay.core.ui
  * .components.epochDayAt] seam) and both halves of the theme root — the
  * dark-locked derivation and the scheme pick — MUST read this one fold, so
@@ -92,9 +94,10 @@ data class VariantAccent(
 
 /**
  * The accent swatches selectable for this variant, or null when the variant has
- * no accent picker (Standard uses the global accent swatch; Monochrome and
- * Expressive are fixed palettes). Synthwave/Soothing keep their historical
- * accent palettes; the four new variants own theirs in their theme files.
+ * no accent picker (Standard uses the global accent swatch; Monochrome,
+ * Expressive and Minimal are fixed palettes). Synthwave/Soothing keep their
+ * historical accent palettes; the four new variants own theirs in their theme
+ * files.
  */
 fun ThemeVariant.accentOptions(): List<VariantAccent>? = when (this) {
     ThemeVariant.SYNTHWAVE -> listOf(
@@ -115,7 +118,7 @@ fun ThemeVariant.accentOptions(): List<VariantAccent>? = when (this) {
     ThemeVariant.AURORA -> AuroraAccents
     ThemeVariant.SAKURA -> SakuraAccents
     ThemeVariant.VECTOR_POP -> VectorPopAccents
-    ThemeVariant.STANDARD, ThemeVariant.MONOCHROME, ThemeVariant.EXPRESSIVE -> null
+    ThemeVariant.STANDARD, ThemeVariant.MONOCHROME, ThemeVariant.EXPRESSIVE, ThemeVariant.MINIMAL -> null
 }
 
 object ThemeVariantColors {
@@ -149,14 +152,6 @@ private val SynthwaveBackgroundBrush = Brush.verticalGradient(
 fun synthwaveBackgroundBrush(): Brush = SynthwaveBackgroundBrush
 
 /**
- * Aurora's soft accent-glow border — one definition shared by
- * [ThemeVariant.cardBorder] and [ThemeVariant.detailCardBorder] (the
- * detail-screens subset that keeps plain/no borders for the other variants).
- */
-fun auroraCardBorder(primary: Color): BorderStroke =
-    BorderStroke(width = 1.dp, color = primary.copy(alpha = 0.25f))
-
-/**
  * The vertical gradient used as the Aurora app/detail background — a calm
  * night-sky blend from deep indigo to teal. Pair with
  * [ThemeVariant.backgroundBrush] so callers don't special-case variants by
@@ -173,11 +168,7 @@ fun auroraBackgroundBrush(): Brush = AuroraBackgroundBrush
  * or null when the variant paints a plain M3 background colour. Callers should
  * paint this when non-null and fall back to `colorScheme.background` otherwise.
  */
-fun ThemeVariant.backgroundBrush(): Brush? = when (this) {
-    ThemeVariant.SYNTHWAVE -> synthwaveBackgroundBrush()
-    ThemeVariant.AURORA -> auroraBackgroundBrush()
-    else -> null
-}
+fun ThemeVariant.backgroundBrush(): Brush? = appearance.backgroundBrush()
 
 /**
  * GitHub-style five-step activity palette for the watch-progress heatmap.
@@ -206,133 +197,44 @@ fun ThemeVariant.cardBorder(
     primary: Color = Color.Unspecified,
     secondary: Color = Color.Unspecified,
     outline: Color = Color.Unspecified,
-): BorderStroke? = when (this) {
-    ThemeVariant.SYNTHWAVE -> BorderStroke(
-        width = 1.5.dp,
-        brush = Brush.linearGradient(colors = listOf(primary, secondary))
-    )
-    ThemeVariant.AURORA -> auroraCardBorder(primary)
-    ThemeVariant.SOOTHING -> BorderStroke(
-        width = 0.8.dp,
-        color = outline.copy(alpha = 0.35f)
-    )
-    ThemeVariant.SAKURA -> BorderStroke(
-        width = 0.8.dp,
-        color = outline.copy(alpha = 0.4f)
-    )
-    ThemeVariant.MONOCHROME -> BorderStroke(
-        width = 1.dp,
-        color = outline.copy(alpha = 0.45f)
-    )
-    // Vector Pop's signature: a thick flat outline. The variant's scheme sets
-    // `outline` to ink (light) / near-white (dark) so no dark-theme branch here.
-    ThemeVariant.VECTOR_POP -> BorderStroke(
-        width = 2.dp,
-        color = outline
-    )
-    ThemeVariant.VIVID -> BorderStroke(
-        width = 1.25.dp,
-        color = primary.copy(alpha = 0.4f)
-    )
-    // Expressive's ghost border: 1px low-contrast outline (the floating-chrome
-    // `outlineVariant/40` treatment) over tonal surface steps, never a shadow.
-    ThemeVariant.EXPRESSIVE -> BorderStroke(
-        width = 1.dp,
-        color = outline.copy(alpha = 0.4f)
-    )
-    ThemeVariant.STANDARD -> BorderStroke(
-        width = 1.dp,
-        color = outline.copy(alpha = 0.3f)
-    )
-}
+): BorderStroke? = appearance.cardBorder(primary, secondary, outline)
+
 
 /**
- * [ThemeVariant.cardBorder] resolved against the current scheme colors and
- * memoized — the standard way a composable obtains the variant border without
- * rebuilding the [BorderStroke] on every recomposition.
- */
-@Composable
-fun rememberThemeCardBorder(themeVariant: ThemeVariant): BorderStroke? {
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
-    val outline = MaterialTheme.colorScheme.outline
-    return remember(themeVariant, primary, secondary, outline) {
-        themeVariant.cardBorder(primary, secondary, outline)
-    }
-}
-
-/**
- * The detail-screens subset of [ThemeVariant.cardBorder]: Synthwave's gradient
- * stroke, Soothing's hairline outline and — only when [includeAurora] is set —
- * Aurora's accent glow via [auroraCardBorder]. Every other variant renders no
- * border, which is why detail surfaces can't call [ThemeVariant.cardBorder]
- * directly (that one borders all eight variants).
- *
- * The four detail-feature call sites (Seerr detail cards, video cards, the
- * up-next card and episode cards) each hand-rolled this branch chain before;
- * those copies were deleted in favour of this helper. Three of them pass
- * `includeAurora = false` to keep their historical no-border look under
- * Aurora — letting the Aurora glow show there too may be an improvement, but
- * it is a visual change to make deliberately, not implicitly. Expressive
- * detail cards likewise stay borderless here: tonal steps carry them.
+ * The detail-screens subset of [ThemeVariant.cardBorder], resolved from the
+ * appearance row's detail specs (see [ThemeAppearance.detailCardBorder]):
+ * Synthwave's gradient stroke, Soothing's hairline, Aurora's glow only when
+ * [includeAurora] is set, Minimal's hairline — every other variant renders
+ * no border, which is why detail surfaces can't call [ThemeVariant.cardBorder]
+ * directly (that one borders all ten variants). The three detail sites that
+ * pass `includeAurora = false` keep their historical no-border Aurora look.
  */
 fun ThemeVariant.detailCardBorder(
     primary: Color,
     secondary: Color,
     outline: Color,
     includeAurora: Boolean = true,
-): BorderStroke? = when (this) {
-    ThemeVariant.SYNTHWAVE -> BorderStroke(
-        width = 1.5.dp,
-        brush = Brush.linearGradient(colors = listOf(primary, secondary))
-    )
-    ThemeVariant.SOOTHING -> BorderStroke(
-        width = 0.8.dp,
-        color = outline.copy(alpha = 0.35f)
-    )
-    ThemeVariant.AURORA -> if (includeAurora) auroraCardBorder(primary) else null
-    else -> null
-}
+): BorderStroke? = appearance.detailCardBorder(primary, secondary, outline, includeAurora)
 
 @Composable
 @ReadOnlyComposable
-fun ThemeVariant.containerTint(defaultTint: Color): Color = when (this) {
-    ThemeVariant.SYNTHWAVE -> ThemeVariantColors.SYNTHWAVE_TINT
-    ThemeVariant.AURORA -> ThemeVariantColors.AURORA_TINT
-    ThemeVariant.SOOTHING -> if (isSystemInDarkTheme()) {
-        ThemeVariantColors.SOOTHING_DARK_TINT
-    } else {
-        ThemeVariantColors.SOOTHING_LIGHT_TINT
-    }
-    ThemeVariant.MONOCHROME -> if (isSystemInDarkTheme()) {
-        Color.Black.copy(alpha = 0.95f)
-    } else {
-        Color.White.copy(alpha = 0.95f)
-    }
-    else -> defaultTint
-}
+fun ThemeVariant.containerTint(defaultTint: Color): Color =
+    appearance.containerTint(defaultTint)
 
 @Composable
 @ReadOnlyComposable
-fun ThemeVariant.scaffoldContainerColor(defaultColor: Color): Color = when (this) {
-    ThemeVariant.SYNTHWAVE, ThemeVariant.AURORA -> Color.Transparent
-    else -> defaultColor
-}
+fun ThemeVariant.scaffoldContainerColor(defaultColor: Color): Color =
+    appearance.scaffoldContainerColor(defaultColor)
 
 @Composable
 @ReadOnlyComposable
-fun ThemeVariant.shadowElevation(defaultElevation: Dp = 8.dp): Dp = when (this) {
-    ThemeVariant.SOOTHING, ThemeVariant.SAKURA -> 4.dp
-    ThemeVariant.SYNTHWAVE, ThemeVariant.AURORA, ThemeVariant.VECTOR_POP, ThemeVariant.EXPRESSIVE -> 0.dp
-    else -> defaultElevation
-}
+fun ThemeVariant.shadowElevation(defaultElevation: Dp = 8.dp): Dp =
+    appearance.elevation.shadow ?: defaultElevation
 
 @Composable
 @ReadOnlyComposable
-fun ThemeVariant.tonalElevation(defaultElevation: Dp = 4.dp): Dp = when (this) {
-    ThemeVariant.SOOTHING, ThemeVariant.VECTOR_POP, ThemeVariant.EXPRESSIVE -> 0.dp
-    else -> defaultElevation
-}
+fun ThemeVariant.tonalElevation(defaultElevation: Dp = 4.dp): Dp =
+    appearance.elevation.tonal ?: defaultElevation
 
 @Composable
 @ReadOnlyComposable
@@ -344,9 +246,7 @@ fun ThemeVariant.cardElevation(
     isPressed -> 12.dp
     isTvFocused -> 16.dp
     isTv -> 12.dp
-    this == ThemeVariant.SOOTHING || this == ThemeVariant.SAKURA -> 1.5.dp
-    this == ThemeVariant.VECTOR_POP || this == ThemeVariant.EXPRESSIVE -> 0.dp
-    else -> 4.dp
+    else -> appearance.elevation.card ?: 4.dp
 }
 // NOTE: per-card drop shadows were removed from Home section cards for GPU
 // performance; cards now rely on a 1px border (see cardBorder) instead. This

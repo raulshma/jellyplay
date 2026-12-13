@@ -70,6 +70,8 @@ import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.ActivityLogEntry
@@ -615,7 +617,7 @@ private fun ActivityEntryItem(entry: ActivityLogEntry, isNew: Boolean = false) {
             containerColor = if (isNew) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
             else MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = if (isNew) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)) else null,
+        border = if (isNew) LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))) else null,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),

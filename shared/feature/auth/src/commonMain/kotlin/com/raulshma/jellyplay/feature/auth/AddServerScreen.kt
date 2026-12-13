@@ -97,8 +97,9 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import org.koin.compose.viewmodel.koinViewModel
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.composables.icons.tabler.Tabler
@@ -462,7 +463,7 @@ private fun ServerCountRow(
                         server = server,
                         onClick = { onServerSelected(server) },
                         isConnecting = isConnecting,
-                        shape = expressiveListShape(
+                        shape = LocalThemeAppearance.current.groupedShape(
                             index = index,
                             count = servers.size,
                             outerRadius = 16.dp,

@@ -393,7 +393,7 @@ internal fun LibraryContentSection(
             }
         }
         if (groupBy == GroupBy.NONE && jumpIndexByLetter.isNotEmpty()) {
-            val letters = remember(jumpIndexByLetter) { jumpIndexByLetter.keys.toList() }
+            val letters = remember(jumpIndexByLetter) { railDisplayLetters(jumpIndexByLetter) }
             AlphabetJumpRail(
                 letters = letters,
                 activeLetter = activeLetter,

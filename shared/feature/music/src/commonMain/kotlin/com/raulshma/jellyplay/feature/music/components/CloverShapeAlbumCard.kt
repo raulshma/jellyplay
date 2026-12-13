@@ -39,6 +39,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemeOnPrimary
+import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemePrimary
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 
 @Composable
 fun CloverShapeAlbumCard(
@@ -48,6 +53,8 @@ fun CloverShapeAlbumCard(
     imageUrl: String,
     modifier: Modifier = Modifier,
 ) {
+    val appearance = LocalThemeAppearance.current
+    val artworkShape = appearance.shape(AppearanceShape.MEDIUM, cachedCloverShape)
     val focusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -65,8 +72,8 @@ fun CloverShapeAlbumCard(
                 scaleY = scale
             }
             .then(focusState.focusModifier)
-            .tvFocusIndicator(focusState, ShapeCache.smooth20)
-            .clip(ShapeCache.smooth20)
+            .tvFocusIndicator(focusState, appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth20))
+            .clip(appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth20))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -83,7 +90,7 @@ fun CloverShapeAlbumCard(
             Box(
                 modifier = Modifier
                     .size(140.dp)
-                    .clip(cachedCloverShape)
+                    .clip(artworkShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
@@ -96,7 +103,7 @@ fun CloverShapeAlbumCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(140.dp)
-                            .clip(cachedCloverShape),
+                            .clip(artworkShape),
                     )
                 }
             }
@@ -107,8 +114,8 @@ fun CloverShapeAlbumCard(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 8.dp)
                     .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
+                    .clip(appearance.shape(AppearanceShape.EXTRA_SMALL, CircleShape))
+                    .background(appearance.pinnedOrSchemePrimary())
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
@@ -119,7 +126,7 @@ fun CloverShapeAlbumCard(
                 Icon(
                     imageVector = Tabler.Outline.PlayerPlay,
                     contentDescription = stringResource(Res.string.music_play),
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = appearance.pinnedOrSchemeOnPrimary(),
                     modifier = Modifier.size(18.dp),
                 )
             }

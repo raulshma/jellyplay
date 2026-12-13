@@ -53,7 +53,7 @@ If you self-host Jellyfin and want a truly native, beautiful, capable client —
 | 👯 **SyncPlay & Play On**        | Real-time watch parties with speed/skip-to-sync correction, plus cast-to and control other Jellyfin sessions.                                                                                                                                                                                                                                                  |
 | 🛠️ **Server admin dashboard**    | System health, active sessions, scheduled tasks, server logs, user stats, and stale-media cleanup — without leaving the app.                                                                                                                                                                                                                                                      |
 | 📺 **Live TV & DVR**             | Browse live channels, an Electronic Program Guide, **delivery-method selection** (Auto / Direct Stream / Transcode), and manage DVR recordings.                                                                                                                                                                                                                                   |
-| 🎨 **Fully customizable**        | 8 themes (Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop), OLED mode, **500+ settings** searchable from one catalog, 4 home-screen widgets, and a 10-step onboarding wizard.                                                                                                                                                                                                    |
+| 🎨 **Fully customizable**        | 10 themes (Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive, Minimal), OLED mode, **500+ settings** searchable from one catalog, 4 home-screen widgets, and a 10-step onboarding wizard.                                                                                                                                                                                                    |
 
 <table align="center" cellpadding="0" cellspacing="0" style="border-collapse: collapse; border-spacing: 0;">
 	<tr>
@@ -489,7 +489,7 @@ Client-side architecture, sync semantics and the wire contract are documented in
 - Android TV screensaver (Daydream) with configurable slideshow and Ken Burns effect
 - PIN lock and biometric authentication (fingerprint/face) with auto-lock timer
 - Kids Mode with content filtering
-- **8 theme variants**: Standard (Material 3 dynamic), Synthwave (neon/retro), Soothing (GitHub-dark-inspired), Monochrome (black-and-white), Vivid (bold two-tone pop), Aurora (night-sky gradient, dark-only), Sakura (soft pastels), and Vector Pop (flat poster look with thick outlines)
+- **10 theme variants**: Standard (Material 3 dynamic), Synthwave (neon/retro), Soothing (GitHub-dark-inspired), Monochrome (black-and-white), Vivid (bold two-tone pop), Aurora (night-sky gradient, dark-only), Sakura (soft pastels), Vector Pop (flat poster look with thick outlines), Expressive (fixed design-system palette), and Minimal (flat, hairline-bordered, instant-motion neutral look)
 - 9 accent color swatches (Dynamic, Brand, Sapphire Blue, Emerald Green, Amethyst Purple, Rose Pink, Coral Orange, Amber Gold, Crimson Red)
 - 3 contrast levels (Default, Medium, High) with full light/dark variants
 - OLED mode for AMOLED displays
@@ -533,7 +533,7 @@ Settings opens on a flat, media-first root: 24 entrances grouped under seven non
 - **Playback**: engine selection, decoder mode, audio passthrough, orientation, seek duration, gesture toggles, autoplay, controls timeout, preload buffer, force direct play, refresh rate/resolution matching, A/B repeat, AV-sync, intro/outro/recap skipping, SyncPlay & casting, Live TV/DVR recording defaults
 - **Audio Player**: default speed, gapless playback, crossfade, night mode, dialogue boost, equalizer, audio normalization, channel mix, dynamics compression, dialogue de-noise, virtualizer, reverb, volume memory, output device _(desktop)_
 - **Language & Subtitles**: app language, preferred audio & subtitle languages, subtitle style & tester, **track-selection presets & language rules**, per-series role preferences
-- **Appearance**: dynamic theming, theme variant (Standard/Synthwave/Soothing/Monochrome/Vivid/Aurora/Sakura/Vector Pop), accent color, contrast level, OLED mode, home backdrop, navigation customization, **Poster & Media Tags** studio (layouts, tag groups, rules & presets)
+- **Appearance**: dynamic theming, theme variant (Standard/Synthwave/Soothing/Monochrome/Vivid/Aurora/Sakura/Vector Pop/Expressive/Minimal), accent color, contrast level, OLED mode, home backdrop, navigation customization, **Poster & Media Tags** studio (layouts, tag groups, rules & presets)
 - **Home Screen**: hero & layout, rows & sections, cards & badges, hidden content, pinned sections
 - **Performance**: performance profile/level, motion, image quality, ambient tuning
 - **Ambient**: TV screensaver and desktop idle screen — interval, Ken Burns effect, transition style, image categories, title overlay

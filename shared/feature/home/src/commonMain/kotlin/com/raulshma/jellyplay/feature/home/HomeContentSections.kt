@@ -47,10 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveSpacing
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.feature.home.generated.resources.home_active_stream_line
@@ -429,12 +427,14 @@ internal fun HomeContentList(
     }
     val discoverRowWidth = discoverScreenWidth - state.contentPad * 2
     // Expressive discover carousels use the design's gutter-md (12dp) gap
-    // on touch, matching the media-row metrics fold.
-    val discoverSpacing = if (!isTv && LocalThemeVariant.current == ThemeVariant.EXPRESSIVE) {
-        ExpressiveSpacing.gutterMd
-    } else {
-        adaptiveInfo.itemSpacing(isTv)
-    }
+    // on touch, matching the media-row metrics fold; Minimal uses its own
+    // gutter-md, so the gap stays flat across window classes.
+    val discoverSpacing = LocalThemeAppearance.current.spacing.itemSpacingOverride
+        ?.takeIf { !isTv }
+        ?: adaptiveInfo.itemSpacing(isTv)
+    // The compact pre-section rhythm is a composable-scope read (the lazy
+    // scope below is not one); captured here beside the spacing fold.
+    val compactBannerRhythm = LocalThemeAppearance.current.chromeExtras.compactBanner
     val discoverPattern = discoverPatternFor(state.core.discoverPattern, adaptiveInfo.windowSizeClass)
     // The nine SeerrDiscoverRow arguments the discover and *arr rows share,
     // bundled once so both call sites pass only what differs (DiscoverRowSlot).
@@ -756,6 +756,18 @@ internal fun HomeContentList(
                 !showPresenceChips && !showStatsCard && !showGenreRail &&
                 !showStatusBanner && !showPartialLoadBanner && !showNewsletterBanner
 
+            // On compact-banner rows (Minimal), when a pre-section
+            // card/banner renders between hero and the first section, the
+            // first section takes the compact 8dp top pad
+            // (instead of the section-to-section 16dp): card bottom (6dp) +
+            // 8dp + the header's own 8dp top pad totals the same 22dp as the
+            // hero's 16dp bottom inset + the card's 6dp top pad above it, so
+            // the card sits in one consistent rhythm instead of a larger gap
+            // below than above.
+            val firstSectionFollowsPreSection = (showPresenceChips || showStatsCard || showGenreRail ||
+                showStatusBanner || showPartialLoadBanner || showNewsletterBanner) &&
+                compactBannerRhythm
+
             items(count = sections.size, key = { sections[it].id }, contentType = { "homeSection_${sections[it].type}" }) { index ->
                 val section = sections[index]
                 val isFirstAfterHero = index == 0 && firstSectionFollowsHero
@@ -805,7 +817,13 @@ internal fun HomeContentList(
                             else -> flatBackgroundModifier
                         }
                     )
-                    .padding(top = if (isFirstAfterHero) 0.dp else 16.dp)
+                    .padding(
+                        top = when {
+                            isFirstAfterHero -> 0.dp
+                            index == 0 && firstSectionFollowsPreSection -> 8.dp
+                            else -> 16.dp
+                        },
+                    )
                     .then(entranceModifier)
 
                 val seedItem = section.seedItem

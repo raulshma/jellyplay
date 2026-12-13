@@ -37,6 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.data.playback.SLEEP_TIMER_PRESET_MS
 import com.raulshma.jellyplay.core.data.playback.SleepTimerSheetPolicy
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmState
@@ -108,7 +111,7 @@ internal fun SleepTimerSheet(
                                 .tvFocusIndicator(cancelFocusState, shape)
                                 .clip(shape)
                                 .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f))
-                                .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f), shape)
+                                .appearanceBorder(LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f))), shape)
                                 .then(cancelFocusState.focusModifier)
                                 .focusRequester(focusRequester) // Focus the cancel option by default if active
                                 .clickable {

@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Radar
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.AutoDownloadMode
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.download_sheet_policy_ask
@@ -151,7 +154,7 @@ private fun ArmedSeriesRowView(
             // back to FOLLOW_GLOBAL), everything else — a FOLLOW_GLOBAL row
             // under a global NEVER included — is armed and offers the stop.
             onClick = if (row.reArmable) onReArm else onUnArm,
-            shape = ShapeCache.smoothPill,
+            shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
             Text(

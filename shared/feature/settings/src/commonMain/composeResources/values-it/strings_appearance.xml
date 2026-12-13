@@ -152,7 +152,7 @@
     <string name="settings_nav_item_shortcuts">Scorciatoie</string>
     <string name="settings_nav_item_shortcuts_subtitle">Scorciatoie di accesso rapido</string>
     <string name="settings_theme_style">Stile tema</string>
-    <string name="settings_theme_style_subtitle">Scegli un look completo — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura o Vector Pop</string>
+    <string name="settings_theme_style_subtitle">Scegli un look completo — Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive o Minimal</string>
     <string name="settings_style_summary">%1$s (%2$s)</string>
     <string name="settings_overridden_variant">Sostituito da %1$s</string>
     <string name="settings_confirm_library_reset">Conferma ripristino libreria</string>

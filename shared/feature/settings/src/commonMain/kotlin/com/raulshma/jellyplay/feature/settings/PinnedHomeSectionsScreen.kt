@@ -43,8 +43,9 @@ import androidx.compose.ui.unit.dp
 import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.PinnedHomeSection
 import com.raulshma.jellyplay.core.model.PinnedSectionType
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
@@ -192,7 +193,7 @@ private fun PinnedSectionRow(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
 
     androidx.compose.material3.ListItem(
@@ -306,7 +307,7 @@ private fun AddPinnedSectionRow(
     highlighted: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
     val focusRequester = remember { FocusRequester() }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -432,7 +433,7 @@ private fun PinnedTypePicker(onSelect: (PinnedSectionType) -> Unit) {
     LazyColumn {
         items(types.size, key = { types[it].name }, contentType = { "pinned_type" }) { index ->
             val type = types[index]
-            val shape = expressiveListShape(index, totalCount, innerRadius = 0.dp)
+            val shape = LocalThemeAppearance.current.groupedShape(index, totalCount, innerRadius = 0.dp)
             val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
             val iconAndSubtitle: Pair<ImageVector, String> = when (type) {
                 PinnedSectionType.COLLECTION -> Tabler.Outline.Folders to stringResource(Res.string.settings_pinned_collection_desc)
@@ -551,7 +552,7 @@ private fun PinnedOptionBrowser(
                 items(options.size, key = { options[it].sourceId }, contentType = { "pinned_option" }) { index ->
                     val option = options[index]
                     val isPinned = option.sourceId in alreadyPinnedIds
-                    val shape = expressiveListShape(index, totalCount, innerRadius = 0.dp)
+                    val shape = LocalThemeAppearance.current.groupedShape(index, totalCount, innerRadius = 0.dp)
                     val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
                     Row(
                         modifier = Modifier
