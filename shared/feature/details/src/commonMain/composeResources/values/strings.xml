@@ -663,6 +663,8 @@
     <string name="detail_option_search_releases">Search releases…</string>
     <string name="detail_season_search_releases">Search releases…</string>
     <string name="detail_arr_grab_sent">Grab sent for \"%1$s\"</string>
+    <string name="detail_arr_grab_failed">Couldn\'t grab that release. Try again.</string>
+    <string name="detail_arr_grab_cache_expired">Those search results expired on the server. Search again, then grab.</string>
     <string name="detail_arr_added">Added \"%1$s\" to %2$s</string>
     <string name="detail_arr_add_failed">Couldn\'t add to *arr.</string>
     <string name="detail_arr_no_servers">No *arr server configured.</string>
@@ -750,6 +752,7 @@
     <string name="detail_household_save">Save</string>
     <string name="detail_household_cancel">Cancel</string>
     <string name="detail_arr_downloading_percent">Downloading %1$d%2$s</string>
+    <string name="detail_arr_downloading_time_left">%1$s left</string>
     <string name="detail_content_warnings_title">Content warnings</string>
     <string name="detail_dtdd_track_triggers">Track triggers</string>
     <string name="detail_dtdd_not_reported">%1$s: not reported</string>

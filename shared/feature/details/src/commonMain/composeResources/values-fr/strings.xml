@@ -711,4 +711,8 @@
     <string name="detail_option_leaving_postpone">Reporter la suppression de 30 jours</string>
     <string name="detail_option_leaving_mark">Marquer pour suppression</string>
     <string name="detail_option_leaving_request_removal">Demander la suppression</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">Impossible de récupérer cette version. Réessaie.</string>
+    <string name="detail_arr_grab_cache_expired">Ces résultats de recherche ont expiré sur le serveur. Relance la recherche, puis récupère-la.</string>
+    <string name="detail_arr_downloading_time_left">%1$s restant</string>
 </resources>

@@ -49,6 +49,7 @@ import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_downloading_percent
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_downloading_time_left
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_episodes_count
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_open_in
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_status_chip
@@ -81,6 +82,8 @@ internal fun DetailExternalLinksRow(
         Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     /** Live *arr download fraction; null renders no chip. */
     downloadProgressFraction: Float? = null,
+    /** The direct queue row's remaining-time text; rides beside the percent. */
+    downloadTimeLeft: String? = null,
     /**
      * Tier-2 compact detail: render the links as a quiet muted text row
      * (·-separated, still tappable) instead of pill chips, so the row stops
@@ -96,6 +99,15 @@ internal fun DetailExternalLinksRow(
     // %2$s arg instead. One fold for both render branches below.
     val downloadingPercent = downloadProgressFraction
         ?.let { (it.coerceIn(0f, 1f) * 100).toInt() }
+    val downloadingLabel = downloadingPercent?.let { percent ->
+        buildString {
+            append(stringResource(Res.string.detail_arr_downloading_percent, percent, "%"))
+            downloadTimeLeft?.takeIf { it.isNotBlank() }?.let { timeLeft ->
+                append(" · ")
+                append(stringResource(Res.string.detail_arr_downloading_time_left, timeLeft))
+            }
+        }
+    }
 
     if (demoteToText) {
         FlowRow(
@@ -103,13 +115,9 @@ internal fun DetailExternalLinksRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            downloadingPercent?.let { percent ->
+            downloadingLabel?.let { label ->
                 Text(
-                    text = stringResource(
-                        Res.string.detail_arr_downloading_percent,
-                        percent,
-                        "%",
-                    ),
+                    text = label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 4.dp),
@@ -146,17 +154,13 @@ internal fun DetailExternalLinksRow(
         horizontalArrangement = arrangement,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        downloadingPercent?.let { percent ->
+        downloadingLabel?.let { label ->
             SuggestionChip(
                 onClick = {},
                 enabled = false,
                 label = {
                     Text(
-                        text = stringResource(
-                            Res.string.detail_arr_downloading_percent,
-                            percent,
-                            "%",
-                        ),
+                        text = label,
                         fontWeight = FontWeight.Bold,
                     )
                 },

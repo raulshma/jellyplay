@@ -212,7 +212,7 @@ class ArrV3ClientWireTest {
     }
 
     @Test
-    fun `radarr command body carries movieIds plus firstOrNull movieId`() = runTest {
+    fun `radarr command body carries movieIds only`() = runTest {
         enqueueBody("""{"id":1,"name":"x","status":"queued"}""")
         radarr.postCommand(conn, ArrCommandName.SEARCH_MOVIES, movieIds = null, episodeIds = null)
         val global = server.takeRequest()
@@ -222,7 +222,7 @@ class ArrV3ClientWireTest {
         enqueueBody("""{"id":1,"name":"x","status":"queued"}""")
         radarr.postCommand(conn, ArrCommandName.SEARCH_MOVIE, movieIds = listOf(55), episodeIds = null)
         val single = server.takeRequest()
-        assertEquals("""{"name":"SearchMovie","movieIds":[55],"movieId":55}""", single.body.readUtf8())
+        assertEquals("""{"name":"MoviesSearch","movieIds":[55]}""", single.body.readUtf8())
     }
 
     // ── manualimport 404 service name ───────────────────────────────────────

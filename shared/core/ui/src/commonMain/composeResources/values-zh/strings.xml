@@ -537,4 +537,6 @@
     <string name="releaseSearch_seeders_leechers">%1$d 做种 · %2$d 下载</string>
     <string name="arrRelease_grab">强制抓取</string>
     <string name="arrRelease_unknown_error">未知错误</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="releaseSearch_dismiss_error">关闭错误</string>
 </resources>

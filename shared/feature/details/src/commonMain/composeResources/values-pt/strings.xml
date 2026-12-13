@@ -711,4 +711,8 @@
     <string name="detail_option_leaving_postpone">Adiar remoção em 30 dias</string>
     <string name="detail_option_leaving_mark">Marcar para remoção</string>
     <string name="detail_option_leaving_request_removal">Solicitar remoção</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">Não foi possível obter essa versão. Tente novamente.</string>
+    <string name="detail_arr_grab_cache_expired">Esses resultados de pesquisa expiraram no servidor. Pesquise novamente e depois obtenha.</string>
+    <string name="detail_arr_downloading_time_left">Faltam %1$s</string>
 </resources>

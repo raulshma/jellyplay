@@ -698,4 +698,8 @@
     <string name="detail_option_leaving_postpone">삭제 30일 연기</string>
     <string name="detail_option_leaving_mark">삭제 예정으로 표시</string>
     <string name="detail_option_leaving_request_removal">삭제 요청</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">해당 릴리스를 가져오지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="detail_arr_grab_cache_expired">해당 검색 결과는 서버에서 만료되었습니다. 다시 검색한 후 가져와 주세요.</string>
+    <string name="detail_arr_downloading_time_left">%1$s 남음</string>
 </resources>

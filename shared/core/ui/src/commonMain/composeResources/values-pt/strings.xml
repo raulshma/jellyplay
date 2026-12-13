@@ -538,4 +538,6 @@
     <string name="releaseSearch_seeders_leechers">%1$d seeders · %2$d leechers</string>
     <string name="arrRelease_grab">Forçar</string>
     <string name="arrRelease_unknown_error">Erro desconhecido</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="releaseSearch_dismiss_error">Dispensar erro</string>
 </resources>

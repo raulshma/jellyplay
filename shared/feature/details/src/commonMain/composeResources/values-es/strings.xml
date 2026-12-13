@@ -712,4 +712,8 @@
     <string name="detail_option_leaving_postpone">Posponer eliminación 30 días</string>
     <string name="detail_option_leaving_mark">Marcar para eliminar</string>
     <string name="detail_option_leaving_request_removal">Solicitar eliminación</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">No se pudo descargar esa versión. Inténtalo de nuevo.</string>
+    <string name="detail_arr_grab_cache_expired">Esos resultados de búsqueda caducaron en el servidor. Busca de nuevo y luego descárgala.</string>
+    <string name="detail_arr_downloading_time_left">Quedan %1$s</string>
 </resources>

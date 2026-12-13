@@ -1730,6 +1730,7 @@ internal fun DetailOverviewSection(
                         links = externalLinks,
                         arrangement = Arrangement.spacedBy(12.dp),
                         downloadProgressFraction = state.core.arrProgressFraction,
+                        downloadTimeLeft = state.core.arrProgressTimeLeft,
                         demoteToText = tier2Compact,
                     )
                 }

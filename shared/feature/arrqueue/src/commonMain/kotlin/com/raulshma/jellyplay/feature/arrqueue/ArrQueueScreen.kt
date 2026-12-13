@@ -317,6 +317,7 @@ fun ArrQueueScreen(
             onRequestGrab = { releaseSearchViewModel.requestGrab(it) },
             onDismissGrabDialog = { releaseSearchViewModel.dismissGrabDialog() },
             onConfirmGrab = { releaseSearchViewModel.confirmGrab() },
+            onDismissGrabError = { releaseSearchViewModel.dismissGrabError() },
         )
     }
 }

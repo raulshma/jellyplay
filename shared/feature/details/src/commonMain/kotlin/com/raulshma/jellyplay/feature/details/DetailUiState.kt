@@ -263,6 +263,12 @@ data class DetailUiState(
     // Live *arr download progress for the current item, folded
     // from the hoisted ArrProgressStore in the VM's combine; null = not downloading.
     val arrProgressFraction: Float? = null,
+    /**
+     * The direct-queue row's remaining-time text for the current item
+     * (server-span string, e.g. "00:12:34"); null when no direct row is
+     * downloading. Rides beside [arrProgressFraction] in the chip row.
+     */
+    val arrProgressTimeLeft: String? = null,
     /** Import-pickup successor for the current item — the screen redirects to it. */
     val arrSuccessorItemId: String? = null,
     // Book-only extras (BOOK media type, null otherwise): the resolved format,

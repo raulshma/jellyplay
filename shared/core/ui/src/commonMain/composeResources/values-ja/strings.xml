@@ -537,4 +537,6 @@
     <string name="releaseSearch_seeders_leechers">シーダー %1$d · リーチャー %2$d</string>
     <string name="arrRelease_grab">強制取得</string>
     <string name="arrRelease_unknown_error">不明なエラー</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="releaseSearch_dismiss_error">エラーを閉じる</string>
 </resources>

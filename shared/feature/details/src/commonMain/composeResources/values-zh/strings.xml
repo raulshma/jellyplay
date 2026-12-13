@@ -698,4 +698,8 @@
     <string name="detail_option_leaving_postpone">移除延期 30 天</string>
     <string name="detail_option_leaving_mark">标记为待移除</string>
     <string name="detail_option_leaving_request_removal">申请移除</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">无法获取该版本。请重试。</string>
+    <string name="detail_arr_grab_cache_expired">服务器上的搜索结果已过期。请重新搜索后再获取。</string>
+    <string name="detail_arr_downloading_time_left">剩余 %1$s</string>
 </resources>

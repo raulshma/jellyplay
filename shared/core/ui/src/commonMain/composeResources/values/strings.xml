@@ -563,6 +563,7 @@
     <string name="releaseSearch_grab_message">Send "%1$s" to the download client?</string>
     <string name="releaseSearch_grab_rejected_message">"%1$s" was rejected: %2$s. Grab anyway?</string>
     <string name="releaseSearch_grab_sent">Grab sent for "%1$s"</string>
+    <string name="releaseSearch_dismiss_error">Dismiss error</string>
     <string name="releaseSearch_history_grabbed">Previously grabbed</string>
     <string name="releaseSearch_history_failed">Previously failed</string>
     <string name="releaseSearch_full_season">Full season</string>

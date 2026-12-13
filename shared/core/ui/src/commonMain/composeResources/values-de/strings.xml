@@ -541,4 +541,6 @@
     <string name="releaseSearch_seeders_leechers">%1$d Seeder · %2$d Leecher</string>
     <string name="arrRelease_grab">Abrufen</string>
     <string name="arrRelease_unknown_error">Unbekannter Fehler</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="releaseSearch_dismiss_error">Fehler schließen</string>
 </resources>

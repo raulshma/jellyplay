@@ -698,4 +698,8 @@
     <string name="detail_option_leaving_postpone">削除を30日延期</string>
     <string name="detail_option_leaving_mark">削除予定にする</string>
     <string name="detail_option_leaving_request_removal">削除をリクエスト</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">そのリリースを取得できませんでした。もう一度お試しください。</string>
+    <string name="detail_arr_grab_cache_expired">その検索結果はサーバー上で期限切れになりました。再検索してから取得してください。</string>
+    <string name="detail_arr_downloading_time_left">残り %1$s</string>
 </resources>

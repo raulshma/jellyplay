@@ -1249,6 +1249,7 @@ fun MediaDetailScreen(
                         onRequestGrab = { viewModel.itemReleaseSearch.requestGrab(it) },
                         onDismissGrabDialog = { viewModel.itemReleaseSearch.dismissGrabDialog() },
                         onConfirmGrab = { viewModel.itemReleaseSearch.confirmGrab() },
+                        onDismissGrabError = { viewModel.itemReleaseSearch.dismissGrabError() },
                     )
                 }
                 arrAddState.target?.let {

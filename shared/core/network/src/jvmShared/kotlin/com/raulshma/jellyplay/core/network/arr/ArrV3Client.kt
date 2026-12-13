@@ -437,6 +437,22 @@ internal class ArrV3Client(
             }
 
     /**
+     * `POST /release` — the interactive grab. A 404 whose body names the
+     * decision cache ("Couldn't find requested release in cache…") remaps
+     * to [ArrReleaseCacheMiss] exactly like [getReleases], so the sheet
+     * offers "Search again" instead of a raw HTTP failure; other 404s
+     * (unmatched movie/episode) and every other failure pass through.
+     */
+    suspend fun postReleaseGrab(server: ArrServerConfig, bodyJson: String): Result<Unit> =
+        postJson(server, "/release", bodyJson).recoverCatching { e ->
+            val api = e as? ApiException
+            if (api?.httpCode == 404 && api.message?.contains("cache", ignoreCase = true) == true) {
+                throw ArrReleaseCacheMiss(service.serviceName, e)
+            }
+            throw e
+        }
+
+    /**
      * `POST {path}` with a JSON body — the release grab (`/release`), the
      * POST twin of [putJson] (which serves the monitor toggles).
      */

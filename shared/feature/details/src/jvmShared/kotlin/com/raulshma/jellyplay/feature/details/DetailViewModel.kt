@@ -45,6 +45,9 @@ import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialogHolder
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -55,6 +58,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
@@ -128,7 +133,21 @@ private data class HiddenContentUiState(
 /** The Arr progress combine group: live fraction + import successor. */
 private data class ArrProgressUiState(
     val fraction: Float? = null,
+    val timeLeft: String? = null,
     val successorItemId: String? = null,
+)
+
+/** Direct-queue repoll cadence while the open item is downloading. */
+private const val ARR_DIRECT_QUEUE_POLL_MS = 15_000L
+
+/** Post-grab queue-row chase: attempts and the waits between them. */
+private const val ARR_POST_GRAB_QUEUE_ATTEMPTS = 4
+private val ARR_POST_GRAB_QUEUE_DELAYS_MS = longArrayOf(2_000L, 5_000L, 10_000L)
+
+/** One direct-queue row's live progress for the open item (fraction 0..1). */
+private data class DirectArrProgress(
+    val fraction: Float,
+    val timeLeft: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -314,6 +333,16 @@ class DetailViewModel internal constructor(
      */
     private val _session = MutableStateFlow<DetailSession?>(null)
 
+    /**
+     * The direct-connection *arr queue's live progress for the open item —
+     * the [remoteDiscovery] repository's hot queue feed filtered to this
+     * item's provider ids. The plugin-bridge store fraction wins in the
+     * fold below; this feed is what lights the ring for manual /
+     * Seerr-discovered servers (and right after an in-app grab, whose
+     * repository leg already refreshed the queue).
+     */
+    private val _directArrProgress = MutableStateFlow<DirectArrProgress?>(null)
+
     init {
         // Refresh the current item's download progress whenever the loaded
         // detail changes (the fold below reads the map keyed by provider ids).
@@ -326,6 +355,55 @@ class DetailViewModel internal constructor(
                         detail.providerIds["tvdb"],
                     )
                     if (key != null) store.refresh(listOf(key))
+                }
+            }
+            // Direct-queue twin of the ring feed: seeded with one queue
+            // refresh per item, then kept live off the repository's hot
+            // queue flow, polling refreshQueue while this item's row is
+            // actively downloading so a just-grabbed release visibly
+            // progresses without leaving the detail screen. Gated on the
+            // same wiring as the ring store (production always wires both;
+            // unwired test graphs park the ring hidden, as before).
+            launch {
+                var pollJob: Job? = null
+                _session.collectLatest { session ->
+                    val detail = session?.detail
+                    val tmdbId = detail?.providerIds?.get("tmdb")?.toIntOrNull()
+                    val tvdbId = detail?.providerIds?.get("tvdb")?.toIntOrNull()
+                    if (detail == null || (tmdbId == null && tvdbId == null)) {
+                        _directArrProgress.value = null
+                        return@collectLatest
+                    }
+                    val repo = remoteDiscovery.arrRepository
+                    runCatchingRethrowingCancellation { repo.refreshQueue() }
+                    try {
+                        repo.queue().collect { items ->
+                            val active = items.firstOrNull { item ->
+                                (tmdbId != null && item.tmdbId == tmdbId) ||
+                                    (tvdbId != null && item.tvdbId == tvdbId)
+                            }
+                            _directArrProgress.value = active?.let {
+                                DirectArrProgress(
+                                    fraction = it.progress.coerceIn(0f, 1f),
+                                    timeLeft = it.timeLeft?.takeIf(String::isNotBlank),
+                                )
+                            }
+                            pollJob?.cancel()
+                            if (active != null && active.percent < 100) {
+                                pollJob = launch {
+                                    while (isActive) {
+                                        delay(ARR_DIRECT_QUEUE_POLL_MS)
+                                        runCatchingRethrowingCancellation { repo.refreshQueue() }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // A queue-feed failure parks the direct ring hidden;
+                        // the bridge store (when present) still drives it.
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        _directArrProgress.value = null
+                    }
                 }
             }
         }
@@ -452,7 +530,49 @@ class DetailViewModel internal constructor(
         },
         messages = _messages,
         strings = strings,
+        onGrabSucceeded = { target ->
+            // Pull the bridge ring row now instead of waiting for its next
+            // scheduled refresh.
+            val key = com.raulshma.jellyplay.core.model.arrProgressKey(
+                target.tmdbId?.toString(),
+                target.tvdbId?.toString(),
+            )
+            if (key != null) {
+                launch { arrProgressStore?.refresh(listOf(key)) }
+            }
+            // Direct-queue twin: the repository refreshed once right after
+            // the grab, but the server may create its queue row only after
+            // the download client accepts the release — retry a bounded few
+            // times so the detail progress chip lights without re-entry.
+            launch { refreshDirectQueueUntilRowAppears(target.tmdbId, target.tvdbId) }
+        },
     )
+
+    /**
+     * Bounded post-grab direct-queue chase: refresh until this item's queue
+     * row appears (the hot queue flow then drives [_directArrProgress] and
+     * its repoll poller takes over). No-ops when both ids are missing; a
+     * feed failure just ends the chase (the bridge ring may still light).
+     */
+    private suspend fun refreshDirectQueueUntilRowAppears(tmdbId: Int?, tvdbId: Int?) {
+        if (tmdbId == null && tvdbId == null) return
+        val repo = remoteDiscovery.arrRepository
+        var attempt = 0
+        while (attempt < ARR_POST_GRAB_QUEUE_ATTEMPTS) {
+            runCatchingRethrowingCancellation { repo.refreshQueue() }
+            val present = runCatchingRethrowingCancellation { repo.queue().first() }
+                .getOrNull()
+                ?.any { item ->
+                    (tmdbId != null && item.tmdbId == tmdbId) ||
+                        (tvdbId != null && item.tvdbId == tvdbId)
+                } == true
+            if (present) return
+            attempt++
+            if (attempt < ARR_POST_GRAB_QUEUE_ATTEMPTS) {
+                delay(ARR_POST_GRAB_QUEUE_DELAYS_MS[attempt - 1])
+            }
+        }
+    }
 
     internal val arrAdd = ArrAddHolder(
         scope = scope,
@@ -606,7 +726,7 @@ class DetailViewModel internal constructor(
         // Group 8 — Arr progress/import pickup: the fraction for
         // the current item + the successor redirect when an arrival lands.
         val arrProgress = arrProgressStore?.let { store ->
-            combine(store.progress, store.arrivals, _session) { progress, arrival, session ->
+            combine(store.progress, store.arrivals, _session, _directArrProgress) { progress, arrival, session, direct ->
                 val detail = session?.detail
                 val key = detail?.let {
                     com.raulshma.jellyplay.core.model.arrProgressKey(
@@ -614,8 +734,15 @@ class DetailViewModel internal constructor(
                         it.providerIds["tvdb"],
                     )
                 }
+                val bridgeFraction = key?.let { progress[it]?.fraction }
                 ArrProgressUiState(
-                    fraction = key?.let { progress[it]?.fraction },
+                    // Bridge store wins when it has the row; the direct
+                    // queue feed covers manual/Seerr-discovered servers.
+                    // timeLeft rides ONLY with the direct fraction — pairing
+                    // a bridge fraction with another row's span would mix
+                    // two sources in one label.
+                    fraction = bridgeFraction ?: direct?.fraction,
+                    timeLeft = if (bridgeFraction == null) direct?.timeLeft else null,
                     successorItemId = arrival?.jellyfinItemId?.takeIf { successor ->
                         key != null && arrival.key == key && successor != session?.itemId
                     },
@@ -643,6 +770,7 @@ class DetailViewModel internal constructor(
                     hiddenToggleAvailable = hiddenState.available,
                     hiddenHideConfirmPending = hiddenState.hideConfirmPending,
                     arrProgressFraction = arr.fraction,
+                    arrProgressTimeLeft = arr.timeLeft,
                     arrSuccessorItemId = arr.successorItemId,
                 )
             }

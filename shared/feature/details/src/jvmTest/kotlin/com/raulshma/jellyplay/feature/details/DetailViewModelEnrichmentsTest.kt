@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.details
 
 import com.raulshma.jellyplay.core.data.offline.OfflineModeManager
 import com.raulshma.jellyplay.core.data.playback.AudioQueueFacade
+import com.raulshma.jellyplay.core.data.repository.ArrProgressStore
 import com.raulshma.jellyplay.core.data.repository.ArrRepository
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.repository.DetailLoadState
@@ -58,6 +59,8 @@ import com.raulshma.jellyplay.core.model.NetworkStatus
 import com.raulshma.jellyplay.core.model.RemoteConnectivity
 import com.raulshma.jellyplay.core.model.SearchResult
 import com.raulshma.jellyplay.core.model.UserDataChange
+import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
+import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrServiceSummary
 import com.raulshma.jellyplay.core.model.seerr.SeerrPreferences
 import com.raulshma.jellyplay.core.testfixtures.FakeUserDataMutator
@@ -73,6 +76,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.assertEquals
@@ -207,6 +211,7 @@ class DetailViewModelEnrichmentsTest {
         tmdbApiClient: com.raulshma.jellyplay.core.network.api.TmdbApiClient? = null,
         pluginArms: DetailPluginArms = DetailPluginArms(),
         appearanceStore: com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore? = null,
+        arrProgressStore: ArrProgressStore? = null,
     ): DetailViewModel = DetailViewModel(
         storageProbe = mockk<DetailStorageProbe>(relaxed = true),
         strings = strings,
@@ -283,6 +288,7 @@ class DetailViewModelEnrichmentsTest {
         tmdbApiClient = tmdbApiClient,
         pluginArms = pluginArms,
         appearanceStore = appearanceStore,
+        arrProgressStore = arrProgressStore,
     )
 
     private fun stubProvider(
@@ -1171,5 +1177,63 @@ class DetailViewModelEnrichmentsTest {
         assertNull(viewModel.uiState.value.externalRatings.awards)
         assertEquals(0, ratingsApi.omdbCalls)
     }
+
+    // ── Direct-queue arr progress ────────────────────────────────────────────
+
+    @Test
+    fun directQueueRow_lightsFractionAndTimeLeft_andClearsWhenTheRowLeaves() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val queue = MutableStateFlow(
+                listOf(
+                    ArrQueueItem(
+                        queueId = 1,
+                        tmdbId = 693134,
+                        title = "Dune: Part Two",
+                        status = ArrDownloadStatus.DOWNLOADING,
+                        progress = 0.42f,
+                        timeLeft = "00:01:00",
+                    ),
+                ),
+            )
+            every { arrRepository.queue() } returns queue
+            coEvery { arrRepository.refreshQueue() } returns Result.success(Unit)
+            val emptyStore = object : ArrProgressStore {
+                override val progress = MutableStateFlow(
+                    emptyMap<String, com.raulshma.jellyplay.core.model.ArrItemProgress>(),
+                )
+                override val arrivals = MutableStateFlow<com.raulshma.jellyplay.core.model.ArrArrival?>(null)
+                override suspend fun refresh(keys: Collection<String>) = Unit
+            }
+            val vm = buildViewModel(arrProgressStore = emptyStore)
+            backgroundScope.launch { vm.uiState.collect { /* warm */ } }
+            stubProvider(
+                "m1",
+                snapshot(
+                    origin = DetailOrigin.REMOTE,
+                    detail = MediaDetail(
+                        item = MediaItem(id = "m1", name = "Dune: Part Two", mediaType = MediaType.MOVIE),
+                        providerIds = mapOf("tmdb" to "693134"),
+                    ),
+                    remoteDiscoveryAllowed = true,
+                ),
+            )
+
+            vm.onEvent(DetailUiEvent.LoadItem("m1"))
+            // runCurrent, not advanceUntilIdle: the VM's direct-queue repoll
+            // is a recurring 15s delay loop while the row is active.
+            runCurrent()
+            runCurrent()
+
+            assertEquals(0.42f, vm.uiState.value.arrProgressFraction)
+            assertEquals("00:01:00", vm.uiState.value.arrProgressTimeLeft)
+            coVerify(atLeast = 1) { arrRepository.refreshQueue() }
+
+            queue.value = emptyList()
+            runCurrent()
+            runCurrent()
+
+            assertNull(vm.uiState.value.arrProgressFraction)
+            assertNull(vm.uiState.value.arrProgressTimeLeft)
+        }
 
 }

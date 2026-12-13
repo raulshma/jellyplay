@@ -710,4 +710,8 @@
     <string name="detail_option_leaving_postpone">Entfernung 30 Tage aufschieben</string>
     <string name="detail_option_leaving_mark">Zur Entfernung markieren</string>
     <string name="detail_option_leaving_request_removal">Entfernung beantragen</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">Dieses Release konnte nicht gegriffen werden. Versuche es erneut.</string>
+    <string name="detail_arr_grab_cache_expired">Diese Suchergebnisse sind auf dem Server abgelaufen. Suche erneut und greife dann zu.</string>
+    <string name="detail_arr_downloading_time_left">Noch %1$s</string>
 </resources>

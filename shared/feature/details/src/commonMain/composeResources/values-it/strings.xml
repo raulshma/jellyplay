@@ -711,4 +711,8 @@
     <string name="detail_option_leaving_postpone">Rimanda rimozione di 30 giorni</string>
     <string name="detail_option_leaving_mark">Segna per rimozione</string>
     <string name="detail_option_leaving_request_removal">Richiedi rimozione</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">Impossibile scaricare questa versione. Riprova.</string>
+    <string name="detail_arr_grab_cache_expired">Quei risultati di ricerca sono scaduti sul server. Cerca di nuovo, poi scarica.</string>
+    <string name="detail_arr_downloading_time_left">Mancano %1$s</string>
 </resources>
