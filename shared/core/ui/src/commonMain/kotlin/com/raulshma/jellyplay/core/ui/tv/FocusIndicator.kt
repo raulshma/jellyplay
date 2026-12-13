@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.core.ui.tv
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -126,7 +130,7 @@ private fun rememberTvFocusStateImpl(
                 initialValue = 1f,
                 targetValue = 0.65f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+                    animation = loopTweenSpec(LoopMotionTokens.FOCUS_BREATHING_MILLIS, FastOutSlowInEasing),
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "breathingAlpha$labelSuffix"

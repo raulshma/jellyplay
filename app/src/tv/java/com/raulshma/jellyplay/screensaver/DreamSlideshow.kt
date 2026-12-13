@@ -1,5 +1,11 @@
 package com.raulshma.jellyplay.screensaver
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+
+import com.raulshma.jellyplay.core.designsystem.theme.fadeTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
@@ -133,8 +139,8 @@ fun DreamSlideshow(
         // beneath) and crossfades in after the dim delay.
         AnimatedVisibility(
             visible = dimState.isActive,
-            enter = fadeIn(animationSpec = tween(DIM_CROSSFADE_MS)),
-            exit = fadeOut(animationSpec = tween(DIM_CROSSFADE_MS)),
+            enter = fadeIn(animationSpec = fadeTweenSpec(LoopMotionTokens.DREAM_DIM_CROSSFADE_MILLIS, FastOutSlowInEasing)),
+            exit = fadeOut(animationSpec = fadeTweenSpec(LoopMotionTokens.DREAM_DIM_CROSSFADE_MILLIS, FastOutSlowInEasing)),
         ) {
             Box(
                 modifier = Modifier
@@ -190,7 +196,6 @@ internal class DreamSlideshowAdvancer(private val intervalMs: Long) {
 }
 
 /** The dim scrim's crossfade duration — slow enough to read as a fade, not a cut. */
-private const val DIM_CROSSFADE_MS = 2_000
 
 // Constant inputs, so the title scrim isn't re-allocated on every slideshow advance.
 private val DreamTitleScrimBrush = Brush.verticalGradient(

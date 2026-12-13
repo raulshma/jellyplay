@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.fadeTweenSpec
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -29,9 +31,9 @@ internal class TimedSkipPromptState(initiallyActive: Boolean, private val initia
     internal suspend fun countDown(durationMs: Int) {
         remaining.animateTo(
             targetValue = 0f,
-            animationSpec = tween(
-                durationMillis = (durationMs.coerceIn(3_000, 30_000) * remaining.value).roundToInt(),
-                easing = LinearEasing,
+            animationSpec = fadeTweenSpec(
+                (durationMs.coerceIn(3_000, 30_000) * remaining.value).roundToInt(),
+                LinearEasing,
             ),
         )
         isInitialPromptActive = false

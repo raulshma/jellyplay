@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -612,7 +614,7 @@ private fun ReviewsSection(
             }
             split.allCount?.let { allCount ->
                 FadingItem {
-                    val allReviewsFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                    val allReviewsFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                     Text(
                         text = stringResource(Res.string.detail_reviews_all, allCount),
                         style = MaterialTheme.typography.labelLarge,

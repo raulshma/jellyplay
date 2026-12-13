@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.update
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -321,7 +323,7 @@ private fun AutoDownloadCompactToggle(
     modifier: Modifier = Modifier,
 ) {
     val isTv = LocalTvMode.current
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     Row(
         modifier = modifier
             .fillMaxWidth()

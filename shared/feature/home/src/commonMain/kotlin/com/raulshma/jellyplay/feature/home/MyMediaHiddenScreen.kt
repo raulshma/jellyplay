@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -210,7 +212,7 @@ private fun MyMediaHiddenRow(
     onRestore: () -> Unit,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val displayName = library.folder?.name ?: stringResource(Res.string.my_media_hidden_unknown)
 
     ListItem(

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -659,7 +661,7 @@ private fun ManualEntrySection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        val connectFocusState = rememberTvFocusState(focusedScale = 1.04f)
+        val connectFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         Button(
             onClick = onConnect,
             enabled = !connecting && uiState.manualAddress.isNotBlank() && isAddressValid,
@@ -723,7 +725,7 @@ private fun LocalNetworkRationaleBanner(onAllow: () -> Unit) {
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            val allowFocusState = rememberTvFocusState(focusedScale = 1.04f)
+            val allowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
             Button(
                 onClick = onAllow,
                 modifier = Modifier

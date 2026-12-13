@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.calendar
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -997,7 +999,7 @@ private fun WeekDayStrip(
             val count = dayCounts[date] ?: 0
             val isSelected = date == anchorDate
             val isToday = date == today
-            val focusState = rememberTvFocusState(focusedScale = 1.04f)
+            val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
             Surface(
                 modifier = Modifier
                     .weight(1f)
@@ -1107,7 +1109,7 @@ private fun MonthCalendarGrid(
                             val hasWatched = bucket?.items?.any { itemFlags[it.rowKey()]?.isWatched == true } == true
                             val isSelected = date == selectedDate
                             val isToday = date == today
-                            val cellFocus = rememberTvFocusState(focusedScale = 1.05f)
+                            val cellFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)

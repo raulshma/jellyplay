@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,7 +53,7 @@ fun OfflinePersonItem(
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "offlinePersonScale",
     )
-    val focusState = rememberTvFocusState(focusedScale = 1.08f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
     val base = modifier
         .width(80.dp)

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -849,8 +851,8 @@ private fun SeerrActionButtons(
     // renders through. This shell only maps the returned state to this
     // screen's (label, icon, color) chrome below.
     val buttonState = remember(mediaInfo) { seerrRequestButtonState(mediaInfo) }
-    val buttonFocusState = rememberTvFocusState(focusedScale = 1.05f)
-    val spoilerFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val buttonFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
+    val spoilerFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     Row(
         modifier = modifier,

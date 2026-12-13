@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -194,7 +196,7 @@ private fun PinnedSectionRow(
     onRemove: () -> Unit,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     androidx.compose.material3.ListItem(
         headlineContent = {
@@ -308,7 +310,7 @@ private fun AddPinnedSectionRow(
     onClick: () -> Unit,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val focusRequester = remember { FocusRequester() }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -434,7 +436,7 @@ private fun PinnedTypePicker(onSelect: (PinnedSectionType) -> Unit) {
         items(types.size, key = { types[it].name }, contentType = { "pinned_type" }) { index ->
             val type = types[index]
             val shape = LocalThemeAppearance.current.groupedShape(index, totalCount, innerRadius = 0.dp)
-            val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+            val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
             val iconAndSubtitle: Pair<ImageVector, String> = when (type) {
                 PinnedSectionType.COLLECTION -> Tabler.Outline.Folders to stringResource(Res.string.settings_pinned_collection_desc)
                 PinnedSectionType.PLAYLIST -> Tabler.Outline.List to stringResource(Res.string.settings_pinned_playlist_desc)
@@ -553,7 +555,7 @@ private fun PinnedOptionBrowser(
                     val option = options[index]
                     val isPinned = option.sourceId in alreadyPinnedIds
                     val shape = LocalThemeAppearance.current.groupedShape(index, totalCount, innerRadius = 0.dp)
-                    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+                    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -616,7 +618,7 @@ private fun PinnedOptionBrowser(
 @Composable
 private fun TvSafeTextButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     val isTv = LocalTvMode.current
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     Row(
         modifier = Modifier
             .clip(ShapeCache.smoothPill)

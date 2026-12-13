@@ -1520,7 +1520,7 @@
     <string name="settings_appearance_custom_chip_selection">チップの選択</string>
     <string name="settings_appearance_custom_chip_selection_subtitle">アクセントの塗りか、静かなサーフェス段階か</string>
     <string name="settings_appearance_custom_motion_style">モーション</string>
-    <string name="settings_appearance_custom_motion_style_subtitle">瞬時のパネルか、標準の遷移か</string>
+    <string name="settings_appearance_custom_motion_style_subtitle">瞬時のパネル、標準の遷移、または表現豊かなモーション</string>
     <string name="settings_appearance_custom_mono_values">数値フォント</string>
     <string name="settings_appearance_custom_mono_values_subtitle">値とタイムスタンプに等幅フォント</string>
     <string name="settings_appearance_custom_title_weight">タイトルの太さ</string>
@@ -1548,6 +1548,7 @@
     <string name="settings_appearance_custom_chip_surface">サーフェス</string>
     <string name="settings_appearance_custom_motion_instant">瞬時</string>
     <string name="settings_appearance_custom_motion_standard">標準</string>
+    <string name="settings_appearance_custom_motion_expressive">表現豊か</string>
     <string name="settings_appearance_custom_mono_on">等幅</string>
     <string name="settings_appearance_custom_mono_off">システム</string>
     <string name="settings_appearance_custom_title_medium">中</string>

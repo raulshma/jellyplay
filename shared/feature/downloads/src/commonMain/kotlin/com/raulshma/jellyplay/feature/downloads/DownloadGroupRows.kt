@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.downloads
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -120,7 +122,7 @@ internal fun DownloadsFilterBar(
         // readable through the chip's filled selected style.
         Box(modifier = Modifier.padding(start = 4.dp)) {
             var statusMenuOpen by remember { mutableStateOf(false) }
-            val statusFocus = rememberTvFocusState(focusedScale = 1.1f)
+            val statusFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             FilterChip(
                 selected = true,
                 onClick = { statusMenuOpen = true },
@@ -153,7 +155,7 @@ internal fun DownloadsFilterBar(
             }
         }
         if (hasGroups) {
-            val expandFocus = rememberTvFocusState(focusedScale = 1.1f)
+            val expandFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             IconButton(
                 onClick = onToggleExpandAll,
                 modifier = Modifier
@@ -174,7 +176,7 @@ internal fun DownloadsFilterBar(
         }
         Box {
             var sortMenuOpen by remember { mutableStateOf(false) }
-            val sortFocus = rememberTvFocusState(focusedScale = 1.1f)
+            val sortFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             IconButton(
                 onClick = { sortMenuOpen = true },
                 modifier = Modifier
@@ -300,7 +302,7 @@ internal fun DownloadGroupHeader(
     val metaText = listOf(countText, summaryText)
         .filter(String::isNotEmpty)
         .joinToString(" · ")
-    val focusState = rememberTvFocusState(focusedScale = 1.01f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     ElevatedCard(
         modifier = modifier
             .fillMaxWidth()

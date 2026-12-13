@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.screensaver
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -79,9 +81,9 @@ fun KenBurnsImage(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = durationMs.toInt(),
-                    easing = LinearEasing,
+                animation = loopTweenSpec(
+                    durationMs.toInt(),
+                    LinearEasing,
                 ),
                 repeatMode = RepeatMode.Restart,
             ),

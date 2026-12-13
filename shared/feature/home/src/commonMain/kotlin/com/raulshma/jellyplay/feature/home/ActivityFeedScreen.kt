@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -151,7 +153,7 @@ private fun ActivityRow(
     entry: ActivityEntry,
     onClick: () -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val author = entry.userName.takeIf { it.isNotBlank() } ?: entry.userId
     val (icon, color) = when (entry.kind) {
         ActivityKind.WATCHED -> Tabler.Outline.PlayerPlay to MaterialTheme.colorScheme.primary

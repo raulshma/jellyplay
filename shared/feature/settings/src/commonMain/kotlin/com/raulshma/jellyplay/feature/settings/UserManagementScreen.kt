@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -97,7 +99,7 @@ fun UserManagementScreen(
     val backgroundColorState = com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState()
 
     val focusRequester = remember { FocusRequester() }
-    val addUserFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val addUserFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     TvGrabInitialFocus(
         focusRequester = focusRequester,
         itemCount = if (!isLoading) serverUsers.size else 0,

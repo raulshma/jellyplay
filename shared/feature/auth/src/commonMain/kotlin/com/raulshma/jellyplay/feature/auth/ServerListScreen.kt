@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -206,7 +208,7 @@ fun ServerListScreen(
             }
 
             if (!isTv) {
-                val fabFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val fabFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 // The signed-out auth host composes this screen with NO floating
                 // nav bar at all — reserving its height there parked the FAB a
                 // phantom bar-height above the bottom edge. clearFloatingNav

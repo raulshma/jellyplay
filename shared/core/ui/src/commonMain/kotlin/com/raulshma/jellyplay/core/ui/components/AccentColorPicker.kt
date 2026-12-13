@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -345,7 +347,7 @@ fun ColorStylePicker(
                 val style = styles[i]
                 val isSelected = style == selectedStyle
 
-                val tvFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
 

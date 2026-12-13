@@ -1520,7 +1520,7 @@
     <string name="settings_appearance_custom_chip_selection">칩 선택</string>
     <string name="settings_appearance_custom_chip_selection_subtitle">강조 채우기 또는 조용한 표면 단계</string>
     <string name="settings_appearance_custom_motion_style">모션</string>
-    <string name="settings_appearance_custom_motion_style_subtitle">즉시 열리는 패널 또는 표준 전환</string>
+    <string name="settings_appearance_custom_motion_style_subtitle">즉시 열리는 패널, 표준 전환, 또는 표현적인 모션</string>
     <string name="settings_appearance_custom_mono_values">숫자 글꼴</string>
     <string name="settings_appearance_custom_mono_values_subtitle">값과 타임스탬프에 고정폭 글꼴</string>
     <string name="settings_appearance_custom_title_weight">제목 굵기</string>
@@ -1548,6 +1548,7 @@
     <string name="settings_appearance_custom_chip_surface">표면</string>
     <string name="settings_appearance_custom_motion_instant">즉시</string>
     <string name="settings_appearance_custom_motion_standard">표준</string>
+    <string name="settings_appearance_custom_motion_expressive">표현적</string>
     <string name="settings_appearance_custom_mono_on">고정폭</string>
     <string name="settings_appearance_custom_mono_off">시스템</string>
     <string name="settings_appearance_custom_title_medium">보통</string>

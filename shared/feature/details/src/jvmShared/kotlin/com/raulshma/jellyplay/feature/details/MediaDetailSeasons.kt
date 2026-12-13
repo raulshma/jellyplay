@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
@@ -75,6 +77,8 @@ import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.model.EpisodeStreamInfo
@@ -686,7 +690,7 @@ internal fun SeasonsSectionHeader(
                 // Only offered on compact/mobile widths — TV and tablet always
                 // use the horizontal focus row.
                 if (showLayoutToggle) {
-                    val layoutFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                    val layoutFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
                     // Visible current-state label beside the glyph (V-28):
                     // the bare icon never said which layout was active; the
                     // action stays the screen-reader description.
@@ -730,7 +734,7 @@ internal fun SeasonsSectionHeader(
                         }
                     }
                 }
-                val sortFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                val sortFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
                 // Visible current-order label (V-28): a descending list
                 // opening at Ep24 gave no hint the sort was reversible; the
                 // glyph now carries its state ("Newest first") in text.
@@ -798,12 +802,12 @@ internal fun SeasonsSectionHeader(
             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "seasonContentColor",
         )
-        val seasonTabFocusState = rememberTvFocusState(focusedScale = 1.05f)
+        val seasonTabFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
         val seasonColors = ButtonDefaults.buttonColors(
             containerColor = surfaceColor,
             contentColor = contentColor,
         )
-        val trailingFocusState = rememberTvFocusState(focusedScale = 1.05f)
+        val trailingFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
         var menuExpanded by remember { mutableStateOf(false) }
         val seasonName = season.name ?: stringResource(
             Res.string.detail_season_format, season.indexNumber ?: (index + 1),
@@ -969,8 +973,16 @@ internal fun SeasonsEpisodesBlock(
     // thumbnail and the wide-card thumbnail are the same image, so the
     // outgoing/incoming copies glide between their bounds while the
     // surrounding metadata crossfades.
+    // Dial level captured in composable scope (the BoundsTransform lambda
+    // is not composable); suppression collapses to INSTANT here since the
+    // shared-element scope itself only vanishes under performance mode.
+    val motionLevel = if (LocalReducedMotion.current) {
+        MotionLevel.INSTANT
+    } else {
+        LocalThemeAppearance.current.motion.level
+    }
     val episodeThumbBoundsTransform: BoundsTransform = { _, _ ->
-        sharedElementBoundsSpec()
+        sharedElementBoundsSpec(motionLevel)
     }
 
     AnimatedContent(
@@ -1327,7 +1339,7 @@ internal fun EpisodeCard(
             // this (downloading stays in `SeriesDownloadSheet`), and a virtual
             // episode has no file on disk to delete either.
             if (presentation.showDeleteAffordance) {
-                val deleteFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                val deleteFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -1617,7 +1629,7 @@ private fun CompactEpisodeRow(
         // — the compact row has room for a dedicated affordance. Mirrors the
         // offline compact row. A virtual episode has no on-disk file to delete.
         if (presentation.showDeleteAffordance) {
-            val deleteFocusState = rememberTvFocusState(focusedScale = 1.1f)
+            val deleteFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             Box(
                 modifier = Modifier
                     .padding(end = 12.dp)

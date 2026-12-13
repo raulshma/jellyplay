@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -141,7 +143,7 @@ private fun SettingsSearchResultRow(
     onClick: () -> Unit,
 ) {
     val shape = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val itemTvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val itemTvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     ListItem(
         headlineContent = {
             Text(
@@ -242,7 +244,7 @@ private fun SettingsCategoryChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     Surface(
         onClick = onClick,
         shape = CircleShape,
@@ -332,7 +334,7 @@ private fun SettingsQuickCategoriesGrid(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rowPair.forEach { cat ->
-                    val catFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                    val catFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                     Surface(
                         onClick = {
                             onDismissSearch()

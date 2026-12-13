@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -135,16 +139,21 @@ internal fun PauseIdleOverlay(
 @Composable
 private fun BoxScope.PulsingPlayerMark() {
     val reducedMotion = LocalReducedMotion.current
-    val pulse = rememberInfiniteTransition(label = "pauseIdleLogoPulse")
-    val alpha by pulse.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_800, easing = AlphaEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pauseIdleLogoAlpha",
-    )
+    // Decorative loop token (ADR-0025 decision 13): under suppression the
+    // transition is not even composed — the mark holds at full presence.
+    val alpha = if (!reducedMotion) {
+        rememberInfiniteTransition(label = "pauseIdleLogoPulse").animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.9f,
+            animationSpec = infiniteRepeatable(
+                animation = loopTweenSpec(LoopMotionTokens.PAUSE_IDLE_MILLIS, AlphaEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "pauseIdleLogoAlpha",
+        ).value
+    } else {
+        0.9f
+    }
     Surface(
         shape = CircleShape,
         color = playerScrimColor().copy(alpha = 0.14f),
@@ -152,9 +161,7 @@ private fun BoxScope.PulsingPlayerMark() {
             .align(Alignment.Center)
             .size(128.dp)
             .graphicsLayer {
-                // Reduced motion holds the mark at full presence instead of
-                // pulsing (the animation itself stays composed but static).
-                this.alpha = if (reducedMotion) 0.9f else alpha
+                this.alpha = alpha
             },
     ) {
         Column(

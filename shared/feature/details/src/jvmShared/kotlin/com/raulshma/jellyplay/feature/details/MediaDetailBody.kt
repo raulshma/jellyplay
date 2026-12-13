@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -384,8 +386,8 @@ internal fun UpNextSection(
     val detailBorder = appearance.rememberDetailCardBorder(includeAurora = false)
     val borderModifier = detailBorder?.let { Modifier.border(it, ShapeCache.smooth16) } ?: Modifier
 
-    val cardFocusState = rememberTvFocusState(focusedScale = 1.02f)
-    val hideFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val cardFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
+    val hideFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     val confirmHaptic = com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic()
 
     Column(modifier = modifier.fillMaxWidth()) {

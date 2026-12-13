@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -332,7 +334,7 @@ private fun ActionRow(
     onClick: () -> Unit,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     androidx.compose.material3.ListItem(
         headlineContent = {
@@ -391,7 +393,7 @@ private fun PresetRow(
     onClick: () -> Unit,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val dateLabel = remember(preset.createdAt) {
         runCatching { formatDate(preset.createdAt, DateFormatPreference.LONG) }
             .getOrDefault("")
@@ -581,7 +583,7 @@ private fun PresetActionSheet(
                     val (icon, title, subtitle) = actions[index]
                     val isDestructive = title == "Delete"
                     val shape = LocalThemeAppearance.current.groupedShape(index, actions.size, innerRadius = 0.dp)
-                    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+                    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
                     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurface
                     Row(

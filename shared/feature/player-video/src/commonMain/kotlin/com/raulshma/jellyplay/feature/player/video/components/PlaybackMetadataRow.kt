@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -414,7 +416,7 @@ private fun MetadataChip(
     tvDownFocusRequester: FocusRequester? = null,
 ) {
     val isTv = LocalTvMode.current
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     Box(
         modifier = modifier

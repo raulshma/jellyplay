@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -357,7 +359,7 @@ private fun HiddenContentRowView(
     indent: Boolean = false,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val item = row.item
     val displayName = item?.name?.takeIf { it.isNotBlank() }
         ?: stringResource(Res.string.hidden_content_unknown)

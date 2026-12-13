@@ -125,6 +125,7 @@ enum class MotionStylePreference(val displayName: String) {
     VARIANT_DEFAULT("Variant default"),
     INSTANT("Instant"),
     STANDARD("Standard"),
+    EXPRESSIVE("Expressive"),
 }
 
 /** Mono face for spec values/timestamps. */

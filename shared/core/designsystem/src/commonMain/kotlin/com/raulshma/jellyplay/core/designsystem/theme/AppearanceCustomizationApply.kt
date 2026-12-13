@@ -224,11 +224,14 @@ fun ThemeAppearance.applyCustomization(
 
     val newMotion = when (customization.motionStyle) {
         MotionStylePreference.VARIANT_DEFAULT -> motion
-        MotionStylePreference.INSTANT -> MotionTokens(MotionKind.INSTANT)
+        MotionStylePreference.INSTANT -> MotionTokens(MotionLevel.INSTANT)
         // An INSTANT row (Minimal) cannot opt back into motion: the variant
         // IS the instant look (ADR-0023 §5). Customization may make a row
         // instant, never the reverse.
-        MotionStylePreference.STANDARD -> if (motion.instant) motion else MotionTokens(MotionKind.DEFAULT)
+        MotionStylePreference.STANDARD -> if (motion.instant) motion else MotionTokens(MotionLevel.RESTRAINED)
+        // EXPRESSIVE is the dial's upper level (ADR-0025 decision 18): any
+        // non-instant row may opt up; an INSTANT row stays instant.
+        MotionStylePreference.EXPRESSIVE -> if (motion.instant) motion else MotionTokens(MotionLevel.EXPRESSIVE)
     }
 
     val newTypography = typography.copy(

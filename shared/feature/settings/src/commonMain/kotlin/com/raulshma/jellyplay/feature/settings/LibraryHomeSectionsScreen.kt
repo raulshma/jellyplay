@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 
@@ -153,7 +155,7 @@ private fun LibrarySectionRow(
     onToggleSection: (HomeSectionType, Boolean) -> Unit,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     Column(modifier = Modifier.padding(vertical = 2.dp)) {
         androidx.compose.material3.ListItem(
@@ -225,7 +227,7 @@ private fun SubSectionToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val shape = LocalThemeAppearance.current.groupedShape(0, 1, innerRadius = 0.dp)
     Row(
         modifier = Modifier

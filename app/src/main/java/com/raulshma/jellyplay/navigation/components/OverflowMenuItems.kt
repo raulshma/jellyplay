@@ -1,10 +1,19 @@
 package com.raulshma.jellyplay.navigation.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.OverflowMenuMotionTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockSlideEnterEasing
+
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockScaleEnterEasing
+
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockExitEasing
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -78,24 +87,9 @@ data class OverflowMenuItem(
 
 internal const val OVERFLOW_MENU_INITIAL_SCALE = 0.2f
 internal const val OVERFLOW_MENU_TARGET_EXIT_SCALE = 0.2f
-internal const val OVERFLOW_MENU_ENTER_DURATION_MS = 280
-internal const val OVERFLOW_MENU_EXIT_DURATION_MS = 180
-internal const val OVERFLOW_MENU_ENTER_DELAY_STEP_MS = 35
-internal const val OVERFLOW_MENU_EXIT_DELAY_STEP_MS = 25
-internal const val OVERFLOW_MENU_FADE_DURATION_MS = 200
 /** Item slot pitch relative to the item height — a 15% gap between pills. */
 internal const val OVERFLOW_MENU_ANCHOR_STEP_FACTOR = 1.15f
 
-/**
- * macOS dock item style spring and fluid easing curves:
- * - Enter scale uses a subtle overshoot spring ([0.34, 1.35, 0.64, 1.0]) mimicking dock item
- *   magnification / maximize transition.
- * - Enter slide uses fluid deceleration ([0.16, 1.0, 0.3, 1.0]).
- * - Exit uses accelerated retreat ([0.4, 0.0, 0.2, 1.0]) minimizing back into the 3-dot icon.
- */
-internal val MacOsDockScaleEnterEasing = CubicBezierEasing(0.34f, 1.35f, 0.64f, 1f)
-internal val MacOsDockSlideEnterEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-internal val MacOsDockExitEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
 /**
  * Computes the enter stagger index for an item in the overflow menu.
@@ -137,8 +131,8 @@ internal fun overflowMenuTransformOrigin(alignToStart: Boolean): TransformOrigin
  * exit / minimize transition, accounting for cascading stagger delays.
  */
 internal fun overflowMenuTotalExitDurationMs(totalItems: Int): Int {
-    if (totalItems <= 1) return OVERFLOW_MENU_EXIT_DURATION_MS
-    return (totalItems - 1) * OVERFLOW_MENU_EXIT_DELAY_STEP_MS + OVERFLOW_MENU_EXIT_DURATION_MS
+    if (totalItems <= 1) return OverflowMenuMotionTokens.EXIT_MILLIS
+    return (totalItems - 1) * OverflowMenuMotionTokens.EXIT_DELAY_STEP_MILLIS + OverflowMenuMotionTokens.EXIT_MILLIS
 }
 
 /**
@@ -211,10 +205,10 @@ fun OverflowMenuItems(
             val enterStagger = overflowEnterStaggerIndex(index, totalItems, alignToStart)
             val exitStagger = overflowExitStaggerIndex(index, totalItems, alignToStart)
 
-            val enterDelay = if (minimalMenu) 0 else enterStagger * OVERFLOW_MENU_ENTER_DELAY_STEP_MS
-            val exitDelay = if (minimalMenu) 0 else exitStagger * OVERFLOW_MENU_EXIT_DELAY_STEP_MS
-            val enterDuration = if (minimalMenu) 1 else OVERFLOW_MENU_ENTER_DURATION_MS
-            val exitDuration = if (minimalMenu) 1 else OVERFLOW_MENU_EXIT_DURATION_MS
+            val enterDelay = if (minimalMenu) 0 else enterStagger * OverflowMenuMotionTokens.ENTER_DELAY_STEP_MILLIS
+            val exitDelay = if (minimalMenu) 0 else exitStagger * OverflowMenuMotionTokens.EXIT_DELAY_STEP_MILLIS
+            val enterDuration = if (minimalMenu) 1 else OverflowMenuMotionTokens.ENTER_MILLIS
+            val exitDuration = if (minimalMenu) 1 else OverflowMenuMotionTokens.EXIT_MILLIS
 
             val state = remember(entry.key) { MutableTransitionState(initialState = false) }
             state.targetState = visible
@@ -222,19 +216,19 @@ fun OverflowMenuItems(
             AnimatedVisibility(
                 visibleState = state,
                 enter = slideInVertically(
-                    animationSpec = tween(
+                    animationSpec = delayedTweenSpec(
                         durationMillis = enterDuration,
                         delayMillis = enterDelay,
                         easing = MacOsDockSlideEnterEasing,
                     ),
                     initialOffsetY = { overflowItemAnchorOffsetY(index, totalItems, alignToStart, it) },
                 ) + fadeIn(
-                    animationSpec = tween(
-                        durationMillis = if (minimalMenu) 1 else OVERFLOW_MENU_FADE_DURATION_MS,
+                    animationSpec = delayedTweenSpec(
+                        durationMillis = if (minimalMenu) 1 else OverflowMenuMotionTokens.FADE_MILLIS,
                         delayMillis = enterDelay,
                     ),
                 ) + scaleIn(
-                    animationSpec = tween(
+                    animationSpec = delayedTweenSpec(
                         durationMillis = enterDuration,
                         delayMillis = enterDelay,
                         easing = MacOsDockScaleEnterEasing,
@@ -243,19 +237,19 @@ fun OverflowMenuItems(
                     transformOrigin = transformOrigin,
                 ),
                 exit = fadeOut(
-                    animationSpec = tween(
+                    animationSpec = delayedTweenSpec(
                         durationMillis = exitDuration,
                         delayMillis = exitDelay,
                     ),
                 ) + slideOutVertically(
-                    animationSpec = tween(
+                    animationSpec = delayedTweenSpec(
                         durationMillis = exitDuration,
                         delayMillis = exitDelay,
                         easing = MacOsDockExitEasing,
                     ),
                     targetOffsetY = { overflowItemAnchorOffsetY(index, totalItems, alignToStart, it) },
                 ) + scaleOut(
-                    animationSpec = tween(
+                    animationSpec = delayedTweenSpec(
                         durationMillis = exitDuration,
                         delayMillis = exitDelay,
                         easing = MacOsDockExitEasing,

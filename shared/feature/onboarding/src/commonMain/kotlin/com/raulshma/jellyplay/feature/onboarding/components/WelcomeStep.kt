@@ -1,5 +1,13 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.OnboardingEntranceTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -47,7 +55,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.JellyPlayExpressiveTitles
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_feature_download
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_feature_music
@@ -72,7 +80,7 @@ fun WelcomeStep(
             floatingOffset.animateTo(
                 targetValue = 6f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 2500, easing = LinearEasing),
+                    animation = loopTweenSpec(LoopMotionTokens.ONBOARDING_HALO_MILLIS, LinearEasing),
                     repeatMode = RepeatMode.Reverse,
                 ),
             )
@@ -84,7 +92,7 @@ fun WelcomeStep(
             glowScale.animateTo(
                 targetValue = 1.15f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 3000, easing = LinearEasing),
+                    animation = loopTweenSpec(LoopMotionTokens.WELCOME_GLOW_MILLIS, LinearEasing),
                     repeatMode = RepeatMode.Reverse,
                 ),
             )
@@ -93,44 +101,35 @@ fun WelcomeStep(
 
     val iconScale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.3f,
-        animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "welcomeIconScale",
     )
 
     val titleAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(500),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "welcomeTitleAlpha",
     )
     val titleOffset by animateFloatAsState(
         targetValue = if (visible) 0f else 20f,
-        animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
         label = "welcomeTitleOffset",
     )
 
     val subtitleAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(600, 100),
+        animationSpec = delayedTweenSpec(OnboardingEntranceTokens.WELCOME_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_100_MILLIS),
         label = "welcomeSubtitleAlpha",
     )
 
     val featuresAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(600, 200),
+        animationSpec = delayedTweenSpec(OnboardingEntranceTokens.WELCOME_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_200_MILLIS),
         label = "welcomeFeaturesAlpha",
     )
     val featuresOffset by animateFloatAsState(
         targetValue = if (visible) 0f else 24f,
-        animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
         label = "welcomeFeaturesOffset",
     )
 
@@ -265,7 +264,7 @@ private fun StaggeredFeatureHighlight(
 
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(300),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "featureAlpha_$index",
     )
 

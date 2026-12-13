@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.player
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -28,7 +30,7 @@ fun PlayerIconButton(
     enabled: Boolean = true,
     tint: Color = Color.Unspecified,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     // Scrim-paired disc (V-37): the shipped playerOnScrim@0.1 fill was a
     // near-invisible ghost over bright frames. The disc is now the scrim
     // color at 0.45 (dark disc in dark mode, light in light mode) with the

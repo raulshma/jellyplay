@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,8 +109,8 @@ internal fun ElsewhereSection(
         }
     }
 
-    val regionFocusState = rememberTvFocusState(focusedScale = 1.04f)
-    val linkFocusState = rememberTvFocusState(focusedScale = 1.04f)
+    val regionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
+    val linkFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
 
     Column(
         modifier = Modifier
@@ -212,7 +214,7 @@ internal fun ElsewhereSection(
                 ) {
                     filteredCountryCodes.forEach { code ->
                         val isSelected = code == selectedRegion
-                        val chipFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                        val chipFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                         val flag = getFlagEmoji(code)
                         val label = if (flag != null) "$flag $code" else code
                         Box(

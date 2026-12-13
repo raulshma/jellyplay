@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -284,7 +286,7 @@ private fun DetailPromotedAction(
     stacked: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     // A disabled option stays visible-but-inert (the TV sheet's
     // disabled-item treatment): no focus chrome, no click.
     val tileModifier = modifier

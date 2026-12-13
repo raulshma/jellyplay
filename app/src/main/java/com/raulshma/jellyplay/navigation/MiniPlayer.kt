@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.navigation
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -335,7 +337,7 @@ private fun AnimatedIconButton(
     val motionScheme = MaterialTheme.motionScheme
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val iconFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val iconFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     val scaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.85f else 1f,
         animationSpec = motionScheme.fastSpatialSpec(),

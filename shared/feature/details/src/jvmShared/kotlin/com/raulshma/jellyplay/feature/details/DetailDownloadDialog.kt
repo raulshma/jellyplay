@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -341,7 +343,7 @@ internal fun SeriesArmActionRow(
     armed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     // Armed = confirmation state: the chain stops before the focus
     // affordances + clickable, leaving a plain non-focusable surface.
     val rowModifier = modifier
@@ -427,7 +429,7 @@ internal fun AdvancedToggleRow(
     hint: String,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -482,7 +484,7 @@ internal fun PickerChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.04f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
     val container by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
@@ -530,7 +532,7 @@ private fun SubtitleToggleRow(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val container by animateColorAsState(
         targetValue = if (isChecked) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)

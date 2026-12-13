@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -490,7 +492,7 @@ private fun ServerCard(
                         )
                     }
 
-                    val addAddressFocus = rememberTvFocusState(focusedScale = 1.02f)
+                    val addAddressFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                     val addShape = ShapeCache.smoothPill
                     Surface(
                         onClick = onAddAddress,
@@ -579,7 +581,7 @@ private fun AddressRow(
             }
         }
         if (onSwitch != null) {
-            val switchFocus = rememberTvFocusState(focusedScale = 1.05f)
+            val switchFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
             val btnShape = ShapeCache.smoothPill
             Surface(
                 onClick = onSwitch,

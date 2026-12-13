@@ -1,4 +1,6 @@
 package com.raulshma.jellyplay.feature.home
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 import com.raulshma.jellyplay.feature.home.generated.resources.a11y_mode_music
 import com.raulshma.jellyplay.feature.home.generated.resources.a11y_mode_video
@@ -214,7 +216,7 @@ fun ModeSwitch(
     val interactionSource = remember { MutableInteractionSource() }
     val isTv = LocalTvMode.current
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     val musicModeLabel = stringResource(Res.string.a11y_mode_music)
     val videoModeLabel = stringResource(Res.string.a11y_mode_video)
 

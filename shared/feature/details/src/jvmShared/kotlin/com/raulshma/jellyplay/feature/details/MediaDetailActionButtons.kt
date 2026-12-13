@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -387,8 +389,8 @@ internal fun DetailActionButtons(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val markTvFocusState = rememberTvFocusState(focusedScale = 1.08f)
-                val favoriteTvFocusState = rememberTvFocusState(focusedScale = 1.08f)
+                val markTvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
+                val favoriteTvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
                 if (!isPlaylist) {
                     FadingItem(modifier = Modifier.weight(1f)) {
@@ -422,9 +424,9 @@ internal fun DetailActionButtons(
                 .padding(horizontal = bodyContentPad),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.Start),
         ) {
-            val playHFocusState = rememberTvFocusState(focusedScale = 1.05f)
-            val markHFocusState = rememberTvFocusState(focusedScale = 1.08f)
-            val favoriteHFocusState = rememberTvFocusState(focusedScale = 1.08f)
+            val playHFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
+            val markHFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
+            val favoriteHFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
             FadingItem(modifier = if (tier2Compact) Modifier.weight(1f) else Modifier) {
                 if (!isFolder && (isReadableBook || isFormatUnknownBook || !isBook)) {
@@ -583,7 +585,7 @@ private fun PlayAdjacentButton(
     onClick: () -> Unit,
     highlighted: Boolean = false,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.08f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     val shape = if (style == PlayButtonStyle.Vertical) ShapeCache.smooth14 else ShapeCache.smooth16
     // Height tracks Play's declared height (Minimal 56dp, Expressive 48dp)
     // so the pair still reads as one control; width follows the
@@ -678,7 +680,7 @@ private fun PlayButton(
     fillWidth: Boolean = false,
 ) {
     val isTv = LocalTvMode.current
-    val playFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val playFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     // Report the play target's focus into the trailer-preview port —
     // on TV (with `trailer_preview_on_focus` on) the hero's muted preview
     // mounts exactly while this button holds focus. The write is a no-op

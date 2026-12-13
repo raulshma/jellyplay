@@ -52,7 +52,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -111,7 +111,7 @@ internal fun SettingsGroup(
         label = "chevronRotation",
     )
 
-    val headerTvFocusState = rememberTvFocusState(focusedScale = 1.02f)
+    val headerTvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val headerInteractionSource = remember { MutableInteractionSource() }
 
     val isLight = LocalIsLightTheme.current

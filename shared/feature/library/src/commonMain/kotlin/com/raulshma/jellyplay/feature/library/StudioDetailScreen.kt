@@ -194,6 +194,7 @@ internal fun StudioDetailScreen(
                 val progress = item.progressFraction()
                 PosterCard(
                     item = item,
+                    sharedElementKey = "poster_${item.id}",
                     imageUrl = viewModel.artworkUrls.poster(item),
                     onClick = { onItemClick(item.id) },
                     showProgress = progress != null && progress > 0f,

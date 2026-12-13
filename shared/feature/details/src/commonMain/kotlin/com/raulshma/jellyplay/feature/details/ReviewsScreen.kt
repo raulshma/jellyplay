@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -237,7 +239,7 @@ fun ReviewsScreen(
                         // Informational cards are still focus targets on TV:
                         // the focus ring lets a long review list be scrolled
                         // to the end with the D-pad.
-                        val reviewFocusState = rememberTvFocusState(focusedScale = 1.01f)
+                        val reviewFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
                         val review = current.reviews[index]
                         val key = "tmdb-${review.id.ifEmpty { index.toString() }}"
                         val translated = current.translatedBodies[key]

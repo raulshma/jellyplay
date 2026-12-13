@@ -142,6 +142,7 @@ fun LeavingSoonScreen(
                                 if (item != null) {
                                     PosterCard(
                                         item = item,
+                                        sharedElementKey = "poster_${item.id}",
                                         imageUrl = artwork.poster(item),
                                         onClick = { onOpenItem(item.id) },
                                         modifier = Modifier.width(92.dp),

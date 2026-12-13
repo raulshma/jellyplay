@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -1083,7 +1087,7 @@ internal fun HomeRowTitle(
                     initialValue = 0f,
                     targetValue = 360f,
                     animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 900, easing = LinearEasing),
+                        animation = loopTweenSpec(LoopMotionTokens.DICE_TUMBLE_MILLIS, LinearEasing),
                     ),
                     label = "diceTumble",
                 ).value

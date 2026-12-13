@@ -261,7 +261,7 @@ private fun VisibilityToggleRow(
     val colorScheme = MaterialTheme.colorScheme
     val iconTint by animateColorAsState(
         targetValue = if (enabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-        animationSpec = tween(durationMillis = 250, easing = LinearEasing),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "visibilityIconTint",
     )
     Row(

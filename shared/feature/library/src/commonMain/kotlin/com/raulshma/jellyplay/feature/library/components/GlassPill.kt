@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.library.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -39,7 +41,7 @@ internal fun GlassPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val baseScale by animateFloatAsState(

@@ -443,9 +443,9 @@ fun JellyPlayTheme(
     // also flips the scheme.
     val suppressAnimations = LocalPerformanceConfig.current.suppressAnimations
     val reduceMotion = LocalReduceMotionEnabled.current
-    val motionScheme = remember(appearance.motion.kind, suppressAnimations, reduceMotion) {
+    val motionScheme = remember(appearance.motion.level, suppressAnimations, reduceMotion) {
         motionSchemeFor(
-            motionKind = appearance.motion.kind,
+            level = appearance.motion.level,
             suppressAnimations = suppressAnimations,
             reduceMotion = reduceMotion,
         )

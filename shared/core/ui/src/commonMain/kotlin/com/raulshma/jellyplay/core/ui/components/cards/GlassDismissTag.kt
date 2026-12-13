@@ -1,4 +1,6 @@
 package com.raulshma.jellyplay.core.ui.components
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_remove
 
@@ -40,7 +42,7 @@ fun GlassDismissTag(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val baseScale by animateFloatAsState(

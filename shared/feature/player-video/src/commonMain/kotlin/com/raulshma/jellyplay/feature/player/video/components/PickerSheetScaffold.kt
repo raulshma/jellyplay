@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -167,7 +169,7 @@ internal fun TvFocusableOptionRow(
     // The value is ceremonial — core/ui's TvFocusState never scales (scale is
     // fixed at 1f) — which is why the 1.04/1.05 stragglers in some sheets were
     // silently identical; the chassis carries the one documented value.
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
 
     Row(
         modifier = modifier

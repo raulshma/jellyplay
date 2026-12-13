@@ -1,6 +1,10 @@
 @file:Suppress("DEPRECATION")
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
@@ -124,9 +128,6 @@ import com.raulshma.jellyplay.feature.home.generated.resources.Res
 
 // Hero animation durations (ms). Named so the tuning is discoverable.
 private const val HERO_MEDIA_TRANSITION_DURATION_MS = 4_000
-private const val HERO_BREATH_DURATION_MS = 12_000
-private const val HERO_PLAY_PULSE_DURATION_MS = 1_800
-private const val HERO_RATING_PULSE_DURATION_MS = 2_000
 
 // Static constant animation states reused when the hero is hidden, not prominent,
 // or under reduced motion — avoids allocating State holders per recomposition.
@@ -548,7 +549,7 @@ fun HeroHeader(
             initialValue = 1.0f,
             targetValue = 1.04f,
             animationSpec = infiniteRepeatable(
-                animation = tween(HERO_BREATH_DURATION_MS, easing = FancyTransitionEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HERO_BREATH_MILLIS, FancyTransitionEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "breath"
@@ -557,7 +558,7 @@ fun HeroHeader(
             initialValue = 1.0f,
             targetValue = 1.35f,
             animationSpec = infiniteRepeatable(
-                animation = tween(HERO_PLAY_PULSE_DURATION_MS, easing = AlphaEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HERO_PLAY_PULSE_MILLIS, AlphaEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "playPulseScale"
@@ -566,7 +567,7 @@ fun HeroHeader(
             initialValue = 0.28f,
             targetValue = 0.0f,
             animationSpec = infiniteRepeatable(
-                animation = tween(HERO_PLAY_PULSE_DURATION_MS, easing = AlphaEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HERO_PLAY_PULSE_MILLIS, AlphaEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "playPulseAlpha"
@@ -575,7 +576,7 @@ fun HeroHeader(
             initialValue = 0.9f,
             targetValue = 1.1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(HERO_RATING_PULSE_DURATION_MS, easing = FancyTransitionEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HERO_RATING_PULSE_MILLIS, FancyTransitionEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "ratingPulse"

@@ -142,7 +142,7 @@ class ThemeAppearanceTest {
         assertFalse(a.chromeExtras.accentBanner)
         assertFalse(a.chromeExtras.albumClover)
 
-        assertEquals(MotionKind.INSTANT, a.motion.kind)
+        assertEquals(MotionLevel.INSTANT, a.motion.level)
         assertTrue(a.motion.instant)
         assertEquals(ElevationTokens(0.dp, 0.dp, 0.dp), a.elevation)
         assertTrue(a.oledEligible)
@@ -184,7 +184,7 @@ class ThemeAppearanceTest {
         assertEquals(SeekTrackKind.SURFACE_STEP, a.player.seekTrackKind)
         assertEquals(SeekActiveKind.PRIMARY_CONTAINER, a.player.seekActiveKind)
         assertEquals(DirectPlayBadgeKind.ADMIN, a.player.directPlayBadgeKind)
-        assertEquals(MotionKind.DESIGN_SYSTEM, a.motion.kind)
+        assertEquals(MotionLevel.EXPRESSIVE, a.motion.level)
         assertFalse(a.oledEligible)
     }
 
@@ -214,7 +214,7 @@ class ThemeAppearanceTest {
         assertEquals(FontWeight.SemiBold, a.typography.sectionTitleWeight)
         assertEquals(PrimaryActionKind.SCHEME, a.primaryAction.kind)
         assertEquals(TransportKind.LEGACY_CIRCLE, a.player.transportKind)
-        assertEquals(MotionKind.DEFAULT, a.motion.kind)
+        assertEquals(MotionLevel.RESTRAINED, a.motion.level)
         assertFalse(a.motion.instant)
         assertFalse(a.flatPanels)
         assertFalse(a.floatingChrome.flatCapsules)

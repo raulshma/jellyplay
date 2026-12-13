@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -99,8 +101,8 @@ internal fun FranchiseCollectionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(8.dp))
-                val playFocusState = rememberTvFocusState(focusedScale = 1.1f)
-                val hideFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                val playFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+                val hideFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
                 val confirmHaptic = rememberConfirmHaptic()
                 Surface(
                     modifier = Modifier
@@ -158,7 +160,7 @@ internal fun FranchiseCollectionRow(
                     }
                 }
                 Spacer(Modifier.width(4.dp))
-                val seeAllFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val seeAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 Text(
                     text = stringResource(Res.string.detail_see_all),
                     style = MaterialTheme.typography.labelLarge,
@@ -191,6 +193,7 @@ internal fun FranchiseCollectionRow(
                 val memberImageUrl = remember(member) { urls.poster(member) }
                 PosterCard(
                     item = member,
+                    sharedElementKey = "poster_${member.id}",
                     imageUrl = memberImageUrl,
                     onClick = memberClick,
                     modifier = focusModifier.width(franchiseCardWidth),

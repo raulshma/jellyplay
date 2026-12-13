@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -244,7 +246,7 @@ internal fun TagChip(
     /** Tier-2 compact: smaller padding/type (used under the synopsis). */
     compact: Boolean = false,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     // Flat-panel rows square the facet chips onto the surface ladder with
     // the solid hairline — caller tints (translucent washes, the studio
     // row's ambient primaryContainer) flatten to surfaceContainer.
@@ -285,7 +287,7 @@ internal fun TagChip(
  * colours, navigability, contentType hint and the route their taps fire; the
  * studio row additionally re-open-coded the [TagChip] chain inline — every chip
  * now renders through [TagChip] (identical clip → background → focus → click →
- * padding chain and `focusedScale = 1.05f`).
+ * padding chain and `focusedScale = AnimationTokens.TvFocusScaleButton`).
  *
  * [lucide] / [material] / [emoji] name the row's glyph together (the three
  * IconStyle faces of one concept — see [ScopedIcon]); every chip of the row
@@ -513,7 +515,7 @@ internal fun DetailHeaderIdentity(
             Tier2HeaderEyebrow(item = item, callbacks = callbacks)
         } else {
             if (showsParentSeriesContext(item.mediaType) && item.seriesId != null) {
-                val seriesNavFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                val seriesNavFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                 FadingItem {
                     Row(
                         modifier = Modifier
@@ -946,7 +948,7 @@ internal fun DetailHeaderIdentity(
                             )
                         }
                     } else {
-                        val progressFocus = rememberTvFocusState(focusedScale = 1.05f)
+                        val progressFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                         Box(
                             modifier = Modifier
                                 .clip(ShapeCache.smooth4)
@@ -1000,7 +1002,7 @@ internal fun DetailHeaderIdentity(
                         } else {
                             stringResource(Res.string.detail_header_bitrate_video, formattedBps)
                         }
-                        val bitrateFocus = rememberTvFocusState(focusedScale = 1.05f)
+                        val bitrateFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                         Box(
                             modifier = Modifier
                                 .clip(ShapeCache.smooth4)
@@ -1118,7 +1120,7 @@ private fun Tier2HeaderEyebrow(item: MediaItem, callbacks: DetailContentCallback
         }
     }
     if (!hasSeriesContext && episodeContext.isBlank() && !item.isPlayed) return
-    val seriesNavFocusState = rememberTvFocusState(focusedScale = 1.02f)
+    val seriesNavFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     FadingItem {
         Row(
             modifier = Modifier
@@ -2153,6 +2155,7 @@ internal fun DetailCollectionItemsSection(
                 val collectionImageUrl = remember(collectionItem) { callbacks.artwork.urls.poster(collectionItem) }
                 PosterCard(
                     item = collectionItem,
+                    sharedElementKey = "poster_${collectionItem.id}",
                     imageUrl = collectionImageUrl,
                     onClick = collectionClick,
                     showProgress = collectionProgress != null && collectionProgress > 0f,
@@ -2405,9 +2408,9 @@ private fun PlaylistEntryRow(
 ) {
     val item = entry.item
     val interactionSource = remember { MutableInteractionSource() }
-    val rowFocusState = rememberTvFocusState(focusedScale = 1.02f)
-    val playFocusState = rememberTvFocusState(focusedScale = 1.08f)
-    val menuFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val rowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
+    val playFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
+    val menuFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     // The gesture reads the wiring through an updated-state mirror: the
     // pointerInput is keyed once, so a closure captured at first composition
     // would address a dead drag context.
@@ -2719,7 +2722,7 @@ internal fun DetailCastSection(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         if (showSeeAllCast) {
-                            val seeAllFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                            val seeAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                             Text(
                                 text = stringResource(Res.string.detail_see_all),
                                 style = MaterialTheme.typography.labelLarge,
@@ -2878,6 +2881,7 @@ internal fun DetailMoreLikeThisSection(
                     val relatedImageUrl = remember(related) { callbacks.artwork.urls.poster(related) }
                     PosterCard(
                         item = related,
+                        sharedElementKey = "poster_${related.id}",
                         imageUrl = relatedImageUrl,
                         onClick = relatedClick,
                         modifier = focusModifier.width(relatedCardWidth),
@@ -2963,6 +2967,7 @@ internal fun DetailJellyPlaySimilarSection(
                 val similarImageUrl = remember(similarItem) { callbacks.artwork.urls.poster(similarItem) }
                 PosterCard(
                     item = similarItem,
+                    sharedElementKey = "poster_${similarItem.id}",
                     imageUrl = similarImageUrl,
                     onClick = similarClick,
                     modifier = focusModifier.width(similarCardWidth),
@@ -3108,7 +3113,7 @@ private fun ChapterTile(
     cardScale: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.04f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
     Column(
         modifier = modifier
             .width((180 * cardScale).dp)

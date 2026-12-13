@@ -62,45 +62,10 @@ val ExpressiveEmphasizedEasing: CubicBezierEasing = CubicBezierEasing(0.2f, 0f, 
 /** `cubic-bezier(0.3, 0, 1, 1)` — surface-exit. */
 val ExpressiveEmphasizedExitEasing: CubicBezierEasing = CubicBezierEasing(0.3f, 0f, 1f, 1f)
 
-/**
- * The variant's [MotionScheme]: every slot is the design's tween curve at its
- * token duration (state-change 120ms fast, surface-enter 280ms default,
- * surface-exit 180ms slow), selected only while motion is not reduced (the
- * [motionSchemeFor] fold keeps [ReducedMotionScheme] winning).
- */
-@Suppress("UNCHECKED_CAST")
-internal val DesignSystemMotionScheme: MotionScheme = object : MotionScheme {
-    private val defaultSpec = tween<Any>(
-        durationMillis = ExpressiveMotionTokens.SURFACE_ENTER_MILLIS,
-        easing = ExpressiveEmphasizedEasing,
-    )
-    private val fastSpec = tween<Any>(
-        durationMillis = ExpressiveMotionTokens.STATE_CHANGE_MILLIS,
-        easing = ExpressiveEmphasizedEasing,
-    )
-    private val slowSpec = tween<Any>(
-        durationMillis = ExpressiveMotionTokens.SURFACE_EXIT_MILLIS,
-        easing = ExpressiveEmphasizedExitEasing,
-    )
-
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
-        defaultSpec as FiniteAnimationSpec<T>
-
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> =
-        fastSpec as FiniteAnimationSpec<T>
-
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> =
-        slowSpec as FiniteAnimationSpec<T>
-
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
-        defaultSpec as FiniteAnimationSpec<T>
-
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
-        fastSpec as FiniteAnimationSpec<T>
-
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> =
-        slowSpec as FiniteAnimationSpec<T>
-}
+// The variant's former [MotionScheme] (token-duration tweens on every
+// slot) folded into the ADR-0025 EXPRESSIVE level scheme
+// (`ExpressiveLevelMotionScheme` in Motion.kt), which now carries these
+// durations on its effects slots and springs on its spatial slots.
 
 /**
  * The Expressive variant's fixed schemes — the design's light/dark palettes

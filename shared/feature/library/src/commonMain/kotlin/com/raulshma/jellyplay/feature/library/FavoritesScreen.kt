@@ -221,6 +221,7 @@ internal fun FavoritesScreen(
                 }
                 PosterCard(
                     item = item,
+                    sharedElementKey = "poster_${item.id}",
                     imageUrl = remember(item, viewModel.artworkUrls) { viewModel.artworkUrls.poster(item) },
                     blurHash = item.blurHashes.primary,
                     onClick = { onItemClick(item.id, item.mediaType, item.parentId, item.name) },

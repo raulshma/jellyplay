@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.desktop
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -37,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.raulshma.jellyplay.core.data.playback.DesktopAudioQueueManager
@@ -51,10 +57,19 @@ import com.raulshma.jellyplay.core.ui.components.LocalPullToRefreshRegistry
 import com.raulshma.jellyplay.core.ui.components.LocalServerHealth
 import com.raulshma.jellyplay.core.ui.components.PullToRefreshRegistry
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
+import com.raulshma.jellyplay.core.designsystem.theme.LocalPerformanceConfig
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.ui.animation.DefaultNavTransitionPolicy
+import com.raulshma.jellyplay.core.ui.animation.NavDirection
+import com.raulshma.jellyplay.core.ui.animation.NavTransitionContext
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.toTransition
+import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
 import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
 import com.raulshma.jellyplay.core.ui.navigation.navKey
+import com.raulshma.jellyplay.core.ui.navigation.toNavRouteClass
 import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
 import com.raulshma.jellyplay.core.ui.navigation.visibleTopLevelRoutes
 import com.raulshma.jellyplay.desktop.harness.DesktopSessionHarness
@@ -112,7 +127,7 @@ import kotlinx.coroutines.launch
  *  - the About update row: DesktopUpdateCheckController (held by
  *    [DesktopShellServices]).
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun DesktopNavScaffold(
     menuRefreshRequests: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
@@ -595,12 +610,42 @@ internal fun DesktopNavScaffold(
             LocalUserMessageBus provides sharedUserMessageBus,
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                NavDisplay(
-                    backStack = backStack,
-                    onBack = { guardedNavigator.goBack() },
-                    entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
-                    entryProvider = shellSections.entryProvider,
-                )
+                // Canonical motion kinds in the rail scaffold (ADR-0025
+                // decision 16): same policy + mapper as the Android shell,
+                // read once in composable scope (the spec lambdas below
+                // are not composable scopes).
+                val desktopMotionScheme = MaterialTheme.motionScheme
+                val desktopMotionLevel = LocalThemeAppearance.current.motion.level
+                val desktopReducedMotion = isReducedMotion() ||
+                    LocalPerformanceConfig.current.navTransitionsInstant
+                val desktopSharedElements = LocalPerformanceConfig.current.sharedElements
+                androidx.compose.animation.SharedTransitionLayout {
+                    CompositionLocalProvider(
+                        LocalSharedTransitionScope provides if (desktopSharedElements) this else null,
+                    ) {
+                        NavDisplay(
+                            backStack = backStack,
+                            onBack = { guardedNavigator.goBack() },
+                            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+                            transitionSpec = {
+                                resolveDesktopTransition(
+                                    desktopMotionScheme, desktopMotionLevel, desktopReducedMotion, NavDirection.FORWARD,
+                                )
+                            },
+                            popTransitionSpec = {
+                                resolveDesktopTransition(
+                                    desktopMotionScheme, desktopMotionLevel, desktopReducedMotion, NavDirection.POP,
+                                )
+                            },
+                            predictivePopTransitionSpec = { _ ->
+                                resolveDesktopTransition(
+                                    desktopMotionScheme, desktopMotionLevel, desktopReducedMotion, NavDirection.PREDICTIVE_POP,
+                                )
+                            },
+                            entryProvider = shellSections.entryProvider,
+                        )
+                    }
+                }
                 SnackbarHost(
                     hostState = snackbarHostState,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
@@ -649,6 +694,32 @@ internal fun DesktopNavScaffold(
                 services.appRuntimeStateStore.isOnboardingCompleted()
         },
     )
+}
+
+/**
+ * The desktop adapter for the shared canonical policy (ADR-0025 decision
+ * 16): the decision + mapper are the Android shell's one fold; only this
+ * context-building seam is per-shell. No predictive scrub on desktop —
+ * Esc/Alt+Left commit, and Nav3 scrubs the returned pop transform if a
+ * predictive event ever arrives.
+ */
+private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveDesktopTransition(
+    motionScheme: MotionScheme,
+    level: com.raulshma.jellyplay.core.designsystem.theme.MotionLevel,
+    reducedMotion: Boolean,
+    direction: NavDirection,
+): ContentTransform {
+    val targetRoute = targetState.entries.lastOrNull()?.contentKey as? Route
+    val initialRoute = initialState.entries.lastOrNull()?.contentKey as? Route
+    val context = NavTransitionContext(
+        targetClass = targetRoute.toNavRouteClass,
+        initialClass = initialRoute.toNavRouteClass,
+        direction = direction,
+        isReducedMotion = reducedMotion,
+    )
+    val kind = DefaultNavTransitionPolicy.kind(context)
+    val transition = kind.toTransition(motionScheme, level, temperFast = false)
+    return transition.enter togetherWith transition.exit
 }
 
 @Composable

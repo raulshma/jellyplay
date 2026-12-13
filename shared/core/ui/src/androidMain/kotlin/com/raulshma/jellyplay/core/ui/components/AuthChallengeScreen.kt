@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -182,7 +184,7 @@ fun AuthChallengeScreen(
                 }
                 Spacer(Modifier.height(32.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val retryFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                    val retryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                     FilledTonalButton(
                         onClick = {
                             biometricError = null
@@ -209,7 +211,7 @@ fun AuthChallengeScreen(
                         )
                     }
                     if (hasPin) {
-                        val usePinFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                        val usePinFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                         FilledTonalButton(
                             onClick = {
                                 showBiometric = false
@@ -243,7 +245,7 @@ fun AuthChallengeScreen(
                 )
                 if (canUseBiometric) {
                     Spacer(Modifier.height(16.dp))
-                    val useBiometricFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                    val useBiometricFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                     FilledTonalButton(
                         onClick = {
                             showBiometric = true
@@ -438,7 +440,7 @@ private fun ScreenLockButton(
     labelRes: StringResource,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     FilledTonalButton(
         onClick = onClick,
         shape = ShapeCache.smooth12,

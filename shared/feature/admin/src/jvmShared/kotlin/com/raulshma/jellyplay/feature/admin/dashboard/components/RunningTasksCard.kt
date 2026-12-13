@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.dashboard.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +46,7 @@ fun RunningTasksCard(
     onViewAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewAllFocusState = rememberTvFocusState(focusedScale = 1.04f)
+    val viewAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
 
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp),

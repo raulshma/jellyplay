@@ -1,4 +1,6 @@
 package com.raulshma.jellyplay.core.ui.components
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
 
@@ -154,7 +156,7 @@ fun ErrorScreen(
                 )
                 if (onRetry != null) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    val retryFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                    val retryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                     androidx.compose.material3.TextButton(
                         onClick = onRetry,
                         shape = ShapeCache.smooth12,
@@ -176,7 +178,7 @@ fun AppendErrorFooter(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val retryFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val retryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.Center,

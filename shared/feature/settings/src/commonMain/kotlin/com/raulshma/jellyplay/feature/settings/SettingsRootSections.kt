@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -303,7 +305,7 @@ internal fun PowerUserModeCard(
     modifier: Modifier = Modifier,
 ) {
     val isLight = LocalIsLightTheme.current
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.02f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val interactionSource = remember { MutableInteractionSource() }
     val confirmHaptic = rememberConfirmHaptic()
 
@@ -558,7 +560,7 @@ internal fun SettingsTvCollapsedSearchRow(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val searchBoxFocusState = rememberTvFocusState(focusedScale = 1.02f)
+        val searchBoxFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

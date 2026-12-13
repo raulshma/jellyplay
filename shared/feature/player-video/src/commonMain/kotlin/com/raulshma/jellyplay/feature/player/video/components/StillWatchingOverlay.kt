@@ -105,13 +105,13 @@ fun StillWatchingOverlay(
         }
     }
 
-    val reducedMotion = LocalReducedMotion.current
+    // Dialog-scale chrome fade (ADR-0025 decisions 8+12): the scheme's
+    // effects tokens collapse it under suppression, no local guard needed.
+    val chromeFade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val enter: EnterTransition =
-        if (reducedMotion) EnterTransition.None
-        else fadeIn(tween(150)) + scaleIn(initialScale = 0.92f, animationSpec = tween(150))
+        fadeIn(chromeFade) + scaleIn(initialScale = 0.92f, animationSpec = chromeFade)
     val exit: ExitTransition =
-        if (reducedMotion) ExitTransition.None
-        else fadeOut(tween(200)) + scaleOut(targetScale = 0.92f, animationSpec = tween(200))
+        fadeOut(chromeFade) + scaleOut(targetScale = 0.92f, animationSpec = chromeFade)
 
     AnimatedVisibility(
         visible = state != null,

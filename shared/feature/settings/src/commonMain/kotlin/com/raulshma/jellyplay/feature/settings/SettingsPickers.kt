@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import com.raulshma.jellyplay.core.ui.components.matchesPickerQuery
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -244,7 +246,7 @@ private fun ChipOptionRow(
         index == 0 || index == count - 1 -> LocalThemeAppearance.current.groupedShape(index, count)
         else -> ShapeCache.smooth8
     }
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     Row(
         modifier = Modifier
@@ -372,7 +374,7 @@ internal fun <T> SettingsListPickerSheet(
                         else -> ShapeCache.smooth8
                     }
 
-                    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+                    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
                     Row(
                         modifier = Modifier

@@ -1524,7 +1524,7 @@
     <string name="settings_appearance_custom_chip_selection">Selezione dei chip</string>
     <string name="settings_appearance_custom_chip_selection_subtitle">Riempimento accento o passaggio di superficie discreto</string>
     <string name="settings_appearance_custom_motion_style">Animazione</string>
-    <string name="settings_appearance_custom_motion_style_subtitle">Pannelli istantanei o transizioni standard</string>
+    <string name="settings_appearance_custom_motion_style_subtitle">Pannelli istantanei, transizioni standard o movimento espressivo</string>
     <string name="settings_appearance_custom_mono_values">Carattere dei numeri</string>
     <string name="settings_appearance_custom_mono_values_subtitle">Monospaziato per valori e timestamp</string>
     <string name="settings_appearance_custom_title_weight">Peso dei titoli</string>
@@ -1552,6 +1552,7 @@
     <string name="settings_appearance_custom_chip_surface">Superficie</string>
     <string name="settings_appearance_custom_motion_instant">Istantaneo</string>
     <string name="settings_appearance_custom_motion_standard">Standard</string>
+    <string name="settings_appearance_custom_motion_expressive">Espressivo</string>
     <string name="settings_appearance_custom_mono_on">Monospaziato</string>
     <string name="settings_appearance_custom_mono_off">Sistema</string>
     <string name="settings_appearance_custom_title_medium">Medio</string>

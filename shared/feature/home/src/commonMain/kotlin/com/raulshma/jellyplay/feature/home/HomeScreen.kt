@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, kotlinx.coroutines.FlowPreview::class)
 package com.raulshma.jellyplay.feature.home
 
+import androidx.compose.material3.MaterialTheme
+
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -1695,7 +1697,7 @@ private fun HomeTopDockScrim(
         val isHeaderVisible = scrollVisibility.visible
         animateFloatAsState(
             targetValue = if (isHeaderVisible) 0f else 1f,
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "topHeaderHide",
         )
     } else {

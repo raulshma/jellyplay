@@ -1,5 +1,11 @@
 package com.raulshma.jellyplay.feature.livetv.channeldetail
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -317,7 +323,7 @@ private fun NowPlayingHero(program: LiveTvProgram, now: Instant) {
         infinite.animateFloat(
             initialValue = 0.3f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(animation = loopTweenSpec(LoopMotionTokens.LIVE_DOT_PULSE_MILLIS, FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
             label = "dotAlpha",
         ).value
     }

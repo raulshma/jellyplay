@@ -17,6 +17,8 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.ui.animation.DefaultNavTransitionPolicy
 import com.raulshma.jellyplay.core.ui.animation.NavDirection
 import com.raulshma.jellyplay.core.ui.animation.NavTransitionContext
@@ -38,6 +40,8 @@ import com.raulshma.jellyplay.feature.subtitle.tester.navigation.subtitleTesterS
  */
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveShellTransition(
     motionScheme: MotionScheme,
+    level: MotionLevel,
+    temperFast: Boolean,
     reducedMotion: Boolean,
     direction: NavDirection,
 ): ContentTransform {
@@ -50,7 +54,7 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.resolveShellTransition
         isReducedMotion = reducedMotion,
     )
     val kind = DefaultNavTransitionPolicy.kind(context)
-    val transition = kind.toTransition(motionScheme)
+    val transition = kind.toTransition(motionScheme, level, temperFast)
     return transition.enter togetherWith transition.exit
 }
 
@@ -59,6 +63,9 @@ internal fun MainNavDisplay(
     shellParams: ShellNavParams,
     innerPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
+    // TV tempers nav execution to the fast tokens (ADR-0025 decision 15);
+    // only the TvContent call site passes true.
+    isTv: Boolean = false,
 ) {
     val navigationState = shellParams.navigationState
     val navigator = shellParams.navigator
@@ -100,6 +107,7 @@ internal fun MainNavDisplay(
     // Read @Composable values ONCE in the composable body — the transition
     // spec lambdas below are NOT composable scopes and cannot call these.
     val motionScheme = MaterialTheme.motionScheme
+    val motionLevel = LocalThemeAppearance.current.motion.level
     // The instant-transitions fold the policy consumes: reduced motion
     // (resolved posture's animation suppression OR the accessibility flag —
     // `isReducedMotion()` reads the provided fold) OR the resolved
@@ -142,13 +150,17 @@ internal fun MainNavDisplay(
         onBack = { navigator.goBack() },
         entryDecorators = listOf(entryDecorator, paddingDecorator),
         transitionSpec = {
-            resolveShellTransition(motionScheme, reducedMotion, NavDirection.FORWARD)
+            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.FORWARD)
         },
         popTransitionSpec = {
-            resolveShellTransition(motionScheme, reducedMotion, NavDirection.POP)
+            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.POP)
         },
+        // Nav3 scrubs the returned transform by gesture progress (the
+        // progress Int is deliberately unused — its own default predictive
+        // spec does the same); commit/cancel fall out of the platform
+        // mechanism (ADR-0025 decision 5).
         predictivePopTransitionSpec = { _ ->
-            resolveShellTransition(motionScheme, reducedMotion, NavDirection.PREDICTIVE_POP)
+            resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.PREDICTIVE_POP)
         },
         entryProvider = shellSections.entryProvider,
         modifier = modifier,

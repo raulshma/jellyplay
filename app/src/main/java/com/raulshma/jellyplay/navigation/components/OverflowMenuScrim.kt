@@ -1,8 +1,13 @@
 package com.raulshma.jellyplay.navigation.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+
+import com.raulshma.jellyplay.core.designsystem.theme.fadeTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.OverflowMenuMotionTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -26,15 +31,15 @@ fun OverflowMenuScrim(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     visible: Boolean = true,
-    exitDurationMillis: Int = OVERFLOW_MENU_EXIT_DURATION_MS,
+    exitDurationMillis: Int = OverflowMenuMotionTokens.EXIT_MILLIS,
 ) {
     val state = remember { MutableTransitionState(initialState = false) }
     state.targetState = visible
 
     AnimatedVisibility(
         visibleState = state,
-        enter = fadeIn(animationSpec = tween(durationMillis = OVERFLOW_MENU_FADE_DURATION_MS)),
-        exit = fadeOut(animationSpec = tween(durationMillis = exitDurationMillis)),
+        enter = fadeIn(animationSpec = fadeTweenSpec(OverflowMenuMotionTokens.FADE_MILLIS, FastOutSlowInEasing)),
+        exit = fadeOut(animationSpec = fadeTweenSpec(exitDurationMillis, FastOutSlowInEasing)),
         modifier = modifier,
     ) {
         Box(

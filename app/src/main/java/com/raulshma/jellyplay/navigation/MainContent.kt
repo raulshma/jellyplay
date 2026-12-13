@@ -308,8 +308,10 @@ internal fun MainContent(
             // The resolved posture's shared-elements row gates the scope handoff
             // (was: the raw performanceMode boolean): PERFORMANCE suppresses via
             // AUTO — readers see a null scope and render statically; an explicit
-            // shared-elements OFF kills the transitions at any level.
-            val sharedElementsEnabled = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.sharedElements
+            // shared-elements OFF kills the transitions at any level. TV never
+            // morphs (ADR-0025 decisions 6+15): focus paths cannot hold a
+            // shared element, so the scope is null there by construction.
+            val sharedElementsEnabled = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.sharedElements && !environment.isTv
             CompositionLocalProvider(
                 com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope provides if (sharedElementsEnabled) this else null,
                 com.raulshma.jellyplay.core.ui.components.LocalNavigationBarColor provides environment.navBarColorState,

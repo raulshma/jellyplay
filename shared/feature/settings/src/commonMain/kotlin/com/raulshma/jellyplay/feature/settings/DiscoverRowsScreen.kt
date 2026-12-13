@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -131,7 +133,7 @@ private fun DiscoverRowListEntry(
     onRemove: () -> Unit,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     ListItem(
         headlineContent = {
@@ -271,7 +273,7 @@ private fun DiscoverRowTemplatesPresentation(
     Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
         templates.forEachIndexed { index, (icon, template) ->
             val shape = LocalThemeAppearance.current.groupedShape(index, templates.size, innerRadius = 0.dp)
-            val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+            val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
             // Resolved once per composition: the visible label and the title
             // baked into the created config stay identical, whichever locale
             // is active.
@@ -322,7 +324,7 @@ private fun AddDiscoverRowRow(
     onClick: () -> Unit,
 ) {
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     Row(
         modifier = Modifier
             .fillMaxWidth()

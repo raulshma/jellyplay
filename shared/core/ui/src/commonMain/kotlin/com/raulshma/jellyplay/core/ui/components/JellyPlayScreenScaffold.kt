@@ -1,4 +1,6 @@
 package com.raulshma.jellyplay.core.ui.components
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_back
 
@@ -386,7 +388,7 @@ fun ScreenEmptyState(
             }
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(8.dp))
-                val actionFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val actionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 androidx.compose.material3.OutlinedButton(
                     onClick = onAction,
                     enabled = !actionLoading,
@@ -405,7 +407,7 @@ fun ScreenEmptyState(
                 }
             }
             if (secondaryActionLabel != null && onSecondaryAction != null) {
-                val secondaryFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val secondaryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 androidx.compose.material3.TextButton(
                     onClick = onSecondaryAction,
                     modifier = Modifier

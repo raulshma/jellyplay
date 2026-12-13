@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.smartplaylist
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -139,7 +141,7 @@ fun SmartPlaylistDetailScreen(
 
             val firstTrack = viewModel.generatedItems.firstOrNull()
             if (firstTrack != null && !viewModel.isLoading) {
-                val playAllFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val playAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 ExtendedFloatingActionButton(
                     onClick = { viewModel.playAll() },
                     icon = { Icon(Tabler.Outline.PlayerPlay, contentDescription = null) },

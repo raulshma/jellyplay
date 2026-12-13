@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.downloads
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.animateFloatAsState
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
@@ -142,7 +144,7 @@ internal fun DownloadItemRow(
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "downloadProgress",
     )
-    val cardRowFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val cardRowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     ElevatedCard(
         // Caller-supplied modifier comes first so the shared entrance
@@ -508,7 +510,7 @@ private fun DownloadActionButton(
     tint: Color,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.1f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     Box(
         modifier = Modifier
             .then(focusState.focusModifier)

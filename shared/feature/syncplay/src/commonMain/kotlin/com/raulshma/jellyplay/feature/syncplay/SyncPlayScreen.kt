@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.syncplay
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -161,7 +163,7 @@ fun SyncPlayScreen(
     // TV focus-on-launch: focus the first group card or the create-group FAB once data arrives so
     // D-pad input lands on content, not the navigation drawer.
     val listFocusRequester = remember { FocusRequester() }
-    val createGroupFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val createGroupFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     TvGrabInitialFocus(
         focusRequester = listFocusRequester,
         itemCount = if (headerError) 0 else groups.size.coerceAtLeast(1),

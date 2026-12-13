@@ -286,7 +286,7 @@ class AppearanceCustomizationApplyTest {
         assertEquals(MonoKind.MINIMAL, applied.typography.monoKind)
         assertEquals(FontWeight.Medium, applied.typography.screenTitleWeight)
         assertEquals(FontWeight.Medium, applied.typography.sectionTitleWeight)
-        assertEquals(MotionKind.INSTANT, applied.motion.kind)
+        assertEquals(MotionLevel.INSTANT, applied.motion.level)
         assertTrue(applied.motion.instant)
         assertEquals(PrimaryActionKind.SURFACE_STEP, applied.primaryAction.kind)
         // Base-row values the bundles do not name survive.
@@ -313,13 +313,28 @@ class AppearanceCustomizationApplyTest {
         val minimalStandard = minimal.applyCustomization(
             AppearanceCustomization(motionStyle = MotionStylePreference.STANDARD),
         )
-        assertEquals(MotionKind.INSTANT, minimalStandard.motion.kind)
+        assertEquals(MotionLevel.INSTANT, minimalStandard.motion.level)
         assertTrue(minimalStandard.motion.instant)
 
         // A DEFAULT-motion row still takes the STANDARD bundle.
         val standardStandard = standard.applyCustomization(
             AppearanceCustomization(motionStyle = MotionStylePreference.STANDARD),
         )
-        assertEquals(MotionKind.DEFAULT, standardStandard.motion.kind)
+        assertEquals(MotionLevel.RESTRAINED, standardStandard.motion.level)
+    }
+
+    @Test
+    fun `expressive motion opts a restrained row up but never un-instants minimal`() {
+        // ADR-0025 decision 18: the dial's upper level.
+        val standardExpressive = standard.applyCustomization(
+            AppearanceCustomization(motionStyle = MotionStylePreference.EXPRESSIVE),
+        )
+        assertEquals(MotionLevel.EXPRESSIVE, standardExpressive.motion.level)
+
+        val minimalExpressive = minimal.applyCustomization(
+            AppearanceCustomization(motionStyle = MotionStylePreference.EXPRESSIVE),
+        )
+        assertEquals(MotionLevel.INSTANT, minimalExpressive.motion.level)
+        assertTrue(minimalExpressive.motion.instant)
     }
 }

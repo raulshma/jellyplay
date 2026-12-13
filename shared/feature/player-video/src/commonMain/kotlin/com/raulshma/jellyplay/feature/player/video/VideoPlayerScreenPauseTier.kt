@@ -1,5 +1,11 @@
 package com.raulshma.jellyplay.feature.player.video
 
+import androidx.compose.ui.unit.IntOffset
+
+import androidx.compose.material3.MaterialTheme
+
+import com.raulshma.jellyplay.core.designsystem.theme.fadeTweenSpec
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -85,8 +91,8 @@ internal fun BoxScope.PlayerPauseAndAdvisoryTier(
             screensaverActive = pauseIdleActive,
             delayElapsed = pauseDetailsDelayElapsed,
         ),
-        enter = fadeIn(tween(pauseFadeInDuration, easing = AlphaEasing)),
-        exit = fadeOut(tween(pauseFadeOutDuration, easing = AlphaEasing)),
+        enter = fadeIn(fadeTweenSpec(pauseFadeInDuration, AlphaEasing)),
+        exit = fadeOut(fadeTweenSpec(pauseFadeOutDuration, AlphaEasing)),
     ) {
         PauseDetailsOverlay(
             title = uiState.title,
@@ -138,18 +144,15 @@ internal fun BoxScope.PlayerPauseAndAdvisoryTier(
         advisoryVisible = false
     }
 
+    // Advisory chrome (decision 12): effects-token fades + spatial-token
+    // slide; the scheme collapses both under suppression.
+    val advisoryFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val advisoryFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val advisoryAxis = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     AnimatedVisibility(
         visible = advisoryVisible && advisoryEligible,
-        enter = if (reducedMotion) {
-            fadeIn(tween(0))
-        } else {
-            fadeIn(tween(260, easing = AlphaEasing)) + slideInHorizontally(tween(260)) { -it / 4 }
-        },
-        exit = if (reducedMotion) {
-            fadeOut(tween(0))
-        } else {
-            fadeOut(tween(280, easing = AlphaEasing)) + slideOutHorizontally(tween(280)) { -it / 4 }
-        },
+        enter = fadeIn(advisoryFadeIn) + slideInHorizontally(advisoryAxis) { -it / 4 },
+        exit = fadeOut(advisoryFadeOut) + slideOutHorizontally(advisoryAxis) { -it / 4 },
         modifier = Modifier
             .align(Alignment.TopStart)
             .statusBarsPadding()

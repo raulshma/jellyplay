@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.users
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -172,7 +174,7 @@ fun UsersScreen(
             // desktop shell paints no floating nav, so only margin + inset
             // remain there.
             if (!isTv) {
-                val addUserFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val addUserFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 FloatingActionButton(
                     onClick = { viewModel.showCreateDialog() },
                     shape = ShapeCache.smooth16,

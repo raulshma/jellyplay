@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.artistdetail
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
@@ -395,7 +397,7 @@ private fun InstantMixButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.04f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
     Button(
         onClick = onClick,
         enabled = !isStartingMix,

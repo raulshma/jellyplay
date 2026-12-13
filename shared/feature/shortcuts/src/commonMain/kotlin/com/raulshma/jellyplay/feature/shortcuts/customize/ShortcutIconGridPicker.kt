@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.shortcuts.customize
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,7 +78,7 @@ private fun ShortcutIconTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     val shape = ShapeCache.smooth14
     val border = if (isSelected) {
         Modifier.appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(2.dp, MaterialTheme.colorScheme.primary)), shape)

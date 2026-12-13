@@ -2,6 +2,12 @@
 
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -197,7 +203,7 @@ private fun WaitingForApprovalContent(
             initialValue = 0.6f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1500, easing = FastOutSlowInEasing),
+                animation = loopTweenSpec(LoopMotionTokens.QUICK_CONNECT_PULSE_MILLIS, FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulse_alpha",
@@ -258,7 +264,7 @@ private fun WaitingForApprovalContent(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        val cancelFocusState = rememberTvFocusState(focusedScale = 1.04f)
+        val cancelFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         OutlinedButton(
             onClick = onCancel,
             modifier = Modifier.fillMaxWidth()
@@ -328,7 +334,7 @@ private fun ErrorContent(
         )
         Spacer(modifier = Modifier.height(32.dp))
 
-        val tryAgainFocusState = rememberTvFocusState(focusedScale = 1.04f)
+        val tryAgainFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         Button(
             onClick = onRetry,
             modifier = Modifier.fillMaxWidth()
@@ -343,7 +349,7 @@ private fun ErrorContent(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        val backFocusState = rememberTvFocusState(focusedScale = 1.04f)
+        val backFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
         OutlinedButton(
             onClick = onBack,
             modifier = Modifier.fillMaxWidth()

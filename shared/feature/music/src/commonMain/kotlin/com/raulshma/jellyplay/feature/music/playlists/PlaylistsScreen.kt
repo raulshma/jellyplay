@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.playlists
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -250,7 +252,7 @@ fun PlaylistsScreen(
                 }
             }
 
-            val newPlaylistFocusState = rememberTvFocusState(focusedScale = 1.05f)
+            val newPlaylistFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
             ExtendedFloatingActionButton(
                 onClick = { viewModel.openCreateDialog() },
                 icon = { Icon(Tabler.Outline.Plus, contentDescription = null) },

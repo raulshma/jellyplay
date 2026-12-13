@@ -143,6 +143,7 @@ private fun NewsletterGridCard(
         ) {
             PosterCard(
                 item = item,
+                sharedElementKey = "poster_${item.id}",
                 imageUrl = imageUrl,
                 onClick = onClick,
                 modifier = modifier,

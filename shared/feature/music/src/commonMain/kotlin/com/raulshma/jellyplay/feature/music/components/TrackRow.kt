@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -88,9 +90,9 @@ fun TrackRow(
     )
 
     var showMenu by remember { mutableStateOf(false) }
-    val rowFocusState = rememberTvFocusState(focusedScale = 1.01f)
-    val favoriteFocusState = rememberTvFocusState(focusedScale = 1.1f)
-    val moreOptionsFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val rowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
+    val favoriteFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+    val moreOptionsFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
 
     Row(
         modifier = modifier

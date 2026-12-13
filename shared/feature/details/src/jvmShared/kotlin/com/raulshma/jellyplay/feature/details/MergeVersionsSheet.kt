@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -114,7 +116,7 @@ internal fun MergeVersionsSheet(
                 ) {
                     items(candidates, key = { it.id }, contentType = { "mergeCandidate" }) { candidate ->
                         val isSelected = candidate.id in selectedIds
-                        val rowFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                        val rowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier

@@ -81,38 +81,41 @@ val LocalReducedMotion: ProvidableCompositionLocal<Boolean> =
 internal fun motionSchemeFor(
     suppressAnimations: Boolean,
     reduceMotion: Boolean,
-): MotionScheme =
-    if (suppressAnimations || reduceMotion) ReducedMotionScheme else ExpressiveMotionScheme
+): MotionScheme = motionSchemeFor(
+    level = MotionLevel.RESTRAINED,
+    suppressAnimations = suppressAnimations,
+    reduceMotion = reduceMotion,
+)
 
 /**
  * The variant-aware fold: the reduced scheme still wins first; then the
- * row's [MotionKind] decides — DESIGN_SYSTEM (Expressive) paints its own
- * token-duration [DesignSystemMotionScheme], INSTANT (Minimal) rides the
+ * row's [MotionLevel] decides (ADR-0025 decision 18) — EXPRESSIVE rows
+ * paint [ExpressiveLevelMotionScheme], INSTANT rows (Minimal) ride the
  * [ReducedMotionScheme] by identity (a Minimal user cannot opt back into
- * motion), and every DEFAULT row keeps the shared [ExpressiveMotionScheme].
+ * motion), and RESTRAINED rows keep [RestrainedMotionScheme].
  */
 internal fun motionSchemeFor(
     variant: ThemeVariant,
     suppressAnimations: Boolean,
     reduceMotion: Boolean,
 ): MotionScheme = motionSchemeFor(
-    motionKind = variant.appearance.motion.kind,
+    level = variant.appearance.motion.level,
     suppressAnimations = suppressAnimations,
     reduceMotion = reduceMotion,
 )
 
 /**
- * The kind-based fold behind [motionSchemeFor] — reads the APPLIED row's
- * motion kind, so a customization INSTANT/STANDARD override rides the same
- * derivation (the applied row is what JellyPlayTheme folds).
+ * The level-based fold behind [motionSchemeFor] — reads the APPLIED row's
+ * motion level, so a customization INSTANT/STANDARD/EXPRESSIVE override
+ * rides the same derivation (the applied row is what JellyPlayTheme folds).
  */
 internal fun motionSchemeFor(
-    motionKind: MotionKind,
+    level: MotionLevel,
     suppressAnimations: Boolean,
     reduceMotion: Boolean,
 ): MotionScheme = when {
     suppressAnimations || reduceMotion -> ReducedMotionScheme
-    motionKind == MotionKind.DESIGN_SYSTEM -> DesignSystemMotionScheme
-    motionKind == MotionKind.INSTANT -> ReducedMotionScheme
-    else -> ExpressiveMotionScheme
+    level == MotionLevel.EXPRESSIVE -> ExpressiveLevelMotionScheme
+    level == MotionLevel.INSTANT -> ReducedMotionScheme
+    else -> RestrainedMotionScheme
 }

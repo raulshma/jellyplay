@@ -41,6 +41,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appe
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_mono_on
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_motion_standard
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_motion_instant
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_motion_expressive
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_chip_surface
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_chip_accent
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_appearance_custom_elevation_raised
@@ -511,6 +512,7 @@ internal fun AppearanceCustomizationGroupBody(
                 MotionStylePreference.VARIANT_DEFAULT to variantDefaultLabel,
                 MotionStylePreference.INSTANT to stringResource(Res.string.settings_appearance_custom_motion_instant),
                 MotionStylePreference.STANDARD to stringResource(Res.string.settings_appearance_custom_motion_standard),
+                MotionStylePreference.EXPRESSIVE to stringResource(Res.string.settings_appearance_custom_motion_expressive),
             ),
             activePicker = activePicker,
             onSelect = { write { copy(motionStyle = it) } },

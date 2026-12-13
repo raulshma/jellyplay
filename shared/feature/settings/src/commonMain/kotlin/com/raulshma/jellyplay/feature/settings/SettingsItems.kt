@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -99,7 +101,7 @@ internal fun SettingReorderableToggleItem(
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
     val iconColor by animateColorAsState(
         targetValue = if (checked) MaterialTheme.colorScheme.primary
@@ -226,7 +228,7 @@ internal fun SettingReorderableItem(
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
     val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
 
@@ -352,7 +354,7 @@ internal fun SettingInfoItem(
         trailingContent = if (copyableValue != null) {
             {
                 val focusShape = androidx.compose.foundation.shape.CircleShape
-                val focusState = rememberTvFocusState(focusedScale = 1.08f)
+                val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
                 IconButton(
                     onClick = {
                         // Copy server address/version/name to the clipboard.

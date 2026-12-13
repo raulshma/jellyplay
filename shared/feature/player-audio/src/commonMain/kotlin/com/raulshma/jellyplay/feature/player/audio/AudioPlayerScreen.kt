@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.audio
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -702,7 +704,7 @@ fun AudioPlayerScreen(
                 exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                val retryFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val retryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 Surface(
                     shape = ShapeCache.smooth16,
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),

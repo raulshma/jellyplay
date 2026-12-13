@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -234,7 +236,7 @@ fun UserSelectionScreen(
             }
 
             if (!isTv) {
-                val fabFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val fabFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 // Presence-gated nav clearance — see ServerListScreen's FAB for
                 // the full rationale (signed-out host paints no floating nav;
                 // the Scaffold consumes the navigationBars inset, hence

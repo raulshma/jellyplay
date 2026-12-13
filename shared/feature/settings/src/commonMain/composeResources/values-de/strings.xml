@@ -1521,7 +1521,7 @@
     <string name="settings_appearance_custom_chip_selection">Chip-Auswahl</string>
     <string name="settings_appearance_custom_chip_selection_subtitle">Akzentfüllung oder ruhige Oberflächenstufe</string>
     <string name="settings_appearance_custom_motion_style">Bewegung</string>
-    <string name="settings_appearance_custom_motion_style_subtitle">Panels sofort oder Standardübergänge</string>
+    <string name="settings_appearance_custom_motion_style_subtitle">Sofortige Panels, Standard-Übergänge oder expressive Bewegung</string>
     <string name="settings_appearance_custom_mono_values">Zahlenschrift</string>
     <string name="settings_appearance_custom_mono_values_subtitle">Festbreite für Werte und Zeitstempel</string>
     <string name="settings_appearance_custom_title_weight">Titelstärke</string>
@@ -1549,6 +1549,7 @@
     <string name="settings_appearance_custom_chip_surface">Oberfläche</string>
     <string name="settings_appearance_custom_motion_instant">Sofort</string>
     <string name="settings_appearance_custom_motion_standard">Standard</string>
+    <string name="settings_appearance_custom_motion_expressive">Expressiv</string>
     <string name="settings_appearance_custom_mono_on">Festbreite</string>
     <string name="settings_appearance_custom_mono_off">System</string>
     <string name="settings_appearance_custom_title_medium">Mittel</string>

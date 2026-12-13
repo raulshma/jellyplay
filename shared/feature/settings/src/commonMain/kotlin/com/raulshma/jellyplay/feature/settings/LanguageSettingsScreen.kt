@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -816,7 +818,7 @@ private fun SubtitleCustomColorRow(
     onClick: () -> Unit,
 ) {
     val shape = ShapeCache.smooth8
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -875,7 +877,7 @@ private fun SubtitleColorSheetList(
         itemsIndexed(SubtitleColor.entries, key = { _, color -> color.name }, contentType = { _, _ -> "color" }) { index, color ->
             val selected = color == selectedColor && customArgb == null
             val shape = LocalThemeAppearance.current.groupedShape(index, SubtitleColor.entries.size)
-            val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+            val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -1522,7 +1522,7 @@
     <string name="settings_appearance_custom_chip_selection">Sélection des puces</string>
     <string name="settings_appearance_custom_chip_selection_subtitle">Remplissage accentué ou palier de surface discret</string>
     <string name="settings_appearance_custom_motion_style">Animation</string>
-    <string name="settings_appearance_custom_motion_style_subtitle">Panneaux instantanés ou transitions standard</string>
+    <string name="settings_appearance_custom_motion_style_subtitle">Panneaux instantanés, transitions standard ou mouvement expressif</string>
     <string name="settings_appearance_custom_mono_values">Police des chiffres</string>
     <string name="settings_appearance_custom_mono_values_subtitle">Monospace pour les valeurs et horodatages</string>
     <string name="settings_appearance_custom_title_weight">Graisse des titres</string>
@@ -1550,6 +1550,7 @@
     <string name="settings_appearance_custom_chip_surface">Surface</string>
     <string name="settings_appearance_custom_motion_instant">Instantané</string>
     <string name="settings_appearance_custom_motion_standard">Standard</string>
+    <string name="settings_appearance_custom_motion_expressive">Expressif</string>
     <string name="settings_appearance_custom_mono_on">Monospace</string>
     <string name="settings_appearance_custom_mono_off">Système</string>
     <string name="settings_appearance_custom_title_medium">Moyen</string>

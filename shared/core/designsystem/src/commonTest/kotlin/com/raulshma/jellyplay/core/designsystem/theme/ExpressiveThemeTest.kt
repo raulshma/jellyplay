@@ -217,17 +217,19 @@ class ExpressiveThemeTest {
         assertEquals(280, ExpressiveMotionTokens.SURFACE_ENTER_MILLIS)
         assertEquals(180, ExpressiveMotionTokens.SURFACE_EXIT_MILLIS)
         assertEquals(400, ExpressiveMotionTokens.SCRUBBER_WAVE_MILLIS)
-        assertEquals(280, (DesignSystemMotionScheme.defaultEffectsSpec<Float>() as TweenSpec<*>).durationMillis)
-        assertEquals(120, (DesignSystemMotionScheme.fastEffectsSpec<Float>() as TweenSpec<*>).durationMillis)
-        assertEquals(180, (DesignSystemMotionScheme.slowEffectsSpec<Float>() as TweenSpec<*>).durationMillis)
-        assertEquals(280, (DesignSystemMotionScheme.defaultSpatialSpec<Float>() as TweenSpec<*>).durationMillis)
-        assertEquals(120, (DesignSystemMotionScheme.fastSpatialSpec<Float>() as TweenSpec<*>).durationMillis)
-        assertEquals(180, (DesignSystemMotionScheme.slowSpatialSpec<Float>() as TweenSpec<*>).durationMillis)
+        assertEquals(280, (ExpressiveLevelMotionScheme.defaultEffectsSpec<Float>() as TweenSpec<*>).durationMillis)
+        assertEquals(120, (ExpressiveLevelMotionScheme.fastEffectsSpec<Float>() as TweenSpec<*>).durationMillis)
+        assertEquals(180, (ExpressiveLevelMotionScheme.slowEffectsSpec<Float>() as TweenSpec<*>).durationMillis)
+        // Spatial slots are springs on the expressive level (ADR-0025
+        // decision 18) — only the effects slots keep the token tweens.
+        assertTrue(ExpressiveLevelMotionScheme.defaultSpatialSpec<Float>() is androidx.compose.animation.core.SpringSpec<*>)
+        assertTrue(ExpressiveLevelMotionScheme.fastSpatialSpec<Float>() is androidx.compose.animation.core.SpringSpec<*>)
+        assertTrue(ExpressiveLevelMotionScheme.slowSpatialSpec<Float>() is androidx.compose.animation.core.SpringSpec<*>)
         // Selection fold: expressive picks the design scheme, reduced still wins.
-        assertTrue(motionSchemeFor(ThemeVariant.EXPRESSIVE, suppressAnimations = false, reduceMotion = false) === DesignSystemMotionScheme)
+        assertTrue(motionSchemeFor(ThemeVariant.EXPRESSIVE, suppressAnimations = false, reduceMotion = false) === ExpressiveLevelMotionScheme)
         assertTrue(motionSchemeFor(ThemeVariant.EXPRESSIVE, suppressAnimations = true, reduceMotion = false) === ReducedMotionScheme)
         assertTrue(motionSchemeFor(ThemeVariant.EXPRESSIVE, suppressAnimations = false, reduceMotion = true) === ReducedMotionScheme)
-        assertTrue(motionSchemeFor(ThemeVariant.STANDARD, suppressAnimations = false, reduceMotion = false) === ExpressiveMotionScheme)
+        assertTrue(motionSchemeFor(ThemeVariant.STANDARD, suppressAnimations = false, reduceMotion = false) === RestrainedMotionScheme)
     }
     // Elevation posture (0 shadow/tonal/card) lives on the @Composable
     // helpers; the pure card-border width is pinned in ThemeVariantTest.

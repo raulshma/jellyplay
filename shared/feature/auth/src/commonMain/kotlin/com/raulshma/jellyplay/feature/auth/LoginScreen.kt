@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.auth
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -382,7 +384,7 @@ fun LoginScreen(
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
             ) {
-                val signInFocusState = rememberTvFocusState(focusedScale = 1.04f)
+                val signInFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                 Button(
                     onClick = { submit() },
                     enabled = !isLoggingIn,
@@ -409,7 +411,7 @@ fun LoginScreen(
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
             ) {
-                val quickConnectFocusState = rememberTvFocusState(focusedScale = 1.04f)
+                val quickConnectFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                 OutlinedButton(
                     onClick = onQuickConnect,
                     enabled = !isLoggingIn,

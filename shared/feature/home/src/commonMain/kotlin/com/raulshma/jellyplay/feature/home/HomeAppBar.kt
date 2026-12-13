@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -481,7 +485,7 @@ private fun SyncStatusIcon(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1_200, easing = LinearEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HOME_APP_BAR_ROTATION_MILLIS, LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "sync_draining_rotation",

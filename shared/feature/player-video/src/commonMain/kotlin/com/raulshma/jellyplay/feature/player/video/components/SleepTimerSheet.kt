@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -102,7 +104,7 @@ internal fun SleepTimerSheet(
             LazyColumn {
                 if (isActive) {
                     item {
-                        val cancelFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                        val cancelFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                         val shape = ShapeCache.smooth8
                         Row(
                             modifier = Modifier

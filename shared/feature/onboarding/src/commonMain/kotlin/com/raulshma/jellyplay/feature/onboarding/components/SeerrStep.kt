@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -132,7 +134,7 @@ fun SeerrStep(
     var password by remember { mutableStateOf("") }
     val isConnected = seerrPreferences.serverUrl.isNotBlank()
     val focusManager = LocalFocusManager.current
-    val skipFocusState = rememberTvFocusState(focusedScale = 1.04f)
+    val skipFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
 
     Column(
         modifier = modifier
@@ -307,7 +309,7 @@ fun SeerrStep(
 
             if (isConnected) {
                 Spacer(Modifier.height(4.dp))
-                val disconnectFocusState = rememberTvFocusState(focusedScale = 1.04f)
+                val disconnectFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

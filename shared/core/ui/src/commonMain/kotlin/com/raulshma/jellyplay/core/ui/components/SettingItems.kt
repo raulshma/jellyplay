@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.highlightPulseSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -69,7 +73,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
  * detail) can reuse the same focus/press-scale/bring-into-view/marquee machinery instead of
  * hand-rolling `ListItem` + `.clickable` rows that are invisible to the D-pad.
  *
- * Each item self-manages its own [FocusRequester] + [rememberTvFocusState] (focusedScale = 1.01f)
+ * Each item self-manages its own [FocusRequester] + [rememberTvFocusState] (focusedScale = AnimationTokens.TvFocusScaleRow)
  * + [tvFocusIndicator]; callers do NOT pass focus modifiers. Pass `highlighted = true` to grab
  * focus and scroll the item into view (used by deep-link/highlight flows).
  */
@@ -94,14 +98,7 @@ private fun rememberHighlightGlow(highlighted: Boolean): Float {
             highlightProgress.snapTo(1f)
             highlightProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = keyframes {
-                    durationMillis = 2500
-                    1f at 0 using FastOutSlowInEasing
-                    0.65f at 600 using FastOutSlowInEasing
-                    0.9f at 1200 using FastOutSlowInEasing
-                    0.4f at 1800 using FastOutSlowInEasing
-                    0f at 2500
-                }
+                animationSpec = highlightPulseSpec()
             )
         } else if (!highlighted) {
             hasAnimatedHighlight = false
@@ -222,7 +219,7 @@ private fun SettingListItemImpl(
     showChevron: Boolean,
     onClick: () -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
 
     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error
@@ -409,7 +406,7 @@ private fun SettingToggleItemImpl(
     onCheckedChange: (Boolean) -> Unit,
     onClick: (() -> Unit)?,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
     val confirmHaptic = rememberConfirmHaptic()
     // Icon does NOT tint on check (V-56): the Switch already carries the

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.animateColorAsState
@@ -890,7 +892,7 @@ fun CompanionControlBar(
             }
 
             // Seek Back
-            val seekBackFocusState = rememberTvFocusState(focusedScale = 1.1f)
+            val seekBackFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             IconButton(
                 onClick = onSeekBack,
                 modifier = Modifier
@@ -906,7 +908,7 @@ fun CompanionControlBar(
             }
 
             // Play/Pause Floating Circle
-            val playPauseFocusState = rememberTvFocusState(focusedScale = 1.08f)
+            val playPauseFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
             FloatingActionButton(
                 onClick = onPlayPause,
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -924,7 +926,7 @@ fun CompanionControlBar(
             }
 
             // Seek Forward
-            val seekForwardFocusState = rememberTvFocusState(focusedScale = 1.1f)
+            val seekForwardFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             IconButton(
                 onClick = onSeekForward,
                 modifier = Modifier
@@ -993,8 +995,8 @@ private fun CompanionHeaderRow(
             }
         }
 
-        val rotateFocusState = rememberTvFocusState(focusedScale = 1.1f)
-        val disconnectFocusState = rememberTvFocusState(focusedScale = 1.05f)
+        val rotateFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+        val disconnectFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically

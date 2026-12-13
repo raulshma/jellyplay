@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.audio
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -106,7 +108,7 @@ internal fun LyricsOverlay(
     onLyricsOffsetChange: (Long) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
-    val searchFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val searchFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val hasSyncedLyrics = lyrics.any { it.timeMs > 0 }
     val scrimBrush = remember {
         Brush.verticalGradient(

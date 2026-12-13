@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -693,7 +695,7 @@ fun SubtitleStyleControls(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                val resetFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val resetFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 FilterChip(
                     selected = false,
                     onClick = { onReset() },
@@ -959,7 +961,7 @@ internal fun SubtitleStyleChip(
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.05f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     FilterChip(
         selected = selected,
         enabled = enabled,

@@ -165,6 +165,7 @@ fun CatchUpScreen(
                             ) {
                                 PosterCard(
                                     item = item,
+                                    sharedElementKey = "poster_${item.id}",
                                     imageUrl = artwork.poster(item),
                                     fallbackUrls = remember(item.id) { listOf(artwork.backdrop(item)) },
                                     onClick = { onOpenItem(item.id) },

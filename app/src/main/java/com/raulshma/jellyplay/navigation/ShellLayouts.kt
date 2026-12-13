@@ -208,7 +208,7 @@ internal fun TvContent(
                 onNowPlayingClick = onNowPlayingClick,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    MainNavDisplay(shellParams = shellParams)
+                    MainNavDisplay(shellParams = shellParams, isTv = true)
                     // TV mini-player transport: the drawer's "Now Playing" row only opens the
                     // full player, so without this overlay backgrounded audio has no D-pad-
                     // reachable pause/skip/close bar on TV. The components are already TV-aware

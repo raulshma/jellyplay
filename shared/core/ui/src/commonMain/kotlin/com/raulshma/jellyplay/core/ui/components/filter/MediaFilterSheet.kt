@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components.filter
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -342,7 +344,7 @@ fun MediaFilterSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor,
                 )
-                val resetFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val resetFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 val resetInteractionSource = remember { MutableInteractionSource() }
                 val isResetPressed by resetInteractionSource.collectIsPressedAsState()
                 val resetScale by animateFloatAsState(
@@ -633,7 +635,7 @@ fun MediaFilterSheet(
             Spacer(modifier = Modifier.height(32.dp))
 
             // ── Apply button ──
-            val applyFocusState = rememberTvFocusState(focusedScale = 1.05f)
+            val applyFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
             val applyInteractionSource = remember { MutableInteractionSource() }
             val isApplyPressed by applyInteractionSource.collectIsPressedAsState()
             val applyScale by animateFloatAsState(

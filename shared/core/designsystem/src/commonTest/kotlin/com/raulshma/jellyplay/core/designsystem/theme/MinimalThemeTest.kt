@@ -232,7 +232,7 @@ class MinimalThemeTest {
         // The shared default is untouched.
         assertTrue(
             motionSchemeFor(ThemeVariant.STANDARD, suppressAnimations = false, reduceMotion = false) ===
-                ExpressiveMotionScheme,
+                RestrainedMotionScheme,
         )
     }
 

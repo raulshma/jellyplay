@@ -1522,7 +1522,7 @@
     <string name="settings_appearance_custom_chip_selection">标签选择</string>
     <string name="settings_appearance_custom_chip_selection_subtitle">强调色填充或低调的表面层级</string>
     <string name="settings_appearance_custom_motion_style">动效</string>
-    <string name="settings_appearance_custom_motion_style_subtitle">即时面板或标准过渡</string>
+    <string name="settings_appearance_custom_motion_style_subtitle">即时面板、标准过渡或富有表现力的动效</string>
     <string name="settings_appearance_custom_mono_values">数字字体</string>
     <string name="settings_appearance_custom_mono_values_subtitle">数值和时间戳使用等宽字体</string>
     <string name="settings_appearance_custom_title_weight">标题粗细</string>
@@ -1550,6 +1550,7 @@
     <string name="settings_appearance_custom_chip_surface">表面</string>
     <string name="settings_appearance_custom_motion_instant">即时</string>
     <string name="settings_appearance_custom_motion_standard">标准</string>
+    <string name="settings_appearance_custom_motion_expressive">表现力</string>
     <string name="settings_appearance_custom_mono_on">等宽</string>
     <string name="settings_appearance_custom_mono_off">系统</string>
     <string name="settings_appearance_custom_title_medium">中等</string>

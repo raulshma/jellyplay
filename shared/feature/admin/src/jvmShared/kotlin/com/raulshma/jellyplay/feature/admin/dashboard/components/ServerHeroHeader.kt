@@ -1,5 +1,11 @@
 package com.raulshma.jellyplay.feature.admin.dashboard.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -66,9 +72,9 @@ fun ServerHeroHeader(
 ) {
     val surface = MaterialTheme.colorScheme.surface
 
-    val restartFocusState = rememberTvFocusState(focusedScale = 1.05f)
-    val shutdownFocusState = rememberTvFocusState(focusedScale = 1.04f)
-    val scanFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val restartFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
+    val shutdownFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
+    val scanFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     val reducedMotion = LocalReducedMotion.current
     // Server status pulse is a continuous two-channel infinite animation. In
@@ -81,7 +87,7 @@ fun ServerHeroHeader(
             initialValue = 0.4f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(900, easing = { AlphaEasing.transform(it) }),
+                animation = loopTweenSpec(LoopMotionTokens.SERVER_STATUS_PULSE_MILLIS, AlphaEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulseAlpha",
@@ -90,7 +96,7 @@ fun ServerHeroHeader(
             initialValue = 0.85f,
             targetValue = 1.15f,
             animationSpec = infiniteRepeatable(
-                animation = tween(900, easing = { AlphaEasing.transform(it) }),
+                animation = loopTweenSpec(LoopMotionTokens.SERVER_STATUS_PULSE_MILLIS, AlphaEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulseScale",

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -105,7 +107,7 @@ internal fun PersonItem(
         label = "personScale",
     )
 
-    val personFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val personFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

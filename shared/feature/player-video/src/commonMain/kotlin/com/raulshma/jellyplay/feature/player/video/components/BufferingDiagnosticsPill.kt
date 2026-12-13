@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import androidx.compose.ui.unit.IntOffset
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -87,15 +89,18 @@ fun BufferingDiagnosticsPill(
         }
     }
 
+    // Player chrome rides the effects tokens (ADR-0025 decision 12).
+    val pillFade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val pillSlide = MaterialTheme.motionScheme.fastEffectsSpec<IntOffset>()
     AnimatedVisibility(
         visible = isBuffering && showPill,
-        enter = fadeIn(tween(180, easing = AlphaEasing)) + slideInVertically(
+        enter = fadeIn(pillFade) + slideInVertically(
             initialOffsetY = { 20 },
-            animationSpec = tween(180, easing = AlphaEasing),
+            animationSpec = pillSlide,
         ),
-        exit = fadeOut(tween(150, easing = AlphaEasing)) + slideOutVertically(
+        exit = fadeOut(pillFade) + slideOutVertically(
             targetOffsetY = { 10 },
-            animationSpec = tween(150, easing = AlphaEasing),
+            animationSpec = pillSlide,
         ),
         modifier = modifier,
     ) {

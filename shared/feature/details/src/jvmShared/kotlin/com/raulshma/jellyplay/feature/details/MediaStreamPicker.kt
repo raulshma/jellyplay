@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -886,7 +888,7 @@ internal fun QuickInfoPill(
     onClick: (() -> Unit)? = null,
     containerColor: Color? = null,
 ) {
-    val pillFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val pillFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val resolvedContainerColor = containerColor
         ?: if (onClick != null) actionablePillContainerColor() else restingPillContainerColor()
     // Foreground pairs with the container: the vivid primary fill takes

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.albumdetail
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -290,9 +292,9 @@ private fun AlbumDetailContent(
 
                     Spacer(Modifier.height(16.dp))
 
-                    val playAllFocusState = rememberTvFocusState(focusedScale = 1.04f)
-                    val instantMixFocusState = rememberTvFocusState(focusedScale = 1.1f)
-                    val downloadAlbumFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                    val playAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
+                    val instantMixFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+                    val downloadAlbumFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

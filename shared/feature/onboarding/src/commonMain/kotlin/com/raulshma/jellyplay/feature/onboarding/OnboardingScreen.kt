@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.onboarding
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -415,7 +417,7 @@ private fun OnboardingBottomBar(
 ) {
     val isTv = LocalTvMode.current
     val nextFocusRequester = remember { FocusRequester() }
-    val nextFocusState = rememberTvFocusState(focusedScale = 1.04f)
+    val nextFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
 
     LaunchedEffect(Unit) {
         if (isTv) nextFocusRequester.tryRequestFocus("onboarding_next")

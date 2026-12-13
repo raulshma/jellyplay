@@ -111,8 +111,13 @@ enum class SeekActiveKind { PRIMARY, PRIMARY_CONTAINER }
 /** Direct Play badge: legacy primary wash, Expressive admin plum, or the hairline accent badge (Minimal). */
 enum class DirectPlayBadgeKind { LEGACY, ADMIN, HAIRLINE_ACCENT }
 
-/** Motion posture: shared expressive scheme, the design-system token scheme, or instant (no motion). */
-enum class MotionKind { DEFAULT, DESIGN_SYSTEM, INSTANT }
+/**
+ * Motion expressiveness level (ADR-0025 decision 18): RESTRAINED rows keep
+ * the calm scheme character, EXPRESSIVE rows get bounce-capable spatial
+ * springs + emphasized effects, INSTANT rows pin the reduced scheme by
+ * identity (Minimal — a user cannot customize out of it).
+ */
+enum class MotionLevel { RESTRAINED, EXPRESSIVE, INSTANT }
 
 /** Full-bleed app background: flat scheme colour, or one of the two gradient variants. */
 enum class BackdropBrushKind { NONE, SYNTHWAVE, AURORA }
@@ -399,10 +404,10 @@ data class ChromeExtrasTokens(
 
 /** Motion posture declaration; INSTANT is the ReducedMotionScheme pinned by identity. */
 data class MotionTokens(
-    val kind: MotionKind = MotionKind.DEFAULT,
+    val level: MotionLevel = MotionLevel.RESTRAINED,
 ) {
     /** Panels open immediately (T3 Code's default): zeroed cascade delays/durations. */
-    val instant: Boolean get() = kind == MotionKind.INSTANT
+    val instant: Boolean get() = level == MotionLevel.INSTANT
 }
 
 /** Registry facts about a variant (the former ThemeVariant computed props). */

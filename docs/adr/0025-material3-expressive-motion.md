@@ -1,0 +1,304 @@
+# ADR-0025: Material 3 Expressive motion — one system-wide design
+
+Status: Accepted (design record — grill-with-docs session closed on explicit
+user acceptance, Q21 = A; stages 1–4 implemented in-tree on the same
+acceptance ("Implement complete"), see "Implementation record"). Facts in
+"Context" were verified against the tree at `dev/v0.12.0` (9efbf2559).
+
+## Context (verified current state, not decisions)
+
+JellyPlay already runs a Material 3 motion scheme; this effort completes and
+unifies it rather than introducing it.
+
+- **Scheme**: `JellyPlayTheme` provides `MaterialExpressiveTheme` with a
+  custom `ExpressiveMotionScheme` (`Motion.kt`): spatial springs
+  `DampingRatioNoBouncy` × Medium/High/MediumLow stiffness; effects tweens
+  350/250/500 ms (`FancyTransitionEasing` / `FastInvokeEasing`).
+  `ReducedMotionScheme` is snap spatial + 0 ms effects. The EXPRESSIVE
+  variant paints its own `DesignSystemMotionScheme` (token durations).
+- **Variant axis**: `MotionKind { DEFAULT, DESIGN_SYSTEM, INSTANT }` is a
+  token on the `ThemeAppearance` row (ADR-0024). MINIMAL is INSTANT by
+  identity (ADR-0023) — its user cannot opt back into motion. Advanced
+  customization adds user `MotionStylePreference` STANDARD/INSTANT over the
+  row. Ten theme variants share this one axis.
+- **ONE flag fold**: `LocalPerformanceConfig` (resolved posture:
+  `suppressAnimations` + reduce-motion accessibility flag) derives both the
+  scheme (`motionSchemeFor`) and the `LocalReducedMotion` compat guard, so
+  scheme-reading sites and guarded sites cannot disagree
+  (`LocalMotionFlags.kt`).
+- **Navigation**: phone/TV `NavDisplay` funnels all three specs (forward,
+  pop, predictive pop) through `DefaultNavTransitionPolicy`
+  (`NavTransitionPolicy.kt`): FADE (ambient/fullscreen), DETAIL_PUSH/POP
+  (slide 1/12 width), MODAL_PUSH/POP (slide 1/6 height, medium-bouncy
+  spring), TAB_SWITCH (200 ms fade), DEFAULT_PUSH/POP (1/8–1/18 slides).
+  Desktop shell has its own scaffold — not yet audited here.
+- **Adoption census** (`app/src` + `shared` + `apps/desktop/src`, grep):
+  `MaterialTheme.motionScheme` 138 files / 448 hits;
+  `AnimatedContent|AnimatedVisibility` 114 files / 326;
+  `animate*AsState|animateContentSize` 105 files / 322;
+  reduced-motion guards 80 files / 360;
+  shared-element (`sharedElement(`/`animateBounds`) 9 files (mini-player ↔
+  audio player, library → detail artwork threading, `MediaCardScaffold`).
+- **Residue (hand-rolled motion outside the scheme)**: `tween(`/`spring(`
+  literals 35 files / 84 hits; `durationMillis` literals 14 files / 22 hits
+  (concentrated in player overlays, home, onboarding);
+  `rememberInfiniteTransition` 18 files; `Animatable` 17 files / 62 hits.
+  Some of this is legitimate bespoke motion (gesture overlays, Ken Burns,
+  vinyl peek); the line between legitimate bespoke and drift is undecided.
+- **Surface area**: 26 feature modules (`shared/feature/*`: home, details,
+  library, search, music, livetv, player-video/audio/live/book, downloads,
+  settings, admin, editor, auth, onboarding, photos, requests, arrqueue,
+  calendar, insights, newsletter, shortcuts, subtitle-tester, syncplay,
+  shell) across phone, TV, and desktop shells.
+
+## Scope contract
+
+Settled by Q1 (user answer "A", this grill session):
+
+- **Artifact boundary (this grill)**: this ADR as the complete motion
+  design, flipped Draft → Final only on explicit user acceptance, with
+  pointers added at Final to `CONTEXT.md` (index), `GLOSSARY.md` (motion
+  vocabulary/defect rule), and `CODING_STANDARDS.md` (review-stage rules)
+  as those files require. No runtime code, tests, or device-QA execution
+  belongs to this grill.
+- **Done means (this grill)**: every branch of the decision tree below is
+  settled in writing here, the scope contract is accepted verbatim, and
+  the user explicitly accepts the Final text. Nothing outside that
+  checklist is a completion dependency. **Accepted** — Q21 = A (this
+  grill session); this record is Final, with pointers landed in
+  `CONTEXT.md`, `GLOSSARY.md`, and `CODING_STANDARDS.md`.
+- **Staged implementation (deferred proposals, NOT approved by accepting
+  this ADR)**: (1) tokens + navigation, (2) shared components,
+  (3) per-feature audits, (4) player / TV / desktop passes. Each stage
+  returns for its own approval before any code work starts. Accepting
+  this record never approves a later stage.
+
+## Decision tree (open branches, in dependency order)
+
+1. Scope boundary and staging (Q1).
+2. Expressiveness philosophy — SETTLED (decision 2): expressiveness is a
+   variant-dialed appearance token, not one global baseline.
+3. Token layer — SETTLED (decision 3): named motion tokens, one home in
+   designsystem; features/core:ui consume, never declare.
+4. Navigation and layout — PARTLY SETTLED (decisions 4–5): canonical M3
+   transition vocabulary + progress-driven predictive pop. Open
+   sub-decisions: sheet/dialog entrances (with branch 6), desktop window
+   transitions (branch 8). Sheet/dialog entrances settled (decision 8).
+5. Shared-element / container-transform coverage — SETTLED (decision 6).
+6. Component interactions — SETTLED (decisions 7–11).
+7. Player surfaces — SETTLED (decisions 12–14).
+8. TV and desktop divergence — SETTLED (decisions 15–16).
+9. Accessibility and performance gates — SETTLED (decisions 17, 19).
+10. Theme-variant interaction — SETTLED (decisions 2, 17–18): discrete
+    three-level dial on the appearance row; EXPRESSIVE row = expressive,
+    MINIMAL = instant, other eight rows = restrained.
+11. Governance — SETTLED (decisions 19–20): shrinking-allowlist ratchet,
+   pure test pins, document pointers at Final, device-QA pass in stage 4.
+
+## Settled decisions
+
+1. **Scope/staging (Q1 = A)**: spec-first grill producing this ADR;
+   implementation, if pursued, lands in four separately approved stages
+   (tokens+navigation → shared components → per-feature audits →
+   player/TV/desktop). See "Scope contract".
+2. **Variant-dialed expressiveness (Q2 = C)**: there is no single global
+   expressiveness baseline. Expressiveness level is an appearance token on
+   the `ThemeAppearance` row (ADR-0024): restrained rows (STANDARD and
+   friends) keep today's calm `NoBouncy` character, the EXPRESSIVE variant
+   goes fully expressive (bounce-capable springs, morphs, stagger where
+   they carry meaning), and Advanced customization can move the dial like
+   the other nine bundle characteristics. Existing overrides still win
+   over the dial: MINIMAL/INSTANT rows, reduce-motion, and performance
+   suppression force instant motion regardless of level. Token shape
+   (levels vs the current 3-value `MotionKind`) is settled at branch 10.
+3. **Named motion tokens, one home (Q3 = A)**: the fixed 6-slot
+   `MotionScheme` stays as the coarse default/fast/slow × spatial/effects
+   roles. Finer roles (slide, modal, shared-element bounds, emphasis, …)
+   are named tokens declared once in designsystem (`Motion.kt` is today's
+   seed: `expressiveSlideSpec`, `modalSpringSpec`,
+   `sharedElementBoundsSpec`), each resolving its restrained ↔ expressive
+   parameters from the decision-2 dial. Core:ui policies and features
+   consume tokens; declaring `tween`/`spring`/duration literals at a call
+   site is the defect this ADR exists to prevent (the residue census in
+   Context is the cleanup list; legitimate bespoke loops are re-homed as
+   named tokens, not exempted by convention). Concrete easing/spring/
+   duration values per role are stage-1 implementation detail under this
+   rule, pinned by tests where they are pure folds.
+4. **Canonical Material 3 navigation vocabulary (Q4 = B)**: the bespoke
+   fraction set (detail 1/12, modal 1/6, default 1/8–1/18, tab 200 ms fade)
+   is replaced by Google's canonical transitions, parameterized by the
+   decision-2 dial through decision-3 tokens: hierarchical push/pop uses
+   emphasized shared-axis X (slide + fade); tab switches and other
+   non-hierarchical destination changes use fade-through; modals use
+   vertical shared-axis; ambient/fullscreen immersive hosts keep plain
+   fade. The pure policy fold may survive as the classifier that picks a
+   canonical kind — the bespoke kinds/fractions do not. This is a
+   deliberate behaviour change on every journey, not a retune.
+5. **Progress-driven predictive pop (Q5 = A)**: for hierarchical pushes
+   the back gesture scrubs the shared-axis X exit (underlying screen in
+   parallax/fade); release past threshold commits, early release reverses.
+   Tabs, ambient, and fullscreen hosts do not scrub (fade/fade-through).
+   Reduced-motion/performance suppression forces instant pops with no
+   scrub. Stage 1 verifies `NavDisplay` progress support; the behaviour
+   contract above is the spec regardless of the mechanism found.
+6. **Container transform as the card → detail default (Q6 = A)**: where a
+   tapped card and its detail destination share a stable artwork identity,
+   the artwork morphs via the shared-element bounds token (decision 3)
+   while the remainder follows shared-axis/fade-through; the mini-player
+   ↔ player morph extends on the same terms. Where no stable identity
+   exists (recycled lazy items without a settled key, placeholder source/
+   crop swaps, episode rows, TV focus paths that cannot hold the element),
+   the journey falls back to shared-axis/fade-through — never a wrong
+   morph. Conversely, a morph never runs under reduced-motion/performance
+   suppression or an INSTANT row: the theme scheme/token collapse covers
+   it, no call-site guard.
+7. **Two-tier component interaction contract (Q7 = A)**: Tier 1 — Material 3
+   built-in components (buttons, switches, sliders, navigation indicators,
+   sheets/dialogs/menus when built-in) are never overridden; their motion
+   follows the dial-parameterized scheme. Tier 2 — custom components
+   (cards, rows, custom chips, navigation pills, list items) consume
+   named interaction tokens (press scale/alpha, selected-state morph)
+   through one chrome implementation per component class, generalizing
+   `CardChrome`. Per-site values (0.96 episode card vs 0.98 compact row vs
+   static Seerr row) survive only as declared token parameters with a
+   stated reason. Hover is desktop's tier-2 concern (branch 8).
+8. **Canonical overlay entrances per surface (Q8 = A)**: tier-1 built-ins
+   keep Google's shapes, dial-driven — bottom sheets slide up + fade,
+   dialogs fade + slight scale-in, menus fade/scale from anchor, snackbars
+   slide up + fade. Tier-2 custom sheets/docks/peek consume named
+   entrance tokens in the same shapes (slide along entry axis + fade,
+   scrim on fast effects, exit faster than entrance). The dial moves
+   travel and bounce (restrained: calm modal settle; expressive: visible
+   medium-bouncy settle). INSTANT rows/reduced motion flatten all of it
+   via the scheme collapse.
+9. **List/grid entrances: one-scalar reveal, capped stagger (Q9 = A)**: the
+   `detailEntrance`/`rememberDetailEntrance` pattern (one shared scalar,
+   alpha + rise, gated on data arrival) generalizes as the token-driven
+   entrance for first mount. Restrained dial = synchronous reveal;
+   expressive dial = capped per-index stagger on the same scalar, first
+   batch only. Scrolled-in/recycled items appear settled, never
+   re-animated. Post-arrival placement (insert/remove/reorder) uses
+   `animateItem` on the spatial token.
+10. **In-screen state transitions fade through (Q10 = A)**: state changes
+    with no spatial hierarchy (loading/skeleton → content, content →
+    empty/error, tab/segment/filter switches, artwork placeholder →
+    loaded) use `AnimatedContent` fade-through on the effects tokens —
+    never slides. The content-wins rule stands: refresh/append over
+    existing content never replays the loading entrance. Skeleton and
+    image swaps crossfade on the fast effects token.
+11. **Size changes morph by default (Q11 = A)**: containers whose size
+    changes in place (pills, bars, chip rows, cards, expand/collapse
+    regions) animate via `animateContentSize` on the spatial token, with
+    axis expand + fade for expand/collapse. The no-clip variant is used
+    only where a token declares overflow-safe resizing. Lazy-list reflow
+    stays `animateItem` (decision 9). The dial sets settle character.
+12. **Players are a tempered-motion zone (Q12 = A)**: chrome enters/exits
+    on fade ± small slide via effects tokens; the expressive dial may
+    spring chrome settle slightly but never bounces transport or seek
+    feedback. Gesture-driven feedback (seek scrub, volume/brightness,
+    drags) follows the pointer 1:1 with no spring lag while touching and
+    settles on the spatial token on release. Functional progress
+    (countdowns, buffering, seek position) moves under every dial — it
+    carries information. Navigation into players stays plain fade
+    (decision 4); the mini-player morph is decision 6.
+13. **Loops are named tokens with static fallbacks (Q13 = A)**: every
+    `rememberInfiniteTransition` becomes a named loop token classified
+    decorative (Ken Burns, vinyl rotation, hero drift, shimmer — freezes
+    to a static frame under suppression; skeleton flattens), informational
+    (cast pulse, pause-idle — degrades to static state, information
+    intact), or functional (loading/buffering — tier-1 built-in behaviour).
+    The dial may enrich decorative loops but never un-freezes them under
+    reduce-motion/performance/INSTANT.
+14. **No in-app exemptions (Q14 = A)**: PiP window motion is platform-owned
+    (app supplies source-rect hint; in-window state swaps are instant) and
+    is documented as outside app control, not an exemption. The dream
+    screensaver follows decisions 12–13 fully — under suppression Ken
+    Burns freezes and slideshow transitions snap via scheme collapse. No
+    future ambient surface opts out by declaring itself ambient.
+15. **TV: same system, tempered execution (Q15 = A)**: canonical kinds
+    (decision 4) on fast tokens; no stagger, no container morph, no press
+    scale on TV. Focus feedback is a fast non-layout token (scale/border/
+    glow, generalizing `FocusIndicator` + card focus 1.03). Drawer slides
+    canonically and rigidly. No predictive pop — remote back is a commit.
+16. **Desktop: same kinds, desktop chrome (Q16 = A)**: decision-4 kinds map
+    onto the desktop rail scaffold seams (stage 4); rail selection morphs
+    on the size token; hover is a tier-2 interaction token (decision 7);
+    window placement/maximize stays functional and instant (window
+    manager owns that surface); no predictive pop (Esc/Alt+Left commit);
+    desktop video follows decision 12.
+17. **One suppression fold is the sole authority (Q17 = A)**: precedence
+    INSTANT row → user INSTANT customization → resolved posture
+    (performance suppression OR reduce-motion accessibility) →
+    expressiveness dial. All motion classes collapse through this fold.
+    Declared non-suppressions: functional progress keeps indicating, and
+    direct-manipulation tracking (finger-followed scrub/drag) still tracks.
+    Granular performance overrides are inputs to the fold, never parallel
+    call-site gates.
+18. **Three discrete levels replace `MotionKind` semantics (Q18 = A)**:
+    RESTRAINED (today's DEFAULT character) / EXPRESSIVE (bounce-capable
+    spatial springs, emphasized effects; the EXPRESSIVE variant's token
+    durations fold into this level's definition) / INSTANT (snap + 0 ms).
+    One axis drives tier-1 scheme selection and tier-2 role tokens alike.
+    Variant mapping: EXPRESSIVE row → EXPRESSIVE, MINIMAL → INSTANT, the
+    other eight rows → RESTRAINED. Customization gains an EXPRESSIVE
+    choice beside STANDARD/INSTANT; an INSTANT row cannot be customized
+    out of instant (decision 17 precedence, ADR-0023).
+19. **Frame/composition budget = structural constraints + device QA
+    (Q19 = A)**: no per-item animation state in lazy lists (one scalar per
+    screen/list); continuous values read in draw phase where the pattern
+    allows; caps live in tokens pinned by pure tests; infinite loops only
+    as decision-13 tokens, paused when their surface is not visible.
+    Stage 4 runs a phone + TV device pass per
+    `docs/e2e/device-qa-protocol.md` reporting jank qualitatively — no
+    numeric fps budget in this ADR.
+20. **Ratchet governance (Q20 = A)**: a source-scan guard test (stage 1)
+    bans new `tween`/`spring`/duration literals outside the designsystem
+    token home, against an allowlist seeded from today's residue census
+    that only shrinks across stages; growing it requires amending this
+    ADR. Pure tests pin level folds, token resolution, and policy kinds.
+    At Final: `CONTEXT.md`, `GLOSSARY.md`, and `CODING_STANDARDS.md`
+    pointers land per the scope contract.
+
+## Implementation record (stages 1–4, landed in-tree)
+
+- **Stage 1 (tokens + navigation)**: `MotionLevel` { RESTRAINED,
+  EXPRESSIVE, INSTANT } replaces `MotionKind`; `RestrainedMotionScheme`
+  preserves the former default character byte-for-byte,
+  `ExpressiveLevelMotionScheme` carries bounce springs + token-duration
+  emphasized effects; named role tokens `sharedAxisSpec(level)`,
+  `modalSpringSpec(level)`, `sharedElementBoundsSpec(level)` in
+  `Motion.kt`; customization gains EXPRESSIVE (spec row, settings label
+  in 9 locales, catalog regenerated); canonical nav kinds (shared-axis X,
+  fade-through, vertical modal, fade) behind the same pure policy fold;
+  TV tempers via fast tokens; predictive pop returns the shared-axis pop
+  transform — Nav3 scrubs it by gesture progress (verified against the
+  1.2.2 default spec, which ignores the progress Int the same way).
+- **Stage 2 (components)**: `AnimationTokens` moved to designsystem (one
+  home); lazy placement spec resolves through the scheme; TV focus
+  scales are class tokens (`TvFocusScale*`) at all ~100 former literal
+  sites; `CardChrome` already defaults to token + scheme.
+- **Stage 3 (per-feature morphs)**: detail-bound `PosterCard` hosts that
+  lacked keys (CatchUp, LeavingSoon, Favorites, StudioDetail, franchise,
+  related/similar/collection rows, newsletter) now pass
+  `poster_<id>`, matching `DetailBody`. TV scope is null by construction.
+  Music album/artist and photo journeys keep the decision-6 fallback:
+  their destinations have no plumbed shared element, so no stable
+  identity exists to morph — recorded here, not silently dropped.
+  PersonDetail mixed-aspect cards likewise stay fallback.
+- **Stage 4 (players/TV/desktop)**: every player/home/onboarding/
+  overflow/screensaver loop and chrome spec re-homed to tokens
+  (`loopTweenSpec`/`fadeTweenSpec`/`delayedTweenSpec` +
+  `LoopMotionTokens`); PauseIdle no longer composes its transition under
+  suppression; desktop NavDisplay wired to the same policy/mapper plus a
+  `SharedTransitionLayout`; screensaver follows decisions 13–14.
+- **Governance**: `MotionTokenRatchetTest` (core:ui jvmTest) — zero
+  spec literals outside `Motion.kt` as landed; the allowlist is empty,
+  so any future literal fails CI with no seeded residue to hide behind.
+- **Still deferred, honestly**: the stage-4 device-QA pass (decision 19)
+  has NOT run — no device in the implementing session; predictive scrub
+  and container morphs are compile/unit-verified only. Music/photo
+  morph plumbing (above) remains future work under the fallback rule.
+- Risks carried knowingly: canonical navigation replacement (decision 4)
+  is a visible behaviour change on every journey; container morphs
+  (decision 6) are the highest-fragility surface (lazy recycling, image
+  identity) and are guarded by the fallback rule.

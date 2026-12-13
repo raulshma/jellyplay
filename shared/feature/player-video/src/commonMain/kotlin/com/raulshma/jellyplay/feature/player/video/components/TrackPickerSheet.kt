@@ -42,7 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.verticalWrapAround
@@ -134,7 +134,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.TrackPickerSection(
             icon = icon,
             trailing = if (resetAction != null) {
                 {
-                    val resetFocusState = rememberTvFocusState(focusedScale = 1.04f)
+                    val resetFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                     Row(
                         modifier = Modifier
                             .tvFocusIndicator(resetFocusState, CircleShape)

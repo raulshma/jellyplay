@@ -388,7 +388,7 @@
     <string name="settings_appearance_custom_chip_selection">Chip selection</string>
     <string name="settings_appearance_custom_chip_selection_subtitle">Accent fill or quiet surface step</string>
     <string name="settings_appearance_custom_motion_style">Motion</string>
-    <string name="settings_appearance_custom_motion_style_subtitle">Instant panels or standard transitions</string>
+    <string name="settings_appearance_custom_motion_style_subtitle">Instant panels, standard transitions, or expressive motion</string>
     <string name="settings_appearance_custom_mono_values">Number font</string>
     <string name="settings_appearance_custom_mono_values_subtitle">Monospace for values and timestamps</string>
     <string name="settings_appearance_custom_title_weight">Title weight</string>
@@ -416,6 +416,7 @@
     <string name="settings_appearance_custom_chip_surface">Surface</string>
     <string name="settings_appearance_custom_motion_instant">Instant</string>
     <string name="settings_appearance_custom_motion_standard">Standard</string>
+    <string name="settings_appearance_custom_motion_expressive">Expressive</string>
     <string name="settings_appearance_custom_mono_on">Mono</string>
     <string name="settings_appearance_custom_mono_off">System</string>
     <string name="settings_appearance_custom_title_medium">Medium</string>

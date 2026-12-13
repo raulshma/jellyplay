@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import com.raulshma.jellyplay.feature.player.video.PlatformBitmap
 import androidx.compose.foundation.rememberScrollState
@@ -449,7 +451,7 @@ internal fun PlayerControls(
     val tvMetadataFocusRequester = remember { FocusRequester() }
     // The ⋮ button: restored when the overflow panel is dismissed.
     val tvMoreOptionsFocusRequester = remember { FocusRequester() }
-    val tvBackFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val tvBackFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
     LaunchedEffect(bottomLeftScrollState) {
         snapshotFlow { bottomLeftScrollState.isScrollInProgress }
@@ -699,9 +701,9 @@ internal fun PlayerControls(
                 // still carries the verbs); the play button always renders.
                 // The control-layout pref's SWAPPED_SEEK arm mirrors the row
                 // (next | play | prev); DEFAULT keeps prev | play | next.
-                val tvPreviousEpisodeFocusState = rememberTvFocusState(focusedScale = 1.08f)
-                val tvPlayPauseFocusState = rememberTvFocusState(focusedScale = 1.08f)
-                val tvNextEpisodeFocusState = rememberTvFocusState(focusedScale = 1.08f)
+                val tvPreviousEpisodeFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
+                val tvPlayPauseFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
+                val tvNextEpisodeFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
                 val previousEpisodeButton: @Composable () -> Unit = {
                     if (showPrevNextButtons) {
