@@ -28,8 +28,23 @@ interface AndroidSurfaceProvider {
     /**
      * Optionally reparents the engine's native subtitle `View`(s) into an
      * app-supplied [host] pinned outside the pinch/crop transform (ExoPlayer's
-     * zoom-safe NATIVE_PINNED strategy). Pass `null` to revert to default
+     * zoom-safe NATIVE_PINNED strategy). The engine sizes the views to its
+     * video rect inside the host (not full-host MATCH_PARENT) so their native
+     * frame geometry — libass frame size, fractional positions — stays
+     * identical to the unzoomed rendering. Pass `null` to revert to default
      * in-frame parenting. Engines without a reparentable subtitle view no-op.
+     *
+     * Host requirements: the engine adds views WITHOUT explicit layout
+     * params (the host generates its own params type — a foreign
+     * `FrameLayout.LayoutParams` handed to a non-FrameLayout parent would
+     * fail its `onLayout` cast), then applies the video rect through
+     * whatever the generated params support: size always; left/top margins
+     * on any [ViewGroup.MarginLayoutParams] host (the screen composits a
+     * `FrameLayout`, which also receives physical `Gravity.LEFT|TOP` for the
+     * margin anchor); gravity only on `FrameLayout` params. A host whose
+     * params are neither margin- nor gravity-bearing gets exact sizing
+     * without the rect offset — pass a `FrameLayout` (the only implementation
+     * today) for full rect pinning.
      */
     fun setExternalSubtitleHost(host: ViewGroup?) {}
 }

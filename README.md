@@ -207,7 +207,7 @@ Click any section to expand. The full feature list is preserved — collapsed on
 - **Subtitle sync preview** — bidirectional live preview with a cue stack of the played range and an offset slider (±30 s) so you can dial in delay before committing; malformed-track detection gates cue accumulation until a valid track is active
 - **Provider subtitle upload** — persist externally-fetched subtitles back to the Jellyfin server via upload, so they're available across devices
 - **Provider subtitles work offline** — a streaming subtitle store persists downloaded provider subtitles and re-attaches them during offline playback
-- **Zoom-safe captions** — screen-pinned subtitles that stay put during pinch/crop zoom (ExoPlayer reparents its native subtitle views; mpv emits a live cue via `sub-text` rendered as a Compose overlay)
+- **Zoom-safe captions** — screen-pinned subtitles that stay put during pinch/crop zoom (ExoPlayer reparents its native + libass subtitle views outside the zoom transform at the letterboxed video rect; mpv emits a live cue via `sub-text` rendered as a Compose overlay matched to libass sizing)
 - Community rating indicator for search results and subtitle download sheet
 
 </details>
