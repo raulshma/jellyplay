@@ -98,7 +98,9 @@ fun LeavingSoonScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(start = contentPad, end = contentPad, top = 8.dp),
+                        .padding(start = contentPad, end = contentPad, top = 8.dp)
+                        .tvFocusGroupRestorer()
+                        .focusRequester(focusRequester),
                 ) {
                     Text(
                         text = stringResource(Res.string.leavingsoon_refresh_cd),
@@ -110,7 +112,9 @@ fun LeavingSoonScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(start = contentPad, end = contentPad, top = 8.dp),
+                        .padding(start = contentPad, end = contentPad, top = 8.dp)
+                        .tvFocusGroupRestorer()
+                        .focusRequester(focusRequester),
                 ) {
                     Text(
                         text = stringResource(Res.string.leavingsoon_empty),

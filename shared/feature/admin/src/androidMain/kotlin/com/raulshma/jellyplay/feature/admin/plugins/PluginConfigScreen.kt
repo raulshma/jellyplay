@@ -39,6 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_failed_load_config
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_plugin_settings_title
@@ -117,8 +118,17 @@ fun PluginConfigScreen(
             }
         },
     ) {
-        when {
-            state.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        state.error != null -> "error"
+        state.configPageHtml != null -> "content"
+        else -> "blank"
+    },
+    label = "pluginConfig",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -126,7 +136,7 @@ fun PluginConfigScreen(
                     CircularProgressIndicator()
                 }
             }
-            state.error != null -> {
+            "error" -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -137,10 +147,11 @@ fun PluginConfigScreen(
                     )
                 }
             }
-            state.configPageHtml != null -> {
+            "content" -> {
+                val html = state.configPageHtml ?: return@FadeThroughAnimatedContent
                 Box(modifier = Modifier.fillMaxSize()) {
                     PicoWebView(
-                        htmlContent = state.configPageHtml,
+                        htmlContent = html,
                         bridgeScript = state.bridgeScript,
                         serverAddress = state.serverAddress,
                         accessToken = state.accessToken,
@@ -164,6 +175,7 @@ fun PluginConfigScreen(
                 }
             }
         }
+}
     }
 }
 

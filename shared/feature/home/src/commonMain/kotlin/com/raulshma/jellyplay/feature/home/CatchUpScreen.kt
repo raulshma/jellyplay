@@ -113,6 +113,7 @@ fun CatchUpScreen(
                 val currentState = state
                 FadeThroughAnimatedContent(
                     targetState = currentState,
+                    contentKey = { it::class },
                     label = "catchUp",
                 ) { face ->
                 when (face) {

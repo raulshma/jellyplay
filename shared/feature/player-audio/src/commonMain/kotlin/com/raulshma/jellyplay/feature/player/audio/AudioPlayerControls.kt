@@ -76,8 +76,7 @@ import com.raulshma.jellyplay.feature.player.audio.components.WaveformSeekBar
 import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -453,7 +452,7 @@ internal fun PixelPlayPauseButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.IconButtonPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.IconButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "pixelPlayScale",
     )
@@ -542,7 +541,7 @@ private fun IconButtonWithPressAnimation(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "transportScale",
     )

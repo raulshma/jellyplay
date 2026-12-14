@@ -84,8 +84,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,13 +127,13 @@ FadeThroughAnimatedContent(
     },
     label = "artistDetail",
 ) { extracted ->
-when {
-        viewModel.isLoading && viewModel.artistName.isEmpty() -> {
+when (extracted) {
+        "loading" -> {
             ScreenLoadingState()
         }
-        viewModel.error != null && viewModel.artistName.isEmpty() -> {
+        "error" -> {
             ErrorScreen(
-                message = viewModel.error!!.asText(),
+                message = viewModel.error?.asText().orEmpty(),
                 onRetry = { viewModel.loadArtist(artistId) },
             )
         }
@@ -350,7 +349,7 @@ private fun AlbumCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = lessSpringySpec(),
         label = "albumScale",
     )

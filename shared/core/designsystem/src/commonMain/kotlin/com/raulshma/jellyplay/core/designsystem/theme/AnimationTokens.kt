@@ -61,6 +61,16 @@ object AnimationTokens {
     const val TvFocusScaleHero = 1.1f
     /** Prominent overlays/buttons (next-episode, hidden-content rows). */
     const val TvFocusScaleProminent = 1.12f
+    /** Emphasis affordances (accent swatches, play buttons, toolbar icons). */
+    const val TvFocusScaleEmphasis = 1.15f
+    /** Overlay close buttons. */
+    const val TvFocusScaleClose = 1.2f
+    /** Player overlay action buttons (skip, still-watching). */
+    const val TvFocusScaleOverlayButton = 1.06f
+    /** Compact picker rows and episode cards. */
+    const val TvFocusScaleCompact = 1.03f
+    /** Finest-grained shortcut cards. */
+    const val TvFocusScaleFine = 1.025f
     /** Drawer-icon focus pop. */
     const val TvFocusScaleDrawerIcon = 1.25f
 

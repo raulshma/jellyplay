@@ -467,7 +467,7 @@ internal fun MediaInfoSection(
                             val isSelected = option.isSelected
                             val isTarget = isSelected || (options.none { it.isSelected } && index == 0)
                             val optionInteractionSource = remember { MutableInteractionSource() }
-                            val optionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
+                            val optionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCompact)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

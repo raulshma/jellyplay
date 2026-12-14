@@ -24,7 +24,7 @@ fun ExpressiveToolbarIconButton(
     contentDescription: String,
     highlighted: Boolean = false,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
     val tint = if (highlighted) MaterialTheme.colorScheme.primary
                else MaterialTheme.colorScheme.onSurfaceVariant
 

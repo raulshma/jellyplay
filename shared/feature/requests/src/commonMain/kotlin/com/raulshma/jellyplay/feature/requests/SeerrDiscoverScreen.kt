@@ -177,13 +177,13 @@ FadeThroughAnimatedContent(
     },
     label = "seerrDiscover",
 ) { extracted ->
-when {
-                    state.isLoading && state.items.isEmpty() -> ScreenLoadingState()
-                    state.error != null && state.items.isEmpty() -> ErrorScreen(
+when (extracted) {
+                    "loading" -> ScreenLoadingState()
+                    "error" -> ErrorScreen(
                         message = state.error ?: "",
                         onRetry = { viewModel.refresh() },
                     )
-                    state.items.isEmpty() -> ScreenEmptyState(
+                    "empty" -> ScreenEmptyState(
                         icon = Tabler.Outline.Inbox,
                         title = stringResource(Res.string.requests_discover_empty_title),
                         description = stringResource(Res.string.requests_discover_empty_subtitle),

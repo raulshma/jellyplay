@@ -144,24 +144,25 @@ FadeThroughAnimatedContent(
         viewModel.isLoading && viewModel.detail == null -> "loading"
         viewModel.error != null && viewModel.detail == null -> "error"
         viewModel.detail != null -> "content"
-        else -> "loading"
+        else -> "blank" // no detail/error/loading yet: render nothing (former fallthrough)
     },
     label = "albumDetail",
 ) { extracted ->
-when {
-        viewModel.isLoading && viewModel.detail == null -> {
+when (extracted) {
+        "loading" -> {
             ScreenLoadingState()
         }
-        viewModel.error != null && viewModel.detail == null -> {
+        "error" -> {
             ErrorScreen(
-                message = viewModel.error!!.asText(),
+                message = viewModel.error?.asText().orEmpty(),
                 onRetry = { viewModel.loadAlbum(albumId) },
             )
         }
-        viewModel.detail != null -> {
+        "content" -> {
+            val snapshotDetail = viewModel.detail ?: return@FadeThroughAnimatedContent
             AnimatedEntrance(visible = true) {
                 AlbumDetailContent(
-                    detail = viewModel.detail!!,
+                    detail = snapshotDetail,
                     tracks = viewModel.tracks,
                     trackDownloads = trackDownloads,
                     artworkUrls = artworkUrls,
@@ -183,9 +184,6 @@ when {
                     listFocusRequester = listFocusRequester,
                 )
             }
-        }
-        else -> {
-            ScreenLoadingState()
         }
     }
 }

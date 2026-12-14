@@ -94,8 +94,7 @@ import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
 import com.raulshma.jellyplay.core.ui.preview.rememberMediaPeek
@@ -1172,14 +1171,14 @@ internal fun EpisodeCard(
     }
     val chrome = rememberCardChrome(
         previewFactory = episodePreviewFactory,
-        focusedScale = AnimationTokens.TvFocusScaleCard,
+        focusedScale = AnimationTokens.TvFocusScaleCompact,
         pressScaleValue = AnimationTokens.EpisodeCardPressScale,
         pressScaleSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPlayPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale),
+        targetValue = pressScaleTarget(isPressed = isPlayPressed, defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "episodePlayScale",
     )
@@ -1447,14 +1446,14 @@ private fun CompactEpisodeRow(
     val cardInteractionSource = remember { MutableInteractionSource() }
     val isCardPressed by cardInteractionSource.collectIsPressedAsState()
     val cardScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isCardPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
+        targetValue = pressScaleTarget(isPressed = isCardPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "compactEpisodeRowScale",
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPlayPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale),
+        targetValue = pressScaleTarget(isPressed = isPlayPressed, defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "compactEpisodeRowPlayScale",
     )
@@ -1930,7 +1929,7 @@ private fun EpisodePlayAffordance(
     iconPadding: Dp,
     tvFocusable: Boolean,
 ) {
-    val focusState = if (tvFocusable) rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent) else null
+    val focusState = if (tvFocusable) rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis) else null
     Icon(
         Tabler.Outline.PlayerPlay,
         contentDescription = stringResource(Res.string.detail_cd_episode_play),

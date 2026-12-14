@@ -2,7 +2,7 @@ package com.raulshma.jellyplay.feature.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -312,6 +312,10 @@ private fun MoveButton(
             .pressScale(
                 interactionSource = interactionSource,
                 defaultScale = AnimationTokens.RowPressScale,
+                // Deliberately instant press feedback on this config-sheet
+                // action (pre-existing site choice, kept): the target still
+                // flattens under the suppression fold via pressScale.
+                spec = snap(),
             )
             .tvFocusIndicator(tvFocusState, ShapeCache.smooth12),
         shape = ShapeCache.smooth12,

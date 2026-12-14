@@ -69,7 +69,7 @@ import com.raulshma.jellyplay.core.ui.tv.ifElse
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.BackExitConfirmation
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 
@@ -486,7 +486,7 @@ private fun TvDrawerRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val reducedMotion = isReducedMotion()
+    val reducedMotion = isMotionSuppressed()
     val iconScale by animateFloatAsState(
         targetValue = when {
             reducedMotion -> 1.0f

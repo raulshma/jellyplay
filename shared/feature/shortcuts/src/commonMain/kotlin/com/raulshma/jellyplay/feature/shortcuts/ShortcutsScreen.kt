@@ -619,7 +619,7 @@ private fun ShortcutCard(
     modifier: Modifier = Modifier,
 ) {
     val isTv = LocalTvMode.current
-    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleFine)
     val interactionSource = remember { MutableInteractionSource() }
     val shape = if (isTv) ShapeCache.smooth20 else ShapeCache.smooth16
 

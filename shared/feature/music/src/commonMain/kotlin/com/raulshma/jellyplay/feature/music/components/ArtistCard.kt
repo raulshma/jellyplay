@@ -54,8 +54,7 @@ import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.designsystem.theme.FancyTransitionEasing
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 @Composable
 fun ArtistCard(
@@ -73,7 +72,7 @@ fun ArtistCard(
 
     // Expressive spring-based scale animation
     val baseScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "artistCardScale",
     )
@@ -90,7 +89,7 @@ fun ArtistCard(
 
     // Shape morphing animation for the ring
     val ringMorphScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.PressExpandScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.PressExpandScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "ringMorph"
     )

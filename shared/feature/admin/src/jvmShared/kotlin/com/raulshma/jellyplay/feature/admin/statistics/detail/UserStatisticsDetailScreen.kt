@@ -166,9 +166,9 @@ FadeThroughAnimatedContent(
     },
     label = "userStatisticsDetail",
 ) { extracted ->
-when {
-            state.isLoading -> ScreenLoadingState()
-            state.error != null -> ErrorScreen(
+when (extracted) {
+            "loading" -> ScreenLoadingState()
+            "error" -> ErrorScreen(
                 message = state.error ?: stringResource(Res.string.admin_failed_load_user_details),
                 onRetry = { viewModel.loadUser(userId) },
             )

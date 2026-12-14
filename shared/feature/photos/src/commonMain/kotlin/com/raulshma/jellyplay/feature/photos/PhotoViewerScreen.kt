@@ -403,15 +403,15 @@ fun PhotoViewerScreen(
                 isLoading -> "loading"
                 error != null -> "error"
                 photo != null -> "content"
-                else -> "loading"
+                else -> "blank" // nothing loaded yet: render nothing (former fallthrough)
             },
             label = "photoViewer",
         ) { extracted ->
-        when {
-            isLoading -> {
+        when (extracted) {
+            "loading" -> {
                 DelayedLoadingScreen()
             }
-            error != null -> {
+            "error" -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -423,7 +423,7 @@ fun PhotoViewerScreen(
                     )
                 }
             }
-            photo != null -> {
+            "content" -> {
                 PhotoImage(
                     photo = photo!!,
                     viewModel = viewModel,
@@ -671,9 +671,7 @@ fun PhotoViewerScreen(
                 }
             }
         
-            else -> {
-                DelayedLoadingScreen()
-            }}
+}
         }
     }
 }

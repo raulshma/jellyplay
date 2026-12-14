@@ -131,11 +131,11 @@ FadeThroughAnimatedContent(
     },
     label = "userManagement",
 ) { extracted ->
-when {
-                isLoading && serverUsers.isEmpty() -> {
+when (extracted) {
+                "loading" -> {
                     com.raulshma.jellyplay.core.ui.components.LoadingScreen()
                 }
-                serverUsers.isEmpty() -> {
+                "empty" -> {
                     ScreenEmptyState(
                         icon = Tabler.Outline.User,
                         title = stringResource(Res.string.settings_no_users),
@@ -197,9 +197,9 @@ when {
                 AnimatedVisibility(
                     visible = serverUsers.isNotEmpty(),
                     enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                            slideInVertically(initialOffsetY = { it }),
+                            slideInVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), initialOffsetY = { it }),
                     exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                            androidx.compose.animation.slideOutVertically(targetOffsetY = { it }),
+                            androidx.compose.animation.slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it }),
                     modifier = Modifier.align(Alignment.BottomEnd),
                 ) {
                     ExtendedFloatingActionButton(

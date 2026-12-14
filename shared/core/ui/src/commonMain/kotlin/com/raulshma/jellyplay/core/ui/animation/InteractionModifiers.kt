@@ -35,6 +35,23 @@ fun pressScaleValueForLogic(
 }
 
 /**
+ * Composable press-target fold: [pressScaleValueForLogic] gated on the
+ * full suppression fold ([isMotionSuppressed] — reduced posture OR
+ * INSTANT level, decision 17). The one spelling every hand-rolled
+ * `animateFloatAsState` press target uses, so an INSTANT-row user never
+ * gets an instant pop to the pressed scale.
+ */
+@Composable
+fun pressScaleTarget(
+    isPressed: Boolean,
+    defaultScale: Float = AnimationTokens.CardPressScale,
+): Float = pressScaleValueForLogic(
+    isPressed = isPressed,
+    reducedMotion = isMotionSuppressed(),
+    defaultScale = defaultScale,
+)
+
+/**
  * The ONE press-feedback modifier: scale (optionally alpha dim) via
  * [graphicsLayer] (draw phase — no recomposition). Reads press state from
  * [interactionSource] — pass the SAME source the site's click/long-press uses,
@@ -61,7 +78,7 @@ fun Modifier.pressScale(
     defaultScale: Float = AnimationTokens.CardPressScale,
     spec: AnimationSpec<Float> = MaterialTheme.motionScheme.defaultSpatialSpec(),
     pressedAlpha: Float? = null,
-    reducedMotion: Boolean = isReducedMotion(),
+    reducedMotion: Boolean = isMotionSuppressed(),
 ): Modifier {
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = pressScaleValueForLogic(
@@ -100,7 +117,7 @@ fun Modifier.pressScale(
 fun Modifier.focusScale(
     isFocused: Boolean,
     focusScale: Float = 1.05f,
-    reducedMotion: Boolean = isReducedMotion(),
+    reducedMotion: Boolean = isMotionSuppressed(),
 ): Modifier {
     val target = if (reducedMotion) 1f else if (isFocused) focusScale else 1f
     val animatedScale by animateFloatAsState(
@@ -124,7 +141,7 @@ fun Modifier.focusScale(
 fun Modifier.hoverScale(
     interactionSource: InteractionSource,
     hoverScale: Float = AnimationTokens.HoverScale,
-    reducedMotion: Boolean = isReducedMotion(),
+    reducedMotion: Boolean = isMotionSuppressed(),
 ): Modifier {
     val isHovered by interactionSource.collectIsHoveredAsState()
     val target = if (reducedMotion) 1f else if (isHovered) hoverScale else 1f

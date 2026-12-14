@@ -166,13 +166,13 @@ fun ManageSeriesScreen(
                 },
                 label = "manageseries",
             ) { extracted ->
-            when {
-                uiState.isLoading && uiState.series == null -> LoadingScreen()
-                uiState.error != null && uiState.series == null -> ErrorScreen(
-                    message = uiState.error!!,
+            when (extracted) {
+                "loading" -> LoadingScreen()
+                "error" -> ErrorScreen(
+                    message = uiState.error.orEmpty(),
                     onRetry = { viewModel.onEvent(ManageSeriesUiEvent.Load(seriesId)) },
                 )
-                uiState.series == null -> ErrorScreen(
+                "missing" -> ErrorScreen(
                     message = stringResource(Res.string.detail_manage_not_tracked),
                 )
                 else -> ManageSeriesContent(

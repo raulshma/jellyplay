@@ -462,8 +462,8 @@ FadeThroughAnimatedContent(
     },
     label = "heatmap",
 ) { extracted ->
-when {
-            phase is WatchProgressHeatmapLoadPhase.Loading && state.dailyActivities.isEmpty() -> {
+when (extracted) {
+            "loading" -> {
                 ScreenLoadingState(
                     message = stringResource(Res.string.insights_loading),
                     modifier = Modifier
@@ -471,10 +471,10 @@ when {
                         .padding(innerPadding),
                 )
             }
-            phase is WatchProgressHeatmapLoadPhase.Failed && state.dailyActivities.isEmpty() -> {
+            "error" -> {
                 val content: @Composable (Modifier) -> Unit = { mod ->
                     ErrorScreen(
-                        message = phase.message,
+                        message = (phase as? WatchProgressHeatmapLoadPhase.Failed)?.message.orEmpty(),
                         onRetry = { viewModel.refresh() },
                         icon = Tabler.Outline.AlertTriangle,
                         modifier = mod.fillMaxSize(),

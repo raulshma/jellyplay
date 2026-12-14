@@ -109,19 +109,19 @@ FadeThroughAnimatedContent(
     },
     label = "moodPlaylist",
 ) { extracted ->
-when {
-                viewModel.isLoading && viewModel.generatedItems.isEmpty() -> {
+when (extracted) {
+                "loading" -> {
                     ScreenLoadingState()
                 }
-                viewModel.error != null && viewModel.generatedItems.isEmpty() -> {
+                "error" -> {
                     ErrorScreen(
-                        message = viewModel.error!!,
+                        message = viewModel.error.orEmpty(),
                         onRetry = {
                             if (playlist != null) viewModel.generatePlaylist(playlist)
                         },
                     )
                 }
-                viewModel.generatedItems.isEmpty() && !viewModel.isLoading -> {
+                "empty" -> {
                     ScreenEmptyState(
                         icon = Tabler.Outline.Music,
                         title = stringResource(Res.string.music_no_tracks_mood),

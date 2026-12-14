@@ -346,27 +346,24 @@ internal fun DetailContent(
             },
             label = "detailOverlay",
         ) { extracted ->
-        when (val loadState = state.core.loadState) {
-            is DetailUiLoadState.Loading -> {
-                if (!contentVisible) {
-                    if (isTv) {
-                        LoadingScreen(modifier = Modifier.fillMaxSize())
-                    } else {
-                        DelayedLoadingScreen(modifier = Modifier.fillMaxSize())
-                    }
+        when (extracted) {
+            "loading" -> {
+                if (isTv) {
+                    LoadingScreen(modifier = Modifier.fillMaxSize())
+                } else {
+                    DelayedLoadingScreen(modifier = Modifier.fillMaxSize())
                 }
             }
-            is DetailUiLoadState.Error -> {
-                if (!contentVisible) {
-                    ErrorScreen(
-                        message = loadState.message,
-                        onRetry = if (loadState.accessDenied) null else callbacks.screen.onRetry,
-                        icon = Tabler.Outline.AlertTriangle,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+            "error" -> {
+                val loadError = state.core.loadState as? DetailUiLoadState.Error
+                ErrorScreen(
+                    message = loadError?.message.orEmpty(),
+                    onRetry = if (loadError?.accessDenied == true) null else callbacks.screen.onRetry,
+                    icon = Tabler.Outline.AlertTriangle,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
-            DetailUiLoadState.Refreshing, DetailUiLoadState.Loaded -> {
+            else -> {
                 // Content renders below; overlays stay hidden.
             }
         }

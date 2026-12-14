@@ -53,6 +53,7 @@ import com.raulshma.jellyplay.core.model.CultureInfo
 import com.raulshma.jellyplay.core.model.RemoteSubtitleInfo
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleProviderKind
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleSearchResult
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.SubtitleResultMetadata
 import com.raulshma.jellyplay.core.ui.model.localizedDisplayName
@@ -199,9 +200,14 @@ fun androidx.compose.foundation.layout.ColumnScope.SubtitleManagerSection(
         }
         Spacer(Modifier.height(12.dp))
 
-        when (tabs.getOrElse(selectedTab) { SubtitleManagerTab.DOWNLOAD }) {
-            SubtitleManagerTab.DOWNLOAD -> DownloadTab(
-                modifier = Modifier.weight(1f, fill = false),
+        FadeThroughAnimatedContent(
+            targetState = tabs.getOrElse(selectedTab) { SubtitleManagerTab.DOWNLOAD },
+            modifier = Modifier.weight(1f, fill = false),
+            label = "subtitleManagerTabs",
+        ) { face ->
+        when (face) {
+            SubtitleManagerTab.DOWNLOAD -> Column(modifier = Modifier.fillMaxWidth()) {
+                DownloadTab(
                 subtitles = downloadSubtitles,
                 isLoading = isDownloading,
                 remoteSubtitlesError = remoteSubtitlesError,
@@ -213,8 +219,9 @@ fun androidx.compose.foundation.layout.ColumnScope.SubtitleManagerSection(
                 focusRequester = downloadFocus,
                 loadBtnFocus = loadBtnFocus,
             )
-            SubtitleManagerTab.SEARCH -> SearchTab(
-                modifier = Modifier.weight(1f, fill = false),
+            }
+            SubtitleManagerTab.SEARCH -> Column(modifier = Modifier.fillMaxWidth()) {
+                SearchTab(
                 cultures = cultures,
                 defaultLanguage = defaultLanguage,
                 results = searchResults,
@@ -234,15 +241,18 @@ fun androidx.compose.foundation.layout.ColumnScope.SubtitleManagerSection(
                 onDownloadProviderSubtitle = onDownloadProviderSubtitle,
                 onSaveSubtitleToServer = onSaveSubtitleToServer,
             )
-            SubtitleManagerTab.UPLOAD -> UploadTab(
-                modifier = Modifier.weight(1f, fill = false),
+            }
+            SubtitleManagerTab.UPLOAD -> Column(modifier = Modifier.fillMaxWidth()) {
+                UploadTab(
                 cultures = cultures,
                 defaultLanguage = defaultLanguage,
                 isUploading = isUploading,
                 onUpload = onUpload,
                 isTv = isTv,
                 focusRequester = uploadFocus,
-            )
+                )
+            }
+        }
         }
     }
 }

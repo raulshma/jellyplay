@@ -80,8 +80,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.EpisodeWatchedTag
 import com.raulshma.jellyplay.core.ui.components.ExpandableText
 import com.raulshma.jellyplay.core.ui.components.PosterCard
@@ -346,14 +345,14 @@ internal fun UpNextSection(
     val cardInteractionSource = remember { MutableInteractionSource() }
     val isCardPressed by cardInteractionSource.collectIsPressedAsState()
     val cardScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isCardPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
+        targetValue = pressScaleTarget(isPressed = isCardPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "upNextCardScale",
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPlayPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale),
+        targetValue = pressScaleTarget(isPressed = isPlayPressed, defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "upNextPlayScale",
     )
@@ -456,7 +455,7 @@ internal fun UpNextSection(
                         contentScale = ContentScale.Crop,
                     )
                     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)))
-                    val epPlayFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
+                    val epPlayFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
                     Icon(
                         Tabler.Outline.PlayerPlay,
                         contentDescription = stringResource(Res.string.detail_cd_episode_play),

@@ -150,6 +150,7 @@ fun CollectionDetailScreen(
         ) { padding ->
         FadeThroughAnimatedContent(
             targetState = state,
+            contentKey = { it::class },
             label = "collectionDetail",
         ) { face ->
         when (face) {

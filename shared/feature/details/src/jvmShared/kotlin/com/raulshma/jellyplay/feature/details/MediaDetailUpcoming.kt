@@ -44,8 +44,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -109,7 +108,7 @@ internal fun UpcomingEpisodeCard(
         val cardInteractionSource = remember { MutableInteractionSource() }
         val isCardPressed by cardInteractionSource.collectIsPressedAsState()
         val cardScale by animateFloatAsState(
-            targetValue = pressScaleValueForLogic(isPressed = isCardPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
+            targetValue = pressScaleTarget(isPressed = isCardPressed, defaultScale = AnimationTokens.CompactRowPressScale),
             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "upcomingCardScale",
         )

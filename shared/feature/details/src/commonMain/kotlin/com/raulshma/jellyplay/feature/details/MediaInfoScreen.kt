@@ -73,6 +73,7 @@ fun MediaInfoScreen(
 
         FadeThroughAnimatedContent(
             targetState = uiState,
+            contentKey = { it::class },
             label = "mediaInfo",
         ) { state ->
         when (state) {

@@ -82,8 +82,8 @@ import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
@@ -215,7 +215,11 @@ fun LogsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
-            when (state.selectedTabIndex) {
+            FadeThroughAnimatedContent(
+                targetState = state.selectedTabIndex,
+                label = "logsTabs",
+            ) { face ->
+            when (face) {
                 0 -> {
                     LogFilesTab(
                         logFiles = state.filteredLogFiles,
@@ -241,6 +245,7 @@ fun LogsScreen(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -261,7 +266,11 @@ private fun LogFilesTab(
     // (the old `selectedLogFileName ?: loading` fallback was the torn
     // triple's tell), only Loading draws the progress bar, and only Loaded
     // carries the list / pause toggle / line count.
-    if (panelPhase != LogPanelPhase.Idle) {
+    FadeThroughAnimatedContent(
+        targetState = if (panelPhase != LogPanelPhase.Idle) "panel" else "idle",
+        label = "logPanel",
+    ) { extracted ->
+    if (extracted == "panel") {
         val activeFileName = when (val panel = panelPhase) {
             is LogPanelPhase.Loading -> panel.fileName
             is LogPanelPhase.Loaded -> panel.file.name
@@ -326,7 +335,11 @@ private fun LogFilesTab(
                     }
                 }
             }
-            if (panelPhase is LogPanelPhase.Loading) {
+            FadeThroughAnimatedContent(
+                targetState = panelPhase is LogPanelPhase.Loading,
+                label = "logPanelBody",
+            ) { loading ->
+            if (loading) {
                 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
                 JellyPlayLinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth(),
@@ -421,6 +434,7 @@ private fun LogFilesTab(
                     }
                 }
             }
+            }
         }
     } else {
         if (logFiles.isEmpty()) {
@@ -448,6 +462,7 @@ private fun LogFilesTab(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -455,7 +470,7 @@ private fun LogFileItem(file: LogFile, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "logFileScale",
     )

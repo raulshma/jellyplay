@@ -118,6 +118,7 @@ class MotionTokenRatchetTest {
         val root = repoRoot()
         val violations = sortedSetOf<String>()
         var scanned = 0
+        val scannedByRoot = mutableMapOf<String, Int>()
         val counts = mutableMapOf<String, Int>()
 
         fun check(category: String, args: String, ok: Boolean, where: String) {
@@ -126,18 +127,23 @@ class MotionTokenRatchetTest {
         }
 
         val asStateCall = Regex(
-            """\b(animateFloatAsState|animateDpAsState|animateColorAsState|animateIntAsState|animateIntOffsetAsState|animateSizeAsState|animateRectAsState)\s*\(""",
+            """\b(animate\w+AsState)\s*(<[^>]*>)?\s*\(""",
+        )
+        // Transition.animate* (infiniteTransition.animateFloat(...)): the
+        // receiver-chained spelling the *AsState scan cannot see.
+        val transitionAnimateCall = Regex(
+            """\.animate(Float|Dp|Color|Int|IntOffset|Size|Rect|Value)\s*(<[^>]*>)?\s*\(""",
         )
         val enterPrimitive = Regex(
             """\b(fadeIn|fadeOut|expandVertically|expandHorizontally|expandIn|shrinkVertically|shrinkHorizontally|shrinkOut|scaleIn|scaleOut|slideInVertically|slideOutVertically|slideInHorizontally|slideOutHorizontally)\s*\(""",
         )
-        val offsetOnlyFirstArg = Regex("""^\s*(initialOffset|targetOffset|clip|expandFrom|shrinkTowards)\s*=""")
+        val namedArg = Regex("""^[A-Za-z_]\w*\s*=""")
 
         // Line-level bans: literal scale targets and stagger delays.
         val lineBans = listOf(
             "coil crossfade(true)" to Regex("""\.crossfade\(\s*true\s*\)"""),
             "literal pressScale defaultScale" to Regex("""defaultScale\s*=\s*0\."""),
-            "literal TV focusedScale" to Regex("""focusedScale\s*=\s*(?!1f\b)\d"""),
+            "literal TV focusedScale" to Regex("""focusedScale\s*=\s*(?!1(?:\.0)?f\b)\d"""),
             "literal pressScaleValue" to Regex("""pressScaleValue\s*=\s*\d"""),
             "ungated literal press target" to
                 Regex("""targetValue\s*=\s*if\s*\([^)]*[Pp]ressed[^)]*\)\s*0\.\d+f\s+else\s+1(?:\.0)?f"""),
@@ -153,6 +159,7 @@ class MotionTokenRatchetTest {
                     return@forEach
                 }
                 scanned++
+                scannedByRoot[relativeRoot] = (scannedByRoot[relativeRoot] ?: 0) + 1
                 if (relative == tokenHome) return@forEach
                 val text = stripCommentsAndStrings(file.readText())
                 fun where(line: Int) = "$relative:$line"
@@ -161,27 +168,48 @@ class MotionTokenRatchetTest {
                     val parts = topLevelParts(args)
                     val positional = parts.size >= 4 && parts[2].trim() == "enter" && parts[3].trim() == "exit"
                     val ok = positional ||
-                        (Regex("""\benter\s*=""").containsMatchIn(args) && Regex("""\bexit\s*=""").containsMatchIn(args))
+                        (parts.any { it.trim().startsWith("enter") } && parts.any { it.trim().startsWith("exit") })
                     check("AnimatedVisibility missing enter/exit", args, ok, where(line))
                 }
+                fun hasNamedSpec(args: String, names: Set<String>): Boolean =
+                    topLevelParts(args).any { part -> names.any { part.trim().startsWith(it) } }
                 for ((line, args) in callArgs(text, Regex("""\bAnimatedContent\s*\("""))) {
-                    check("AnimatedContent missing transitionSpec", args, args.contains("transitionSpec"), where(line))
+                    check(
+                        "AnimatedContent missing transitionSpec", args,
+                        hasNamedSpec(args, setOf("transitionSpec")), where(line),
+                    )
                 }
                 for ((line, args) in callArgs(text, asStateCall)) {
-                    check("animate*AsState missing animationSpec", args, args.contains("animationSpec"), where(line))
+                    check(
+                        "animate*AsState missing animationSpec", args,
+                        hasNamedSpec(args, setOf("animationSpec")), where(line),
+                    )
+                }
+                for ((line, args) in callArgs(text, transitionAnimateCall)) {
+                    check(
+                        "Transition.animate* missing animationSpec", args,
+                        hasNamedSpec(args, setOf("animationSpec")), where(line),
+                    )
                 }
                 for ((line, args) in callArgs(text, Regex("""\banimateContentSize\s*\("""))) {
-                    check("animateContentSize missing animationSpec", args, args.contains("animationSpec"), where(line))
+                    check(
+                        "animateContentSize missing animationSpec", args,
+                        hasNamedSpec(args, setOf("animationSpec")), where(line),
+                    )
                 }
                 for ((line, args) in callArgs(text, Regex("""\banimateItem\s*\("""))) {
-                    val ok = args.contains("placementSpec") || args.contains("animationSpec")
+                    val ok = hasNamedSpec(args, setOf("placementSpec", "animationSpec"))
                     check("animateItem missing placementSpec", args, ok, where(line))
                 }
                 for ((line, args) in callArgs(text, enterPrimitive)) {
-                    val trimmed = args.trim()
-                    val ok = trimmed.isNotEmpty() &&
-                        (args.contains("animationSpec") ||
-                            !offsetOnlyFirstArg.containsMatchIn(topLevelParts(args).first()))
+                    // Passes only with an explicit animationSpec (named, at
+                    // the top level) or a POSITIONAL spec as first arg. Any
+                    // named-first-arg call without animationSpec (offset/alpha/
+                    // scale/clip only) rides library defaults — violation.
+                    val parts = topLevelParts(args)
+                    val first = parts.first().trim()
+                    val ok = hasNamedSpec(args, setOf("animationSpec")) ||
+                        (first.isNotEmpty() && !namedArg.containsMatchIn(first))
                     check("enter/exit primitive without scheme spec", args, ok, where(line))
                 }
                 text.lineSequence().forEachIndexed { index, lineText ->
@@ -202,6 +230,7 @@ class MotionTokenRatchetTest {
             "animateContentSize missing animationSpec" to 8,
             "animateItem missing placementSpec" to 10,
             "enter/exit primitive without scheme spec" to 200,
+            "Transition.animate* missing animationSpec" to 5,
         )
         for ((category, floor) in floors) {
             assertTrue(
@@ -211,13 +240,20 @@ class MotionTokenRatchetTest {
             )
         }
         assertTrue(scanned >= 500, "scanned only $scanned Kotlin files — scan roots changed")
+        for (relativeRoot in roots) {
+            assertTrue(
+                (scannedByRoot[relativeRoot] ?: 0) >= 50,
+                "scan root $relativeRoot contributed only ${scannedByRoot[relativeRoot] ?: 0} files " +
+                    "(floor 50) — the scan silently shrank; fix ${javaClass.simpleName}.",
+            )
+        }
 
         if (violations.isNotEmpty()) {
             fail(
                 "animation call site(s) riding library defaults or literal interaction values " +
                     "(ADR-0025 decisions 3/7/9/10/17): $violations — pass an explicit " +
                     "MaterialTheme.motionScheme spec (both AnimatedVisibility legs), a named " +
-                    "AnimationTokens value, or pressScaleValueForLogic instead; growing this " +
+                    "AnimationTokens value, or pressScaleTarget instead; growing this " +
                     "list requires amending ADR-0025.",
             )
         }
@@ -313,6 +349,18 @@ class MotionTokenRatchetTest {
                     }
                     blank(i, j + 1)
                     i = j + 1
+                }
+                text[i] == '\'' -> {
+                    // Char literal ('(' / '\'' etc.): blank it so a paren
+                    // inside cannot truncate balanced-paren extraction.
+                    var j = i + 1
+                    if (j < n && text[j] == '\\') j++
+                    if (j + 1 < n && text[j + 1] == '\'') {
+                        blank(i, j + 2)
+                        i = j + 2
+                    } else {
+                        i++
+                    }
                 }
                 else -> i++
             }

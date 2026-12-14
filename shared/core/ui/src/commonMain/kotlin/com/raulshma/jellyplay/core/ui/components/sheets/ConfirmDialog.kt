@@ -192,8 +192,8 @@ fun ConfirmDialog(
         ) {
             AnimatedVisibility(
                 visibleState = transitionState,
-                enter = fadeIn(defaultEffectsSpec()) + scaleIn(initialScale = 0.92f),
-                exit = fadeOut(fastEffectsSpec()) + scaleOut(targetScale = 0.96f),
+                enter = fadeIn(defaultEffectsSpec()) + scaleIn(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.92f),
+                exit = fadeOut(fastEffectsSpec()) + scaleOut(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.96f),
             ) {
                 ConfirmPanel(
                     title = title,

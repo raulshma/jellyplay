@@ -329,11 +329,11 @@ FadeThroughAnimatedContent(
     },
     label = "adminDashboard",
 ) { extracted ->
-when {
-            state.isLoading -> {
+when (extracted) {
+            "loading" -> {
                 ScreenLoadingState(modifier = Modifier.fillMaxSize())
             }
-            state.error != null -> {
+            "error" -> {
                 ErrorScreen(
                     message = state.error ?: stringResource(Res.string.admin_unknown_error),
                     onRetry = { viewModel.loadDashboard() },

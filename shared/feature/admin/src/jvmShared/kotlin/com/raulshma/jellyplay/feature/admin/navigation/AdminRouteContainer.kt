@@ -49,14 +49,14 @@ FadeThroughAnimatedContent(
     },
     label = "adminGate",
 ) { extracted ->
-when {
+when (extracted) {
         // While a refresh is running we don't yet know the server's truth, so
         // avoid flashing denied (or content) until it settles. Initial cached
         // state is shown immediately — this only gates the transition.
-        isRefreshingAdmin() && !isAdminNow -> {
+        "loading" -> {
             ScreenLoadingState(modifier = Modifier.fillMaxSize())
         }
-        isAdminNow -> content()
+        "content" -> content()
         else -> AccessDeniedScreen(onBack = onBack)
     }
 }

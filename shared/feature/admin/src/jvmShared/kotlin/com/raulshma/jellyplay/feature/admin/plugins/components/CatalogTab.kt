@@ -60,7 +60,7 @@ fun CatalogTab(
         targetState = if (isCatalogLoading && allPackages.isEmpty()) "loading" else "content",
         label = "catalogTab",
     ) { extracted ->
-    if (isCatalogLoading && allPackages.isEmpty()) {
+    if (extracted == "loading") {
         ScreenLoadingState()
     } else {
 

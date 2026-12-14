@@ -80,8 +80,7 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.isAudioType
 import com.raulshma.jellyplay.core.model.preferredMediaSource
 import com.raulshma.jellyplay.core.model.progressFraction
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.navigation.Route
@@ -264,21 +263,21 @@ internal fun DetailActionButtons(
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPlayPressed && canPlayPrimary, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
+        targetValue = pressScaleTarget(isPressed = isPlayPressed && canPlayPrimary, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "playButtonScale",
     )
     val markInteractionSource = remember { MutableInteractionSource() }
     val isMarkPressed by markInteractionSource.collectIsPressedAsState()
     val markScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isMarkPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.IconPressScale),
+        targetValue = pressScaleTarget(isPressed = isMarkPressed, defaultScale = AnimationTokens.IconPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "markButtonScale",
     )
     val favoriteInteractionSource = remember { MutableInteractionSource() }
     val isFavoritePressed by favoriteInteractionSource.collectIsPressedAsState()
     val favoriteScale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isFavoritePressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.IconPressScale),
+        targetValue = pressScaleTarget(isPressed = isFavoritePressed, defaultScale = AnimationTokens.IconPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "favoriteButtonScale",
     )

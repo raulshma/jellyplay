@@ -81,9 +81,9 @@ FadeThroughAnimatedContent(
     },
     label = "licenses",
 ) { extracted ->
-when {
-            viewModel.isLoading -> LoadingScreen()
-            viewModel.error != null -> ErrorScreen(message = viewModel.error!!)
+when (extracted) {
+            "loading" -> LoadingScreen()
+            "error" -> ErrorScreen(message = viewModel.error.orEmpty())
             else -> {
                 LazyColumn(
                     modifier = Modifier

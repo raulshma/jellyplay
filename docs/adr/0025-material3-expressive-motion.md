@@ -390,8 +390,16 @@ changes — every item is an existing decision applied at a missed site):
   incl. tab loading and the catalog/repositories early-return faces),
   auth (server list, user selection), photo viewer, book search sheet,
   app-update sheet, SyncPlay (outer error/content face, groups face,
-  and the in-group switch), CatchUp (incl. deck-card advance), the root
-  lock gate, the launch-phase gate, and the desktop phase gate.
+  and the in-group switch), CatchUp (incl. deck-card advance), the
+  admin Logs/MediaCleanup tab seams, and the desktop phase gate. The
+  phone root gates (lock gate, launch-phase gate) deliberately swap
+  instantly instead: the lock gate must fail closed with no browse
+  content composed while locked, and a launch-phase fade would compose
+  two whole shells (auth host + main content) simultaneously. Every
+  adopted seam branches on the AnimatedContent snapshot parameter
+  (never re-derives the face from live state inside the lambda — that
+  renders the new face in both slots), with sealed-state sites keyed
+  by branch class so payload refreshes never replay the transition.
   In-list empty states (shortcuts, admin catch-up) fade on insert.
   **Structural exception**: the RestoreWizard step seam stays a bare
   `when` — its steps are `LazyListScope` emitters (multi-item emission
@@ -406,25 +414,37 @@ changes — every item is an existing decision applied at a missed site):
   replaced by designsystem's scalar; the `detail_stagger_style`
   preference now rides as the fold's `stepFraction` input (expressive
   dial only — restrained stays synchronous per decision 9), with the
-  capped offset unchanged.
+  capped offset unchanged. (The DownloadsScreen null-rows arm renders
+  blank as originally pinned — never the empty state — rather than a
+  spinner; the fade still covers empty→content.)
 - **Press/focus scales (decisions 7/15/17)**: ~50 hand-rolled press
   targets now fold through `pressScaleValueForLogic` with named
   `AnimationTokens` values (Row/CompactRow/Icon/SmallControl/
   IconButton/PressExpand/EpisodeCard/Micro press scales added);
   `pressScale(defaultScale = literal)` sites tokenized; selected-icon
-  and drawer scales gated. The two explicit reduced-motion opt-outs are
+  and drawer scales gated. All hand-rolled targets fold through the
+  one composable `pressScaleTarget` helper gated on
+  `isMotionSuppressed()` (reduced posture OR INSTANT level — decision
+  17's fold; an INSTANT row previously still popped to the pressed
+  endpoint). Focus-scale tokens preserve each site's former declared
+  value exactly (Emphasis/Close/OverlayButton/Compact/Fine tokens
+  added for the 1.15/1.2/1.06/1.03/1.025 sites). The two explicit
+  reduced-motion opt-outs are
   removed per decision 17 (EpisodeCard's
   `pressScaleOverridesReducedMotion` + hard-null indication, ThumbCard's
   hard-null indication) — taps keep feedback via the scheme-flattened
   scale and the restored indication. Remaining `focusedScale=` literals
-  are tokenized to their surface class; note `TvFocusState`'s scale arm
+  are tokenized to their surface class with values preserved; note
+  `TvFocusState`'s scale arm
   is deliberately dead (`scale = 1f` in its impl — border/glow/breathing
   carry TV focus, inside decision 15's scale/border/glow menu), so
   tokenizing them is consistency, not a behaviour change.
 - **Loops (decision 13)**: the audio waveform's hand-rolled phase loop
-  freezes at its last phase under the reduced posture (seek/drag
+  freezes at its last phase under the full suppression fold
+  (`isMotionSuppressed()`: reduced posture OR INSTANT level; seek/drag
   progress untouched, decision 12), and `enableMarqueeOnFocus`
-  short-circuits under suppression at the helper (all 18 call sites).
+  short-circuits under the same fold at the helper with unconditional
+  hook order (all 18 call sites).
 - **Morph/shape leftovers (decisions 6/8/11/12)**: the portrait detail
   poster now carries the `poster_<id>` shared element (phone morphs were
   dead); search suggestions use `poster_<id>` (was the unmatched
@@ -445,12 +465,17 @@ changes — every item is an existing decision applied at a missed site):
   on the fast effects tween (decision 8).
 - **Ratchet extended (decision 20)**: `MotionTokenRatchetTest` now also
   balanced-scans every `AnimatedVisibility` (both legs),
-  `AnimatedContent` (transitionSpec), `animate*AsState` /
-  `animateContentSize` (animationSpec), `animateItem`
-  (placementSpec), and enter/exit primitive (explicit spec), and
+  `AnimatedContent` (transitionSpec), `animate*AsState` (incl. generic
+  `animateFloatAsState<Float>(` and `animateValueAsState`) /
+  `Transition.animate*` / `animateContentSize` (animationSpec),
+  `animateItem` (placementSpec), and enter/exit primitive (top-level
+  animationSpec or positional spec — named-arg-only calls such as a
+  bare `slideInVertically(initialOffsetY = ...)` are violations), and
   line-bans Coil `crossfade(true)`, literal press/focus scale targets,
-  and per-index stagger delays. Pure pins added for
-  `imageCrossfadeMillis` and the `stepFraction` stagger input.
+  and per-index stagger delays. Spec checks read top-level argument
+  parts (never substring search), char literals are stripped before
+  balanced extraction, and scan floors are per-root. Pure pins added
+  for `imageCrossfadeMillis` and the `stepFraction` stagger input.
 - Verification: designsystem, core:ui (jvmTest incl. extended ratchet +
   `testAndroidHostTest`), core:data, home, music, onboarding, details
   (+`compileAndroidMain`), library, search, livetv, photos, downloads,

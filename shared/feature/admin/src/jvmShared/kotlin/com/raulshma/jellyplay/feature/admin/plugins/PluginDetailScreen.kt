@@ -134,7 +134,7 @@ FadeThroughAnimatedContent(
     },
     label = "pluginDetail",
 ) { extracted ->
-if (state.isLoading) {
+if (extracted == "loading") {
             ScreenLoadingState()
         } else {
             val contentPadding = adaptiveInfo.contentPadding()

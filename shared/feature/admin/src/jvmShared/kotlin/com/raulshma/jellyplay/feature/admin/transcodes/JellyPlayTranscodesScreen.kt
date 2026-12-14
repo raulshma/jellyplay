@@ -159,13 +159,18 @@ FadeThroughAnimatedContent(
     },
     label = "transcodes",
 ) { extracted ->
-when {
+when (extracted) {
             // The gate face wins over the phase: while the gate is off no load
             // ever ran (the phase stays its unobserved initial).
-            state.gate == JellyPlayCapabilityState.Unavailable -> {
+            "unavailable" -> {
                 GatedOffState(modifier = Modifier.fillMaxSize())
             }
-            else -> when (val phase = state.loadPhase) {
+            else -> FadeThroughAnimatedContent(
+                targetState = state.loadPhase,
+                contentKey = { it::class },
+                label = "transcodesPhase",
+            ) { phase ->
+            when (phase) {
                 TranscodesLoadPhase.Loading -> {
                     ScreenLoadingState(modifier = Modifier.fillMaxSize())
                 }
@@ -210,6 +215,7 @@ when {
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
+            }
             }
         }
 }

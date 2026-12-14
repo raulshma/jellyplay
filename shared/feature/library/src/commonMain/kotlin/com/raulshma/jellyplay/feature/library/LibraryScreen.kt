@@ -345,6 +345,7 @@ internal fun LibraryScreen(
         CompositionLocalProvider(LocalMediaQuickActionController provides quickActionIntake.controller) {
             FadeThroughAnimatedContent(
                 targetState = computeLibrarySurface(error = error, itemCount = pagedItems.itemCount),
+                contentKey = { it::class },
                 label = "librarySurface",
             ) { surface ->
             when (surface) {

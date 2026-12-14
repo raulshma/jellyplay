@@ -191,6 +191,7 @@ fun AdminBackupsScreen(
             }
             FadeThroughAnimatedContent(
                 targetState = state.loadPhase,
+                contentKey = { it::class },
                 label = "backups",
             ) { phase ->
             when (phase) {
@@ -213,9 +214,17 @@ fun AdminBackupsScreen(
                 // unreachable outcome outrank the content exactly as
                 // before), so a refresh never remounts the list.
                 else -> {
-                    when {
-                        !state.isSupported -> unsupportedFace()
-                        state.restorePhase is RestorePhase.ServerUnreachable -> unreachableFace()
+FadeThroughAnimatedContent(
+    targetState = when {
+        !state.isSupported -> "unsupported"
+        state.restorePhase is RestorePhase.ServerUnreachable -> "unreachable"
+        else -> "content"
+    },
+    label = "backupsInner",
+) { extracted ->
+when (extracted) {
+                        "unsupported" -> unsupportedFace()
+                        "unreachable" -> unreachableFace()
                         else -> BackupsContent(
                             state = state,
                             onCreate = { showCreateDialog = true },
@@ -224,6 +233,7 @@ fun AdminBackupsScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+}
                 }
             }
             }

@@ -48,8 +48,7 @@ import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Rocket
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.feature.settings.PreferenceCategoryView
 import com.raulshma.jellyplay.feature.settings.PreferenceField
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
@@ -193,9 +192,9 @@ fun PreferenceDiffCategoryItem(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "catChevron",
     )
-    val reducedMotion = isReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val headerPressed by interactionSource.collectIsPressedAsState()
+    val headerPressTarget = pressScaleTarget(isPressed = headerPressed, defaultScale = AnimationTokens.MicroPressScale)
 
     Column(
         modifier = Modifier
@@ -207,11 +206,7 @@ fun PreferenceDiffCategoryItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    val headerScale = pressScaleValueForLogic(
-                        isPressed = headerPressed,
-                        reducedMotion = reducedMotion,
-                        defaultScale = AnimationTokens.MicroPressScale,
-                    )
+                    val headerScale = headerPressTarget
                     scaleX = headerScale
                     scaleY = headerScale
                 }

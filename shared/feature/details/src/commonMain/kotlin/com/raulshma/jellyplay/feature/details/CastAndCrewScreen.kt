@@ -67,6 +67,7 @@ fun CastAndCrewScreen(
     ) { padding ->
         FadeThroughAnimatedContent(
             targetState = state,
+            contentKey = { it::class },
             label = "castCrew",
         ) { face ->
         when (face) {

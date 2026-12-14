@@ -45,8 +45,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemeOnPrimary
 import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemePrimary
 import com.raulshma.jellyplay.core.designsystem.theme.shape
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 @Composable
 fun CloverShapeAlbumCard(
@@ -62,7 +61,7 @@ fun CloverShapeAlbumCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "album_card_scale"
     )

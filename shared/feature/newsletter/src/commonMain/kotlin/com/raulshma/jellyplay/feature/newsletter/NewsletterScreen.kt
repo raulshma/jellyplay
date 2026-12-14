@@ -129,18 +129,18 @@ FadeThroughAnimatedContent(
     },
     label = "newsletter",
 ) { extracted ->
-when {
-                    phase is NewsletterLoadPhase.Loading && !hasAnyData -> {
+when (extracted) {
+                    "loading" -> {
                         ScreenLoadingState(
                             message = stringResource(Res.string.newsletter_preparing_digest),
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    phase is NewsletterLoadPhase.Failed && !hasAnyData -> {
+                    "error" -> {
                         ScreenEmptyState(
                             icon = Tabler.Outline.Mail,
                             title = stringResource(Res.string.newsletter_could_not_load),
-                            description = phase.message,
+                            description = (phase as? NewsletterLoadPhase.Failed)?.message.orEmpty(),
                             actionLabel = stringResource(CoreUiRes.string.core_retry),
                             onAction = { viewModel.onEvent(NewsletterUiEvent.Refresh) },
                             modifier = Modifier.fillMaxSize(),

@@ -118,13 +118,13 @@ fun ManageMovieScreen(
             },
                 label = "managemovie",
             ) { extracted ->
-            when {
-                uiState.isLoading && uiState.movie == null -> LoadingScreen()
-                uiState.error != null && uiState.movie == null -> ErrorScreen(
-                    message = uiState.error!!,
+            when (extracted) {
+                "loading" -> LoadingScreen()
+                "error" -> ErrorScreen(
+                    message = uiState.error.orEmpty(),
                     onRetry = { viewModel.onEvent(ManageMovieUiEvent.Load(itemId)) },
                 )
-                uiState.movie == null -> ErrorScreen(
+                "missing" -> ErrorScreen(
                     message = stringResource(Res.string.detail_manage_movie_not_tracked),
                 )
                 else -> ManageMovieContent(

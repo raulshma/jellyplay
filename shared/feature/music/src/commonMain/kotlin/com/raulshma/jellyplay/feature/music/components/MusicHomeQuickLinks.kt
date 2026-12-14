@@ -51,8 +51,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
 import com.raulshma.jellyplay.core.designsystem.theme.shape
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -183,7 +182,7 @@ private fun MusicHomeActionCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.EpisodeCardPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.EpisodeCardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "music_home_action_scale",
     )

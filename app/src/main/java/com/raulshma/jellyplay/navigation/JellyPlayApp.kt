@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.player.findActivity
 import com.raulshma.jellyplay.core.ui.tv.isTv
@@ -103,20 +102,7 @@ internal fun JellyPlayApp(
         // late as its provider can fire without redesigning the local.
         LocalUserMessageBus provides sharedUserMessageBus,
     ) {
-FadeThroughAnimatedContent(
-    targetState = when {
-        phase == LaunchPhase.Restoring -> "restoring"
-        onboardingGateRoute(
-            authenticated = phase == LaunchPhase.Authenticated,
-            onboardingCompleted = onboardingCompleted,
-            isTv = isTv,
-        ) != null -> "onboarding"
-        phase == LaunchPhase.Authenticated -> "auth"
-        else -> "signedOut"
-    },
-    label = "launchPhase",
-) { extracted ->
-when {
+        when {
             phase == LaunchPhase.Restoring -> {}
             // First-run wizard gate — the shared pure decision both shells run
             // (feature/shell OnboardingGateRoute); the TV build auto-completes
@@ -223,7 +209,6 @@ when {
                 SignedOutAuthHost()
             }
         }
-}
 
         // Which surface the shell is on, for the root overlays' main-surface
         // gate. [shellSurface] mirrors the `when` above branch-for-branch (it

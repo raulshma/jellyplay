@@ -230,11 +230,11 @@ fun SeerrDetailScreen(
                 },
                 label = "seerrDetail",
             ) { extracted ->
-            when {
-                isLoading && movieDetail == null && tvDetail == null -> {
+            when (extracted) {
+                "loading" -> {
                     JellyPlayLoadingIndicator(modifier = Modifier.align(Alignment.Center))
                 }
-                error != null && movieDetail == null && tvDetail == null -> {
+                "error" -> {
                     ErrorScreen(
                         message = error ?: stringResource(Res.string.detail_seerr_unknown_error),
                         onRetry = { viewModel.loadDetails(tmdbId, mediaType) },

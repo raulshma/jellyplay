@@ -4,9 +4,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -152,6 +150,7 @@ fun UserSelectionScreen(
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             FadeThroughAnimatedContent(
                 targetState = loadState,
+                contentKey = { it::class },
                 label = "userSelection",
             ) { state ->
             when (state) {

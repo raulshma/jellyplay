@@ -108,6 +108,7 @@ fun AppUpdateSheet(
         ) {
             FadeThroughAnimatedContent(
                 targetState = state,
+                contentKey = { it::class },
                 label = "appUpdate",
             ) { state ->
             when (state) {

@@ -189,18 +189,19 @@ FadeThroughAnimatedContent(
         state.isLoading -> "loading"
         state.error != null -> "error"
         user != null && effectivePolicy != null -> "content"
-        else -> "loading"
+        else -> "blank" // user/policy not resolved yet: render nothing (former fallthrough)
     },
     label = "userDetail",
 ) { extracted ->
-when {
-            state.isLoading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
-            state.error != null -> ErrorScreen(
+when (extracted) {
+            "loading" -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
+            "error" -> ErrorScreen(
                 message = state.error ?: stringResource(Res.string.admin_unknown_error),
                 onRetry = { viewModel.loadUser(userId) },
                 modifier = Modifier.fillMaxSize(),
             )
-            user != null && effectivePolicy != null -> {
+            "content" -> {
+                val policy = effectivePolicy ?: return@FadeThroughAnimatedContent
                 // JellyPlayScreenScaffold's content lambda renders into a Column. Wrap
                 // in our own Box so the sticky BottomAppBar can align BottomCenter.
                 val tabs = UserEditTab.entries
@@ -241,21 +242,21 @@ when {
                                 when (tabs[page]) {
                                     UserEditTab.PROFILE -> ProfileTab(
                                         name = effectiveName,
-                                        policy = effectivePolicy,
+                                        policy = policy,
                                         isSelf = state.isSelf,
                                         isLastAdmin = state.isLastAdmin,
                                         onNameChange = viewModel::editName,
                                         onPolicyChange = viewModel::onPolicyChange,
                                     )
                                     UserEditTab.ACCESS -> AccessTab(
-                                        policy = effectivePolicy,
+                                        policy = policy,
                                         libraries = state.libraries,
                                         devices = state.devices,
                                         channels = state.channels,
                                         onPolicyChange = viewModel::onPolicyChange,
                                     )
                                     UserEditTab.PARENTAL -> ParentalControlTab(
-                                        policy = effectivePolicy,
+                                        policy = policy,
                                         parentalRatings = state.parentalRatings,
                                         tags = state.tags,
                                         onPolicyChange = viewModel::onPolicyChange,
@@ -289,7 +290,7 @@ when {
                 }
             }
         
-            else -> ScreenLoadingState(modifier = Modifier.fillMaxSize())}
+            }
 }
     }
 }

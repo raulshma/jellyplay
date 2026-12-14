@@ -152,20 +152,21 @@ FadeThroughAnimatedContent(
     },
     label = "musicHome",
 ) { extracted ->
-when {
-            error != null && sections.isEmpty() -> {
-                ErrorScreen(message = error, onRetry = { scope.launch { viewModel.loadSections() } })
+when (extracted) {
+            "error" -> {
+                ErrorScreen(message = error.orEmpty(), onRetry = { scope.launch { viewModel.loadSections() } })
             }
-            else -> {
-                if (isLoading && sections.isEmpty()) {
+            "loading" -> {
                     ScreenLoadingState(message = stringResource(Res.string.music_loading_music))
-                } else if (sections.isEmpty()) {
+            }
+            "empty" -> {
                     ScreenEmptyState(
                         icon = Tabler.Outline.Music,
                         title = stringResource(Res.string.music_no_music_available),
                         description = stringResource(Res.string.music_check_jellyfin_libraries),
                     )
-                } else {
+            }
+            else -> {
                     // Look up each section by typed identity (exhaustive over MusicHomeSectionType),
                     // so a renamed label can never silently hide a section.
                     fun section(type: MusicHomeSectionType): MusicHomeSection? =
@@ -441,6 +442,5 @@ when {
                 }
             }
         }
-}
     }
 }

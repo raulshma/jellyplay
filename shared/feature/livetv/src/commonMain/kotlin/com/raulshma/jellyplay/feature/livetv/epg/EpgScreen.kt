@@ -153,17 +153,17 @@ FadeThroughAnimatedContent(
     },
     label = "epg",
 ) { extracted ->
-when {
-            viewModel.isLoading && viewModel.channels.isEmpty() -> {
+when (extracted) {
+            "loading" -> {
                 ScreenLoadingState()
             }
-            viewModel.error != null && viewModel.channels.isEmpty() -> {
+            "error" -> {
                 ErrorScreen(
-                    message = viewModel.error!!.asText(),
+                    message = viewModel.error?.asText().orEmpty(),
                     onRetry = { viewModel.loadGuide() },
                 )
             }
-            viewModel.channels.isEmpty() && !viewModel.isLoading -> {
+            "empty" -> {
                 ScreenEmptyState(
                     icon = Tabler.Outline.Calendar,
                     title = stringResource(Res.string.livetv_no_guide_available),

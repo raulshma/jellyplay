@@ -312,7 +312,7 @@ private fun LetterItem(
     activeColor: Color,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
     val interactionSource = remember { MutableInteractionSource() }
     // Soft handoff when the active letter moves (scroll) or the drag bubble
     // passes through — the fisheye already glides, the color shouldn't snap.

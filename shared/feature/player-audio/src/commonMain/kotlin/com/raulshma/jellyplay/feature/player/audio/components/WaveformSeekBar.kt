@@ -40,7 +40,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.formatDurationMsNoHours
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -73,7 +73,7 @@ fun WaveformSeekBar(
     // reduced posture it freezes at the last phase (static wave shape)
     // like every other loop token; seek/drag progress below is functional
     // (decision 12/17) and keeps tracking.
-    val reducedMotion = isReducedMotion()
+    val reducedMotion = isMotionSuppressed()
     val isAnimating = (isPlaying || isDragging) && !reducedMotion
     LaunchedEffect(isAnimating) {
         if (!isAnimating) return@LaunchedEffect

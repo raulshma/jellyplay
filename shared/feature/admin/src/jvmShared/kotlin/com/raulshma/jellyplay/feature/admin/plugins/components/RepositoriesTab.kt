@@ -80,7 +80,7 @@ fun RepositoriesTab(
         targetState = if (isLoading && repositories.isEmpty()) "loading" else "content",
         label = "repositoriesTab",
     ) { extracted ->
-    if (isLoading && repositories.isEmpty()) {
+    if (extracted == "loading") {
         ScreenLoadingState()
     } else {
 

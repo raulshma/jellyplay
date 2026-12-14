@@ -36,7 +36,6 @@ import com.raulshma.jellyplay.core.data.remote.RemoteNavigationBridge
 import com.raulshma.jellyplay.core.datastore.security.PinRateLimiter
 import com.raulshma.jellyplay.core.datastore.security.SecuritySlice
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
-import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.distribution.DistributionPlatform
 import com.raulshma.jellyplay.core.ui.util.LocalNetworkAccess
 import com.raulshma.jellyplay.core.ui.components.JellyPlayPreferenceTheme
@@ -503,11 +502,7 @@ class MainActivity : FragmentActivity() {
                         shellGateUsable.value = true
                     }
                 }
-                FadeThroughAnimatedContent(
-                    targetState = gateDecision,
-                    label = "lockGate",
-                ) { face ->
-                when (face) {
+                when (gateDecision) {
                     // Fail CLOSED until the persisted slice answers (see the
                     // gate-inputs effect above): a neutral themed surface —
                     // never browse content — while locked and unread, however
@@ -533,7 +528,6 @@ class MainActivity : FragmentActivity() {
                         viewModel = viewModel,
                         infra = shellInfra,
                     )
-                }
                 }
             }
         }

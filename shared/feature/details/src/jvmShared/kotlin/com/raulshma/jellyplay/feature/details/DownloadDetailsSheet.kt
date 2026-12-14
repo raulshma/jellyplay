@@ -64,6 +64,7 @@ import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaSource
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.formatBytes
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.SheetSection
 import com.raulshma.jellyplay.core.ui.components.SheetTabRow
@@ -236,8 +237,13 @@ internal fun DownloadDetailsSheet(
                     )
                 }
 
-                when (selectedTabIndex) {
+                FadeThroughAnimatedContent(
+                    targetState = selectedTabIndex,
+                    label = "downloadDetailsTabs",
+                ) { tab ->
+                when (tab) {
                     0 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         // ── Overview Tab ──
                         HeroMediaCard(
                             item = item,
@@ -253,8 +259,10 @@ internal fun DownloadDetailsSheet(
                         }
 
                         MediaIdentitySection(item)
+                        }
                     }
                     1 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         // ── Media Info Tab ──
                         if (mediaSources.isEmpty()) {
                             SheetSection(
@@ -277,8 +285,10 @@ internal fun DownloadDetailsSheet(
                                 )
                             }
                         }
+                        }
                     }
                     2 -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         // ── Storage & Files Tab ──
                         StorageBreakdownSection(
                             inventory = inventory,
@@ -289,7 +299,9 @@ internal fun DownloadDetailsSheet(
                             inventory = inventory,
                             isLoading = isLoadingInventory,
                         )
+                        }
                     }
+                }
                 }
             }
         }

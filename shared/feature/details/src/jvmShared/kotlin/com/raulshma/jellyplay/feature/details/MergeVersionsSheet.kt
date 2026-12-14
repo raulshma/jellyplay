@@ -39,6 +39,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -92,8 +93,16 @@ internal fun MergeVersionsSheet(
 
         Spacer(Modifier.height(12.dp))
 
-        when {
-            isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        isLoading -> "loading"
+        candidates.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "mergeVersions",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
                 Text(
                     text = stringResource(Res.string.detail_merge_searching),
                     style = MaterialTheme.typography.bodyMedium,
@@ -101,7 +110,7 @@ internal fun MergeVersionsSheet(
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             }
-            candidates.isEmpty() -> {
+            "empty" -> {
                 Text(
                     text = stringResource(Res.string.detail_merge_no_candidates),
                     style = MaterialTheme.typography.bodyMedium,
@@ -165,6 +174,7 @@ internal fun MergeVersionsSheet(
                 }
             }
         }
+}
 
         Spacer(Modifier.height(16.dp))
 

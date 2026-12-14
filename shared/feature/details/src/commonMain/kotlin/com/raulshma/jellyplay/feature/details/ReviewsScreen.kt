@@ -119,6 +119,7 @@ fun ReviewsScreen(
     ) { padding ->
         FadeThroughAnimatedContent(
             targetState = state.value,
+            contentKey = { it::class },
             label = "reviews",
         ) { current ->
         when (current) {

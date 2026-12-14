@@ -180,7 +180,7 @@ fun StillWatchingOverlay(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    val stopFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
+                    val stopFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleOverlayButton)
                     Surface(
                         shape = ShapeCache.smoothPill,
                         color = playerOnScrim().copy(alpha = 0.12f),
@@ -200,7 +200,7 @@ fun StillWatchingOverlay(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
-                    val continueFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
+                    val continueFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleOverlayButton)
                     Surface(
                         shape = ShapeCache.smoothPill,
                         color = MaterialTheme.colorScheme.primary,

@@ -4,6 +4,8 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.unit.IntOffset
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.lazyPlacementSpec
 import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 
@@ -19,6 +21,20 @@ import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 @Composable
 @ReadOnlyComposable
 fun isReducedMotion(): Boolean = LocalReducedMotion.current
+
+/**
+ * The full suppression fold for target-gating code that cannot route
+ * through the motion scheme (ADR-0025 decision 17 precedence): the
+ * reduced posture (performance suppression OR reduce-motion) OR an
+ * INSTANT appearance level. Scheme-reading sites get INSTANT free (the
+ * theme paints the reduced scheme for INSTANT rows); hand-rolled target
+ * values (press scales, loops) must read this fold or an INSTANT-row
+ * user still gets an instant pop to the pressed endpoint.
+ */
+@Composable
+@ReadOnlyComposable
+fun isMotionSuppressed(): Boolean =
+    LocalReducedMotion.current || LocalThemeAppearance.current.motion.level == MotionLevel.INSTANT
 
 @Composable
 fun performanceAwareScale(default: Float): Float {

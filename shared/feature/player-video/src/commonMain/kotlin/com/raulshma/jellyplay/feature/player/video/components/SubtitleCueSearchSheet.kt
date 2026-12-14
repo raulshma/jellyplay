@@ -70,6 +70,7 @@ import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -327,8 +328,18 @@ internal fun SubtitleCueSearchSheet(
             }
 
             // Body: loading / image-subtitle notice / empty / cue list.
-            when {
-                previewState.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        previewState.isLoading -> "loading"
+        previewState.isImageSubtitle -> "image"
+        allCues.isEmpty() -> "empty"
+        filteredCues.isEmpty() -> "nomatch"
+        else -> "content"
+    },
+    label = "cueSearch",
+) { extracted ->
+when (extracted) {
+                "loading" -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -349,21 +360,21 @@ internal fun SubtitleCueSearchSheet(
                     }
                 }
 
-                previewState.isImageSubtitle -> {
+                "image" -> {
                     NoticeCard(
                         message = stringResource(Res.string.player_video_subtitle_cue_search_image_notice),
                         testTag = "subtitle_cue_search_image_notice",
                     )
                 }
 
-                allCues.isEmpty() -> {
+                "empty" -> {
                     NoticeCard(
                         message = stringResource(Res.string.player_video_subtitle_cue_search_empty),
                         testTag = "subtitle_cue_search_empty",
                     )
                 }
 
-                filteredCues.isEmpty() -> {
+                "nomatch" -> {
                     NoticeCard(
                         message = stringResource(
                             Res.string.player_video_subtitle_cue_search_no_matches,
@@ -411,6 +422,7 @@ internal fun SubtitleCueSearchSheet(
                     }
                 }
             }
+}
         }
     }
 }

@@ -170,13 +170,18 @@ FadeThroughAnimatedContent(
     },
     label = "analytics",
 ) { extracted ->
-when {
+when (extracted) {
             // The gate face wins over the phase: while the gate is off no load
             // ever ran (the phase stays its unobserved initial).
-            state.gate == JellyPlayCapabilityState.Unavailable -> {
+            "unavailable" -> {
                 GatedOffState(modifier = Modifier.fillMaxSize())
             }
-            else -> when (val phase = state.loadPhase) {
+            else -> FadeThroughAnimatedContent(
+                targetState = state.loadPhase,
+                contentKey = { it::class },
+                label = "analyticsPhase",
+            ) { phase ->
+            when (phase) {
                 AnalyticsLoadPhase.Loading -> {
                     ScreenLoadingState(modifier = Modifier.fillMaxSize())
                 }
@@ -210,6 +215,7 @@ when {
                     focusRequester = listFocusRequester,
                 )
             }
+            }
         }
 }
     }
@@ -241,14 +247,16 @@ FadeThroughAnimatedContent(
     },
     label = "dashboardFace",
 ) { extracted ->
-when {
-        degraded -> DegradedState(modifier = Modifier.fillMaxSize())
-        overview == null || overview.totals.plays == 0L -> {
+when (extracted) {
+        "degraded" -> DegradedState(modifier = Modifier.fillMaxSize())
+        "empty" -> {
             EmptyAnalyticsState(modifier = Modifier.fillMaxSize())
         }
-        else -> AnalyticsContent(
+        else -> {
+            val ov = overview ?: return@FadeThroughAnimatedContent
+            AnalyticsContent(
             state = state,
-            overview = overview,
+            overview = ov,
             contentPadding = PaddingValues(
                 start = adaptiveInfo.contentPadding(false),
                 end = adaptiveInfo.contentPadding(false),
@@ -261,6 +269,7 @@ when {
             focusRequester = focusRequester,
             modifier = Modifier.fillMaxSize(),
         )
+            }
     }
 }
 }

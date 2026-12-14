@@ -1011,6 +1011,7 @@ private fun HomeSurfaceContent(
 ) {
     FadeThroughAnimatedContent(
         targetState = surface,
+        contentKey = { it::class },
         label = "homeSurface",
     ) { s ->
     when (s) {

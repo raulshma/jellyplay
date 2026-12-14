@@ -490,12 +490,13 @@ internal fun HomeContentList(
         },
         label = "homeContent",
     ) { extracted ->
-    if (sections.isEmpty()) {
-        if (state.feed.isLoading) {
+    when (extracted) {
+        "loading" -> {
             // Initial online fetch with nothing to show yet — a real loading state
             // instead of a blank screen. Delayed so fast loads don't flicker.
             DelayedLoadingScreen(modifier = Modifier.padding(horizontal = state.contentPad))
-        } else {
+        }
+        "empty" -> {
             ScreenEmptyState(
                 icon = Tabler.Outline.Movie,
                 title = stringResource(Res.string.home_no_content_available),
@@ -505,7 +506,7 @@ internal fun HomeContentList(
                 modifier = Modifier.padding(horizontal = state.contentPad),
             )
         }
-    } else {
+        else -> {
         // De-duplicate the downloaded row against the online sections so a title
         // that already appears in Continue Watching / Latest / Recently Added
         // isn't shown twice. Reads the aggregate's (already mode-filtered)
@@ -998,6 +999,7 @@ internal fun HomeContentList(
             }
         }
         } // end CompositionLocalProvider(LocalScrollIdle)
+        }
     }
     }
 

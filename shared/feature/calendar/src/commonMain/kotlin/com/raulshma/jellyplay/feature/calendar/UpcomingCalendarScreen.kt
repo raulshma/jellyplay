@@ -534,15 +534,15 @@ FadeThroughAnimatedContent(
     },
     label = "calendar",
 ) { extracted ->
-when {
-                    phase is UpcomingCalendarLoadPhase.Loading && state.items.isEmpty() -> {
+when (extracted) {
+                    "loading" -> {
                         DelayedLoadingScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    phase is UpcomingCalendarLoadPhase.Failed && state.items.isEmpty() -> {
+                    "error" -> {
                         ErrorScreen(
-                            message = phase.message,
+                            message = (phase as? UpcomingCalendarLoadPhase.Failed)?.message.orEmpty(),
                             onRetry = { viewModel.refresh() },
                             modifier = Modifier.fillMaxSize(),
                         )

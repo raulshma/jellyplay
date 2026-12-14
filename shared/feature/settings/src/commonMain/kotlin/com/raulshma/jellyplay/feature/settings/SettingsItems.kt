@@ -418,7 +418,7 @@ internal fun AdvancedSettingsToggleButton(
         state = rememberTooltipState(),
     ) {
         if (isTv) {
-            val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
+            val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
             Box(
                 modifier = modifier
                     .size(36.dp)

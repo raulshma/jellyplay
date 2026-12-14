@@ -61,8 +61,7 @@ import com.raulshma.jellyplay.core.model.SortOption
 import com.raulshma.jellyplay.core.model.filterableMediaTypes
 import com.raulshma.jellyplay.core.model.selectsFilterSlot
 import com.raulshma.jellyplay.core.model.withFilterSlotToggled
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayNamePlural
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -354,7 +353,7 @@ fun MediaFilterSheet(
                 val resetInteractionSource = remember { MutableInteractionSource() }
                 val isResetPressed by resetInteractionSource.collectIsPressedAsState()
                 val resetScale by animateFloatAsState(
-                    targetValue = pressScaleValueForLogic(isPressed = isResetPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
+                    targetValue = pressScaleTarget(isPressed = isResetPressed, defaultScale = AnimationTokens.CardPressScale),
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     label = "filterSheetResetPressedScale"
                 )
@@ -645,7 +644,7 @@ fun MediaFilterSheet(
             val applyInteractionSource = remember { MutableInteractionSource() }
             val isApplyPressed by applyInteractionSource.collectIsPressedAsState()
             val applyScale by animateFloatAsState(
-                targetValue = pressScaleValueForLogic(isPressed = isApplyPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
+                targetValue = pressScaleTarget(isPressed = isApplyPressed, defaultScale = AnimationTokens.CardPressScale),
                 animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 label = "filterSheetApplyPressedScale"
             )

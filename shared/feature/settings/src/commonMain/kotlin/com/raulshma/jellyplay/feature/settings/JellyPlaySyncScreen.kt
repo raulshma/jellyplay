@@ -65,6 +65,7 @@ import com.raulshma.jellyplay.core.model.wallNowMillis
 import com.raulshma.jellyplay.core.network.api.JellyPlaySnapshot
 import com.raulshma.jellyplay.core.network.api.JellyPlaySyncHistoryEntry
 import com.raulshma.jellyplay.core.network.api.JellyPlaySyncStatus
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
@@ -303,7 +304,11 @@ fun JellyPlaySyncScreen(
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    when (tab) {
+                    FadeThroughAnimatedContent(
+                        targetState = tab,
+                        label = "syncTabs",
+                    ) { face ->
+                    when (face) {
                         JellyPlaySyncTab.Status -> SyncStatusTabContent(
                             uiState = uiState,
                             syncEnabled = syncState.enabled,
@@ -356,6 +361,7 @@ fun JellyPlaySyncScreen(
                             },
                             onRestoreWizard = onRestoreWizard,
                         )
+                    }
                     }
                 }
             }
@@ -1036,15 +1042,24 @@ private fun HistoryRow(
 /** The expanded per-key diff block under one history row. */
 @Composable
 private fun HistoryKeyDiff(detail: JellyPlaySyncHistoryKeyDetail?) {
-    when {
-        detail == null || detail.isLoading -> QuietLine(stringResource(Res.string.settings_jellyplay_sync_history_keys_loading))
-        detail.keys == null -> QuietLine("—")
-        detail.keys.isEmpty() -> QuietLine(stringResource(Res.string.settings_jellyplay_sync_history_keys_empty))
+    FadeThroughAnimatedContent(
+        targetState = when {
+            detail == null || detail.isLoading -> "loading"
+            detail.keys == null -> "empty"
+            detail.keys.isEmpty() -> "empty"
+            else -> "content"
+        },
+        label = "historyKeyDiff",
+    ) { extracted ->
+    when (extracted) {
+        "loading" -> QuietLine(stringResource(Res.string.settings_jellyplay_sync_history_keys_loading))
+        "empty" -> QuietLine("—")
+        "empty" -> QuietLine(stringResource(Res.string.settings_jellyplay_sync_history_keys_empty))
         else -> Column(
             modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            detail.keys.forEach { key ->
+            detail?.keys.orEmpty().forEach { key ->
                 Text(
                     text = buildList {
                         add("${key.ns}/${key.key}")
@@ -1056,6 +1071,7 @@ private fun HistoryKeyDiff(detail: JellyPlaySyncHistoryKeyDetail?) {
                 )
             }
         }
+    }
     }
 }
 

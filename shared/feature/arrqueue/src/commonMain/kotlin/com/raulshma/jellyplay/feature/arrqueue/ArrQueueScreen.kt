@@ -206,17 +206,17 @@ FadeThroughAnimatedContent(
     },
     label = "arrQueue",
 ) { extracted ->
-when {
-                    phase is ArrQueueLoadPhase.Loading && state.queue.isEmpty() -> {
+when (extracted) {
+                    "loading" -> {
                         ScreenLoadingState()
                     }
-                    phase is ArrQueueLoadPhase.Failed && state.queue.isEmpty() -> {
+                    "error" -> {
                         ErrorScreen(
-                            message = phase.message,
+                            message = (phase as? ArrQueueLoadPhase.Failed)?.message.orEmpty(),
                             onRetry = { viewModel.refresh() },
                         )
                     }
-                    phase is ArrQueueLoadPhase.Ready && state.queue.isEmpty() -> {
+                    "empty" -> {
                         ScreenEmptyState(
                             icon = Tabler.Outline.Download,
                             title = stringResource(Res.string.arrqueue_empty_title),

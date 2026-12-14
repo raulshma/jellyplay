@@ -66,8 +66,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 @Composable
 fun MiniPlayer(
@@ -345,7 +344,7 @@ private fun AnimatedIconButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val iconFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     val scaleState = animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.MiniPlayerButtonPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.MiniPlayerButtonPressScale),
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "miniPlayerButtonScale",
     )

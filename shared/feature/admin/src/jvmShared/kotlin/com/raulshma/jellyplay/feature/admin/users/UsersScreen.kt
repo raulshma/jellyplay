@@ -146,6 +146,7 @@ fun UsersScreen(
             // Loaded → Refreshing → Loaded transitions.
             FadeThroughAnimatedContent(
                 targetState = state.loadPhase,
+                contentKey = { it::class },
                 label = "users",
             ) { phase ->
             when (phase) {

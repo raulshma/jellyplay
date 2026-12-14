@@ -131,7 +131,7 @@ internal fun LocalSubtitleOptionRow(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCompact)
     val forcedLabel = stringResource(Res.string.detail_local_subtitle_forced_badge)
     val defaultLabel = stringResource(Res.string.detail_local_subtitle_default_badge)
     Row(

@@ -64,8 +64,7 @@ import com.raulshma.jellyplay.core.model.UserStatistics
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -176,9 +175,9 @@ FadeThroughAnimatedContent(
     },
     label = "userStatistics",
 ) { extracted ->
-when {
-            state.isLoading -> ScreenLoadingState()
-            state.error != null -> ErrorScreen(
+when (extracted) {
+            "loading" -> ScreenLoadingState()
+            "error" -> ErrorScreen(
                 message = state.error ?: stringResource(Res.string.admin_failed_load_statistics),
                 onRetry = { viewModel.loadStatistics() },
             )
@@ -322,7 +321,7 @@ private fun UserStatisticsCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "userCardScale",
     )

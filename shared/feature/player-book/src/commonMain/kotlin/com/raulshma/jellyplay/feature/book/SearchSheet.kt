@@ -79,6 +79,7 @@ internal fun SearchSheet(
         }
         FadeThroughAnimatedContent(
             targetState = state,
+            contentKey = { it::class },
             label = "bookSearch",
         ) { face ->
         when (face) {

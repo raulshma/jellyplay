@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -111,6 +112,7 @@ private fun InWindowPlayerSheet(
         val fullHeightPx = with(density) { maxHeight.toPx() }
         val sheetOffset = remember { Animatable(fullHeightPx) }
         var liveDrag by remember { mutableFloatStateOf(0f) }
+        var sheetHeightPx by remember { mutableFloatStateOf(0f) }
         // Decision 8 tier-2 sheet shape: modal token slide + fade leg
         // (alpha below), dismiss exits faster on the fast effects tween,
         // drag snap-back settles on the fast spatial spring.
@@ -153,10 +155,18 @@ private fun InWindowPlayerSheet(
                 .heightIn(max = maxHeight * SHEET_HEIGHT_FRACTION)
                 .imePadding()
                 .offset { IntOffset(0, (sheetOffset.value + liveDrag).coerceAtLeast(0f).roundToInt()) }
+                .onSizeChanged { sheetHeightPx = it.height.toFloat() }
                 .graphicsLayer {
-                    // Fade leg (decision 8): alpha tracks the same travel
-                    // progress the scrim uses, in the draw phase.
-                    val travel = ((sheetOffset.value + liveDrag).coerceAtLeast(0f) / fullHeightPx).coerceIn(0f, 1f)
+                    // Fade leg (decision 8): alpha tracks travel relative
+                    // to the SHEET's own height (not the full screen), so
+                    // the fade spans the visible slide-in for sheets of
+                    // any height, in the draw phase.
+                    val travelPx = (sheetOffset.value + liveDrag).coerceAtLeast(0f)
+                    val travel = if (sheetHeightPx > 0f) {
+                        (travelPx / sheetHeightPx).coerceIn(0f, 1f)
+                    } else {
+                        (travelPx / fullHeightPx).coerceIn(0f, 1f)
+                    }
                     alpha = 1f - travel
                 }
                 .clip(

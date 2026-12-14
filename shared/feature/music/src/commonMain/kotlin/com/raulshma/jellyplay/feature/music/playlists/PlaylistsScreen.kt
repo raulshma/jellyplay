@@ -170,10 +170,10 @@ FadeThroughAnimatedContent(
     },
     label = "playlists",
 ) { extracted ->
-when {
-                    loadErrorText != null && playlists.isEmpty() -> {
+when (extracted) {
+                    "error" -> {
                         ErrorScreen(
-                            message = loadErrorText,
+                            message = loadErrorText.orEmpty(),
                             onRetry = { viewModel.load() },
                         )
                     }
@@ -181,7 +181,7 @@ when {
                     // (V-45) — the chassis empty rung used to be the only
                     // non-error state, so an empty library and a pending
                     // load rendered identically: nothing.
-                    isLoading && playlists.isEmpty() -> {
+                    "loading" -> {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
@@ -192,7 +192,7 @@ when {
                     // Empty library: the chassis empty state with a create
                     // CTA (V-45/F-A2) — formerly a blank-black body under
                     // the header + FAB with no explanation.
-                    playlists.isEmpty() -> {
+                    "empty" -> {
                         ScreenEmptyState(
                             icon = MusicCollectionKind.PLAYLISTS.emptyIcon,
                             title = stringResource(MusicCollectionKind.PLAYLISTS.emptyTitleRes),

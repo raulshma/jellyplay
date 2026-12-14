@@ -66,8 +66,8 @@ import com.raulshma.jellyplay.core.model.MediaItemStub
 import com.raulshma.jellyplay.core.model.ScanPhase
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
-import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
@@ -199,7 +199,11 @@ fun MediaCleanupScreenScaffold(
                 )
             }
 
-            when (selectedTab) {
+            FadeThroughAnimatedContent(
+                targetState = selectedTab,
+                label = "mediaCleanupTabs",
+            ) { face ->
+            when (face) {
                 0 -> ScanResultsTab(
                     state = state,
                     scanProgressLabel = scanProgressLabel,
@@ -225,6 +229,7 @@ fun MediaCleanupScreenScaffold(
                     state.scanProgress.phase == ScanPhase.SCANNING,
                 )
                 2 -> AuditHistoryTab(entries = state.auditEntries)
+            }
             }
         }
     }
@@ -418,7 +423,7 @@ private fun ScanResultsTab(
                     val deleteInteractionSource = remember { MutableInteractionSource() }
                     val isPressed by deleteInteractionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
-                        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
+                        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
                         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                         label = "deleteBtnScale",
                     )

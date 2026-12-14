@@ -142,15 +142,15 @@ FadeThroughAnimatedContent(
     },
     label = "channelDetail",
 ) { extracted ->
-when {
-            state.isLoading && state.programs.isEmpty() && state.currentProgram == null -> {
+when (extracted) {
+            "loading" -> {
                 androidx.compose.material3.CircularProgressIndicator(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(64.dp),
                 )
             }
-            state.error != null && state.programs.isEmpty() && state.currentProgram == null -> {
+            "error" -> {
                 ErrorScreen(
                     message = state.error?.asText() ?: stringResource(Res.string.livetv_channel_load_failed),
                     onRetry = { viewModel.loadChannel(channelId, channelName) },

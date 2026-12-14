@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
-import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.preview.MediaPeekHandle
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
@@ -122,7 +122,7 @@ fun rememberCardChrome(
     // (LocalCardDisplayPreferences) is a third flatten: off = no press scale.
     val targetPressScale = when {
         !LocalCardDisplayPreferences.current.cardPressAnimations -> 1f
-        !pressScaleOverridesReducedMotion && isReducedMotion() -> 1f
+        !pressScaleOverridesReducedMotion && isMotionSuppressed() -> 1f
         isPressed -> pressScaleValue
         else -> 1f
     }
@@ -164,7 +164,7 @@ fun CardChrome.clickModifier(
     useReducedMotionIndication: Boolean = true,
 ): Modifier = Modifier.combinedClickable(
     interactionSource = interactionSource,
-    indication = if (useReducedMotionIndication && isReducedMotion()) {
+    indication = if (useReducedMotionIndication && isMotionSuppressed()) {
         LocalIndication.current
     } else {
         null

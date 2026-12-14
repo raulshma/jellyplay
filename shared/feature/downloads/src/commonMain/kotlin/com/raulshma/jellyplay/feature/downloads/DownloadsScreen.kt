@@ -82,7 +82,6 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
-import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.feature.downloads.generated.resources.Res
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_action_clear_selection
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_suggestions_queued
@@ -517,11 +516,10 @@ fun DownloadsScreen(
                     ) { face ->
                     when (face) {
                         "loading" -> {
-                            // First (off-Main) rows derivation still in flight:
-                            // a real loading face (never the empty state —
-                            // an initial emptyList would flash category-empty
-                            // while downloads exist).
-                            ScreenLoadingState(modifier = Modifier.fillMaxSize())
+                            // First (off-Main) rows derivation still in flight. Render
+                            // nothing here: an initial emptyList would flash the
+                            // category-empty state below while downloads exist.
+                            Box(modifier = Modifier.fillMaxSize())
                         }
                         "empty" -> {
                         // A filter with nothing matching it (e.g. Series while only

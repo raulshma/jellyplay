@@ -176,7 +176,7 @@ fun PluginsScreen(
                 },
                 label = "plugins",
             ) { extracted ->
-            if (state.isLoading && selectedTab == 0) {
+            if (extracted == "loading") {
                 ScreenLoadingState()
             } else {
                 val contentPadding = adaptiveInfo.contentPadding()
@@ -186,8 +186,8 @@ fun PluginsScreen(
                     onRefresh = { viewModel.refresh() },
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    when (selectedTab) {
-                        0 -> InstalledPluginsTab(
+                    when (extracted) {
+                        "tab0" -> InstalledPluginsTab(
                             plugins = state.installedPlugins,
                             onEnable = { viewModel.enablePlugin(it) },
                             onDisable = { viewModel.disablePlugin(it) },
@@ -200,7 +200,7 @@ fun PluginsScreen(
                                 bottom = bottomPadding,
                             ),
                         )
-                        1 -> CatalogTab(
+                        "tab1" -> CatalogTab(
                             packages = state.filteredPackages,
                             allPackages = state.availablePackages,
                             installedPlugins = state.installedPlugins,
@@ -221,7 +221,7 @@ fun PluginsScreen(
                                 bottom = bottomPadding,
                             ),
                         )
-                        2 -> RepositoriesTab(
+                        "tab2" -> RepositoriesTab(
                             repositories = state.repositories,
                             isLoading = state.isReposLoading,
                             onAddRepository = { name, url -> viewModel.addRepository(name, url) },
