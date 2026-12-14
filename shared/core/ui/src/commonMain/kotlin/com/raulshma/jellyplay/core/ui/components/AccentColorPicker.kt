@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.ui.components
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +46,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
@@ -56,6 +61,8 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_accent_color_t
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_style_subtitle
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_style_title
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_dynamic_colors
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_dynamic_word
+import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_selected
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_variant_accent_subtitle
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_variant_accent_title
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
@@ -124,29 +131,36 @@ fun AccentColorPicker(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // All swatches wrap into a labeled grid instead of a horizontally
+        // scrolling row: on phone widths the old LazyRow sliced the last
+        // circle mid-swatch at the card edge, and the names existed only
+        // for TalkBack. The wrap guarantees every accent is visible at a
+        // glance and touchable without hunting a scrolled-off circle.
         val swatches = AccentColorSwatch.entries
-        val swatchRowState = androidx.compose.foundation.lazy.rememberLazyListState()
-        LazyRow(
-            state = swatchRowState,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            // Edge fade (V-56/V-08): the swatch row clipped its last circle
-            // mid-swatch at the card edge with no scroll cue.
-            modifier = Modifier.fillMaxWidth().lazyHorizontalFadingEdges(swatchRowState).tvFocusGroupRestorer()
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().tvFocusGroupRestorer(),
         ) {
-            items(count = swatches.size, key = { swatches[it].name }, contentType = { "swatch" }) { i ->
-                val swatch = swatches[i]
+            val dynamicWord = stringResource(Res.string.core_ui_dynamic_word)
+            val dynamicLabel = stringResource(Res.string.core_ui_dynamic_colors)
+            swatches.forEach { swatch ->
                 val isSelected = (selectedSwatch.lowercase() == swatch.name.lowercase()) ||
                     (selectedSwatch == "dynamic" && swatch == AccentColorSwatch.DYNAMIC)
 
                 if (swatch == AccentColorSwatch.DYNAMIC) {
-                    DynamicSwatchCircle(
+                    DynamicSwatchTile(
                         isSelected = isSelected,
+                        label = dynamicWord,
+                        contentDescription = dynamicLabel,
                         onClick = { onSwatchSelected("dynamic") }
                     )
                 } else {
-                    SwatchCircle(
-                        swatch = swatch,
-                        isDark = isDark,
+                    SwatchTile(
+                        color = Color(if (isDark) swatch.darkColor else swatch.lightColor),
+                        label = swatchAccentShortLabel(swatch),
+                        contentDescription = swatch.displayName,
                         isSelected = isSelected,
                         onClick = { onSwatchSelected(swatch.name.lowercase()) }
                     )
@@ -156,50 +170,95 @@ fun AccentColorPicker(
     }
 }
 
+/**
+ * Short visible label for a standard accent swatch. The full
+ * [AccentColorSwatch.displayName] ("Sapphire Blue", "Brand (Default)")
+ * stays the TalkBack description; the tile shows the one-word form so the
+ * 3-column grid reads at a glance.
+ */
+private fun swatchAccentShortLabel(swatch: AccentColorSwatch): String = when (swatch) {
+    AccentColorSwatch.DYNAMIC -> "Dynamic"
+    AccentColorSwatch.BRAND -> "Brand"
+    AccentColorSwatch.SAPPHIRE -> "Sapphire"
+    AccentColorSwatch.EMERALD -> "Emerald"
+    AccentColorSwatch.AMETHYST -> "Amethyst"
+    AccentColorSwatch.ROSE -> "Rose"
+    AccentColorSwatch.CORAL -> "Coral"
+    AccentColorSwatch.AMBER -> "Amber"
+    AccentColorSwatch.CRIMSON -> "Crimson"
+}
+
+/** Luminance fold for the check/glyph ink on a swatch: light fill takes black ink. */
+private fun swatchCheckTint(fill: Color): Color {
+    val luminance = fill.red * 0.299f + fill.green * 0.587f + fill.blue * 0.114f
+    return if (luminance > 0.5f) Color.Black else Color.White
+}
+
+/**
+ * The one tile grammar for every accent picker (standard swatches, the
+ * Dynamic swatch, and per-variant accents): a 72×80dp touch target, a
+ * 40dp color disc, and a short label beneath. Selected state is
+ * triple-cued — a 2dp `onSurface` ring around the disc, a check (or wand
+ * for Dynamic), and bold `onSurface` label ink — so selection never rests
+ * on color alone. Unselected tiles recede: a 1dp `outlineVariant`
+ * hairline ring and `onSurfaceVariant` regular-weight label. Press
+ * feedback rides the house motion tokens; TV focus keeps its glow +
+ * breathing indicator on the disc shape.
+ */
 @Composable
-fun SwatchCircle(
-    swatch: AccentColorSwatch,
+private fun AccentSwatchTile(
+    fill: @Composable () -> Brush,
+    glyph: ImageVector?,
+    glyphTint: Color,
+    label: String,
+    spokenName: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isDark: Boolean = isSystemInDarkTheme(),
 ) {
-    val colorLong = if (isDark) swatch.darkColor else swatch.lightColor
-    val color = Color(colorLong)
-
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (!isMotionSuppressed() && isPressed) AnimationTokens.IconPressScale else if (!isMotionSuppressed() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
+        targetValue = when {
+            isMotionSuppressed() -> 1f
+            isPressed -> AnimationTokens.IconPressScale
+            isSelected -> AnimationTokens.TvFocusScaleHero
+            else -> 1f
+        },
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "swatchScale"
+        label = "swatchScale",
     )
 
-    // Rings sit on the picker container (outside the colored circle): the
-    // selected ring takes onSurface so it separates from the container in
-    // every scheme — scheme primary vanished against the same-hue swatch of
-    // the *current* accent, and the unselected ring at 20% variant ink was
-    // near-invisible on light containers.
-    val borderStroke = if (isSelected) {
-        Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-    } else {
-        Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
-    }
+    val ringWidth by animateDpAsState(
+        targetValue = if (isSelected) 2.dp else 1.dp,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "swatchRingWidth",
+    )
+    val ringColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "swatchRingColor",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "swatchLabelColor",
+    )
 
-    val isLight = (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f) > 0.5f
-    val checkTint = if (isLight) Color.Black else Color.White
+    // TalkBack reads the full color name plus the selected-state word;
+    // the RadioButton role + selected flag carries the state semantics.
+    val selectedWord = stringResource(Res.string.core_ui_selected)
+    val spokenDescription = if (isSelected) "$spokenName, $selectedWord" else spokenName
 
-    Box(
+    Column(
         modifier = modifier
-            .size(44.dp)
-            // each swatch was an unlabeled 44dp Box — TalkBack
-            // only announced "selected". Expose the colour name as the node's
-            // content description + RadioButton role + selected state so the
-            // picker reads "Sapphire Blue, selected" / "Coral Orange".
+            .size(72.dp, 80.dp)
             .semantics(mergeDescendants = true) {
-                contentDescription = swatch.displayName
+                contentDescription = spokenDescription
                 role = Role.RadioButton
                 selected = isSelected
             }
@@ -207,109 +266,96 @@ fun SwatchCircle(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(borderStroke)
-            .padding(4.dp)
-            .clip(CircleShape)
-            .background(color)
             .then(tvFocusState.focusModifier)
-            .tvFocusIndicator(tvFocusState, CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
             ),
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Top,
     ) {
-        if (isSelected) {
-            // Decorative check — the merged-descendants semantics above already
-            // convey selected state, so this icon must be unlabeled or TalkBack
-            // would read "selected" twice.
-            Icon(
-                imageVector = Tabler.Outline.Check,
-                contentDescription = null,
-                tint = checkTint,
-                modifier = Modifier.size(18.dp)
-            )
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .border(ringWidth, ringColor, CircleShape)
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(fill())
+                .tvFocusIndicator(tvFocusState, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (glyph != null) {
+                // Decorative glyph — the merged semantics above already
+                // convey the name and selected state.
+                Icon(
+                    imageVector = glyph,
+                    contentDescription = null,
+                    tint = glyphTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            color = labelColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
 @Composable
-fun DynamicSwatchCircle(
+private fun SwatchTile(
+    color: Color,
+    label: String,
+    contentDescription: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    swatchName: String = stringResource(Res.string.core_ui_dynamic_colors),
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val scale by animateFloatAsState(
-        targetValue = if (!isMotionSuppressed() && isPressed) AnimationTokens.IconPressScale else if (!isMotionSuppressed() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "dynamicSwatchScale"
+    AccentSwatchTile(
+        fill = { Brush.verticalGradient(listOf(color.copy(alpha = 0.92f), color)) },
+        glyph = if (isSelected) Tabler.Outline.Check else null,
+        glyphTint = swatchCheckTint(color),
+        label = label,
+        spokenName = contentDescription,
+        isSelected = isSelected,
+        onClick = onClick,
+        modifier = modifier,
     )
+}
 
-    val borderStroke = if (isSelected) {
-        Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-    } else {
-        Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
-    }
-
+@Composable
+private fun DynamicSwatchTile(
+    isSelected: Boolean,
+    label: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    // Sweep of the live scheme roles (primary → tertiary → secondary)
+    // instead of fixed brand hues: the tile previews the palette that
+    // dynamic color would actually paint, in every theme variant.
     val gradient = Brush.sweepGradient(
-        colors = listOf(
-            Color(0xFF4285F4), // Blue
-            Color(0xFF34A853), // Green
-            Color(0xFFFBBC05), // Yellow
-            Color(0xFAEA4335), // Red
-            Color(0xFF4285F4) // Blue
-        )
+        colors = listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.primary),
     )
-
-    Box(
-        modifier = modifier
-            .size(44.dp)
-            // same accessibility treatment as SwatchCircle — the
-            // Dynamic swatch announces its label + selected state for TalkBack.
-            .semantics(mergeDescendants = true) {
-                contentDescription = swatchName
-                role = Role.RadioButton
-                selected = isSelected
-            }
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .then(borderStroke)
-            .padding(4.dp)
-            .clip(CircleShape)
-            .background(gradient)
-            .then(tvFocusState.focusModifier)
-            .tvFocusIndicator(tvFocusState, CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.35f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Decorative wand — merged-descendants semantics already label the node.
-            Icon(
-                imageVector = Tabler.Outline.Wand,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-    }
+    AccentSwatchTile(
+        fill = { gradient },
+        glyph = Tabler.Outline.Wand,
+        glyphTint = Color.White,
+        label = label,
+        spokenName = contentDescription,
+        isSelected = isSelected,
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -469,77 +515,24 @@ fun VariantAccentPicker(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Edge fade parity with AccentColorPicker above: without it the last
-        // swatch clipped mid-circle at the card edge with no scroll cue.
-        val accentRowState = androidx.compose.foundation.lazy.rememberLazyListState()
-        LazyRow(
-            state = accentRowState,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().lazyHorizontalFadingEdges(accentRowState).tvFocusGroupRestorer()
+        // Same labeled wrapping grid as the standard picker — one tile
+        // grammar serves every accent surface (see [AccentSwatchTile]).
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().tvFocusGroupRestorer(),
         ) {
-            items(count = accents.size, key = { accents[it].id }, contentType = { "accent" }) { i ->
-                val accent = accents[i]
+            accents.forEach { accent ->
                 val color = if (isDark) accent.darkColor else accent.lightColor
                 val isSelected = selectedAccent.lowercase() == accent.id.lowercase()
-
-                val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
-                val interactionSource = remember { MutableInteractionSource() }
-                val isPressed by interactionSource.collectIsPressedAsState()
-
-                val scale by animateFloatAsState(
-                    targetValue = if (!isMotionSuppressed() && isPressed) AnimationTokens.IconPressScale else if (!isMotionSuppressed() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
-                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                    label = "variantSwatchScale"
+                SwatchTile(
+                    color = color,
+                    label = accent.label,
+                    contentDescription = accent.label,
+                    isSelected = isSelected,
+                    onClick = { onAccentSelected(accent.id) }
                 )
-
-                val borderStroke = if (isSelected) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                } else {
-                    Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
-                }
-
-                val isLight = (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f) > 0.5f
-                val checkTint = if (isLight) Color.Black else Color.White
-
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        // mirror SwatchCircle a11y semantics so
-                        // TalkBack reads the accent name + selected state
-                        // instead of just "selected".
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = accent.label
-                            role = Role.RadioButton
-                            selected = isSelected
-                        }
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        .then(borderStroke)
-                        .padding(4.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                        .then(tvFocusState.focusModifier)
-                        .tvFocusIndicator(tvFocusState, CircleShape)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = { onAccentSelected(accent.id) }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Tabler.Outline.Check,
-                            // Decorative check — the merged-descendants semantics
-                            // above already convey selected state.
-                            contentDescription = null,
-                            tint = checkTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
             }
         }
     }

@@ -133,6 +133,8 @@
     <string name="core_ui_color_style_title">色彩样式</string>
     <string name="core_ui_color_style_subtitle">定义生成调色板的视觉氛围</string>
     <string name="core_ui_dynamic_colors">动态壁纸颜色</string>
+    <string name="core_ui_dynamic_word">动态</string>
+    <string name="core_ui_selected">已选中</string>
     <string name="core_ui_variant_accent_title">%1$s强调色</string>
     <string name="core_ui_variant_accent_subtitle">选择此主题样式的强调色</string>
 

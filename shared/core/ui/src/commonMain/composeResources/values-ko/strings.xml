@@ -133,6 +133,8 @@
     <string name="core_ui_color_style_title">색상 스타일</string>
     <string name="core_ui_color_style_subtitle">생성된 팔레트의 시각적 분위기 정의</string>
     <string name="core_ui_dynamic_colors">동적 배경화면 색상</string>
+    <string name="core_ui_dynamic_word">동적</string>
+    <string name="core_ui_selected">선택됨</string>
     <string name="core_ui_variant_accent_title">%1$s 강조색</string>
     <string name="core_ui_variant_accent_subtitle">이 테마 스타일의 강조색을 선택하세요</string>
 

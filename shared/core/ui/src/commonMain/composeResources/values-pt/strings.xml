@@ -133,6 +133,8 @@
     <string name="core_ui_color_style_title">Estilo de cor</string>
     <string name="core_ui_color_style_subtitle">Defina o ambiente visual das paletas geradas</string>
     <string name="core_ui_dynamic_colors">Cores dinâmicas do fundo de ecrã</string>
+    <string name="core_ui_dynamic_word">Dinâmico</string>
+    <string name="core_ui_selected">Selecionado</string>
     <string name="core_ui_variant_accent_title">Acento de %1$s</string>
     <string name="core_ui_variant_accent_subtitle">Selecione a cor de destaque para este estilo de tema</string>
 
