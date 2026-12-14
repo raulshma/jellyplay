@@ -3,7 +3,9 @@ package com.raulshma.jellyplay.feature.settings
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -186,7 +188,7 @@ private fun LibrarySectionRow(
                 )
             },
             colors = androidx.compose.material3.ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                containerColor = groupedItemContainerColor(),
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -256,6 +258,7 @@ private fun SubSectionToggle(
         androidx.compose.material3.Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            colors = settingsSwitchColors(),
         )
     }
 }

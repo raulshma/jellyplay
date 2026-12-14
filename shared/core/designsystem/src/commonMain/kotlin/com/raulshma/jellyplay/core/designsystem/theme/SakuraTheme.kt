@@ -5,6 +5,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.raulshma.jellyplay.core.model.ColorStyle
+import com.raulshma.jellyplay.core.model.ContrastLevel
 
 /** Accent options for the Sakura variant. First entry is the default. */
 val SakuraAccents = listOf(
@@ -20,13 +21,14 @@ val SakuraAccents = listOf(
  * ramps (tertiary +30° analogous) the variant is named for; the seed hues keep
  * the blush/peach/lavender/mint identities.
  */
-fun getSakuraColorScheme(accent: String, isDark: Boolean): ColorScheme {
+fun getSakuraColorScheme(accent: String, isDark: Boolean, contrastLevel: ContrastLevel = ContrastLevel.DEFAULT): ColorScheme {
     val accentDef = SakuraAccents.find { it.id == accent.lowercase() } ?: SakuraAccents.first()
     return ColorGenerator.generateColorScheme(
         seedColor = if (isDark) accentDef.darkColor else accentDef.lightColor,
         style = ColorStyle.MUTED,
         darkTheme = isDark,
         oledMode = false,
+        contrastLevel = contrastLevel,
     )
 }
 

@@ -58,8 +58,13 @@ import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_color_style_ti
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_dynamic_colors
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_variant_accent_subtitle
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_variant_accent_title
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.accentOptions
 import com.raulshma.jellyplay.core.model.ColorStyle
 import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
@@ -76,12 +81,19 @@ fun AccentColorPicker(
     title: String = stringResource(Res.string.core_ui_accent_color_title),
     subtitle: String = stringResource(Res.string.core_ui_accent_color_subtitle),
     icon: ImageVector = Tabler.Outline.Palette,
+    /**
+     * The EFFECTIVE appearance the applied scheme uses (theme mode + dark-locked
+     * variants + TV forcing), so swatches preview the shade that will actually
+     * paint. Defaults to the system setting for shells without a theme-mode
+     * preference; the Theme leaf passes its folded effective flag.
+     */
+    isDark: Boolean = isSystemInDarkTheme(),
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(ShapeCache.smooth16)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .clip(LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16))
+            .background(groupedItemContainerColor())
             .padding(vertical = 12.dp, horizontal = 16.dp)
     ) {
         Row(
@@ -134,6 +146,7 @@ fun AccentColorPicker(
                 } else {
                     SwatchCircle(
                         swatch = swatch,
+                        isDark = isDark,
                         isSelected = isSelected,
                         onClick = { onSwatchSelected(swatch.name.lowercase()) }
                     )
@@ -149,9 +162,9 @@ fun SwatchCircle(
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isDark: Boolean = isSystemInDarkTheme(),
 ) {
-    val darkTheme = isSystemInDarkTheme()
-    val colorLong = if (darkTheme) swatch.darkColor else swatch.lightColor
+    val colorLong = if (isDark) swatch.darkColor else swatch.lightColor
     val color = Color(colorLong)
 
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
@@ -164,10 +177,15 @@ fun SwatchCircle(
         label = "swatchScale"
     )
 
+    // Rings sit on the picker container (outside the colored circle): the
+    // selected ring takes onSurface so it separates from the container in
+    // every scheme — scheme primary vanished against the same-hue swatch of
+    // the *current* accent, and the unselected ring at 20% variant ink was
+    // near-invisible on light containers.
     val borderStroke = if (isSelected) {
-        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+        Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
     } else {
-        Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f), CircleShape)
+        Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
     }
 
     val isLight = (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f) > 0.5f
@@ -234,9 +252,9 @@ fun DynamicSwatchCircle(
     )
 
     val borderStroke = if (isSelected) {
-        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+        Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
     } else {
-        Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f), CircleShape)
+        Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
     }
 
     val gradient = Brush.sweepGradient(
@@ -306,8 +324,8 @@ fun ColorStylePicker(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(ShapeCache.smooth16)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .clip(LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16))
+            .background(groupedItemContainerColor())
             .padding(vertical = 12.dp, horizontal = 16.dp)
     ) {
         Row(
@@ -359,18 +377,22 @@ fun ColorStylePicker(
                     label = "styleChipScale"
                 )
 
+                // Selected ink is measured against the container wash
+                // (primaryContainerContentColor): neither onSurface nor
+                // onPrimaryContainer wins in every scheme.
                 val containerColor by animateColorAsState(
                     targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    else groupedItemContainerColor(),
                     animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                     label = "styleChipContainerColor"
                 )
                 val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                    targetValue = if (isSelected) primaryContainerContentColor(base = groupedItemContainerColor())
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                     label = "styleChipContentColor"
                 )
+                val chipShape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth14)
 
                 Box(
                     modifier = Modifier
@@ -378,10 +400,10 @@ fun ColorStylePicker(
                             scaleX = scale
                             scaleY = scale
                         }
-                        .clip(ShapeCache.smooth14)
+                        .clip(chipShape)
                         .background(containerColor)
                         .then(tvFocusState.focusModifier)
-                        .tvFocusIndicator(tvFocusState, ShapeCache.smooth14)
+                        .tvFocusIndicator(tvFocusState, chipShape)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -415,8 +437,8 @@ fun VariantAccentPicker(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(ShapeCache.smooth16)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .clip(LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16))
+            .background(groupedItemContainerColor())
             .padding(vertical = 12.dp, horizontal = 16.dp)
     ) {
         Row(
@@ -447,9 +469,13 @@ fun VariantAccentPicker(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // Edge fade parity with AccentColorPicker above: without it the last
+        // swatch clipped mid-circle at the card edge with no scroll cue.
+        val accentRowState = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyRow(
+            state = accentRowState,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().tvFocusGroupRestorer()
+            modifier = Modifier.fillMaxWidth().lazyHorizontalFadingEdges(accentRowState).tvFocusGroupRestorer()
         ) {
             items(count = accents.size, key = { accents[it].id }, contentType = { "accent" }) { i ->
                 val accent = accents[i]
@@ -467,9 +493,9 @@ fun VariantAccentPicker(
                 )
 
                 val borderStroke = if (isSelected) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                 } else {
-                    Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f), CircleShape)
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
                 }
 
                 val isLight = (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f) > 0.5f

@@ -261,6 +261,8 @@ data class SettingsScreenPreferences(
     val dynamicTheming: Boolean = true,
     val oledMode: Boolean = false,
     val contrastLevel: ContrastLevel = ContrastLevel.DEFAULT,
+    /** The stored theme variant id — the landing-page Appearance summary leads with it off-Standard. */
+    val themeVariant: String = "standard",
     val performanceMode: Boolean = false,
     // The performance posture clump — names + set pinned by [PerformancePosture]
     // (the one declaration; performanceMode stays the derived legacy boolean):

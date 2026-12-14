@@ -29,6 +29,7 @@
     <string name="settings_oled_mode_subtitle">Arrière-plans noir pur pour les écrans AMOLED</string>
     <string name="settings_contrast">Contraste</string>
     <string name="settings_contrast_standard">Contraste standard</string>
+    <string name="settings_contrast_unavailable">Non disponible pour ce style de thème</string>
     <string name="settings_contrast_medium">Contraste moyen</string>
     <string name="settings_contrast_high">Contraste élevé</string>
     <string name="settings_oled_token">OLED</string>

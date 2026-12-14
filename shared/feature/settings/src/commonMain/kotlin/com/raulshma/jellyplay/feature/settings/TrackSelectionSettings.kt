@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 
 import androidx.compose.foundation.background
@@ -130,7 +131,7 @@ internal fun OrderedLanguagesEditorSheet(
                                 .fillMaxWidth()
                                 .padding(vertical = 2.dp)
                                 .clip(shape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                                .background(groupedItemContainerColor())
                                 .padding(horizontal = 16.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -254,7 +255,7 @@ internal fun TrackRulesEditorSheet(
                             .fillMaxWidth()
                             .padding(vertical = 2.dp)
                             .clip(shape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                            .background(groupedItemContainerColor())
                             .clickable { editingRuleId = rule.id }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,

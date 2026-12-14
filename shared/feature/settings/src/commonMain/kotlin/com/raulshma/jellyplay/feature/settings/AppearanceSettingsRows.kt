@@ -2107,10 +2107,8 @@ internal fun appearanceThemeSummaryParts(preferences: AppearanceScreenPreference
         ),
     )
     val variant = ThemeVariant.fromId(preferences.themeVariant)
-    if (variant != ThemeVariant.STANDARD) {
-        add(SettingsSummaryPart.Literal(variant.displayName))
-    }
-    if (preferences.oledMode) add(SettingsSummaryPart.Token(Res.string.settings_oled_token))
+    variant.offStandardName()?.let { add(SettingsSummaryPart.Literal(it)) }
+    if (variant.oledApplied(preferences.oledMode)) add(SettingsSummaryPart.Token(Res.string.settings_oled_token))
 }
 
 /**

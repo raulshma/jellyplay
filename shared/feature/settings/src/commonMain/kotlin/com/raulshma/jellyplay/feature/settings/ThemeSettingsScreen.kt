@@ -50,6 +50,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_cont
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_contrast_medium
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_accent_suffix
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_contrast_standard
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_contrast_unavailable
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_daily_theme_rotation_today
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_date_format
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_dynamic_theming
@@ -210,8 +211,8 @@ private fun appearanceThemeSummary(preferences: AppearanceScreenPreferences): St
         parts.add(preferences.colorStyle.displayName)
         if (preferences.dynamicTheming) parts.add(stringResource(Res.string.settings_artwork_dynamic))
     }
-    if (preferences.oledMode) parts.add(stringResource(Res.string.settings_oled_token))
-    if (preferences.contrastLevel != ContrastLevel.DEFAULT) parts.add(
+    if (variant.oledApplied(preferences.oledMode)) parts.add(stringResource(Res.string.settings_oled_token))
+    if (preferences.contrastLevel != ContrastLevel.DEFAULT && variant.supportsContrastLevel) parts.add(
         when (preferences.contrastLevel) {
             ContrastLevel.MEDIUM -> stringResource(Res.string.settings_contrast_medium)
             ContrastLevel.HIGH -> stringResource(Res.string.settings_contrast_high)
@@ -399,6 +400,11 @@ internal fun AppearanceThemeGroup(
                 // Title-cased enum face (V-56): raw .name rendered "SYSTEM"
                 // beside title-case neighbors ("Standard", "Material (filled)").
                 trailingText = if (isDarkLocked) "-" else preferences.themeMode.name.lowercase().replaceFirstChar { it.uppercase() },
+                // Dark-locked variants: the row is inert, so it must not look
+                // tappable — no chevron, dimmed inks (the subtitle above names
+                // the overriding variant).
+                showChevron = !isDarkLocked,
+                enabled = !isDarkLocked,
                 highlighted = highlightSettingId in THEME_HIGHLIGHT_IDS,
                 onClick = {
                     if (!isDarkLocked) {
@@ -456,6 +462,9 @@ internal fun AppearanceThemeGroup(
                 ConsumeSettingsItemIndex()
                 com.raulshma.jellyplay.core.ui.components.AccentColorPicker(
                     selectedSwatch = preferences.accentColorSwatch,
+                    // Preview the shade the applied scheme uses (effective
+                    // dark), not the raw system setting.
+                    isDark = effectiveDarkForSwatches,
                     onSwatchSelected = { viewModel.edit { scope -> scope.appearance.setAccentColorSwatch(it) } },
                 )
                 ConsumeSettingsItemIndex()
@@ -530,24 +539,34 @@ internal fun AppearanceThemeGroup(
             if (showAdvanced) {
                 // Trailing value reuses the localized subtitle label (V-56):
                 // raw enum .name rendered "DEFAULT" beside title-case values.
-                val contrastLabel = when (preferences.contrastLevel) {
-                    ContrastLevel.DEFAULT -> stringResource(Res.string.settings_contrast_standard)
-                    ContrastLevel.MEDIUM -> stringResource(Res.string.settings_contrast_medium)
-                    ContrastLevel.HIGH -> stringResource(Res.string.settings_contrast_high)
-                }
+                // A picker (like every neighboring enum row) instead of the
+                // old tap-to-cycle, whose next state was invisible. On
+                // variants whose fixed palette ignores the level the row is
+                // disabled with an explanation rather than silently no-oping.
+                val contrastTitle = rowTitle(AppearanceRows.Contrast)
+                val contrastLabels = mapOf(
+                    ContrastLevel.DEFAULT to stringResource(Res.string.settings_contrast_standard),
+                    ContrastLevel.MEDIUM to stringResource(Res.string.settings_contrast_medium),
+                    ContrastLevel.HIGH to stringResource(Res.string.settings_contrast_high),
+                )
+                val contrastLabel = contrastLabels.getValue(preferences.contrastLevel)
+                val contrastSupported = themeVariant.supportsContrastLevel
                 SettingListItem(
                     icon = rowIcon(AppearanceRows.Contrast),
-                    title = rowTitle(AppearanceRows.Contrast),
-                    subtitle = contrastLabel,
+                    title = contrastTitle,
+                    subtitle = if (contrastSupported) contrastLabel
+                    else stringResource(Res.string.settings_contrast_unavailable),
                     trailingText = contrastLabel,
+                    enabled = contrastSupported,
                     highlighted = highlightSettingId == AppearanceRows.Contrast.id,
                     onClick = {
-                        val next = when (preferences.contrastLevel) {
-                            ContrastLevel.DEFAULT -> ContrastLevel.MEDIUM
-                            ContrastLevel.MEDIUM -> ContrastLevel.HIGH
-                            ContrastLevel.HIGH -> ContrastLevel.DEFAULT
-                        }
-                        viewModel.edit { it.appearance.setContrastLevel(next) }
+                        activePicker.value = PickerState.List(
+                            title = contrastTitle,
+                            items = ContrastLevel.entries,
+                            label = { contrastLabels.getValue(it) },
+                            isSelected = { it == preferences.contrastLevel },
+                            onSelect = { viewModel.edit { scope -> scope.appearance.setContrastLevel(it) } },
+                        )
                     },
                 )
                 // The theme-polish trio: spec-advanced rows, so
@@ -596,20 +615,30 @@ internal fun AppearanceThemeGroup(
                 )
                 // Trailing value reuses the localized subtitle label (V-56),
                 // same as the Contrast row above.
-                val libraryViewLabel = when (preferences.libraryViewMode) {
-                    LibraryViewMode.GRID -> stringResource(Res.string.settings_library_view_grid)
-                    LibraryViewMode.LIST -> stringResource(Res.string.settings_library_view_list)
-                    LibraryViewMode.THUMB -> stringResource(Res.string.settings_library_view_thumb)
-                    LibraryViewMode.MASONRY -> stringResource(Res.string.settings_library_view_masonry)
-                }
+                val libraryViewTitle = rowTitle(AppearanceRows.LibraryViewMode)
+                val libraryViewLabels = mapOf(
+                    LibraryViewMode.GRID to stringResource(Res.string.settings_library_view_grid),
+                    LibraryViewMode.LIST to stringResource(Res.string.settings_library_view_list),
+                    LibraryViewMode.THUMB to stringResource(Res.string.settings_library_view_thumb),
+                    LibraryViewMode.MASONRY to stringResource(Res.string.settings_library_view_masonry),
+                )
+                val libraryViewLabel = libraryViewLabels.getValue(preferences.libraryViewMode)
                 SettingListItem(
                     icon = rowIcon(AppearanceRows.LibraryViewMode),
-                    title = rowTitle(AppearanceRows.LibraryViewMode),
+                    title = libraryViewTitle,
                     subtitle = libraryViewLabel,
                     trailingText = libraryViewLabel,
                     highlighted = highlightSettingId == AppearanceRows.LibraryViewMode.id,
+                    // A picker instead of the old tap-to-cycle through four
+                    // modes with no preview of the next stop.
                     onClick = {
-                        viewModel.edit { it.library.setLibraryViewMode(preferences.libraryViewMode.next) }
+                        activePicker.value = PickerState.List(
+                            title = libraryViewTitle,
+                            items = LibraryViewMode.entries,
+                            label = { libraryViewLabels.getValue(it) },
+                            isSelected = { it == preferences.libraryViewMode },
+                            onSelect = { viewModel.edit { scope -> scope.library.setLibraryViewMode(it) } },
+                        )
                     },
                 )
                 // Layout override is touch/desktop-only: the TV

@@ -37,6 +37,7 @@ import com.raulshma.jellyplay.core.model.ElsewhereConfig
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.SmartPlayPriority
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
@@ -466,7 +467,11 @@ private fun ElsewhereConfigDialog(
                         text = stringResource(Res.string.settings_elsewhere_enabled),
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { enabled = it },
+                        colors = settingsSwitchColors(),
+                    )
                 }
                 Row(
                     modifier = Modifier
@@ -479,7 +484,11 @@ private fun ElsewhereConfigDialog(
                         text = stringResource(Res.string.settings_elsewhere_use_seerr_region),
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(checked = useSeerrRegion, onCheckedChange = { useSeerrRegion = it })
+                    Switch(
+                        checked = useSeerrRegion,
+                        onCheckedChange = { useSeerrRegion = it },
+                        colors = settingsSwitchColors(),
+                    )
                 }
                 OutlinedTextField(
                     value = preferredRegion,

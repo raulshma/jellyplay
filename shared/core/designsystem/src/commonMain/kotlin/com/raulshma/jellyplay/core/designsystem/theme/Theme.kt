@@ -346,7 +346,7 @@ fun JellyPlayTheme(
                     ThemeVariant.VECTOR_POP -> vectorPopAccent
                     else -> ""
                 }
-                val built = appearance.colorSchemeBuilder!!(effectiveDarkTheme, accentId)
+                val built = appearance.colorSchemeBuilder!!(effectiveDarkTheme, accentId, contrastLevel)
                 if (applyOled) built.withOledSurfaces() else built
             }
         }

@@ -71,6 +71,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.composables.icons.tabler.Tabler
@@ -106,7 +107,10 @@ internal fun RoleBadge(
     horizontalPadding: androidx.compose.ui.unit.Dp = 8.dp,
     verticalPadding: androidx.compose.ui.unit.Dp = 2.dp,
 ) {
-    val container = if (isAdmin) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+    // Solid container (not @0.5 wash): the translucent plum wash flattened
+    // against its plum on-color in Expressive dark (~1.65:1); the scheme's
+    // container/on-container pair is designed to contrast solid.
+    val container = if (isAdmin) MaterialTheme.colorScheme.tertiaryContainer
     else MaterialTheme.colorScheme.surfaceContainerHighest
     val onContainer = if (isAdmin) MaterialTheme.colorScheme.onTertiaryContainer
     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -261,7 +265,9 @@ internal fun SettingsProfileBanner(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF4CAF50)),
+                            // Light-aware green: #4CAF50 measured 2.78:1 on light
+                            // group fills; the deeper step passes on white.
+                            .background(if (isLight) Color(0xFF2E7D32) else Color(0xFF4CAF50)),
                     )
                     Text(
                         text = serverAddress?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.settings_connected_server),
@@ -411,6 +417,8 @@ internal fun PowerUserModeCard(
                 checked = checked,
                 onCheckedChange = null,
                 modifier = Modifier.scale(0.8f),
+                // The canonical OFF-state ink (one resolver, no re-fold).
+                colors = settingsSwitchColors(),
             )
         }
     }
@@ -465,11 +473,11 @@ internal fun SettingsCategoryHeader(title: String) {
         text = title,
         style = if (flatPanels) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
         fontWeight = if (flatPanels) FontWeight.Medium else FontWeight.SemiBold,
-        color = if (flatPanels) {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        } else {
-            MaterialTheme.colorScheme.primary
-        },
+        // Neutral ink in both arms (weight/size carry the hierarchy): primary
+        // as a label measured under AA in light schemes (Soothing ocean
+        // ~3.8:1, Synthwave violet ~3.7:1), while onSurfaceVariant passes on
+        // the background in every scheme.
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
     )
 }
@@ -491,7 +499,7 @@ internal fun SettingsIconButton(
             modifier = modifier
                 .size(36.dp)
                 .then(focusState.focusModifier)
-                .tvFocusIndicator(focusState, ShapeCache.smooth10)
+                .tvFocusIndicator(focusState, LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth10))
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -540,7 +548,7 @@ internal fun SettingsTvCollapsedSearchRow(
                 searchShape,
             )
             .background(
-                color = groupedItemContainerColor(darkAlpha = 0.4f),
+                color = groupedItemContainerColor(),
                 shape = searchShape
             )
             .padding(horizontal = 4.dp),
@@ -561,7 +569,7 @@ internal fun SettingsTvCollapsedSearchRow(
             Icon(
                 imageVector = Tabler.Outline.Search,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(12.dp))
