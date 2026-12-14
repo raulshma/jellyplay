@@ -133,6 +133,8 @@
     <string name="core_ui_color_style_title">カラースタイル</string>
     <string name="core_ui_color_style_subtitle">生成されるパレットの視覚的な雰囲気を定義</string>
     <string name="core_ui_dynamic_colors">動的な壁紙の色</string>
+    <string name="core_ui_dynamic_word">ダイナミック</string>
+    <string name="core_ui_selected">選択中</string>
     <string name="core_ui_variant_accent_title">%1$sアクセント</string>
     <string name="core_ui_variant_accent_subtitle">このテーマスタイルのアクセントカラーを選択</string>
 
