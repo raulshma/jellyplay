@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -564,17 +564,17 @@ fun DownloadsScreen(
                             // The armed-series section rides OUTSIDE this list
                             // (pinned above it) so the "Arm a series" entry stays
                             // reachable while the rows scroll.
-                            items(
+                            itemsIndexed(
                                 items = rows,
-                                key = { it.key },
-                                contentType = { row ->
+                                key = { _, row -> row.key },
+                                contentType = { _, row ->
                                     when (row) {
                                         is DownloadListRow.SeriesHeader -> "seriesHeader"
                                         is DownloadListRow.SeasonHeader -> "seasonHeader"
                                         is DownloadListRow.Item -> "downloadItem"
                                     }
                                 },
-                            ) { row ->
+                            ) { index, row ->
                                 // Placement/enter/exit animation for the expand-collapse
                                 // reflow: the header slides to its new slot and disclosed
                                 // episodes fade in (animateItem's defaults) instead of
@@ -585,6 +585,7 @@ fun DownloadsScreen(
                                     .detailEntrance(
                                         progress = { entrance.value },
                                         slideDivisor = 10f,
+                                        itemIndex = index,
                                     )
                                 // Group-transfer wiring shared by both header kinds
                                 // (gh-178): the header's ids resolved to live items,

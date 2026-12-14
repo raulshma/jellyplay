@@ -37,8 +37,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -194,12 +197,20 @@ private fun DetailPoster(
 ) {
     val sharedTransitionScope = LocalSharedTransitionScope.current
     val animatedVisibilityScope = LocalAnimatedVisibilityScope.current
+    // Bounds token (ADR-0025 decision 6): mirror of the card-side wiring —
+    // the morph rides the dial's bounds spec and snaps under suppression.
+    val boundsLevel = if (LocalReducedMotion.current) {
+        MotionLevel.INSTANT
+    } else {
+        LocalThemeAppearance.current.motion.level
+    }
     val sharedPosterModifier =
         if (sharedTransitionScope != null && animatedVisibilityScope != null) {
             with(sharedTransitionScope) {
                 Modifier.sharedElement(
                     rememberSharedContentState(key = sharedElementKey),
                     animatedVisibilityScope = animatedVisibilityScope,
+                    boundsTransform = { _, _ -> sharedElementBoundsSpec(boundsLevel) },
                 )
             }
         } else Modifier

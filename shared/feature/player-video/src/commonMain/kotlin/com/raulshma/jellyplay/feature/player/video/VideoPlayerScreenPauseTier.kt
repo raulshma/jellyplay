@@ -79,9 +79,11 @@ internal fun BoxScope.PlayerPauseAndAdvisoryTier(
         }
     }
 
-    val reducedMotion = LocalReducedMotion.current
-    val pauseFadeInDuration = if (reducedMotion) 0 else pauseDetailsFadeInMs(uiState.uiPrefs.pauseFadeStyle)
-    val pauseFadeOutDuration = if (reducedMotion) 0 else pauseDetailsFadeOutMs(uiState.uiPrefs.pauseFadeStyle)
+    // Preference-driven fade durations; suppression collapses inside
+    // fadeTweenSpec via the scheme (ADR-0025 decision 17).
+    val motionScheme = MaterialTheme.motionScheme
+    val pauseFadeInDuration = pauseDetailsFadeInMs(uiState.uiPrefs.pauseFadeStyle)
+    val pauseFadeOutDuration = pauseDetailsFadeOutMs(uiState.uiPrefs.pauseFadeStyle)
 
     AnimatedVisibility(
         visible = shouldShowPauseDetails(
@@ -91,8 +93,8 @@ internal fun BoxScope.PlayerPauseAndAdvisoryTier(
             screensaverActive = pauseIdleActive,
             delayElapsed = pauseDetailsDelayElapsed,
         ),
-        enter = fadeIn(fadeTweenSpec(pauseFadeInDuration, AlphaEasing)),
-        exit = fadeOut(fadeTweenSpec(pauseFadeOutDuration, AlphaEasing)),
+        enter = fadeIn(fadeTweenSpec(motionScheme, pauseFadeInDuration, AlphaEasing)),
+        exit = fadeOut(fadeTweenSpec(motionScheme, pauseFadeOutDuration, AlphaEasing)),
     ) {
         PauseDetailsOverlay(
             title = uiState.title,

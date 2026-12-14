@@ -9,26 +9,26 @@ import kotlin.test.Test
 class MotionSchemeSelectionTest {
 
     @Test
-    fun expressiveScheme_spatialSpecs_areSprings() {
+    fun restrainedScheme_spatialSpecs_areSprings() {
         val spec = RestrainedMotionScheme.defaultSpatialSpec<Float>()
-        // Expressive scheme must use a spring (not snap) for spatial animation.
+        // Restrained level scheme must use a spring (not snap) for spatial animation.
         assertTrue(
 spec !is SnapSpec<*>,
-"Expressive spatial spec should be a spring, was $spec",
+"Restrained spatial spec should be a spring, was $spec",
 )
     }
 
     @Test
-    fun expressiveScheme_effectsSpecs_haveNonZeroDuration() {
+    fun restrainedScheme_effectsSpecs_haveNonZeroDuration() {
         val spec = RestrainedMotionScheme.defaultEffectsSpec<Float>()
         assertTrue(
 spec is TweenSpec<*>,
-"Expressive effects spec should be a TweenSpec",
+"Restrained effects spec should be a TweenSpec",
 )
         val tween = spec as TweenSpec<*>
         assertTrue(
 tween.durationMillis > 0,
-"Expressive effects duration should be > 0, was ${tween.durationMillis}",
+"Restrained effects duration should be > 0, was ${tween.durationMillis}",
 )
     }
 
@@ -73,8 +73,8 @@ spec is SnapSpec<*>,
     @Test
     fun selection_resolvedDefaultConfig_selectsRestrained() {
         // The fresh-install posture (STANDARD, all-AUTO, reduce-motion off)
-        // must keep the expressive scheme — the compatibility anchor for the
-        // whole config migration.
+        // must keep the restrained level scheme — the compatibility anchor
+        // for the whole config migration.
         assertTrue(
             com.raulshma.jellyplay.core.model.ResolvedPerformanceConfig.DEFAULT
                 .let { motionSchemeFor(suppressAnimations = it.suppressAnimations, reduceMotion = false) }

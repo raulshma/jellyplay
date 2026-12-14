@@ -9,9 +9,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.MotionScheme
 import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
+import com.raulshma.jellyplay.core.designsystem.theme.NavTransitionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.modalSpringSpec
 import com.raulshma.jellyplay.core.designsystem.theme.sharedAxisSpec
 
@@ -127,7 +129,7 @@ object DefaultNavTransitionPolicy : NavTransitionPolicy {
         return when (context.direction) {
             NavDirection.FORWARD -> forwardKind(target, initial)
             NavDirection.POP -> popKind(target, initial)
-            NavDirection.PREDICTIVE_POP -> popKind(target, initial)
+            NavDirection.PREDICTIVE_POP -> predictivePopKind(target, initial)
         }
     }
 
@@ -149,6 +151,20 @@ object DefaultNavTransitionPolicy : NavTransitionPolicy {
             NavTransitionKind.FADE_THROUGH
         else -> NavTransitionKind.SHARED_AXIS_POP
     }
+
+    /**
+     * Predictive pop (ADR-0025 decision 5): hierarchical pops return the
+     * spatial pop transform Nav3 scrubs by gesture progress; tab switches
+     * return plain FADE — non-hierarchical hosts do not scrub, and the
+     * fade-through scale must not become a finger-driven spatial claim.
+     * (Ambient/fullscreen already flattened to FADE above.)
+     */
+    private fun predictivePopKind(target: NavRouteClass, initial: NavRouteClass): NavTransitionKind =
+        if (target == NavRouteClass.TOP_LEVEL_TAB && initial == NavRouteClass.TOP_LEVEL_TAB) {
+            NavTransitionKind.FADE
+        } else {
+            popKind(target, initial)
+        }
 }
 
 // ---------------------------------------------------------------------------
@@ -165,14 +181,13 @@ object DefaultNavTransitionPolicy : NavTransitionPolicy {
 // cancel fall out of the platform mechanism (decision 5).
 // ---------------------------------------------------------------------------
 
-/** Slight scale for fade-through (canonical non-hierarchical change). */
-private const val FADE_THROUGH_SCALE = 0.92f
-
 /**
  * Converts a [NavTransitionKind] to a concrete [NavTransition]. Thin and
- * deterministic — all decision logic lives in the policy. Under the
- * reduced scheme every spec here collapses to snap/0 ms by construction,
- * which is what makes INSTANT safe to express through the scheme.
+ * deterministic — all decision logic lives in the policy. INSTANT snaps
+ * unconditionally: the kind already means the caller's instant fold
+ * fired (reduced posture OR the `navTransitionsInstant` override), and
+ * the override leg does not reduce the scheme — routing INSTANT through
+ * scheme specs would animate fades for override-only users.
  */
 fun NavTransitionKind.toTransition(
     motionScheme: MotionScheme,
@@ -198,16 +213,22 @@ fun NavTransitionKind.toTransition(
 
     return when (this) {
         NavTransitionKind.INSTANT -> NavTransition(
-            enter = fadeIn(motionScheme.defaultEffectsSpec()),
-            exit = fadeOut(motionScheme.fastEffectsSpec()),
+            enter = fadeIn(snap()),
+            exit = fadeOut(snap()),
         )
         NavTransitionKind.FADE -> NavTransition(
             enter = fadeIn(enterFade),
             exit = fadeOut(exitFade),
         )
         NavTransitionKind.FADE_THROUGH -> NavTransition(
-            enter = fadeIn(enterFade) + scaleIn(initialScale = FADE_THROUGH_SCALE, animationSpec = enterFade),
-            exit = fadeOut(exitFade) + scaleOut(targetScale = FADE_THROUGH_SCALE, animationSpec = exitFade),
+            enter = fadeIn(enterFade) + scaleIn(
+                initialScale = NavTransitionTokens.FADE_THROUGH_SCALE,
+                animationSpec = enterFade,
+            ),
+            exit = fadeOut(exitFade) + scaleOut(
+                targetScale = NavTransitionTokens.FADE_THROUGH_SCALE,
+                animationSpec = exitFade,
+            ),
         )
         NavTransitionKind.SHARED_AXIS_PUSH -> NavTransition(
             enter = fadeIn(enterFade) + slideInHorizontally(

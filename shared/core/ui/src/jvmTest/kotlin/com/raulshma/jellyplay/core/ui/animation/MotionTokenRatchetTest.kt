@@ -9,10 +9,12 @@ import kotlin.test.fail
  * Motion-token ratchet (ADR-0025 decisions 3+20): animation specs are
  * declared ONCE in the designsystem token home (`Motion.kt`); every other
  * main-source file consumes `MaterialTheme.motionScheme` or a named token
- * (`fadeTweenSpec`/`loopTweenSpec`/`delayedTweenSpec` for the
- * value-driven and loop cases). A `tween(`/`spring(` constructor or a
- * `durationMillis = <literal>` outside the token home is the defect this
- * guard exists to prevent.
+ * constructor (`fadeTweenSpec`/`delayedTweenSpec`/`loopTweenSpec`/
+ * `functionalTweenSpec` for the value-driven, loop, and
+ * functional-progress cases). A spec constructor — including the generic
+ * `tween<Float>(`/`spring<IntSize>(` spellings — or a conditional/literal
+ * `durationMillis =` outside the token home is the defect this guard
+ * exists to prevent.
  *
  * The guard is a ratchet, not a freeze: it failed on today's residue
  * census when landed (the allowlist seeded from that census has since
@@ -26,8 +28,13 @@ class MotionTokenRatchetTest {
     private val tokenHome =
         "shared/core/designsystem/src/commonMain/kotlin/com/raulshma/jellyplay/core/designsystem/theme/Motion.kt"
 
-    private val specConstructors = Regex("""\b(tween|spring)\s*\(""")
-    private val durationLiteral = Regex("""durationMillis\s*=\s*\d""")
+    // Generic spellings (`tween<Float>(`, `spring<IntSize>(`) must match
+    // too — they were the hole the first census passed through.
+    private val specConstructors = Regex("""\b(tween|spring)\s*(<[^>]*>)?\s*\(""")
+    // Literal AND conditional durations (`= if (reduced) 0 else …`): a
+    // hand-rolled suppression ternary at a call site is a spec literal
+    // wearing a guard. Token values and vars pass.
+    private val durationLiteral = Regex("""durationMillis\s*=\s*(\d|if\b)""")
 
     /** Roots scanned for main-source Kotlin. */
     private val roots = listOf("app/src", "shared", "apps/desktop/src")
@@ -87,7 +94,7 @@ class MotionTokenRatchetTest {
             fail(
                 "spec literal(s) outside the designsystem token home (ADR-0025): " +
                     "$offenders — route through MaterialTheme.motionScheme or a named " +
-                    "token (fadeTweenSpec/loopTweenSpec/delayedTweenSpec) instead; " +
+                    "token (fadeTweenSpec/delayedTweenSpec/loopTweenSpec/functionalTweenSpec) instead; " +
                     "growing this list requires amending ADR-0025.",
             )
         }

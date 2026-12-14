@@ -24,61 +24,72 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 
 /**
+ * The six-slot [MotionScheme] plumbing shared by every level scheme
+ * below: each scheme declares its six specs once and this class only
+ * casts them to the requested type parameter (the canonical
+ * `spring<Any>`/`tween<Any>` sharing idiom).
+ */
+@Suppress("UNCHECKED_CAST")
+private class DelegatingMotionScheme(
+    private val defaultSpatial: FiniteAnimationSpec<Any>,
+    private val fastSpatial: FiniteAnimationSpec<Any>,
+    private val slowSpatial: FiniteAnimationSpec<Any>,
+    private val defaultEffects: FiniteAnimationSpec<Any>,
+    private val fastEffects: FiniteAnimationSpec<Any>,
+    private val slowEffects: FiniteAnimationSpec<Any>,
+) : MotionScheme {
+
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
+        defaultSpatial as FiniteAnimationSpec<T>
+
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> =
+        fastSpatial as FiniteAnimationSpec<T>
+
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> =
+        slowSpatial as FiniteAnimationSpec<T>
+
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
+        defaultEffects as FiniteAnimationSpec<T>
+
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
+        fastEffects as FiniteAnimationSpec<T>
+
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> =
+        slowEffects as FiniteAnimationSpec<T>
+}
+
+/**
  * RESTRAINED level scheme (ADR-0025 decision 18): the pre-dial shared
  * scheme character — NoBouncy spatial springs, 350/250/500 ms effects.
  * Eight of ten variant rows paint this; behavior is byte-identical to the
  * former default scheme.
  */
-@Suppress("UNCHECKED_CAST")
-internal val RestrainedMotionScheme: MotionScheme = object : MotionScheme {
-    private val defaultSpatialSpec = spring<Any>(
+internal val RestrainedMotionScheme: MotionScheme = DelegatingMotionScheme(
+    defaultSpatial = spring<Any>(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMedium
-    )
-
-    private val fastSpatialSpec = spring<Any>(
+        stiffness = Spring.StiffnessMedium,
+    ),
+    fastSpatial = spring<Any>(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessHigh
-    )
-
-    private val slowSpatialSpec = spring<Any>(
+        stiffness = Spring.StiffnessHigh,
+    ),
+    slowSpatial = spring<Any>(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
-
-    private val defaultEffectsSpec = tween<Any>(
+        stiffness = Spring.StiffnessMediumLow,
+    ),
+    defaultEffects = tween<Any>(
         durationMillis = 350,
-        easing = FancyTransitionEasing
-    )
-
-    private val fastEffectsSpec = tween<Any>(
+        easing = FancyTransitionEasing,
+    ),
+    fastEffects = tween<Any>(
         durationMillis = 250,
-        easing = FastInvokeEasing
-    )
-
-    private val slowEffectsSpec = tween<Any>(
+        easing = FastInvokeEasing,
+    ),
+    slowEffects = tween<Any>(
         durationMillis = 500,
-        easing = FancyTransitionEasing
-    )
-
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
-        defaultSpatialSpec as FiniteAnimationSpec<T>
-
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> =
-        fastSpatialSpec as FiniteAnimationSpec<T>
-
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> =
-        slowSpatialSpec as FiniteAnimationSpec<T>
-
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
-        defaultEffectsSpec as FiniteAnimationSpec<T>
-
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
-        fastEffectsSpec as FiniteAnimationSpec<T>
-
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> =
-        slowEffectsSpec as FiniteAnimationSpec<T>
-}
+        easing = FancyTransitionEasing,
+    ),
+)
 
 /**
  * EXPRESSIVE level scheme (ADR-0025 decisions 2+18): bounce-capable spatial
@@ -86,79 +97,41 @@ internal val RestrainedMotionScheme: MotionScheme = object : MotionScheme {
  * durations with emphasized easings on effects (the former
  * `DesignSystemMotionScheme` durations, folded in here).
  */
-@Suppress("UNCHECKED_CAST")
-internal val ExpressiveLevelMotionScheme: MotionScheme = object : MotionScheme {
-    private val defaultSpatialSpec = spring<Any>(
+internal val ExpressiveLevelMotionScheme: MotionScheme = DelegatingMotionScheme(
+    defaultSpatial = spring<Any>(
         dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMedium
-    )
-
-    private val fastSpatialSpec = spring<Any>(
+        stiffness = Spring.StiffnessMedium,
+    ),
+    fastSpatial = spring<Any>(
         dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessHigh
-    )
-
-    private val slowSpatialSpec = spring<Any>(
+        stiffness = Spring.StiffnessHigh,
+    ),
+    slowSpatial = spring<Any>(
         dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
-
-    private val defaultEffectsSpec = tween<Any>(
+        stiffness = Spring.StiffnessMediumLow,
+    ),
+    defaultEffects = tween<Any>(
         durationMillis = ExpressiveMotionTokens.SURFACE_ENTER_MILLIS,
-        easing = ExpressiveEmphasizedEasing
-    )
-
-    private val fastEffectsSpec = tween<Any>(
+        easing = ExpressiveEmphasizedEasing,
+    ),
+    fastEffects = tween<Any>(
         durationMillis = ExpressiveMotionTokens.STATE_CHANGE_MILLIS,
-        easing = ExpressiveEmphasizedEasing
-    )
-
-    private val slowEffectsSpec = tween<Any>(
+        easing = ExpressiveEmphasizedEasing,
+    ),
+    slowEffects = tween<Any>(
         durationMillis = ExpressiveMotionTokens.SURFACE_EXIT_MILLIS,
-        easing = ExpressiveEmphasizedExitEasing
-    )
+        easing = ExpressiveEmphasizedExitEasing,
+    ),
+)
 
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
-        defaultSpatialSpec as FiniteAnimationSpec<T>
-
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> =
-        fastSpatialSpec as FiniteAnimationSpec<T>
-
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> =
-        slowSpatialSpec as FiniteAnimationSpec<T>
-
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
-        defaultEffectsSpec as FiniteAnimationSpec<T>
-
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
-        fastEffectsSpec as FiniteAnimationSpec<T>
-
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> =
-        slowEffectsSpec as FiniteAnimationSpec<T>
-}
-
-@Suppress("UNCHECKED_CAST")
-internal val ReducedMotionScheme: MotionScheme = object : MotionScheme {
-    private val instantSpec = snap<Any>()
-
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
-        instantSpec as FiniteAnimationSpec<T>
-
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> =
-        instantSpec as FiniteAnimationSpec<T>
-
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> =
-        instantSpec as FiniteAnimationSpec<T>
-
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
-        tween<Any>(durationMillis = 0) as FiniteAnimationSpec<T>
-
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
-        tween<Any>(durationMillis = 0) as FiniteAnimationSpec<T>
-
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> =
-        tween<Any>(durationMillis = 0) as FiniteAnimationSpec<T>
-}
+internal val ReducedMotionScheme: MotionScheme = DelegatingMotionScheme(
+    defaultSpatial = snap<Any>(),
+    fastSpatial = snap<Any>(),
+    slowSpatial = snap<Any>(),
+    defaultEffects = tween<Any>(durationMillis = 0),
+    fastEffects = tween<Any>(durationMillis = 0),
+    slowEffects = tween<Any>(durationMillis = 0),
+)
 
 @Composable
 fun defaultSpatialSpring() = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -341,36 +314,125 @@ object OnboardingEntranceTokens {
     const val STAGGER_DELAY_200_MILLIS: Int = 200
 }
 
+/** Navigation mapper constants (ADR-0025 decisions 3–4); consumed by core:ui's policy. */
+object NavTransitionTokens {
+    /** Slight scale for fade-through (canonical non-hierarchical change). */
+    const val FADE_THROUGH_SCALE: Float = 0.92f
+}
+
+/** Home hero media crossfade duration (preserves the former call-site const). */
+object HeroMediaTokens {
+    const val CROSSFADE_MILLIS: Int = 4_000
+}
+
 /**
- * Preference/caller-driven fade spec (ADR-0025 decision 3): the one
- * token-home constructor for sites whose duration is a value, not a
- * literal — a pause-fade preference, a countdown remainder. Zero (or
- * negative) durations snap.
+ * Pull-to-refresh settle springs (gesture physics, deliberately off the
+ * scheme slots): the drag-follow release glides home slightly lively,
+ * the trigger settle is calm, and the done-hide lands softly. Declared
+ * here so no call site constructs a `spring(` (decision 3).
  */
-fun fadeTweenSpec(durationMillis: Int, easing: Easing): DurationBasedAnimationSpec<Float> =
+val PullRefreshReleaseSpec: FiniteAnimationSpec<Float> = spring(
+    dampingRatio = 0.8f,
+    stiffness = 350f,
+)
+
+val PullRefreshSettleSpec: FiniteAnimationSpec<Float> = spring(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow,
+)
+
+val PullRefreshHideSpec: FiniteAnimationSpec<Float> = spring(
+    dampingRatio = 0.85f,
+    stiffness = 300f,
+)
+
+/**
+ * Header status-indicator size spring for the entering/leaving-None
+ * morph (lively in every row); callers fall back to the scheme spec
+ * under suppression.
+ */
+val HeaderStatusSizeSpringSpec: FiniteAnimationSpec<IntSize> = spring(
+    dampingRatio = Spring.DampingRatioLowBouncy,
+    stiffness = Spring.StiffnessMedium,
+)
+
+/** `detailEntrance` stagger fractions (ADR-0025 decision 9). */
+object DetailEntranceTokens {
+    /** Per-index delay as a fraction of the shared entrance scalar. */
+    const val STAGGER_STEP_FRACTION: Float = 0.05f
+
+    /** Cap on the per-index offset: only the first batch staggers. */
+    const val STAGGER_MAX_OFFSET_FRACTION: Float = 0.30f
+}
+
+/**
+ * Preference/caller-driven fade spec (ADR-0025 decisions 3+17): the one
+ * token-home constructor for sites whose duration is a value, not a
+ * literal — a pause-fade preference. The [motionScheme] argument is the
+ * suppression contract: under the reduced (instant-collapsed) scheme the
+ * fade snaps, so no caller can bypass the one-fold suppression by mixing
+ * a hand duration with a non-collapsing path. Zero (or negative)
+ * durations snap.
+ */
+fun fadeTweenSpec(
+    motionScheme: MotionScheme,
+    durationMillis: Int,
+    easing: Easing,
+): DurationBasedAnimationSpec<Float> =
+    if (durationMillis <= 0 || motionScheme === ReducedMotionScheme) {
+        snap()
+    } else {
+        tween(durationMillis = durationMillis, easing = easing)
+    }
+
+/**
+ * Functional-progress tween (ADR-0025 decision 12): countdowns and other
+ * information-carrying progress keep moving under every dial and under
+ * suppression — snapping them would falsify the value they display. This
+ * is the ONLY non-collapsing constructor; entrances, settles, and loops
+ * use [fadeTweenSpec]/[delayedTweenSpec]/[loopTweenSpec] instead.
+ */
+fun functionalTweenSpec(durationMillis: Int, easing: Easing): DurationBasedAnimationSpec<Float> =
     if (durationMillis <= 0) snap() else tween(durationMillis = durationMillis, easing = easing)
 
 /** Infinite-loop spec constructor (decision 13): duration is a [LoopMotionTokens] value. */
 fun loopTweenSpec(durationMillis: Int, easing: Easing): TweenSpec<Float> =
     tween(durationMillis = durationMillis, easing = easing)
 
-/** Delayed tween constructor for staggered entrances (decisions 3+9). */
+/**
+ * Delayed tween constructor for staggered entrances (decisions 3+9+17).
+ * Like [fadeTweenSpec], it takes the scheme so suppression collapses the
+ * entrance (duration and delay) instead of leaving call sites to
+ * hand-roll `if (reducedMotion) snap()` guards.
+ */
 fun <T> delayedTweenSpec(
+    motionScheme: MotionScheme,
     durationMillis: Int,
     delayMillis: Int = 0,
     easing: Easing = FastOutSlowInEasing,
 ): TweenSpec<T> =
-    tween(durationMillis = durationMillis, delayMillis = delayMillis, easing = easing)
+    if (motionScheme === ReducedMotionScheme) {
+        tween(durationMillis = 0, delayMillis = 0, easing = easing)
+    } else {
+        tween(durationMillis = durationMillis, delayMillis = delayMillis, easing = easing)
+    }
 
 /**
- * Default content-size spring for no-clip container morphs (decision 11)
- * when a caller passes no spec: the restrained character (no-bounce,
- * medium-low stiffness). Level-aware callers pass a scheme spec instead.
+ * Default content-size spring for no-clip container morphs (decisions
+ * 3+11): the dial sets the settle character — calm no-bounce on
+ * RESTRAINED, visible low-bounce on EXPRESSIVE, snap on INSTANT.
  */
-fun contentSizeSpringSpec(): FiniteAnimationSpec<IntSize> = spring(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow,
-)
+fun contentSizeSpringSpec(level: MotionLevel): FiniteAnimationSpec<IntSize> = when (level) {
+    MotionLevel.INSTANT -> snap()
+    MotionLevel.RESTRAINED -> spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+    )
+    MotionLevel.EXPRESSIVE -> spring(
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+    )
+}
 
 /**
  * Settings search-highlight pulse keyframes (2.5 s decay with the
@@ -387,6 +449,22 @@ fun highlightPulseSpec(): FiniteAnimationSpec<Float> = keyframes {
 }
 
 /**
+ * Maps the shared entrance scalar to one item's local reveal progress
+ * (ADR-0025 decision 9): RESTRAINED/INSTANT reveal synchronously; the
+ * EXPRESSIVE dial remaps the same scalar with a capped per-index offset
+ * ([DetailEntranceTokens]) so only the first batch staggers and later
+ * items — composed after the scalar settles — render fully revealed.
+ * Pure; pinned by tests.
+ */
+fun detailStaggerProgress(progress: Float, itemIndex: Int, level: MotionLevel): Float {
+    if (level != MotionLevel.EXPRESSIVE) return progress
+    val offset = (itemIndex.coerceAtLeast(0) * DetailEntranceTokens.STAGGER_STEP_FRACTION)
+        .coerceAtMost(DetailEntranceTokens.STAGGER_MAX_OFFSET_FRACTION)
+    val span = 1f - DetailEntranceTokens.STAGGER_MAX_OFFSET_FRACTION
+    return ((progress - offset) / span).coerceIn(0f, 1f)
+}
+
+/**
  * Entrance reveal driven by a shared progress scalar: alpha follows [progress]
  * and the element slides up from 1/[slideDivisor] of its own height.
  *
@@ -394,15 +472,24 @@ fun highlightPulseSpec(): FiniteAnimationSpec<Float> = keyframes {
  * block (draw phase) — cells composed later during scroll just see the
  * settled `1f` and render immediately, with no per-element state, coroutine,
  * or extra recomposition. The progress itself comes from ONE `Animatable`
- * shared by the whole list/grid — see [rememberDetailEntrance].
+ * shared by the whole list/grid — see [rememberDetailEntrance]. On the
+ * EXPRESSIVE dial the scalar is remapped per [itemIndex] through
+ * [detailStaggerProgress] (capped stagger, first batch only); other
+ * levels reveal synchronously. Screen-level callers (one element wrapping
+ * the whole list) pass no index and reveal as one.
  */
+@Composable
 fun Modifier.detailEntrance(
     progress: () -> Float,
     slideDivisor: Float = 8f,
-): Modifier = graphicsLayer {
-    val value = progress()
-    alpha = value
-    translationY = (1f - value) * size.height / slideDivisor
+    itemIndex: Int = 0,
+): Modifier {
+    val level = LocalThemeAppearance.current.motion.level
+    return graphicsLayer {
+        val value = detailStaggerProgress(progress(), itemIndex, level)
+        alpha = value
+        translationY = (1f - value) * size.height / slideDivisor
+    }
 }
 
 /**

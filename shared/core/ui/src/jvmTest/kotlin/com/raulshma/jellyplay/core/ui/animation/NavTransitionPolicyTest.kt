@@ -186,6 +186,23 @@ class NavTransitionPolicyTest {
     }
 
     @Test
+    fun predictivePop_tabToTab_isPlainFade() {
+        // Decision 5: tabs do not scrub — the predictive transform for a
+        // tab switch is a plain fade, not the fade-through scale (which
+        // stays the non-gesture pop treatment, pinned below).
+        assertEquals(
+            NavTransitionKind.FADE,
+            policy.kind(
+                ctx(
+                    NavRouteClass.TOP_LEVEL_TAB,
+                    NavRouteClass.TOP_LEVEL_TAB,
+                    NavDirection.PREDICTIVE_POP,
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun pop_tabToTab_isFadeThrough() {
         assertEquals(
             NavTransitionKind.FADE_THROUGH,

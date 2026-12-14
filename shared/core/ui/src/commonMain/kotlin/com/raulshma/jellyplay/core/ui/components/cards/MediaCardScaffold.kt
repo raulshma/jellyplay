@@ -38,8 +38,11 @@ import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_play
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.cardTitleStyle
 import com.raulshma.jellyplay.core.designsystem.theme.rememberCardBorder
@@ -189,12 +192,21 @@ fun MediaCardScaffold(
     val canShareElement = sharedElementKey != null &&
         sharedTransitionScope != null &&
         animatedVisibilityScope != null
+    // Bounds token (ADR-0025 decision 6): the card→detail morph rides the
+    // dial's shared-element bounds spec and collapses to snap under
+    // suppression — never the library default spring.
+    val boundsLevel = if (LocalReducedMotion.current) {
+        MotionLevel.INSTANT
+    } else {
+        LocalThemeAppearance.current.motion.level
+    }
     @OptIn(ExperimentalSharedTransitionApi::class)
     val sharedImageModifier = if (canShareElement) {
         with(sharedTransitionScope) {
             Modifier.sharedElement(
                 rememberSharedContentState(key = sharedElementKey),
                 animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> sharedElementBoundsSpec(boundsLevel) },
             )
         }
     } else {

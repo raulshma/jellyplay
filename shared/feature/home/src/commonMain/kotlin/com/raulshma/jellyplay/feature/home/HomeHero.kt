@@ -5,6 +5,10 @@ import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
 
+import com.raulshma.jellyplay.core.designsystem.theme.HeroMediaTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.fadeTweenSpec
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
@@ -12,7 +16,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -104,7 +107,6 @@ import com.raulshma.jellyplay.core.model.formatFixed
 import com.raulshma.jellyplay.core.model.hasPlaybackPosition
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -125,9 +127,6 @@ import com.raulshma.jellyplay.feature.home.generated.resources.home_resume
 import com.raulshma.jellyplay.feature.home.generated.resources.home_play
 import com.raulshma.jellyplay.feature.home.generated.resources.home_details
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
-
-// Hero animation durations (ms). Named so the tuning is discoverable.
-private const val HERO_MEDIA_TRANSITION_DURATION_MS = 4_000
 
 // Static constant animation states reused when the hero is hidden, not prominent,
 // or under reduced motion — avoids allocating State holders per recomposition.
@@ -287,12 +286,9 @@ fun AnimatedHeroHeader(
     }
     val onChromeRevealRequest = remember { { slideshowRevealed = true } }
 
-    val reducedMotion = LocalReducedMotion.current
-    val mediaTransitionSpec = remember(reducedMotion) {
-        tween<Float>(
-            durationMillis = if (reducedMotion) 0 else HERO_MEDIA_TRANSITION_DURATION_MS,
-            easing = FancyTransitionEasing,
-        )
+    val heroMotionScheme = MaterialTheme.motionScheme
+    val mediaTransitionSpec = remember(heroMotionScheme) {
+        fadeTweenSpec(heroMotionScheme, HeroMediaTokens.CROSSFADE_MILLIS, FancyTransitionEasing)
     }
     // Symmetric crossfade: the outgoing slide fades out over the SAME slow
     // spec the incoming one fades in with, so both stay partially visible for
@@ -1207,12 +1203,9 @@ internal fun HeroSliderHeader(
     // The scroll-coupled gates + parallax, identical to the carousel hero's.
     val signals = rememberHeroRenderSignals(listState)
     var heroVideoPausedForSession by rememberSaveable { mutableStateOf(false) }
-    val reducedMotion = LocalReducedMotion.current
-    val mediaTransitionSpec = remember(reducedMotion) {
-        tween<Float>(
-            durationMillis = if (reducedMotion) 0 else HERO_MEDIA_TRANSITION_DURATION_MS,
-            easing = FancyTransitionEasing,
-        )
+    val heroMotionScheme = MaterialTheme.motionScheme
+    val mediaTransitionSpec = remember(heroMotionScheme) {
+        fadeTweenSpec(heroMotionScheme, HeroMediaTokens.CROSSFADE_MILLIS, FancyTransitionEasing)
     }
 
     val pagerState = rememberPagerState(

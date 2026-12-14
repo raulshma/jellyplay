@@ -398,13 +398,14 @@ private fun SyncPlayGroupsFace(
             contentPadding = PaddingValues(contentPad),
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
-            itemsIndexed(groups, key = { _, it -> it.groupId }, contentType = { _, _ -> "syncPlayGroup" }) { _, group ->
+            itemsIndexed(groups, key = { _, it -> it.groupId }, contentType = { _, _ -> "syncPlayGroup" }) { index, group ->
                 SyncPlayGroupCard(
                     group = group,
                     onJoin = { onJoin(group) },
                     modifier = Modifier.detailEntrance(
                         progress = { entrance.value },
                         slideDivisor = 10f,
+                        itemIndex = index,
                     ),
                 )
             }

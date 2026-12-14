@@ -119,7 +119,7 @@ fun CompletionStep(
 
     val subtitleAlpha by animateFloatAsState(
         targetValue = if (contentVisible) 1f else 0f,
-        animationSpec = delayedTweenSpec(OnboardingEntranceTokens.COMPLETION_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_100_MILLIS),
+        animationSpec = delayedTweenSpec(MaterialTheme.motionScheme, OnboardingEntranceTokens.COMPLETION_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_100_MILLIS),
         label = "completionSubtitleAlpha",
     )
 

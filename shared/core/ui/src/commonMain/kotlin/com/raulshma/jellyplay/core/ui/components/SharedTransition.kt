@@ -7,6 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.ui.Modifier
+import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }
@@ -44,10 +48,18 @@ fun rememberSharedElementModifier(key: String?): Modifier {
     if (key == null) return Modifier
     val sharedTransitionScope = LocalSharedTransitionScope.current ?: return Modifier
     val animatedVisibilityScope = LocalAnimatedVisibilityScope.current ?: return Modifier
+    // Bounds token (ADR-0025 decision 6): the morph rides the dial's
+    // shared-element bounds spec, collapsing to snap under suppression.
+    val boundsLevel = if (LocalReducedMotion.current) {
+        MotionLevel.INSTANT
+    } else {
+        LocalThemeAppearance.current.motion.level
+    }
     return with(sharedTransitionScope) {
         Modifier.sharedElement(
             rememberSharedContentState(key = key),
             animatedVisibilityScope = animatedVisibilityScope,
+            boundsTransform = { _, _ -> sharedElementBoundsSpec(boundsLevel) },
         )
     }
 }

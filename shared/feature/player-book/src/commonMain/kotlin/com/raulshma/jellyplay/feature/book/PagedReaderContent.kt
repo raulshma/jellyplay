@@ -27,6 +27,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -388,12 +389,15 @@ private fun PageTile(
     }
 
     // Double-tap toggle: 1× ↔ 2.5×, animated; the settle effect below
-    // re-rasters once the animation comes to rest.
+    // re-rasters once the animation comes to rest. The scheme is captured
+    // in composable scope (the effect lambda is not) so the settle
+    // collapses under suppression via fadeTweenSpec.
+    val readerMotionScheme = MaterialTheme.motionScheme
     LaunchedEffect(doubleTapZoomToken) {
         if (doubleTapZoomToken == 0) return@LaunchedEffect
         val target = if (zoomState.visual > 1.05f) 1f else DOUBLE_TAP_ZOOM_SCALE
         val animatable = Animatable(zoomState.visual)
-        animatable.animateTo(target, fadeTweenSpec(LoopMotionTokens.BOOK_DOUBLE_TAP_ZOOM_MILLIS, FastOutSlowInEasing)) {
+        animatable.animateTo(target, fadeTweenSpec(readerMotionScheme, LoopMotionTokens.BOOK_DOUBLE_TAP_ZOOM_MILLIS, FastOutSlowInEasing)) {
             zoomState.setVisual(value)
         }
     }

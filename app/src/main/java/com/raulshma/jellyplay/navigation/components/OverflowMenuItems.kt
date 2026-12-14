@@ -192,6 +192,10 @@ fun OverflowMenuItems(
     // Instant-motion rows open instantly (ADR-0023): the dock cascade
     // collapses to a plain appear — no stagger, no scale spring.
     val minimalMenu = LocalThemeAppearance.current.motion.instant
+    // Suppression leg (reduced posture / performance): the scheme-aware
+    // delayedTweenSpec below collapses every cascade spec to instant, so
+    // reduce-motion and INSTANT rows both flatten (ADR-0025 decision 17).
+    val motionScheme = MaterialTheme.motionScheme
 
     Column(
         horizontalAlignment = if (alignToStart) Alignment.Start else Alignment.End,
@@ -209,6 +213,7 @@ fun OverflowMenuItems(
             val exitDelay = if (minimalMenu) 0 else exitStagger * OverflowMenuMotionTokens.EXIT_DELAY_STEP_MILLIS
             val enterDuration = if (minimalMenu) 1 else OverflowMenuMotionTokens.ENTER_MILLIS
             val exitDuration = if (minimalMenu) 1 else OverflowMenuMotionTokens.EXIT_MILLIS
+            val fadeDuration = if (minimalMenu) 1 else OverflowMenuMotionTokens.FADE_MILLIS
 
             val state = remember(entry.key) { MutableTransitionState(initialState = false) }
             state.targetState = visible
@@ -217,6 +222,7 @@ fun OverflowMenuItems(
                 visibleState = state,
                 enter = slideInVertically(
                     animationSpec = delayedTweenSpec(
+                        motionScheme,
                         durationMillis = enterDuration,
                         delayMillis = enterDelay,
                         easing = MacOsDockSlideEnterEasing,
@@ -224,11 +230,13 @@ fun OverflowMenuItems(
                     initialOffsetY = { overflowItemAnchorOffsetY(index, totalItems, alignToStart, it) },
                 ) + fadeIn(
                     animationSpec = delayedTweenSpec(
-                        durationMillis = if (minimalMenu) 1 else OverflowMenuMotionTokens.FADE_MILLIS,
+                        motionScheme,
+                        durationMillis = fadeDuration,
                         delayMillis = enterDelay,
                     ),
                 ) + scaleIn(
                     animationSpec = delayedTweenSpec(
+                        motionScheme,
                         durationMillis = enterDuration,
                         delayMillis = enterDelay,
                         easing = MacOsDockScaleEnterEasing,
@@ -238,11 +246,13 @@ fun OverflowMenuItems(
                 ),
                 exit = fadeOut(
                     animationSpec = delayedTweenSpec(
+                        motionScheme,
                         durationMillis = exitDuration,
                         delayMillis = exitDelay,
                     ),
                 ) + slideOutVertically(
                     animationSpec = delayedTweenSpec(
+                        motionScheme,
                         durationMillis = exitDuration,
                         delayMillis = exitDelay,
                         easing = MacOsDockExitEasing,
@@ -250,6 +260,7 @@ fun OverflowMenuItems(
                     targetOffsetY = { overflowItemAnchorOffsetY(index, totalItems, alignToStart, it) },
                 ) + scaleOut(
                     animationSpec = delayedTweenSpec(
+                        motionScheme,
                         durationMillis = exitDuration,
                         delayMillis = exitDelay,
                         easing = MacOsDockExitEasing,

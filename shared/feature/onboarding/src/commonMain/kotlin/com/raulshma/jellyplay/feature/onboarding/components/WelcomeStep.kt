@@ -118,13 +118,13 @@ fun WelcomeStep(
 
     val subtitleAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = delayedTweenSpec(OnboardingEntranceTokens.WELCOME_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_100_MILLIS),
+        animationSpec = delayedTweenSpec(MaterialTheme.motionScheme, OnboardingEntranceTokens.WELCOME_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_100_MILLIS),
         label = "welcomeSubtitleAlpha",
     )
 
     val featuresAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = delayedTweenSpec(OnboardingEntranceTokens.WELCOME_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_200_MILLIS),
+        animationSpec = delayedTweenSpec(MaterialTheme.motionScheme, OnboardingEntranceTokens.WELCOME_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_200_MILLIS),
         label = "welcomeFeaturesAlpha",
     )
     val featuresOffset by animateFloatAsState(

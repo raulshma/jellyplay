@@ -136,11 +136,18 @@ fun DreamSlideshow(
         }
 
         // The dim scrim sits over the whole dream view (content keeps running
-        // beneath) and crossfades in after the dim delay.
+        // beneath) and crossfades in after the dim delay. Under the
+        // suppression fold (or a suppressed screensaver-motion row) the
+        // crossfade collapses to an instant cut, matching the slide style.
+        val dimCrossfadeMillis = if (reducedMotion || !screensaverMotion) {
+            0
+        } else {
+            LoopMotionTokens.DREAM_DIM_CROSSFADE_MILLIS
+        }
         AnimatedVisibility(
             visible = dimState.isActive,
-            enter = fadeIn(animationSpec = fadeTweenSpec(LoopMotionTokens.DREAM_DIM_CROSSFADE_MILLIS, FastOutSlowInEasing)),
-            exit = fadeOut(animationSpec = fadeTweenSpec(LoopMotionTokens.DREAM_DIM_CROSSFADE_MILLIS, FastOutSlowInEasing)),
+            enter = fadeIn(animationSpec = fadeTweenSpec(motionScheme, dimCrossfadeMillis, FastOutSlowInEasing)),
+            exit = fadeOut(animationSpec = fadeTweenSpec(motionScheme, dimCrossfadeMillis, FastOutSlowInEasing)),
         ) {
             Box(
                 modifier = Modifier

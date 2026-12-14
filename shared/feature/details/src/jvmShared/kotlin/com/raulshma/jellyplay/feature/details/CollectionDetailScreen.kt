@@ -259,7 +259,7 @@ fun CollectionDetailScreen(
                                 // composed later during scroll render at the
                                 // settled 1f immediately.
                                 modifier = Modifier
-                                    .detailEntrance(progress = { gridEntrance.value })
+                                    .detailEntrance(progress = { gridEntrance.value }, itemIndex = index)
                                     .then(focusModifier),
                                 showProgress = itemProgress != null && itemProgress > 0f,
                                 progressPercent = itemProgress ?: 0f,

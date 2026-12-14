@@ -302,3 +302,54 @@ Settled by Q1 (user answer "A", this grill session):
   is a visible behaviour change on every journey; container morphs
   (decision 6) are the highest-fragility surface (lazy recycling, image
   identity) and are guarded by the fallback rule.
+
+## Post-landing review fixes (two-axis code review of ee0a6e4e2)
+
+A Standards + Spec review of the landing commit found real defects;
+all confirmed below are fixed in-tree (no decision changes):
+
+- **Suppression bypass (decisions 13/14/17)**: `fadeTweenSpec`/
+  `delayedTweenSpec` took bare durations and never consulted the
+  scheme, silently dropping the onboarding `snap()` guards and the
+  overflow-menu/dream-scrim collapse. Both constructors now take the
+  `MotionScheme` and collapse under `ReducedMotionScheme`; the timed
+  skip countdown moved to the new `functionalTweenSpec` — the sole
+  non-collapsing constructor, for decision-12 functional progress.
+- **INSTANT override leg (decision 5)**: the policy's INSTANT kind
+  routed through scheme specs, so `navTransitionsInstant`-only users
+  (scheme not reduced) got animated fades. INSTANT now snaps
+  unconditionally in the mapper.
+- **Predictive tabs (decision 5)**: `PREDICTIVE_POP` between tabs
+  returned fade-through; it now returns plain FADE (non-hierarchical
+  hosts do not scrub). Pinned in `NavTransitionPolicyTest`.
+- **Bounds token unwired (decision 6)**: `MediaCardScaffold`,
+  `DetailBody`, and `rememberSharedElementModifier` passed no
+  `boundsTransform`, so card→detail morphs ran the library default
+  under suppression. All three now pass
+  `sharedElementBoundsSpec(level)` collapsed via `LocalReducedMotion`.
+- **Stagger (decision 9)**: implemented as the pure
+  `detailStaggerProgress` remap of the shared scalar (capped offset,
+  first batch only), `@Composable detailEntrance` reading the dial,
+  `itemIndex` plumbed at the collection grid, downloads rows, and
+  syncplay groups. Pinned in `DetailEntranceStaggerTest`.
+- **No-clip default (decision 11)**: `contentSizeSpringSpec(level)`
+  resolves the dial; `animateContentSizeNoClip`'s default follows it.
+- **Ratchet hole (decisions 3/20)**: the guard missed generic
+  `tween<Float>(`/`spring<IntSize>(` constructors and conditional
+  durations — the "zero literals" claim above was false as landed.
+  Regex widened; residue migrated (HomeHero ×2, HeaderStatusIndicator,
+  HorizontalEdgePullRefresh ×3, MediaPreviewOverlay peek).
+  `FADE_THROUGH_SCALE` moved to designsystem (`NavTransitionTokens`);
+  the three level schemes now share one `DelegatingMotionScheme`.
+- Assessed and left standing (judgement calls, no defect): the
+  shell/desktop resolver duplication (per-shell seam — `Scene`/`NavKey`
+  types cannot move into core:ui commonMain under the metadata
+  constraint documented in `SharedTransition.kt`, and the `temperFast`
+  fork differs); the per-role `when (level)` tables in `Motion.kt`;
+  the resolver parameter tuple. The staged single-commit shape is
+  endorsed by decision 1's scope contract.
+- Verification: designsystem and core:ui `jvmTest` (incl. widened
+  ratchet, stagger and predictive pins), core:ui `testAndroidHostTest`,
+  home/onboarding/details/downloads/syncplay/library/player-book/
+  player-video `jvmTest`, and app phone + TV unit tests all pass.
+  The stage-4 device-QA deferral above is unchanged.

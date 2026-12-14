@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -35,11 +36,12 @@ fun OverflowMenuScrim(
 ) {
     val state = remember { MutableTransitionState(initialState = false) }
     state.targetState = visible
+    val motionScheme = MaterialTheme.motionScheme
 
     AnimatedVisibility(
         visibleState = state,
-        enter = fadeIn(animationSpec = fadeTweenSpec(OverflowMenuMotionTokens.FADE_MILLIS, FastOutSlowInEasing)),
-        exit = fadeOut(animationSpec = fadeTweenSpec(exitDurationMillis, FastOutSlowInEasing)),
+        enter = fadeIn(animationSpec = fadeTweenSpec(motionScheme, OverflowMenuMotionTokens.FADE_MILLIS, FastOutSlowInEasing)),
+        exit = fadeOut(animationSpec = fadeTweenSpec(motionScheme, exitDurationMillis, FastOutSlowInEasing)),
         modifier = modifier,
     ) {
         Box(
