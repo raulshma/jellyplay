@@ -43,10 +43,11 @@ import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
-import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.rememberCardPosterShape
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 
 /**
@@ -435,58 +436,88 @@ private fun DetailHeroPoster(
     width: Dp,
     height: Dp,
 ) {
-    AnimatedVisibility(
-        visible = contentVisible,
-        enter = EnterTransition.None,
-        exit = ExitTransition.None,
-    ) {
-        FadingItem(
+    // Card→detail morph (decision 6): the shared element only pairs while
+    // BOTH transition scopes are live, and only if this poster is composed
+    // and painted during the nav transition itself. The former shape —
+    // gated on `contentVisible` (detail loaded) inside FadingItem's
+    // load-started entrance, alpha driven by the same load-gated scalar —
+    // composed the poster ~150–700 ms AFTER the nav slide had finished, so
+    // the morph window was missed entirely (found in on-device QA,
+    // 2026-12-14). When shared elements are
+    // live the poster therefore renders ungated from the first frame: its
+    // entrance IS the morph, at alpha 1, from the tap-handoff URL (or the
+    // untagged id-level URL on a deep link) until the loaded item's tagged
+    // URL / on-disk asset takes over below. Perf-off/TV postures (null
+    // SharedTransitionScope) keep the former gated entrance verbatim.
+    val sharedEnabled = LocalSharedTransitionScope.current != null &&
+        LocalAnimatedVisibilityScope.current != null
+    // Same corner resolver as MediaCardScaffold — the morph interpolates
+    // bounds, not clip shape, so a mismatched radius would snap at landing.
+    val posterShape = rememberCardPosterShape()
+    // The tap-time handoff (PosterCard): the exact URL + decode size the
+    // tapped tile requested, so the placeholder cache key below hits the
+    // tile's cached bitmap byte-for-byte during the flight and on landing.
+    val handoff = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
+    // Prefer the on-disk poster (DetailAssets.posterPath) for a LOCAL origin
+    // before the server fallback. The loaded item's id IS state.itemId, so
+    // the resolver tags the URL with the item's own Primary tag; pre-load
+    // the handoff URL stands in (identical string to the tile's request),
+    // then the untagged id-level URL (deep links) — both start decoding on
+    // the first frame instead of after the load.
+    val posterUrl = state.core.assets.posterPath
+        ?: item?.let { callbacks.artwork.urls.poster(it) }
+        ?: handoff?.url
+        ?: callbacks.artwork.urls.posterFor(item, state.itemId)
+
+    @Composable
+    fun HeroPosterImage() {
+        MediaImage(
+            url = posterUrl,
+            contentDescription = null,
+            blurHash = item?.blurHashes?.primary,
+            placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
+                url = posterUrl,
+                size = handoff?.decodeSize ?: coil3.size.Size(360, 540),
+            ),
+            // Portrait poster (~120 dp × 3× ≈ 432 px) — decode a
+            // right-sized thumbnail instead of the default 512×512
+            // (or larger) bitmap. MUST mirror PosterCardDetailDecodeSize's
+            // tap-time preload in core:ui.
+            size = coil3.size.Size(480, 600),
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(posterShape)
+                .graphicsLayer {
+                    alpha = if (sharedEnabled) 1f else scrollState.contentAlphaState.value
+                }
+                // Card→detail morph (decision 6): same key the grid
+                // PosterCards pass, matching the landscape rail.
+                .then(rememberSharedElementModifier("poster_${state.itemId}")),
+            contentScale = ContentScale.Crop,
+        )
+    }
+
+    if (sharedEnabled) {
+        Box(
             modifier = Modifier
                 .width(width)
                 .requiredHeight(height),
         ) {
-            // Customized corners drive the hero poster too (the bundle's
-            // medium slot / card fallback), matching MediaCardScaffold;
-            // uncustomized rows keep the shipped smooth8 clip.
-            val appearance = LocalThemeAppearance.current
-            val posterShape = if (appearance.corners.customized) {
-                appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
-            } else {
-                ShapeCache.smooth8
-            }
-            // The list→detail handoff: the grid tile the user
-            // tapped (PosterCard) decoded this same poster URL
-            // at 360×540 — pass that request's memory-cache key
-            // so Coil paints the tile's cached bitmap as the
-            // placeholder while this larger decode runs. The
-            // loaded item's id IS state.itemId, so the resolver
-            // tags the URL with the item's own Primary tag.
-            val posterUrl = state.core.assets.posterPath
-                ?: item?.let { callbacks.artwork.urls.poster(it) }
-                ?: ""
-            MediaImage(
-                // Prefer the on-disk poster (DetailAssets.posterPath)
-                // for a LOCAL origin before the server fallback.
-                url = posterUrl,
-                contentDescription = null,
-                blurHash = item?.blurHashes?.primary,
-                placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
-                    url = posterUrl,
-                    size = coil3.size.Size(360, 540),
-                ),
-                // Portrait poster (~120 dp × 3× ≈ 432 px) — decode a
-                // right-sized thumbnail instead of the default 512×512
-                // (or larger) bitmap.
-                size = coil3.size.Size(480, 600),
+            HeroPosterImage()
+        }
+    } else {
+        AnimatedVisibility(
+            visible = contentVisible,
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
+        ) {
+            FadingItem(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .clip(posterShape)
-                    .graphicsLayer { alpha = scrollState.contentAlphaState.value }
-                    // Card→detail morph (decision 6): same key the grid
-                    // PosterCards pass, matching the landscape rail.
-                    .then(rememberSharedElementModifier("poster_${state.itemId}")),
-                contentScale = ContentScale.Crop,
-            )
+                    .width(width)
+                    .requiredHeight(height),
+            ) {
+                HeroPosterImage()
+            }
         }
     }
 }

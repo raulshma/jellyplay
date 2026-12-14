@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +42,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.cardTitleStyle
@@ -98,6 +98,26 @@ data class CardScrim(
 )
 
 internal val DefaultCardScrimHeight = 60.dp
+
+/**
+ * The one poster-corner resolver shared by the card scaffold and the detail
+ * destinations (portrait hero poster, landscape rail poster): customized
+ * corners drive the bundle's medium slot / card fallback everywhere;
+ * uncustomized rows keep the (possibly home-pref-overridden) card shape.
+ * Both sides of the card → detail morph must clip with the SAME shape or
+ * the corner radius snaps at landing (the morph interpolates bounds, not
+ * the clip shape) — device pass 2026-12-14 finding 1's polish list.
+ */
+@Composable
+fun rememberCardPosterShape(): Shape {
+    val appearance = LocalThemeAppearance.current
+    return if (appearance.corners.customized) {
+        appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
+    } else {
+        LocalCardShape.current
+            ?: appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
+    }
+}
 
 /**
  * The deep module behind the media-card family.
@@ -169,12 +189,9 @@ fun MediaCardScaffold(
     // which the bundle fold keeps in step). Default null renders the row's
     // poster corner — Expressive's rounded-md (16dp) via its card fallback,
     // Minimal's T3 rounded-lg (8dp) on the shape scale, smooth-12 elsewhere.
-    val cardShape = if (appearance.corners.customized) {
-        appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
-    } else {
-        LocalCardShape.current
-            ?: appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
-    }
+    // Resolved through [rememberCardPosterShape] so the detail-side posters
+    // clip identically (no corner snap at morph landing).
+    val cardShape = rememberCardPosterShape()
 
     // Anti-spoiler: the scaffold owns the card's progress surfaces (the
     // bottom bar AND the play ring's arc), so it owns the suppression gate —

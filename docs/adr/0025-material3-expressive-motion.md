@@ -295,9 +295,27 @@ Settled by Q1 (user answer "A", this grill session):
   spec literals outside `Motion.kt` as landed; the allowlist is empty,
   so any future literal fails CI with no seeded residue to hide behind.
 - **Still deferred, honestly**: the stage-4 device-QA pass (decision 19)
-  has NOT run — no device in the implementing session; predictive scrub
-  and container morphs are compile/unit-verified only. Music/photo
-  morph plumbing (above) remains future work under the fallback rule.
+  initially had NOT run — no device in the implementing session;
+  predictive scrub and container morphs were compile/unit-verified
+  only. **Update 2026-12-14**: the pass ran on a POCO F1 —
+  headline result at capture time: the card → detail morph did
+  **not** run (destination entry never provided the nav
+  `AnimatedVisibilityScope`; the library source registered under
+  its inner view-mode scope; the destination poster's entrance
+  started after the nav transition). **Fixed the same evening and
+  re-verified on device**: a `NavEntryDecorator`
+  now provides the nav scope for every entry (phone + desktop),
+  the library re-provides it over its view-mode switcher (instant
+  mode swap while shared elements are live), both detail posters
+  render ungated from the first frame, and a tap-time artwork
+  handoff (`SharedArtworkHandoff`) carries the tile's exact URL +
+  decode size into the destination placeholder key. Cold/warm
+  forward, back pop (4× slow-motion capture), and the landscape
+  rail morph all show intermediate-bounds flight frames; tab
+  fade-through, push shared-axis, and the wide-card fallback PASS;
+  predictive scrub remains unverified (3-button nav device).
+  Music/photo morph plumbing (above) remains future work under the
+  fallback rule.
 - Risks carried knowingly: canonical navigation replacement (decision 4)
   is a visible behaviour change on every journey; container morphs
   (decision 6) are the highest-fragility surface (lazy recycling, image
@@ -482,6 +500,10 @@ changes — every item is an existing decision applied at a missed site):
   arrqueue, calendar, requests, settings, admin (+`compileAndroidMain`),
   insights, auth, syncplay, editor, shortcuts, player-audio,
   player-book, player-live, player-video `jvmTest`, app phone + TV unit
-  tests, and desktop tests all pass. The stage-4 device-QA pass remains
-  the open verification gap (no device in the implementing sessions);
-  morphs and fade-throughs are compile/unit-verified only.
+  tests, and desktop tests all pass. The stage-4 device-QA pass ran
+  2026-12-14 on a POCO F1: it caught
+  the card → detail morph not running (entry-scope wiring + destination
+  gating); the fix (nav-scope decorator, ungated detail posters, tap
+  artwork handoff) landed the same evening and re-verified on device —
+  cold/warm/back/landscape flights all captured at intermediate bounds.
+  Predictive scrub still unverified (3-button nav device).

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -24,6 +25,8 @@ import com.raulshma.jellyplay.core.ui.animation.NavDirection
 import com.raulshma.jellyplay.core.ui.animation.NavTransitionContext
 import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
 import com.raulshma.jellyplay.core.ui.animation.toTransition
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.currentNavAnimatedContentScope
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.toNavRouteClass
 import com.raulshma.jellyplay.feature.player.live.navigation.livePlayerSection
@@ -75,6 +78,29 @@ internal fun MainNavDisplay(
     val shellHost = shellParams.shellHost
 
     val currentBackStack = navigationState.backStacks[navigationState.topLevelRoute.value] ?: return
+
+    // Shared-element scope for EVERY entry (ADR-0025 decision 6): the
+    // NavDisplay AnimatedContentScope bridged into
+    // [LocalAnimatedVisibilityScope] once, here, instead of per-entry
+    // providers — the per-entry shape (audio/book entries) is exactly how
+    // the MediaDetail destination ended up with a null scope and a silently
+    // dead poster morph (found in on-device QA, 2026-12-14). Card/detail
+    // shared elements register under this scope;
+    // entries that also provide it locally (audio player, book reader) read
+    // the same value, so the double provision is harmless. TV is unaffected:
+    // MainContent nulls the SharedTransitionLayout scope there, and every
+    // shared-element site checks that first.
+    val sharedElementScopeDecorator = remember {
+        NavEntryDecorator<NavKey>(
+            decorate = { entry ->
+                CompositionLocalProvider(
+                    LocalAnimatedVisibilityScope provides currentNavAnimatedContentScope(),
+                ) {
+                    entry.Content()
+                }
+            }
+        )
+    }
 
     val paddingDecorator = remember(innerPadding) {
         NavEntryDecorator<NavKey>(
@@ -148,7 +174,7 @@ internal fun MainNavDisplay(
     NavDisplay(
         backStack = currentBackStack,
         onBack = { navigator.goBack() },
-        entryDecorators = listOf(entryDecorator, paddingDecorator),
+        entryDecorators = listOf(entryDecorator, paddingDecorator, sharedElementScopeDecorator),
         transitionSpec = {
             resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.FORWARD)
         },

@@ -72,6 +72,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import coil3.compose.LocalPlatformContext
+import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -311,6 +312,14 @@ private fun posterPlaceholderIcon(type: MediaType): ImageVector = when (type) {
     else -> Tabler.Outline.Movie
 }
 
+/**
+ * The portrait detail hero poster's decode bounds — MUST mirror
+ * `DetailHeroPoster`'s `MediaImage` size in feature:details, so the
+ * tap-time preload lands in the same Coil memory-cache entry the
+ * destination's first request reads.
+ */
+internal val PosterCardDetailDecodeSize = CoilSize(480, 600)
+
 @Composable
 fun PosterCard(
     item: MediaItem,
@@ -433,8 +442,33 @@ fun PosterCard(
         remember(item, controller) { { controller.show(item) } }
     }
 
+    // The tile's decode bounds, resolved once so the tap-time handoff (below)
+    // records the exact size this tile requested — the detail destination's
+    // placeholder cache key must reproduce it byte-for-byte, aspect included
+    // (masonry tiles decode at the item's intrinsic ratio, not 2:3).
+    val posterDecodeSize = rowCardDecodeSize(width = 360, aspectRatio = aspectRatio)
+    val platformContext = LocalPlatformContext.current
+
     MediaCardScaffold(
-        onClick = onClick,
+        // Tap-time artwork handoff + destination-decode prefetch (shared-
+        // element journeys only): stash this tile's exact URL/decode size so
+        // the detail poster can paint the tile's cached bitmap from its
+        // first frame, and preload the destination's 480×600 decode while
+        // the nav transition runs. Ungated cards (no shared key) navigate
+        // exactly as before.
+        onClick = {
+            if (sharedElementKey != null) {
+                SharedArtworkHandoff.put(
+                    item.id,
+                    SharedArtworkHandoff.Entry(
+                        url = imageUrl,
+                        decodeSize = posterDecodeSize,
+                    ),
+                )
+                prefetchSharedArtwork(platformContext, imageUrl, PosterCardDetailDecodeSize)
+            }
+            onClick()
+        },
         image = { imageModifier ->
             if (item.mediaType == MediaType.PHOTO_FOLDER && photoFolderChildImageUrls.isNotEmpty()) {
                 PhotoFolderPoster(
@@ -456,7 +490,7 @@ fun PosterCard(
                     // follow the card's aspect ratio (360 ≈ 2× density for
                     // typical grid card sizes ≤180 dp wide, clamped against
                     // extreme ratios) — the shared rowCardDecodeSize policy.
-                    size = rowCardDecodeSize(width = 360, aspectRatio = aspectRatio),
+                    size = posterDecodeSize,
                 )
             }
         },

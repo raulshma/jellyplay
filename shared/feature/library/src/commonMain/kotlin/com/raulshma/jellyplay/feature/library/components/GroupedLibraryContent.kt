@@ -273,7 +273,7 @@ fun GroupedLibraryContent(
                         showProgress = itemProgress != null && itemProgress > 0f,
                         progressPercent = itemProgress ?: 0f,
                         blurHash = cardImage.blurHash,
-                        sharedElementKey = "poster_${item.id}",
+                        sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
                         showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                         modifier = Modifier
                             .ifElse(idx == anchorIdx, Modifier.focusRequester(fallbackRequester))

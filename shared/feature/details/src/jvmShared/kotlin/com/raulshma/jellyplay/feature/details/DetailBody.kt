@@ -36,13 +36,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
-import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -50,6 +48,8 @@ import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.rememberCardPosterShape
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -83,15 +83,17 @@ internal fun DetailBodyLandscape(
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isTv = com.raulshma.jellyplay.core.ui.tv.LocalTvMode.current
     val detail = state.core.detail
-    // Customized corners drive the rail poster too (the bundle's medium
-    // slot / card fallback), matching MediaCardScaffold; uncustomized rows
-    // keep the shipped smooth12 clip.
-    val appearance = LocalThemeAppearance.current
-    val landscapePosterShape = if (appearance.corners.customized) {
-        appearance.shape(AppearanceShape.MEDIUM, appearance.corners.cardFallbackShape)
-    } else {
-        ShapeCache.smooth12
-    }
+    // Card→detail morph (decision 6), landscape twin of the portrait hero
+    // poster: when shared elements are live the rail poster renders ungated
+    // from the first frame (its entrance IS the morph) — gated on
+    // `contentVisible` it composed after the nav transition ended and the
+    // morph window was missed (device pass 2026-12-14 finding 1). Corner
+    // shape resolves through the card scaffold's own resolver so the morph
+    // landing does not snap the radius.
+    val sharedEnabled = LocalSharedTransitionScope.current != null &&
+        LocalAnimatedVisibilityScope.current != null
+    val handoff = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
+    val landscapePosterShape = rememberCardPosterShape()
 
     Row(
         modifier = Modifier
@@ -102,50 +104,64 @@ internal fun DetailBodyLandscape(
     ) {
         // Left column: poster + action buttons
         AnimatedVisibility(
-            visible = contentVisible,
+            visible = contentVisible || sharedEnabled,
             enter = EnterTransition.None,
             exit = ExitTransition.None,
         ) {
-            Column(
-                modifier = Modifier.width(220.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                FadingItem {
+            @Composable
+            fun RailContent(posterFadesIn: Boolean) {
+                Column(
+                    modifier = Modifier.width(220.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     // Prefer the on-disk poster (DetailAssets.posterPath) for a
                     // LOCAL origin before the server fallback; the loaded item's
                     // id IS state.itemId, so the resolver tags the URL with the
-                    // item's own Primary tag.
+                    // item's own Primary tag. Pre-load, the tap handoff URL
+                    // (the tile's exact request string) or the untagged
+                    // id-level URL stands in so the morph paints a real bitmap
+                    // from the first frame.
                     val posterImageUrl = state.core.assets.posterPath
                         ?: item?.let { callbacks.artwork.urls.poster(it) }
-                        ?: ""
-                    DetailPoster(
-                        itemId = state.itemId,
-                        primaryBlurHash = item?.blurHashes?.primary,
-                        getImageUrl = { posterImageUrl },
-                        posterWidth = 220.dp,
-                        posterHeight = 330.dp,
-                        contentAlphaState = scrollState.contentAlphaState,
-                        sharedElementKey = "poster_${state.itemId}",
-                        smoothShape = landscapePosterShape,
-                        decodeWidth = 660,
-                        decodeHeight = 990,
-                    )
-                }
-                if (detail != null && item != null) {
-                    DetailActionButtons(
-                        state = state,
-                        callbacks = callbacks,
-                        vertical = true,
-                        contentFocusRequester = contentFocusRequester,
-                    )
-                    // Promoted rail: the fixed option subset lifted out of
-                    // the ⋮ menu (which suppresses exactly these while the rail
-                    // shows them). Sits under the action buttons so the TV
-                    // focus order reads poster → play → rail actions → body.
-                    DetailPromotedActions(options = promotedActions)
+                        ?: handoff?.url
+                        ?: callbacks.artwork.urls.posterFor(item, state.itemId)
+                    val poster: @Composable () -> Unit = {
+                        DetailPoster(
+                            itemId = state.itemId,
+                            primaryBlurHash = item?.blurHashes?.primary,
+                            getImageUrl = { posterImageUrl },
+                            posterWidth = 220.dp,
+                            posterHeight = 330.dp,
+                            contentAlphaState = scrollState.contentAlphaState,
+                            sharedElementKey = "poster_${state.itemId}",
+                            smoothShape = landscapePosterShape,
+                            decodeWidth = 660,
+                            decodeHeight = 990,
+                            handoffDecodeSize = handoff?.decodeSize,
+                        )
+                    }
+                    if (posterFadesIn) {
+                        FadingItem(content = poster)
+                    } else {
+                        poster()
+                    }
+                    if (detail != null && item != null) {
+                        DetailActionButtons(
+                            state = state,
+                            callbacks = callbacks,
+                            vertical = true,
+                            contentFocusRequester = contentFocusRequester,
+                        )
+                        // Promoted rail: the fixed option subset lifted out of
+                        // the ⋮ menu (which suppresses exactly these while the rail
+                        // shows them). Sits under the action buttons so the TV
+                        // focus order reads poster → play → rail actions → body.
+                        DetailPromotedActions(options = promotedActions)
+                    }
                 }
             }
+            RailContent(posterFadesIn = !sharedEnabled)
         }
 
         if (detail != null && item != null) {
@@ -194,9 +210,12 @@ private fun DetailPoster(
     smoothShape: androidx.compose.ui.graphics.Shape,
     decodeWidth: Int,
     decodeHeight: Int,
+    /** The tapped tile's decode bounds (tap handoff), for the placeholder key. */
+    handoffDecodeSize: coil3.size.Size? = null,
 ) {
     val sharedTransitionScope = LocalSharedTransitionScope.current
     val animatedVisibilityScope = LocalAnimatedVisibilityScope.current
+    val sharedEnabled = sharedTransitionScope != null && animatedVisibilityScope != null
     // Bounds token (ADR-0025 decision 6): mirror of the card-side wiring —
     // the morph rides the dial's bounds spec and snaps under suppression.
     val boundsLevel = if (LocalReducedMotion.current) {
@@ -205,7 +224,7 @@ private fun DetailPoster(
         LocalThemeAppearance.current.motion.level
     }
     val sharedPosterModifier =
-        if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        if (sharedEnabled) {
             with(sharedTransitionScope) {
                 Modifier.sharedElement(
                     rememberSharedContentState(key = sharedElementKey),
@@ -223,7 +242,7 @@ private fun DetailPoster(
         blurHash = primaryBlurHash,
         placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
             url = getImageUrl(itemId),
-            size = coil3.size.Size(360, 540),
+            size = handoffDecodeSize ?: coil3.size.Size(360, 540),
         ),
         // posterWidth × 3× decode width; 2/3 aspect → proportional height.
         // Avoids under-sized decode (blur on TV) and over-sized decode (memory
@@ -233,7 +252,10 @@ private fun DetailPoster(
             .fillMaxWidth()
             .aspectRatio(2f / 3f)
             .clip(smoothShape)
-            .graphicsLayer { alpha = contentAlphaState.value }
+            // Ungated while shared elements are live (see DetailBodyLandscape):
+            // the morph is the entrance, so the load-gated content alpha must
+            // not fade the poster in over it.
+            .graphicsLayer { alpha = if (sharedEnabled) 1f else contentAlphaState.value }
             .then(sharedPosterModifier),
         contentScale = ContentScale.Crop,
     )

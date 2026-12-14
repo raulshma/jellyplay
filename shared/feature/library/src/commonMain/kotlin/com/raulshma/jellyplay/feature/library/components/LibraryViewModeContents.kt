@@ -271,7 +271,10 @@ internal fun LibraryGridContent(
                     showProgress = itemProgress != null && itemProgress > 0f,
                     progressPercent = itemProgress ?: 0f,
                     blurHash = cardImage.blurHash,
-                    sharedElementKey = "poster_${item.id}",
+                    // Own-poster only (see PosterCardImage.showsItemOwnPoster):
+                    // series-art episode/season cards fall back to the
+                    // shared-axis transition, never a wrong morph.
+                    sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
                     photoFolderChildImageUrls = photoFolderChildImageUrls,
                     showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                     modifier = Modifier,
@@ -384,7 +387,7 @@ internal fun LibraryMasonryContent(
                         showProgress = itemProgress != null && itemProgress > 0f,
                         progressPercent = itemProgress ?: 0f,
                         blurHash = cardImage.blurHash,
-                        sharedElementKey = "poster_${item.id}",
+                        sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
                         showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                     )
                 }

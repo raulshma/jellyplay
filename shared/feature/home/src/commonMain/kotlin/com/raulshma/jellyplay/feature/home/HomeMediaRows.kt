@@ -716,7 +716,11 @@ internal fun HomeMediaRow(
                 bookProgressFractionOverride = progressPercent,
                 blurHash = cardImage.blurHash,
                 onPlayClick = memoizedPlayClick,
-                sharedElementKey = "poster_${item.id}",
+                // Own-poster only (see PosterCardImage.showsItemOwnPoster):
+                // episode cards showing series art must not morph into the
+                // episode-still poster slot (blank flight + image swap at
+                // landing, device pass 2026-12-14 fix verification).
+                sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
                 photoFolderChildImageUrls = photoFolderChildImageUrls,
                 clipToShape = clippingEnabled,
                 showEpisodeSeriesBadge = cardImage.showSeriesBadge,

@@ -41,6 +41,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.awt.ComposeWindow
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -64,7 +65,9 @@ import com.raulshma.jellyplay.core.ui.animation.NavDirection
 import com.raulshma.jellyplay.core.ui.animation.NavTransitionContext
 import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
 import com.raulshma.jellyplay.core.ui.animation.toTransition
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.currentNavAnimatedContentScope
 import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
@@ -619,6 +622,20 @@ internal fun DesktopNavScaffold(
                 val desktopReducedMotion = isReducedMotion() ||
                     LocalPerformanceConfig.current.navTransitionsInstant
                 val desktopSharedElements = LocalPerformanceConfig.current.sharedElements
+                // Shared-element scope for every entry — the desktop twin of
+                // MainNavDisplay's decorator (ADR-0025 decision 6): without
+                // it, no destination on this shell can pair a card morph.
+                val desktopSharedElementScopeDecorator = androidx.compose.runtime.remember {
+                    NavEntryDecorator<NavKey>(
+                        decorate = { entry ->
+                            CompositionLocalProvider(
+                                LocalAnimatedVisibilityScope provides currentNavAnimatedContentScope(),
+                            ) {
+                                entry.Content()
+                            }
+                        }
+                    )
+                }
                 androidx.compose.animation.SharedTransitionLayout {
                     CompositionLocalProvider(
                         LocalSharedTransitionScope provides if (desktopSharedElements) this else null,
@@ -626,7 +643,10 @@ internal fun DesktopNavScaffold(
                         NavDisplay(
                             backStack = backStack,
                             onBack = { guardedNavigator.goBack() },
-                            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+                            entryDecorators = listOf(
+                                rememberSaveableStateHolderNavEntryDecorator(),
+                                desktopSharedElementScopeDecorator,
+                            ),
                             transitionSpec = {
                                 resolveDesktopTransition(
                                     desktopMotionScheme, desktopMotionLevel, desktopReducedMotion, NavDirection.FORWARD,
