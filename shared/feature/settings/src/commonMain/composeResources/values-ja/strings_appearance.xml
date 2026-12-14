@@ -29,6 +29,7 @@
     <string name="settings_oled_mode_subtitle">AMOLEDディスプレイ向けの純黒の背景</string>
     <string name="settings_contrast">コントラスト</string>
     <string name="settings_contrast_standard">標準コントラスト</string>
+    <string name="settings_contrast_unavailable">このテーマスタイルでは使用できません</string>
     <string name="settings_contrast_medium">中コントラスト</string>
     <string name="settings_contrast_high">高コントラスト</string>
     <string name="settings_oled_token">OLED</string>

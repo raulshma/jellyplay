@@ -47,20 +47,15 @@ import kotlin.test.assertEquals
  * casing — fully observable. ADR-0017 decision 3 extended the same discipline
  * to every hub level (root entrances + the playback/appearance/home hub
  * leaves); one test per fold family below.
+ *
+ * Stays in `jvmTest` per ADR-0006 clarification (a): the playback controls fold
+ * reads the platform-default gesture/orientation capability seam, so the
+ * subject's lane wins over the test's own purity. Pure appearance folds pin in
+ * commonTest's AppearanceSummaryPartsTest.
  */
 class SettingsSummariesTest {
 
-    /** Fake renderer: literals pass through, resources render as labels. */
-    private fun renderPart(part: SettingsSummaryPart): String = when (part) {
-        is SettingsSummaryPart.Literal -> part.text
-        is SettingsSummaryPart.Token -> part.resource.key
-        is SettingsSummaryPart.Formatted -> "${part.resource.key}(${part.arg})"
-        is SettingsSummaryPart.Formatted2 -> "${part.resource.key}(${part.arg1}, ${part.arg2})"
-        is SettingsSummaryPart.Plural -> "${part.resource.key}:${part.count}"
-    }
-
-    private fun render(parts: List<SettingsSummaryPart>): String =
-        joinSummaryTokens(parts.map(::renderPart))
+    private fun render(parts: List<SettingsSummaryPart>): String = renderSummary(parts)
 
     private fun renderAppearance(preferences: SettingsScreenPreferences): String =
         render(appearanceSummaryParts(preferences))
@@ -555,6 +550,15 @@ class SettingsSummariesTest {
             render(
                 appearanceThemeSummaryParts(
                     AppearanceScreenPreferences(themeMode = ThemeMode.DARK, themeVariant = "monochrome", oledMode = true),
+                ),
+            ),
+        )
+        // OLED-ineligible variant: the stored pref must not surface.
+        assertEquals(
+            "settings_theme_follow_system, Synthwave",
+            render(
+                appearanceThemeSummaryParts(
+                    AppearanceScreenPreferences(themeVariant = "synthwave", oledMode = true),
                 ),
             ),
         )

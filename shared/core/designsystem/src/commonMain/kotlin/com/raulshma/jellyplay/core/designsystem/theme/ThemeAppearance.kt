@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.model.ContrastLevel
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
 /**
@@ -416,6 +417,15 @@ data class AppearanceFacts(
     val allowsOled: Boolean = true,
     /** Monochrome forces OLED surfaces on even without the OLED pref. */
     val forcesOled: Boolean = false,
+    /**
+     * Whether the user's Contrast level preference actually changes this
+     * variant's scheme: true for STANDARD (the cascade branches on it) and
+     * the generator-backed variants (the builder forwards it), false for the
+     * hand-pinned schemes whose identity is a fixed palette. The Theme leaf
+     * disables the Contrast row where this is false instead of letting taps
+     * silently no-op.
+     */
+    val supportsContrastLevel: Boolean = false,
 )
 
 /**
@@ -456,7 +466,7 @@ class ThemeAppearance(
     val oledEligible: Boolean = false,
     val fixedDarkScheme: (() -> ColorScheme)? = null,
     val pinnedScheme: ((isDark: Boolean) -> ColorScheme)? = null,
-    val colorSchemeBuilder: ((dark: Boolean, accentId: String) -> ColorScheme)? = null,
+    val colorSchemeBuilder: ((dark: Boolean, accentId: String, contrastLevel: ContrastLevel) -> ColorScheme)? = null,
     val typographyBuilder: (@Composable () -> Typography)? = null,
 )
 

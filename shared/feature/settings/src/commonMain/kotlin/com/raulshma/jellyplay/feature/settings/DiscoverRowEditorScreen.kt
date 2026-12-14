@@ -52,6 +52,7 @@ import com.raulshma.jellyplay.core.model.TmdbGenreRef
 import com.raulshma.jellyplay.core.model.TmdbGenres
 import com.raulshma.jellyplay.core.model.filterableMediaTypes
 import com.raulshma.jellyplay.core.model.selectsFilterSlot
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayName
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
@@ -430,6 +431,7 @@ fun DiscoverRowEditorScreen(
                                                 r.copy(people = r.people.filterNot { it.id == person.id })
                                             }
                                         },
+                                        colors = settingsSwitchColors(),
                                     )
                                 },
                             )
@@ -449,6 +451,7 @@ fun DiscoverRowEditorScreen(
                                                 }
                                             }
                                         },
+                                        colors = settingsSwitchColors(),
                                     )
                                 },
                             )
@@ -717,6 +720,7 @@ private fun <T> DiscoverRowToggleSheet(
                             Switch(
                                 checked = isChecked(item),
                                 onCheckedChange = { checked -> onToggle(item, checked) },
+                                colors = settingsSwitchColors(),
                             )
                         },
                     )
@@ -749,7 +753,13 @@ private fun FilterChipFlow(label: String, content: @Composable () -> Unit) {
 private fun EditorToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
+        trailingContent = {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = settingsSwitchColors(),
+            )
+        },
     )
 }
 

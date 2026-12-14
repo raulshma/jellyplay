@@ -29,6 +29,7 @@
     <string name="settings_oled_mode_subtitle">为 AMOLED 屏幕提供纯黑背景</string>
     <string name="settings_contrast">对比度</string>
     <string name="settings_contrast_standard">标准对比度</string>
+    <string name="settings_contrast_unavailable">此主题样式不可用</string>
     <string name="settings_contrast_medium">中等对比度</string>
     <string name="settings_contrast_high">高对比度</string>
     <string name="settings_oled_token">OLED</string>

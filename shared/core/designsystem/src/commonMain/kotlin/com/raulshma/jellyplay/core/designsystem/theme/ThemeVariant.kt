@@ -51,6 +51,20 @@ enum class ThemeVariant(val displayName: String, val previewColor: Color) {
      * fixed tints) and for Monochrome (already implies OLED by itself).
      */
     val allowsOled: Boolean get() = appearance.facts.allowsOled
+
+    /** Whether OLED surfaces are force-applied regardless of the OLED pref (Monochrome). */
+    val forcesOled: Boolean get() = appearance.facts.forcesOled
+
+    /**
+     * Whether the stored OLED preference is actually applied for this
+     * variant: forced rows always apply it; rows that disallow OLED never
+     * do. Summary folds read this instead of the raw pref so a hub subtitle
+     * never claims "OLED" on a variant that ignores the toggle.
+     */
+    fun oledApplied(oledMode: Boolean): Boolean = forcesOled || (oledMode && allowsOled)
+
+    /** Whether changing the Contrast level alters this variant's scheme (see [AppearanceFacts.supportsContrastLevel]). */
+    val supportsContrastLevel: Boolean get() = appearance.facts.supportsContrastLevel
 }
 
 /**

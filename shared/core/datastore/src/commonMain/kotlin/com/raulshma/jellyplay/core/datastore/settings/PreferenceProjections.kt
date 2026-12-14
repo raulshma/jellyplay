@@ -840,6 +840,7 @@ internal fun toSettingsScreenPreferences(
         dynamicTheming = g1.appearance.dynamicTheming,
         oledMode = g1.appearance.oledMode,
         contrastLevel = g1.appearance.contrastLevel,
+        themeVariant = g1.appearance.themeVariant,
         performanceMode = g1.appearance.performanceMode,
         performanceLevel = g1.appearance.performanceLevel,
         perfAnimations = g1.appearance.perfAnimations,

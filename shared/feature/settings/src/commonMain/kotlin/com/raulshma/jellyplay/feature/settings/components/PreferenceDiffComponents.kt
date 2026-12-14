@@ -56,6 +56,8 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_fact
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_changed_count
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_integrations_note
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_factory_reset_up_to_date
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_collapse
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_expand
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -245,14 +247,16 @@ fun PreferenceDiffCategoryItem(
                         )
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (changedCount > 0) MaterialTheme.colorScheme.primary
+                    // onSurface (not primary) for the changed count: primary
+                    // bodySmall ink measured under AA in light schemes.
+                    color = if (changedCount > 0) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (changedCount > 0) {
                 Icon(
                     imageVector = Tabler.Outline.ChevronDown,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    contentDescription = stringResource(if (expanded) com.raulshma.jellyplay.core.ui.generated.resources.Res.string.detail_cd_collapse else com.raulshma.jellyplay.core.ui.generated.resources.Res.string.detail_cd_expand),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(22.dp)

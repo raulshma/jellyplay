@@ -33,8 +33,11 @@ val ThemeVariant.appearance: ThemeAppearance
 
 private val StandardAppearance = ThemeAppearance(
     variant = ThemeVariant.STANDARD,
-    // All token defaults: dynamic/brand schemes (builder null), smooth
-    // Standard corners, 1dp outline@0.3 card border.
+    // The STANDARD cascade branches on ContrastLevel itself (builder null),
+    // so the preference is live here even though no builder receives it.
+    facts = AppearanceFacts(supportsContrastLevel = true),
+    // All other token defaults: dynamic/brand schemes, smooth Standard
+    // corners, 1dp outline@0.3 card border.
 )
 
 private val SynthwaveAppearance = ThemeAppearance(
@@ -51,7 +54,7 @@ private val SynthwaveAppearance = ThemeAppearance(
     detailBackdropKind = DetailBackdropKind.SYNTHWAVE,
     tintKind = ContainerTintKind.SYNTHWAVE,
     scaffoldTransparent = true,
-    colorSchemeBuilder = { _, accent -> getSynthwaveColorScheme(accent) },
+    colorSchemeBuilder = { _, accent, _ -> getSynthwaveColorScheme(accent) },
     typographyBuilder = { SynthwaveTypography },
 )
 
@@ -71,7 +74,7 @@ private val SoothingAppearance = ThemeAppearance(
     elevation = ElevationTokens(shadow = 4.dp, tonal = 0.dp, card = 1.5.dp),
     detailBackdropKind = DetailBackdropKind.SCHEME_BACKGROUND,
     tintKind = ContainerTintKind.SOOTHING,
-    colorSchemeBuilder = { dark, accent -> getSoothingColorScheme(accent, dark) },
+    colorSchemeBuilder = { dark, accent, _ -> getSoothingColorScheme(accent, dark) },
     typographyBuilder = { SoothingTypography },
 )
 
@@ -87,12 +90,13 @@ private val MonochromeAppearance = ThemeAppearance(
         card = CardBorderSpec(1.dp, BorderColorKind.OUTLINE, alpha = 0.45f),
     ),
     tintKind = ContainerTintKind.MONOCHROME,
-    colorSchemeBuilder = { dark, _ -> getMonochromeColorScheme(dark) },
+    colorSchemeBuilder = { dark, _, _ -> getMonochromeColorScheme(dark) },
     typographyBuilder = { MonochromeTypography },
 )
 
 private val VividAppearance = ThemeAppearance(
     variant = ThemeVariant.VIVID,
+    facts = AppearanceFacts(supportsContrastLevel = true),
     corners = CornerTokens(
         style = CornerStyle.SMOOTH,
         radii = CornerRadii(14.dp, 18.dp, 24.dp, 30.dp, 36.dp),
@@ -101,13 +105,13 @@ private val VividAppearance = ThemeAppearance(
         card = CardBorderSpec(1.25.dp, BorderColorKind.PRIMARY, alpha = 0.4f),
     ),
     oledEligible = true,
-    colorSchemeBuilder = { dark, accent -> getVividColorScheme(accent, dark) },
+    colorSchemeBuilder = { dark, accent, contrast -> getVividColorScheme(accent, dark, contrast) },
     typographyBuilder = { VividTypography },
 )
 
 private val AuroraAppearance = ThemeAppearance(
     variant = ThemeVariant.AURORA,
-    facts = AppearanceFacts(isDarkLocked = true, allowsOled = false),
+    facts = AppearanceFacts(isDarkLocked = true, allowsOled = false, supportsContrastLevel = true),
     corners = CornerTokens(
         style = CornerStyle.SMOOTH,
         radii = CornerRadii(12.dp, 16.dp, 22.dp, 30.dp, 38.dp),
@@ -123,12 +127,13 @@ private val AuroraAppearance = ThemeAppearance(
     detailBackdropKind = DetailBackdropKind.AURORA,
     tintKind = ContainerTintKind.AURORA,
     scaffoldTransparent = true,
-    colorSchemeBuilder = { _, accent -> getAuroraColorScheme(accent) },
+    colorSchemeBuilder = { _, accent, contrast -> getAuroraColorScheme(accent, contrast) },
     typographyBuilder = { AuroraTypography },
 )
 
 private val SakuraAppearance = ThemeAppearance(
     variant = ThemeVariant.SAKURA,
+    facts = AppearanceFacts(supportsContrastLevel = true),
     corners = CornerTokens(
         style = CornerStyle.PLAIN,
         radii = CornerRadii(12.dp, 16.dp, 20.dp, 26.dp, 32.dp),
@@ -138,12 +143,13 @@ private val SakuraAppearance = ThemeAppearance(
     ),
     elevation = ElevationTokens(shadow = 4.dp, card = 1.5.dp),
     oledEligible = true,
-    colorSchemeBuilder = { dark, accent -> getSakuraColorScheme(accent, dark) },
+    colorSchemeBuilder = { dark, accent, contrast -> getSakuraColorScheme(accent, dark, contrast) },
     typographyBuilder = { SakuraTypography },
 )
 
 private val VectorPopAppearance = ThemeAppearance(
     variant = ThemeVariant.VECTOR_POP,
+    facts = AppearanceFacts(supportsContrastLevel = true),
     corners = CornerTokens(
         style = CornerStyle.PLAIN,
         radii = CornerRadii(6.dp, 8.dp, 10.dp, 12.dp, 16.dp),
@@ -155,7 +161,7 @@ private val VectorPopAppearance = ThemeAppearance(
     ),
     elevation = ElevationTokens(shadow = 0.dp, tonal = 0.dp, card = 0.dp),
     oledEligible = true,
-    colorSchemeBuilder = { dark, accent -> getVectorPopColorScheme(accent, dark) },
+    colorSchemeBuilder = { dark, accent, contrast -> getVectorPopColorScheme(accent, dark, contrast) },
     typographyBuilder = { VectorPopTypography },
 )
 
@@ -214,7 +220,7 @@ private val ExpressiveAppearance = ThemeAppearance(
     ),
     motion = MotionTokens(MotionLevel.EXPRESSIVE),
     fixedDarkScheme = { getExpressiveColorScheme(isDark = true) },
-    colorSchemeBuilder = { dark, _ -> getExpressiveColorScheme(dark) },
+    colorSchemeBuilder = { dark, _, _ -> getExpressiveColorScheme(dark) },
     typographyBuilder = { ExpressiveTypography },
 )
 
@@ -307,6 +313,6 @@ private val MinimalAppearance = ThemeAppearance(
     oledEligible = true,
     fixedDarkScheme = { getMinimalColorScheme(isDark = true) },
     pinnedScheme = { isDark -> getMinimalColorScheme(isDark) },
-    colorSchemeBuilder = { dark, _ -> getMinimalColorScheme(dark) },
+    colorSchemeBuilder = { dark, _, _ -> getMinimalColorScheme(dark) },
     typographyBuilder = { MinimalTypography },
 )

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import com.raulshma.jellyplay.core.model.ColorStyle
+import com.raulshma.jellyplay.core.model.ContrastLevel
 
 /** Accent options for the Aurora variant. First entry is the default. */
 val AuroraAccents = listOf(
@@ -22,13 +23,14 @@ val AuroraAccents = listOf(
  * tone-correct generator as the accent swatches; the indigo/teal surfaces are
  * Aurora's own so the scheme melts into [auroraBackgroundBrush].
  */
-fun getAuroraColorScheme(accent: String): ColorScheme {
+fun getAuroraColorScheme(accent: String, contrastLevel: ContrastLevel = ContrastLevel.DEFAULT): ColorScheme {
     val accentDef = AuroraAccents.find { it.id == accent.lowercase() } ?: AuroraAccents.first()
     return ColorGenerator.generateColorScheme(
         seedColor = accentDef.darkColor,
         style = ColorStyle.TONAL_SPOT,
         darkTheme = true,
         oledMode = false,
+        contrastLevel = contrastLevel,
     ).copy(
         background = ThemeVariantColors.AURORA_BACKGROUND,
         onBackground = Color(0xFFE2ECF5),

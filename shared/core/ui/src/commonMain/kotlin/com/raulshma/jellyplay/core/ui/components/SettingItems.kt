@@ -59,6 +59,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
@@ -181,6 +182,7 @@ fun SettingListItem(
     highlighted: Boolean = false,
     modifier: Modifier = Modifier,
     showChevron: Boolean = true,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     // Inside a SettingsItemList, pick up the auto-incrementing index and the
@@ -200,6 +202,7 @@ fun SettingListItem(
         highlighted = highlighted,
         modifier = modifier,
         showChevron = showChevron,
+        enabled = enabled,
         onClick = onClick,
     )
 }
@@ -217,17 +220,24 @@ private fun SettingListItemImpl(
     highlighted: Boolean,
     modifier: Modifier,
     showChevron: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
 
+    // Destructive rows keep the error family on the headline, icon and
+    // subtitle: alpha-blended error ink measured under AA, so the signal is
+    // carried at full strength instead of being dropped. Disabled rows dim
+    // every ink equally so a greyed row reads as inert (the Theme leaf's
+    // dark-locked mode row).
     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error
     else MaterialTheme.colorScheme.onSurface
-    val supportingColor = if (isDestructive) MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+    val supportingColor = if (isDestructive) MaterialTheme.colorScheme.error
     else MaterialTheme.colorScheme.onSurfaceVariant
     val iconColor = if (isDestructive) MaterialTheme.colorScheme.error
     else MaterialTheme.colorScheme.onSurfaceVariant
+    val disabledAlpha = if (enabled) 1f else 0.5f
 
     val appearance = LocalThemeAppearance.current
     val shape = appearance.groupedShape(index, count, innerRadius = 0.dp)
@@ -257,7 +267,7 @@ private fun SettingListItemImpl(
                 text = title,
                 style = LocalListDensity.current.headlineStyle,
                 fontWeight = FontWeight.Medium,
-                color = headlineColor,
+                color = headlineColor.copy(alpha = disabledAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.enableMarqueeOnFocus(focused = tvFocusState.isFocused),
@@ -274,7 +284,7 @@ private fun SettingListItemImpl(
                     text = subtitle,
                     collapsedMaxLines = 2,
                     style = MaterialTheme.typography.bodySmall,
-                    color = supportingColor,
+                    color = supportingColor.copy(alpha = disabledAlpha),
                     // Neutral toggle (V-54): the primary-lavender default
                     // dotted every long subtitle with a colored link.
                     toggleColor = MaterialTheme.colorScheme.onSurface,
@@ -285,7 +295,7 @@ private fun SettingListItemImpl(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconColor,
+                tint = iconColor.copy(alpha = disabledAlpha),
                 modifier = Modifier.size(22.dp),
             )
         },
@@ -298,7 +308,7 @@ private fun SettingListItemImpl(
                     Text(
                         text = trailingText,
                         style = appearance.monoStyleOr(MaterialTheme.typography.labelMedium),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = disabledAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         // The trailing slot is a value chip, not a second text
@@ -316,7 +326,7 @@ private fun SettingListItemImpl(
                     Icon(
                         Tabler.Outline.ChevronRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = disabledAlpha),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -352,6 +362,7 @@ private fun SettingListItemImpl(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 onClick = onClick,
             ),
     )
@@ -485,12 +496,9 @@ private fun SettingToggleItemImpl(
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
                 // Stronger OFF state (V-56): the default unchecked track/
-                // thumb nearly vanished on dark grouped containers.
-                colors = androidx.compose.material3.SwitchDefaults.colors(
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
+                // thumb nearly vanished on dark grouped containers. The one
+                // resolver owns the triple so no call site can drift.
+                colors = settingsSwitchColors(),
             )
         },
         colors = ListItemDefaults.colors(

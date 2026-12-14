@@ -38,11 +38,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -148,11 +155,13 @@ internal fun SettingReorderableToggleItem(
                 Switch(
                     checked = checked,
                     onCheckedChange = onCheckedChange,
+                    // The canonical OFF-state ink (one resolver, no re-fold).
+                    colors = settingsSwitchColors(),
                 )
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.foundation.layout.Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(40.dp)
                         .pointerInput(Unit) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
@@ -174,7 +183,7 @@ internal fun SettingReorderableToggleItem(
                     Icon(
                         Tabler.Outline.GripVertical,
                         contentDescription = stringResource(Res.string.settings_reorder_section),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDragging) 0.9f else 0.6f),
+                        tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -255,7 +264,7 @@ internal fun SettingReorderableItem(
         trailingContent = {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(40.dp)
                     .pointerInput(Unit) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
@@ -277,7 +286,7 @@ internal fun SettingReorderableItem(
                 Icon(
                     Tabler.Outline.GripVertical,
                     contentDescription = stringResource(Res.string.settings_reorder_section),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDragging) 0.9f else 0.6f),
+                    tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -419,14 +428,15 @@ internal fun AdvancedSettingsToggleButton(
     ) {
         if (isTv) {
             val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
+            val toggleShape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth10)
             Box(
                 modifier = modifier
                     .size(36.dp)
                     .then(focusState.focusModifier)
-                    .tvFocusIndicator(focusState, ShapeCache.smooth10)
+                    .tvFocusIndicator(focusState, toggleShape)
                     .background(
                         color = if (showAdvanced) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        shape = ShapeCache.smooth10
+                        shape = toggleShape
                     )
                     .clickable(onClick = onClickAction),
                 contentAlignment = Alignment.Center,
@@ -434,7 +444,9 @@ internal fun AdvancedSettingsToggleButton(
                 Icon(
                     imageVector = if (showAdvanced) Tabler.Outline.Eye else Tabler.Outline.EyeOff,
                     contentDescription = tooltipText,
-                    tint = if (showAdvanced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Measured ink for the primaryContainer wash (neither
+                    // primary nor a fixed paired ink wins in every scheme).
+                    tint = if (showAdvanced) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -444,7 +456,7 @@ internal fun AdvancedSettingsToggleButton(
                 modifier = modifier,
                 colors = IconButtonDefaults.iconButtonColors(
                     containerColor = if (showAdvanced) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    contentColor = if (showAdvanced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    contentColor = if (showAdvanced) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             ) {
                 Icon(
@@ -462,11 +474,16 @@ internal fun HiddenSettingsHint(
     hiddenCount: Int,
     onShowAdvanced: () -> Unit,
 ) {
+    // A filled, button-roled affordance — previously bare caption text on the
+    // scaffold background, indistinguishable from footnote copy.
+    val hintShape = LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .focusIndicator(ShapeCache.smooth16)
-            .clip(ShapeCache.smooth16)
+            .focusIndicator(hintShape)
+            .clip(hintShape)
+            .background(groupedItemContainerColor())
+            .semantics { role = Role.Button }
             .clickable(onClick = onShowAdvanced)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,

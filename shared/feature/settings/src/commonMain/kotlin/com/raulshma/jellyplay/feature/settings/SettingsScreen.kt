@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -48,6 +49,7 @@ import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.withHighlightSettingId
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvFocusDefaults
@@ -446,6 +448,8 @@ fun SettingsScreen(
                     if (isTv) {
                         Box(
                             modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .widthIn(max = adaptiveInfo.detailBodyMaxWidth(isTv))
                                 .fillMaxWidth()
                                 .padding(
                                     start = adaptiveInfo.contentPadding(LocalTvMode.current),
@@ -471,6 +475,8 @@ fun SettingsScreen(
                         // headline row only ate vertical space above it.
                         Row(
                             modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .widthIn(max = adaptiveInfo.detailBodyMaxWidth(isTv))
                                 .fillMaxWidth()
                                 .padding(
                                     start = adaptiveInfo.contentPadding(LocalTvMode.current),
@@ -479,13 +485,15 @@ fun SettingsScreen(
                                     bottom = 8.dp
                                 ),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            // 8dp matches the active-search row below so opening
+                            // search doesn't shift the field sideways.
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             SettingsIconButton(
                                 onClick = onBack,
                                 icon = Tabler.Outline.ArrowLeft,
                                 contentDescription = searchBackCd,
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier.size(48.dp),
                             )
                             Surface(
                                 onClick = {
@@ -495,18 +503,24 @@ fun SettingsScreen(
                                         searchFocusRequester.tryRequestFocus()
                                     }
                                 },
-                                shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, CircleShape),
+                                // smoothPill fallback (not CircleShape): ShapeCache
+                                // squares it under SQUARE variants, so the collapsed
+                                // pill matches the active field's squared corners
+                                // there instead of morphing pill→square on tap.
+                                // Height matches the active field (48dp) for the
+                                // same reason — no vertical jump when search opens.
+                                shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
                                 // More opaque (V-54/V-06): at 0.4 alpha the
                                 // pinned search pill sliced scrolled row
                                 // titles mid-glyph behind it.
-                                color = groupedItemContainerColor(darkAlpha = 0.75f),
+                                color = groupedItemContainerColor(),
                                 border = LocalThemeAppearance.current.panelHairline() ?: BorderStroke(
                                     1.dp,
                                     hairlineBorderColor(),
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .height(48.dp)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -518,13 +532,13 @@ fun SettingsScreen(
                                     Icon(
                                         imageVector = Tabler.Outline.Search,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
                                         text = stringResource(Res.string.settings_search_placeholder),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -534,6 +548,8 @@ fun SettingsScreen(
                 } else {
                     Row(
                         modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .widthIn(max = adaptiveInfo.detailBodyMaxWidth(isTv))
                             .fillMaxWidth()
                             .padding(
                                 start = adaptiveInfo.contentPadding(LocalTvMode.current),
@@ -561,7 +577,7 @@ fun SettingsScreen(
 
                         Surface(
                             shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth16),
-                            color = groupedItemContainerColor(darkAlpha = 0.4f),
+                            color = groupedItemContainerColor(),
                             border = if (isSearchFocused && isTv) {
                                 BorderStroke(TvFocusDefaults.BorderWidth, MaterialTheme.colorScheme.primary)
                             } else {
@@ -593,7 +609,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Tabler.Outline.Search,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
                                 )
 
@@ -605,7 +621,10 @@ fun SettingsScreen(
                                         Text(
                                             text = stringResource(Res.string.settings_search_placeholder),
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                            // Full-strength ink, not @0.6: the focused
+                                            // placeholder measured 2.3–4.1:1 across light
+                                            // schemes — contrast dropped on tap.
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                     BasicTextField(
@@ -646,7 +665,7 @@ fun SettingsScreen(
                                         onClick = { searchPanel.clearQuery() },
                                         icon = Tabler.Outline.X,
                                         contentDescription = clearSearchCd,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         iconSize = 18.dp,
                                         modifier = Modifier
                                             .focusRequester(trailingFocusRequester)

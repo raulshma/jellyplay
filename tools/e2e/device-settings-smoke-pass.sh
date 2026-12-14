@@ -69,17 +69,27 @@ ui_dump() {
 
 # bounds_of <xml> <attr-regex> -> "cx cy" center of first matching node
 bounds_of() {
-  python3 - "$1" "$2" <<'PYEOF'
+  # bounds_of <xml> <regex> [first|last] — default LAST: on the grouped root
+  # several rows share their section header's text (Account / Activity &amp;
+  # Insights / System tiles; Integrations / About nav rows). The header is
+  # the earlier node and is not tappable; the row is the later one. Labels
+  # with a single match are unaffected (first == last).
+  python3 - "$1" "$2" "${3:-last}" <<'PYEOF'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
 pat = re.compile(r'<node[^>]*?(?:text|content-desc)="' + sys.argv[2] + r'"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
-m = pat.search(xml)
+ms = pat.findall(xml)
+m = (ms[0] if ms else None) if (len(sys.argv) > 3 and sys.argv[3] == "first") else (ms[-1] if ms else None)
 if m:
-    print((int(m.group(1))+int(m.group(3)))//2, (int(m.group(2))+int(m.group(4)))//2)
+    print((int(m[0])+int(m[2]))//2, (int(m[1])+int(m[3]))//2)
 PYEOF
 }
 
-dump_has() { grep -q "text=\"$1\"\|content-desc=\"$1\"" "$RESULTS/dump.xml" 2>/dev/null; }
+# Prefix match (not exact-quote): ROOT_MARK "Search settings" must hit the
+# hint text "Search settings…" (unicode ellipsis) — exact-quote matching was
+# the v0.11.6 lesson ("pick markers without ellipses"); the grouped root's
+# only sticky chrome carries one, so match by prefix instead.
+dump_has() { grep -q "text=\"$1\|content-desc=\"$1" "$RESULTS/dump.xml" 2>/dev/null; }
 tap_node() { # tap_node <label-regex> -> 0 on success
   local pt; pt="$(bounds_of "$RESULTS/dump.xml" "$1")"
   [ -n "$pt" ] || return 1
@@ -166,7 +176,12 @@ $ADB shell am force-stop "$PKG" >/dev/null 2>&1
 sleep 1
 CRASH_BASE="$(crash_lines)"
 $ADB shell "am start -a android.intent.action.VIEW -d 'jellyplay://settings' $PKG" >/dev/null 2>&1
-ROOT_MARK="Power User Mode"
+# Sticky-chrome marker: the search bar is pinned at the top of the new
+# grouped root and stays composed at every scroll depth. (The old marker,
+# "Power User Mode", scrolls off-screen — pinning on it made every deep row
+# read as a stale dump and loop the recovery forever.) The trailing ellipsis
+# is a unicode char; pick a prefix without it, matches the bar's own text.
+ROOT_MARK="Search settings"
 FOUND_ROOT=0
 for i in $(seq 1 15); do
   sleep 2
@@ -190,55 +205,77 @@ snap root
 # be absent (feature-gated / power-user-gated / renamed) — if present they are
 # still crash-asserted. Nested entries drill in from their parent row.
 # shellcheck disable=SC2034  # (best_effort read by the walk loop)
+# kind: nav = tap leaves the root (asserted gone + back returns); expand =
+# the grouped root's inline SettingsGroup tiles (Account / Activity &amp;
+# Insights / System) — tapping expands in place, still on root.
 walk_rows=(
-  "Home Screen|0"
-  "Appearance|0"
-  "Playback|0"
-  "Language &amp; Subtitles|0"
-  "Downloads &amp; Storage|0"
-  "Notifications|0"
-  "Security|0"
-  "Privacy &amp; Data|0"
-  "Audio Player|1"
-  "Controls|1"
-  "Backup &amp; Restore|1"
+  "Account|expand"
+  "Activity &amp; Insights|expand"
+  "Playback|nav"
+  "Audio Player|nav"
+  "Language &amp; Subtitles|nav"
+  "Appearance|nav"
+  "Home Screen|nav"
+  "Performance|nav"
+  "Storage &amp; network|nav"
+  "Downloads|nav"
+  "Notifications|nav"
+  "Security|nav"
+  "Privacy &amp; Data|nav"
+  "Backup &amp; Restore|nav"
+  "System|expand"
+  "Integrations|nav"
+  "Experimental|nav"
+  "About|nav"
+  "What's New|nav"
 )
 
 scroll_find_tap() { # scroll_find_tap <label> -> 0 if tapped
-  local label="$1" i pt cy
-  # search down first, then a single up-recover pass, interleaved
-  for i in $(seq 1 12); do
-    ui_dump dump
-    pt="$(bounds_of "$RESULTS/dump.xml" "$label")"
-    if [ -n "$pt" ]; then
-      cy="${pt#* }"
-      # rows under the floating nav bar can't take the tap — nudge further down
-      if [ "$cy" -gt $((SCREEN_H - 330)) ]; then
-        $ADB shell "input swipe $CX $((SCREEN_H - 400)) $CX $((SCREEN_H - 900)) 300"; sleep 1.5
-        ui_dump dump
-        pt="$(bounds_of "$RESULTS/dump.xml" "$label")"
-        [ -z "$pt" ] && continue
+  local label="$1" i pt cy dir
+  # Bidirectional: the walk proceeds top-to-bottom, so each new target sits
+  # below the last unless a re-deep-link snapped us back to the top — search
+  # down first (cheap), then a full up-pass recovers rows now above us.
+  for dir in down up; do
+    for i in $(seq 1 12); do
+      ui_dump dump
+      pt="$(bounds_of "$RESULTS/dump.xml" "$label")"
+      if [ -n "$pt" ]; then
+        cy="${pt#* }"
+        # rows under the floating nav bar can't take the tap — nudge further down
+        if [ "$cy" -gt $((SCREEN_H - 420)) ]; then
+          $ADB shell "input swipe $CX $((SCREEN_H - 400)) $CX $((SCREEN_H - 900)) 300"; sleep 1.5
+          ui_dump dump
+          pt="$(bounds_of "$RESULTS/dump.xml" "$label")"
+          [ -z "$pt" ] && continue
+        fi
+        $ADB shell "input tap $pt"
+        return 0
       fi
-      $ADB shell "input tap $pt"
-      return 0
-    fi
-    # uiautomator hands back a FROZEN tree when it polls mid-transition (the
-    # tree stops matching the real window and never refreshes): neither the
-    # row nor the root marker in the dump means stale, not "scrolled past" —
-    # re-enter the screen instead of swiping a dead hierarchy.
-    if ! dump_has "$ROOT_MARK"; then
-      note "stale dump in scroll-find ('$label') - re-deep-linking"
-      $ADB shell "am start -a android.intent.action.VIEW -d 'jellyplay://settings' $PKG" >/dev/null 2>&1
-      sleep 5
-      continue
-    fi
-    $ADB shell "input swipe $CX $((SCREEN_H - 500)) $CX 700 400"; sleep 1.5
+      # uiautomator hands back a FROZEN tree when it polls mid-transition (the
+      # tree stops matching the real window and never refreshes): neither the
+      # row nor the root marker in the dump means stale, not "scrolled past" —
+      # re-enter the screen instead of swiping a dead hierarchy. ROOT_MARK is
+      # the pinned search bar, present at every depth, so a missing marker is
+      # a genuine stale tree (not just a scrolled-past window).
+      if ! dump_has "$ROOT_MARK"; then
+        note "stale dump in scroll-find ('$label') - re-deep-linking"
+        $ADB shell "am start -a android.intent.action.VIEW -d 'jellyplay://settings' $PKG" >/dev/null 2>&1
+        sleep 5
+        continue
+      fi
+      if [ "$dir" = "down" ]; then
+        $ADB shell "input swipe $CX $((SCREEN_H - 500)) $CX 700 400"
+      else
+        $ADB shell "input swipe $CX 700 $CX $((SCREEN_H - 500)) 400"
+      fi
+      sleep 1.5
+    done
   done
   return 1
 }
 
-walk_one() { # walk_one <label> <best_effort> — full assert cycle for one row
-  local label="$1" best="$2" D
+walk_one() { # walk_one <label> <kind: nav|expand> — full assert cycle for one row
+  local label="$1" kind="$2" D pt
   # a previous row's crash leaves the process dead — revive so one broken
   # screen doesn't noise up the rest of the walk (each row is asserted
   # independently; the earlier failure already poisoned the verdict)
@@ -252,10 +289,6 @@ walk_one() { # walk_one <label> <best_effort> — full assert cycle for one row
   # instead: anything present after the tap happened on THIS tap.
   $ADB logcat -c -b crash >/dev/null 2>&1
   if ! scroll_find_tap "$label"; then
-    if [ "$best" = "1" ]; then
-      note "best-effort row '$label' not present - skipped"
-      return 0
-    fi
     fail "row '$label' never found on the settings root"
     snap "row-notfound-$(echo "$label" | tr -d ' &')"
     return 1
@@ -271,10 +304,23 @@ walk_one() { # walk_one <label> <best_effort> — full assert cycle for one row
     return 1
   fi
   ui_dump dump
+  if [ "$kind" = "expand" ]; then
+    # Inline group tile: expansion happens in place — root must still be here,
+    # process alive, no crash. Collapse it again so later rows keep the
+    # layout they were measured against.
+    if dump_has "$ROOT_MARK"; then
+      pass "'$label' expands in place, no crash"
+      snap "open-$(echo "$label" | tr -d ' &')"
+      pt="$(bounds_of "$RESULTS/dump.xml" "$label" last)"
+      [ -n "$pt" ] && $ADB shell "input tap $pt"; sleep 1.5
+    else
+      fail "'$label': expand tap left the root unexpectedly"
+    fi
+    return 0
+  fi
   if dump_has "$ROOT_MARK"; then
     # still on the root: the tap did not navigate (row mis-hit / label dup)
-    if [ "$best" = "1" ]; then note "'$label' tap did not navigate - skipped"; return 0
-    else fail "'$label': tap did not navigate (still on root)"; return 1; fi
+    fail "'$label': tap did not navigate (still on root)"; return 1
   fi
   pass "'$label' opens, no crash"
   snap "open-$(echo "$label" | tr -d ' &')"
@@ -291,8 +337,8 @@ walk_one() { # walk_one <label> <best_effort> — full assert cycle for one row
 }
 
 for row in "${walk_rows[@]}"; do
-  label="${row%|*}"; best="${row#*|}"
-  walk_one "$label" "$best" || true
+  label="${row%|*}"; kind="${row#*|}"
+  walk_one "$label" "$kind" || true
 done
 
 # ── 4. verdict ─────────────────────────────────────────────────────────────

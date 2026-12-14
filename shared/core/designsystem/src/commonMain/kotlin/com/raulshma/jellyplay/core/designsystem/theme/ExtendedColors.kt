@@ -2,6 +2,8 @@ package com.raulshma.jellyplay.core.designsystem.theme
 
 import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -10,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.pow
 
 object SyncStatusColors {
     val synced = Color(0xFF4CAF50)
@@ -61,6 +64,107 @@ data class ExtendedColors(
 fun isLightColor(color: Color): Boolean =
     (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f) > 0.5f
 
+/** WCAG relative luminance of an sRGB color (alpha ignored — callers blend first). */
+internal fun relativeLuminance(color: Color): Double {
+    fun linear(channel: Float): Double {
+        val c = channel.toDouble()
+        return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+    }
+    return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
+}
+
+/** WCAG contrast ratio (1.0–21.0) between two opaque sRGB colors. */
+internal fun wcagContrastRatio(a: Color, b: Color): Double {
+    val l1 = relativeLuminance(a)
+    val l2 = relativeLuminance(b)
+    return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
+}
+
+/** Standard source-over compositing of [fg] over opaque [bg]. */
+internal fun compositeOver(fg: Color, bg: Color): Color = Color(
+    red = fg.red * fg.alpha + bg.red * (1f - fg.alpha),
+    green = fg.green * fg.alpha + bg.green * (1f - fg.alpha),
+    blue = fg.blue * fg.alpha + bg.blue * (1f - fg.alpha),
+)
+
+/** The [candidates] ink with the highest WCAG contrast over [container] composited on [base]. */
+internal fun measuredContentColor(container: Color, base: Color, candidates: List<Color>): Color {
+    val wash = compositeOver(container, base)
+    return candidates.maxByOrNull { wcagContrastRatio(it, wash) } ?: candidates.first()
+}
+
+/**
+ * Content ink that stays legible on the scheme's `primaryContainer` wash.
+ *
+ * Neither candidate ink wins universally: `onPrimaryContainer` is the paired
+ * ink for opaque containers (Expressive dark's light-sky container needs its
+ * dark-blue ink), but schemes whose container is a translucent accent wash
+ * pair it with the accent itself (Soothing light ~3.3:1, Synthwave ~4.4:1),
+ * where `onSurface` on the same wash passes easily. Both are measured against
+ * the wash composited over [base] — the surface actually behind it — and the
+ * higher-contrast ink wins.
+ *
+ * [base] must name that surface: the sheet's `surface` for pickers, or
+ * [groupedItemContainerColor] where the wash sits directly on a grouped row.
+ * A single fixed base measured the wrong surface at grouped-row call sites.
+ */
+@Composable
+@ReadOnlyComposable
+fun primaryContainerContentColor(
+    base: Color = MaterialTheme.colorScheme.surface,
+): Color = measuredContentColor(
+    container = MaterialTheme.colorScheme.primaryContainer,
+    base = base,
+    candidates = listOf(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onPrimaryContainer),
+)
+
+/**
+ * The `primaryContainer` wash painted as an opaque fill over [base].
+ *
+ * Painting the composite instead of the translucent token keeps the fill
+ * identical to the color [primaryContainerContentColor] measured, so a
+ * translucent container can never show ink chosen for a different backdrop.
+ */
+@Composable
+@ReadOnlyComposable
+fun primaryContainerFill(
+    base: Color = MaterialTheme.colorScheme.surface,
+): Color = compositeOver(MaterialTheme.colorScheme.primaryContainer, base)
+
+/**
+ * Ink for the group header's selected icon tile: `primary` at [alpha] over
+ * [base]. The tile is a bare accent wash rather than `primaryContainer`, so it
+ * measures `onSurface` against the accent itself instead of the paired
+ * container ink.
+ */
+@Composable
+@ReadOnlyComposable
+fun accentWashContentColor(
+    alpha: Float = 0.15f,
+    base: Color = settingsGroupContainerColor(),
+): Color = measuredContentColor(
+    container = MaterialTheme.colorScheme.primary.copy(alpha = alpha),
+    base = base,
+    candidates = listOf(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary),
+)
+
+/**
+ * The one OFF-state ink for Settings switches.
+ *
+ * M3's default `outline` thumb collapses onto a track several schemes set to
+ * the same hex (Soothing both modes, Minimal, Monochrome, Aurora: ~1.0–1.25:1).
+ * The track takes `surfaceContainerHighest` and the thumb `onSurfaceVariant`,
+ * which separates in every scheme (pinned by SettingsContainerContrastTest).
+ * Every Settings switch must resolve its colors here — a second hand-fold of
+ * this triple at a new site is the defect.
+ */
+@Composable
+fun settingsSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+)
+
 val MaterialTheme.extendedColors: ExtendedColors
     @Composable
     @ReadOnlyComposable
@@ -97,29 +201,33 @@ fun playerOnScrim(): Color =
  * Container fill for grouped list rows, search-result rows, search fields, and similar outlined
  * items.
  *
- * Dark mode keeps the translucent [androidx.compose.material3.ColorScheme.surfaceVariant] that
- * reads as a gentle elevation over the dark background. Light mode returns a crisp solid white
- * (`surfaceContainerLowest`) — mirroring the profile-banner hero — so rows read as clean outlined
- * cards; callers pair this with [lightModeHairlineBorder] so white rows stay defined inside white
- * group surfaces. [darkAlpha] lets callers preserve the exact dark-mode alpha they were using
- * (e.g. 0.4f for search fields) without changing its light-mode behaviour.
+ * Both modes return SOLID container-ladder steps so a row always separates from whatever sits
+ * behind it (group surface, screen background, or a gradient backdrop): dark mode steps UP to
+ * `surfaceContainerHigh` over the `surfaceContainerLow` group fill, light mode returns crisp
+ * white (`surfaceContainerLowest`) over the `surfaceContainerLow` group fill. The previous
+ * translucent `surfaceVariant` wash measured 1.00–1.08:1 against its backdrop in most schemes —
+ * and on the gradient variants (Synthwave/Aurora) the separation changed with scroll position
+ * as rows crossed the gradient. The solid step also subsumes the former
+ * 0.75-alpha search-field callers' intent (never sliced by scrolled content beneath).
  */
 @Composable
 @ReadOnlyComposable
-fun groupedItemContainerColor(darkAlpha: Float = 0.3f): Color =
+fun groupedItemContainerColor(): Color =
     if (LocalIsLightTheme.current) MaterialTheme.colorScheme.surfaceContainerLowest
-    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = darkAlpha)
+    else MaterialTheme.colorScheme.surfaceContainerHigh
 
 /**
- * Container fill for [com.raulshma.jellyplay.feature.settings.SettingsGroup]. Light mode returns a
- * crisp solid white (`surfaceContainerLowest`) — the hero treatment — paired with a hairline border
- * and drop shadow at the call site; dark mode keeps the original `surfaceContainerLow`.
+ * Container fill for [com.raulshma.jellyplay.feature.settings.SettingsGroup]. Both modes use
+ * `surfaceContainerLow`, one ladder step below the grouped rows' fill in each mode (white rows
+ * on the low step in light mode, container-high rows on the low step in dark), paired with a
+ * hairline border (and a drop shadow in light mode) at the call site. The previous light value
+ * (`surfaceContainerLowest`, white) made rows inside a group the identical color to their
+ * container — delineation rested entirely on the 1dp hairline.
  */
 @Composable
 @ReadOnlyComposable
 fun settingsGroupContainerColor(): Color =
-    if (LocalIsLightTheme.current) MaterialTheme.colorScheme.surfaceContainerLowest
-    else MaterialTheme.colorScheme.surfaceContainerLow
+    MaterialTheme.colorScheme.surfaceContainerLow
 
 /**
  * Hairline border used by search fields, the profile banner, and similar outlined surfaces.

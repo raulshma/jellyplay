@@ -28,6 +28,7 @@
     <string name="settings_oled_mode">OLED 모드</string>
     <string name="settings_oled_mode_subtitle">AMOLED 디스플레이를 위한 순수 검정 배경</string>
     <string name="settings_contrast">대비</string>
+    <string name="settings_contrast_unavailable">이 테마 스타일에서는 사용할 수 없습니다</string>
     <string name="settings_contrast_standard">표준 대비</string>
     <string name="settings_contrast_medium">중간 대비</string>
     <string name="settings_contrast_high">높은 대비</string>

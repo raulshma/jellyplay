@@ -29,6 +29,7 @@
     <string name="settings_oled_mode_subtitle">Fundos pretos puros para ecrãs AMOLED</string>
     <string name="settings_contrast">Contraste</string>
     <string name="settings_contrast_standard">Contraste padrão</string>
+    <string name="settings_contrast_unavailable">Não disponível para este estilo de tema</string>
     <string name="settings_contrast_medium">Contraste médio</string>
     <string name="settings_contrast_high">Contraste elevado</string>
     <string name="settings_oled_token">OLED</string>

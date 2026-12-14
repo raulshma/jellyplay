@@ -49,6 +49,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.accentWashContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
@@ -58,6 +59,9 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import org.jetbrains.compose.resources.stringResource
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_collapse
+import com.raulshma.jellyplay.core.ui.generated.resources.detail_cd_expand
 
 @Composable
 internal fun SettingsGroup(
@@ -84,12 +88,19 @@ internal fun SettingsGroup(
     // and the variant's own 12dp gutters — T3 Code borders every panel
     // instead of tinting it.
     val appearance = LocalThemeAppearance.current
+    // Localized expand/collapse faces (core-ui's detail strings): the header
+    // previously read hardcoded English "Expand"/"Collapse" to TalkBack in
+    // every locale, on both the chevron and (now) the row's state description.
+    val collapseText = stringResource(com.raulshma.jellyplay.core.ui.generated.resources.Res.string.detail_cd_collapse)
+    val expandText = stringResource(com.raulshma.jellyplay.core.ui.generated.resources.Res.string.detail_cd_expand)
     val panelStroke = appearance.panelHairline()
     val (iconBgTarget, iconTintTarget) = appearance.selectionTileColors(
         active = expanded,
         legacyActiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
         legacyInactiveBg = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-        legacyActiveTint = MaterialTheme.colorScheme.primary,
+        // Measure the tint against the same 15% wash the tile paints: the
+        // accent pairing collapsed below AA on several schemes.
+        legacyActiveTint = accentWashContentColor(),
         legacyInactiveTint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
@@ -154,9 +165,14 @@ internal fun SettingsGroup(
                 )
                 .clip(appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16))
                 .then(headerTvFocusState.focusModifier)
+                // The localized face rides the action label ("Double tap to
+                // expand"), not stateDescription: Expand/Collapse name the
+                // action, not the state, and the chevron below is decorative
+                // so the same text is not announced twice.
                 .clickable(
                     interactionSource = headerInteractionSource,
                     indication = null,
+                    onClickLabel = if (expanded) collapseText else expandText,
                 ) { expanded = !expanded }
                 .padding(vertical = 4.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -203,7 +219,7 @@ internal fun SettingsGroup(
             }
             Icon(
                 imageVector = Tabler.Outline.ChevronDown,
-                contentDescription = if (expanded) "Collapse" else "Expand",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .size(24.dp)

@@ -423,7 +423,7 @@ private fun InputBindingsHeader(
     ) {
         Surface(
             shape = CircleShape,
-            color = groupedItemContainerColor(darkAlpha = 0.4f),
+            color = groupedItemContainerColor(),
             border = LocalThemeAppearance.current.bundleBorder(
                 BorderStroke(
                     width = if (isSearchFocused && isTv) TvFocusDefaults.BorderWidth else 1.dp,

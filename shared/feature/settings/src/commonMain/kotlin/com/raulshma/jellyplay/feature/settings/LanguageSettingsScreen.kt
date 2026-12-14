@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -52,9 +53,17 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilityMatrix
 import androidx.compose.ui.draw.clip
 import com.composables.icons.tabler.Tabler
@@ -817,7 +826,7 @@ private fun SubtitleCustomColorRow(
     fallbackColor: SubtitleColor,
     onClick: () -> Unit,
 ) {
-    val shape = ShapeCache.smooth8
+    val shape = LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8)
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     Row(
         modifier = Modifier
@@ -825,7 +834,7 @@ private fun SubtitleCustomColorRow(
             .padding(vertical = 2.dp)
             .tvFocusIndicator(tvFocusState, shape)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .background(groupedItemContainerColor())
             .then(tvFocusState.focusModifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -882,11 +891,15 @@ private fun SubtitleColorSheetList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
+                    .semantics {
+                        this.selected = selected
+                        role = Role.RadioButton
+                    }
                     .tvFocusIndicator(tvFocusState, shape)
                     .clip(shape)
                     .background(
-                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                        if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else groupedItemContainerColor(),
                     )
                     .then(tvFocusState.focusModifier)
                     .clickable { onSelect(color) }
@@ -895,10 +908,20 @@ private fun SubtitleColorSheetList(
             ) {
                 Text(
                     color.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                    ),
+                    color = if (selected) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurface,
                 )
+                if (selected) {
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        Tabler.Outline.Check,
+                        contentDescription = null,
+                        tint = primaryContainerContentColor(),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }

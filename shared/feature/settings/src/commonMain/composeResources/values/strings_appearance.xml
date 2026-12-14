@@ -34,6 +34,7 @@
     <string name="settings_oled_mode_subtitle">Pure black backgrounds for AMOLED displays</string>
     <string name="settings_contrast">Contrast</string>
     <string name="settings_contrast_standard">Standard contrast</string>
+    <string name="settings_contrast_unavailable">Not available for this theme style</string>
     <string name="settings_contrast_medium">Medium contrast</string>
     <string name="settings_contrast_high">High contrast</string>
     <string name="settings_oled_token">OLED</string>
