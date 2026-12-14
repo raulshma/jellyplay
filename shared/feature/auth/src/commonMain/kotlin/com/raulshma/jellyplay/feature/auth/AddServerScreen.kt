@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -162,6 +163,7 @@ fun AddServerScreen(
                         initialOffsetY = { it / 20 },
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -201,6 +203,7 @@ fun AddServerScreen(
                         initialOffsetY = { it / 20 },
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
                 ) {
                     LocalNetworkRationaleBanner(
                         onAllow = {
@@ -219,6 +222,7 @@ fun AddServerScreen(
                         initialOffsetY = { it / 20 },
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
                 ) {
                     DiscoverySection(
                         uiState = uiState,
@@ -238,6 +242,7 @@ fun AddServerScreen(
                 AnimatedVisibility(
                     visible = contentVisible,
                     enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -270,6 +275,7 @@ fun AddServerScreen(
                         initialOffsetY = { it / 20 },
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
                 ) {
                     ManualEntrySection(
                         uiState = uiState,

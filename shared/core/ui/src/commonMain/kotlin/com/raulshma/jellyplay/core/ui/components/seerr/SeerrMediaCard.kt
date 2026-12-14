@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
@@ -196,7 +197,7 @@ fun SeerrMediaCard(
                 }
 
                 if (onRequestClick != null && !isAvailable && !hasRequest) {
-                    val requestBtnFocusState = rememberTvFocusState(focusedScale = 1.12f)
+                    val requestBtnFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                     IconButton(
                         onClick = onRequestClick,
                         modifier = Modifier

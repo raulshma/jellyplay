@@ -100,6 +100,226 @@ class MotionTokenRatchetTest {
         }
     }
 
+    /**
+     * Second guard (landed with the ADR-0025 completeness pass): library
+     * defaults are the quieter hole — a spec-less `fadeIn()`,
+     * `expandVertically()`, `animateFloatAsState(target)` without
+     * `animationSpec`, an `AnimatedVisibility` missing its exit leg, or a
+     * Coil `crossfade(true)` all animate on library defaults that never
+     * consult the motion scheme, so none of them collapse under the
+     * reduced posture (decisions 10+17). This scan extracts every such
+     * call's balanced argument list (comments/strings stripped) and
+     * requires an explicit scheme spec, plus line bans for the literal
+     * press/focus scales and per-index stagger delays that bypass the
+     * tier-2 tokens (decisions 7+9).
+     */
+    @Test
+    fun everyAnimationCallSiteCarriesASchemeSpec() {
+        val root = repoRoot()
+        val violations = sortedSetOf<String>()
+        var scanned = 0
+        val counts = mutableMapOf<String, Int>()
+
+        fun check(category: String, args: String, ok: Boolean, where: String) {
+            counts[category] = (counts[category] ?: 0) + 1
+            if (!ok) violations += "$where — $category"
+        }
+
+        val asStateCall = Regex(
+            """\b(animateFloatAsState|animateDpAsState|animateColorAsState|animateIntAsState|animateIntOffsetAsState|animateSizeAsState|animateRectAsState)\s*\(""",
+        )
+        val enterPrimitive = Regex(
+            """\b(fadeIn|fadeOut|expandVertically|expandHorizontally|expandIn|shrinkVertically|shrinkHorizontally|shrinkOut|scaleIn|scaleOut|slideInVertically|slideOutVertically|slideInHorizontally|slideOutHorizontally)\s*\(""",
+        )
+        val offsetOnlyFirstArg = Regex("""^\s*(initialOffset|targetOffset|clip|expandFrom|shrinkTowards)\s*=""")
+
+        // Line-level bans: literal scale targets and stagger delays.
+        val lineBans = listOf(
+            "coil crossfade(true)" to Regex("""\.crossfade\(\s*true\s*\)"""),
+            "literal pressScale defaultScale" to Regex("""defaultScale\s*=\s*0\."""),
+            "literal TV focusedScale" to Regex("""focusedScale\s*=\s*(?!1f\b)\d"""),
+            "literal pressScaleValue" to Regex("""pressScaleValue\s*=\s*\d"""),
+            "ungated literal press target" to
+                Regex("""targetValue\s*=\s*if\s*\([^)]*[Pp]ressed[^)]*\)\s*0\.\d+f\s+else\s+1(?:\.0)?f"""),
+            "per-index stagger delay" to Regex("""delay\(\s*\w*[Ii]ndex\w*\s*\*\s*[\d_]+L"""),
+        )
+
+        for (relativeRoot in roots) {
+            val dir = root.resolve(relativeRoot)
+            dir.walkTopDown().forEach { file ->
+                if (!file.isFile || file.extension != "kt") return@forEach
+                val relative = file.absoluteFile.relativeTo(root).path.replace(File.separatorChar, '/')
+                if (relative.contains("Test.kt") || excludedFragments.any { relative.contains(it) }) {
+                    return@forEach
+                }
+                scanned++
+                if (relative == tokenHome) return@forEach
+                val text = stripCommentsAndStrings(file.readText())
+                fun where(line: Int) = "$relative:$line"
+
+                for ((line, args) in callArgs(text, Regex("""\bAnimatedVisibility\s*\("""))) {
+                    val parts = topLevelParts(args)
+                    val positional = parts.size >= 4 && parts[2].trim() == "enter" && parts[3].trim() == "exit"
+                    val ok = positional ||
+                        (Regex("""\benter\s*=""").containsMatchIn(args) && Regex("""\bexit\s*=""").containsMatchIn(args))
+                    check("AnimatedVisibility missing enter/exit", args, ok, where(line))
+                }
+                for ((line, args) in callArgs(text, Regex("""\bAnimatedContent\s*\("""))) {
+                    check("AnimatedContent missing transitionSpec", args, args.contains("transitionSpec"), where(line))
+                }
+                for ((line, args) in callArgs(text, asStateCall)) {
+                    check("animate*AsState missing animationSpec", args, args.contains("animationSpec"), where(line))
+                }
+                for ((line, args) in callArgs(text, Regex("""\banimateContentSize\s*\("""))) {
+                    check("animateContentSize missing animationSpec", args, args.contains("animationSpec"), where(line))
+                }
+                for ((line, args) in callArgs(text, Regex("""\banimateItem\s*\("""))) {
+                    val ok = args.contains("placementSpec") || args.contains("animationSpec")
+                    check("animateItem missing placementSpec", args, ok, where(line))
+                }
+                for ((line, args) in callArgs(text, enterPrimitive)) {
+                    val trimmed = args.trim()
+                    val ok = trimmed.isNotEmpty() &&
+                        (args.contains("animationSpec") ||
+                            !offsetOnlyFirstArg.containsMatchIn(topLevelParts(args).first()))
+                    check("enter/exit primitive without scheme spec", args, ok, where(line))
+                }
+                text.lineSequence().forEachIndexed { index, lineText ->
+                    for ((label, regex) in lineBans) {
+                        if (regex.containsMatchIn(lineText)) {
+                            violations += "${where(index + 1)} — $label"
+                        }
+                    }
+                }
+            }
+        }
+
+        // Floors against a vacuous pass (the scan-roots idiom above).
+        val floors = mapOf(
+            "AnimatedVisibility missing enter/exit" to 100,
+            "AnimatedContent missing transitionSpec" to 8,
+            "animate*AsState missing animationSpec" to 100,
+            "animateContentSize missing animationSpec" to 8,
+            "animateItem missing placementSpec" to 10,
+            "enter/exit primitive without scheme spec" to 200,
+        )
+        for ((category, floor) in floors) {
+            assertTrue(
+                (counts[category] ?: 0) >= floor,
+                "only ${counts[category] ?: 0} $category call sites scanned (floor $floor) — " +
+                    "the extraction changed; fix ${javaClass.simpleName} instead of passing vacuously.",
+            )
+        }
+        assertTrue(scanned >= 500, "scanned only $scanned Kotlin files — scan roots changed")
+
+        if (violations.isNotEmpty()) {
+            fail(
+                "animation call site(s) riding library defaults or literal interaction values " +
+                    "(ADR-0025 decisions 3/7/9/10/17): $violations — pass an explicit " +
+                    "MaterialTheme.motionScheme spec (both AnimatedVisibility legs), a named " +
+                    "AnimationTokens value, or pressScaleValueForLogic instead; growing this " +
+                    "list requires amending ADR-0025.",
+            )
+        }
+    }
+
+    /** Balanced-paren argument extraction over comment/string-stripped text. */
+    private fun callArgs(text: String, regex: Regex): List<Pair<Int, String>> {
+        val out = mutableListOf<Pair<Int, String>>()
+        for (m in regex.findAll(text)) {
+            val open = m.range.last
+            if (open >= text.length || text[open] != '(') continue
+            var depth = 0
+            var i = open
+            var close = -1
+            while (i < text.length) {
+                when (text[i]) {
+                    '(' -> depth++
+                    ')' -> {
+                        depth--
+                        if (depth == 0) {
+                            close = i
+                            break
+                        }
+                    }
+                }
+                i++
+            }
+            if (close < 0) continue
+            val line = text.subSequence(0, m.range.first).count { it == '\n' } + 1
+            out += line to text.substring(open + 1, close)
+        }
+        return out
+    }
+
+    /** Top-level comma split of an argument list (depth over (){}[]). */
+    private fun topLevelParts(args: String): List<String> {
+        val parts = mutableListOf<String>()
+        var depth = 0
+        var start = 0
+        for (i in args.indices) {
+            when (args[i]) {
+                '(', '[', '{' -> depth++
+                ')', ']', '}' -> depth--
+                ',' -> if (depth == 0) {
+                    parts += args.substring(start, i)
+                    start = i + 1
+                }
+            }
+        }
+        parts += args.substring(start)
+        return parts
+    }
+
+    /** Blanks comments and string/char literal contents (shape preserved). */
+    private fun stripCommentsAndStrings(text: String): String {
+        val out = text.toCharArray()
+        var i = 0
+        val n = text.length
+        fun blank(from: Int, until: Int) {
+            for (k in from until minOf(until, n)) {
+                if (out[k] != '\n') out[k] = ' '
+            }
+        }
+        while (i < n) {
+            when {
+                text[i] == '/' && i + 1 < n && text[i + 1] == '/' -> {
+                    var j = text.indexOf('\n', i)
+                    if (j < 0) j = n
+                    blank(i, j)
+                    i = j
+                }
+                text[i] == '/' && i + 1 < n && text[i + 1] == '*' -> {
+                    var j = text.indexOf("*/", i)
+                    if (j < 0) j = n - 2
+                    blank(i, j + 2)
+                    i = j + 2
+                }
+                text[i] == '"' && text.startsWith("\"\"\"", i) -> {
+                    var j = text.indexOf("\"\"\"", i + 3)
+                    if (j < 0) j = n - 3
+                    blank(i, j + 3)
+                    i = j + 3
+                }
+                text[i] == '"' -> {
+                    var j = i + 1
+                    while (j < n) {
+                        if (text[j] == '\\') {
+                            j += 2
+                            continue
+                        }
+                        if (text[j] == '"') break
+                        j++
+                    }
+                    blank(i, j + 1)
+                    i = j + 1
+                }
+                else -> i++
+            }
+        }
+        return String(out)
+    }
+
     private fun repoRoot(): File {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
         while (dir != null) {

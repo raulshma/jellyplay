@@ -19,6 +19,24 @@ object AnimationTokens {
     const val CardPressScale = 0.95f
     const val ButtonPressScale = 0.85f
     const val MiniPlayerButtonPressScale = 0.85f
+    /** Settings/list-row press idiom (the pressScale() default arm). */
+    const val RowPressScale = 0.97f
+    /** Compact rows/cards: the shallower press arm. */
+    const val CompactRowPressScale = 0.98f
+    /** Icon-only press feedback. */
+    const val IconPressScale = 0.90f
+    /** Small-control press feedback (admin action rows). */
+    const val SmallControlPressScale = 0.93f
+    /** Player pixel-button press feedback. */
+    const val IconButtonPressScale = 0.88f
+    /** Expand-on-press secondary morph (artist ring). */
+    const val PressExpandScale = 1.05f
+    /** Episode wide-card press (declared per-site value, decision 7). */
+    const val EpisodeCardPressScale = 0.96f
+    /** Selected nav-icon emphasis scale. */
+    const val SelectedIconScale = 1.15f
+    /** Barely-there press feedback for full-width tappable headers. */
+    const val MicroPressScale = 0.99f
     const val ScaleEntranceInitial = 0.92f
 
     const val BottomSheetPredictiveBackMinScale = 0.85f
@@ -41,6 +59,10 @@ object AnimationTokens {
     const val TvFocusScaleTransport = 1.08f
     /** Large hero affordances (favorite, seek steps). */
     const val TvFocusScaleHero = 1.1f
+    /** Prominent overlays/buttons (next-episode, hidden-content rows). */
+    const val TvFocusScaleProminent = 1.12f
+    /** Drawer-icon focus pop. */
+    const val TvFocusScaleDrawerIcon = 1.25f
 
     /** SwipeActionBox: fling velocity (dp/s) past which the gesture settles immediately. */
     const val SwipeVelocityThresholdDp = 125

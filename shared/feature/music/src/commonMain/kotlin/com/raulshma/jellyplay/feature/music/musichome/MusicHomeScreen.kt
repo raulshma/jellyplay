@@ -41,6 +41,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 /**
  * Bundles the navigation actions passed into [MusicHomeScreen].
@@ -142,7 +143,16 @@ fun MusicHomeScreen(
             .drawBehind { drawRect(backgroundColorState.value) }
             .statusBarsPadding(),
     ) {
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        error != null && sections.isEmpty() -> "error"
+        isLoading && sections.isEmpty() -> "loading"
+        sections.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "musicHome",
+) { extracted ->
+when {
             error != null && sections.isEmpty() -> {
                 ErrorScreen(message = error, onRetry = { scope.launch { viewModel.loadSections() } })
             }
@@ -431,5 +441,6 @@ fun MusicHomeScreen(
                 }
             }
         }
+}
     }
 }

@@ -44,6 +44,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
@@ -168,6 +169,13 @@ fun PluginsScreen(
                 )
             }
 
+            FadeThroughAnimatedContent(
+                targetState = when {
+                    state.isLoading && selectedTab == 0 -> "loading"
+                    else -> "tab$selectedTab"
+                },
+                label = "plugins",
+            ) { extracted ->
             if (state.isLoading && selectedTab == 0) {
                 ScreenLoadingState()
             } else {
@@ -228,6 +236,7 @@ fun PluginsScreen(
                         )
                     }
                 }
+            }
             }
         }
     }

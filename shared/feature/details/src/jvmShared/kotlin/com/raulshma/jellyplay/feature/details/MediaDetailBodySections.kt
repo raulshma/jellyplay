@@ -127,6 +127,7 @@ import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_downloaded
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableItemRow
@@ -381,9 +382,10 @@ private fun DetailLogoTitle(
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
+        val logoRequest = rememberArtworkRequest(logoUrl)
         if (!logoFailed) {
             AsyncImage(
-                model = logoUrl,
+                model = logoRequest,
                 // The text title is the logo's accessibility label; suppressed
                 // while the text is on screen so it is never announced twice.
                 contentDescription = if (logoLoaded) title else null,

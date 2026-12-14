@@ -49,6 +49,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.ScheduledTaskInfo
@@ -57,6 +58,9 @@ import com.raulshma.jellyplay.core.model.TaskState
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
@@ -116,7 +120,11 @@ fun ScheduledTasksScreen(
         // else arm (the phase is a status slot beside the tasks, and
         // Refreshing only drives the pull-to-refresh indicator), so a
         // refresh never remounts the list across the transitions.
-        when (val phase = state.loadPhase) {
+        FadeThroughAnimatedContent(
+            targetState = state.loadPhase,
+            label = "scheduledTasks",
+        ) { phase ->
+        when (phase) {
             ScheduledTasksLoadPhase.Loading -> {
                 ScreenLoadingState(modifier = Modifier.fillMaxSize())
             }
@@ -136,6 +144,7 @@ fun ScheduledTasksScreen(
                 horizontalPadding = adaptiveInfo.contentPadding(false),
                 bottomPadding = adaptiveInfo.bottomPadding(isTv),
             )
+        }
         }
     }
 }
@@ -215,7 +224,7 @@ private fun TaskItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "taskItemScale",
     )

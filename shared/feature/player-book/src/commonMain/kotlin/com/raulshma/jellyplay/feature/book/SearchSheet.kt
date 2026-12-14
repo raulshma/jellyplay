@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.book.epub.EpubSearchResult
 import com.raulshma.jellyplay.feature.book.generated.resources.Res
 import com.raulshma.jellyplay.feature.book.generated.resources.book_reader_search
@@ -76,7 +77,11 @@ internal fun SearchSheet(
             delay(SEARCH_DEBOUNCE_MS)
             onSearch(query)
         }
-        when (state) {
+        FadeThroughAnimatedContent(
+            targetState = state,
+            label = "bookSearch",
+        ) { face ->
+        when (face) {
             is ReaderSearchState.Searching -> Column(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -88,11 +93,11 @@ internal fun SearchSheet(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            is ReaderSearchState.Results -> if (state.rows.isEmpty()) {
+            is ReaderSearchState.Results -> if (face.rows.isEmpty()) {
                 SheetEmptyText(text = stringResource(Res.string.book_reader_search_no_results))
             } else {
                 LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp).tvFocusGroupRestorer()) {
-                    items(state.rows, key = { it.cfi }) { row ->
+                    items(face.rows, key = { it.cfi }) { row ->
                         TextButton(
                             onClick = { onResultTap(row) },
                             modifier = Modifier.fillMaxWidth(),
@@ -119,6 +124,7 @@ internal fun SearchSheet(
                 }
             }
             ReaderSearchState.Idle -> Unit
+        }
         }
     }
 }

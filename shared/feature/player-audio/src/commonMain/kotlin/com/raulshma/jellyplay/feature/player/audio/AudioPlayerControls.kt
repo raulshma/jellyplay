@@ -74,6 +74,10 @@ import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_con
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_up_next
 import com.raulshma.jellyplay.feature.player.audio.components.WaveformSeekBar
 import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -162,6 +166,7 @@ internal fun PixelTransportControls(
     ) {
         val sharedTransitionScope = com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope.current
         val animatedVisibilityScope = com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope.current
+        val boundsSpec = sharedElementBoundsSpec()
 
         @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
         val sharedNextModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
@@ -169,6 +174,7 @@ internal fun PixelTransportControls(
                 Modifier.sharedElement(
                     rememberSharedContentState(key = "audio_player_skip_next"),
                     animatedVisibilityScope = animatedVisibilityScope,
+                    boundsTransform = { _, _ -> boundsSpec },
                 )
             }
         } else Modifier
@@ -447,13 +453,14 @@ internal fun PixelPlayPauseButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.88f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.IconButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "pixelPlayScale",
     )
 
     val sharedTransitionScope = com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope.current
     val animatedVisibilityScope = com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope.current
+    val boundsSpec = sharedElementBoundsSpec()
 
     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
     val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
@@ -461,6 +468,7 @@ internal fun PixelPlayPauseButton(
             Modifier.sharedElement(
                 rememberSharedContentState(key = "audio_player_play_pause"),
                 animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> boundsSpec },
             )
         }
     } else Modifier
@@ -534,7 +542,7 @@ private fun IconButtonWithPressAnimation(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.85f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "transportScale",
     )

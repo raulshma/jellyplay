@@ -384,11 +384,11 @@ fun OnboardingScreen(
                 enter = slideInVertically(
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     initialOffsetY = { it },
-                ) + fadeIn(),
+                ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
                 exit = slideOutVertically(
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     targetOffsetY = { it },
-                ) + fadeOut(),
+                ) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 OnboardingBottomBar(
                     onNext = { viewModel.navigateToPage(currentPage + 1) },

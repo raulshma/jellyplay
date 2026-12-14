@@ -8,6 +8,7 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.serviceLoaderEnabled
 import com.raulshma.jellyplay.core.model.CACHE_SIZE_DISABLED
+import com.raulshma.jellyplay.core.model.ImageCrossfadeTokens
 import okhttp3.OkHttpClient
 import okio.Path
 
@@ -83,7 +84,7 @@ fun jellyPlayImageLoader(
         }
     }
     return builder
-        .crossfade(true)
+        .crossfade(ImageCrossfadeTokens.RESTRAINED_MILLIS)
         .build()
 }
 

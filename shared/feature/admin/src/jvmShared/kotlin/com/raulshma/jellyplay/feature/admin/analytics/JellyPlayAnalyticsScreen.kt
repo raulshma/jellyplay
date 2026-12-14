@@ -54,6 +54,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.AdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
@@ -162,7 +163,14 @@ fun JellyPlayAnalyticsScreen(
             }
         },
     ) {
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.gate == JellyPlayCapabilityState.Unavailable -> "unavailable"
+        else -> "content"
+    },
+    label = "analytics",
+) { extracted ->
+when {
             // The gate face wins over the phase: while the gate is off no load
             // ever ran (the phase stays its unobserved initial).
             state.gate == JellyPlayCapabilityState.Unavailable -> {
@@ -203,6 +211,7 @@ fun JellyPlayAnalyticsScreen(
                 )
             }
         }
+}
     }
 }
 
@@ -224,7 +233,15 @@ private fun DashboardFace(
     onLoadMore: () -> Unit,
     focusRequester: FocusRequester,
 ) {
-    when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        degraded -> "degraded"
+        overview == null || overview.totals.plays == 0L -> "empty"
+        else -> "content"
+    },
+    label = "dashboardFace",
+) { extracted ->
+when {
         degraded -> DegradedState(modifier = Modifier.fillMaxSize())
         overview == null || overview.totals.plays == 0L -> {
             EmptyAnalyticsState(modifier = Modifier.fillMaxSize())
@@ -245,6 +262,7 @@ private fun DashboardFace(
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
 }
 
 @Composable

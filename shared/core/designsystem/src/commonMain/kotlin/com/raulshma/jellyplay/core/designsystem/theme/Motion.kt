@@ -199,6 +199,30 @@ fun modalSpringSpec(level: MotionLevel): FiniteAnimationSpec<IntOffset> = when (
 }
 
 /**
+ * Float-offset twin of [modalSpringSpec] for tier-2 sheets that drive an
+ * `Animatable<Float>` pixel offset (the in-window player sheet): same
+ * settle character per dial level, INSTANT snaps.
+ */
+fun modalSheetSpec(level: MotionLevel): FiniteAnimationSpec<Float> = when (level) {
+    MotionLevel.INSTANT -> snap()
+    MotionLevel.RESTRAINED -> spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+    )
+    MotionLevel.EXPRESSIVE -> spring(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+    )
+}
+
+/** Composable modal-sheet fold: dial spec, snapping under the reduced posture. */
+@Composable
+fun modalSheetSpec(): FiniteAnimationSpec<Float> = modalSheetSpec(
+    if (LocalReducedMotion.current) MotionLevel.INSTANT
+    else LocalThemeAppearance.current.motion.level,
+)
+
+/**
  * Spring for shared-element bounds transforms (ADR-0025 decisions 3+6):
  * physical match on EXPRESSIVE (the former behavior), calm no-bounce
  * glide on RESTRAINED. Use as
@@ -216,6 +240,18 @@ fun sharedElementBoundsSpec(level: MotionLevel): FiniteAnimationSpec<androidx.co
             stiffness = Spring.StiffnessMediumLow,
         )
     }
+
+/**
+ * Composable bounds-spec fold (decisions 6+17): the dial's bounds spec,
+ * collapsing to snap under the reduced posture. Capture in a val at the
+ * shared-element call site and pass it to `boundsTransform`.
+ */
+@Composable
+fun sharedElementBoundsSpec(): FiniteAnimationSpec<androidx.compose.ui.geometry.Rect> =
+    sharedElementBoundsSpec(
+        if (LocalReducedMotion.current) MotionLevel.INSTANT
+        else LocalThemeAppearance.current.motion.level,
+    )
 
 /**
  * Named durations for infinite/ambient loops (ADR-0025 decision 13):
@@ -288,6 +324,9 @@ object LoopMotionTokens {
 
     /** Onboarding completion pulse loop (decorative). */
     const val COMPLETION_PULSE_MILLIS: Int = 1500
+
+    /** Audio waveform scroll phase period (decorative — freezes static). */
+    const val WAVEFORM_PHASE_MILLIS: Float = 2000f
 }
 
 /**
@@ -324,6 +363,30 @@ object NavTransitionTokens {
 object HeroMediaTokens {
     const val CROSSFADE_MILLIS: Int = 4_000
 }
+
+/**
+ * Artwork crossfade duration (ADR-0025 decisions 10+17): skeleton/image
+ * swaps crossfade on the fast-effects token, folded per dial level —
+ * RESTRAINED keeps its 250 ms fast-effects duration
+ * ([com.raulshma.jellyplay.core.model.ImageCrossfadeTokens.RESTRAINED_MILLIS],
+ * the token the process-fixed Coil loader also carries), EXPRESSIVE rides
+ * its state-change token, INSTANT and the reduced posture snap (0).
+ */
+
+/** Pure level/posture fold behind [imageCrossfadeMillis]; pinned by tests. */
+fun imageCrossfadeMillis(level: MotionLevel, reducedMotion: Boolean): Int = when {
+    reducedMotion -> 0
+    level == MotionLevel.EXPRESSIVE -> ExpressiveMotionTokens.STATE_CHANGE_MILLIS
+    level == MotionLevel.INSTANT -> 0
+    else -> com.raulshma.jellyplay.core.model.ImageCrossfadeTokens.RESTRAINED_MILLIS
+}
+
+/** Composable crossfade duration: the one fold every image site reads. */
+@Composable
+fun imageCrossfadeMillis(): Int = imageCrossfadeMillis(
+    level = LocalThemeAppearance.current.motion.level,
+    reducedMotion = LocalReducedMotion.current,
+)
 
 /**
  * Pull-to-refresh settle springs (gesture physics, deliberately off the
@@ -456,9 +519,14 @@ fun highlightPulseSpec(): FiniteAnimationSpec<Float> = keyframes {
  * items — composed after the scalar settles — render fully revealed.
  * Pure; pinned by tests.
  */
-fun detailStaggerProgress(progress: Float, itemIndex: Int, level: MotionLevel): Float {
+fun detailStaggerProgress(
+    progress: Float,
+    itemIndex: Int,
+    level: MotionLevel,
+    stepFraction: Float = DetailEntranceTokens.STAGGER_STEP_FRACTION,
+): Float {
     if (level != MotionLevel.EXPRESSIVE) return progress
-    val offset = (itemIndex.coerceAtLeast(0) * DetailEntranceTokens.STAGGER_STEP_FRACTION)
+    val offset = (itemIndex.coerceAtLeast(0) * stepFraction)
         .coerceAtMost(DetailEntranceTokens.STAGGER_MAX_OFFSET_FRACTION)
     val span = 1f - DetailEntranceTokens.STAGGER_MAX_OFFSET_FRACTION
     return ((progress - offset) / span).coerceIn(0f, 1f)
@@ -483,10 +551,11 @@ fun Modifier.detailEntrance(
     progress: () -> Float,
     slideDivisor: Float = 8f,
     itemIndex: Int = 0,
+    stepFraction: Float = DetailEntranceTokens.STAGGER_STEP_FRACTION,
 ): Modifier {
     val level = LocalThemeAppearance.current.motion.level
     return graphicsLayer {
-        val value = detailStaggerProgress(progress(), itemIndex, level)
+        val value = detailStaggerProgress(progress(), itemIndex, level, stepFraction)
         alpha = value
         translationY = (1f - value) * size.height / slideDivisor
     }

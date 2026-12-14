@@ -196,7 +196,7 @@ private fun ReleaseSection(
                 .fillMaxWidth()
                 .pressScale(
                     interactionSource = interactionSource,
-                    defaultScale = 0.98f,
+                    defaultScale = AnimationTokens.CompactRowPressScale,
                     spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 )
                 .tvFocusIndicator(tvFocusState, ShapeCache.smooth16)

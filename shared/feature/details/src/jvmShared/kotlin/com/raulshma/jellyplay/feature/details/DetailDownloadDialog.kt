@@ -491,6 +491,7 @@ internal fun PickerChip(
         } else {
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
         },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "pickerChipContainer",
     )
     val contentColor = if (selected) {
@@ -539,6 +540,7 @@ private fun SubtitleToggleRow(
         } else {
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
         },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "subtitleToggleContainer",
     )
     Row(
@@ -548,7 +550,7 @@ private fun SubtitleToggleRow(
             .background(container)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastEffectsSpec(),
             )
             .then(focusState.focusModifier)

@@ -98,6 +98,7 @@ import com.raulshma.jellyplay.core.ui.components.UndoableAction
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.downloads.DeleteDownloadedEpisodesSheet
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
@@ -1008,7 +1009,11 @@ private fun HomeSurfaceContent(
     listState: LazyListState,
     density: Density,
 ) {
-    when (val s = surface) {
+    FadeThroughAnimatedContent(
+        targetState = surface,
+        label = "homeSurface",
+    ) { s ->
+    when (s) {
         is HomeSurface.HardError -> {
             ErrorScreen(
                 message = stringResource(Res.string.home_error_load_content),
@@ -1196,6 +1201,7 @@ private fun HomeSurfaceContent(
                 activeStreams = viewModel.activeStreams,
             )
         }
+    }
     }
 }
 

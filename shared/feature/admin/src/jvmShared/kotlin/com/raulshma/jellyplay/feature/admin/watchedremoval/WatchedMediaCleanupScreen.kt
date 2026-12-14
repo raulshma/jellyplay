@@ -68,6 +68,9 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_movie
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_type_music_video
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_watched_cleanup_title
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 
 @Composable
 fun WatchedMediaCleanupScreen(
@@ -299,7 +302,7 @@ private fun WatchedConfigurationTab(
             val interactionSource = remember { MutableInteractionSource() }
             val isPressed by interactionSource.collectIsPressedAsState()
             val scale by animateFloatAsState(
-                targetValue = if (isPressed) 0.93f else 1f,
+                targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.SmallControlPressScale),
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "scanBtnScale",
             )

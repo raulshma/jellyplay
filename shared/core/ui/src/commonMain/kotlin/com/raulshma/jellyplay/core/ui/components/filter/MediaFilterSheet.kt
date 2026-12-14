@@ -4,6 +4,10 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -57,6 +61,8 @@ import com.raulshma.jellyplay.core.model.SortOption
 import com.raulshma.jellyplay.core.model.filterableMediaTypes
 import com.raulshma.jellyplay.core.model.selectsFilterSlot
 import com.raulshma.jellyplay.core.model.withFilterSlotToggled
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayNamePlural
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -348,7 +354,7 @@ fun MediaFilterSheet(
                 val resetInteractionSource = remember { MutableInteractionSource() }
                 val isResetPressed by resetInteractionSource.collectIsPressedAsState()
                 val resetScale by animateFloatAsState(
-                    targetValue = if (isResetPressed) 0.95f else 1f,
+                    targetValue = pressScaleValueForLogic(isPressed = isResetPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     label = "filterSheetResetPressedScale"
                 )
@@ -639,7 +645,7 @@ fun MediaFilterSheet(
             val applyInteractionSource = remember { MutableInteractionSource() }
             val isApplyPressed by applyInteractionSource.collectIsPressedAsState()
             val applyScale by animateFloatAsState(
-                targetValue = if (isApplyPressed) 0.95f else 1f,
+                targetValue = pressScaleValueForLogic(isPressed = isApplyPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
                 animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 label = "filterSheetApplyPressedScale"
             )
@@ -788,7 +794,10 @@ private fun CollapsibleSection(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(visible = expanded,
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+        ) {
             Column(modifier = Modifier.padding(top = 8.dp)) { content() }
         }
     }

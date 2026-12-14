@@ -81,6 +81,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.FeatureDisabledState
@@ -525,7 +526,15 @@ fun UpcomingCalendarScreen(
                 // through the else arm, so a refresh never remounts the
                 // calendar list (and its LazyListState) across transitions.
                 val phase = state.loadPhase
-                when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        phase is UpcomingCalendarLoadPhase.Loading && state.items.isEmpty() -> "loading"
+        phase is UpcomingCalendarLoadPhase.Failed && state.items.isEmpty() -> "error"
+        else -> "content"
+    },
+    label = "calendar",
+) { extracted ->
+when {
                     phase is UpcomingCalendarLoadPhase.Loading && state.items.isEmpty() -> {
                         DelayedLoadingScreen(
                             modifier = Modifier.fillMaxSize(),
@@ -540,6 +549,7 @@ fun UpcomingCalendarScreen(
                     }
                     else -> contentFace()
                 }
+}
             }
         }
 

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Moon
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
@@ -179,7 +180,7 @@ fun StillWatchingOverlay(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    val stopFocusState = rememberTvFocusState(focusedScale = 1.06f)
+                    val stopFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                     Surface(
                         shape = ShapeCache.smoothPill,
                         color = playerOnScrim().copy(alpha = 0.12f),
@@ -199,7 +200,7 @@ fun StillWatchingOverlay(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
-                    val continueFocusState = rememberTvFocusState(focusedScale = 1.06f)
+                    val continueFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                     Surface(
                         shape = ShapeCache.smoothPill,
                         color = MaterialTheme.colorScheme.primary,

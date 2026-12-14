@@ -48,6 +48,7 @@ import com.raulshma.jellyplay.core.model.AppUpdateInfo
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.isPreReleaseVersion
 import com.raulshma.jellyplay.core.model.parseWhatsNewEntries
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLinearProgressIndicator
 import com.raulshma.jellyplay.core.ui.components.MarkdownText
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -105,6 +106,10 @@ fun AppUpdateSheet(
                 .padding(horizontal = 24.dp)
                 .padding(top = 16.dp, bottom = 32.dp),
         ) {
+            FadeThroughAnimatedContent(
+                targetState = state,
+                label = "appUpdate",
+            ) { state ->
             when (state) {
                 is UpdateState.Checking -> CheckingContent()
                 is UpdateState.NoUpdate -> NoUpdateContent(
@@ -139,6 +144,7 @@ fun AppUpdateSheet(
                     onDismiss = onDismiss,
                 )
                 UpdateState.Idle -> Unit // handled above
+            }
             }
         }
     }

@@ -87,6 +87,7 @@ import com.composables.icons.tabler.outline.MoodSmile
 import com.composables.icons.tabler.outline.Playlist
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.Wand
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.library.generated.resources.Res
 import com.raulshma.jellyplay.feature.library.generated.resources.library_failed_to_load_items
@@ -199,7 +200,11 @@ internal fun LibraryContentSection(
         // with existing items shows the pull-to-refresh indicator
         // above (via isRefreshing) and keeps the content visible —
         // the two must never render together.
-        when (pagedCollectionRung(pagedItems.loadState.refresh.toPagedRefreshPhase(), pagedItems.itemCount)) {
+        FadeThroughAnimatedContent(
+            targetState = pagedCollectionRung(pagedItems.loadState.refresh.toPagedRefreshPhase(), pagedItems.itemCount),
+            label = "libraryRung",
+        ) { rung ->
+        when (rung) {
             PagedCollectionRung.InitialLoading -> {
                 DelayedLoadingScreen()
             }
@@ -356,6 +361,7 @@ internal fun LibraryContentSection(
                     } // close AnimatedContent content lambda
                 } // close gridEntrance Box
             }
+        }
         }
 
         // Alphabet "jump to letter" rail. Jellyfin returns library items

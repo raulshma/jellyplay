@@ -89,6 +89,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCardLoadingState
@@ -481,6 +482,14 @@ internal fun HomeContentList(
         rowFocusRequesters = { rowFocusRequesters },
     )
 
+    FadeThroughAnimatedContent(
+        targetState = when {
+            sections.isEmpty() && state.feed.isLoading -> "loading"
+            sections.isEmpty() -> "empty"
+            else -> "content"
+        },
+        label = "homeContent",
+    ) { extracted ->
     if (sections.isEmpty()) {
         if (state.feed.isLoading) {
             // Initial online fetch with nothing to show yet — a real loading state
@@ -989,6 +998,7 @@ internal fun HomeContentList(
             }
         }
         } // end CompositionLocalProvider(LocalScrollIdle)
+    }
     }
 
     val askItem = askContinueItem

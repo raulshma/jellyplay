@@ -198,8 +198,8 @@ private fun LibrarySectionRow(
 
         AnimatedVisibility(
             visible = isExpanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
+            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
             Column(modifier = Modifier.padding(start = 24.dp, end = 16.dp, top = 2.dp, bottom = 4.dp)) {
                 SubSectionToggle(

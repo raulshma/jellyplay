@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -23,7 +24,7 @@ fun ExpressiveToolbarIconButton(
     contentDescription: String,
     highlighted: Boolean = false,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.15f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val tint = if (highlighted) MaterialTheme.colorScheme.primary
                else MaterialTheme.colorScheme.onSurfaceVariant
 

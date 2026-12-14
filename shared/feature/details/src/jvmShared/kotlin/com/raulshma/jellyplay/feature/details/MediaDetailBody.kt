@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.details
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +66,7 @@ import coil3.compose.AsyncImagePainter
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -78,6 +80,8 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.components.EpisodeWatchedTag
 import com.raulshma.jellyplay.core.ui.components.ExpandableText
 import com.raulshma.jellyplay.core.ui.components.PosterCard
@@ -117,19 +121,15 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 
 /**
- * Shared entrance-reveal progress (0f → 1f) for the whole detail body.
- *
- * Previously each [FadingItem] and [StaggeredDetailSection] ran its own
- * `LaunchedEffect(Unit) + animateFloatAsState` pair — ~33 independent
- * coroutines and ~66 snapshot-state subscriptions fired on screen entry and
- * never fully released. This local is provided once (by [DetailContentBody])
- * from a single [Animatable], so every entrance-animated element reads the
- * same one snapshot/state and applies its stagger as pure arithmetic.
- *
- * `1f` is the default so elements outside a provider scope (e.g. tests) render
+ * The ONE shared entrance scalar for the whole detail body (ADR-0025
+ * decision 9): designsystem's `rememberDetailEntrance` Animatable,
+ * provided once by DetailScrollContent. Consumers apply it through
+ * `Modifier.detailEntrance` (alpha + rise, expressive-only capped
+ * stagger). Null outside a provider scope (e.g. tests) so elements render
  * immediately instead of stuck at alpha 0.
  */
-internal val LocalDetailEntrance = compositionLocalOf<Float> { 1f }
+internal val LocalDetailEntranceProgress =
+    compositionLocalOf<Animatable<Float, AnimationVector1D>?> { null }
 
 /**
  * The stagger step the shared entrance cascade subtracts per delayIndex,
@@ -148,44 +148,24 @@ internal val LocalDetailStaggerStep = compositionLocalOf { DETAIL_STAGGER_STEP }
  */
 internal val LocalDetailSeamlessSectionExpand = compositionLocalOf { false }
 
-/**
- * Drives the single shared entrance animation. Returns the current progress as a
- * snapshot-read [Float] so consumers re-render only while the animation runs.
- *
- * The target is `1f + maxStaggerSpan` (not `1f`) because [StaggeredDetailSection]
- * subtracts a per-index offset from this value: animating only to `1f` would
- * leave every section with delayIndex > 0 permanently stuck below full alpha
- * (e.g. the lowest section at alpha ~0.46), making the lower half of the detail
- * body look dim once the animation finishes. Driving past `1f` lets the stagger
- * only delay each section's *start* — all of them clamp to alpha 1.0 at rest.
- * [staggerStep] is the preference-scaled step (the SAME value
- * [LocalDetailStaggerStep] carries to the sections — a mismatched pair would
- * leave high-index sections permanently dim).
- */
-@Composable
-internal fun rememberDetailEntranceProgress(staggerStep: Float = DETAIL_STAGGER_STEP): Float {
-    val animatable = remember { Animatable(0f) }
-    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val target = 1f + DETAIL_MAX_STAGGER_INDEX * staggerStep
-    LaunchedEffect(spec, staggerStep) {
-        animatable.animateTo(target, spec)
-    }
-    return animatable.asState().value
-}
-
 @Composable
 internal fun FadingItem(
     modifier: Modifier = Modifier,
     delayIndex: Int = 0,
     content: @Composable () -> Unit,
 ) {
-    val entrance = LocalDetailEntrance.current
-    // Per-element stagger is a pure offset against the shared progress — no
-    // coroutine, no extra snapshot subscription.
-    val alpha = (entrance - delayIndex * 0.03f).coerceIn(0f, 1f)
+    val entrance = LocalDetailEntranceProgress.current
+    val staggerStep = LocalDetailStaggerStep.current
     Box(
-        modifier = modifier
-            .graphicsLayer { this.alpha = alpha }
+        modifier = if (entrance != null) {
+            modifier.detailEntrance(
+                progress = { entrance.value },
+                itemIndex = delayIndex,
+                stepFraction = staggerStep,
+            )
+        } else {
+            modifier
+        },
     ) {
         content()
     }
@@ -217,7 +197,7 @@ internal fun preferLogoTitleEnabled(preferLogos: Boolean, logoTag: String?, logo
  * MediaDetailBodySections.kt — one [StaggeredDetailSection] slot each, bodies
  * kept verbatim from the inline flow, delayIndex threaded from the kind.
  *
- * The single shared entrance animation ([LocalDetailEntrance] /
+ * The single shared entrance scalar ([LocalDetailEntranceProgress] /
  * [LocalDetailStaggerStep]) is provided by [DetailScrollContent] — one driver
  * above both layout branches — every FadingItem / StaggeredDetailSection
  * reading it and applying its stagger as pure arithmetic.
@@ -366,14 +346,14 @@ internal fun UpNextSection(
     val cardInteractionSource = remember { MutableInteractionSource() }
     val isCardPressed by cardInteractionSource.collectIsPressedAsState()
     val cardScale by animateFloatAsState(
-        targetValue = if (isCardPressed) 0.98f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isCardPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "upNextCardScale",
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = if (isPlayPressed) 0.85f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPlayPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "upNextPlayScale",
     )
@@ -476,7 +456,7 @@ internal fun UpNextSection(
                         contentScale = ContentScale.Crop,
                     )
                     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)))
-                    val epPlayFocusState = rememberTvFocusState(focusedScale = 1.15f)
+                    val epPlayFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                     Icon(
                         Tabler.Outline.PlayerPlay,
                         contentDescription = stringResource(Res.string.detail_cd_episode_play),

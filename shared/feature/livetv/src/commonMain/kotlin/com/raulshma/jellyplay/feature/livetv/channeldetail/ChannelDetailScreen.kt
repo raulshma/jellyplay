@@ -30,6 +30,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowLeft
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ArtworkIconScrim
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
@@ -133,7 +134,15 @@ fun ChannelDetailScreen(
             )
         }
 
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading && state.programs.isEmpty() && state.currentProgram == null -> "loading"
+        state.error != null && state.programs.isEmpty() && state.currentProgram == null -> "error"
+        else -> "content"
+    },
+    label = "channelDetail",
+) { extracted ->
+when {
             state.isLoading && state.programs.isEmpty() && state.currentProgram == null -> {
                 androidx.compose.material3.CircularProgressIndicator(
                     modifier = Modifier
@@ -168,6 +177,7 @@ fun ChannelDetailScreen(
                 )
             }
         }
+}
     }
 }
 

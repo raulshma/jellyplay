@@ -48,6 +48,7 @@ import com.raulshma.jellyplay.feature.music.generated.resources.music_play_all
 import com.raulshma.jellyplay.feature.music.generated.resources.music_smart_playlist
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 @Composable
 fun SmartPlaylistDetailScreen(
@@ -82,11 +83,20 @@ fun SmartPlaylistDetailScreen(
         onBack = onBack,
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                viewModel.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        viewModel.isLoading && viewModel.generatedItems.isEmpty() -> "loading"
+        viewModel.error != null && viewModel.generatedItems.isEmpty() -> "error"
+        viewModel.generatedItems.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "smartPlaylist",
+) { extracted ->
+when {
+                viewModel.isLoading && viewModel.generatedItems.isEmpty() -> {
                     ScreenLoadingState()
                 }
-                viewModel.error != null -> {
+                viewModel.error != null && viewModel.generatedItems.isEmpty() -> {
                     ErrorScreen(
                         message = viewModel.error!!,
                         onRetry = {
@@ -138,6 +148,7 @@ fun SmartPlaylistDetailScreen(
                     }
                 }
             }
+}
 
             val firstTrack = viewModel.generatedItems.firstOrNull()
             if (firstTrack != null && !viewModel.isLoading) {

@@ -308,8 +308,8 @@ internal fun ReaderTocRail(
             // live source is already null (the alphabet rail's trick).
             AnimatedVisibility(
                 visible = bubbleVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                 modifier = Modifier.align(Alignment.TopStart),
             ) {
                 val bubbleHeightPx = with(density) { BUBBLE_HEIGHT.toPx() }

@@ -85,6 +85,7 @@ import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Share
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.components.ArtworkIconScrim
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
@@ -397,6 +398,15 @@ fun PhotoViewerScreen(
                 },
             ),
     ) {
+        FadeThroughAnimatedContent(
+            targetState = when {
+                isLoading -> "loading"
+                error != null -> "error"
+                photo != null -> "content"
+                else -> "loading"
+            },
+            label = "photoViewer",
+        ) { extracted ->
         when {
             isLoading -> {
                 DelayedLoadingScreen()
@@ -660,6 +670,10 @@ fun PhotoViewerScreen(
                     }
                 }
             }
+        
+            else -> {
+                DelayedLoadingScreen()
+            }}
         }
     }
 }

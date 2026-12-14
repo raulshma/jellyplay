@@ -110,7 +110,7 @@ private fun SkipButtonOverlay(
     initialPromptProgress: State<Float>? = null,
 ) {
     val isTv = LocalTvMode.current
-    val skipFocusState = rememberTvFocusState(focusedScale = 1.06f)
+    val skipFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     val localFocusRequester = remember { FocusRequester() }
     val tvFocusRequester = focusRequester ?: localFocusRequester
 

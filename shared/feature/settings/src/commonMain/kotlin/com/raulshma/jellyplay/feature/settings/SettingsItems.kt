@@ -188,7 +188,7 @@ internal fun SettingReorderableToggleItem(
             .then(modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 // While dragging the row dims to a flat 0.85f — press-dim must
                 // not compound with the drag dim, so the press alpha arm is
@@ -290,7 +290,7 @@ internal fun SettingReorderableItem(
             .then(modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 // While dragging the row dims to a flat 0.85f — press-dim must
                 // not compound with the drag dim, so the press alpha arm is
@@ -418,7 +418,7 @@ internal fun AdvancedSettingsToggleButton(
         state = rememberTooltipState(),
     ) {
         if (isTv) {
-            val focusState = rememberTvFocusState(focusedScale = 1.15f)
+            val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
             Box(
                 modifier = modifier
                     .size(36.dp)

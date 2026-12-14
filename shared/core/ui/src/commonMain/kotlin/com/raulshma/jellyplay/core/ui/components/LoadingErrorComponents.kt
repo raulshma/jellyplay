@@ -5,6 +5,8 @@ import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_retry
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,7 +98,10 @@ fun DelayedLoadingScreen(
             .then(if (isTv) Modifier.focusRequester(focusRequester).focusable() else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedVisibility(visible = showSpinner) {
+        AnimatedVisibility(visible = showSpinner,
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+        ) {
             JellyPlayLoadingIndicator(
                 color = MaterialTheme.colorScheme.primary,
             )

@@ -336,7 +336,7 @@ private fun SettingListItemImpl(
             .then(modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 pressedAlpha = 0.7f,
             )
@@ -507,7 +507,7 @@ private fun SettingToggleItemImpl(
             .then(modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 pressedAlpha = 0.7f,
             )

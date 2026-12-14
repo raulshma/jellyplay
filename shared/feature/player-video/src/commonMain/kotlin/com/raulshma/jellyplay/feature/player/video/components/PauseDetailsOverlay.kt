@@ -47,6 +47,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.model.PersonInfo
 import com.raulshma.jellyplay.core.ui.components.ParentalRatingPill
 import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
+import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.pause_details_starring
 import com.raulshma.jellyplay.feature.player.video.generated.resources.pause_details_tap_to_resume
@@ -151,13 +152,15 @@ internal fun PauseDetailsOverlay(
                 // text visible in the gaps between them (device pass).
                 .padding(start = 48.dp, end = 48.dp, bottom = 168.dp),
         ) {
+            val discRequest = rememberArtworkRequest(discImageUrl)
+            val logoRequest = rememberArtworkRequest(logoImageUrl)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (!discImageUrl.isNullOrBlank() && !discFailed) {
                     AsyncImage(
-                        model = discImageUrl,
+                        model = discRequest,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         onError = { discFailed = true },
@@ -169,7 +172,7 @@ internal fun PauseDetailsOverlay(
                 Column(modifier = Modifier.weight(1f, fill = false)) {
                     if (!logoImageUrl.isNullOrBlank() && !logoFailed) {
                         AsyncImage(
-                            model = logoImageUrl,
+                            model = logoRequest,
                             contentDescription = title,
                             contentScale = ContentScale.Fit,
                             alignment = Alignment.CenterStart,

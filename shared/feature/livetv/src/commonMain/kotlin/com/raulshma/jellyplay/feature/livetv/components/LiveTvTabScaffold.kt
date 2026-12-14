@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.PagedCollectionRung
 import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
@@ -89,7 +90,10 @@ fun LiveTvTabScaffold(
     content: @Composable () -> Unit,
 ) {
     val e = error
-    when (liveTvTabRung(isLoading = isLoading, hasError = e != null, isEmpty = isEmpty)) {
+    FadeThroughAnimatedContent(
+        targetState = liveTvTabRung(isLoading = isLoading, hasError = e != null, isEmpty = isEmpty),
+    ) { rung ->
+    when (rung) {
         PagedCollectionRung.InitialLoading -> ScreenLoadingState(modifier = modifier.fillMaxSize())
         PagedCollectionRung.RefreshError -> if (e != null) ErrorScreen(
             // RefreshError is reachable only when [e] is non-null (it feeds
@@ -110,6 +114,7 @@ fun LiveTvTabScaffold(
         ) {
             content()
         }
+    }
     }
 }
 
@@ -133,7 +138,10 @@ fun <T> LiveTvTabScaffold(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    when (liveTvTabRung(phase, isEmpty)) {
+    FadeThroughAnimatedContent(
+        targetState = liveTvTabRung(phase, isEmpty),
+    ) { rung ->
+    when (rung) {
         PagedCollectionRung.InitialLoading -> ScreenLoadingState(modifier = modifier.fillMaxSize())
         PagedCollectionRung.RefreshError -> (phase as? LiveTvTabPhase.Failed)?.error?.let { error ->
             // RefreshError is reachable only from the Failed arm (see the rung fold).
@@ -155,5 +163,6 @@ fun <T> LiveTvTabScaffold(
         ) {
             content()
         }
+    }
     }
 }

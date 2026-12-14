@@ -49,6 +49,7 @@ import com.raulshma.jellyplay.feature.newsletter.generated.resources.newsletter_
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.DotsVertical
 import com.composables.icons.tabler.outline.Mail
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -120,7 +121,15 @@ fun NewsletterScreen(
                 // content-bearing phase flows through the else arm, so a
                 // refresh/failure never remounts the sections' state.
                 val phase = state.loadPhase
-                when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        phase is NewsletterLoadPhase.Loading && !hasAnyData -> "loading"
+        phase is NewsletterLoadPhase.Failed && !hasAnyData -> "error"
+        else -> "content"
+    },
+    label = "newsletter",
+) { extracted ->
+when {
                     phase is NewsletterLoadPhase.Loading && !hasAnyData -> {
                         ScreenLoadingState(
                             message = stringResource(Res.string.newsletter_preparing_digest),
@@ -159,6 +168,7 @@ fun NewsletterScreen(
                         }
                     }
                 }
+}
             }
             SnackbarHost(
                 hostState = snackbarHostState,

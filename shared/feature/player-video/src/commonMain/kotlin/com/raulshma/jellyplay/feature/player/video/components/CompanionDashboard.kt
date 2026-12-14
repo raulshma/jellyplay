@@ -605,10 +605,12 @@ fun SubtitlesTabContent(
                         val isActive = index == activeLineIndex
                         val textColor by animateColorAsState(
                             targetValue = if (isActive) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                             label = "lyricColor"
                         )
                         val scale by animateFloatAsState(
                             targetValue = if (isActive) 1.15f else 1.0f,
+                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                             label = "lyricScale"
                         )
 

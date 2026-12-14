@@ -194,7 +194,7 @@ fun NextEpisodeOverlay(
                                 )
                         )
 
-                        val playFocusState = rememberTvFocusState(focusedScale = 1.12f)
+                        val playFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                         Box(
                             modifier = Modifier
                                 .size(52.dp)
@@ -234,7 +234,7 @@ fun NextEpisodeOverlay(
                             }
                         }
 
-                        val closeFocusState = rememberTvFocusState(focusedScale = 1.2f)
+                        val closeFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)

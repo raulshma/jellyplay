@@ -61,6 +61,8 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.composables.icons.tabler.filled.*
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 
 @Composable
 fun TrackRow(
@@ -84,7 +86,7 @@ fun TrackRow(
 
     // Shape morphing animation for album art
     val artMorphScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "artMorph"
     )
@@ -99,7 +101,7 @@ fun TrackRow(
             .fillMaxWidth()
             .then(rowFocusState.focusModifier)
             .tvFocusIndicator(rowFocusState, ShapeCache.smooth8)
-            .pressScale(interactionSource = interactionSource, defaultScale = 0.97f)
+            .pressScale(interactionSource = interactionSource, defaultScale = AnimationTokens.RowPressScale)
             .graphicsLayer {
                 // Subtle rotation on press for expressive feel
                 rotationZ = if (isPressed) -0.5f else 0f

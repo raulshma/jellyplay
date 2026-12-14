@@ -67,6 +67,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.model.formatBytes
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
@@ -196,7 +197,16 @@ fun ArrQueueScreen(
                 // the SINGLE list call site (the indicator from the phase),
                 // so a refresh never remounts the list.
                 val phase = state.loadPhase
-                when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        phase is ArrQueueLoadPhase.Loading && state.queue.isEmpty() -> "loading"
+        phase is ArrQueueLoadPhase.Failed && state.queue.isEmpty() -> "error"
+        phase is ArrQueueLoadPhase.Ready && state.queue.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "arrQueue",
+) { extracted ->
+when {
                     phase is ArrQueueLoadPhase.Loading && state.queue.isEmpty() -> {
                         ScreenLoadingState()
                     }
@@ -223,6 +233,7 @@ fun ArrQueueScreen(
                         isTv = isTv,
                     )
                 }
+}
             }
 
             // Selection-mode bottom action bar.

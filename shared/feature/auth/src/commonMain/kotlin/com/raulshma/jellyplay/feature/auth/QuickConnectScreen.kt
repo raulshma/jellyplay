@@ -16,7 +16,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -127,6 +129,7 @@ fun QuickConnectScreen(
                     initialOffsetY = { it / 20 },
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 20 })
             ) {
                 when (val state = quickConnectState) {
                     is QuickConnectUiState.Idle -> { /* shouldn't be visible long */ }

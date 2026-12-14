@@ -277,7 +277,7 @@ private fun ReorderIconButton(
     onClick: () -> Unit,
     isDestructive: Boolean = false,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.12f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val tint = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
         isDestructive -> MaterialTheme.colorScheme.error

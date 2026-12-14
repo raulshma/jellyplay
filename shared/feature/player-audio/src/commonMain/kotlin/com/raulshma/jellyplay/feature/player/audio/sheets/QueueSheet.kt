@@ -60,6 +60,7 @@ import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Radio
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.data.playback.AudioQueueItem
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
@@ -325,8 +326,8 @@ internal fun AnimatedQueueItem(
             // handle below — the buttons stay out of the way otherwise).
             AnimatedVisibility(
                 visible = rowHasFocus,
-                enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally(),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
                 Row {
                     QueueMoveButton(
@@ -430,7 +431,7 @@ private fun QueueItemContent(
         modifier = modifier
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 pressedAlpha = 0.7f,
             )

@@ -61,6 +61,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
@@ -156,8 +157,17 @@ fun ManageSeriesScreen(
                 }
             },
         ) { innerPadding ->
+            FadeThroughAnimatedContent(
+                targetState = when {
+                    uiState.isLoading && uiState.series == null -> "loading"
+                    uiState.error != null && uiState.series == null -> "error"
+                    uiState.series == null -> "missing"
+                    else -> "content"
+                },
+                label = "manageseries",
+            ) { extracted ->
             when {
-                uiState.isLoading -> LoadingScreen()
+                uiState.isLoading && uiState.series == null -> LoadingScreen()
                 uiState.error != null && uiState.series == null -> ErrorScreen(
                     message = uiState.error!!,
                     onRetry = { viewModel.onEvent(ManageSeriesUiEvent.Load(seriesId)) },
@@ -179,6 +189,7 @@ fun ManageSeriesScreen(
                     onSearchEpisode = { viewModel.onEvent(ManageSeriesUiEvent.SearchEpisode(it)) },
                     onRequestDeleteEpisode = { viewModel.onEvent(ManageSeriesUiEvent.RequestDeleteEpisode(it)) },
                 )
+            }
             }
         }
 

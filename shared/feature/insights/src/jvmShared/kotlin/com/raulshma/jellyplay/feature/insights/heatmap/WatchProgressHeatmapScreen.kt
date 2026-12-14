@@ -131,6 +131,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
@@ -453,8 +454,16 @@ fun WatchProgressHeatmapScreen(
         // other phase flows through the else arm, so a refresh never
         // remounts the heatmap content (and its scroll states).
         val phase = state.loadPhase
-        when {
-            phase is WatchProgressHeatmapLoadPhase.Loading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        phase is WatchProgressHeatmapLoadPhase.Loading && state.dailyActivities.isEmpty() -> "loading"
+        phase is WatchProgressHeatmapLoadPhase.Failed && state.dailyActivities.isEmpty() -> "error"
+        else -> "content"
+    },
+    label = "heatmap",
+) { extracted ->
+when {
+            phase is WatchProgressHeatmapLoadPhase.Loading && state.dailyActivities.isEmpty() -> {
                 ScreenLoadingState(
                     message = stringResource(Res.string.insights_loading),
                     modifier = Modifier
@@ -487,6 +496,7 @@ fun WatchProgressHeatmapScreen(
             }
             else -> contentFace()
         }
+}
     }
 
     state.selectedDay?.let { dayInfo ->

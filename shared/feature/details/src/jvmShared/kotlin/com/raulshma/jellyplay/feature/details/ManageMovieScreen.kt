@@ -35,6 +35,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrMinimumAvailability
 import com.raulshma.jellyplay.core.model.arr.ArrMovieResolution
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
@@ -108,8 +109,17 @@ fun ManageMovieScreen(
                 }
             },
         ) { innerPadding ->
+            FadeThroughAnimatedContent(
+                targetState = when {
+                    uiState.isLoading && uiState.movie == null -> "loading"
+        uiState.error != null && uiState.movie == null -> "error"
+        uiState.movie == null -> "missing"
+        else -> "content"
+            },
+                label = "managemovie",
+            ) { extracted ->
             when {
-                uiState.isLoading -> LoadingScreen()
+                uiState.isLoading && uiState.movie == null -> LoadingScreen()
                 uiState.error != null && uiState.movie == null -> ErrorScreen(
                     message = uiState.error!!,
                     onRetry = { viewModel.onEvent(ManageMovieUiEvent.Load(itemId)) },
@@ -129,6 +139,7 @@ fun ManageMovieScreen(
                     onSearchMovie = { viewModel.onEvent(ManageMovieUiEvent.SearchMovie) },
                     onRefreshAndScan = { viewModel.onEvent(ManageMovieUiEvent.RefreshAndScan) },
                 )
+            }
             }
         }
 

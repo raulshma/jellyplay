@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,6 +77,8 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_admin_badge
@@ -86,7 +90,11 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_powe
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_search_placeholder
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_switch_user
 
-internal val LocalAnimateSettingsEntrance = staticCompositionLocalOf { false }
+/** The settings-root entrance scalar (decision 9): ONE Animatable for the
+ * whole pane, provided by SettingsBrowsePane; sections read it through
+ * Modifier.detailEntrance with their declaration step as itemIndex. */
+internal val LocalSettingsEntranceProgress =
+    staticCompositionLocalOf<androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>?> { null }
 
 /**
  * Pill-shaped admin/member role badge. Used in the account [SettingsGroup] header and the
@@ -204,9 +212,10 @@ internal fun SettingsProfileBanner(
                         MaterialTheme.colorScheme.primary
                     },
                 )
+                val avatarRequest = rememberArtworkRequest(avatarUrl)
                 if (avatarUrl != null) {
                     AsyncImage(
-                        model = avatarUrl,
+                        model = avatarRequest,
                         contentDescription = userName,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -336,7 +345,7 @@ internal fun PowerUserModeCard(
             .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, cardShape) else Modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.98f,
+                defaultScale = AnimationTokens.CompactRowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
             )
             .tvFocusIndicator(tvFocusState, cardShape)
@@ -429,13 +438,18 @@ internal fun LazyListScope.settingsSection(
     }
     val header = SETTINGS_ENTRANCE_SECTIONS.first { it.key == key }.headerRes
     item(key = key) {
-        AnimatedSettingsEntrance(step) {
-            Column {
-                if (header != null) {
-                    SettingsCategoryHeader(title = stringResource(header))
-                }
-                content()
+        val entrance = LocalSettingsEntranceProgress.current
+        Column(
+            modifier = if (entrance != null) {
+                Modifier.detailEntrance(progress = { entrance.value }, itemIndex = step)
+            } else {
+                Modifier
+            },
+        ) {
+            if (header != null) {
+                SettingsCategoryHeader(title = stringResource(header))
             }
+            content()
         }
     }
 }
@@ -462,32 +476,6 @@ internal fun SettingsCategoryHeader(title: String) {
     )
 }
 
-@Composable
-private fun AnimatedSettingsEntrance(
-    index: Int,
-    content: @Composable () -> Unit,
-) {
-    val animate = LocalAnimateSettingsEntrance.current
-    var visible by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(animate) }
-
-    LaunchedEffect(animate) {
-        if (animate && !visible) {
-            kotlinx.coroutines.delay(index * 20L)
-            visible = true
-        }
-    }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(
-            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        ) + expandVertically(
-            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        ),
-    ) {
-        content()
-    }
-}
 
 @Composable
 internal fun SettingsIconButton(
@@ -500,7 +488,7 @@ internal fun SettingsIconButton(
 ) {
     val isTv = LocalTvMode.current
     if (isTv) {
-        val focusState = rememberTvFocusState(focusedScale = 1.15f)
+        val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
         Box(
             modifier = modifier
                 .size(36.dp)

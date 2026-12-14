@@ -43,6 +43,33 @@ class DetailEntranceStaggerTest {
     }
 
     @Test
+    fun expressive_customStepFraction_rescalesTheOffset() {
+        // The detail stagger-style preference rides as the fold's step
+        // input: FAST (0.03) starts index 4 at scalar 0.12 where the
+        // default step (0.05) starts it at 0.20; the cap still applies.
+        assertEquals(
+            0f,
+            detailStaggerProgress(0.12f, itemIndex = 4, level = MotionLevel.EXPRESSIVE, stepFraction = 0.03f),
+            0.0001f,
+        )
+        assertEquals(
+            0.5f,
+            detailStaggerProgress(0.47f, itemIndex = 4, level = MotionLevel.EXPRESSIVE, stepFraction = 0.03f),
+            0.0001f,
+        )
+        assertEquals(
+            0f,
+            detailStaggerProgress(0.12f, itemIndex = 4, level = MotionLevel.EXPRESSIVE, stepFraction = 0.06f),
+            0.0001f,
+        )
+        // Restrained stays synchronous whatever the step.
+        assertEquals(
+            0.5f,
+            detailStaggerProgress(0.5f, itemIndex = 4, level = MotionLevel.RESTRAINED, stepFraction = 0.03f),
+        )
+    }
+
+    @Test
     fun expressive_negativeIndex_behavesAsFirst() {
         assertEquals(
             detailStaggerProgress(0.35f, itemIndex = 0, level = MotionLevel.EXPRESSIVE),

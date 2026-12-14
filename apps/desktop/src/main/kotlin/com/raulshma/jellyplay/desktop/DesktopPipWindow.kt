@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.desktop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -224,8 +225,8 @@ internal fun ApplicationScope.DesktopPipWindow(
 
                 AnimatedVisibility(
                     visible = isHovered,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     val pipStrings = rememberDesktopPipStrings()

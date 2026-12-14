@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.feature.admin.AccessDeniedScreen
 
@@ -40,7 +41,15 @@ fun AdminRouteContainer(
     LaunchedEffect(Unit) { onRefreshAdmin() }
 
     val isAdminNow = isAdmin()
-    when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        isRefreshingAdmin() && !isAdminNow -> "loading"
+        isAdminNow -> "content"
+        else -> "denied"
+    },
+    label = "adminGate",
+) { extracted ->
+when {
         // While a refresh is running we don't yet know the server's truth, so
         // avoid flashing denied (or content) until it settles. Initial cached
         // state is shown immediately — this only gates the transition.
@@ -50,4 +59,5 @@ fun AdminRouteContainer(
         isAdminNow -> content()
         else -> AccessDeniedScreen(onBack = onBack)
     }
+}
 }

@@ -57,11 +57,15 @@ import com.composables.icons.tabler.outline.ArrowsUpDown
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.FileDownload
 import com.composables.icons.tabler.outline.InfoCircle
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.PlaybackReportingStatus
 import com.raulshma.jellyplay.core.model.UserStatistics
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -164,7 +168,15 @@ fun UserStatisticsScreen(
             }
         },
     ) { paddingValues ->
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        state.error != null -> "error"
+        else -> "content"
+    },
+    label = "userStatistics",
+) { extracted ->
+when {
             state.isLoading -> ScreenLoadingState()
             state.error != null -> ErrorScreen(
                 message = state.error ?: stringResource(Res.string.admin_failed_load_statistics),
@@ -238,6 +250,7 @@ fun UserStatisticsScreen(
                 }
             }
         }
+}
     }
 }
 
@@ -309,7 +322,7 @@ private fun UserStatisticsCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "userCardScale",
     )

@@ -53,6 +53,7 @@ import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import com.raulshma.jellyplay.core.model.formatFixed
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
@@ -116,7 +117,11 @@ fun ReviewsScreen(
         onBack = onBack,
         topBarStyle = TopBarStyle.Collapsing,
     ) { padding ->
-        when (val current = state.value) {
+        FadeThroughAnimatedContent(
+            targetState = state.value,
+            label = "reviews",
+        ) { current ->
+        when (current) {
             ReviewsUiState.Loading -> DelayedLoadingScreen(modifier = Modifier.padding(padding))
             is ReviewsUiState.Error -> ErrorScreen(
                 message = current.message,
@@ -273,6 +278,7 @@ fun ReviewsScreen(
                     }
                 }
             }
+        }
         }
     }
 

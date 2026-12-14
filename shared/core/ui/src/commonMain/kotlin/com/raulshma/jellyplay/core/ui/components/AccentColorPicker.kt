@@ -62,6 +62,8 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.accentOptions
 import com.raulshma.jellyplay.core.model.ColorStyle
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -152,12 +154,12 @@ fun SwatchCircle(
     val colorLong = if (darkTheme) swatch.darkColor else swatch.lightColor
     val color = Color(colorLong)
 
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.15f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.9f else if (isSelected) 1.1f else 1.0f,
+        targetValue = if (!isReducedMotion() && isPressed) AnimationTokens.IconPressScale else if (!isReducedMotion() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "swatchScale"
     )
@@ -221,12 +223,12 @@ fun DynamicSwatchCircle(
     modifier: Modifier = Modifier,
     swatchName: String = stringResource(Res.string.core_ui_dynamic_colors),
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.15f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.9f else if (isSelected) 1.1f else 1.0f,
+        targetValue = if (!isReducedMotion() && isPressed) AnimationTokens.IconPressScale else if (!isReducedMotion() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "dynamicSwatchScale"
     )
@@ -352,7 +354,7 @@ fun ColorStylePicker(
                 val isPressed by interactionSource.collectIsPressedAsState()
 
                 val scale by animateFloatAsState(
-                    targetValue = if (isPressed) 0.95f else 1.0f,
+                    targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
                     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                     label = "styleChipScale"
                 )
@@ -454,12 +456,12 @@ fun VariantAccentPicker(
                 val color = if (isDark) accent.darkColor else accent.lightColor
                 val isSelected = selectedAccent.lowercase() == accent.id.lowercase()
 
-                val tvFocusState = rememberTvFocusState(focusedScale = 1.15f)
+                val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
 
                 val scale by animateFloatAsState(
-                    targetValue = if (isPressed) 0.9f else if (isSelected) 1.1f else 1.0f,
+                    targetValue = if (!isReducedMotion() && isPressed) AnimationTokens.IconPressScale else if (!isReducedMotion() && isSelected) AnimationTokens.TvFocusScaleHero else 1.0f,
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     label = "variantSwatchScale"
                 )

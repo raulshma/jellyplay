@@ -9,6 +9,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -148,7 +150,10 @@ fun PluginConfigScreen(
                         jsBridge = jsBridge,
                     )
                     // Native loading overlay driven by Dashboard.show/hideLoadingMsg().
-                    AnimatedVisibility(visible = jsBridge.isLoadingOverlay) {
+                    AnimatedVisibility(visible = jsBridge.isLoadingOverlay,
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+                    ) {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,

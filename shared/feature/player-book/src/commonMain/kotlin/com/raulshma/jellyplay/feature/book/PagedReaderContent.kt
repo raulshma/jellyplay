@@ -288,8 +288,8 @@ internal fun PagedReaderContent(
         )
         AnimatedVisibility(
             visible = state.showControls,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             PagedBottomBar(

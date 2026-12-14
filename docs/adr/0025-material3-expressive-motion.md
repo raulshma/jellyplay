@@ -353,3 +353,110 @@ all confirmed below are fixed in-tree (no decision changes):
   home/onboarding/details/downloads/syncplay/library/player-book/
   player-video `jvmTest`, and app phone + TV unit tests all pass.
   The stage-4 device-QA deferral above is unchanged.
+
+## Completeness pass (post-audit gap closure)
+
+A deep all-screen audit after the review fixes found the seam/entrance/
+scale/morph leftovers below; all are now closed in-tree (no decision
+changes — every item is an existing decision applied at a missed site):
+
+- **Library-default specs (decisions 3/10/17)**: every spec-less
+  `fadeIn()`/`expandVertically()`/slide/scale call (~63 sites), every
+  `AnimatedVisibility` missing its exit leg (37 sites), the 7 spec-less
+  `animate*AsState` calls, the one spec-less `animateItem()`
+  (DownloadsScreen), and Coil crossfades now carry explicit scheme specs.
+  The loader's process-fixed default is the named
+  `ImageCrossfadeTokens.RESTRAINED_MILLIS` (core:model — the loader's
+  layer); composable sites pass the level-folded `imageCrossfadeMillis()`
+  per request, gated on the resolved posture's image-crossfade row
+  (`rememberArtworkRequest` for direct-`AsyncImage` sites that observe
+  load state). `MediaImage`'s boolean `crossfade` intent param stays —
+  the gate lives inside it, as before.
+- **Loading→content seams (decision 10)**: new shared
+  `FadeThroughAnimatedContent` (the `UiStateAnimatedContent` profile,
+  generalized to any derived face; `UiStateAnimatedContent` delegates to
+  it) adopted at ~50 seams: the paged-collection chassis (covers
+  Favorites/Studio/Genre/MusicBrowse/PhotoAlbum), both LiveTV tab
+  scaffolds, library outer+inner rungs, the detail overlay, home
+  surface/content, search surface (via its existing chassis), and the
+  per-screen loading/empty/error guards across details (cast/reviews/
+  collection/seerr/manage×2/media-info), music (album/artist/mood/
+  smart/home/playlists — refresh now keeps content visible instead of
+  blanking to the spinner), livetv detail/EPG, downloads (the null-rows
+  arm is a real loading face), arrqueue, calendar, requests, newsletter,
+  insights heatmap, settings (licenses/users), the admin family
+  (gate, dashboard, devices, backups, tasks, users, transcodes,
+  analytics incl. its inner face, user detail/statistics, plugins
+  incl. tab loading and the catalog/repositories early-return faces),
+  auth (server list, user selection), photo viewer, book search sheet,
+  app-update sheet, SyncPlay (outer error/content face, groups face,
+  and the in-group switch), CatchUp (incl. deck-card advance), the root
+  lock gate, the launch-phase gate, and the desktop phase gate.
+  In-list empty states (shortcuts, admin catch-up) fade on insert.
+  **Structural exception**: the RestoreWizard step seam stays a bare
+  `when` — its steps are `LazyListScope` emitters (multi-item emission
+  cannot live inside `AnimatedContent`), so fade-through there would
+  require collapsing each step into a single eager item and losing
+  lazy virtualization on long diffs. Its apply-error item fades in.
+- **Entrances (decision 9)**: settings root + Seerr settings, server/
+  user management rows, auth server/user rows, admin `StaggeredSection`
+  (deleted), welcome tiles, search cells (per-generation scalar), and
+  person-detail filmography cells (seen-set observer deleted) all ride
+  the one-scalar `detailEntrance`. MediaDetail's local driver is
+  replaced by designsystem's scalar; the `detail_stagger_style`
+  preference now rides as the fold's `stepFraction` input (expressive
+  dial only — restrained stays synchronous per decision 9), with the
+  capped offset unchanged.
+- **Press/focus scales (decisions 7/15/17)**: ~50 hand-rolled press
+  targets now fold through `pressScaleValueForLogic` with named
+  `AnimationTokens` values (Row/CompactRow/Icon/SmallControl/
+  IconButton/PressExpand/EpisodeCard/Micro press scales added);
+  `pressScale(defaultScale = literal)` sites tokenized; selected-icon
+  and drawer scales gated. The two explicit reduced-motion opt-outs are
+  removed per decision 17 (EpisodeCard's
+  `pressScaleOverridesReducedMotion` + hard-null indication, ThumbCard's
+  hard-null indication) — taps keep feedback via the scheme-flattened
+  scale and the restored indication. Remaining `focusedScale=` literals
+  are tokenized to their surface class; note `TvFocusState`'s scale arm
+  is deliberately dead (`scale = 1f` in its impl — border/glow/breathing
+  carry TV focus, inside decision 15's scale/border/glow menu), so
+  tokenizing them is consistency, not a behaviour change.
+- **Loops (decision 13)**: the audio waveform's hand-rolled phase loop
+  freezes at its last phase under the reduced posture (seek/drag
+  progress untouched, decision 12), and `enableMarqueeOnFocus`
+  short-circuits under suppression at the helper (all 18 call sites).
+- **Morph/shape leftovers (decisions 6/8/11/12)**: the portrait detail
+  poster now carries the `poster_<id>` shared element (phone morphs were
+  dead); search suggestions use `poster_<id>` (was the unmatched
+  `suggestion_`); the LiveTV channel logo morphs card→detail (the
+  destination header gained the logo slot it lacked); grouped-library
+  list rows and offline cards (library + search) pass their keys;
+  person-detail posters key non-episode items (16:9 episode stills keep
+  the decision-6 fallback); ThumbCard keys only its poster-artwork case
+  (backdrop thumbs keep the fallback — a backdrop morphing into the
+  portrait poster would be a wrong morph; `WideMediaCard` is keyless
+  for the same reason); all six mini-player↔audio-player element sites
+  plus both container bounds now ride `sharedElementBoundsSpec()`
+  (composable fold, snapping under suppression); player gesture
+  feedback scales ride the fast effects tween, never the bouncy spatial
+  spring (decision 12 tempered zone); SyncPlay group switches
+  fade through (was slide); the tier-2 player sheet enters on the new
+  `modalSheetSpec()` token with a fade leg tracking its travel, exits
+  on the fast effects tween (decision 8).
+- **Ratchet extended (decision 20)**: `MotionTokenRatchetTest` now also
+  balanced-scans every `AnimatedVisibility` (both legs),
+  `AnimatedContent` (transitionSpec), `animate*AsState` /
+  `animateContentSize` (animationSpec), `animateItem`
+  (placementSpec), and enter/exit primitive (explicit spec), and
+  line-bans Coil `crossfade(true)`, literal press/focus scale targets,
+  and per-index stagger delays. Pure pins added for
+  `imageCrossfadeMillis` and the `stepFraction` stagger input.
+- Verification: designsystem, core:ui (jvmTest incl. extended ratchet +
+  `testAndroidHostTest`), core:data, home, music, onboarding, details
+  (+`compileAndroidMain`), library, search, livetv, photos, downloads,
+  arrqueue, calendar, requests, settings, admin (+`compileAndroidMain`),
+  insights, auth, syncplay, editor, shortcuts, player-audio,
+  player-book, player-live, player-video `jvmTest`, app phone + TV unit
+  tests, and desktop tests all pass. The stage-4 device-QA pass remains
+  the open verification gap (no device in the implementing sessions);
+  morphs and fade-throughs are compile/unit-verified only.

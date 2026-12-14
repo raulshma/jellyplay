@@ -371,8 +371,8 @@ fun SeerrStep(
 
                 AnimatedVisibility(
                     visible = seerrPreferences.enabled,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OnboardingToggleRow(

@@ -39,6 +39,7 @@ import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import com.raulshma.jellyplay.feature.library.components.FilterSheetKind
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 /**
  * Which auxiliary sheet the Library screen has open, if any: one of the
@@ -342,7 +343,11 @@ internal fun LibraryScreen(
             ),
     ) {
         CompositionLocalProvider(LocalMediaQuickActionController provides quickActionIntake.controller) {
-            when (val surface = computeLibrarySurface(error = error, itemCount = pagedItems.itemCount)) {
+            FadeThroughAnimatedContent(
+                targetState = computeLibrarySurface(error = error, itemCount = pagedItems.itemCount),
+                label = "librarySurface",
+            ) { surface ->
+            when (surface) {
                 is LibrarySurface.Error ->
                     ErrorScreen(
                         message = surface.message,
@@ -397,6 +402,7 @@ internal fun LibraryScreen(
                         )
                     }
                 }
+            }
             } // close surface dispatch
         } // close CompositionLocalProvider
     }

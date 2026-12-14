@@ -83,6 +83,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,11 +120,19 @@ fun ArtistDetailScreen(
             viewModel.refreshArtist(artistId)
         },
     ) {
-    when {
-        viewModel.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        viewModel.isLoading && viewModel.artistName.isEmpty() -> "loading"
+        viewModel.error != null && viewModel.artistName.isEmpty() -> "error"
+        else -> "content"
+    },
+    label = "artistDetail",
+) { extracted ->
+when {
+        viewModel.isLoading && viewModel.artistName.isEmpty() -> {
             ScreenLoadingState()
         }
-        viewModel.error != null -> {
+        viewModel.error != null && viewModel.artistName.isEmpty() -> {
             ErrorScreen(
                 message = viewModel.error!!.asText(),
                 onRetry = { viewModel.loadArtist(artistId) },
@@ -144,6 +155,7 @@ fun ArtistDetailScreen(
             }
         }
     }
+}
     }
 }
 
@@ -338,7 +350,7 @@ private fun AlbumCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
         animationSpec = lessSpringySpec(),
         label = "albumScale",
     )

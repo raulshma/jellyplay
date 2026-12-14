@@ -3,6 +3,10 @@ package com.raulshma.jellyplay.feature.details
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -192,7 +196,10 @@ internal fun ElsewhereSection(
             }
         }
 
-        AnimatedVisibility(visible = countryPickerExpanded) {
+        AnimatedVisibility(visible = countryPickerExpanded,
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

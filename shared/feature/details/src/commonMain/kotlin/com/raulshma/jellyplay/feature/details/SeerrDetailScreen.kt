@@ -122,6 +122,7 @@ import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Hourglass
 import com.composables.icons.tabler.outline.Plus
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_available
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_option_enable_spoiler_guard
@@ -221,6 +222,14 @@ fun SeerrDetailScreen(
         ) {
 
         Box(modifier = Modifier.fillMaxSize()) {
+            FadeThroughAnimatedContent(
+                targetState = when {
+                    isLoading && movieDetail == null && tvDetail == null -> "loading"
+                    error != null && movieDetail == null && tvDetail == null -> "error"
+                    else -> "content"
+                },
+                label = "seerrDetail",
+            ) { extracted ->
             when {
                 isLoading && movieDetail == null && tvDetail == null -> {
                     JellyPlayLoadingIndicator(modifier = Modifier.align(Alignment.Center))
@@ -321,6 +330,7 @@ fun SeerrDetailScreen(
             }
         }
         } // CompositionLocalProvider
+            }
     }
 }
 

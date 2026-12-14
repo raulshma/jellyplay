@@ -11,10 +11,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
@@ -97,6 +96,7 @@ import com.raulshma.jellyplay.core.model.SyncPlayRepeatMode
 import com.raulshma.jellyplay.core.model.SyncPlayShuffleMode
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.feature.syncplay.generated.resources.Res
@@ -225,6 +225,10 @@ fun SyncPlayScreen(
             // flash), so a verb refresh never remounts the list across the
             // Loaded → Refreshing → Loaded transitions.
             val failedOverEmpty = phase as? SyncPlayGroupsPhase.Failed
+            FadeThroughAnimatedContent(
+                targetState = if (failedOverEmpty != null && failedOverEmpty.staleGroups.isEmpty()) "error" else "content",
+                label = "syncPlayScreen",
+            ) { extracted ->
             if (failedOverEmpty != null && failedOverEmpty.staleGroups.isEmpty()) {
                 SyncPlayErrorFace(
                     message = failedOverEmpty.message,
@@ -247,6 +251,7 @@ fun SyncPlayScreen(
                     contentPad = contentPad,
                     spacing = spacing,
                 )
+            }
             }
 
             com.raulshma.jellyplay.core.ui.components.JellyPlaySnackbarHost(
@@ -348,18 +353,33 @@ private fun SyncPlayGroupsFace(
     contentPad: androidx.compose.ui.unit.Dp,
     spacing: androidx.compose.ui.unit.Dp,
 ) {
-    if (isInGroup && currentGroup != null) {
+    FadeThroughAnimatedContent(
+        targetState = when {
+            isInGroup && currentGroup != null -> "inGroup"
+            groups.isEmpty() -> "empty"
+            else -> "list"
+        },
+        label = "syncPlayGroups",
+    ) { face ->
+    when (face) {
+        "inGroup" -> {
+        val group = currentGroup ?: return@FadeThroughAnimatedContent
         val defaultEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val fastSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
         AnimatedContent(
-            targetState = currentGroup,
+            targetState = group,
             // The transition keys on the GROUP identity, not the
             // state object: group-state copies (progress, members
             // updating) re-render the content in place instead of
             // re-running the slide transition.
             contentKey = { it.groupId },
             transitionSpec = {
-                (fadeIn(defaultEffectsSpec) + slideInHorizontally(initialOffsetX = { it }))
-                    .togetherWith(fadeOut(defaultEffectsSpec) + slideOutHorizontally(targetOffsetX = { -it }))
+                // Decision 10: a group switch has no spatial hierarchy —
+                // fade through (same profile as UiStateAnimatedContent),
+                // never slide.
+                (fadeIn(defaultEffectsSpec) + scaleIn(initialScale = 0.98f, animationSpec = fastSpatialSpec))
+                    .togetherWith(fadeOut(fastEffectsSpec))
             },
             label = "activeGroup",
         ) { group ->
@@ -373,13 +393,15 @@ private fun SyncPlayGroupsFace(
                 onSetIgnoreWait = onSetIgnoreWait,
             )
         }
-    } else if (groups.isEmpty()) {
+        }
+        "empty" -> {
         ScreenEmptyState(
             icon = Tabler.Outline.Users,
             title = stringResource(Res.string.syncplay_no_active_groups),
             description = stringResource(Res.string.syncplay_create_group_together),
         )
-    } else {
+        }
+        else -> {
         // Shared entrance reveal for the whole list — ONE
         // Animatable driven once when the list mounts
         // (rememberDetailEntrance + Modifier.detailEntrance,
@@ -410,6 +432,8 @@ private fun SyncPlayGroupsFace(
                 )
             }
         }
+    }
+    }
     }
 }
 

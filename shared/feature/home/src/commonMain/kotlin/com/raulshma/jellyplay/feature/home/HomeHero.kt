@@ -120,8 +120,11 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.smoothCornerShape
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.feature.home.generated.resources.home_hero_pause_video
 import com.raulshma.jellyplay.feature.home.generated.resources.home_resume
 import com.raulshma.jellyplay.feature.home.generated.resources.home_play
@@ -431,21 +434,21 @@ fun HeroHeader(
     // rating-pulse 2s — continuously while the hero is prominent and Home is
     // the launch screen). Layer-property updates need no recomposition.
     val pressScaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "heroPress",
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScaleState = animateFloatAsState(
-        targetValue = if (isPlayPressed) 0.95f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPlayPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "playButtonScale",
     )
     val detailsInteractionSource = remember { MutableInteractionSource() }
     val isDetailsPressed by detailsInteractionSource.collectIsPressedAsState()
     val detailsScaleState = animateFloatAsState(
-        targetValue = if (isDetailsPressed) 0.95f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isDetailsPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "detailsButtonScale",
     )

@@ -94,6 +94,8 @@ import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
 import com.raulshma.jellyplay.core.ui.preview.rememberMediaPeek
@@ -1152,8 +1154,9 @@ internal fun EpisodeCard(
     // Card chrome — press scale, focus tracking, click, peek wiring — seats on
     // core/ui's shared CardChrome layer (the implementation MediaCardScaffold
     // consumes). This file keeps its own horizontal thumbnail+metadata layout
-    // and its historical chrome values: 0.96 press scale on the fast effects
-    // spec, scaling even under reduced motion, 1.03 nominal focus scale, and
+    // and its historical chrome values: the episode-card press token on the
+    // fast effects spec (flattening under the reduced posture like every
+    // press arm, decision 17), the nominal focus scale, and
     // the smooth16 focus indicator. Long-press keeps resolving to the caller's
     // handler before the peek's.
     val episodePreviewFactory = remember(episode, episodeImageUrl) {
@@ -1169,15 +1172,14 @@ internal fun EpisodeCard(
     }
     val chrome = rememberCardChrome(
         previewFactory = episodePreviewFactory,
-        focusedScale = 1.03f,
-        pressScaleValue = 0.96f,
+        focusedScale = AnimationTokens.TvFocusScaleCard,
+        pressScaleValue = AnimationTokens.EpisodeCardPressScale,
         pressScaleSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        pressScaleOverridesReducedMotion = true,
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = if (isPlayPressed) 0.85f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPlayPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "episodePlayScale",
     )
@@ -1239,7 +1241,6 @@ internal fun EpisodeCard(
                 chrome.clickModifier(
                     onClick = onDetailClick,
                     onLongPress = onLongPress,
-                    useReducedMotionIndication = false,
                 )
             )
     ) {
@@ -1446,14 +1447,14 @@ private fun CompactEpisodeRow(
     val cardInteractionSource = remember { MutableInteractionSource() }
     val isCardPressed by cardInteractionSource.collectIsPressedAsState()
     val cardScale by animateFloatAsState(
-        targetValue = if (isCardPressed) 0.98f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isCardPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "compactEpisodeRowScale",
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = if (isPlayPressed) 0.85f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPlayPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "compactEpisodeRowPlayScale",
     )
@@ -1929,7 +1930,7 @@ private fun EpisodePlayAffordance(
     iconPadding: Dp,
     tvFocusable: Boolean,
 ) {
-    val focusState = if (tvFocusable) rememberTvFocusState(focusedScale = 1.15f) else null
+    val focusState = if (tvFocusable) rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent) else null
     Icon(
         Tabler.Outline.PlayerPlay,
         contentDescription = stringResource(Res.string.detail_cd_episode_play),

@@ -49,6 +49,8 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.AlertTriangle
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_share_via
 import org.jetbrains.compose.resources.stringResource
@@ -336,6 +338,14 @@ internal fun DetailContent(
         // On TV the loading surface must be focusable (LoadingScreen grabs focus) so the
         // D-pad isn't orphaned until data arrives; on touch a delayed spinner keeps fast
         // loads from flickering.
+        FadeThroughAnimatedContent(
+            targetState = when {
+                !contentVisible && state.core.loadState is DetailUiLoadState.Loading -> "loading"
+                !contentVisible && state.core.loadState is DetailUiLoadState.Error -> "error"
+                else -> "none"
+            },
+            label = "detailOverlay",
+        ) { extracted ->
         when (val loadState = state.core.loadState) {
             is DetailUiLoadState.Loading -> {
                 if (!contentVisible) {
@@ -359,6 +369,7 @@ internal fun DetailContent(
             DetailUiLoadState.Refreshing, DetailUiLoadState.Loaded -> {
                 // Content renders below; overlays stay hidden.
             }
+        }
         }
 
         // Books ship no 16:9 backdrop — the portrait cover IS the hero art, so
@@ -575,10 +586,12 @@ private fun DetailScrollContent(
     // Minimal T3 Code's 20dp.
     val detailSectionSpacing = LocalThemeAppearance.current.spacing.section
 
-    // The single shared entrance animation drives every FadingItem /
-    // StaggeredDetailSection in the body — one driver for both layout branches.
+    // The single shared entrance scalar (designsystem, decision 9) drives
+    // every FadingItem / StaggeredDetailSection in both layout branches.
+    // The stagger-style preference rides as the fold's step input — it only
+    // takes effect on the EXPRESSIVE dial (restrained reveals synchronously).
     val staggerStep = state.preferences.staggerStyle.step
-    val entranceProgress = rememberDetailEntranceProgress(staggerStep)
+    val entranceProgress = rememberDetailEntrance(start = detail != null)
 
     // The flattened portrait body's admission (the registry's module rows,
     // re-sorted into the enum's declaration order + the user's stored section
@@ -615,7 +628,7 @@ private fun DetailScrollContent(
     }
 
     CompositionLocalProvider(
-        LocalDetailEntrance provides entranceProgress,
+        LocalDetailEntranceProgress provides entranceProgress,
         LocalDetailStaggerStep provides staggerStep,
     ) {
         LazyColumn(

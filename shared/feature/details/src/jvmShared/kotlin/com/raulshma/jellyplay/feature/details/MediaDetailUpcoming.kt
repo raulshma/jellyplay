@@ -38,11 +38,14 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Bell
 import com.composables.icons.tabler.outline.BellOff
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -106,7 +109,7 @@ internal fun UpcomingEpisodeCard(
         val cardInteractionSource = remember { MutableInteractionSource() }
         val isCardPressed by cardInteractionSource.collectIsPressedAsState()
         val cardScale by animateFloatAsState(
-            targetValue = if (isCardPressed) 0.98f else 1f,
+            targetValue = pressScaleValueForLogic(isPressed = isCardPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.CompactRowPressScale),
             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "upcomingCardScale",
         )
@@ -349,7 +352,7 @@ internal fun UpcomingEpisodeNotifyBell(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.12f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val confirmHaptic = rememberConfirmHaptic()
     Box(
         modifier = Modifier

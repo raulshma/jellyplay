@@ -47,6 +47,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 
 /**
  * The portrait detail body's VIRTUALIZED composition: instead of one
@@ -480,7 +481,10 @@ private fun DetailHeroPoster(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(posterShape)
-                    .graphicsLayer { alpha = scrollState.contentAlphaState.value },
+                    .graphicsLayer { alpha = scrollState.contentAlphaState.value }
+                    // Card→detail morph (decision 6): same key the grid
+                    // PosterCards pass, matching the landscape rail.
+                    .then(rememberSharedElementModifier("poster_${state.itemId}")),
                 contentScale = ContentScale.Crop,
             )
         }

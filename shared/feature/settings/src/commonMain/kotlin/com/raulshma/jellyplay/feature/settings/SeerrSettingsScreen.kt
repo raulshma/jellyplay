@@ -74,6 +74,8 @@ import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_advanced_discover
@@ -224,6 +226,8 @@ fun SeerrSettingsScreen(
     var activeDialog by remember { mutableStateOf<PickerState<*>?>(null) }
     var animateEntrance by remember { mutableStateOf(false) }
 
+    val entranceProgress = rememberDetailEntrance(start = animateEntrance)
+
     LaunchedEffect(Unit) {
         animateEntrance = true
     }
@@ -273,14 +277,14 @@ fun SeerrSettingsScreen(
         ) {
             // Header
             item {
-                AnimatedSettingsEntrance(index = 0, visible = animateEntrance) {
+                Box(modifier = Modifier.detailEntrance(progress = { entranceProgress.value }, itemIndex = 0)) {
                     SeerrHeader()
                 }
             }
 
             // Connection Group
             item {
-                AnimatedSettingsEntrance(index = 1, visible = animateEntrance) {
+                Box(modifier = Modifier.detailEntrance(progress = { entranceProgress.value }, itemIndex = 1)) {
                     SettingsGroup(
                         icon = Tabler.Outline.Server,
                         title = stringResource(Res.string.settings_server_connection),
@@ -355,7 +359,7 @@ fun SeerrSettingsScreen(
             // Features Group
             if (seerrActive) {
                 item {
-                    AnimatedSettingsEntrance(index = 2, visible = animateEntrance) {
+                    Box(modifier = Modifier.detailEntrance(progress = { entranceProgress.value }, itemIndex = 2)) {
                         SettingsGroup(
                             icon = Tabler.Outline.Puzzle,
                             title = stringResource(Res.string.settings_integration_features),
@@ -582,7 +586,7 @@ fun SeerrSettingsScreen(
 
                 // Regions Group
                 item {
-                    AnimatedSettingsEntrance(index = 3, visible = animateEntrance) {
+                    Box(modifier = Modifier.detailEntrance(progress = { entranceProgress.value }, itemIndex = 3)) {
                         SettingsGroup(
                             icon = Tabler.Outline.World,
                             title = stringResource(Res.string.settings_content_regions),
@@ -646,28 +650,6 @@ fun SeerrSettingsScreen(
         state = activeDialog,
         onDismiss = { activeDialog = null },
     )
-}
-
-@Composable
-private fun AnimatedSettingsEntrance(
-    index: Int,
-    visible: Boolean,
-    content: @Composable () -> Unit,
-) {
-    var itemVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(visible) {
-        if (visible) {
-            kotlinx.coroutines.delay(index * 35L)
-            itemVisible = true
-        }
-    }
-    AnimatedVisibility(
-        visible = itemVisible,
-        enter = fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
-                expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
-    ) {
-        content()
-    }
 }
 
 @Composable

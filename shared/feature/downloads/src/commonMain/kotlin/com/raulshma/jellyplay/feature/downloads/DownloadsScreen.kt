@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.feature.downloads
 import androidx.compose.animation.core.animateFloatAsState
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.lazyPlacementSpec
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,6 +81,8 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.feature.downloads.generated.resources.Res
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_action_clear_selection
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_suggestions_queued
@@ -504,11 +507,23 @@ fun DownloadsScreen(
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     val rows = currentRows
-                    if (rows == null) {
-                        // First (off-Main) rows derivation still in flight. Render
-                        // nothing here: an initial emptyList would flash the
-                        // category-empty state below while downloads exist.
-                    } else if (rows.isEmpty()) {
+                    FadeThroughAnimatedContent(
+                        targetState = when {
+                            rows == null -> "loading"
+                            rows.isEmpty() -> "empty"
+                            else -> "content"
+                        },
+                        label = "downloads",
+                    ) { face ->
+                    when (face) {
+                        "loading" -> {
+                            // First (off-Main) rows derivation still in flight:
+                            // a real loading face (never the empty state —
+                            // an initial emptyList would flash category-empty
+                            // while downloads exist).
+                            ScreenLoadingState(modifier = Modifier.fillMaxSize())
+                        }
+                        "empty" -> {
                         // A filter with nothing matching it (e.g. Series while only
                         // movies are downloaded) — category-empty, not the blank
                         // list; the armed section above carries "Arm a series", so
@@ -518,7 +533,9 @@ fun DownloadsScreen(
                             icon = Tabler.Outline.Download,
                             title = stringResource(Res.string.downloads_no_items_in_category),
                         )
-                    } else {
+                        }
+                        else -> {
+                        val rows = rows ?: return@FadeThroughAnimatedContent
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -580,8 +597,9 @@ fun DownloadsScreen(
                                 // episodes fade in (animateItem's defaults) instead of
                                 // snapping. Composition-safe: this runs inside the items
                                 // block's LazyItemScope.
+                                val placementSpec = lazyPlacementSpec()
                                 val entranceModifier = Modifier
-                                    .animateItem()
+                                    .animateItem(placementSpec = placementSpec)
                                     .detailEntrance(
                                         progress = { entrance.value },
                                         slideDivisor = 10f,
@@ -762,6 +780,8 @@ fun DownloadsScreen(
                                 }
                             }
                         }
+                    }
+                    }
                     }
 
                     // Selection-mode bottom action bar. The shared core/ui shell

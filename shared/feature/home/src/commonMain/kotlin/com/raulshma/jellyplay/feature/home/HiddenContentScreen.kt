@@ -412,7 +412,7 @@ private fun HiddenContentRowView(
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (expandable) {
-                    val expandFocusState = rememberTvFocusState(focusedScale = 1.12f)
+                    val expandFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                     Box(
                         modifier = Modifier
                             .size(32.dp)
@@ -433,7 +433,7 @@ private fun HiddenContentRowView(
                         )
                     }
                 }
-                val unhideFocusState = rememberTvFocusState(focusedScale = 1.12f)
+                val unhideFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                 Box(
                     modifier = Modifier
                         .size(32.dp)

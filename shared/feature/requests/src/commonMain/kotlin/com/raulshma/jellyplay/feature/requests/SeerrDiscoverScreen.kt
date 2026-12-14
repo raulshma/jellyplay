@@ -36,6 +36,7 @@ import com.composables.icons.tabler.outline.Bookmark
 import com.composables.icons.tabler.outline.Filter
 import com.composables.icons.tabler.outline.Inbox
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
@@ -167,7 +168,16 @@ fun SeerrDiscoverScreen(
                 onRefresh = { viewModel.refresh() },
                 modifier = Modifier.weight(1f),
             ) {
-                when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading && state.items.isEmpty() -> "loading"
+        state.error != null && state.items.isEmpty() -> "error"
+        state.items.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "seerrDiscover",
+) { extracted ->
+when {
                     state.isLoading && state.items.isEmpty() -> ScreenLoadingState()
                     state.error != null && state.items.isEmpty() -> ErrorScreen(
                         message = state.error ?: "",
@@ -184,6 +194,7 @@ fun SeerrDiscoverScreen(
                         onLoadMore = { viewModel.loadNextPage() },
                     )
                 }
+}
             }
         }
     }

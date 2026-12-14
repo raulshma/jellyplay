@@ -89,6 +89,7 @@ import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,11 +139,20 @@ fun AlbumDetailScreen(
             viewModel.refreshAlbum(albumId)
         },
     ) {
-    when {
-        viewModel.isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        viewModel.isLoading && viewModel.detail == null -> "loading"
+        viewModel.error != null && viewModel.detail == null -> "error"
+        viewModel.detail != null -> "content"
+        else -> "loading"
+    },
+    label = "albumDetail",
+) { extracted ->
+when {
+        viewModel.isLoading && viewModel.detail == null -> {
             ScreenLoadingState()
         }
-        viewModel.error != null -> {
+        viewModel.error != null && viewModel.detail == null -> {
             ErrorScreen(
                 message = viewModel.error!!.asText(),
                 onRetry = { viewModel.loadAlbum(albumId) },
@@ -174,7 +184,11 @@ fun AlbumDetailScreen(
                 )
             }
         }
+        else -> {
+            ScreenLoadingState()
+        }
     }
+}
     }
 }
 

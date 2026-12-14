@@ -66,6 +66,8 @@ import com.raulshma.jellyplay.navigation.components.ExpressiveFloatingNavigation
 import com.raulshma.jellyplay.navigation.components.MoreToggleIcon
 import androidx.tv.material3.MaterialTheme as TvMaterial3Theme
 import androidx.tv.material3.darkColorScheme as tvDarkColorScheme
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
 
 /**
  * The shell-wide parameter bundle (the HomeCallbacks / MusicNavActions
@@ -686,7 +688,7 @@ internal fun NavIcon(
     iconSize: Dp = 24.dp,
 ) {
     val scaleState = androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (selected) 1.15f else 1.0f,
+        targetValue = if (selected && !isReducedMotion()) AnimationTokens.SelectedIconScale else 1.0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "iconScale",
     )

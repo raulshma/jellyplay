@@ -9,6 +9,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
 import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -56,6 +57,8 @@ import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.JellyPlayExpressiveTitles
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_feature_download
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_feature_music
@@ -132,6 +135,8 @@ fun WelcomeStep(
         animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
         label = "welcomeFeaturesOffset",
     )
+
+    val entrance = rememberDetailEntrance(start = visible)
 
     val iconColor = MaterialTheme.colorScheme.onPrimaryContainer
     val glowColor = MaterialTheme.colorScheme.primaryContainer
@@ -230,6 +235,7 @@ fun WelcomeStep(
                             icon = icon,
                             text = stringResource(labelRes),
                             index = rowIndex * 2 + column,
+                            entrance = entrance,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -252,21 +258,9 @@ private fun StaggeredFeatureHighlight(
     icon: ImageVector,
     text: String,
     index: Int,
+    entrance: Animatable<Float, AnimationVector1D>,
     modifier: Modifier = Modifier,
 ) {
-    var visible by remember { mutableStateOf(false) }
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
-
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(index * AnimationTokens.StaggerDelayPerItem.toLong())
-        visible = true
-    }
-
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "featureAlpha_$index",
-    )
 
     // Tile: the icon sits in its own tinted well so each capability reads as
     // one unit at a glance rather than a line of text.
@@ -277,7 +271,7 @@ private fun StaggeredFeatureHighlight(
             .clip(ShapeCache.smooth16)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 16.dp, vertical = 16.dp)
-            .graphicsLayer { this.alpha = alpha },
+            .detailEntrance(progress = { entrance.value }, itemIndex = index),
     ) {
         Box(
             modifier = Modifier

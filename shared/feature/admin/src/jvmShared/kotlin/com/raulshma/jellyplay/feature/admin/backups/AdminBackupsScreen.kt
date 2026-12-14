@@ -49,6 +49,7 @@ import com.composables.icons.tabler.outline.Database
 import com.composables.icons.tabler.outline.Refresh
 import com.raulshma.jellyplay.core.model.BackupComponentOptions
 import com.raulshma.jellyplay.core.model.ServerBackup
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
@@ -188,7 +189,11 @@ fun AdminBackupsScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            when (val phase = state.loadPhase) {
+            FadeThroughAnimatedContent(
+                targetState = state.loadPhase,
+                label = "backups",
+            ) { phase ->
+            when (phase) {
                 AdminBackupsLoadPhase.Loading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
 
                 is AdminBackupsLoadPhase.Failed -> {
@@ -220,6 +225,7 @@ fun AdminBackupsScreen(
                         )
                     }
                 }
+            }
             }
         }
     }

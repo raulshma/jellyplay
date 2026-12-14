@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -84,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -143,6 +145,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -284,18 +289,16 @@ internal fun SearchScreen(
     val pagedResults = viewModel.pagedResults.collectAsLazyPagingItems()
     val refreshPhase = pagedResults.loadState.refresh.toPagedRefreshPhase()
 
-    // Result-set entrance generation (bumped by the leaf below): the id set
-    // is recreated per generation, so each result card plays its entrance
-    // exactly once per settled search — cards scrolled out and back inside
-    // one generation compose settled instead of replaying the fade. Mirrors
-    // the Library masonry's refreshGeneration threading.
+    // Result-set entrance generation (bumped by the leaf below): the shared
+    // entrance scalar is re-keyed per generation, so each settled search
+    // reveals once — cards scrolled out and back inside one generation
+    // compose settled instead of replaying the fade (decision 9).
     val entranceGeneration = remember { mutableIntStateOf(0) }
     SearchResultEntranceGeneration(
         pagedResults = pagedResults,
         viewModel = viewModel,
         generation = entranceGeneration,
     )
-    val entranceAnimatedIds = remember(entranceGeneration.intValue) { mutableSetOf<String>() }
 
     // Only persist the query to "Recent Searches" once the pager confirms a
     // non-empty result set for it. See [SearchHistoryRecorder] — the effect
@@ -453,6 +456,7 @@ internal fun SearchScreen(
                         MaterialTheme.motionScheme.slowSpatialSpec(),
                         initialOffsetY = { -40 },
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { -40 })
                 ) {
                     Row(
                         modifier = Modifier
@@ -542,8 +546,8 @@ internal fun SearchScreen(
                 // ── Active filters bar (dismissible glass tags) ──
                 AnimatedVisibility(
                     visible = hasActiveFilters,
-                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + expandVertically(),
-                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(),
+                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
                 ) {
                     // The shared active-filter bar (core:ui) over the canonical
                     // [LibraryFilters.activeTags] fold — the same fold the
@@ -567,6 +571,7 @@ internal fun SearchScreen(
                 AnimatedVisibility(
                     visible = pagedResults.itemCount > 0,
                     enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
                 ) {
                     Text(
                         text = pluralStringResource(Res.plurals.search_result_count, pagedResults.itemCount, pagedResults.itemCount),
@@ -1050,9 +1055,14 @@ internal fun SearchScreen(
                             // pagedAppendRung), but this renderer overlays refresh
                             // loading/error ON TOP of the settled grid instead of
                             // swapping rungs, fades its append footer in over a
-                            // gradient, and wraps each result in AnimatedSearchItem —
+                            // gradient, and wraps each result in the shared detailEntrance —
                             // none of which the shared grid variants compose.
                             // ── Library grid ──
+                            // One entrance scalar per settled generation
+                            // (decision 9): re-keyed by the generation so a
+                            // new result set replays the reveal once, while
+                            // scrolled-in cards compose settled at 1f.
+                            val entrance = key(entranceGeneration.intValue) { rememberDetailEntrance() }
                             TvFocusableGrid(
                                 itemCount = pagedResults.itemCount,
                                 // The shared bounds-safe paging key (Library's
@@ -1087,7 +1097,7 @@ internal fun SearchScreen(
                                     null
                                 }
                                 if (item != null) {
-                                    AnimatedSearchItem(itemId = item.id, animatedIds = entranceAnimatedIds) {
+                                    Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = index)) {
                                         val itemProgress = item.progressFraction()
                                         // Memoize the per-item URL + click lambda (LibraryScreen
                                         // already does this) so a results re-emit (paging,
@@ -1317,6 +1327,7 @@ private fun SearchInputBar(
             MaterialTheme.motionScheme.slowSpatialSpec(),
             initialOffsetY = { 40 },
         ),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { 40 })
     ) {
         DockedSearchBar(
             inputField = {
@@ -1450,45 +1461,6 @@ private fun SearchResultEntranceGeneration(
     }
 }
 
-@Composable
-private fun AnimatedSearchItem(
-    itemId: String,
-    animatedIds: MutableSet<String>,
-    content: @Composable () -> Unit,
-) {
-    // The entrance plays once per result generation: the hoisted set records
-    // each id when its card first animates, so a card re-entering view later
-    // (scroll-back after grid disposal) composes settled instead of replaying
-    // the fade. Set membership is only read here; the add happens in the
-    // effect coroutine, never during composition.
-    val alreadyAnimated = itemId in animatedIds
-    var visible by remember { mutableStateOf(alreadyAnimated) }
-    if (!alreadyAnimated) {
-        androidx.compose.runtime.LaunchedEffect(Unit) {
-            visible = true
-            animatedIds += itemId
-        }
-    }
-
-    val animationProgress by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "searchItemAnimation",
-    )
-
-    Box(
-        modifier = Modifier.graphicsLayer {
-            this.alpha = animationProgress
-            translationY = (1f - animationProgress) * 20f
-            val scale = 0.95f + (0.05f * animationProgress)
-            scaleX = scale
-            scaleY = scale
-        },
-    ) {
-        content()
-    }
-}
-
 /**
  * Discovery suggestions shown in the empty search state — a horizontal row of
  * the user's favorited/liked items surfaced in random order (mirrors the
@@ -1544,7 +1516,7 @@ private fun SuggestionSection(
                 item = item,
                 imageUrl = imageUrl,
                 onClick = { onItemClick(item) },
-                sharedElementKey = "suggestion_${item.id}",
+                sharedElementKey = "poster_${item.id}",
                 modifier = itemModifier.width(cardWidth),
             )
         }
@@ -1627,6 +1599,7 @@ private fun OfflineSearchCard(
             .fillMaxWidth()
             .aspectRatio(2f / 3f)
             .clip(ShapeCache.smooth12)
+            .then(rememberSharedElementModifier("poster_${item.id}"))
         if (!item.posterPath.isNullOrBlank()) {
             MediaImage(
                 url = item.posterPath!!,

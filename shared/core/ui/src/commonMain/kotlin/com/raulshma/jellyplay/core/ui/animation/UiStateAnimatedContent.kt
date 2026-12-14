@@ -34,12 +34,50 @@ fun <T : Any> UiStateAnimatedContent(
     idle: @Composable () -> Unit = loading,
     content: @Composable (T) -> Unit,
 ) {
+    FadeThroughAnimatedContent(
+        targetState = state,
+        modifier = modifier,
+        contentKey = { it::class },
+        label = "uiStateContent",
+    ) { branch ->
+        when (branch) {
+            JellyPlayViewModel.LoadingState.Idle -> idle()
+            JellyPlayViewModel.LoadingState.Loading -> loading()
+            is JellyPlayViewModel.LoadingState.Error -> error(branch)
+            is JellyPlayViewModel.LoadingState.Success -> content(branch.value)
+        }
+    }
+}
+
+/**
+ * The canonical in-screen state swap (ADR-0025 decision 10): fade-through
+ * on the effects tokens (enter default effects + a barely-perceptible
+ * 0.98 scale-in on the fast spatial spring, exit fast effects) — the same
+ * restrained profile [UiStateAnimatedContent] uses for its LoadingState
+ * branches. Specs come from [MaterialTheme.motionScheme], so the swap
+ * snaps under reduce-motion/performance-mode. [contentKey] decides when a
+ * new [targetState] replays the transition (branch identity by default —
+ * a fresh Success value of the same branch does not replay it).
+ *
+ * Adopt at every loading/empty/error/content seam and every non-hierarchical
+ * segment/tab/filter switch whose branches currently cut with a bare
+ * `when`/if — derive the face first (preserving the site's content-wins
+ * guards), then wrap the branches in this.
+ */
+@Composable
+fun <T> FadeThroughAnimatedContent(
+    targetState: T,
+    modifier: Modifier = Modifier,
+    contentKey: (T) -> Any? = { it },
+    label: String = "fadeThroughContent",
+    content: @Composable (T) -> Unit,
+) {
     // transitionSpec is not a composable scope — capture the specs here.
     val enterSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val exitSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val enterScaleSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     AnimatedContent(
-        targetState = state,
+        targetState = targetState,
         modifier = modifier,
         transitionSpec = {
             (
@@ -50,14 +88,9 @@ fun <T : Any> UiStateAnimatedContent(
                     )
                 ).togetherWith(fadeOut(animationSpec = exitSpec))
         },
-        contentKey = { it::class },
-        label = "uiStateContent",
-    ) { branch ->
-        when (branch) {
-            JellyPlayViewModel.LoadingState.Idle -> idle()
-            JellyPlayViewModel.LoadingState.Loading -> loading()
-            is JellyPlayViewModel.LoadingState.Error -> error(branch)
-            is JellyPlayViewModel.LoadingState.Success -> content(branch.value)
-        }
+        contentKey = contentKey,
+        label = label,
+    ) { state ->
+        content(state)
     }
 }

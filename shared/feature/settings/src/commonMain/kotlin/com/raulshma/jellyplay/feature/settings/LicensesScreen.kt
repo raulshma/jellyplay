@@ -42,6 +42,7 @@ import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_license_text_unavailable
@@ -72,7 +73,15 @@ fun LicensesScreen(
         onBack = onBack,
         backgroundColorState = backgroundColorState,
     ) {
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        viewModel.isLoading -> "loading"
+        viewModel.error != null -> "error"
+        else -> "content"
+    },
+    label = "licenses",
+) { extracted ->
+when {
             viewModel.isLoading -> LoadingScreen()
             viewModel.error != null -> ErrorScreen(message = viewModel.error!!)
             else -> {
@@ -103,6 +112,7 @@ fun LicensesScreen(
                 }
             }
         }
+}
     }
 
     selectedLibrary?.let { library ->

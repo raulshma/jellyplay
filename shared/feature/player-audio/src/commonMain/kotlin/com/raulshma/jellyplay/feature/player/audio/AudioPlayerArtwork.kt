@@ -62,6 +62,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.defaultContentSizeSpec
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -263,8 +264,8 @@ internal fun LyricsOverlay(
                     if (hasSyncedLyrics) {
                         AnimatedVisibility(
                             visible = showOffsetSlider,
-                            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + expandVertically(),
-                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(),
+                            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
                         ) {
                             Surface(
                                 shape = ShapeCache.smooth8,
@@ -454,6 +455,7 @@ internal fun AlbumArtwork(
 ) {
     val sharedTransitionScope = com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope.current
     val animatedVisibilityScope = com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope.current
+    val boundsSpec = sharedElementBoundsSpec()
 
     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
     val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
@@ -461,6 +463,7 @@ internal fun AlbumArtwork(
             Modifier.sharedElement(
                 rememberSharedContentState(key = "audio_player_album_art"),
                 animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> boundsSpec },
             )
         }
     } else Modifier

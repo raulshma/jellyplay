@@ -236,7 +236,7 @@ private fun MyMediaHiddenRow(
             )
         },
         trailingContent = {
-            val restoreFocusState = rememberTvFocusState(focusedScale = 1.12f)
+            val restoreFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
             Box(
                 modifier = Modifier
                     .size(32.dp)

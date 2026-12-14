@@ -4,7 +4,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,6 +87,9 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)@Composable
 fun UserSelectionScreen(
@@ -145,7 +150,11 @@ fun UserSelectionScreen(
         val spacing = adaptiveInfo.itemSpacing(isTv)
 
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            when (val state = loadState) {
+            FadeThroughAnimatedContent(
+                targetState = loadState,
+                label = "userSelection",
+            ) { state ->
+            when (state) {
                 is JellyPlayViewModel.LoadingState.Loading -> {
                     ScreenLoadingState(message = stringResource(Res.string.auth_loading_users))
                 }
@@ -164,6 +173,7 @@ fun UserSelectionScreen(
                         LaunchedEffect(Unit) {
                             if (isTv) firstItemFocusRequester.tryRequestFocus("user_first")
                         }
+                        val entrance = rememberDetailEntrance()
                         LazyColumn(
                             modifier = Modifier.fillMaxSize().tvFocusGroupRestorer(),
                             contentPadding = PaddingValues(
@@ -175,17 +185,7 @@ fun UserSelectionScreen(
                             verticalArrangement = Arrangement.spacedBy(spacing),
                         ) {
                             itemsIndexed(users, key = { _, it -> it.id }, contentType = { _, _ -> "user" }) { index, user ->
-                                val visible = remember { mutableStateOf(false) }
-                                LaunchedEffect(Unit) { visible.value = true }
-                                AnimatedVisibility(
-                                    visible = visible.value,
-                                    enter = fadeIn(
-                                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-                                    ) + slideInVertically(
-                                        initialOffsetY = { it / 10 },
-                                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                    ),
-                                ) {
+                                Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = index)) {
                                     UserCard(
                                         user = user,
                                         firstFocusModifier = if (index == 0) Modifier.focusRequester(firstItemFocusRequester) else Modifier,
@@ -233,6 +233,7 @@ fun UserSelectionScreen(
                 // and every callback outcome replaces it wholesale — but the
                 // sealed interface demands the arm for exhaustiveness.
                 is JellyPlayViewModel.LoadingState.Idle -> Unit
+            }
             }
 
             if (!isTv) {

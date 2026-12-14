@@ -58,6 +58,9 @@ import com.raulshma.jellyplay.core.ui.components.PasswordTextField
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -181,7 +184,16 @@ fun UserDetailScreen(
         onBack = onBack,
         backgroundColorState = backgroundColorState,
     ) {
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        state.error != null -> "error"
+        user != null && effectivePolicy != null -> "content"
+        else -> "loading"
+    },
+    label = "userDetail",
+) { extracted ->
+when {
             state.isLoading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
             state.error != null -> ErrorScreen(
                 message = state.error ?: stringResource(Res.string.admin_unknown_error),
@@ -216,6 +228,7 @@ fun UserDetailScreen(
                             firstTabFocusRequester = initialFocusRequester,
                         )
 
+                        val entrance = rememberDetailEntrance()
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
@@ -224,9 +237,7 @@ fun UserDetailScreen(
                         ) { page ->
                             // Lazy-load whatever aux data this tab needs, once.
                             LaunchedEffect(tabs[page]) { viewModel.loadAuxFor(tabs[page]) }
-                            // Staggered fade-and-rise reveal so the active tab's
-                            // content animates in (matches other admin detail screens).
-                            StaggeredSection(delayIndex = page) {
+                            Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = page)) {
                                 when (tabs[page]) {
                                     UserEditTab.PROFILE -> ProfileTab(
                                         name = effectiveName,
@@ -277,7 +288,9 @@ fun UserDetailScreen(
                     }
                 }
             }
-        }
+        
+            else -> ScreenLoadingState(modifier = Modifier.fillMaxSize())}
+}
     }
 }
 

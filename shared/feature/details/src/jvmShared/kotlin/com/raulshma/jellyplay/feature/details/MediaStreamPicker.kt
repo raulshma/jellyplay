@@ -54,6 +54,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.SelectionFillKind
 import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
 import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
 import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.shape
@@ -88,11 +89,10 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_subtitl
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_subtitle_track_format
 import org.jetbrains.compose.resources.stringResource
 
-// Per-index delay subtracted from the shared entrance progress. The driver
-// (rememberDetailEntranceProgress) animates to 1f + DETAIL_MAX_STAGGER_INDEX *
-// DETAIL_STAGGER_STEP so that the stagger only offsets each section's *start* —
-// every section still settles at exactly alpha 1. If this max is bumped, the
-// driver target must cover it too, otherwise high-index sections are left dim.
+// The shipped stagger step (the DEFAULT DetailStaggerStyle's step, mirrored
+// here as the outside-provider default). The shared driver is designsystem's
+// rememberDetailEntrance; the capped expressive stagger remaps the same
+// scalar per delayIndex (decision 9), so every section settles at alpha 1.
 internal const val DETAIL_STAGGER_STEP = 0.045f
 // Highest delayIndex the body uses: content sections run 0–14, the download
 // info footer (moved to the end of the body) is 15.
@@ -152,15 +152,12 @@ internal fun StaggeredDetailSection(
 ) {
     if (!visible) return
     // Stagger the entrance of each section against the single shared
-    // [LocalDetailEntrance] progress so the detail body reveals top-to-bottom
-    // rather than all at once. The stagger is a pure arithmetic offset (no
-    // per-section coroutine / animateFloatAsState), collapsing ~13 coroutines
-    // into the one driving the shared progress. The per-index step is the
-    // preference-scaled [LocalDetailStaggerStep] (the same value the driver's
-    // target covers — see MediaDetailBody).
-    val progress = LocalDetailEntrance.current
+    // entrance scalar so the detail body reveals top-to-bottom rather than
+    // all at once — Modifier.detailEntrance remaps the scalar per
+    // delayIndex (expressive dial only; restrained is synchronous, and the
+    // stagger-style preference rides as the fold's step input).
+    val entrance = LocalDetailEntranceProgress.current
     val staggerStep = LocalDetailStaggerStep.current
-    val sectionProgress = (progress - delayIndex * staggerStep).coerceIn(0f, 1f)
     // A section that mounts AFTER the shared cascade has finished is a late
     // enrichment landing (trailers/reviews/similar/…): the shared progress is
     // already 1, so without its own enter it would cut in at full alpha and
@@ -169,7 +166,7 @@ internal fun StaggeredDetailSection(
     // EXPANDS into place, sliding the sections below smoothly; the flattened
     // portrait list rides `animateItem` placement for the same arrival (see
     // DetailBodyItems), so the expand stays off there.
-    val landedLate = remember { progress >= 1f }
+    val landedLate = remember { entrance == null || entrance.value >= 1f }
     val seamlessExpand = LocalDetailSeamlessSectionExpand.current
     val seamlessEnter = landedLate && seamlessExpand
     val enter = if (seamlessEnter) {
@@ -196,10 +193,17 @@ internal fun StaggeredDetailSection(
         enter = enter,
         exit = androidx.compose.animation.ExitTransition.None,
     ) {
-        Box(modifier = Modifier.graphicsLayer {
-            alpha = sectionProgress
-            translationY = (1f - sectionProgress) * 24f
-        }) {
+        Box(
+            modifier = if (entrance != null) {
+                Modifier.detailEntrance(
+                    progress = { entrance.value },
+                    itemIndex = delayIndex,
+                    stepFraction = staggerStep,
+                )
+            } else {
+                Modifier
+            },
+        ) {
             content()
         }
     }
@@ -463,7 +467,7 @@ internal fun MediaInfoSection(
                             val isSelected = option.isSelected
                             val isTarget = isSelected || (options.none { it.isSelected } && index == 0)
                             val optionInteractionSource = remember { MutableInteractionSource() }
-                            val optionFocusState = rememberTvFocusState(focusedScale = 1.03f)
+                            val optionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -474,7 +478,7 @@ internal fun MediaInfoSection(
                                     )
                                     .pressScale(
                                         interactionSource = optionInteractionSource,
-                                        defaultScale = 0.97f,
+                                        defaultScale = AnimationTokens.RowPressScale,
                                         spec = MaterialTheme.motionScheme.fastEffectsSpec(),
                                     )
                                     .then(optionFocusState.focusModifier)

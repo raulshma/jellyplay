@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -188,6 +189,7 @@ internal fun LibraryHeaderSection(
                 MaterialTheme.motionScheme.defaultSpatialSpec(),
                 initialOffsetY = { -40 },
             ),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { -40 })
         ) {
             Row(
                 modifier = Modifier
@@ -302,6 +304,7 @@ internal fun LibraryHeaderSection(
                 MaterialTheme.motionScheme.defaultSpatialSpec(),
                 initialOffsetY = { 40 },
             ),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { 40 })
         ) {
             Column {
                 // Tighter lead-in (V-17): title + folder + filter + action
@@ -417,10 +420,10 @@ internal fun LibraryHeaderSection(
             visible = hasActiveFilters,
             enter = fadeIn(
                 MaterialTheme.motionScheme.fastEffectsSpec()
-            ) + expandVertically(),
+            ) + expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
             exit = fadeOut(
                 MaterialTheme.motionScheme.fastEffectsSpec()
-            ) + shrinkVertically(),
+            ) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
             // The shared active-filter bar (core:ui) over the
             // canonical [LibraryFilters.activeTags] fold — the same
@@ -443,6 +446,7 @@ internal fun LibraryHeaderSection(
         AnimatedVisibility(
             visible = itemCount > 0,
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
         ) {
             Text(
                 text = pluralStringResource(Res.plurals.library_item_count, itemCount, itemCount),

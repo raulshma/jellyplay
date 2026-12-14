@@ -145,7 +145,7 @@ internal fun SettingsGroup(
                 .fillMaxWidth()
                 .pressScale(
                     interactionSource = headerInteractionSource,
-                    defaultScale = 0.98f,
+                    defaultScale = AnimationTokens.CompactRowPressScale,
                     spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 )
                 .tvFocusIndicator(

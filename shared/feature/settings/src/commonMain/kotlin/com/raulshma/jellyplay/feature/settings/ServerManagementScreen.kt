@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -76,6 +78,8 @@ import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.core.ui.generated.resources.core_delete
@@ -211,6 +215,7 @@ fun ServerManagementScreen(
                 onAction = onAddServer,
             )
         } else {
+            val entrance = rememberDetailEntrance()
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -228,17 +233,7 @@ fun ServerManagementScreen(
                     )
                 }
                 itemsIndexed(servers, key = { _, it -> it.id }, contentType = { _, _ -> "server" }) { index, server ->
-                    val visible = remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) { visible.value = true }
-                    AnimatedVisibility(
-                        visible = visible.value,
-                        enter = fadeIn(
-                            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-                        ) + slideInVertically(
-                            initialOffsetY = { it / 10 },
-                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                        ),
-                    ) {
+                    Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = index)) {
                         ServerCard(
                             server = server,
                             isActive = server.id == activeServerId,
@@ -448,8 +443,8 @@ private fun ServerCard(
 
             AnimatedVisibility(
                 visible = isActive && isExpanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
+                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 Column(
                     modifier = Modifier

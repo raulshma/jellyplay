@@ -61,6 +61,7 @@ import com.raulshma.jellyplay.feature.livetv.components.LiveTvTabScaffold
 import com.raulshma.jellyplay.feature.livetv.components.payloadOrEmpty
 import com.composables.icons.tabler.outline.*
 import com.composables.icons.tabler.filled.*
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
 import com.raulshma.jellyplay.feature.livetv.generated.resources.livetv_no_channels_available
@@ -205,7 +206,10 @@ private fun ChannelCard(
             modifier = Modifier
                 .size(64.dp, 48.dp)
                 .clip(ShapeCache.smooth8)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                // Card→detail morph (decision 6): the channel logo flies
+                // into the detail header's logo slot (same key there).
+                .then(rememberSharedElementModifier("poster_${channel.id}")),
             contentAlignment = Alignment.Center,
         ) {
             if (imageUrl.isNotBlank()) {

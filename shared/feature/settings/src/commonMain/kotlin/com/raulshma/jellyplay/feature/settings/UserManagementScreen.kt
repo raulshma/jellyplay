@@ -4,7 +4,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +65,9 @@ import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import androidx.compose.foundation.shape.CircleShape
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_add_user
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_current_user_cd
@@ -118,7 +123,15 @@ fun UserManagementScreen(
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        isLoading && serverUsers.isEmpty() -> "loading"
+        serverUsers.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "userManagement",
+) { extracted ->
+when {
                 isLoading && serverUsers.isEmpty() -> {
                     com.raulshma.jellyplay.core.ui.components.LoadingScreen()
                 }
@@ -132,6 +145,7 @@ fun UserManagementScreen(
                     )
                 }
                 else -> {
+                    val entrance = rememberDetailEntrance()
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -147,17 +161,7 @@ fun UserManagementScreen(
                     ) {
                         itemsIndexed(serverUsers, key = { _, it -> it.id }, contentType = { _, _ -> "user" }) { index, user ->
                             val isCurrentUser = currentUser?.id == user.id
-                            val visible = remember { mutableStateOf(false) }
-                            LaunchedEffect(Unit) { visible.value = true }
-                            AnimatedVisibility(
-                                visible = visible.value,
-                                enter = fadeIn(
-                                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-                                ) + slideInVertically(
-                                    initialOffsetY = { it / 10 },
-                                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                ),
-                            ) {
+                            Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = index)) {
                                 UserManagementCard(
                                     user = user,
                                     isCurrentUser = isCurrentUser,
@@ -187,6 +191,7 @@ fun UserManagementScreen(
                     }
                 }
             }
+}
 
             if (!isTv) {
                 AnimatedVisibility(

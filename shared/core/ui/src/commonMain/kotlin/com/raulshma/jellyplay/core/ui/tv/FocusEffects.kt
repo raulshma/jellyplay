@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
 
 /**
  * Marquee delay helper — waits [delayMillis] after focus lands before enabling
@@ -28,6 +29,11 @@ fun Modifier.enableMarqueeOnFocus(
     focused: Boolean,
     delayMillis: Long = 500L,
 ): Modifier {
+    // Decision 13: the marquee is a decorative loop — under the reduced
+    // posture it never enables (text stays put/ellipsised, focus border
+    // intact). Gating must short-circuit before `basicMarquee()`: passing
+    // it a collapsing spec would not freeze its internal loop.
+    if (isReducedMotion()) return this
     if (!focused) return this
     var marqueeEnabled by remember { mutableStateOf(false) }
     LaunchedEffect(delayMillis) {

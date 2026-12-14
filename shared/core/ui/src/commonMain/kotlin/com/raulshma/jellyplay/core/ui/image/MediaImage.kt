@@ -37,6 +37,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.isOriginal
 import coil3.size.pxOrElse
+import com.raulshma.jellyplay.core.designsystem.theme.imageCrossfadeMillis
 import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_TIER_PX
 import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_THRESHOLD_PX
 import com.raulshma.jellyplay.core.model.ResolvedPerformanceConfig
@@ -283,6 +284,29 @@ fun mediaImageUrl(url: String, qualityCap: Int?): String {
     return "${url}${separator}quality=$qualityCap"
 }
 
+/**
+ * Per-request artwork model for the direct `AsyncImage` sites that cannot
+ * route through [MediaImage] (they observe load state/error themselves):
+ * the request carries the level-folded crossfade duration (decision 10)
+ * gated on the resolved posture's image-crossfade row, instead of the
+ * loader's process-fixed default. Null [url] yields a null model (renders
+ * nothing); callers keep their own blank/failed guards around the call.
+ */
+@Composable
+fun rememberArtworkRequest(url: String?): ImageRequest? {
+    val perfConfig = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current
+    val crossfadeMillis = if (perfConfig.imageCrossfade) imageCrossfadeMillis() else 0
+    val context = LocalPlatformContext.current
+    return remember(url, crossfadeMillis) {
+        url?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .crossfade(crossfadeMillis)
+                .build()
+        }
+    }
+}
+
 @Composable
 fun MediaImage(
     url: String,
@@ -344,6 +368,9 @@ fun MediaImage(
     // performance mode OR reduce motion" behavior). The blurHash gate above
     // stays a pure memory/quality optimization and ignores the motion fold.
     val effectiveCrossfade = if (perfConfig.imageCrossfade && !perfConfig.reducedMotion) crossfade else false
+    // Level-folded duration (decision 10): fast-effects token per dial,
+    // 0 when the gate above disables crossfade or posture suppresses it.
+    val crossfadeMillis = if (effectiveCrossfade) imageCrossfadeMillis() else 0
     val effectiveUrl = remember(url, qualityCap) { mediaImageUrl(url, qualityCap) }
     // Nothing to request at all: an empty primary URL with no fallback is a
     // slot whose artwork is known to be absent (an untagged person's portrait,
@@ -354,10 +381,10 @@ fun MediaImage(
     // "?quality=N", which is just as unfetchable.
     val hasUrl = remember(url, fallbackUrls) { url.isNotEmpty() || fallbackUrls.any { it.isNotEmpty() } }
     val context = LocalPlatformContext.current
-    val imageRequest = remember(effectiveUrl, effectiveSize, effectiveCrossfade, placeholderMemoryCacheKey) {
+    val imageRequest = remember(effectiveUrl, effectiveSize, crossfadeMillis, placeholderMemoryCacheKey) {
         val builder = ImageRequest.Builder(context)
             .data(effectiveUrl)
-            .crossfade(effectiveCrossfade)
+            .crossfade(crossfadeMillis)
             .size(effectiveSize)
         if (placeholderMemoryCacheKey != null) {
             builder.placeholderMemoryCacheKey(placeholderMemoryCacheKey)
@@ -406,7 +433,7 @@ fun MediaImage(
                 primaryRequest = imageRequest,
                 fallbackUrls = fallbackUrls,
                 effectiveSize = effectiveSize,
-                effectiveCrossfade = effectiveCrossfade,
+                crossfadeMillis = crossfadeMillis,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 colorFilter = colorFilter,
@@ -486,7 +513,7 @@ private fun FallbackAsyncImage(
     primaryRequest: ImageRequest,
     fallbackUrls: List<String>,
     effectiveSize: CoilSize,
-    effectiveCrossfade: Boolean,
+    crossfadeMillis: Int,
     contentDescription: String?,
     contentScale: ContentScale,
     colorFilter: ColorFilter?,
@@ -565,10 +592,10 @@ private fun FallbackAsyncImage(
         val currentRequest = if (imageState.currentIndex == 0) {
             primaryRequest
         } else {
-            remember(allUrls[imageState.currentIndex], effectiveSize, effectiveCrossfade) {
+            remember(allUrls[imageState.currentIndex], effectiveSize, crossfadeMillis) {
                 ImageRequest.Builder(context)
                     .data(allUrls[imageState.currentIndex])
-                    .crossfade(effectiveCrossfade)
+                    .crossfade(crossfadeMillis)
                     .size(effectiveSize)
                     .build()
             }

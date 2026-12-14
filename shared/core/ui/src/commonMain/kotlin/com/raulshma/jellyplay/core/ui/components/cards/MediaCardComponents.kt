@@ -72,6 +72,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import coil3.compose.LocalPlatformContext
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.progressFor
@@ -79,6 +80,8 @@ import com.raulshma.jellyplay.core.model.progressFor
 import com.raulshma.jellyplay.core.ui.animation.fastEffectsSpec
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.PhotoFolderPoster
 import com.raulshma.jellyplay.core.ui.image.mediaImageUrl
@@ -165,14 +168,14 @@ fun PlayButtonWithProgress(
     icon: ImageVector = Tabler.Outline.PlayerPlay,
     contentDescription: String = stringResource(Res.string.core_ui_play),
 ) {
-    val focusInteraction = rememberJellyFocusableInteraction(focusedScale = 1.15f)
+    val focusInteraction = rememberJellyFocusableInteraction(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     // Single animation toward the combined press × focus target; the animated
     // value is read only inside the graphicsLayer lambda below so animation
     // frames don't recompose the button.
     val scale = animateFloatAsState(
-        targetValue = (if (isPressed) 0.85f else 1f) * focusInteraction.scale,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.ButtonPressScale) * focusInteraction.scale,
         animationSpec = fastEffectsSpec(),
         label = "playBtnScale",
     )

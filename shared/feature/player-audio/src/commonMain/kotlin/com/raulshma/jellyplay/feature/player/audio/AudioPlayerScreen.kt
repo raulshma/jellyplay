@@ -85,6 +85,7 @@ import com.raulshma.jellyplay.feature.player.audio.sheets.SpeedPickerSheet
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import androidx.compose.ui.focus.FocusRequester
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 
@@ -176,7 +177,7 @@ fun AudioPlayerScreen(
     val artworkScaleSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     val contentFadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val swipeSpringSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val boundsSpec = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.geometry.Rect>()
+    val boundsSpec = sharedElementBoundsSpec()
 
     val isTv = LocalTvMode.current
     val playFocusRequester = remember { FocusRequester() }

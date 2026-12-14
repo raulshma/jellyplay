@@ -327,7 +327,7 @@ fun SubtitleStyleControls(
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 )
                 Spacer(Modifier.height(4.dp))
-                val fontRowFocus = rememberTvFocusState(focusedScale = 1.03f)
+                val fontRowFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -906,7 +906,7 @@ private fun ColorChip(
 ) {
     val isTv = LocalTvMode.current
     val alpha = if (enabled) 1f else 0.4f
-    val focusState = rememberTvFocusState(focusedScale = 1.15f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     Box(
         modifier = Modifier
             .size(if (isTv) 40.dp else 34.dp)

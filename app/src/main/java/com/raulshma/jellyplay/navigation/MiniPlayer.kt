@@ -65,6 +65,9 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
+import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
+import com.raulshma.jellyplay.core.ui.animation.pressScaleValueForLogic
 
 @Composable
 fun MiniPlayer(
@@ -151,7 +154,7 @@ fun MiniPlayer(
         val fallbackIconBg = iconButtonContainer
         val fallbackIconTint = MaterialTheme.colorScheme.onSurfaceVariant
 
-        val boundsSpec = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.geometry.Rect>()
+        val boundsSpec = sharedElementBoundsSpec()
         @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
         val sharedContainerModifier = if (sharedTransitionScope != null) {
             with(sharedTransitionScope) {
@@ -203,6 +206,7 @@ fun MiniPlayer(
                             Modifier.sharedElement(
                                 rememberSharedContentState(key = "audio_player_album_art"),
                                 animatedVisibilityScope = animatedVisibilityScope,
+                                boundsTransform = { _, _ -> boundsSpec },
                             )
                         }
                     } else Modifier
@@ -274,6 +278,7 @@ fun MiniPlayer(
                         Modifier.sharedElement(
                             rememberSharedContentState(key = "audio_player_play_pause"),
                             animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = { _, _ -> boundsSpec },
                         )
                     }
                 } else Modifier
@@ -284,6 +289,7 @@ fun MiniPlayer(
                         Modifier.sharedElement(
                             rememberSharedContentState(key = "audio_player_skip_next"),
                             animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = { _, _ -> boundsSpec },
                         )
                     }
                 } else Modifier
@@ -339,7 +345,7 @@ private fun AnimatedIconButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val iconFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.85f else 1f,
+        targetValue = pressScaleValueForLogic(isPressed = isPressed, reducedMotion = isReducedMotion(), defaultScale = AnimationTokens.MiniPlayerButtonPressScale),
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "miniPlayerButtonScale",
     )

@@ -1,8 +1,10 @@
 package com.raulshma.jellyplay.feature.shortcuts
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -67,6 +69,7 @@ import com.composables.icons.tabler.outline.Settings
 import com.composables.icons.tabler.outline.Shield
 import com.composables.icons.tabler.outline.Sparkles
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
@@ -77,6 +80,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.adaptive.itemSpacing
 import com.raulshma.jellyplay.core.ui.adaptive.settingsColumns
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
 import com.raulshma.jellyplay.core.ui.components.JellyPlayBackHandler
@@ -282,8 +286,8 @@ fun ShortcutsScreen(
             item(key = "search_row") {
                 AnimatedVisibility(
                     visible = isSearchActive,
-                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + slideInVertically(),
-                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(),
+                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + slideInVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
                 ) {
                     ShortcutSearchBar(
                         query = searchQuery,
@@ -301,7 +305,10 @@ fun ShortcutsScreen(
 
             // Category Filter Chips
             item(key = "filter_row") {
-                AnimatedVisibility(visible = filters.size > 1) {
+                AnimatedVisibility(visible = filters.size > 1,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+                ) {
                     ShortcutFilterRow(
                         filters = filters,
                         activeFilter = activeFilter,
@@ -316,7 +323,11 @@ fun ShortcutsScreen(
             // Empty State
             if (ShortcutListPolicy.isListEmpty(displayedCategories)) {
                 item(key = "empty_state") {
-                    when (val emptyState = ShortcutListPolicy.emptyStateFor(searchQuery)) {
+                    FadeThroughAnimatedContent(
+                        targetState = ShortcutListPolicy.emptyStateFor(searchQuery),
+                        label = "shortcutsEmpty",
+                    ) { emptyState ->
+                    when (emptyState) {
                         is ShortcutListPolicy.ShortcutEmptyState.NoResults -> ScreenEmptyState(
                             icon = Tabler.Outline.Search,
                             title = stringResource(Res.string.shortcuts_search_no_results, emptyState.query),
@@ -338,6 +349,7 @@ fun ShortcutsScreen(
                                 .fillMaxWidth()
                                 .height(320.dp),
                         )
+                    }
                     }
                 }
             } else {
@@ -607,7 +619,7 @@ private fun ShortcutCard(
     modifier: Modifier = Modifier,
 ) {
     val isTv = LocalTvMode.current
-    val focusState = rememberTvFocusState(focusedScale = 1.025f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val interactionSource = remember { MutableInteractionSource() }
     val shape = if (isTv) ShapeCache.smooth20 else ShapeCache.smooth16
 
@@ -620,7 +632,7 @@ private fun ShortcutCard(
             .fillMaxWidth()
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
             )
             .lightModeHairlineBorder(shape)

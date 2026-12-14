@@ -205,6 +205,7 @@ fun GroupedLibraryContent(
                     blurHash = item.blurHashes.primary,
                     onClick = memoizedClick,
                     modifier = itemModifier,
+                    sharedElementKey = "poster_${item.id}",
                 )
             } else {
                 GroupHeader(label = (row as GroupedRow.Header).label.orEmpty())

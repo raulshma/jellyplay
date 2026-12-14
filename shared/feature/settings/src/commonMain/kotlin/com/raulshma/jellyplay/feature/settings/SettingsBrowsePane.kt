@@ -29,6 +29,7 @@ import com.raulshma.jellyplay.core.ui.tv.input.onDpadKeyEvent
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -82,7 +83,8 @@ internal fun SettingsBrowsePane(
     onSignOut: (fromServer: Boolean) -> Unit,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
-        CompositionLocalProvider(LocalAnimateSettingsEntrance provides animateEntrance) {
+        val entranceProgress = rememberDetailEntrance(start = animateEntrance)
+        CompositionLocalProvider(LocalSettingsEntranceProgress provides entranceProgress) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()

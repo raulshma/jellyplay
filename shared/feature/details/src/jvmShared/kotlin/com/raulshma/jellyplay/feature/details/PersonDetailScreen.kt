@@ -2,7 +2,9 @@ package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +63,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.model.FilmographySort
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaQuickActionScope
@@ -163,25 +167,12 @@ private fun PersonFilmography(
                 }
         }
     }
-    // Hoisted grid state + seen-set so filmography cards animate in once per
-    // screen visit via a single list-level observer (no per-card effects).
+    // Hoisted grid state; the entrance is the shared one-scalar reveal
+    // (decision 9) — first-batch cards stagger on the expressive dial,
+    // scrolled-in cards compose settled.
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     val gridState = rememberLazyGridState(cacheWindow = defaultGridCacheWindow())
-    val animatedIds = remember { mutableStateMapOf<String, Unit>() }
-    LaunchedEffect(gridState, visibleFilmography) {
-        val knownIds = visibleFilmography.mapTo(HashSet(visibleFilmography.size * 2)) { it.id }
-        snapshotFlow {
-            gridState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
-                (info.key as? String)?.takeIf { it in knownIds && it !in animatedIds }
-            }
-        }
-            .distinctUntilChanged()
-            .collect { newlyVisibleIds ->
-                if (newlyVisibleIds.isNotEmpty()) {
-                    newlyVisibleIds.forEach { animatedIds[it] = Unit }
-                }
-            }
-    }
+    val entrance = rememberDetailEntrance()
 
     TvFocusableGrid(
         itemCount = visibleFilmography.size,
@@ -258,21 +249,13 @@ private fun PersonFilmography(
         },
     ) { index, itemModifier ->
         val item = visibleFilmography[index]
-        val isVisible by remember(item.id) { derivedStateOf { item.id in animatedIds } }
         val clickHandler = remember(item.id) { { onItemClick(item.id) } }
-        AnimatedVisibility(
-            visible = isVisible,
-            enter = fadeIn(
-                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-            ) + slideInVertically(
-                initialOffsetY = { it / 8 },
-                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-            ),
+        // The "as {Role}" subtitle rides under the poster in a cell
+        // wrapper — PosterCard itself stays subtitle-free for every other
+        // surface. No credit → no text, the card renders unchanged.
+        androidx.compose.foundation.layout.Column(
+            modifier = itemModifier.detailEntrance(progress = { entrance.value }, itemIndex = index),
         ) {
-            // The "as {Role}" subtitle rides under the poster in a cell
-            // wrapper — PosterCard itself stays subtitle-free for every other
-            // surface. No credit → no text, the card renders unchanged.
-            androidx.compose.foundation.layout.Column(modifier = itemModifier) {
                 PosterCard(
                     item = item,
                     // Keyed on the item (not its id) so a tag change re-keys.
@@ -283,6 +266,10 @@ private fun PersonFilmography(
                     // portrait card center-cropped them and decapitated
                     // faces at the card top. Episodes render 16:9.
                     aspectRatio = if (item.mediaType == MediaType.EPISODE) 16f / 9f else 2f / 3f,
+                    // Decision 6: portrait movie/series posters morph into
+                    // the detail poster; 16:9 episode stills keep the
+                    // fallback (their destination has no matching element).
+                    sharedElementKey = if (item.mediaType == MediaType.EPISODE) null else "poster_${item.id}",
                 )
                 val roleLabel = creditRoleLabel(credits[item.id])
                 if (roleLabel != null) {
@@ -297,7 +284,6 @@ private fun PersonFilmography(
                 }
             }
         }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

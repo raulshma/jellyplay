@@ -2,7 +2,6 @@ package com.raulshma.jellyplay.feature.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,6 +36,7 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ArrowDown
 import com.composables.icons.tabler.outline.ArrowUp
 import com.composables.icons.tabler.outline.Settings
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
@@ -311,8 +311,7 @@ private fun MoveButton(
         modifier = modifier
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
-                spec = snap(),
+                defaultScale = AnimationTokens.RowPressScale,
             )
             .tvFocusIndicator(tvFocusState, ShapeCache.smooth12),
         shape = ShapeCache.smooth12,

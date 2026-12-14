@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +65,8 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
+import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -168,6 +172,26 @@ internal fun ChannelDetailContent(
 @Composable
 private fun ChannelHeader(state: ChannelDetailUiState, onWatchLive: () -> Unit) {
     Column(Modifier.padding(top = 8.dp)) {
+        if (state.channelLogoUrl.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .size(width = 96.dp, height = 72.dp)
+                    .clip(ShapeCache.smooth8)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    // Destination half of the channel-card morph (decision 6).
+                    .then(rememberSharedElementModifier("poster_${state.channelId}")),
+                contentAlignment = Alignment.Center,
+            ) {
+                MediaImage(
+                    url = state.channelLogoUrl,
+                    contentDescription = state.channelName,
+                    blurHash = state.channelBlurHash,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(6.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         Text(
             text = state.channelName,
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),

@@ -93,6 +93,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 /**
  * Standalone playlists route — the deliberate chassis exception among the
@@ -160,7 +161,16 @@ fun PlaylistsScreen(
                 },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        loadErrorText != null && playlists.isEmpty() -> "error"
+        isLoading && playlists.isEmpty() -> "loading"
+        playlists.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "playlists",
+) { extracted ->
+when {
                     loadErrorText != null && playlists.isEmpty() -> {
                         ErrorScreen(
                             message = loadErrorText,
@@ -218,6 +228,7 @@ fun PlaylistsScreen(
                         }
                     }
                 }
+}
             }
 
             // Command/mutation errors surface as a dismissible banner over

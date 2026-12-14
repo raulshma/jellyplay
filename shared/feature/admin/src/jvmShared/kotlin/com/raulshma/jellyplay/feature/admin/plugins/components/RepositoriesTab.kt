@@ -46,6 +46,7 @@ import com.composables.icons.tabler.outline.Plus
 import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.PluginRepository
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -75,10 +76,13 @@ fun RepositoriesTab(
     var showAddDialog by remember { mutableStateOf(false) }
     val isTv = LocalTvMode.current
 
+    FadeThroughAnimatedContent(
+        targetState = if (isLoading && repositories.isEmpty()) "loading" else "content",
+        label = "repositoriesTab",
+    ) { extracted ->
     if (isLoading && repositories.isEmpty()) {
         ScreenLoadingState()
-        return
-    }
+    } else {
 
     LazyColumn(
         modifier = modifier
@@ -147,7 +151,9 @@ fun RepositoriesTab(
             },
         )
     }
-}
+
+    }
+    }}
 
 @Composable
 private fun RepositoryListItem(

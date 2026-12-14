@@ -84,6 +84,8 @@ import com.raulshma.jellyplay.feature.livetv.isAiringAt
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.livetv.components.RecordDialog
 import com.raulshma.jellyplay.feature.livetv.generated.resources.Res
@@ -142,7 +144,19 @@ fun EpgScreen(
             )
         },
     ) {
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        viewModel.isLoading && viewModel.channels.isEmpty() -> "loading"
+        viewModel.error != null && viewModel.channels.isEmpty() -> "error"
+        viewModel.channels.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "epg",
+) { extracted ->
+when {
+            viewModel.isLoading && viewModel.channels.isEmpty() -> {
+                ScreenLoadingState()
+            }
             viewModel.error != null && viewModel.channels.isEmpty() -> {
                 ErrorScreen(
                     message = viewModel.error!!.asText(),
@@ -179,6 +193,7 @@ fun EpgScreen(
                 }
             }
         }
+}
     }
 
     viewModel.recordDialog?.let { state ->

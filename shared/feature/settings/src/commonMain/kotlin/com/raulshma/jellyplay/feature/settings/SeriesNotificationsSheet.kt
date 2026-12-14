@@ -210,7 +210,7 @@ private fun SeriesNotificationRow(
             }
         },
         trailingContent = {
-            val removeFocusState = rememberTvFocusState(focusedScale = 1.12f)
+            val removeFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
             Box(
                 modifier = Modifier
                     .size(32.dp)

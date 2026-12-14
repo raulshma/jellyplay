@@ -56,6 +56,7 @@ import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tvFocusRestorer
 import com.raulshma.jellyplay.feature.admin.dashboard.components.ActiveSessionsSection
 import com.raulshma.jellyplay.core.model.SessionInfo
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.admin.dashboard.components.BroadcastDialog
 import com.raulshma.jellyplay.feature.admin.dashboard.components.LibraryStatsRow
 import com.raulshma.jellyplay.feature.admin.dashboard.components.QuickActionsSection
@@ -320,7 +321,15 @@ fun AdminDashboardScreen(
             }
         },
     ) {
-        when {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        state.error != null -> "error"
+        else -> "content"
+    },
+    label = "adminDashboard",
+) { extracted ->
+when {
             state.isLoading -> {
                 ScreenLoadingState(modifier = Modifier.fillMaxSize())
             }
@@ -376,6 +385,7 @@ fun AdminDashboardScreen(
                 )
             }
         }
+}
     }
 }
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
@@ -250,8 +251,8 @@ internal fun AlphabetJumpRail(
             // composes during the exit fade when the source is null.
             AnimatedVisibility(
                 visible = bubbleVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                 modifier = Modifier.align(Alignment.CenterStart),
             ) {
                 val bubbleSizePx = with(density) { BUBBLE_SIZE.toPx() }
@@ -311,7 +312,7 @@ private fun LetterItem(
     activeColor: Color,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.15f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
     val interactionSource = remember { MutableInteractionSource() }
     // Soft handoff when the active letter moves (scroll) or the drag bubble
     // passes through — the fisheye already glides, the color shouldn't snap.

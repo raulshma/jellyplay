@@ -21,6 +21,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.raulshma.jellyplay.core.designsystem.theme.imageCrossfadeMillis
 import kotlin.random.Random
 
 data class KenBurnsTransform(
@@ -61,10 +63,12 @@ fun KenBurnsImage(
     // short-lived ImageRequest/Size/data-wrapper objects per minute while the
     // screensaver was active. Coil dedupes by URL, so the rebuild was wasted.
     val context = LocalContext.current
-    val imageRequest = remember(imageUrl) {
+    val crossfadeMillis = if (com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.imageCrossfade) imageCrossfadeMillis() else 0
+    val imageRequest = remember(imageUrl, crossfadeMillis) {
         ImageRequest.Builder(context)
             .data(imageUrl)
             .size(1920, 1080)
+            .crossfade(crossfadeMillis)
             .build()
     }
 

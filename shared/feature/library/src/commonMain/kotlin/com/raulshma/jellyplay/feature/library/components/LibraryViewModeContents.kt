@@ -193,7 +193,12 @@ internal fun LibraryThumbContent(
                     progressPercent = itemProgress ?: 0f,
                     blurHash = item.blurHashes.backdrop ?: item.blurHashes.primary,
                     modifier = Modifier,
-                    sharedElementKey = "poster_${item.id}",
+                    // Decision 6: the thumb shows the BACKDROP when one
+                    // exists (16:9) — morphing that into the portrait
+                    // detail poster would be a wrong morph. Key only the
+                    // poster-artwork case; backdrop thumbs fall back to
+                    // the shared-axis nav transition.
+                    sharedElementKey = if (item.blurHashes.backdrop != null) null else "poster_${item.id}",
                 )
             }
         }
