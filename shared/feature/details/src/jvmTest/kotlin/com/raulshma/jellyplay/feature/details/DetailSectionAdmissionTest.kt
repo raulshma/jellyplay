@@ -623,6 +623,7 @@ class DetailSectionAdmissionTest {
             DetailSectionKind.SPECIAL_FEATURES to 13,
             DetailSectionKind.TMDB_REVIEWS to 14,
             DetailSectionKind.DOWNLOAD_FOOTER to 15,
+            DetailSectionKind.SEERR_SECTION_ERROR to 15,
         )
         assertEquals(expected.size, DetailSectionKind.entries.size, "unmapped DetailSectionKind entry")
         DetailSectionKind.entries.forEach { kind ->

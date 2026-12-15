@@ -1124,6 +1124,7 @@ internal object DetailSectionRegistry {
         SpecialFeaturesSectionModule,
         TmdbReviewsSectionModule,
         DownloadFooterSectionModule,
+        SeerrSectionErrorSectionModule,
     )
 
     /** The module owning [kind], or null for a hand-written section. */

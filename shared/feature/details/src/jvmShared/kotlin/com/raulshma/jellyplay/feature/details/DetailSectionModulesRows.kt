@@ -379,6 +379,34 @@ internal object SeerrSimilarSectionModule : DetailSectionModule {
     }
 }
 
+/**
+ * The SEERR_SECTION_ERROR section module: the load-failure warning rendered
+ * at the very bottom of the body (declared last) when Seerr is connected
+ * and a companion leg failed — the sections themselves admit nothing on
+ * failure, so without this row they would vanish silently.
+ */
+internal object SeerrSectionErrorSectionModule : DetailSectionModule {
+
+    override val kind: DetailSectionKind = DetailSectionKind.SEERR_SECTION_ERROR
+
+    override fun isAdmitted(
+        state: DetailContentState,
+        detail: MediaDetail,
+        showActionButtons: Boolean,
+        showMediaInfo: Boolean,
+    ): Boolean =
+        state.core.isSeerrConnected && !state.core.seerrSectionError.isNullOrBlank()
+
+    @Composable
+    override fun Content(scope: DetailSectionRenderScope) {
+        DetailSeerrSectionErrorSection(
+            delayIndex = kind.delayIndex,
+            state = scope.state,
+            bodyContentPad = scope.bodyContentPad,
+        )
+    }
+}
+
 internal object DownloadFooterSectionModule : DetailSectionModule {
 
     override val kind: DetailSectionKind = DetailSectionKind.DOWNLOAD_FOOTER

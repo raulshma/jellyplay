@@ -702,4 +702,6 @@
     <string name="detail_arr_grab_failed">无法获取该版本。请重试。</string>
     <string name="detail_arr_grab_cache_expired">服务器上的搜索结果已过期。请重新搜索后再获取。</string>
     <string name="detail_arr_downloading_time_left">剩余 %1$s</string>
+    <string name="detail_download_series_armed_short">已加入</string>
+    <string name="detail_seerr_section_error_title">无法加载 Seerr 区域</string>
 </resources>

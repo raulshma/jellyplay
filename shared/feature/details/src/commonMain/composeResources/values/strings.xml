@@ -123,6 +123,8 @@
     <string name="detail_download_series_arm_hint">Arm this series without downloading episodes. New episodes follow your auto-download setting.</string>
     <string name="detail_download_series_arm_action">Arm</string>
     <string name="detail_download_series_armed">Series armed — new episodes will follow your auto-download setting.</string>
+    <string name="detail_download_series_armed_short">Armed</string>
+    <string name="detail_seerr_section_error_title">Seerr sections could not be loaded</string>
     <string name="detail_option_hide_from_next_up">Hide from Next Up</string>
     <string name="detail_option_hide_from_continue_watching">Hide from Continue Watching</string>
     <string name="detail_option_show_in_next_up">Show in Next Up</string>

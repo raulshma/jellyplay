@@ -56,6 +56,7 @@ import com.raulshma.jellyplay.core.model.DownloadStatus
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.seriesIdForDetail
 import com.raulshma.jellyplay.core.model.PlaylistEntry
 import com.raulshma.jellyplay.core.model.PromotedRailSource
 import com.raulshma.jellyplay.core.model.isAudioType
@@ -649,19 +650,6 @@ internal fun rememberMediaOptions(
                         }
                     )
                 }
-            // Series download pulls media from the server, so it is offered only on a
-            // remote origin (offline mode cannot start a new transfer).
-            } else if (!isOffline && !isAudio && item != null && isSeries && seasons.isNotEmpty()) {
-                add(
-                    MediaOption(
-                        id = "download_series",
-                        label = if (isDownloadingSeries) labelDownloadingSeries else labelDownloadSeries,
-                        icon = Tabler.Outline.Download,
-                        enabled = !isDownloadingSeries,
-                    ) {
-                        onClose(); onDownloadSeries()
-                    }
-                )
             // Playlist download (the batch verb): every entry at the default
             // quality behind one storage-policy check — remote-only like the
             // series entry. Its id is deliberately not "download", so the
@@ -675,6 +663,27 @@ internal fun rememberMediaOptions(
                         enabled = !isDownloadingPlaylist,
                     ) {
                         onClose(); onDownloadPlaylist()
+                    }
+                )
+            }
+            // Series download pulls media from the server, so it is offered only on a
+            // remote origin (offline mode cannot start a new transfer). Independent
+            // of the single-item Download above (not else-if): a SEASON page has no
+            // download entry at all without it (a season carries no media sources),
+            // and an EPISODE page reached by opening a season showed only the
+            // single-episode Download — the sheet queues against the parent series
+            // (seriesIdForDetail) from all three series-scoped pages.
+            if (!isOffline && !isAudio && item != null &&
+                item.seriesIdForDetail != null && seasons.isNotEmpty()
+            ) {
+                add(
+                    MediaOption(
+                        id = "download_series",
+                        label = if (isDownloadingSeries) labelDownloadingSeries else labelDownloadSeries,
+                        icon = Tabler.Outline.Download,
+                        enabled = !isDownloadingSeries,
+                    ) {
+                        onClose(); onDownloadSeries()
                     }
                 )
             }

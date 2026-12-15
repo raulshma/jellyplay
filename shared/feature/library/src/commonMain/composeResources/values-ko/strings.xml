@@ -102,4 +102,5 @@
     <string name="random_picker_open">무작위 선택</string>
     <string name="random_picker_kind_collection">컬렉션</string>
     <string name="random_picker_kind_playlist">재생목록</string>
+    <string name="random_picker_no_containers">아직 재생목록이나 컬렉션이 없습니다</string>
 </resources>

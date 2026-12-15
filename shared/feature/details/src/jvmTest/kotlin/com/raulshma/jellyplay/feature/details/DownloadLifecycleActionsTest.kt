@@ -1233,6 +1233,52 @@ class DownloadLifecycleActionsTest {
         assertFalse(h.seriesArmed.value)
         warmJob.cancel()
     }
+
+    @Test
+    fun `armSeries from a season page writes the parent series id and name`() = runTest {
+        // A SEASON detail resolves to its parent series: the arm must land
+        // on the series id (not the season's own id) under the SERIES name,
+        // or the armed list would show the season label against a dead id.
+        val seasonDetail = MediaDetail(
+            item = MediaItem(
+                id = "season-1",
+                name = "Season 1",
+                mediaType = MediaType.SEASON,
+                seriesId = "series-1",
+                seriesName = "Series",
+            ),
+        )
+        val h = makeActions(scope = helperScope(), detail = seasonDetail)
+        coEvery { policyStore.manualArmSeries(any(), any()) } returns Unit
+
+        h.armSeries()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { policyStore.manualArmSeries("series-1", "Series") }
+    }
+
+    @Test
+    fun `seriesArmed mirrors the parent series arm row on a season page`() = runTest {
+        val seasonDetail = MediaDetail(
+            item = MediaItem(
+                id = "season-1",
+                name = "Season 1",
+                mediaType = MediaType.SEASON,
+                seriesId = "series-1",
+                seriesName = "Series",
+            ),
+        )
+        val armsFlow = MutableStateFlow(
+            listOf(SeriesDownloadArm(seriesId = "series-1", mode = AutoDownloadMode.FOLLOW_GLOBAL, seriesName = "Series")),
+        )
+        every { policyStore.observeArmedSeries() } returns armsFlow
+        val h = makeActions(scope = helperScope(), detail = seasonDetail)
+        val warmJob = launch { h.seriesArmed.collect { /* warm */ } }
+        advanceUntilIdle()
+
+        assertTrue(h.seriesArmed.value)
+        warmJob.cancel()
+    }
     // endregion
 
     // region loadDownloadSheetEpisodes — on-demand per-season cache + idempotency

@@ -215,6 +215,7 @@ class DetailSectionRegistryTest {
                 DetailSectionKind.SPECIAL_FEATURES,
                 DetailSectionKind.TMDB_REVIEWS,
                 DetailSectionKind.DOWNLOAD_FOOTER,
+                DetailSectionKind.SEERR_SECTION_ERROR,
             ),
             kinds,
         )
@@ -472,6 +473,7 @@ class DetailSectionRegistryTest {
                             seerrSimilar = listOf(
                                 SeerrSearchItem(id = 2, mediaType = "movie"),
                             ),
+                            seerrSectionError = "HTTP 500: boom",
                             specialFeatures = listOf(
                                 MediaItem(id = "sf1", name = "Extra", mediaType = MediaType.MOVIE),
                             ),

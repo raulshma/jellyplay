@@ -189,7 +189,9 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_section
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_items
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_more_like_this
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_airing_next
+import com.composables.icons.tabler.outline.AlertTriangle
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_seerr_recommendations
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_seerr_section_error_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_seerr_similar
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_special_features
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_tracks
@@ -3005,6 +3007,64 @@ internal fun DetailSeerrRowSection(
             onSeerrRequest = callbacks.seerr.onSeerrRequest,
             onNavigate = callbacks.navigation.onNavigate,
         )
+    }
+}
+
+/**
+ * The Seerr load-failure row at the very bottom of the body (declared last
+ * in the section registry): a warning-sign disc beside the section title
+ * and the failure's own message, so a connected-but-failing Seerr explains
+ * itself instead of its sections silently vanishing. Rendered only when
+ * [DetailUiState.seerrSectionError] carries a message (the module's
+ * admission re-checks the connected gate).
+ */
+@Composable
+internal fun DetailSeerrSectionErrorSection(
+    delayIndex: Int,
+    state: DetailContentState,
+    bodyContentPad: Dp,
+) {
+    val error = state.core.seerrSectionError ?: return
+    StaggeredDetailSection(visible = true, delayIndex = delayIndex) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = bodyContentPad, vertical = 8.dp)
+                .clip(ShapeCache.smooth12)
+                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.errorContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Tabler.Outline.AlertTriangle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.detail_seerr_section_error_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

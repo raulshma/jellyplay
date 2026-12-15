@@ -39,6 +39,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.model.seriesIdForDetail
 import com.raulshma.jellyplay.core.model.seerr.IssueModal
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrIssueReportSheet
 import com.raulshma.jellyplay.core.model.MediaQuickActionScope
@@ -1382,7 +1383,12 @@ fun MediaDetailScreen(
         }
 
         val detailItem = detail?.item
-        if (dialogSession.showSeriesDownloadSheet && detailItem?.mediaType == MediaType.SERIES) {
+        // A SEASON or EPISODE page hosts the same sheet over its parent
+        // series' catalogue (session.seriesId resolves through the same
+        // fold), so the ⋮ "Download Series" entry offered there actually
+        // opens. The predicate is the fold itself — no second hand-spelling
+        // of the series-scoped types.
+        if (dialogSession.showSeriesDownloadSheet && detailItem?.seriesIdForDetail != null) {
             val downloadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             // Sheet-scoped full-state collect — these fields ride the
             // sheet cache, not the slim root projection; this subscription
