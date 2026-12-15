@@ -362,7 +362,7 @@ private fun DownloadTab(
                 ) { index, sub ->
                     SubtitleDownloadItem(
                         subtitle = sub,
-                        isLast = index == subtitles.lastIndex,
+                        index = index,
                         itemCount = subtitles.size,
                         status = downloadingSubtitles[sub.id],
                         onDownload = { onDownload(sub) },
@@ -377,7 +377,7 @@ private fun DownloadTab(
 @Composable
 private fun SubtitleDownloadItem(
     subtitle: RemoteSubtitleInfo,
-    isLast: Boolean,
+    index: Int,
     itemCount: Int,
     status: SubtitleDownloadStatus?,
     onDownload: () -> Unit,
@@ -395,7 +395,7 @@ private fun SubtitleDownloadItem(
         selected = false,
         onClick = onDownload,
         enabled = !isDownloadActive,
-        shape = pickerRowShape(itemCount = itemCount, isLast = isLast),
+        shape = pickerRowShape(index = index, itemCount = itemCount),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -740,7 +740,7 @@ private fun LegacySearchResults(
             ) { index, sub ->
                 SubtitleDownloadItem(
                     subtitle = sub,
-                    isLast = index == results.lastIndex,
+                    index = index,
                     itemCount = results.size,
                     status = downloadingSubtitles[sub.id],
                     onDownload = { onDownload(sub) },
@@ -806,7 +806,7 @@ private fun ProviderSearchResults(
                     ) { index, r ->
                         ProviderSubtitleRow(
                             result = r,
-                            isLast = index == visible.lastIndex,
+                            index = index,
                             itemCount = visible.size,
                             status = downloadingSubtitles[providerSubtitleRowKey(r.provider, r.id)],
                             onDownload = { onDownload(r) },
@@ -926,7 +926,7 @@ private fun providerDisplayName(kind: SubtitleProviderKind): String = kind.local
 @Composable
 private fun ProviderSubtitleRow(
     result: SubtitleSearchResult,
-    isLast: Boolean,
+    index: Int,
     itemCount: Int,
     status: SubtitleDownloadStatus?,
     onDownload: () -> Unit,
@@ -943,7 +943,7 @@ private fun ProviderSubtitleRow(
         selected = false,
         onClick = onDownload,
         enabled = !isDownloadActive,
-        shape = pickerRowShape(itemCount = itemCount, isLast = isLast),
+        shape = pickerRowShape(index = index, itemCount = itemCount),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -173,7 +173,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.TrackPickerSection(
                 val isTarget = isSelected || (tracks.none { it.isSelected } && isFirst)
                 TrackItem(
                     track = track,
-                    isLast = index == tracks.lastIndex,
+                    index = index,
                     itemCount = tracks.size,
                     onSelect = {
                         onSelect(track)
@@ -193,7 +193,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.TrackPickerSection(
 @Composable
 private fun TrackItem(
     track: TrackOption,
-    isLast: Boolean,
+    index: Int,
     itemCount: Int,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -201,7 +201,7 @@ private fun TrackItem(
     TvFocusableOptionRow(
         selected = track.isSelected,
         onClick = onSelect,
-        shape = pickerRowShape(itemCount = itemCount, isLast = isLast),
+        shape = pickerRowShape(index = index, itemCount = itemCount),
         modifier = modifier,
     ) {
         val displayLabel = when {

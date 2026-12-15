@@ -475,7 +475,7 @@ private fun ServerCountRow(
                             index = index,
                             count = servers.size,
                             outerRadius = 16.dp,
-                            innerRadius = 10.dp,
+                            innerRadius = 0.dp,
                         ),
                     )
                 }

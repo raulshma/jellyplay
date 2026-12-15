@@ -187,10 +187,8 @@ fun SettingListItem(
 ) {
     // Inside a SettingsItemList, pick up the auto-incrementing index and the
     // caller-supplied total so call sites stop passing index/count by hand.
-    val listIndex = LocalSettingsItemIndex.current
-    val resolvedIndex = listIndex?.value ?: index
-    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
-    if (listIndex != null) listIndex.intValue += 1
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (LocalSettingsItemIndex.current != null) LocalSettingsItemCount.current else count
     SettingListItemImpl(
         icon = icon,
         title = title,
@@ -383,10 +381,8 @@ fun SettingToggleItem(
     onCheckedChange: (Boolean) -> Unit,
     onClick: (() -> Unit)? = null,
 ) {
-    val listIndex = LocalSettingsItemIndex.current
-    val resolvedIndex = listIndex?.value ?: index
-    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
-    if (listIndex != null) listIndex.intValue += 1
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (LocalSettingsItemIndex.current != null) LocalSettingsItemCount.current else count
     SettingToggleItemImpl(
         icon = icon,
         title = title,

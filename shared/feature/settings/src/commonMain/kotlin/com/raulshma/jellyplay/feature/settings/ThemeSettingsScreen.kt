@@ -31,7 +31,6 @@ import com.raulshma.jellyplay.core.ui.model.localizedDisplayName
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
-import com.raulshma.jellyplay.core.ui.components.ConsumeSettingsItemIndex
 import com.raulshma.jellyplay.core.ui.components.SettingsItemList
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
@@ -448,7 +447,8 @@ internal fun AppearanceThemeGroup(
             // on AppearanceRows): variant/theme-state gates the
             // admission vocabulary does not carry.
             if (themeVariant.accentOptions() != null) {
-                ConsumeSettingsItemIndex()
+                // The picker consumes its own SettingsItemList slot (grouped
+                // shape included) — no manual index advance here.
                 com.raulshma.jellyplay.core.ui.components.VariantAccentPicker(
                     variant = themeVariant,
                     isDark = effectiveDarkForSwatches,
@@ -459,7 +459,6 @@ internal fun AppearanceThemeGroup(
                 )
             }
             if (themeVariant == ThemeVariant.STANDARD) {
-                ConsumeSettingsItemIndex()
                 com.raulshma.jellyplay.core.ui.components.AccentColorPicker(
                     selectedSwatch = preferences.accentColorSwatch,
                     // Preview the shade the applied scheme uses (effective
@@ -467,7 +466,6 @@ internal fun AppearanceThemeGroup(
                     isDark = effectiveDarkForSwatches,
                     onSwatchSelected = { viewModel.edit { scope -> scope.appearance.setAccentColorSwatch(it) } },
                 )
-                ConsumeSettingsItemIndex()
                 com.raulshma.jellyplay.core.ui.components.ColorStylePicker(
                     selectedStyle = preferences.colorStyle,
                     onStyleSelected = { viewModel.edit { scope -> scope.appearance.setColorStyle(it) } },

@@ -120,7 +120,7 @@ fun SeasonEpisodeRow(
             index = index,
             count = count,
             outerRadius = 14.dp,
-            innerRadius = 8.dp,
+            innerRadius = 0.dp,
         )
 
         val episodeBgColor by animateColorAsState(

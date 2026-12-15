@@ -57,13 +57,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilityMatrix
 import androidx.compose.ui.draw.clip
 import com.composables.icons.tabler.Tabler
@@ -669,6 +666,8 @@ fun LanguageSettingsScreen(
                     SubtitleCustomColorRow(
                         customArgb = preferences.subtitleStyle.fontColorArgb,
                         fallbackColor = preferences.subtitleStyle.fontColor,
+                        index = 0,
+                        count = SubtitleColor.entries.size + 1,
                         onClick = {
                             activeDialog = LanguageSettingsDialog.None
                             hexPickerTarget = SubtitleColorTarget.TEXT
@@ -678,6 +677,7 @@ fun LanguageSettingsScreen(
                 SubtitleColorSheetList(
                     selectedColor = preferences.subtitleStyle.fontColor,
                     customArgb = preferences.subtitleStyle.fontColorArgb,
+                    indexOffset = if (supportsCustomSubtitleColors) 1 else 0,
                     onSelect = { color ->
                         val current = preferences.subtitleStyle
                         viewModel.edit { scope ->
@@ -705,6 +705,8 @@ fun LanguageSettingsScreen(
                     SubtitleCustomColorRow(
                         customArgb = preferences.subtitleStyle.backgroundColorArgb,
                         fallbackColor = preferences.subtitleStyle.backgroundColor,
+                        index = 0,
+                        count = SubtitleColor.entries.size + 1,
                         onClick = {
                             activeDialog = LanguageSettingsDialog.None
                             hexPickerTarget = SubtitleColorTarget.BACKGROUND
@@ -714,6 +716,7 @@ fun LanguageSettingsScreen(
                 SubtitleColorSheetList(
                     selectedColor = preferences.subtitleStyle.backgroundColor,
                     customArgb = preferences.subtitleStyle.backgroundColorArgb,
+                    indexOffset = if (supportsCustomSubtitleColors) 1 else 0,
                     onSelect = { color ->
                         val current = preferences.subtitleStyle
                         viewModel.edit { scope ->
@@ -824,9 +827,13 @@ fun LanguageSettingsScreen(
 private fun SubtitleCustomColorRow(
     customArgb: Int?,
     fallbackColor: SubtitleColor,
+    index: Int,
+    count: Int,
     onClick: () -> Unit,
 ) {
-    val shape = LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8)
+    // The custom row heads the preset list below it — one grouped list, so
+    // it rounds only its top corners and the presets shift down one slot.
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     Row(
         modifier = Modifier
@@ -873,6 +880,8 @@ private fun SubtitleColorSheetList(
     selectedColor: SubtitleColor,
     customArgb: Int?,
     onSelect: (SubtitleColor) -> Unit,
+    indexOffset: Int = 0,
+    totalCount: Int = SubtitleColor.entries.size + indexOffset,
 ) {
     LazyColumn(
         // KMP replacement for the Android-only LocalConfiguration.screenHeightDp:
@@ -885,7 +894,7 @@ private fun SubtitleColorSheetList(
     ) {
         itemsIndexed(SubtitleColor.entries, key = { _, color -> color.name }, contentType = { _, _ -> "color" }) { index, color ->
             val selected = color == selectedColor && customArgb == null
-            val shape = LocalThemeAppearance.current.groupedShape(index, SubtitleColor.entries.size)
+            val shape = LocalThemeAppearance.current.groupedShape(index + indexOffset, totalCount, innerRadius = 0.dp)
             val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
             Row(
                 modifier = Modifier

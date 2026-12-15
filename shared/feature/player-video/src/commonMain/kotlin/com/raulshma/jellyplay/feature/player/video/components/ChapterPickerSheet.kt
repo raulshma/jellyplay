@@ -89,7 +89,7 @@ internal fun ChapterPickerSheet(
                     chapter = chapter,
                     imageUrl = chapterImages.getOrNull(index),
                     isCurrentChapter = isCurrentChapter,
-                    isLast = index == chapters.lastIndex,
+                    index = index,
                     itemCount = chapters.size,
                     onSelect = { onSelect(chapter.startPositionTicks) },
                     modifier = Modifier.ifElse(isTarget, Modifier.focusRequester(focusRequester)),
@@ -104,7 +104,7 @@ private fun ChapterItem(
     chapter: ChapterInfo,
     imageUrl: String?,
     isCurrentChapter: Boolean,
-    isLast: Boolean,
+    index: Int,
     itemCount: Int,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -114,7 +114,7 @@ private fun ChapterItem(
     TvFocusableOptionRow(
         selected = isCurrentChapter,
         onClick = onSelect,
-        shape = pickerRowShape(itemCount = itemCount, isLast = isLast),
+        shape = pickerRowShape(index = index, itemCount = itemCount),
         modifier = modifier,
     ) {
         ChapterThumbnail(

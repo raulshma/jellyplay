@@ -61,12 +61,16 @@ internal val ZeroCornerShape: Shape = RoundedCornerShape(0.dp)
  * Grouped-list shape: plain outer corners + square joins on the shape scale
  * (Minimal), else the legacy [expressiveListShape] (which itself squares off
  * under SQUARE variants via ShapeCache's active-corner mirror).
+ *
+ * The join default is square ([innerRadius] 0): only the first/last rows of
+ * a group carry outer corners (a lone row carries all four) — a rounded
+ * join on a between row reads as a stray floating card inside the group.
  */
 fun ThemeAppearance.groupedShape(
     index: Int,
     count: Int,
     outerRadius: Dp = 22.dp,
-    innerRadius: Dp = 8.dp,
+    innerRadius: Dp = 0.dp,
 ): Shape = if (corners.useShapeScale) {
     plainGroupedShape(index, count, corners.radii.medium)
 } else {

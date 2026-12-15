@@ -224,13 +224,10 @@ internal fun TvOptionRowLabel(
 }
 
 /**
- * Grouped-list row shape shared by the chapter/track/subtitle lists: a lone
- * row is fully rounded `smooth16`, the last row of [itemCount] gets the
- * expressive outer-corner treatment, rows in between stay `smooth8`.
+ * Grouped-list row shape shared by the chapter/track/subtitle lists: only
+ * the first/last row of [itemCount] rounds its outer corners (a lone row
+ * rounds all four); rows in between get square joins.
  */
 @Composable
-internal fun pickerRowShape(itemCount: Int, isLast: Boolean): Shape = when {
-    itemCount == 1 -> ShapeCache.smooth16
-    isLast -> LocalThemeAppearance.current.groupedShape(itemCount - 1, itemCount)
-    else -> ShapeCache.smooth8
-}
+internal fun pickerRowShape(index: Int, itemCount: Int): Shape =
+    LocalThemeAppearance.current.groupedShape(index, itemCount, innerRadius = 0.dp)

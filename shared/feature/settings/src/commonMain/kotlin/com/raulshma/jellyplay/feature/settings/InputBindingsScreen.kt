@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
@@ -237,7 +238,11 @@ fun InputBindingsScreen(
         highlightSettingId = highlightId,
         highlightGroups = highlightGroups,
     ) { activePicker ->
-        items(items, key = { it.key }, contentType = { it.contentType }) { item ->
+        // Contiguous Row/AddShortcut items under a section header form one
+        // grouped block: slot each row within its run so only the run's
+        // first/last rows round their outer corners (square joins between).
+        val runBounds = inputBindingRunBounds(items)
+        itemsIndexed(items, key = { _, it -> it.key }, contentType = { _, it -> it.contentType }) { position, item ->
             // The 4dp inter-row gap SettingsGroup gives its rows — this
             // screen emits rows as bare lazy items, so it carries the same
             // spacing itself.
@@ -276,6 +281,8 @@ fun InputBindingsScreen(
                         actionLabels = actionLabels,
                         highlighted = item.row.binding.id == highlightId,
                         locked = state.bindingsLocked,
+                        index = runBounds.getValue(position).first,
+                        count = runBounds.getValue(position).second,
                         viewModel = viewModel,
                         activePicker = activePicker,
                     )
@@ -284,6 +291,8 @@ fun InputBindingsScreen(
                         icon = Tabler.Outline.Plus,
                         title = stringResource(Res.string.settings_input_bindings_add_shortcut),
                         subtitle = stringResource(Res.string.settings_input_bindings_add_shortcut_subtitle),
+                        index = runBounds.getValue(position).first,
+                        count = runBounds.getValue(position).second,
                         onClick = { showCaptureDialog = true },
                     )
 
@@ -395,6 +404,34 @@ private fun buildInputBindingsLayout(
         if (spec.key == InputBindingsSection.KEYBOARD && !bindingsLocked) add(InputBindingsItem.AddShortcut)
     }
     if (queryActive && !anyRow) add(InputBindingsItem.EmptyResult)
+}
+
+/**
+ * The grouped-slot fold over the layout plan: every maximal run of
+ * contiguous [InputBindingsItem.Row] / [InputBindingsItem.AddShortcut]
+ * items (one section's rows under its header) maps its plan positions to
+ * (slot index, run count) — the pair the canonical rows shape themselves
+ * by, so only a run's first/last rows round their outer corners.
+ */
+private fun inputBindingRunBounds(items: List<InputBindingsItem>): Map<Int, Pair<Int, Int>> {
+    val bounds = mutableMapOf<Int, Pair<Int, Int>>()
+    var i = 0
+    while (i < items.size) {
+        if (items[i] is InputBindingsItem.Row || items[i] is InputBindingsItem.AddShortcut) {
+            var end = i
+            while (end + 1 < items.size &&
+                (items[end + 1] is InputBindingsItem.Row || items[end + 1] is InputBindingsItem.AddShortcut)
+            ) {
+                end++
+            }
+            val count = end - i + 1
+            for (slot in i..end) bounds[slot] = (slot - i) to count
+            i = end + 1
+        } else {
+            i++
+        }
+    }
+    return bounds
 }
 
 // ── Header: search + gesture-mode preset chips ───────────────────────────
@@ -671,6 +708,8 @@ private fun BindingRow(
     actionLabels: Map<PlayerAction, String>,
     highlighted: Boolean,
     locked: Boolean,
+    index: Int,
+    count: Int,
     viewModel: InputBindingsViewModel,
     activePicker: MutableState<PickerState<*>?>,
 ) {
@@ -688,6 +727,8 @@ private fun BindingRow(
             checked = binding.enabled,
             highlighted = highlighted,
             enabled = !locked,
+            index = index,
+            count = count,
             onCheckedChange = { enabled ->
                 if (!locked) viewModel.setBindingEnabled(binding.id, enabled)
             },
