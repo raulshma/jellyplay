@@ -18,13 +18,16 @@ import com.raulshma.jellyplay.core.data.remote.RemoteControlReceiver
 import com.raulshma.jellyplay.core.data.remote.RemoteNavigationBridge
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepository
+import com.raulshma.jellyplay.core.datastore.SeerrPreferencesStore
 import com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore
 import com.raulshma.jellyplay.core.datastore.home.HomeDiscoveryStore
 import com.raulshma.jellyplay.core.datastore.navigation.NavigationStore
 import com.raulshma.jellyplay.core.datastore.playback.PlaybackStore
 import com.raulshma.jellyplay.core.datastore.runtime.AppRuntimeStateStore
 import com.raulshma.jellyplay.core.datastore.screensaver.ScreensaverStore
+import com.raulshma.jellyplay.core.datastore.security.SecurityStore
 import com.raulshma.jellyplay.core.model.SessionRestoreMode
+import com.raulshma.jellyplay.core.model.deeplink.ExternalUrlConfig
 import com.raulshma.jellyplay.core.model.remote.RemoteFocusDirection
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.network.websocket.JellyfinWebSocketClient
@@ -45,6 +48,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -211,6 +215,7 @@ internal class DesktopShellServices(
     val fetchResumeSnapshot: suspend () -> SessionRestorationSnapshot? = { null },
     val readSessionRestoreDismissal: suspend () -> String? = { null },
     val persistSessionRestoreDismissal: suspend (SessionRestorationSnapshot) -> Unit = {},
+    val readDeepLinkGate: suspend () -> DesktopLinkGate = { DesktopLinkGate() },
 ) {
     /** The shared session-policy wiring — see class KDoc. */
     val sessionController = ShellSessionController(
@@ -437,6 +442,8 @@ internal fun rememberDesktopShellServices(
     // have no resume data to find).
     val playbackStore: PlaybackStore = koinInject()
     val libraryApiClient: LibraryApiClient = koinInject()
+    val securityStore: SecurityStore = koinInject()
+    val seerrPreferencesStore: SeerrPreferencesStore = koinInject()
 
     val services = remember(
         scope,
@@ -463,6 +470,8 @@ internal fun rememberDesktopShellServices(
         offlineModeManager,
         playbackStore,
         libraryApiClient,
+        securityStore,
+        seerrPreferencesStore,
     ) {
         DesktopShellServices(
             scope = scope,
@@ -498,6 +507,22 @@ internal fun rememberDesktopShellServices(
             readSessionRestoreDismissal = { playbackStore.sessionRestoreDismissalNow().takeIf { it.isNotEmpty() } },
             persistSessionRestoreDismissal = { snapshot ->
                 playbackStore.setSessionRestoreDismissal(dismissalFingerprint(snapshot))
+            },
+            readDeepLinkGate = {
+                val sec = securityStore.firstPersistedSecurity()
+                val seerrUrl = seerrPreferencesStore.preferences.first().serverUrl
+                val jellyfinUrls = authRepository.servers.first()
+                    .flatMap { server -> listOf(server.address) + server.alternateAddresses }
+                    .filter { it.isNotBlank() }
+                DesktopLinkGate(
+                    deepLinksEnabled = sec.deepLinksEnabled,
+                    externalWebDeepLinksEnabled = sec.externalWebDeepLinksEnabled,
+                    externalUrlConfig = ExternalUrlConfig(
+                        allowTmdb = true,
+                        seerrBaseUrls = listOfNotNull(seerrUrl.takeIf { it.isNotBlank() }),
+                        jellyfinBaseUrls = jellyfinUrls,
+                    ),
+                )
             },
         )
     }

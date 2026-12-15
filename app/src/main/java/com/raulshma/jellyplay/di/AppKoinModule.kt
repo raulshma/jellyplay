@@ -26,15 +26,18 @@ import com.raulshma.jellyplay.core.data.worker.PlaybackSyncScheduler
 import com.raulshma.jellyplay.core.data.worker.SettingsSyncBackgroundTrigger
 import com.raulshma.jellyplay.core.data.worker.UserDataSyncScheduler
 import com.raulshma.jellyplay.core.datastore.ArrSecureCredentialsStore
+import com.raulshma.jellyplay.core.datastore.SeerrPreferencesStore
 import com.raulshma.jellyplay.core.datastore.SeerrSecureCredentialsStore
 import com.raulshma.jellyplay.core.datastore.SubtitleProviderSecureCredentialsStore
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
+import com.raulshma.jellyplay.core.model.deeplink.ExternalUrlConfig
 import com.raulshma.jellyplay.core.notification.scheduler.NotificationReconnectListener
 import com.raulshma.jellyplay.core.notification.scheduler.NotificationScheduler
 import com.raulshma.jellyplay.core.ui.message.UserMessageBus
+import com.raulshma.jellyplay.deeplink.AndroidDeepLinkComponentController
 import com.raulshma.jellyplay.deeplink.DeepLinkHandler
 import com.raulshma.jellyplay.feature.details.DetailThemeMusic
 import com.raulshma.jellyplay.feature.music.feedback.MusicMessageBus
@@ -62,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import okhttp3.OkHttpClient
@@ -81,7 +85,29 @@ import org.koin.mp.KoinPlatform
  * framework per type, this module owns only :app classes.
  */
 fun androidAppModule(context: Context): Module = module {
-    single { DeepLinkHandler() }
+    single { AndroidDeepLinkComponentController(context) }
+
+    single {
+        val securityStore: SecurityStore = get()
+        val seerrPreferencesStore: SeerrPreferencesStore = get()
+        val authRepository: AuthRepository = get()
+        DeepLinkHandler(
+            internalPackageName = context.packageName,
+            isDeepLinksEnabled = { securityStore.firstPersistedSecurity().deepLinksEnabled },
+            isExternalWebDeepLinksEnabled = { securityStore.firstPersistedSecurity().externalWebDeepLinksEnabled },
+            externalUrlConfig = {
+                val seerrUrl = seerrPreferencesStore.preferences.first().serverUrl
+                val jellyfinUrls = authRepository.servers.first()
+                    .flatMap { server -> listOf(server.address) + server.alternateAddresses }
+                    .filter { it.isNotBlank() }
+                ExternalUrlConfig(
+                    allowTmdb = true,
+                    seerrBaseUrls = listOfNotNull(seerrUrl.takeIf { it.isNotBlank() }),
+                    jellyfinBaseUrls = jellyfinUrls,
+                )
+            },
+        )
+    }
 
     // App-scoped PIN/biometric lock flag: the single source of truth for
     // "unlocked" that MainActivity's compose gate renders AND PlayerActivity's

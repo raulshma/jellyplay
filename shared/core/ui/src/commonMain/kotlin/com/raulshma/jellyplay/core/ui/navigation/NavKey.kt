@@ -1083,12 +1083,30 @@ fun Route.withHighlightSettingId(id: String): Route =
  */
 fun DeepLinkTarget?.toRoute(): Route? = when (this) {
     is DeepLinkTarget.MediaDetail -> Route.MediaDetail(itemId)
+    is DeepLinkTarget.VideoPlayer -> Route.VideoPlayer(itemId, startPositionTicks = startPositionTicks)
+    is DeepLinkTarget.AudioPlayer -> Route.AudioPlayer(itemId)
+    is DeepLinkTarget.PersonDetail -> Route.PersonDetail(personId)
+    is DeepLinkTarget.CollectionDetail -> Route.CollectionDetail(collectionId)
     is DeepLinkTarget.NewsletterSection -> Route.NewsletterSectionList(section)
     is DeepLinkTarget.SeerrDetail -> Route.SeerrDetail(tmdbId = tmdbId, mediaType = mediaType)
-    DeepLinkTarget.Search -> Route.Search
+    is DeepLinkTarget.SeerrDiscover -> Route.SeerrDiscover(mediaType = mediaType)
+    is DeepLinkTarget.Search -> Route.Search
     DeepLinkTarget.Settings -> Route.Settings
     DeepLinkTarget.Downloads -> Route.Downloads
     DeepLinkTarget.Library -> Route.Library
+    DeepLinkTarget.Requests -> Route.Requests
+    DeepLinkTarget.UpcomingCalendar -> Route.UpcomingCalendar
+    DeepLinkTarget.Favorites -> Route.Favorites
+    DeepLinkTarget.LiveTv -> Route.LiveTv
+    is DeepLinkTarget.ChannelDetail -> Route.ChannelDetail(channelId)
     is DeepLinkTarget.SyncPlayJoin -> null
     null -> null
 }
+
+/**
+ * Extracts the non-blank search query carried by [DeepLinkTarget.Search], if
+ * any — the single fold both Android and Desktop consume to arm
+ * `pendingSearchQuery` before navigating to [Route.Search].
+ */
+fun DeepLinkTarget?.searchPrefillQuery(): String? =
+    (this as? DeepLinkTarget.Search)?.query?.takeIf { it.isNotBlank() }

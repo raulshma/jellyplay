@@ -58,6 +58,8 @@ class SecurityStore constructor(
         val AUTO_LOCK_TIMER_MS = longPreferencesKey("auto_lock_timer_ms")
         val REMOTE_CONTROL_ENABLED = booleanPreferencesKey("remote_control_enabled")
         val REMOTE_DISPLAY_CONTENT_ENABLED = booleanPreferencesKey("remote_display_content_enabled")
+        val DEEP_LINKS_ENABLED = booleanPreferencesKey("deep_links_enabled")
+        val EXTERNAL_WEB_DEEP_LINKS_ENABLED = booleanPreferencesKey("external_web_deep_links_enabled")
     }
 
     companion object {
@@ -76,6 +78,8 @@ class SecurityStore constructor(
             Keys.AUTO_LOCK_TIMER_MS,
             Keys.REMOTE_CONTROL_ENABLED,
             Keys.REMOTE_DISPLAY_CONTENT_ENABLED,
+            Keys.DEEP_LINKS_ENABLED,
+            Keys.EXTERNAL_WEB_DEEP_LINKS_ENABLED,
         ).map { it.name }.toSet()
     }
 
@@ -110,6 +114,8 @@ class SecurityStore constructor(
         remoteDisplayContentEnabled = PreferenceCodec.readBool(
             prefs, Keys.REMOTE_DISPLAY_CONTENT_ENABLED, "remote_display_content_enabled", false,
         ),
+        deepLinksEnabled = prefs[Keys.DEEP_LINKS_ENABLED] ?: true,
+        externalWebDeepLinksEnabled = prefs[Keys.EXTERNAL_WEB_DEEP_LINKS_ENABLED] ?: false,
     )
 
     // ------------------------------------------------------------------
@@ -239,6 +245,16 @@ class SecurityStore constructor(
         dataStore.edit { it[Keys.REMOTE_DISPLAY_CONTENT_ENABLED] = enabled }
     }
 
+    /** Master toggle for incoming external deep links (`jellyplay://`, web mirror, share). */
+    suspend fun setDeepLinksEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.DEEP_LINKS_ENABLED] = enabled }
+    }
+
+    /** Opt-in toggle for resolving external web URLs (TMDB, configured Seerr/Jellyfin). */
+    suspend fun setExternalWebDeepLinksEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.EXTERNAL_WEB_DEEP_LINKS_ENABLED] = enabled }
+    }
+
     /**
      * Keys owned by this store, for factory-reset participation. Derived as the
      * union of the [resetKeysFor] category lists (in enum declaration order) —
@@ -261,6 +277,7 @@ class SecurityStore constructor(
             Keys.PIN_LOCK_ENABLED, Keys.PIN_HASH, Keys.BIOMETRIC_LOCK_ENABLED,
             Keys.USE_PIN_FOR_PLAYER_LOCK, Keys.AUTO_LOCK_TIMER_MS,
             Keys.REMOTE_CONTROL_ENABLED, Keys.REMOTE_DISPLAY_CONTENT_ENABLED,
+            Keys.DEEP_LINKS_ENABLED, Keys.EXTERNAL_WEB_DEEP_LINKS_ENABLED,
         )
         else -> emptyList()
     }
@@ -274,6 +291,8 @@ class SecurityStore constructor(
         dataStore.edit { prefs ->
             prefs[Keys.REMOTE_CONTROL_ENABLED] = slice.remoteControlEnabled
             prefs[Keys.REMOTE_DISPLAY_CONTENT_ENABLED] = slice.remoteDisplayContentEnabled
+            prefs[Keys.DEEP_LINKS_ENABLED] = slice.deepLinksEnabled
+            prefs[Keys.EXTERNAL_WEB_DEEP_LINKS_ENABLED] = slice.externalWebDeepLinksEnabled
         }
     }
 
@@ -310,4 +329,8 @@ data class SecuritySlice(
     val remoteControlEnabled: Boolean = true,
     /** Opt-in for remote "DisplayContent" idle detail navigation. */
     val remoteDisplayContentEnabled: Boolean = false,
+    /** Master switch for external incoming deep links and shared URLs. */
+    val deepLinksEnabled: Boolean = true,
+    /** Opt-in for opening external web URLs (TMDB, configured Seerr/Jellyfin URLs). */
+    val externalWebDeepLinksEnabled: Boolean = false,
 )

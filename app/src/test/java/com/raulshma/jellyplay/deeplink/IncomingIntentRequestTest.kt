@@ -128,6 +128,10 @@ class IncomingIntentRequestTest {
             IncomingIntentDisposition.DeepLink,
             classify(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://media/abc123"))),
         )
+        assertEquals(
+            IncomingIntentDisposition.DeepLink,
+            classify(Intent("com.raulshma.jellyplay.internal.WATCH_NEXT", Uri.parse("jellyplay://media/abc123"))),
+        )
     }
 
     @Test

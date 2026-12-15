@@ -1,8 +1,26 @@
 package com.raulshma.jellyplay.core.notification.dispatcher
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.raulshma.jellyplay.core.model.deeplink.DeepLinkGrammar
+
+/**
+ * Creates an immutable same-package [PendingIntent] proof attached to
+ * internal widget and notification intents so `DeepLinkHandler` can recognize
+ * app-originated navigation even when external deep links are disabled in
+ * Security settings. External apps cannot forge a `PendingIntent` whose
+ * `creatorPackage` equals this app's package name.
+ */
+fun createInternalDeepLinkProof(context: Context): PendingIntent =
+    PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(INTERNAL_PROOF_ACTION).setPackage(context.packageName),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
+
+private const val INTERNAL_PROOF_ACTION = "com.raulshma.jellyplay.action.INTERNAL_DEEP_LINK_PROOF"
 
 /**
  * The one builder for a media deep-link launch Intent — the mirror-killer of
@@ -30,3 +48,4 @@ internal fun mediaDeepLinkIntent(
 ): Intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(DeepLinkGrammar.mediaLink(itemId)))
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     .setPackage(context.packageName)
+    .putExtra(DeepLinkGrammar.EXTRA_INTERNAL_PROOF, createInternalDeepLinkProof(context))

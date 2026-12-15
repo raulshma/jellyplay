@@ -548,6 +548,10 @@
     <string name="ss_quick_connect_authorize_subtitle">Approve Quick Connect codes from other devices</string>
     <string name="ss_remote_control_enabled_title">Allow Remote Control</string>
     <string name="ss_remote_control_enabled_subtitle">Let other sessions play, pause and seek on this device</string>
+    <string name="ss_deep_links_enabled_title">Allow External Deep Links</string>
+    <string name="ss_deep_links_enabled_subtitle">Enable or disable opening JellyPlay from external URLs and other apps</string>
+    <string name="ss_external_web_deep_links_enabled_title">Open External Web URLs</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">Route TMDB and configured Seerr or Jellyfin web links to detail screens</string>
     <string name="ss_auto_lock_timer_title">Auto-Lock Timer</string>
     <string name="ss_auto_lock_timer_subtitle">Time before app locks after leaving</string>
     <string name="ss_backup_export_title">Export Settings Backup</string>

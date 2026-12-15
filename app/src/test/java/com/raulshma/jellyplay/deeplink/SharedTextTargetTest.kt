@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.deeplink
 
+import com.raulshma.jellyplay.core.model.deeplink.DeepLinkTarget
+import com.raulshma.jellyplay.core.model.deeplink.ExternalUrlConfig
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -56,6 +58,35 @@ class SharedTextTargetTest {
         assertEquals(
             SharedTextTarget.Search("best Dune scenes"),
             parseSharedText("best Dune scenes"),
+        )
+    }
+
+    @Test
+    fun `jellyplay and web mirror links resolve to Target`() {
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.SeerrDetail(550, "movie")),
+            parseSharedText("Check this out: jellyplay://seerr/550/movie"),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.Search("dune")),
+            parseSharedText("https://raulshma.github.io/jellyplay/search?q=dune"),
+        )
+    }
+
+    @Test
+    fun `external TMDB and configured Seerr URLs resolve to Target only when allowed`() {
+        val config = ExternalUrlConfig(allowTmdb = true, seerrBaseUrls = listOf("https://seerr.example.com"))
+        assertEquals(
+            SharedTextTarget.Search("https://www.themoviedb.org/movie/550"),
+            parseSharedText("https://www.themoviedb.org/movie/550", config, allowExternalWebUrls = false),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.SeerrDetail(550, "movie")),
+            parseSharedText("https://www.themoviedb.org/movie/550", config, allowExternalWebUrls = true),
+        )
+        assertEquals(
+            SharedTextTarget.Target(DeepLinkTarget.SeerrDetail(1399, "tv")),
+            parseSharedText("https://seerr.example.com/tv/1399", config, allowExternalWebUrls = true),
         )
     }
 

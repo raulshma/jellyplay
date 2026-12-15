@@ -13,12 +13,13 @@ import com.raulshma.jellyplay.core.model.HomeMode
 import com.raulshma.jellyplay.core.model.MainPreferences
 import com.raulshma.jellyplay.core.model.OfflineMode
 import com.raulshma.jellyplay.core.ui.navigation.Route
+import com.raulshma.jellyplay.core.ui.navigation.searchPrefillQuery
+import com.raulshma.jellyplay.core.ui.navigation.toRoute
 import com.raulshma.jellyplay.core.ui.message.UserMessageBus
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import com.raulshma.jellyplay.deeplink.DeepLinkHandler
 import com.raulshma.jellyplay.deeplink.IncomingIntentDisposition
 import com.raulshma.jellyplay.deeplink.SharedTextTarget
-import com.raulshma.jellyplay.deeplink.parseSharedText
 import com.raulshma.jellyplay.feature.shell.ShellSessionController
 import com.raulshma.jellyplay.feature.shell.displayMessageText
 import com.raulshma.jellyplay.navigation.ShellGateModel
@@ -297,16 +298,17 @@ class MainViewModel(
     }
 
     fun handleDeepLink(intent: Intent) {
-        val route = deepLinkHandler.parse(intent) ?: return
-        _pendingRoute.set(route)
+        launch {
+            val resolved = deepLinkHandler.resolve(intent) ?: return@launch
+            resolved.searchQuery?.let { _pendingSearchQuery.set(it) }
+            _pendingRoute.set(resolved.route)
+        }
     }
 
     fun handleSharedText(sharedText: String) {
         launch {
-            // The fold is the pure parseSharedText in the deeplink package
-            // (same home as IncomingIntentRequest); this member only applies
-            // the classified outcome.
-            when (val target = parseSharedText(sharedText)) {
+            val target = deepLinkHandler.resolveSharedText(sharedText) ?: return@launch
+            when (target) {
                 SharedTextTarget.Empty -> {
                     userMessageBus.info("No searchable content found in shared text")
                 }
@@ -316,6 +318,11 @@ class MainViewModel(
                 }
                 is SharedTextTarget.MediaDetail -> {
                     _pendingRoute.set(Route.MediaDetail(target.mediaId))
+                }
+                is SharedTextTarget.Target -> {
+                    val route = target.target.toRoute() ?: return@launch
+                    target.target.searchPrefillQuery()?.let { _pendingSearchQuery.set(it) }
+                    _pendingRoute.set(route)
                 }
             }
         }
@@ -340,5 +347,6 @@ class MainViewModel(
 
     fun handleSearchQuery(query: String) {
         _pendingSearchQuery.set(query)
+        _pendingRoute.set(Route.Search)
     }
 }

@@ -206,6 +206,7 @@ class FusedRowsRatchetTest {
         "storage.downloads" to StorageDownloadsRows,
         // security
         "security" to SecurityRowsList,
+        "security.deepLinks" to SecurityDeepLinksRowsList,
         // system
         "system.core" to SystemCoreRows,
         "system.screensaver" to SystemScreensaverRows,

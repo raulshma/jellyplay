@@ -532,6 +532,13 @@
     <!-- Settings search items (moved from core/ui; ss_cat_* categories stay there) -->
     <string name="settings_remote_display_content">显示远程内容</string>
     <string name="settings_remote_display_content_subtitle">未播放任何内容时，允许其他会话在此打开条目的详情页</string>
+    <string name="settings_deep_links">深层链接</string>
+    <string name="settings_deep_links_on">外部应用可在 JellyPlay 中打开受支持的链接</string>
+    <string name="settings_deep_links_off">已禁用外部深层链接</string>
+    <string name="settings_deep_links_enabled">允许外部深层链接</string>
+    <string name="settings_deep_links_enabled_subtitle">处理来自其他应用和浏览器的 jellyplay:// 及应用链接</string>
+    <string name="settings_external_web_deep_links">打开外部网页 URL</string>
+    <string name="settings_external_web_deep_links_subtitle">在分享或打开时匹配 TMDB、已配置的 Seerr 及 Jellyfin 网页链接</string>
     <string name="settings_idle_ambient">闲置屏幕</string>
     <string name="settings_idle_ambient_on">闲置时显示“随时可播放”屏幕</string>
     <string name="settings_idle_ambient_off">窗口继续显示最后一个屏幕</string>

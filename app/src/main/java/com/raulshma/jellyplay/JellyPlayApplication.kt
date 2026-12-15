@@ -17,9 +17,11 @@ import com.raulshma.jellyplay.core.data.image.jellyPlayImageLoader
 import com.raulshma.jellyplay.core.data.log.Log as SharedLog
 import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
+import com.raulshma.jellyplay.core.datastore.security.SecurityStore
 import com.raulshma.jellyplay.core.model.ImageCache
 import com.raulshma.jellyplay.core.notification.di.NotificationWorkerFactory
 import com.raulshma.jellyplay.core.network.di.toImageOkHttpClient
+import com.raulshma.jellyplay.deeplink.AndroidDeepLinkComponentController
 import com.raulshma.jellyplay.distribution.DistributionPlatform
 import com.raulshma.jellyplay.di.androidKoinModules
 import com.raulshma.jellyplay.startup.AppStartupPrewarms
@@ -69,6 +71,8 @@ class JellyPlayApplication : Application(), SingletonImageLoader.Factory, Config
     // (imageMemoryCachePercent); same prewarm/lazy-read story as the
     // NetworkOfflineStore above.
     private val appearanceStore: com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore by lazyFromKoin()
+    private val securityStore: SecurityStore by lazyFromKoin()
+    private val deepLinkComponentController: AndroidDeepLinkComponentController by lazyFromKoin()
     // The cold-start prewarm choreography — critical DataStore/cache prewarms,
     // the 2 s-deferred audio/widget and background-scheduler groups, download
     // recovery + the self-update APK sweep — is composed in
@@ -156,6 +160,7 @@ class JellyPlayApplication : Application(), SingletonImageLoader.Factory, Config
         // the same order, at the same point of onCreate; the per-group
         // rationale lives there.
         appStartupPrewarms.start()
+        deepLinkComponentController.observe(securityStore.security, applicationScope)
     }
 
     private val imageClient by lazy {

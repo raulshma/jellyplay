@@ -532,6 +532,13 @@
     <!-- Settings search items (moved from core/ui; ss_cat_* categories stay there) -->
     <string name="settings_remote_display_content">Afficher le contenu distant</string>
     <string name="settings_remote_display_content_subtitle">Tant que rien n’est lu, une autre session peut ouvrir ici les détails d’un élément</string>
+    <string name="settings_deep_links">Liens profonds</string>
+    <string name="settings_deep_links_on">Les applications externes peuvent ouvrir les liens pris en charge dans JellyPlay</string>
+    <string name="settings_deep_links_off">Les liens profonds externes sont désactivés</string>
+    <string name="settings_deep_links_enabled">Autoriser les liens profonds externes</string>
+    <string name="settings_deep_links_enabled_subtitle">Gérer les liens jellyplay:// et les liens d’application depuis d’autres apps et navigateurs</string>
+    <string name="settings_external_web_deep_links">Ouvrir les URL web externes</string>
+    <string name="settings_external_web_deep_links_subtitle">Associer les liens web TMDB, Seerr configuré et Jellyfin lors du partage ou de l’ouverture</string>
     <string name="settings_idle_ambient">Écran de veille</string>
     <string name="settings_idle_ambient_on">Un écran Prêt à lire apparaît en inactivité</string>
     <string name="settings_idle_ambient_off">La fenêtre garde le dernier écran affiché</string>

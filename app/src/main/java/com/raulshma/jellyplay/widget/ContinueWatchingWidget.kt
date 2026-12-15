@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import com.raulshma.jellyplay.MainActivity
 import com.raulshma.jellyplay.R
 import com.raulshma.jellyplay.core.model.deeplink.DeepLinkGrammar
+import com.raulshma.jellyplay.core.notification.dispatcher.createInternalDeepLinkProof
 import com.raulshma.jellyplay.widget.skeleton.WidgetProviderSkeleton
 import com.raulshma.jellyplay.widget.skeleton.continueWatchingChromeVisibility
 import com.raulshma.jellyplay.widget.skeleton.notifyProviderDataChanged
@@ -80,11 +81,13 @@ class ContinueWatchingWidget : WidgetProviderSkeleton() {
             }
 
             // Header click opens the continue-watching newsletter list.
+            val internalProof = createInternalDeepLinkProof(context)
             val headerUri = Uri.parse(DeepLinkGrammar.continueWatchingLink())
             val headerIntent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 data = headerUri
                 addCategory(Intent.CATEGORY_DEFAULT)
+                putExtra(DeepLinkGrammar.EXTRA_INTERNAL_PROOF, internalProof)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -103,6 +106,7 @@ class ContinueWatchingWidget : WidgetProviderSkeleton() {
             val templateIntent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 addCategory(Intent.CATEGORY_DEFAULT)
+                putExtra(DeepLinkGrammar.EXTRA_INTERNAL_PROOF, internalProof)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP

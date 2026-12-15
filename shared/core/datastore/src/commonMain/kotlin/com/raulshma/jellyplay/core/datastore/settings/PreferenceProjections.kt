@@ -532,6 +532,8 @@ internal fun toSecurityPreferences(security: SecuritySlice, video: VideoPlayerSl
         incognitoModeEnabled = video.incognitoModeEnabled,
         remoteControlEnabled = security.remoteControlEnabled,
         remoteDisplayContentEnabled = security.remoteDisplayContentEnabled,
+        deepLinksEnabled = security.deepLinksEnabled,
+        externalWebDeepLinksEnabled = security.externalWebDeepLinksEnabled,
     )
 
 /** [PreferenceProjections.downloadPreferences]. */
