@@ -539,4 +539,5 @@
     <string name="arrRelease_unknown_error">未知错误</string>
     <!-- Missing-key catch-up: translated (release grab strings). -->
     <string name="releaseSearch_dismiss_error">关闭错误</string>
+    <string name="download_sheet_auto_download">自动下载</string>
 </resources>

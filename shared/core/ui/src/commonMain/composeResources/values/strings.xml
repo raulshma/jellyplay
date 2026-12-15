@@ -296,6 +296,7 @@
     <string name="detail_no_episodes_available">No episodes available</string>
     <string name="detail_downloaded_status">Downloaded</string>
     <string name="detail_queuing">Queuing…</string>
+    <string name="download_sheet_auto_download">Auto-download</string>
     <string name="download_sheet_new_episodes">New episodes:</string>
     <string name="download_sheet_policy_default">Default</string>
     <string name="download_sheet_policy_instant">Instant</string>

@@ -234,9 +234,11 @@ internal fun LibraryHeaderSection(
                     errorMessage = error,
                     modifier = Modifier.padding(start = 8.dp),
                 )
-                // Library-Wide Random Picker entry — the header's chip
-                // language (glass chip, press scale, TV focus glow), opening
-                // the shell-rooted picker sheet.
+                // Library-Wide Random Picker entry — icon-only in the
+                // header's chip language (glass chip, press scale, TV focus
+                // glow), opening the shell-rooted picker sheet. The label
+                // text was dropped (it crowded the title row); the dice
+                // glyph carries it as its content description instead.
                 ExpressiveChipContainer(
                     onClick = onOpenRandomPicker,
                     containerColor = LocalThemeAppearance.current.chipContainerColor(
@@ -247,19 +249,14 @@ internal fun LibraryHeaderSection(
                             Color.White.copy(alpha = 0.12f)
                         },
                     ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.padding(start = 8.dp),
                 ) {
                     Icon(
                         Tabler.Outline.Dice,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        contentDescription = stringResource(Res.string.random_picker_title),
+                        modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(Res.string.random_picker_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium,
                     )
                 }
                 if (!inSectionMode) {

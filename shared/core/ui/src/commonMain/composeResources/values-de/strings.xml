@@ -543,4 +543,5 @@
     <string name="arrRelease_unknown_error">Unbekannter Fehler</string>
     <!-- Missing-key catch-up: translated (release grab strings). -->
     <string name="releaseSearch_dismiss_error">Fehler schließen</string>
+    <string name="download_sheet_auto_download">Auto-Download</string>
 </resources>

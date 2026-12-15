@@ -45,7 +45,6 @@ import com.composables.icons.tabler.outline.AdjustmentsHorizontal
 import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronRight
-import com.composables.icons.tabler.outline.Radar
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.DownloadQuality
 import com.raulshma.jellyplay.core.model.MediaStream
@@ -65,7 +64,6 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_downloa
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_advanced_hint_quality_subtitles
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_dialog_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_quality
-import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_arm
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_arm_action
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_arm_hint
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_armed
@@ -320,22 +318,22 @@ internal fun DownloadPickerSheet(
 }
 
 /**
- * The series download sheet's "Auto-download" arm row (gh-225 follow-up):
- * the explicit arm-without-enqueueing action rendered above the shared
- * [com.raulshma.jellyplay.core.ui.components.downloads.SeriesDownloadSheet]
- * at the detail screen's host — the sheet itself is core:ui and stays
- * untouched; this row is the details feature's addition. Arming rides the
- * DownloadCallbacks bundle's [onArm] (→ [DownloadLifecycleActions.armSeries],
- * the policy store's manualArmSeries write — insert-if-absent arm, or a
- * tombstone re-arm); [armed] tracks that store reactively
- * ([DownloadLifecycleActions.seriesArmed], raw NEVER excluded). Un-armed, the
- * row is the interactive arm affordance; once armed it renders as a plain,
- * NON-INTERACTIVE confirmation surface — the hint swaps to
- * `detail_download_series_armed` and the action button drops — so a repeat
- * click can never re-post the armed toast. Disarm is deliberately not
- * duplicated here: it lives on the sheet's policy chips (NEVER) and the
- * Downloads armed card, the homes the arm rule already gives the disarm
- * verb. The sheet's episode picker + policy chips below are unaffected.
+ * The series download sheet's arm-without-enqueueing content (gh-225
+ * follow-up): the explicit arm action, rendered by the detail screen's
+ * host as the shared sheet's auto-section content slot — the top of the
+ * sheet's collapsed-by-default auto-download section, whose header row
+ * (icon + "Auto-download" title + summary) the sheet itself owns, so this
+ * row carries only the hint and the action. Arming rides [onArm]
+ * (→ [DownloadLifecycleActions.armSeries], the policy store's
+ * manualArmSeries write — insert-if-absent arm, or a tombstone re-arm);
+ * [armed] tracks that store reactively
+ * ([DownloadLifecycleActions.seriesArmed], raw NEVER excluded). Un-armed,
+ * the row is hint + Arm button; once armed it renders as plain
+ * NON-INTERACTIVE confirmation text (`detail_download_series_armed`, no
+ * button) — so a repeat click can never re-post the armed toast. Disarm
+ * is deliberately not duplicated here: it lives on the sheet's policy
+ * chips (NEVER) and the Downloads armed card, the homes the arm rule
+ * already gives the disarm verb.
  */
 @Composable
 internal fun SeriesArmActionRow(
@@ -343,53 +341,38 @@ internal fun SeriesArmActionRow(
     armed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
-    // Armed = confirmation state: the chain stops before the focus
-    // affordances + clickable, leaving a plain non-focusable surface.
-    val rowModifier = modifier
-        .fillMaxWidth()
-        .padding(horizontal = 20.dp)
-        .clip(ShapeCache.smooth12)
-        .background(MaterialTheme.colorScheme.surfaceContainer)
-        .then(
-            if (armed) {
-                Modifier
-            } else {
-                Modifier
-                    .then(focusState.focusModifier)
-                    .then(Modifier.tvFocusIndicator(focusState, ShapeCache.smooth12))
-                    .clickable { onArm() }
-            },
-        )
-        .padding(horizontal = 14.dp, vertical = 12.dp)
-    Row(
-        modifier = rowModifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Tabler.Outline.Radar,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(Res.string.detail_download_series_arm),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+    if (armed) {
+        // Confirmation state: plain non-interactive text — no button to
+        // re-post the armed toast from.
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Tabler.Outline.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
             )
+            Spacer(Modifier.width(8.dp))
             Text(
-                text = stringResource(
-                    if (armed) Res.string.detail_download_series_armed
-                    else Res.string.detail_download_series_arm_hint,
-                ),
+                text = stringResource(Res.string.detail_download_series_armed),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
         }
-        if (!armed) {
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.detail_download_series_arm_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(Modifier.width(8.dp))
             TextButton(onClick = onArm) {
                 Text(stringResource(Res.string.detail_download_series_arm_action))
