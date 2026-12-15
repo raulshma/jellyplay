@@ -716,4 +716,6 @@
     <string name="detail_arr_grab_failed">No se pudo descargar esa versión. Inténtalo de nuevo.</string>
     <string name="detail_arr_grab_cache_expired">Esos resultados de búsqueda caducaron en el servidor. Busca de nuevo y luego descárgala.</string>
     <string name="detail_arr_downloading_time_left">Quedan %1$s</string>
+    <string name="detail_download_series_armed_short">Activado</string>
+    <string name="detail_seerr_section_error_title">No se pudieron cargar las secciones de Seerr</string>
 </resources>

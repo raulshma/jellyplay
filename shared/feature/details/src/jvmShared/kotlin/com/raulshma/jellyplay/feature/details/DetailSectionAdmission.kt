@@ -118,6 +118,15 @@ internal enum class DetailSectionKind(val delayIndex: Int) {
 
     /** Download info card + freshness banner footer. */
     DOWNLOAD_FOOTER(15),
+
+    /**
+     * The Seerr-sections load-failure warning (icon + error message),
+     * rendered dead last so a failed companion load is visible at the
+     * bottom of the body instead of the sections silently vanishing.
+     * Shares the DOWNLOAD_FOOTER slot — both are end-of-body furniture.
+     * Admitted only when Seerr is connected and a leg failure landed.
+     */
+    SEERR_SECTION_ERROR(15),
 }
 
 /**

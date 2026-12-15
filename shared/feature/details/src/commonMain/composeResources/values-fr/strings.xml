@@ -715,4 +715,6 @@
     <string name="detail_arr_grab_failed">Impossible de récupérer cette version. Réessaie.</string>
     <string name="detail_arr_grab_cache_expired">Ces résultats de recherche ont expiré sur le serveur. Relance la recherche, puis récupère-la.</string>
     <string name="detail_arr_downloading_time_left">%1$s restant</string>
+    <string name="detail_download_series_armed_short">Activée</string>
+    <string name="detail_seerr_section_error_title">Impossible de charger les sections Seerr</string>
 </resources>

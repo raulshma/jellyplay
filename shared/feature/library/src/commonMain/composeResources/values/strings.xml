@@ -106,6 +106,7 @@
     <string name="random_picker_source_pinned">Playlist or collection</string>
     <string name="random_picker_source_current_first">Current list first</string>
     <string name="random_picker_pinned_choose">Choose a playlist or collection</string>
+    <string name="random_picker_no_containers">No playlists or collections yet</string>
     <string name="random_picker_current_first_hint">Uses the playlist or collection you are viewing first, then falls back to your library.</string>
     <string name="random_picker_filters_title">Filters</string>
     <string name="random_picker_include_movies">Movies</string>

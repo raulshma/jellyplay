@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -37,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Check
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.Dice
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
@@ -54,6 +53,7 @@ import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_
 import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_include_shows
 import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_kind_collection
 import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_kind_playlist
+import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_no_containers
 import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_pick
 import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_picking
 import com.raulshma.jellyplay.feature.library.generated.resources.random_picker_pinned_choose
@@ -271,16 +271,38 @@ private fun PinnedContainerPicker(
                 modifier = Modifier.size(18.dp),
             )
         }
+        // Items sit DIRECTLY in the DropdownMenu: it measures its content
+        // subtree with unbounded height to size the popup and scrolls
+        // internally past [heightIn] itself. Nesting a verticalScroll Column
+        // in here (the former shape) was measured with infinite max height
+        // and crashed the sheet the moment the menu opened.
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 320.dp),
         ) {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            if (containers.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.random_picker_no_containers), maxLines = 1) },
+                    enabled = false,
+                    onClick = {},
+                )
+            } else {
                 containers.forEach { ref ->
                     val kindLabel = if (ref.kind == RandomPickerContainerKind.COLLECTION) collectionLabel else playlistLabel
                     DropdownMenuItem(
                         text = { Text("${ref.name} · $kindLabel", maxLines = 1) },
+                        trailingIcon = if (selected != null && ref.id == selected.id && ref.kind == selected.kind) {
+                            {
+                                Icon(
+                                    imageVector = Tabler.Outline.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         onClick = {
                             expanded = false
                             onSelect(ref)

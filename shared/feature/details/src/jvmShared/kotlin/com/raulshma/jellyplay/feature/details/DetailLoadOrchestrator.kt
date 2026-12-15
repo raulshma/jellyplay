@@ -13,6 +13,7 @@ import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
 import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionFetches
+import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionLeg
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionLanding
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionRequest
 import com.raulshma.jellyplay.core.data.seerr.TmdbCompanionStateHolder
@@ -1065,6 +1066,7 @@ internal class DetailLoadOrchestrator(
                 it.copy(
                     seerrRecommendations = emptyList(),
                     seerrSimilar = emptyList(),
+                    seerrSectionError = null,
                     relatedVideos = emptyList(),
                     // Parity: the merged trailer list drops its (now
                     // stale) remote entries and keeps the local ones — the
@@ -1096,6 +1098,11 @@ internal class DetailLoadOrchestrator(
             // StateFlow, so the read is a snapshot with no subscription cost.
             val connected = publishedState().isSeerrConnected
 
+            // Per-leg failure messages of THIS load, folded in enum order
+            // into the one rendered error string (see onFailure below).
+            val legFailures = mutableMapOf<TmdbCompanionLeg, String>()
+            val legFailuresLock = Any()
+
             if (!loadGuard.isCurrent(generation)) return@launch
 
             // Fire-and-forget: each leg lands into the content state as it
@@ -1120,6 +1127,20 @@ internal class DetailLoadOrchestrator(
                     loadRecommendations = true,
                     isCurrent = { loadGuard.isCurrent(generation) },
                     onLanding = ::foldCompanionLanding,
+                    // Seerr-section failures were silently swallowed (empty
+                    // rows) — surface every failed leg's message (joined in
+                    // leg order) so the bottom warning section can name
+                    // them all. The holder already guard-checks staleness
+                    // and reports only connected Seerr legs, so no second
+                    // guard here.
+                    onFailure = { leg, error ->
+                        val message = error.message?.takeIf { it.isNotBlank() } ?: error.toString()
+                        val joined = synchronized(legFailuresLock) {
+                            legFailures[leg] = message
+                            TmdbCompanionLeg.entries.mapNotNull { legFailures[it] }.joinToString(" · ")
+                        }
+                        _state.update { it.copy(seerrSectionError = joined) }
+                    },
                 ),
             )
         }

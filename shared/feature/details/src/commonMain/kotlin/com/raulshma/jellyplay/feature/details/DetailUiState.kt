@@ -210,6 +210,14 @@ data class DetailUiState(
     // Seerr discovery (recommendations / similar / videos / TMDB reviews)
     val seerrRecommendations: List<SeerrSearchItem> = emptyList(),
     val seerrSimilar: List<SeerrSearchItem> = emptyList(),
+    /**
+     * The first Seerr companion-leg failure of the current load (its
+     * user-facing message), or null when no Seerr section failed. Set by
+     * the companion load's failure seam (connected fork only) and rendered
+     * by the bottom Seerr-error section instead of the sections silently
+     * vanishing; reset with the lists at every companion load start.
+     */
+    val seerrSectionError: String? = null,
     val relatedVideos: List<SeerrRelatedVideo> = emptyList(),
     /**
      * The merged trailer list — server-hosted local trailers wrapped as
