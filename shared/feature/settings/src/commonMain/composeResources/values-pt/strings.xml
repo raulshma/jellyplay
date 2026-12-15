@@ -532,6 +532,13 @@
     <!-- Settings search items (moved from core/ui; ss_cat_* categories stay there) -->
     <string name="settings_remote_display_content">Mostrar conteúdo remoto</string>
     <string name="settings_remote_display_content_subtitle">Enquanto nada estiver a reproduzir, outra sessão pode abrir aqui os detalhes de um item</string>
+    <string name="settings_deep_links">Links diretos</string>
+    <string name="settings_deep_links_on">As aplicações externas podem abrir links compatíveis no JellyPlay</string>
+    <string name="settings_deep_links_off">Os links diretos externos estão desativados</string>
+    <string name="settings_deep_links_enabled">Permitir links diretos externos</string>
+    <string name="settings_deep_links_enabled_subtitle">Tratar links jellyplay:// e da aplicação a partir de outras apps e navegadores</string>
+    <string name="settings_external_web_deep_links">Abrir URLs web externos</string>
+    <string name="settings_external_web_deep_links_subtitle">Associar links web do TMDB, Seerr configurado e Jellyfin ao partilhar ou abrir</string>
     <string name="settings_idle_ambient">Ecrã de inatividade</string>
     <string name="settings_idle_ambient_on">Um ecrã Pronto a reproduzir aparece quando inativo</string>
     <string name="settings_idle_ambient_off">A janela continua a mostrar o último ecrã</string>

@@ -530,6 +530,13 @@
     <!-- Settings search items (moved from core/ui; ss_cat_* categories stay there) -->
     <string name="settings_remote_display_content">원격 콘텐츠 표시</string>
     <string name="settings_remote_display_content_subtitle">재생 중이 아닐 때 다른 세션이 이 기기에서 항목 세부 정보를 열 수 있습니다</string>
+    <string name="settings_deep_links">딥 링크</string>
+    <string name="settings_deep_links_on">외부 앱에서 지원되는 링크를 JellyPlay로 열 수 있습니다</string>
+    <string name="settings_deep_links_off">외부 딥 링크가 비활성화되었습니다</string>
+    <string name="settings_deep_links_enabled">외부 딥 링크 허용</string>
+    <string name="settings_deep_links_enabled_subtitle">다른 앱 및 브라우저의 jellyplay:// 및 앱 링크 처리</string>
+    <string name="settings_external_web_deep_links">외부 웹 URL 열기</string>
+    <string name="settings_external_web_deep_links_subtitle">공유하거나 열 때 TMDB, 구성된 Seerr 및 Jellyfin 웹 링크 연결</string>
     <string name="settings_idle_ambient">유휴 화면</string>
     <string name="settings_idle_ambient_on">유휴 상태이면 '재생 준비 완료' 화면이 나타납니다</string>
     <string name="settings_idle_ambient_off">창은 마지막 화면을 계속 표시합니다</string>

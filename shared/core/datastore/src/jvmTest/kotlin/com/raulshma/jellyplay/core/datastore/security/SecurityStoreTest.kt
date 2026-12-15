@@ -54,6 +54,8 @@ class SecurityStoreTest {
         assertFalse(slice.usePinForPlayerLock)
         assertEquals(30_000L, slice.autoLockTimerMs)
         assertTrue(slice.remoteControlEnabled)
+        assertTrue(slice.deepLinksEnabled)
+        assertFalse(slice.externalWebDeepLinksEnabled)
     }
 
     @Test
@@ -192,15 +194,31 @@ class SecurityStoreTest {
         val before = store.security.first()
         assertTrue(before.pinLockEnabled)
 
-        val slice = SecuritySlice(remoteControlEnabled = false)
+        val slice = SecuritySlice(
+            remoteControlEnabled = false,
+            deepLinksEnabled = false,
+            externalWebDeepLinksEnabled = true,
+        )
         store.restore(slice)
 
         val after = store.security.first()
-        // Only remoteControlEnabled is the slice restore's responsibility.
         assertFalse(after.remoteControlEnabled)
+        assertFalse(after.deepLinksEnabled)
+        assertTrue(after.externalWebDeepLinksEnabled)
         // Lock config seeded before the restore is preserved.
         assertTrue(after.pinLockEnabled)
         assertEquals(before.pinHash, after.pinHash)
+    }
+
+    @Test
+    fun `deep link toggles round-trip and stay excluded from sync`() = runTest {
+        store.setDeepLinksEnabled(false)
+        store.setExternalWebDeepLinksEnabled(true)
+        val slice = store.security.first()
+        assertFalse(slice.deepLinksEnabled)
+        assertTrue(slice.externalWebDeepLinksEnabled)
+        assertTrue("deep_links_enabled" in SecurityStore.SyncExcludedKeys)
+        assertTrue("external_web_deep_links_enabled" in SecurityStore.SyncExcludedKeys)
     }
 
     @Test

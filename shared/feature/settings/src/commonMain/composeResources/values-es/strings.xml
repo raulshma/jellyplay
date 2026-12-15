@@ -532,6 +532,13 @@
     <!-- Settings search items (moved from core/ui; ss_cat_* categories stay there) -->
     <string name="settings_remote_display_content">Mostrar contenido remoto</string>
     <string name="settings_remote_display_content_subtitle">Mientras no se reproduce nada, otra sesión puede abrir aquí los detalles de un elemento</string>
+    <string name="settings_deep_links">Enlaces profundos</string>
+    <string name="settings_deep_links_on">Las aplicaciones externas pueden abrir enlaces compatibles en JellyPlay</string>
+    <string name="settings_deep_links_off">Los enlaces profundos externos están desactivados</string>
+    <string name="settings_deep_links_enabled">Permitir enlaces profundos externos</string>
+    <string name="settings_deep_links_enabled_subtitle">Gestionar enlaces jellyplay:// y enlaces de aplicación desde otras apps y navegadores</string>
+    <string name="settings_external_web_deep_links">Abrir URLs web externas</string>
+    <string name="settings_external_web_deep_links_subtitle">Reconocer enlaces web de TMDB, Seerr configurado y Jellyfin al compartir o abrir</string>
     <string name="settings_idle_ambient">Pantalla de reposo</string>
     <string name="settings_idle_ambient_on">Aparece una pantalla Lista para reproducir en reposo</string>
     <string name="settings_idle_ambient_off">La ventana sigue mostrando la última pantalla</string>

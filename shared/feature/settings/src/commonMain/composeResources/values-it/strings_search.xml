@@ -455,6 +455,10 @@
     <string name="ss_quick_connect_authorize_subtitle">Approva i codici Quick Connect da altri dispositivi</string>
     <string name="ss_remote_control_enabled_title">Consenti controllo remoto</string>
     <string name="ss_remote_control_enabled_subtitle">Permetti ad altre sessioni di riprodurre, mettere in pausa e cercare su questo dispositivo</string>
+    <string name="ss_deep_links_enabled_title">Consenti deep link esterni</string>
+    <string name="ss_deep_links_enabled_subtitle">Attiva o disattiva l'apertura di JellyPlay da URL esterni e altre app</string>
+    <string name="ss_external_web_deep_links_enabled_title">Apri URL web esterni</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">Indirizza i link web di TMDB e di Seerr o Jellyfin configurati alle schermate dei dettagli</string>
     <string name="ss_auto_lock_timer_title">Timer blocco automatico</string>
     <string name="ss_auto_lock_timer_subtitle">Tempo prima che l'app si blocchi dopo essere usciti</string>
     <string name="ss_backup_export_title">Esporta backup impostazioni</string>

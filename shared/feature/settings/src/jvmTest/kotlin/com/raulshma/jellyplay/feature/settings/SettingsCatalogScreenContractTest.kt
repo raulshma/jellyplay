@@ -209,6 +209,7 @@ class SettingsCatalogScreenContractTest {
                 SecurityRows.RemoteControlEnabled.id,
                 SecurityRows.RemoteDisplayContentEnabled.id,
             ),
+            "security.deepLinks" to emptySet(),
             // ADR-0017's home split: the hub's entrance rows (declare Always)
             // and the advanced Fine-tuning group (the declared hub exception —
             // every row renders behind the shell's whole-group gate) are
@@ -1992,7 +1993,7 @@ class SettingsCatalogScreenContractTest {
         assertEquals(0, hiddenRowsFor(DownloadsSettingsScreenSlots, RowAdmissionFlags(showAdvanced = false)), "the downloads screen grew an advanced row")
         assertEquals(
             hiddenRowsFor(
-                listOf(SettingsScreenGroups.security),
+                listOf(SettingsScreenGroups.security, SettingsScreenGroups.securityDeepLinks),
                 RowAdmissionFlags(showAdvanced = false, supportsAppLock = true, supportsBiometric = false),
             ),
             hiddenRowsFor(securitySlots, RowAdmissionFlags(showAdvanced = false, supportsAppLock = true, supportsBiometric = false)),
@@ -2289,7 +2290,10 @@ class SettingsCatalogScreenContractTest {
         Route.DownloadsSettings::class to listOf(
             SettingsScreenGroups.storageDownloads,
         ),
-        Route.SecuritySettings::class to listOf(SettingsScreenGroups.security),
+        Route.SecuritySettings::class to listOf(
+            SettingsScreenGroups.security,
+            SettingsScreenGroups.securityDeepLinks,
+        ),
         Route.NotificationSettings::class to listOf(SettingsScreenGroups.notifications),
         Route.BackupSettings::class to listOf(SettingsScreenGroups.backup),
         // ADR-0017: the TV dream + desktop idle-ambient groups as ONE Ambient

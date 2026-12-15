@@ -15,6 +15,10 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_auto
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_auto_lock_timer_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_on
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_unlock
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_enabled
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_external_web_deep_links
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_external_web_deep_links_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_lock_off
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_biometric_on
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_pin_for_player_lock
@@ -27,6 +31,10 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.ss_auto_lock_
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_auto_lock_timer_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_biometric_lock_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_biometric_lock_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_deep_links_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_deep_links_enabled_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_external_web_deep_links_enabled_subtitle
+import com.raulshma.jellyplay.feature.settings.generated.resources.ss_external_web_deep_links_enabled_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_pin_for_player_lock_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_pin_for_player_lock_title
 import com.raulshma.jellyplay.feature.settings.generated.resources.ss_pin_lock_subtitle
@@ -143,6 +151,30 @@ internal object SecurityRows {
         gate = RowAdmission.All(RowAdmission.Platform(RowAdmissionCapability.AppLock), RowAdmission.Advanced),
     )
 
+    val DeepLinksEnabled = SettingsRow(
+        id = "deep_links_enabled",
+        icon = Tabler.Outline.Link,
+        titleRes = Res.string.settings_deep_links_enabled,
+        subtitleRes = Res.string.settings_deep_links_enabled_subtitle,
+        searchTitleRes = Res.string.ss_deep_links_enabled_title,
+        searchSubtitleRes = Res.string.ss_deep_links_enabled_subtitle,
+        keywords = listOf("deep link", "deeplink", "url", "uri", "jellyplay://", "browser", "open with", "share"),
+        route = Route.SecuritySettings(),
+        gate = RowAdmission.Always,
+    )
+
+    val ExternalWebDeepLinksEnabled = SettingsRow(
+        id = "external_web_deep_links_enabled",
+        icon = Tabler.Outline.World,
+        titleRes = Res.string.settings_external_web_deep_links,
+        subtitleRes = Res.string.settings_external_web_deep_links_subtitle,
+        searchTitleRes = Res.string.ss_external_web_deep_links_enabled_title,
+        searchSubtitleRes = Res.string.ss_external_web_deep_links_enabled_subtitle,
+        keywords = listOf("deep link", "tmdb", "seerr", "jellyfin", "web", "url", "browser", "external"),
+        route = Route.SecuritySettings(),
+        gate = RowAdmission.Always,
+    )
+
     /**
      * Every fused security row. A computed accessor
      * (not an initializer): the group row lists are top-level vals declared
@@ -150,7 +182,7 @@ internal object SecurityRows {
      * object-to-file-facade initialization order into a cycle.
      */
     val all: List<SettingsRow>
-        get() = SecurityRowsList
+        get() = SecurityRowsList + SecurityDeepLinksRowsList
 }
 
 // ---------------------------------------------------------------------
@@ -180,6 +212,14 @@ internal val SecurityRowsList: List<SettingsRow> = listOf(
  */
 internal val SecurityGroup =
     SecurityRowsList.asRowGroup("security", emptyList(), searchRoutes, securityCategory)
+
+internal val SecurityDeepLinksRowsList: List<SettingsRow> = listOf(
+    SecurityRows.DeepLinksEnabled,
+    SecurityRows.ExternalWebDeepLinksEnabled,
+)
+
+internal val SecurityDeepLinksGroup =
+    SecurityDeepLinksRowsList.asRowGroup("security.deepLinks", emptyList(), searchRoutes, securityCategory)
 
 // The catalog projections, kept as named vals — the search/catalog-order
 // pins (SpecDerivedSearchItemsTest, SettingsSearchCatalogTest) read these

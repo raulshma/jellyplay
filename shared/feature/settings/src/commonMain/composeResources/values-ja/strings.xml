@@ -530,6 +530,13 @@
     <!-- Settings search items (moved from core/ui; ss_cat_* categories stay there) -->
     <string name="settings_remote_display_content">リモートコンテンツを表示</string>
     <string name="settings_remote_display_content_subtitle">再生していない間、別のセッションがこの端末でアイテムの詳細を開けるようにします</string>
+    <string name="settings_deep_links">ディープリンク</string>
+    <string name="settings_deep_links_on">外部アプリから対応リンクをJellyPlayで開けます</string>
+    <string name="settings_deep_links_off">外部ディープリンクは無効です</string>
+    <string name="settings_deep_links_enabled">外部ディープリンクを許可</string>
+    <string name="settings_deep_links_enabled_subtitle">他のアプリやブラウザからの jellyplay:// やアプリリンクを処理します</string>
+    <string name="settings_external_web_deep_links">外部Web URLを開く</string>
+    <string name="settings_external_web_deep_links_subtitle">共有や開く操作でTMDB、設定済みSeerr、JellyfinのWebリンクを一致させます</string>
     <string name="settings_idle_ambient">アイドル画面</string>
     <string name="settings_idle_ambient_on">アイドル時に「再生できます」画面を表示します</string>
     <string name="settings_idle_ambient_off">ウィンドウは最後の画面を表示し続けます</string>

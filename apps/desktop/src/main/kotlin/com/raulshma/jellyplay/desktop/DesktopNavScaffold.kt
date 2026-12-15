@@ -72,6 +72,7 @@ import com.raulshma.jellyplay.core.ui.navigation.Navigator
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.ShortcutAction
 import com.raulshma.jellyplay.core.ui.navigation.navKey
+import com.raulshma.jellyplay.core.ui.navigation.searchPrefillQuery
 import com.raulshma.jellyplay.core.ui.navigation.toNavRouteClass
 import com.raulshma.jellyplay.core.ui.navigation.rememberNavigationState
 import com.raulshma.jellyplay.core.ui.navigation.visibleTopLevelRoutes
@@ -253,6 +254,10 @@ internal fun DesktopNavScaffold(
         )
     }
 
+    // Search-prefill channel (ShellHostHooks.pendingSearchQuery): armed by
+    // deep links / clipboard links carrying a search query (`?q=...`).
+    val pendingSearchQuery = remember { MutableStateFlow<String?>(null) }
+
     //  open-with drain: the ONE consumer of Main.kt's pending link-open
     // queue. Parsed targets route through the guarded navigator (top-level
     // destinations switch the tab; details push on the current stack) and a
@@ -264,15 +269,43 @@ internal fun DesktopNavScaffold(
     // channel's replay is the point; the signed-out branch drops its events
     // instead (see DesktopAppRoot), so nothing stale replays across a
     // sign-in.
-    LaunchedEffect(linkOpens, guardedNavigator) {
+    LaunchedEffect(linkOpens, guardedNavigator, services) {
         linkOpens?.pending?.collect { event ->
+            val gate = services.readDeepLinkGate()
             when (event) {
                 is DesktopOpenLinkEvent.Link -> {
+                    if (!gate.deepLinksEnabled) {
+                        if (event.isFromClipboard) {
+                            snackbarHostState.showSnackbar(DesktopLinkOpenMessages.DEEP_LINKS_DISABLED)
+                        }
+                        return@collect
+                    }
                     val route = DesktopLinkOpenPolicy.targetRoute(event.target)
                     if (route != null) {
+                        event.target.searchPrefillQuery()?.let { pendingSearchQuery.value = it }
                         guardedNavigator.navigate(route)
                     } else {
                         snackbarHostState.showSnackbar(DesktopLinkOpenMessages.NO_DESKTOP_ROUTE)
+                    }
+                }
+                is DesktopOpenLinkEvent.ExternalUrlCandidate -> {
+                    if (!gate.deepLinksEnabled) {
+                        if (event.isFromClipboard) {
+                            snackbarHostState.showSnackbar(DesktopLinkOpenMessages.DEEP_LINKS_DISABLED)
+                        }
+                        return@collect
+                    }
+                    val resolvedTarget = if (gate.externalWebDeepLinksEnabled) {
+                        DesktopLinkOpenPolicy.parse(event.rawUrl, gate.externalUrlConfig)
+                    } else {
+                        null
+                    }
+                    val route = DesktopLinkOpenPolicy.targetRoute(resolvedTarget)
+                    if (route != null && resolvedTarget != null) {
+                        resolvedTarget.searchPrefillQuery()?.let { pendingSearchQuery.value = it }
+                        guardedNavigator.navigate(route)
+                    } else if (event.isFromClipboard) {
+                        snackbarHostState.showSnackbar(DesktopLinkOpenMessages.NO_LINK_IN_CLIPBOARD)
                     }
                 }
                 DesktopOpenLinkEvent.NoLinkFound ->
@@ -325,12 +358,6 @@ internal fun DesktopNavScaffold(
     val idleOverlayIdentity = remember(currentUser, servers) {
         resolveIdleOverlayIdentity(currentUser, servers)
     }
-
-    // Search-prefill channel (ShellHostHooks.pendingSearchQuery): desktop has
-    // no intent/shared-text source to arm it yet — the channel is wired
-    // explicitly (never a silent local default), so a future source only
-    // sets this flow.
-    val pendingSearchQuery = remember { MutableStateFlow<String?>(null) }
 
     // Shell-supplied arms behind the shared section graph (ShellHostHooks),
     // built through the shared rememberShellComposition — the ONE

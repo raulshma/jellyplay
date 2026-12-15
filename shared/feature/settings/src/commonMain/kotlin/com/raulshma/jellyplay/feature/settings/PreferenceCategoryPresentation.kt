@@ -870,6 +870,8 @@ private val securityDiffFields: List<DiffField<*>> = listOf(
     DiffField(Res.string.ss_pin_for_player_lock_title, { it.security.usePinForPlayerLock }, Boolean::onOff),
     DiffField(Res.string.ss_auto_lock_timer_title, { it.security.autoLockTimerMs }, Long::millisToSeconds),
     DiffField(Res.string.ss_remote_control_enabled_title, { it.security.remoteControlEnabled }, Boolean::onOff),
+    DiffField(Res.string.ss_deep_links_enabled_title, { it.security.deepLinksEnabled }, Boolean::onOff),
+    DiffField(Res.string.ss_external_web_deep_links_enabled_title, { it.security.externalWebDeepLinksEnabled }, Boolean::onOff),
 )
 
 private val notificationsDiffFields: List<DiffField<*>> = diffRows(

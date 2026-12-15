@@ -50,6 +50,9 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biom
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_unlock
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_unlock_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_cancel
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_off
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_on
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_confirm
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_confirm_pin
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_current_pin
@@ -298,6 +301,13 @@ internal val SecuritySettingsScreenSlots: List<PreferenceScreenGroup> = listOf(
             SecurityRows.RemoteControlEnabled.id,
             SecurityRows.RemoteDisplayContentEnabled.id,
         ),
+    ),
+    PreferenceScreenGroup(
+        idSet = setOf(
+            SecurityRows.DeepLinksEnabled.id,
+            SecurityRows.ExternalWebDeepLinksEnabled.id,
+        ),
+        emittedRows = { flags -> rowTotalFor(SettingsScreenGroups.securityDeepLinks, flags) },
     ),
 )
 
@@ -570,6 +580,42 @@ val biometricGate = rememberBiometricGate()
                             viewModel.edit { scope -> scope.security.setRemoteDisplayContentEnabled(enabled) }
                         },
                     )
+                }
+        },
+        { _ ->
+                SettingsGroup(
+                    icon = Tabler.Outline.Link,
+                    title = stringResource(Res.string.settings_deep_links),
+                    summary = {
+                        if (preferences.deepLinksEnabled) stringResource(Res.string.settings_deep_links_on)
+                        else stringResource(Res.string.settings_deep_links_off)
+                    },
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    initiallyExpanded = true,
+                ) {
+                    SettingsItemList(total = rowTotalFor(SettingsScreenGroups.securityDeepLinks, securityRowFlags)) {
+                        SettingToggleItem(
+                            icon = Tabler.Outline.Link,
+                            title = rowTitle(SecurityRows.DeepLinksEnabled),
+                            subtitle = rowSubtitle(SecurityRows.DeepLinksEnabled),
+                            checked = preferences.deepLinksEnabled,
+                            highlighted = highlightSettingId == SecurityRows.DeepLinksEnabled.id,
+                            onCheckedChange = { enabled ->
+                                viewModel.edit { scope -> scope.security.setDeepLinksEnabled(enabled) }
+                            },
+                        )
+                        SettingToggleItem(
+                            icon = Tabler.Outline.World,
+                            title = rowTitle(SecurityRows.ExternalWebDeepLinksEnabled),
+                            subtitle = rowSubtitle(SecurityRows.ExternalWebDeepLinksEnabled),
+                            checked = preferences.externalWebDeepLinksEnabled,
+                            enabled = preferences.deepLinksEnabled,
+                            highlighted = highlightSettingId == SecurityRows.ExternalWebDeepLinksEnabled.id,
+                            onCheckedChange = { enabled ->
+                                viewModel.edit { scope -> scope.security.setExternalWebDeepLinksEnabled(enabled) }
+                            },
+                        )
+                    }
                 }
         },
         ),

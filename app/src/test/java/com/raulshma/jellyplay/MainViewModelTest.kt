@@ -248,8 +248,20 @@ class MainViewModelTest {
         val vm = createVm()
 
         vm.handleDeepLink(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://media/abc123")))
+        advanceUntilIdle()
 
         assertEquals(Route.MediaDetail("abc123"), vm.pendingRoute.value)
+    }
+
+    @Test
+    fun `search deep link sets both pending query and Search route`() = runTest(dispatcher) {
+        val vm = createVm()
+
+        vm.handleDeepLink(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://search?q=interstellar")))
+        advanceUntilIdle()
+
+        assertEquals("interstellar", vm.pendingSearchQuery.value)
+        assertEquals(Route.Search, vm.pendingRoute.value)
     }
 
     @Test
@@ -257,6 +269,7 @@ class MainViewModelTest {
         val vm = createVm()
 
         vm.handleDeepLink(Intent(Intent.ACTION_VIEW, Uri.parse("jellyplay://unknown")))
+        advanceUntilIdle()
 
         assertNull(vm.pendingRoute.value)
     }
@@ -319,6 +332,7 @@ class MainViewModelTest {
         vm.handleSearchQuery("dune")
 
         assertEquals("dune", vm.pendingSearchQuery.value)
+        assertEquals(Route.Search, vm.pendingRoute.value)
         vm.consumePendingSearchQuery()
         assertNull(vm.pendingSearchQuery.value)
     }

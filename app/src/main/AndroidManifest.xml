@@ -83,12 +83,33 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- External deep-link entry points live on activity-aliases targeting
+             MainActivity so Security settings can enable/disable OS link
+             interception via PackageManager.setComponentEnabledSetting without
+             affecting the launcher, widgets, notifications, or TV Watch Next. -->
+        <activity-alias
+            android:name=".deeplink.DeepLinkCustomAlias"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="jellyplay" />
             </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".deeplink.DeepLinkWebAlias"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -98,15 +119,37 @@
                     android:host="raulshma.github.io"
                     android:pathPrefix="/jellyplay" />
             </intent-filter>
+        </activity-alias>
+
+        <!-- Disabled by default; enabled when Security -> Open External Web URLs
+             is turned on. -->
+        <activity-alias
+            android:name=".deeplink.DeepLinkExternalWebAlias"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="false">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="www.themoviedb.org" android:pathPrefix="/movie/" />
+                <data android:scheme="https" android:host="www.themoviedb.org" android:pathPrefix="/tv/" />
+                <data android:scheme="https" android:host="themoviedb.org" android:pathPrefix="/movie/" />
+                <data android:scheme="https" android:host="themoviedb.org" android:pathPrefix="/tv/" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".deeplink.DeepLinkShareAlias"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
-        </activity>
+        </activity-alias>
 
         <!-- Fullscreen video host. Shares the default taskAffinity with
              MainActivity so entering PiP here reveals the browse UI behind the

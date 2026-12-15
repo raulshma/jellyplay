@@ -53,7 +53,7 @@ data class IncomingIntentRequest(
                 armsRandomPickOnLaunch = action == AppShortcutManager.ACTION_RANDOM_PICK,
             )
         }
-        if (action == Intent.ACTION_VIEW && data != null) {
+        if ((action == Intent.ACTION_VIEW || action == DeepLinkGrammar.ACTION_INTERNAL_WATCH_NEXT) && data != null) {
             return IncomingIntentDisposition.DeepLink
         }
         if (action == Intent.ACTION_SEND && type == "text/plain") {

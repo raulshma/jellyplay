@@ -220,6 +220,13 @@
     <string name="settings_allow_remote_control_subtitle">Let other sessions play, pause and seek on this device</string>
     <string name="settings_remote_display_content">Show Remote Content</string>
     <string name="settings_remote_display_content_subtitle">While nothing is playing, let another session open an item's details here</string>
+    <string name="settings_deep_links">Deep Links</string>
+    <string name="settings_deep_links_on">External apps can open supported links in JellyPlay</string>
+    <string name="settings_deep_links_off">External deep links are disabled</string>
+    <string name="settings_deep_links_enabled">Allow External Deep Links</string>
+    <string name="settings_deep_links_enabled_subtitle">Handle jellyplay:// and app links from other apps and browsers</string>
+    <string name="settings_external_web_deep_links">Open External Web URLs</string>
+    <string name="settings_external_web_deep_links_subtitle">Match TMDB, configured Seerr, and Jellyfin web links when shared or opened</string>
     <string name="settings_set_pin_lock">Set PIN Lock</string>
     <string name="settings_4_digit_pin">4-digit PIN</string>
     <string name="settings_confirm_pin">Confirm PIN</string>

@@ -16,4 +16,8 @@ data class SecurityPreferences(
     val remoteControlEnabled: Boolean = true,
     /** Opt-in for remote "DisplayContent" (idle detail navigation). */
     val remoteDisplayContentEnabled: Boolean = false,
+    /** Master switch for external incoming deep links and shared URLs. */
+    val deepLinksEnabled: Boolean = true,
+    /** Opt-in for opening external web URLs (TMDB, configured Seerr/Jellyfin URLs). */
+    val externalWebDeepLinksEnabled: Boolean = false,
 )
