@@ -99,6 +99,7 @@ FadeThroughAnimatedContent(
         candidates.isEmpty() -> "empty"
         else -> "content"
     },
+    modifier = Modifier.then(if (!isLoading && candidates.isNotEmpty()) Modifier.weight(1f) else Modifier),
     label = "mergeVersions",
 ) { extracted ->
 when (extracted) {
@@ -120,7 +121,7 @@ when (extracted) {
             }
             else -> {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f).tvFocusGroupRestorer(),
+                    modifier = Modifier.fillMaxWidth().tvFocusGroupRestorer(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(candidates, key = { it.id }, contentType = { "mergeCandidate" }) { candidate ->

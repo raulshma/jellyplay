@@ -53,6 +53,11 @@ possible.
   a video-area tap.
 - Seek **while paused** via seekbar tap freezes position → exact probe
   points.
+- **Never toggle radios on a Wi-Fi-ADB device.** `svc wifi disable` /
+  airplane mode kills the ADB transport itself (the connection *is*
+  Wi-Fi) — observed 2026-12-15: the device vanished until Wi-Fi was
+  re-enabled on the touchscreen. Force offline/error states at the app
+  level instead (bogus-ID deeplinks, retry loops).
 - Dismiss bottom sheets with the **back keyevent**: the dismiss-swipe on a
   sheet handle can escape and exit playback (observed on both engines).
 - Tap only at coordinates measured from a full-res screenshot (scale-aware,
