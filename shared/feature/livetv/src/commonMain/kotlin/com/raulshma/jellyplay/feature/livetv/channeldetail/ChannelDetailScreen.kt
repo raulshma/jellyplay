@@ -144,11 +144,14 @@ FadeThroughAnimatedContent(
 ) { extracted ->
 when (extracted) {
             "loading" -> {
-                androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(64.dp),
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.padding(64.dp),
+                    )
+                }
             }
             "error" -> {
                 ErrorScreen(

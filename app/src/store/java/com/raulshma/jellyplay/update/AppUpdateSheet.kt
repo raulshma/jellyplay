@@ -106,46 +106,59 @@ fun AppUpdateSheet(
                 .padding(horizontal = 24.dp)
                 .padding(top = 16.dp, bottom = 32.dp),
         ) {
+            // The swap must be a single-root child of this Column: AnimatedContent
+            // stacks its content instead of laying siblings out, so the branch
+            // ColumnScope/weight calls only mean anything inside a real Column
+            // per branch (same fix as SubtitleManagerSection). The height weight
+            // lives here, on the AnimatedContent itself, so the expanded-notes
+            // 90% sheet height reaches the branch Column below.
             FadeThroughAnimatedContent(
                 targetState = state,
+                modifier = Modifier.then(if (showNotes) Modifier.weight(1f) else Modifier),
                 contentKey = { it::class },
                 label = "appUpdate",
             ) { state ->
-            when (state) {
-                is UpdateState.Checking -> CheckingContent()
-                is UpdateState.NoUpdate -> NoUpdateContent(
-                    info = state.info,
-                    showNotes = showNotes,
-                    onToggleNotes = { showNotes = !showNotes },
-                    onDismiss = onDismiss,
-                )
-                is UpdateState.UpdateAvailable -> UpdateAvailableContent(
-                    info = state.info,
-                    autoDownloadEnabled = autoDownloadEnabled,
-                    onAutoDownloadToggle = onAutoDownloadToggle,
-                    onDownload = { onDownload(state.info) },
-                    showNotes = showNotes,
-                    onToggleNotes = { showNotes = !showNotes },
-                    onDismiss = onDismiss,
-                )
-                is UpdateState.Downloading -> DownloadingContent(
-                    fraction = state.fraction,
-                    bytesRead = state.bytesRead,
-                    total = state.total,
-                    onCancel = onCancel,
-                )
-                is UpdateState.Downloaded -> DownloadedContent(
-                    info = state.info,
-                    onInstall = { buildInstallIntent()?.let(onInstall) },
-                    onRedownload = onRedownload,
-                    onDismiss = onDismiss,
-                )
-                is UpdateState.Error -> ErrorContent(
-                    message = state.message,
-                    onDismiss = onDismiss,
-                )
-                UpdateState.Idle -> Unit // handled above
-            }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (showNotes) Modifier.fillMaxHeight() else Modifier),
+                ) {
+                    when (state) {
+                        is UpdateState.Checking -> CheckingContent()
+                        is UpdateState.NoUpdate -> NoUpdateContent(
+                            info = state.info,
+                            showNotes = showNotes,
+                            onToggleNotes = { showNotes = !showNotes },
+                            onDismiss = onDismiss,
+                        )
+                        is UpdateState.UpdateAvailable -> UpdateAvailableContent(
+                            info = state.info,
+                            autoDownloadEnabled = autoDownloadEnabled,
+                            onAutoDownloadToggle = onAutoDownloadToggle,
+                            onDownload = { onDownload(state.info) },
+                            showNotes = showNotes,
+                            onToggleNotes = { showNotes = !showNotes },
+                            onDismiss = onDismiss,
+                        )
+                        is UpdateState.Downloading -> DownloadingContent(
+                            fraction = state.fraction,
+                            bytesRead = state.bytesRead,
+                            total = state.total,
+                            onCancel = onCancel,
+                        )
+                        is UpdateState.Downloaded -> DownloadedContent(
+                            info = state.info,
+                            onInstall = { buildInstallIntent()?.let(onInstall) },
+                            onRedownload = onRedownload,
+                            onDismiss = onDismiss,
+                        )
+                        is UpdateState.Error -> ErrorContent(
+                            message = state.message,
+                            onDismiss = onDismiss,
+                        )
+                        UpdateState.Idle -> Unit // handled above
+                    }
+                }
             }
         }
     }

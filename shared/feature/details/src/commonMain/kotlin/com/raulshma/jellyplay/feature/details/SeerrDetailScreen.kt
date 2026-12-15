@@ -232,14 +232,17 @@ fun SeerrDetailScreen(
             ) { extracted ->
             when (extracted) {
                 "loading" -> {
-                    JellyPlayLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        JellyPlayLoadingIndicator()
+                    }
                 }
                 "error" -> {
-                    ErrorScreen(
-                        message = error ?: stringResource(Res.string.detail_seerr_unknown_error),
-                        onRetry = { viewModel.loadDetails(tmdbId, mediaType) },
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        ErrorScreen(
+                            message = error ?: stringResource(Res.string.detail_seerr_unknown_error),
+                            onRetry = { viewModel.loadDetails(tmdbId, mediaType) },
+                        )
+                    }
                 }
                 else -> {
                     SeerrDetailContent(

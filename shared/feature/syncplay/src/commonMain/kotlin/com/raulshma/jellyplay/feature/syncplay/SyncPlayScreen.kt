@@ -230,11 +230,12 @@ fun SyncPlayScreen(
                 label = "syncPlayScreen",
             ) { extracted ->
             if (failedOverEmpty != null && failedOverEmpty.staleGroups.isEmpty()) {
-                SyncPlayErrorFace(
-                    message = failedOverEmpty.message,
-                    onRetry = viewModel::loadGroups,
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    SyncPlayErrorFace(
+                        message = failedOverEmpty.message,
+                        onRetry = viewModel::loadGroups,
+                    )
+                }
             } else {
                 SyncPlayGroupsFace(
                     groups = groups,
