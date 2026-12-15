@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableIntStateOf
 
 /**
  * Auto-indexing container for a vertical list of settings rows.
@@ -48,8 +47,16 @@ fun SettingsItemList(
     total: Int,
     content: @Composable () -> Unit,
 ) {
-    val indexHolder = remember { mutableIntStateOf(0) }
-    indexHolder.intValue = 0
+    val indexHolder = remember { SettingsItemIndexHolder() }
+    // Reset + generation bump run together whenever this body re-runs
+    // (total or content changed). Rows capture their index via
+    // `remember(holder, generation)` (see [rememberSettingsItemIndex]):
+    // alone-recompositions of a single row (a subtitle/toggle state change
+    // that skips this list) reuse the captured index instead of reading the
+    // stale end-of-list counter, while a list-body pass renumbers every row
+    // from zero in composition order.
+    indexHolder.value = 0
+    indexHolder.generation++
     CompositionLocalProvider(
         LocalSettingsItemIndex provides indexHolder,
         LocalSettingsItemCount provides total,
@@ -59,12 +66,40 @@ fun SettingsItemList(
 }
 
 /**
- * Mutable index holder supplied by [SettingsItemList]. Each `SettingListItem` /
- * `SettingToggleItem` reads `value` for its index and bumps `intValue` after
- * composing, so the next row gets the next index. `null` outside a list —
- * rows then use their `index` parameter default (0).
+ * The auto-index counter supplied by [SettingsItemList]. Deliberately PLAIN
+ * fields, not snapshot state: a snapshot counter subscribes every row to
+ * it — each bump invalidates its siblings, they recompose and bump again,
+ * and the index climbs without bound whenever the list itself is skipped
+ * (indices drift to middle/last shapes on screens that recompose often).
+ *
+ * [generation] bumps on every [SettingsItemList] body pass (with the reset
+ * to zero): rows capture their index via [rememberSettingsItemIndex] keyed
+ * on it, so a row recomposing alone reuses its captured index, while a
+ * list pass renumbers from zero in composition order. `null` holder
+ * outside a list — rows then use their `index` parameter default (0).
  */
-val LocalSettingsItemIndex = compositionLocalOf<androidx.compose.runtime.MutableIntState?> { null }
+class SettingsItemIndexHolder {
+    var value: Int = 0
+    var generation: Int = 0
+}
+
+/**
+ * The row's slot index inside the enclosing [SettingsItemList]: captured
+ * once per list generation (bumping the counter for the next row), reused
+ * on alone-recompositions. Outside a list, falls back to [fallbackIndex]
+ * (the row's explicit `index` parameter).
+ */
+@Composable
+fun rememberSettingsItemIndex(fallbackIndex: Int): Int {
+    val holder = LocalSettingsItemIndex.current
+    return remember(holder, holder?.generation, fallbackIndex) {
+        val captured = holder?.value ?: fallbackIndex
+        if (holder != null) holder.value += 1
+        captured
+    }
+}
+
+val LocalSettingsItemIndex = compositionLocalOf<SettingsItemIndexHolder?> { null }
 
 /** Total row count, supplied to [SettingsItemList] by the caller. */
 val LocalSettingsItemCount = compositionLocalOf { 1 }
@@ -80,5 +115,5 @@ val LocalSettingsItemCount = compositionLocalOf { 1 }
  */
 @Composable
 fun ConsumeSettingsItemIndex() {
-    LocalSettingsItemIndex.current?.let { it.intValue += 1 }
+    LocalSettingsItemIndex.current?.let { it.value += 1 }
 }

@@ -409,11 +409,13 @@ internal fun AppearanceDetailGroup(
 
         sectionOrderEditor.items.forEachIndexed { index, key ->
             val descriptor = DETAIL_SECTION_ORDER_SECTIONS.first { it.key == key }
+            // No explicit index/count: the row consumes its SettingsItemList
+            // slot (the list total already includes the editor rows), so the
+            // first editor row is a square-join middle row, not a rounded
+            // subgroup head.
             SettingReorderableItem(
                 icon = Tabler.Outline.LayoutList,
                 title = sectionOrderLabels.getValue(key),
-                index = index,
-                count = sectionOrderEditor.items.size,
                 modifier = Modifier.onSizeChanged { sectionOrderEditor.recordHeight(key, it.height) },
                 onDrag = { delta -> sectionOrderEditor.onDrag(key, delta) },
                 onDragStart = { sectionOrderEditor.onDragStart(key) },

@@ -125,7 +125,7 @@ internal fun OrderedLanguagesEditorSheet(
                     ).tvFocusGroupRestorer(),
                 ) {
                     itemsIndexed(ordered, key = { _, code -> code }) { index, code ->
-                        val shape = LocalThemeAppearance.current.groupedShape(index, ordered.size)
+                        val shape = LocalThemeAppearance.current.groupedShape(index, ordered.size, innerRadius = 0.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -249,7 +249,7 @@ internal fun TrackRulesEditorSheet(
                 ).tvFocusGroupRestorer(),
             ) {
                 itemsIndexed(rules.rules, key = { _, rule -> rule.id }) { index, rule ->
-                    val shape = LocalThemeAppearance.current.groupedShape(index, rules.rules.size)
+                    val shape = LocalThemeAppearance.current.groupedShape(index, rules.rules.size, innerRadius = 0.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

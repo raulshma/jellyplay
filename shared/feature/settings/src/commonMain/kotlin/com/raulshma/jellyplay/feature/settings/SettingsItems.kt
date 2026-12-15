@@ -52,6 +52,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
 import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
+import com.raulshma.jellyplay.core.ui.components.LocalSettingsItemCount
+import com.raulshma.jellyplay.core.ui.components.LocalSettingsItemIndex
+import com.raulshma.jellyplay.core.ui.components.rememberSettingsItemIndex
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
@@ -117,7 +120,13 @@ internal fun SettingReorderableToggleItem(
         label = "reorderableToggleIconColor",
     )
 
-    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    // Inside a SettingsItemList the auto-index wins over the explicit
+    // [index]/[count] params (the canonical rows' precedence); outside one
+    // the explicit pair still slots the row (the hand-indexed groups).
+    val listIndex = LocalSettingsItemIndex.current
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
+    val shape = LocalThemeAppearance.current.groupedShape(resolvedIndex, resolvedCount, innerRadius = 0.dp)
 
     ListItem(
         headlineContent = {
@@ -239,7 +248,12 @@ internal fun SettingReorderableItem(
 ) {
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    // SettingsItemList auto-index wins over the explicit pair (canonical
+    // precedence); outside a list the explicit pair still slots the row.
+    val listIndex = LocalSettingsItemIndex.current
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
+    val shape = LocalThemeAppearance.current.groupedShape(resolvedIndex, resolvedCount, innerRadius = 0.dp)
 
     ListItem(
         headlineContent = {
@@ -328,7 +342,12 @@ internal fun SettingInfoItem(
     copiedLabel: String = stringResource(CoreUiRes.string.core_copied_to_clipboard),
     modifier: Modifier = Modifier,
 ) {
-    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    // SettingsItemList auto-index wins over the explicit pair (canonical
+    // precedence); outside a list the explicit pair still slots the row.
+    val listIndex = LocalSettingsItemIndex.current
+    val resolvedIndex = rememberSettingsItemIndex(index)
+    val resolvedCount = if (listIndex != null) LocalSettingsItemCount.current else count
+    val shape = LocalThemeAppearance.current.groupedShape(resolvedIndex, resolvedCount, innerRadius = 0.dp)
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val bus = LocalUserMessageBus.current
 

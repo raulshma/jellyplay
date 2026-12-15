@@ -255,11 +255,9 @@ private fun ChipOptionRow(
     onClick: () -> Unit,
 ) {
     val appearance = LocalThemeAppearance.current
-    val shape = when {
-        count == 1 -> appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16)
-        index == 0 || index == count - 1 -> appearance.groupedShape(index, count)
-        else -> appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8)
-    }
+    // One grouped list: outer corners only on the first/last row (all four
+    // on a lone row), square joins between — never a rounded middle row.
+    val shape = appearance.groupedShape(index, count, innerRadius = 0.dp)
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     Row(
@@ -378,11 +376,7 @@ internal fun <T> SettingsListPickerSheet(
                     val item = option.item
                     val selected = isSelected(item)
                     val appearance = LocalThemeAppearance.current
-                    val shape = when {
-                        visibleItems.size == 1 -> appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16)
-                        index == 0 || index == visibleItems.lastIndex -> appearance.groupedShape(index, visibleItems.size)
-                        else -> appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8)
-                    }
+                    val shape = appearance.groupedShape(index, visibleItems.size, innerRadius = 0.dp)
 
                     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 

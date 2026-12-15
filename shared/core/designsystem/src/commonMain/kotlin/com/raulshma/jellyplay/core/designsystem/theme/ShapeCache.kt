@@ -129,14 +129,15 @@ private fun cornerStyleAware(smooth: Shape): Shape =
 
 /**
  * Returns a context-aware smooth corner shape for grouped list items.
- * Outer corners (first/last items) get large radii, inner corners get small radii,
- * producing a cohesive grouped appearance.
+ * Outer corners (first/last items — all four on a lone item) get large
+ * radii; the joins between items stay square by default ([innerRadius] 0),
+ * producing one cohesive grouped block instead of floating cards.
  */
 fun expressiveListShape(
     index: Int,
     count: Int,
     outerRadius: androidx.compose.ui.unit.Dp = 22.dp,
-    innerRadius: androidx.compose.ui.unit.Dp = 8.dp,
+    innerRadius: androidx.compose.ui.unit.Dp = 0.dp,
 ): Shape {
     // SQUARE variants square every corner: short-circuit before the LRU so the
     // expensive analytic construction never runs for a mode that won't render

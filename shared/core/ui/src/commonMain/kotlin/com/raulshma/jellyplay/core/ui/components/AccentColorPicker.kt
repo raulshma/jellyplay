@@ -4,6 +4,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,6 +65,9 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
 import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.accentOptions
@@ -73,6 +77,23 @@ import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+
+/**
+ * The grouped-list chrome the three pickers below share as settings rows:
+ * the [groupedShape] for this picker's slot in the enclosing
+ * [SettingsItemList] (consuming its index exactly like `SettingListItem`
+ * does — outside a list the picker is a lone row and carries all four
+ * outer corners) paired with the row's panel hairline stroke. Joins stay
+ * square: only the first/last row of the group rounds its outer corners.
+ */
+@Composable
+private fun groupedPickerShapeAndStroke(): Pair<androidx.compose.ui.graphics.Shape, BorderStroke?> {
+    val appearance = LocalThemeAppearance.current
+    val resolvedIndex = rememberSettingsItemIndex(0)
+    val resolvedCount = if (LocalSettingsItemIndex.current != null) LocalSettingsItemCount.current else 1
+    val shape = appearance.groupedShape(resolvedIndex, resolvedCount, innerRadius = 0.dp)
+    return shape to appearance.panelHairline()
+}
 
 @Composable
 fun AccentColorPicker(
@@ -90,11 +111,16 @@ fun AccentColorPicker(
      */
     isDark: Boolean = isSystemInDarkTheme(),
 ) {
+    val (shape, panelStroke) = groupedPickerShapeAndStroke()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16))
+            .clip(shape)
             .background(groupedItemContainerColor())
+            .then(
+                panelStroke?.let { Modifier.border(it, shape) }
+                    ?: Modifier.lightModeHairlineBorder(shape),
+            )
             .padding(vertical = 12.dp, horizontal = 16.dp)
     ) {
         Row(
@@ -327,11 +353,16 @@ fun ColorStylePicker(
     subtitle: String = stringResource(Res.string.core_ui_color_style_subtitle),
     icon: ImageVector = Tabler.Outline.ColorFilter,
 ) {
+    val (shape, panelStroke) = groupedPickerShapeAndStroke()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16))
+            .clip(shape)
             .background(groupedItemContainerColor())
+            .then(
+                panelStroke?.let { Modifier.border(it, shape) }
+                    ?: Modifier.lightModeHairlineBorder(shape),
+            )
             .padding(vertical = 12.dp, horizontal = 16.dp)
     ) {
         Row(
@@ -439,12 +470,19 @@ fun VariantAccentPicker(
     isDark: Boolean = isSystemInDarkTheme(),
 ) {
     val accents = variant.accentOptions().orEmpty()
+    // An empty variant renders no row, so it consumes no list slot either —
+    // the index bump rides only the non-empty path below.
     if (accents.isEmpty()) return
+    val (shape, panelStroke) = groupedPickerShapeAndStroke()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(LocalThemeAppearance.current.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16))
+            .clip(shape)
             .background(groupedItemContainerColor())
+            .then(
+                panelStroke?.let { Modifier.border(it, shape) }
+                    ?: Modifier.lightModeHairlineBorder(shape),
+            )
             .padding(vertical = 12.dp, horizontal = 16.dp)
     ) {
         Row(

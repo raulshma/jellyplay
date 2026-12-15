@@ -175,10 +175,11 @@ fun NavigationCustomizationGroup(
         initiallyExpanded = true,
         modifier = modifier,
     ) {
-        // hide-on-scroll toggle + the 11 global interface & interaction rows
-        // + the master-haptics-switch link row (+1, the explicit screen-local
-        // term — it owns no knob of its own).
-        SettingsItemList(total = navItems.size + 1 + 11 + 1) {
+        // hide-on-scroll toggle + the 12 global interface & interaction rows
+        // (incl. the master-haptics-switch link row, which owns no knob of
+        // its own) + the reorderable nav rows + the customize-shortcuts link
+        // row — every emitted row, counted once.
+        SettingsItemList(total = navItems.size + 1 + 12 + 1) {
         SettingToggleItem(
             icon = Tabler.Outline.ArrowBarToDown,
             title = rowTitle(AppearanceRows.NavHideOnScroll),
@@ -387,13 +388,14 @@ fun NavigationCustomizationGroup(
         navOrder.items.forEachIndexed { index, key ->
             val descriptor = navItems.first { it.key == key }
             val enabled = key !in preferences.hiddenNavItems
+            // No explicit index/count: the row consumes its SettingsItemList
+            // slot, so the reorderable block reads as middle rows of the
+            // group (square joins), not a rounded subgroup of its own.
             SettingReorderableToggleItem(
                 icon = descriptor.icon,
                 title = stringResource(descriptor.labelRes),
                 subtitle = stringResource(descriptor.subtitleRes),
                 checked = enabled,
-                index = index,
-                count = navOrder.items.size,
                 modifier = Modifier.onSizeChanged { navOrder.recordHeight(key, it.height) },
                 onCheckedChange = { checked ->
                     val current = preferences.hiddenNavItems.toMutableSet()

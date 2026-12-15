@@ -271,10 +271,12 @@ internal fun AppearanceNewsletterGroup(
         // The two static declared rows (enable + delivery day) plus
         // the runtime-reorderable section rows: the declared
         // newsletter_sections row renders AS those rows, so its admitted
-        // slot is replaced by newsletterSections.items.size.
+        // slot is replaced by newsletterSections.items.size — but only
+        // while the newsletter is enabled (the emission gate below); the
+        // disabled total is the two static rows.
         SettingsItemList(
             total = rowTotalFor(SettingsScreenGroups.appearanceNewsletter, RowAdmissionFlags(showAdvanced = true)) -
-                1 + newsletterSections.items.size,
+                1 + if (preferences.newsletterEnabled) newsletterSections.items.size else 0,
         ) {
 
         SettingToggleItem(
@@ -317,13 +319,13 @@ internal fun AppearanceNewsletterGroup(
             newsletterSections.items.forEachIndexed { index, sectionType ->
                 val enabled = sectionType in preferences.enabledNewsletterSections
 
+                // No explicit index/count: the row consumes its
+                // SettingsItemList slot after the two static rows.
                 SettingReorderableToggleItem(
                     icon = newsletterSectionIcon(sectionType),
                     title = stringResource(sectionType.labelRes),
                     subtitle = stringResource(sectionType.descriptionRes),
                     checked = enabled,
-                    index = index + 2,
-                    count = newsletterSections.items.size + 2,
                     modifier = Modifier.onSizeChanged { newsletterSections.recordHeight(sectionType, it.height) },
                     onCheckedChange = { checked ->
                         val current = preferences.enabledNewsletterSections.toMutableSet()
