@@ -57,6 +57,7 @@ import com.raulshma.jellyplay.core.ui.components.QuickActionAdapter
 import com.raulshma.jellyplay.core.ui.components.QuickActionIntakeHost
 import com.raulshma.jellyplay.core.ui.components.downloads.RefreshMetadataSheet
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialog
+import com.raulshma.jellyplay.core.ui.components.downloads.SeriesDownloadAutoSection
 import com.raulshma.jellyplay.core.ui.components.downloads.SeriesDownloadSheet
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
 import com.raulshma.jellyplay.core.ui.components.downloads.downloadedSeasonSlices
@@ -78,6 +79,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_episode_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_downloads_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_anyway
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_download_series_armed_short
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_unwatched_confirm_message
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_unwatched_confirm_title
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_mark_season_watched_confirm_message
@@ -1404,32 +1406,19 @@ fun MediaDetailScreen(
                 onDismissRequest = { dialogSession.dismissSeriesDownloadSheet() },
                 sheetState = downloadSheetState,
             ) {
-                // The explicit "Auto-download" arm row (gh-225 follow-up):
-                // arms the series WITHOUT enqueueing episodes — the episode
-                // picker + policy chips below stay untouched. Wired like this
-                // block's other sheet callbacks (the lifecycle helper
-                // directly — the callback bundles are remembered in the
-                // content-tree scope above and not visible at the sheet
-                // host). State-aware: once the arm write lands the row flips
-                // to its non-interactive confirmation state (seriesArmed),
-                // so a repeat click can't re-post the armed toast.
+                // The explicit arm-without-enqueueing row (gh-225 follow-up)
+                // rides the sheet's auto-download slot, inside its
+                // collapsed-by-default disclosure section — not a card
+                // stacked above the sheet header. Wired like this block's
+                // other sheet callbacks (the lifecycle helper directly —
+                // the callback bundles are remembered in the content-tree
+                // scope above and not visible at the sheet host).
+                // State-aware: once the arm write lands the row flips to
+                // its non-interactive confirmation state (seriesArmed), so
+                // a repeat click can't re-post the armed toast, and the
+                // collapsed section summary switches to the armed short
+                // label.
                 val seriesArmed by viewModel.downloads.seriesArmed.collectAsStateWithLifecycle()
-                SeriesArmActionRow(
-                    // Arm + chip re-seed: once the write lands the stored row
-                    // (a flipped tombstone reads Default again — the sentinel
-                    // is never a chip) re-seeds the sheet's policy selection,
-                    // so a confirm AFTER arming rides the refreshed choice
-                    // instead of the stale chip the sheet opened with. The
-                    // selection only moves through this arm action or an
-                    // explicit chip tap — never on its own.
-                    onArm = {
-                        viewModel.downloads.armSeries {
-                            dialogSession.seedSeriesDownloadPolicy(viewModel.downloads.seriesPolicy())
-                        }
-                    },
-                    armed = seriesArmed,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
                 SeriesDownloadSheet(
                     seasons = uiState.seasons,
                     episodes = sheetDownloads.downloadSheetEpisodes,
@@ -1441,6 +1430,30 @@ fun MediaDetailScreen(
                     isDownloading = sheetDownloads.isDownloadingSeries,
                     selectedPolicy = dialogSession.seriesDownloadPolicy,
                     onPolicySelect = { dialogSession.selectSeriesDownloadPolicy(it) },
+                    autoSection = SeriesDownloadAutoSection(
+                        content = {
+                            SeriesArmActionRow(
+                                // Arm + chip re-seed: once the write lands the stored row
+                                // (a flipped tombstone reads Default again — the sentinel
+                                // is never a chip) re-seeds the sheet's policy selection,
+                                // so a confirm AFTER arming rides the refreshed choice
+                                // instead of the stale chip the sheet opened with. The
+                                // selection only moves through this arm action or an
+                                // explicit chip tap — never on its own.
+                                onArm = {
+                                    viewModel.downloads.armSeries {
+                                        dialogSession.seedSeriesDownloadPolicy(viewModel.downloads.seriesPolicy())
+                                    }
+                                },
+                                armed = seriesArmed,
+                            )
+                        },
+                        summary = if (seriesArmed) {
+                            stringResource(Res.string.detail_download_series_armed_short)
+                        } else {
+                            null
+                        },
+                    ),
                     onDownload = { selectedEpisodes, policy ->
                         val nonEmpty = selectedEpisodes.filter { it.value.isNotEmpty() }
                         dialogSession.seriesDownloadConfirmed {
