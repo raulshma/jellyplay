@@ -44,6 +44,11 @@ object AnimationTokens {
     /** Desktop hover rise for card-sized surfaces (see Modifier.hoverScale). */
     const val HoverScale = 1.02f
 
+    /** Drag-to-reorder pickup: the lifted row a touch above rest size. */
+    const val ReorderDragLiftScale = 1.03f
+    /** Drag-to-reorder pickup on the grip handle itself while dragging. */
+    const val ReorderDragHandleScale = 1.15f
+
     // TV focus scales by surface class (ADR-0025 decision 7 tier-2 tokens;
     // decision 15: focus feedback is non-layout scale/border/glow). Sites
     // declare the class token, never a literal.

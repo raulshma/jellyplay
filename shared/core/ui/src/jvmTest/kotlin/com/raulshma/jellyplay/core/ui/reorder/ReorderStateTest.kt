@@ -24,6 +24,10 @@ import kotlin.test.assertTrue
  *  - `drag` returns `true` only when the order actually changed — the call
  *    sites' write-on-diff persistence stays silent for gestures that never
  *    crossed a threshold.
+ *  - The residual offset (`residualOffsetY`) is the whole accumulated offset
+ *    sub-threshold and shrinks by each crossed neighbour's height — the
+ *    value the visual layer translates by so the dragged row never leaves
+ *    the finger when its slot changes; `endDrag` preserves it for the settle.
  */
 class ReorderStateTest {
 
@@ -246,6 +250,54 @@ class ReorderStateTest {
         assertTrue(s.drag(Row.A, 101f))
         s.endDrag()
         assertEquals(listOf(Row.B, Row.A), s.order)
+    }
+
+    // ── Residual offset + gesture exposure (the visual drag layer) ──
+
+    @Test
+    fun `residual offset accumulates sub-threshold and survives endDrag for the settle`() {
+        val s = state(order = listOf(Row.A, Row.B), heights = mapOf(Row.A to 100, Row.B to 100))
+        assertEquals(0f, s.residualOffsetY)
+
+        s.beginDrag(Row.A)
+        assertFalse(s.drag(Row.A, 40f))
+        assertEquals(40f, s.residualOffsetY, "sub-threshold: residual is the whole offset")
+        assertFalse(s.drag(Row.A, 50f))
+        assertEquals(90f, s.residualOffsetY)
+
+        s.endDrag()
+        assertEquals(90f, s.residualOffsetY, "endDrag must not zero it — the drop-settle starts here")
+    }
+
+    @Test
+    fun `residual shrinks by the crossed neighbour height on each swap`() {
+        val s = state(order = listOf(Row.A, Row.B, Row.C), heights = mapOf(Row.A to 100, Row.B to 100, Row.C to 100))
+        s.beginDrag(Row.A)
+
+        // 150 crosses B's midpoint (100): swap charges B's 100, leaving 50 —
+        // translating by exactly the residual keeps the row glued to the
+        // finger across the slot change (slot top +100, residual 50 == 150).
+        assertTrue(s.drag(Row.A, 150f))
+        assertEquals(listOf(Row.B, Row.A, Row.C), s.order)
+        assertEquals(50f, s.residualOffsetY)
+
+        // Back up 210: -160 crosses A's midpoint upward, charging +100.
+        assertTrue(s.drag(Row.A, -210f))
+        assertEquals(listOf(Row.A, Row.B, Row.C), s.order)
+        assertEquals(-60f, s.residualOffsetY)
+    }
+
+    @Test
+    fun `draggingItem and heightOf expose the gesture`() {
+        val s = state(order = listOf(Row.A, Row.B), heights = mapOf(Row.A to 100))
+        assertEquals(null, s.draggingItem)
+        assertEquals(100, s.heightOf(Row.A))
+        assertEquals(null, s.heightOf(Row.B), "unmeasured rows report null, never a borrowed value")
+
+        s.beginDrag(Row.A)
+        assertEquals(Row.A, s.draggingItem)
+        s.endDrag()
+        assertEquals(null, s.draggingItem)
     }
 }
 
