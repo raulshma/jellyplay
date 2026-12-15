@@ -133,8 +133,6 @@
     <string name="core_ui_color_style_title">Farbstil</string>
     <string name="core_ui_color_style_subtitle">Bestimmen Sie die visuelle Stimmung generierter Paletten</string>
     <string name="core_ui_dynamic_colors">Dynamische Hintergrundfarben</string>
-    <string name="core_ui_dynamic_word">Dynamisch</string>
-    <string name="core_ui_selected">Ausgewählt</string>
     <string name="core_ui_variant_accent_title">%1$s-Akzent</string>
     <string name="core_ui_variant_accent_subtitle">Akzentfarbe für diesen Designstil auswählen</string>
 
