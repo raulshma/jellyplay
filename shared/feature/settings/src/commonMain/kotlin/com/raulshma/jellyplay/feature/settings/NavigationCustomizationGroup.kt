@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.ui.components.SettingsItemList
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -391,21 +392,29 @@ fun NavigationCustomizationGroup(
             // No explicit index/count: the row consumes its SettingsItemList
             // slot, so the reorderable block reads as middle rows of the
             // group (square joins), not a rounded subgroup of its own.
-            SettingReorderableToggleItem(
-                icon = descriptor.icon,
-                title = stringResource(descriptor.labelRes),
-                subtitle = stringResource(descriptor.subtitleRes),
-                checked = enabled,
-                modifier = Modifier.onSizeChanged { navOrder.recordHeight(key, it.height) },
-                onCheckedChange = { checked ->
-                    val current = preferences.hiddenNavItems.toMutableSet()
-                    if (checked) current.remove(key) else current.add(key)
-                    viewModel.edit { it.navigation.setHiddenNavItems(current) }
-                },
-                onDrag = { delta -> navOrder.onDrag(key, delta) },
-                onDragStart = { navOrder.onDragStart(key) },
-                onDragEnd = navOrder::onDragEnd,
-            )
+            // key(key): row identity follows the item across swaps (see the
+            // home-rows list for why the gesture needs it).
+            key(key) {
+                SettingReorderableToggleItem(
+                    icon = descriptor.icon,
+                    title = stringResource(descriptor.labelRes),
+                    subtitle = stringResource(descriptor.subtitleRes),
+                    checked = enabled,
+                    isDragging = navOrder.draggingItem == key,
+                    anyDragActive = navOrder.draggingItem != null,
+                    dragTranslationY = { navOrder.dragTranslation.value },
+                    dragLiftProgress = { navOrder.dragLift.value },
+                    modifier = Modifier.onSizeChanged { navOrder.recordHeight(key, it.height) },
+                    onCheckedChange = { checked ->
+                        val current = preferences.hiddenNavItems.toMutableSet()
+                        if (checked) current.remove(key) else current.add(key)
+                        viewModel.edit { it.navigation.setHiddenNavItems(current) }
+                    },
+                    onDrag = { delta -> navOrder.onDrag(key, delta) },
+                    onDragStart = { navOrder.onDragStart(key) },
+                    onDragEnd = navOrder::onDragEnd,
+                )
+            }
         }
 
         // The user-shortcuts editor — the sibling customization surface (the

@@ -17,6 +17,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -412,15 +413,22 @@ internal fun AppearanceDetailGroup(
             // No explicit index/count: the row consumes its SettingsItemList
             // slot (the list total already includes the editor rows), so the
             // first editor row is a square-join middle row, not a rounded
-            // subgroup head.
-            SettingReorderableItem(
-                icon = Tabler.Outline.LayoutList,
-                title = sectionOrderLabels.getValue(key),
-                modifier = Modifier.onSizeChanged { sectionOrderEditor.recordHeight(key, it.height) },
-                onDrag = { delta -> sectionOrderEditor.onDrag(key, delta) },
-                onDragStart = { sectionOrderEditor.onDragStart(key) },
-                onDragEnd = sectionOrderEditor::onDragEnd,
-            )
+            // subgroup head. key(key): row identity follows the item (see
+            // the home-rows list for why the gesture needs it).
+            key(key) {
+                SettingReorderableItem(
+                    icon = Tabler.Outline.LayoutList,
+                    title = sectionOrderLabels.getValue(key),
+                    isDragging = sectionOrderEditor.draggingItem == key,
+                    anyDragActive = sectionOrderEditor.draggingItem != null,
+                    dragTranslationY = { sectionOrderEditor.dragTranslation.value },
+                    dragLiftProgress = { sectionOrderEditor.dragLift.value },
+                    modifier = Modifier.onSizeChanged { sectionOrderEditor.recordHeight(key, it.height) },
+                    onDrag = { delta -> sectionOrderEditor.onDrag(key, delta) },
+                    onDragStart = { sectionOrderEditor.onDragStart(key) },
+                    onDragEnd = sectionOrderEditor::onDragEnd,
+                )
+            }
         }
         }
     }

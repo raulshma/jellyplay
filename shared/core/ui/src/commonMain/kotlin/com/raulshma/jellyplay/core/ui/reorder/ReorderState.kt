@@ -48,6 +48,24 @@ class ReorderState<T : Any> {
     /** Whether a drag gesture is in flight (started, not yet ended). */
     val isDragging: Boolean get() = dragging != null
 
+    /** The row passed to [beginDrag], or null while no gesture is in flight. */
+    val draggingItem: T? get() = dragging
+
+    /**
+     * The residual drag offset (px): how far the dragged row sits from its
+     * current slot's top after every completed swap charged its neighbour's
+     * height. Sub-threshold it is the whole accumulated offset; past each
+     * swap it shrinks by the crossed neighbour's height, so translating the
+     * dragged row by exactly this value keeps it glued to the pointer while
+     * its slot changes underneath (the visual half lives in
+     * `ReorderableOrderedListState`). Deliberately NOT reset by [endDrag] —
+     * the drop-settle animation starts from it.
+     */
+    val residualOffsetY: Float get() = dragOffsetY
+
+    /** The last recorded pixel height for [item], or null if never measured. */
+    fun heightOf(item: T): Int? = heights[item]
+
     /**
      * Replaces the working order wholesale — the list-sync half of the
      * pattern: whenever the stored order changes and no drag is

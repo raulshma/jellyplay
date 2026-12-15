@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,9 +54,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.heading
@@ -116,7 +113,9 @@ import com.raulshma.jellyplay.core.ui.components.ExpandableText
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.formatDurationMs
+import com.raulshma.jellyplay.core.ui.reorder.ReorderDragHandle
 import com.raulshma.jellyplay.core.ui.reorder.rememberReorderableOrderedList
+import com.raulshma.jellyplay.core.ui.reorder.reorderDragVisual
 import com.raulshma.jellyplay.core.ui.components.formatOneDecimal
 import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
 import com.raulshma.jellyplay.core.ui.components.formatDurationFromTicks
@@ -2313,7 +2312,13 @@ internal fun DetailPlaylistItemsSection(
                                 },
                                 drag = if (canDrag && entry.playlistItemId != null) {
                                     PlaylistRowDrag(
-                                        isDragging = dragStart?.first == entry,
+                                        // The holder's visual item (held through the
+                                        // drop-settle), not dragStart: the lift must
+                                        // outlive the persist bookkeeping below.
+                                        isDragging = reorder.draggingItem == entry,
+                                        anyDragActive = reorder.draggingItem != null,
+                                        dragTranslationY = { reorder.dragTranslation.value },
+                                        dragLiftProgress = { reorder.dragLift.value },
                                         onDragStart = {
                                             dragStart = entry to index
                                             reorder.onDragStart(entry)
@@ -2372,8 +2377,11 @@ internal fun DetailPlaylistItemsSection(
 /** The row's drag-reorder wiring (touch/desktop); null keeps the row drag-free. */
 private data class PlaylistRowDrag(
     val isDragging: Boolean,
+    val anyDragActive: Boolean,
+    val dragTranslationY: () -> Float,
+    val dragLiftProgress: () -> Float,
     val onDragStart: () -> Unit,
-    val onDrag: (deltaY: Float) -> Unit,
+    val onDrag: (deltaY: Float) -> Boolean,
     val onDragEnd: () -> Unit,
 )
 
@@ -2413,10 +2421,9 @@ private fun PlaylistEntryRow(
     val rowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val playFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
     val menuFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
-    // The gesture reads the wiring through an updated-state mirror: the
-    // pointerInput is keyed once, so a closure captured at first composition
-    // would address a dead drag context.
-    val latestDrag by rememberUpdatedState(drag)
+    // The gesture wiring rides ReorderDragHandle's own updated-state mirror
+    // (core:ui reorder): the pointerInput is keyed once, so a closure captured
+    // at first composition would address a dead drag context.
     val hasMenuActions = canMoveUp || canMoveDown || canRemove || onDownload != null || onDeleteDownload != null
     val progress = item.progressFraction()
     val subtitle = if (isUnavailableOffline) {
@@ -2430,7 +2437,21 @@ private fun PlaylistEntryRow(
             .fillMaxWidth()
             .alpha(if (isUnavailableOffline) 0.6f else 1f)
             .then(if (onMeasure != null) Modifier.onSizeChanged { onMeasure(it.height) } else Modifier)
-            .graphicsLayer { alpha = if (drag?.isDragging == true) 0.85f else 1f }
+            // The drag lift (finger-tracked translation, scale, shadow,
+            // sibling dim) — owned by the reorder holder, read in draw phase.
+            .then(
+                if (drag != null) {
+                    Modifier.reorderDragVisual(
+                        isActive = drag.isDragging,
+                        anyActive = drag.anyDragActive,
+                        dragTranslationY = drag.dragTranslationY,
+                        dragLift = drag.dragLiftProgress,
+                        shadowShape = ShapeCache.smooth12,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .clip(ShapeCache.smooth12)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
             .then(rowFocusState.focusModifier)
@@ -2547,31 +2568,16 @@ private fun PlaylistEntryRow(
             }
         }
 
-        // The long-press drag handle (touch reorder), the queue sheet's gesture.
+        // The long-press drag handle (touch reorder) — the shared core:ui
+        // handle (pickup/drop haptics, swap ticks, updated-state wiring).
         if (drag != null) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .pointerInput(Unit) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { latestDrag?.onDragStart() },
-                            onDragEnd = { latestDrag?.onDragEnd() },
-                            onDragCancel = { latestDrag?.onDragEnd() },
-                        ) { change, dragAmount ->
-                            change.consume()
-                            latestDrag?.onDrag(dragAmount.y)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Tabler.Outline.GripVertical,
-                    contentDescription = stringResource(Res.string.detail_playlist_reorder_handle),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        .copy(alpha = if (drag.isDragging) 0.9f else 0.6f),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            ReorderDragHandle(
+                contentDescription = stringResource(Res.string.detail_playlist_reorder_handle),
+                isDragging = drag.isDragging,
+                onDragStart = drag.onDragStart,
+                onDrag = drag.onDrag,
+                onDragEnd = drag.onDragEnd,
+            )
         }
 
         if (hasMenuActions) {

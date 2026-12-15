@@ -3,6 +3,7 @@ package com.raulshma.jellyplay.core.ui.reorder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -134,6 +135,53 @@ class ReorderableOrderedListTest {
         assertTrue(h.isDragging)
         h.onDragEnd()
         assertFalse(h.isDragging)
+    }
+
+    // ── Visual drag state (unbound: no collectors, synchronous clear) ──
+
+    @Test
+    fun `visual drag state mirrors the gesture and clears on drop when unbound`() {
+        val h = holder(listOf(Row.A, Row.B, Row.C))
+        assertNull(h.draggingItem)
+        assertEquals(0f, h.dragOffsetY)
+
+        h.onDragStart(Row.A)
+        assertEquals(Row.A, h.draggingItem)
+        assertEquals(0f, h.dragOffsetY)
+
+        assertFalse(h.onDrag(Row.A, 99f))
+        assertEquals(99f, h.dragOffsetY, "residual mirrored per move")
+
+        assertTrue(h.onDrag(Row.A, 51f), "150 crosses the midpoint")
+        assertEquals(50f, h.dragOffsetY, "swap charged the neighbour height")
+
+        h.onDragEnd()
+        assertNull(h.draggingItem, "unbound holder clears synchronously — no settle collector exists")
+        assertEquals(0f, h.dragOffsetY)
+    }
+
+    @Test
+    fun `visual translation rubber-bands past the list ends only`() {
+        // Mid-list: 1:1 passthrough in both directions.
+        assertEquals(80f, clampedReorderDragTranslation(80f, currentIndex = 1, lastIndex = 2, draggedHeightPx = 100f))
+        assertEquals(-80f, clampedReorderDragTranslation(-80f, currentIndex = 1, lastIndex = 2, draggedHeightPx = 100f))
+
+        // At the ends: 0.35 resistance, capped at one row height — the row
+        // strains toward the finger instead of following it off the list.
+        assertEquals(35f, clampedReorderDragTranslation(100f, currentIndex = 2, lastIndex = 2, draggedHeightPx = 100f), absoluteTolerance = 0.001f)
+        assertEquals(100f, clampedReorderDragTranslation(1_000f, currentIndex = 2, lastIndex = 2, draggedHeightPx = 100f))
+        assertEquals(-35f, clampedReorderDragTranslation(-100f, currentIndex = 0, lastIndex = 2, draggedHeightPx = 100f), absoluteTolerance = 0.001f)
+        assertEquals(-100f, clampedReorderDragTranslation(-1_000f, currentIndex = 0, lastIndex = 2, draggedHeightPx = 100f))
+
+        // Toward the list interior at an end is never resisted.
+        assertEquals(-80f, clampedReorderDragTranslation(-80f, currentIndex = 2, lastIndex = 2, draggedHeightPx = 100f))
+        assertEquals(80f, clampedReorderDragTranslation(80f, currentIndex = 0, lastIndex = 2, draggedHeightPx = 100f))
+    }
+
+    @Test
+    fun `visual translation passes the raw offset when the row is unmeasured or gone`() {
+        assertEquals(500f, clampedReorderDragTranslation(500f, currentIndex = 0, lastIndex = 2, draggedHeightPx = 0f))
+        assertEquals(500f, clampedReorderDragTranslation(500f, currentIndex = -1, lastIndex = 2, draggedHeightPx = 100f))
     }
 
     // ── Mirror follows the store when idle ──

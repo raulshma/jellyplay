@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -321,21 +322,29 @@ internal fun AppearanceNewsletterGroup(
 
                 // No explicit index/count: the row consumes its
                 // SettingsItemList slot after the two static rows.
-                SettingReorderableToggleItem(
-                    icon = newsletterSectionIcon(sectionType),
-                    title = stringResource(sectionType.labelRes),
-                    subtitle = stringResource(sectionType.descriptionRes),
-                    checked = enabled,
-                    modifier = Modifier.onSizeChanged { newsletterSections.recordHeight(sectionType, it.height) },
-                    onCheckedChange = { checked ->
-                        val current = preferences.enabledNewsletterSections.toMutableSet()
-                        if (checked) current.add(sectionType) else current.remove(sectionType)
-                        viewModel.edit { it.notification.setEnabledNewsletterSections(current) }
-                    },
-                    onDrag = { delta -> newsletterSections.onDrag(sectionType, delta) },
-                    onDragStart = { newsletterSections.onDragStart(sectionType) },
-                    onDragEnd = newsletterSections::onDragEnd,
-                )
+                // key(sectionType): row identity follows the item (see the
+                // home-rows list for why the gesture needs it).
+                key(sectionType) {
+                    SettingReorderableToggleItem(
+                        icon = newsletterSectionIcon(sectionType),
+                        title = stringResource(sectionType.labelRes),
+                        subtitle = stringResource(sectionType.descriptionRes),
+                        checked = enabled,
+                        isDragging = newsletterSections.draggingItem == sectionType,
+                        anyDragActive = newsletterSections.draggingItem != null,
+                        dragTranslationY = { newsletterSections.dragTranslation.value },
+                        dragLiftProgress = { newsletterSections.dragLift.value },
+                        modifier = Modifier.onSizeChanged { newsletterSections.recordHeight(sectionType, it.height) },
+                        onCheckedChange = { checked ->
+                            val current = preferences.enabledNewsletterSections.toMutableSet()
+                            if (checked) current.add(sectionType) else current.remove(sectionType)
+                            viewModel.edit { it.notification.setEnabledNewsletterSections(current) }
+                        },
+                        onDrag = { delta -> newsletterSections.onDrag(sectionType, delta) },
+                        onDragStart = { newsletterSections.onDragStart(sectionType) },
+                        onDragEnd = newsletterSections::onDragEnd,
+                    )
+                }
             }
         }
         }

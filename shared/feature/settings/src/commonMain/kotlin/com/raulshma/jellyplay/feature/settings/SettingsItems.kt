@@ -4,7 +4,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -29,9 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +48,8 @@ import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentCol
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
 import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.ui.animation.pressScale
+import com.raulshma.jellyplay.core.ui.reorder.ReorderDragHandle
+import com.raulshma.jellyplay.core.ui.reorder.reorderDragVisual
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.components.LocalSettingsItemCount
 import com.raulshma.jellyplay.core.ui.components.LocalSettingsItemIndex
@@ -104,11 +103,14 @@ internal fun SettingReorderableToggleItem(
     index: Int = 0,
     count: Int = 1,
     isDragging: Boolean = false,
+    anyDragActive: Boolean = false,
+    dragTranslationY: () -> Float = { 0f },
+    dragLiftProgress: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     onCheckedChange: (Boolean) -> Unit,
     onClick: (() -> Unit)? = null,
     onDragStart: () -> Unit,
-    onDrag: (Float) -> Unit,
+    onDrag: (Float) -> Boolean,
     onDragEnd: () -> Unit,
 ) {
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
@@ -168,34 +170,13 @@ internal fun SettingReorderableToggleItem(
                     colors = settingsSwitchColors(),
                 )
                 Spacer(Modifier.width(8.dp))
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .pointerInput(Unit) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    onDragStart()
-                                },
-                                onDragEnd = {
-                                    onDragEnd()
-                                },
-                                onDragCancel = {
-                                    onDragEnd()
-                                },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                onDrag(dragAmount.y)
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Tabler.Outline.GripVertical,
-                        contentDescription = stringResource(Res.string.settings_reorder_section),
-                        tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                ReorderDragHandle(
+                    contentDescription = stringResource(Res.string.settings_reorder_section),
+                    isDragging = isDragging,
+                    onDragStart = onDragStart,
+                    onDrag = onDrag,
+                    onDragEnd = onDragEnd,
+                )
             }
         },
         colors = ListItemDefaults.colors(
@@ -208,14 +189,17 @@ internal fun SettingReorderableToggleItem(
                 interactionSource = interactionSource,
                 defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                // While dragging the row dims to a flat 0.85f — press-dim must
-                // not compound with the drag dim, so the press alpha arm is
-                // neutralized (1f) and the drag layer below owns the dim.
-                pressedAlpha = if (isDragging) 1f else 0.7f,
+                pressedAlpha = 0.7f,
             )
-            .graphicsLayer {
-                alpha = if (isDragging) 0.85f else 1f
-            }
+            // The drag lift (finger-tracked translation, scale, shadow,
+            // sibling dim) — owned by the reorder holder, read in draw phase.
+            .reorderDragVisual(
+                isActive = isDragging,
+                anyActive = anyDragActive,
+                dragTranslationY = dragTranslationY,
+                dragLift = dragLiftProgress,
+                shadowShape = shape,
+            )
             .clip(shape)
             .lightModeHairlineBorder(shape)
             .then(tvFocusState.focusModifier)
@@ -241,9 +225,12 @@ internal fun SettingReorderableItem(
     index: Int = 0,
     count: Int = 1,
     isDragging: Boolean = false,
+    anyDragActive: Boolean = false,
+    dragTranslationY: () -> Float = { 0f },
+    dragLiftProgress: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     onDragStart: () -> Unit,
-    onDrag: (Float) -> Unit,
+    onDrag: (Float) -> Boolean,
     onDragEnd: () -> Unit,
 ) {
     val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
@@ -276,34 +263,13 @@ internal fun SettingReorderableItem(
             )
         },
         trailingContent = {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .pointerInput(Unit) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                onDragStart()
-                            },
-                            onDragEnd = {
-                                onDragEnd()
-                            },
-                            onDragCancel = {
-                                onDragEnd()
-                            },
-                        ) { change, dragAmount ->
-                            change.consume()
-                            onDrag(dragAmount.y)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Tabler.Outline.GripVertical,
-                    contentDescription = stringResource(Res.string.settings_reorder_section),
-                    tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            ReorderDragHandle(
+                contentDescription = stringResource(Res.string.settings_reorder_section),
+                isDragging = isDragging,
+                onDragStart = onDragStart,
+                onDrag = onDrag,
+                onDragEnd = onDragEnd,
+            )
         },
         colors = ListItemDefaults.colors(
             containerColor = groupedItemContainerColor(),
@@ -315,14 +281,17 @@ internal fun SettingReorderableItem(
                 interactionSource = interactionSource,
                 defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                // While dragging the row dims to a flat 0.85f — press-dim must
-                // not compound with the drag dim, so the press alpha arm is
-                // neutralized (1f) and the drag layer below owns the dim.
-                pressedAlpha = if (isDragging) 1f else 0.7f,
+                pressedAlpha = 0.7f,
             )
-            .graphicsLayer {
-                alpha = if (isDragging) 0.85f else 1f
-            }
+            // The drag lift (finger-tracked translation, scale, shadow,
+            // sibling dim) — owned by the reorder holder, read in draw phase.
+            .reorderDragVisual(
+                isActive = isDragging,
+                anyActive = anyDragActive,
+                dragTranslationY = dragTranslationY,
+                dragLift = dragLiftProgress,
+                shadowShape = shape,
+            )
             .clip(shape)
             .lightModeHairlineBorder(shape)
             .then(tvFocusState.focusModifier)
