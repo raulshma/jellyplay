@@ -38,7 +38,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
 /**
  * The curated shortcut-icon picker — a grid of the [ShortcutIconRegistry]
- * entries, one selectable tile each. The [AccentColorPicker] tile
+ * entries, one selectable tile each. The [AccentColorPicker]SwatchCircle
  * grammar (selected border + RadioButton role + selected-state semantics +
  * TV focus glow), squared instead of round to seat icon glyphs.
  *

@@ -133,8 +133,6 @@
     <string name="core_ui_color_style_title">Stile colore</string>
     <string name="core_ui_color_style_subtitle">Definisci l'atmosfera visiva delle tavolozze generate</string>
     <string name="core_ui_dynamic_colors">Colori dinamici dello sfondo</string>
-    <string name="core_ui_dynamic_word">Dinamico</string>
-    <string name="core_ui_selected">Selezionato</string>
     <string name="core_ui_variant_accent_title">Accento %1$s</string>
     <string name="core_ui_variant_accent_subtitle">Seleziona il colore d'accento per questo stile tema</string>
 

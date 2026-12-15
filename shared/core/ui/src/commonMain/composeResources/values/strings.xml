@@ -177,8 +177,6 @@
     <string name="core_ui_color_style_title">Color Style</string>
     <string name="core_ui_color_style_subtitle">Define the visual vibe of generated palettes</string>
     <string name="core_ui_dynamic_colors">Dynamic wallpaper colors</string>
-    <string name="core_ui_dynamic_word">Dynamic</string>
-    <string name="core_ui_selected">Selected</string>
     <string name="core_ui_variant_accent_title">%1$s Accent</string>
     <string name="core_ui_variant_accent_subtitle">Select the accent color for this theme style</string>
 
