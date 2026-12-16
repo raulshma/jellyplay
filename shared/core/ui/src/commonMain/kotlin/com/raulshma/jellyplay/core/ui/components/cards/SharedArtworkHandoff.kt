@@ -38,6 +38,13 @@ object SharedArtworkHandoff {
         val url: String,
         /** The tile's decode bounds, for byte-identical placeholder cache keys. */
         val decodeSize: CoilSize,
+        /**
+         * Optional caller-resolved shared-element key when multiple cards for
+         * the same logical item can coexist on screen (e.g. duplicated TMDB
+         * items across Home Seerr discover rows) so the destination binds to
+         * the exact tapped tile.
+         */
+        val sharedElementKey: String? = null,
     )
 
     private const val MAX_ENTRIES = 4

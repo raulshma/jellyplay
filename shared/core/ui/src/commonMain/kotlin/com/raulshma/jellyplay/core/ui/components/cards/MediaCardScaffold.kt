@@ -1,6 +1,5 @@
 package com.raulshma.jellyplay.core.ui.components
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,11 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,10 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_play
 import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
-import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
-import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.cardTitleStyle
 import com.raulshma.jellyplay.core.designsystem.theme.rememberCardBorder
@@ -202,38 +199,12 @@ fun MediaCardScaffold(
     val effectiveShowProgress = showProgress && spoilerSafe.showProgress
 
     // Shared-element transition: wrap the image when a key and both scopes are
-    // present. Only PosterCard participates today; Wide/Seerr gain it for free
-    // when a caller passes a sharedElementKey.
-    val sharedTransitionScope = LocalSharedTransitionScope.current
-    val animatedVisibilityScope = LocalAnimatedVisibilityScope.current
-    val canShareElement = sharedElementKey != null &&
-        sharedTransitionScope != null &&
-        animatedVisibilityScope != null
-    // Bounds token (ADR-0025 decision 6): the card→detail morph rides the
-    // dial's shared-element bounds spec and collapses to snap under
-    // suppression — never the library default spring.
-    val boundsLevel = if (LocalReducedMotion.current) {
-        MotionLevel.INSTANT
-    } else {
-        LocalThemeAppearance.current.motion.level
-    }
-    @OptIn(ExperimentalSharedTransitionApi::class)
-    val sharedImageModifier = if (canShareElement) {
-        with(sharedTransitionScope) {
-            Modifier.sharedElement(
-                rememberSharedContentState(key = sharedElementKey),
-                animatedVisibilityScope = animatedVisibilityScope,
-                boundsTransform = { _, _ -> sharedElementBoundsSpec(boundsLevel) },
-            )
-        }
-    } else {
-        Modifier
-    }
+    // present (same-aspect poster/photo morphs; wide cards ride shared-axis).
+    val sharedImageModifier = rememberSharedElementModifier(key = sharedElementKey)
 
     val imageModifier = Modifier
-        .fillMaxWidth()
-        .aspectRatio(aspectRatio)
         .then(sharedImageModifier)
+        .fillMaxSize()
 
     // Flat-cards mode removes the themed outline stroke entirely — the media
     // cards are already elevation-0, so the border IS their depth cue.
@@ -282,7 +253,11 @@ fun MediaCardScaffold(
             border = if (borderAlpha != null) null else resolvedBorder,
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
-            Box {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(aspectRatio),
+            ) {
                 image(imageModifier)
 
                 Box(

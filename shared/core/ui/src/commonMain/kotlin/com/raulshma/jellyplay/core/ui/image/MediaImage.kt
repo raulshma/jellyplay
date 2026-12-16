@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.ui.image
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_image_placeholder
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -28,7 +30,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.compose.asPainter
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -392,8 +396,19 @@ fun MediaImage(
         builder.build()
     }
 
+    val syncPlaceholderPainter = remember(placeholderMemoryCacheKey, context) {
+        placeholderMemoryCacheKey?.let { key ->
+            SingletonImageLoader.get(context)
+                .memoryCache
+                ?.get(key)
+                ?.image
+                ?.asPainter(context)
+        }
+    }
+    val showBlurHash = !effectiveBlurHash.isNullOrEmpty() && syncPlaceholderPainter == null
+
     Box(modifier = modifier) {
-        if (!effectiveBlurHash.isNullOrEmpty()) {
+        if (showBlurHash) {
             BlurHashImage(
                 blurHash = effectiveBlurHash,
                 modifier = Modifier.fillMaxSize(),
@@ -437,8 +452,9 @@ fun MediaImage(
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 colorFilter = colorFilter,
-                showPlaceholder = effectiveBlurHash.isNullOrEmpty(),
+                showPlaceholder = !showBlurHash,
                 placeholderIcon = placeholderIcon,
+                syncPlaceholderPainter = syncPlaceholderPainter,
             )
         }
     }
@@ -491,6 +507,9 @@ private class FallbackImageState {
     /** Bumped per auto-retry / reload-epoch-driven refresh; remounts AsyncImage. */
     var retryEpoch by mutableIntStateOf(0)
 
+    /** True once AsyncImage emits any non-null painter (Loading placeholder or Success). */
+    var hasResolvedPainter by mutableStateOf(false)
+
     /** Remaining auto-retry attempts; counts down the [AUTO_RETRY_BACKOFF_MS] ladder. */
     var retriesLeft by mutableIntStateOf(AUTO_RETRY_BACKOFF_MS.size)
 
@@ -504,6 +523,7 @@ private class FallbackImageState {
      */
     fun rearm() {
         retryEpoch++
+        hasResolvedPainter = false
         isError = false
     }
 }
@@ -519,6 +539,7 @@ private fun FallbackAsyncImage(
     colorFilter: ColorFilter?,
     showPlaceholder: Boolean,
     placeholderIcon: ImageVector = Tabler.Outline.Photo,
+    syncPlaceholderPainter: Painter? = null,
 ) {
     val context = LocalPlatformContext.current
     val fallbackKey = remember(fallbackUrls) {
@@ -550,6 +571,9 @@ private fun FallbackAsyncImage(
     // The lambda writes through the stable [imageState] holder, so it can
     // never write to discarded delegates.
     val onState = remember(allUrls.size, primaryRequest.data, reloadEpoch) { { state: AsyncImagePainter.State ->
+        if (state.painter != null) {
+            imageState.hasResolvedPainter = true
+        }
         if (state is AsyncImagePainter.State.Error) {
             if (imageState.currentIndex < allUrls.size - 1) {
                 imageState.currentIndex++
@@ -599,6 +623,18 @@ private fun FallbackAsyncImage(
                     .size(effectiveSize)
                     .build()
             }
+        }
+        if (syncPlaceholderPainter != null && imageState.currentIndex == 0 && !imageState.hasResolvedPainter) {
+            // Paint the cached handoff bitmap synchronously on frame 0 before
+            // AsyncImagePainter.onRemembered() resolves its memory-cache job;
+            // unmounts immediately once AsyncImage emits its first painter.
+            Image(
+                painter = syncPlaceholderPainter,
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale,
+                colorFilter = colorFilter,
+            )
         }
         // key(retryEpoch): a retry keeps the same (successful or failed)
         // Coil model, and an equal model alone would be a no-op for a still-

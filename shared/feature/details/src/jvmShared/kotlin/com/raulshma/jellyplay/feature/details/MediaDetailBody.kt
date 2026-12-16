@@ -319,6 +319,15 @@ internal fun SeerrItemsRow(
                     item = seerrItem,
                     imageUrl = seerrItem.posterUrl,
                     isLoading = loadingState?.isLoading(seerrItem.id) == true,
+                    sharedElementKey = if (!seerrItem.posterUrl.isNullOrBlank()) {
+                        com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey(
+                            tmdbId = seerrItem.id,
+                            mediaType = seerrItem.mediaType,
+                            scope = "media_detail_$keyPrefix",
+                        )
+                    } else {
+                        null
+                    },
                     onClick = seerrCardClickHandler(
                         loadingState = loadingState,
                         prefetch = prefetch,

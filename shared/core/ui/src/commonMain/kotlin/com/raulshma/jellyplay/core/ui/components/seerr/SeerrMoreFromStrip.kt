@@ -107,6 +107,15 @@ fun SeerrMoreFromStrip(
                         SeerrMediaCard(
                             item = item,
                             imageUrl = item.posterUrl,
+                            sharedElementKey = if (!item.posterUrl.isNullOrBlank()) {
+                                com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey(
+                                    tmdbId = item.id,
+                                    mediaType = item.mediaType,
+                                    scope = "more_${row.kind.name}",
+                                )
+                            } else {
+                                null
+                            },
                             onClick = {
                                 val kind = SeerrMediaKind.fromWire(item.mediaType)
                                 val wire = when (kind) {

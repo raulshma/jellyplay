@@ -129,6 +129,7 @@ internal fun DiscoverRowSlot(
     targetSize: Int,
     rowWidth: Dp,
     args: DiscoverRowSlotArgs,
+    sharedElementScope: String? = null,
 ) {
     val itemWidth = remember(rowWidth, args.spacing, targetSize) {
         discoverItemWidth(rowWidth, args.spacing, targetSize)
@@ -145,5 +146,6 @@ internal fun DiscoverRowSlot(
         seerrPrefetch = args.seerrPrefetch,
         onSeerrItemClick = args.onSeerrItemClick,
         onSeerrRequest = args.onSeerrRequest,
+        sharedElementScope = sharedElementScope,
     )
 }

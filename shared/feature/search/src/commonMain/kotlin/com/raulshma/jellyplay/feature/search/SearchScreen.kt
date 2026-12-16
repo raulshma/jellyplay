@@ -707,6 +707,15 @@ internal fun SearchScreen(
                                 item = seerrItem,
                                 imageUrl = seerrItem.posterUrl,
                                 isLoading = seerrLoadingState.isLoading(seerrItem.id),
+                                sharedElementKey = if (!seerrItem.posterUrl.isNullOrBlank()) {
+                                    com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey(
+                                        tmdbId = seerrItem.id,
+                                        mediaType = seerrItem.mediaType,
+                                        scope = "search",
+                                    )
+                                } else {
+                                    null
+                                },
                                 onClick = onClick,
                                 onRequestClick = onRequestClick,
                                 modifier = itemModifier.width(seerrCardWidth),
