@@ -25,12 +25,16 @@ data class DeepLinkResolution(
  * Android Intent/Uri glue over the pure [DeepLinkGrammar] and
  * [ExternalMediaUrlParser].
  *
- * Internal callers (widgets, notifications, TV Watch Next) carry either a
- * same-package [PendingIntent] proof (`EXTRA_INTERNAL_PROOF`) or the dedicated
- * `ACTION_INTERNAL_WATCH_NEXT` action, so they continue working even when the
- * user disables external deep links in Security settings. External intents are
- * gated by [isDeepLinksEnabled] and (for non-AppLink `http(s)` URLs)
- * [isExternalWebDeepLinksEnabled].
+ * Internal callers (widgets, notifications) carry a same-package
+ * [PendingIntent] proof (`EXTRA_INTERNAL_PROOF`) and keep working even when
+ * the user disables external deep links in Security settings. Android TV
+ * Watch Next intents cannot carry that proof (the system serializes them as
+ * URIs), so they travel on the dedicated `ACTION_INTERNAL_WATCH_NEXT` action
+ * — routing vocabulary only, NOT origin proof (any sending app can set the
+ * action string): they resolve through the same [isDeepLinksEnabled] gate as
+ * any external `ACTION_VIEW`, and stop navigating while deep links are off.
+ * External intents are gated by [isDeepLinksEnabled] and (for non-AppLink
+ * `http(s)` URLs) [isExternalWebDeepLinksEnabled].
  */
 class DeepLinkHandler(
     private val internalPackageName: String? = null,
@@ -91,7 +95,10 @@ class DeepLinkHandler(
     }
 
     internal fun isInternalOrigin(intent: Intent): Boolean {
-        if (intent.action == DeepLinkGrammar.ACTION_INTERNAL_WATCH_NEXT) return true
+        // Deliberately no ACTION_INTERNAL_WATCH_NEXT arm: an action string is
+        // self-asserted by the sender, so trusting it would let any app bypass
+        // the user's deep-link disable switch with a forged explicit intent.
+        // Only the unforgeable same-package PendingIntent proof counts.
         val expectedPkg = internalPackageName ?: return false
         val proof = readProofPendingIntent(intent) ?: return false
         return proof.creatorPackage == expectedPkg

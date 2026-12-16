@@ -175,7 +175,7 @@ class DeepLinkHandlerTest {
     }
 
     @Test
-    fun `disabled deep links reject external links while keeping internal proof and watch next working`() = runTest {
+    fun `disabled deep links reject external links and forged watch next while keeping internal proof working`() = runTest {
         val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         val gatedHandler = DeepLinkHandler(
             internalPackageName = context.packageName,
@@ -189,8 +189,18 @@ class DeepLinkHandlerTest {
             .putExtra(DeepLinkGrammar.EXTRA_INTERNAL_PROOF, createInternalDeepLinkProof(context))
         assertEquals(DeepLinkResolution(Route.MediaDetail("abc123")), gatedHandler.resolve(widgetIntent))
 
+        // The WatchNext action string alone is NOT internal proof: any app can
+        // set it on an explicit intent, so a forged WatchNext intent must be
+        // rejected while deep links are disabled (real TV WatchNext taps are
+        // gated the same way; they resolve again when deep links are enabled).
         val watchNextIntent = Intent(DeepLinkGrammar.ACTION_INTERNAL_WATCH_NEXT, Uri.parse("jellyplay://media/ep-9"))
-        assertEquals(DeepLinkResolution(Route.MediaDetail("ep-9")), gatedHandler.resolve(watchNextIntent))
+        assertNull(gatedHandler.resolve(watchNextIntent))
+    }
+
+    @Test
+    fun `watch next action resolves when deep links are enabled`() = runTest {
+        val watchNextIntent = Intent(DeepLinkGrammar.ACTION_INTERNAL_WATCH_NEXT, Uri.parse("jellyplay://media/ep-9"))
+        assertEquals(DeepLinkResolution(Route.MediaDetail("ep-9")), handler.resolve(watchNextIntent))
     }
 
     @Test

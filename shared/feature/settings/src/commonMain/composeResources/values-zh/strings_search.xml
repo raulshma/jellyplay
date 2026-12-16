@@ -456,7 +456,7 @@
     <string name="ss_remote_control_enabled_title">允许远程控制</string>
     <string name="ss_remote_control_enabled_subtitle">让其他会话在此设备上播放、暂停和跳转</string>
     <string name="ss_deep_links_enabled_title">允许外部深层链接</string>
-    <string name="ss_deep_links_enabled_subtitle">启用或禁用从外部 URL 和其他应用打开 JellyPlay</string>
+    <string name="ss_deep_links_enabled_subtitle">其他应用/浏览器打开 JellyPlay 链接；关闭后小部件、通知和快捷方式仍可使用</string>
     <string name="ss_external_web_deep_links_enabled_title">打开外部网页 URL</string>
     <string name="ss_external_web_deep_links_enabled_subtitle">将 TMDB 及已配置的 Seerr 或 Jellyfin 网页链接路由到详情页面</string>
     <string name="ss_auto_lock_timer_title">自动锁定计时器</string>

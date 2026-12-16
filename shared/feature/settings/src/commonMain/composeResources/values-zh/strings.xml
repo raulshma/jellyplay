@@ -534,9 +534,15 @@
     <string name="settings_remote_display_content_subtitle">未播放任何内容时，允许其他会话在此打开条目的详情页</string>
     <string name="settings_deep_links">深层链接</string>
     <string name="settings_deep_links_on">外部应用可在 JellyPlay 中打开受支持的链接</string>
-    <string name="settings_deep_links_off">已禁用外部深层链接</string>
+    <string name="settings_deep_links_off">其他应用和浏览器无法打开链接；小部件、通知和主屏幕快捷方式仍可正常使用</string>
     <string name="settings_deep_links_enabled">允许外部深层链接</string>
-    <string name="settings_deep_links_enabled_subtitle">处理来自其他应用和浏览器的 jellyplay:// 及应用链接</string>
+    <string name="settings_deep_links_enabled_subtitle">来自其他应用和浏览器的 jellyplay:// 和网页链接（包括 TV Watch Next 点按）。关闭后，小部件、通知和主屏幕快捷方式仍可正常使用</string>
+    <string name="settings_deep_links_disable_confirm_title">关闭外部深层链接？</string>
+    <string name="settings_deep_links_disable_stop_heading">将停止工作</string>
+    <string name="settings_deep_links_disable_stop_body">来自其他应用和浏览器的链接（jellyplay://、网页链接和分享链接）将不再打开 JellyPlay，TV Watch Next 点按也将无法再打开内容。</string>
+    <string name="settings_deep_links_disable_keep_heading">仍可正常工作</string>
+    <string name="settings_deep_links_disable_keep_body">小部件和通知、主屏幕快捷方式，以及正常打开应用。</string>
+    <string name="settings_deep_links_disable_confirm">关闭</string>
     <string name="settings_external_web_deep_links">打开外部网页 URL</string>
     <string name="settings_external_web_deep_links_subtitle">在分享或打开时匹配 TMDB、已配置的 Seerr 及 Jellyfin 网页链接</string>
     <string name="settings_idle_ambient">闲置屏幕</string>
