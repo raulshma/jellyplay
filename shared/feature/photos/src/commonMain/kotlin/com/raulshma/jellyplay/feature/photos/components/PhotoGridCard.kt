@@ -22,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.gridCellSize
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -30,6 +32,16 @@ import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 
+/**
+ * @param sharedElementKey when set (and both transition scopes are live),
+ * the tile image flies into the photo viewer as a shared element — the
+ * album-side half of the morph [com.raulshma.jellyplay.feature.photos.PhotoViewerScreen]
+ * claims with the same key.
+ * @param handoffItemId the photo's id for the tap-time
+ * [SharedArtworkHandoff] stash (the tile's exact URL + decode size, so the
+ * viewer can paint this tile's cached bitmap from its first frame). Only
+ * stashed when [sharedElementKey] is set, mirroring PosterCard.
+ */
 @Composable
 fun PhotoGridCard(
     imageUrl: String?,
@@ -38,6 +50,8 @@ fun PhotoGridCard(
     modifier: Modifier = Modifier,
     blurHash: String? = null,
     isSelected: Boolean = false,
+    sharedElementKey: String? = null,
+    handoffItemId: String? = null,
 ) {
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -60,6 +74,25 @@ fun PhotoGridCard(
         label = "photoGridCombinedScale",
     )
 
+    // Shared-element modifier for the tile image (null scope/posture → plain
+    // Modifier, unchanged rendering — see rememberSharedElementModifier).
+    val sharedModifier = rememberSharedElementModifier(sharedElementKey)
+    // Tap-time artwork handoff (PosterCard precedent): stash this tile's
+    // exact URL + decode size so the viewer paints the cached bitmap during
+    // the flight. Remembered so the clickable's gesture detector is not
+    // restarted on every recomposition.
+    val handoffClick = remember(handoffItemId, sharedElementKey, imageUrl, decodeSize, onClick) {
+        {
+            if (sharedElementKey != null && handoffItemId != null && !imageUrl.isNullOrBlank()) {
+                SharedArtworkHandoff.put(
+                    handoffItemId,
+                    SharedArtworkHandoff.Entry(url = imageUrl, decodeSize = decodeSize),
+                )
+            }
+            onClick()
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -74,7 +107,7 @@ fun PhotoGridCard(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = handoffClick,
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -91,7 +124,7 @@ fun PhotoGridCard(
                 blurHash = blurHash,
                 contentScale = ContentScale.Crop,
                 size = decodeSize,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(sharedModifier),
             )
         }
 

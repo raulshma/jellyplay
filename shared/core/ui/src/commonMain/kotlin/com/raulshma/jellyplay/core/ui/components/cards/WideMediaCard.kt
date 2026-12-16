@@ -27,9 +27,74 @@ import com.raulshma.jellyplay.core.ui.components.cards.mediaTagOverlayPlacement
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.image.wideCardDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
+
+/**
+ * Picks the URL that [WideMediaCard] actually displays (and caches in Coil's
+ * memory cache) for the tap-time [SharedArtworkHandoff]:
+ * - Local file paths and items with a server backdrop tag load [backdropUrl].
+ * - Online items without a backdrop tag (e.g. Jellyfin episodes, whose
+ *   `/Backdrop` URL 404s and falls back to the episode's 16:9 Primary still)
+ *   land on [imageUrl], so the handoff matches the cached fallback bitmap.
+ */
+internal fun wideCardHandoffUrl(
+    item: MediaItem,
+    backdropUrl: String,
+    imageUrl: String,
+): String = when {
+    backdropUrl.isBlank() -> imageUrl
+    item.imageTags.backdrop != null -> backdropUrl
+    !backdropUrl.startsWith("http", ignoreCase = true) || imageUrl.isBlank() -> backdropUrl
+    else -> imageUrl
+}
+
+/**
+ * Fallback chain for the card's primary request when the card displays
+ * [wideCardHandoffUrl] directly: the image fallback only rides along when
+ * the primary is still the backdrop URL (tagged items keep today's
+ * backdrop→primary chain). Untagged remote items (episodes) display their
+ * Primary still, so the backdrop URL — a guaranteed 404 whose error hop
+ * delayed the bitmap on the pop journey's fresh recomposition — never
+ * enters the chain.
+ */
+internal fun wideCardFallbackUrls(
+    backdropUrl: String,
+    imageUrl: String,
+    handoffUrl: String,
+): List<String> = when {
+    handoffUrl != backdropUrl -> emptyList()
+    imageUrl.isNotBlank() -> listOf(imageUrl)
+    else -> emptyList()
+}
+
+/**
+ * Returns `true` when [WideMediaCard] and Media Detail's [DetailBackdrop]
+ * display the same unblurred artwork so the tap-time [SharedArtworkHandoff]
+ * cache entry can warm the detail hero's first frame safely:
+ * - Books render a blurred or portrait-crop cover in detail.
+ * - Local file backdrops (`backdropUrl` non-blank and non-HTTP) match
+ *   `DetailAssets.backdropPath` verbatim.
+ * - Online items match only when the item does not defer its detail backdrop
+ *   to a parent series (`EPISODE`/`SEASON` with a `seriesId`) AND carries its
+ *   own backdrop tag (`imageTags.backdrop != null`).
+ */
+internal fun wideCardMatchesDetailBackdrop(
+    item: MediaItem,
+    backdropUrl: String,
+): Boolean {
+    if (item.mediaType == MediaType.BOOK) return false
+    if (backdropUrl.isBlank()) return false
+    val isLocalFile = !backdropUrl.startsWith("http", ignoreCase = true)
+    if (isLocalFile) return true
+    val usesParentSeriesBackdrop =
+        (item.mediaType == MediaType.EPISODE || item.mediaType == MediaType.SEASON) &&
+            !item.seriesId.isNullOrBlank()
+    if (usesParentSeriesBackdrop) return false
+    return item.imageTags.backdrop != null
+}
 
 /**
  * Wide (16:9 landscape) media card for Home continue-watching / next-up rows.
@@ -118,8 +183,27 @@ fun WideMediaCard(
         remember(item, controller) { { controller.show(item) } }
     }
 
+    val wideDecodeSize = wideCardDecodeSize(adaptiveInfo, isTv)
+    val handoffUrl = remember(item.imageTags.backdrop, backdropUrl, imageUrl) {
+        wideCardHandoffUrl(item = item, backdropUrl = backdropUrl, imageUrl = imageUrl)
+    }
+
     MediaCardScaffold(
-        onClick = onClick,
+        onClick = {
+            SharedArtworkHandoff.clear(item.id)
+            if (wideCardMatchesDetailBackdrop(item = item, backdropUrl = backdropUrl)) {
+                SharedArtworkHandoff.put(
+                    backdropSharedElementKey(item.id),
+                    SharedArtworkHandoff.Entry(
+                        url = handoffUrl,
+                        decodeSize = wideDecodeSize,
+                    ),
+                )
+            } else {
+                SharedArtworkHandoff.clear(backdropSharedElementKey(item.id))
+            }
+            onClick()
+        },
         image = { imageModifier ->
             // One render pipeline for online and offline cards alike: the
             // backdrop fills the 16:9 frame (Crop) and falls back to the
@@ -132,10 +216,28 @@ fun WideMediaCard(
             // a fitted image instead of the online full-bleed — removed for
             // offline/online parity.)
             MediaImage(
-                url = backdropUrl,
-                fallbackUrls = remember(imageUrl) { if (imageUrl.isNotBlank()) listOf(imageUrl) else emptyList() },
+                // Display the handoff URL directly (see wideCardHandoffUrl):
+                // untagged episodes load their Primary still as the PRIMARY
+                // request instead of error-hopping through the 404 backdrop
+                // URL — the hop left the BlurHash stretched across the
+                // full-width morph rect for the pop journey's first frames,
+                // after Home's fresh recomposition reset this painter.
+                url = handoffUrl,
+                fallbackUrls = remember(backdropUrl, imageUrl, handoffUrl) {
+                    wideCardFallbackUrls(backdropUrl, imageUrl, handoffUrl)
+                },
                 contentDescription = item.name,
                 blurHash = item.blurHashes.backdrop,
+                // Self-seed from Coil's memory cache: this tile's own request
+                // key, derived by the one-definition contract. On the pop
+                // journey's fresh recomposition the cached bitmap paints as
+                // the placeholder from the first frame instead of dropping
+                // to the BlurHash under the morphing rect; a cold miss keeps
+                // the BlurHash exactly as before.
+                placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
+                    url = handoffUrl,
+                    size = wideDecodeSize,
+                ),
                 modifier = imageModifier,
                 contentScale = ContentScale.Crop,
                 crossfade = false,
@@ -143,7 +245,7 @@ fun WideMediaCard(
                 // placeholderMemoryCacheKey handoff (wideCardDecodeSize, ~2×
                 // density of the tier's base wide-card width): without a
                 // shared key the detail backdrop drops to blurHash on tap.
-                size = wideCardDecodeSize(adaptiveInfo, isTv),
+                size = wideDecodeSize,
             )
         },
         title = title,

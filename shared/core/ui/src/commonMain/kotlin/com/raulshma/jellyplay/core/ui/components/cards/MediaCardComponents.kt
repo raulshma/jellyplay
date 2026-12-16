@@ -458,6 +458,7 @@ fun PosterCard(
         // exactly as before.
         onClick = {
             if (sharedElementKey != null) {
+                SharedArtworkHandoff.clear(backdropSharedElementKey(item.id))
                 SharedArtworkHandoff.put(
                     item.id,
                     SharedArtworkHandoff.Entry(

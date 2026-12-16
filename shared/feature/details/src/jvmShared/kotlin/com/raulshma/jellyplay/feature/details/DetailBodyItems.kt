@@ -116,6 +116,7 @@ internal fun LazyListScope.detailBodyPortraitItems(
      * the design's section token (28dp) under Expressive.
      */
     sectionSpacing: Dp = DETAIL_SECTION_SPACING,
+    disablePosterSharedElement: Boolean = false,
 ) {
     // The hero band owns the body's first slots: the pinned chrome kinds
     // (HEADER, then ACTION_ROW — their canonical pinned order) are what sat
@@ -161,6 +162,7 @@ internal fun LazyListScope.detailBodyPortraitItems(
                 detail = detail,
                 bodyContentPad = bodyContentPad,
                 heroKinds = heroKinds,
+                disablePosterSharedElement = disablePosterSharedElement,
             )
         }
     }
@@ -241,6 +243,7 @@ private fun DetailPortraitHeroContent(
     detail: MediaDetail?,
     bodyContentPad: Dp,
     heroKinds: List<DetailSectionKind>,
+    disablePosterSharedElement: Boolean = false,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     // Expressive section rhythm (28dp) inside the hero band, matching the
@@ -314,6 +317,7 @@ private fun DetailPortraitHeroContent(
                             contentVisible = contentVisible,
                             width = tier2PosterWidth,
                             height = tier2PosterHeight,
+                            disablePosterSharedElement = disablePosterSharedElement,
                         )
                         Spacer(Modifier.width(16.dp))
                     }
@@ -363,6 +367,7 @@ private fun DetailPortraitHeroContent(
                             contentVisible = contentVisible,
                             width = posterWidth,
                             height = posterHeight,
+                            disablePosterSharedElement = disablePosterSharedElement,
                         )
                     }
                 }
@@ -435,6 +440,7 @@ private fun DetailHeroPoster(
     contentVisible: Boolean,
     width: Dp,
     height: Dp,
+    disablePosterSharedElement: Boolean = false,
 ) {
     // Card→detail morph (decision 6): the shared element only pairs while
     // BOTH transition scopes are live, and only if this poster is composed
@@ -449,15 +455,18 @@ private fun DetailHeroPoster(
     // untagged id-level URL on a deep link) until the loaded item's tagged
     // URL / on-disk asset takes over below. Perf-off/TV postures (null
     // SharedTransitionScope) keep the former gated entrance verbatim.
+    // Only reveal the poster ungated from frame 0 when a PosterCard actually
+    // handed off its artwork (`handoff != null`); non-poster entries (deep
+    // links, Continue Watching episodes) reveal the poster together with the
+    // rest of the hero once content arrives.
+    val handoff = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
     val sharedEnabled = LocalSharedTransitionScope.current != null &&
-        LocalAnimatedVisibilityScope.current != null
+        LocalAnimatedVisibilityScope.current != null &&
+        handoff != null &&
+        !disablePosterSharedElement
     // Same corner resolver as MediaCardScaffold — the morph interpolates
     // bounds, not clip shape, so a mismatched radius would snap at landing.
     val posterShape = rememberCardPosterShape()
-    // The tap-time handoff (PosterCard): the exact URL + decode size the
-    // tapped tile requested, so the placeholder cache key below hits the
-    // tile's cached bitmap byte-for-byte during the flight and on landing.
-    val handoff = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
     // Prefer the on-disk poster (DetailAssets.posterPath) for a LOCAL origin
     // before the server fallback. The loaded item's id IS state.itemId, so
     // the resolver tags the URL with the item's own Primary tag; pre-load
@@ -491,8 +500,9 @@ private fun DetailHeroPoster(
                     alpha = if (sharedEnabled) 1f else scrollState.contentAlphaState.value
                 }
                 // Card→detail morph (decision 6): same key the grid
-                // PosterCards pass, matching the landscape rail.
-                .then(rememberSharedElementModifier("poster_${state.itemId}")),
+                // PosterCards pass, matching the landscape rail. Null when
+                // arriving from a WideMediaCard so only the backdrop morphs.
+                .then(rememberSharedElementModifier(if (sharedEnabled) "poster_${state.itemId}" else null)),
             contentScale = ContentScale.Crop,
         )
     }

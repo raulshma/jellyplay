@@ -504,10 +504,12 @@ internal fun <T> ContinueWatchingRow(
                 item = mediaItem,
                 isFocused = { peekFocused.value },
             )
+            val itemImageUrl = imageUrl(item)
+            val itemBackdropUrl = backdropUrl(item)
             WideMediaCard(
                 item = mediaItem,
-                imageUrl = imageUrl(item),
-                backdropUrl = backdropUrl(item),
+                imageUrl = itemImageUrl,
+                backdropUrl = itemBackdropUrl,
                 onClick = memoizedClick,
                 onPlayClick = memoizedPlayClick,
                 cardWidth = cardWidth,

@@ -955,6 +955,7 @@ internal fun HomeContentList(
                         targetSize = discoverPattern[rowIndex % discoverPattern.size],
                         rowWidth = discoverRowWidth,
                         args = discoverSlotArgs,
+                        sharedElementScope = "discover_$rowIndex",
                     )
                 }
             }
@@ -978,6 +979,7 @@ internal fun HomeContentList(
                         targetSize = discoverPattern[0],
                         rowWidth = discoverRowWidth,
                         args = discoverSlotArgs,
+                        sharedElementScope = "grabbed",
                     )
                 }
             }
@@ -1197,6 +1199,7 @@ private fun HomeSectionSeerrRow(
             seerrPrefetch = renderInputs.seerrPrefetch,
             onSeerrItemClick = callbacks.onSeerrItemClick,
             onSeerrRequest = callbacks.onSeerrRequest,
+            sharedElementScope = "section_${ctx.section.id}",
         )
     }
 }

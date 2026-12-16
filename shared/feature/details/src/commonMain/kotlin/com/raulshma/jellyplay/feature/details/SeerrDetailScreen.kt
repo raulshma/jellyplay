@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,6 +99,12 @@ import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
 import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.rememberCardPosterShape
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
+import com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrMediaCard
 import com.raulshma.jellyplay.core.model.seerr.CollectionRequestSlot
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCollectionRequestSheet
@@ -107,6 +114,8 @@ import com.raulshma.jellyplay.core.ui.components.seerr.seerrCardClickHandler
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
+import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.FocusRestoringItemRow
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -202,6 +211,9 @@ fun SeerrDetailScreen(
     // rules live once in SeerrDetailView.of instead of a ladder per read site.
     val view = SeerrDetailView.of(movieDetail, tvDetail)
     val backdropUrl = view.backdropUrl
+    val handoff = remember(tmdbId, mediaType) {
+        SharedArtworkHandoff.peek(seerrPosterSharedElementKey(tmdbId, mediaType))
+    }
     val outerIsLightTheme = rememberIsLightTheme()
     var activeTrailerKey by remember { mutableStateOf<String?>(null) }
 
@@ -221,73 +233,78 @@ fun SeerrDetailScreen(
             }
         ) {
 
+        val hasContent = movieDetail != null || tvDetail != null
         Box(modifier = Modifier.fillMaxSize()) {
+            SeerrDetailContent(
+                view = view,
+                hasContent = hasContent,
+                ratings = ratings,
+                recommendations = seerrRecommendations,
+                similar = seerrSimilar,
+                onRequestClick = {
+                    // The dialog item is built from whichever detail is
+                    // loaded (movies and shows carry different fields);
+                    // the holder owns the rest of the open cascade. The
+                    // mapping itself lives beside the Seerr types in
+                    // core/model (the ArrCalendarItem.toSeerrSearchItem
+                    // precedent) so it can be pinned by model tests.
+                    val item = movieDetail?.toSeerrSearchItem()
+                        ?: tvDetail?.toSeerrSearchItem()
+                    item?.let { viewModel.openRequestDialog(it) }
+                },
+                onNavigate = onNavigate,
+                jellyfinItemId = jellyfinItemId,
+                spoilerPendingArmed = uiState.spoilerPendingArmed,
+                spoilerGuardAvailable = uiState.spoilerGuardAvailable,
+                onToggleSpoilerPending = { viewModel.toggleSpoilerPending() },
+                onBack = onBack,
+                streamingRegion = seerrPrefs.streamingRegion,
+                discoverRegion = seerrPrefs.discoverRegion,
+                seerrServerUrl = seerrPrefs.serverUrl,
+                selectedSeasonNumber = selectedSeasonNumber,
+                episodesBySeason = episodesBySeason,
+                isLoadingEpisodes = isLoadingEpisodes,
+                onSeasonClick = { seasonNumber ->
+                    tvDetail?.id?.let { tvId ->
+                        viewModel.toggleSeason(tvId, seasonNumber)
+                    }
+                },
+                onVideoClick = rememberVideoClickHandler(
+                    uriHandler = uriHandler,
+                    onPlayYouTube = { key -> activeTrailerKey = key },
+                ),
+                preferences = preferences,
+                handoff = handoff,
+                onRequestMissingFromCollection = { collectionId ->
+                    viewModel.openCollectionRequests(collectionId)
+                },
+            )
+
             FadeThroughAnimatedContent(
                 targetState = when {
-                    isLoading && movieDetail == null && tvDetail == null -> "loading"
-                    error != null && movieDetail == null && tvDetail == null -> "error"
-                    else -> "content"
+                    !hasContent && isLoading -> "loading"
+                    !hasContent && error != null -> "error"
+                    else -> "none"
                 },
                 label = "seerrDetail",
             ) { extracted ->
-            when (extracted) {
-                "loading" -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        JellyPlayLoadingIndicator()
+                when (extracted) {
+                    "loading" -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            JellyPlayLoadingIndicator()
+                        }
                     }
-                }
-                "error" -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        ErrorScreen(
-                            message = error ?: stringResource(Res.string.detail_seerr_unknown_error),
-                            onRetry = { viewModel.loadDetails(tmdbId, mediaType) },
-                        )
+                    "error" -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            ErrorScreen(
+                                message = error ?: stringResource(Res.string.detail_seerr_unknown_error),
+                                onRetry = { viewModel.loadDetails(tmdbId, mediaType) },
+                            )
+                        }
                     }
-                }
-                else -> {
-                    SeerrDetailContent(
-                        view = view,
-                        hasContent = movieDetail != null || tvDetail != null,
-                        ratings = ratings,
-                        recommendations = seerrRecommendations,
-                        similar = seerrSimilar,
-                        onRequestClick = {
-                            // The dialog item is built from whichever detail is
-                            // loaded (movies and shows carry different fields);
-                            // the holder owns the rest of the open cascade. The
-                            // mapping itself lives beside the Seerr types in
-                            // core/model (the ArrCalendarItem.toSeerrSearchItem
-                            // precedent) so it can be pinned by model tests.
-                            val item = movieDetail?.toSeerrSearchItem()
-                                ?: tvDetail?.toSeerrSearchItem()
-                            item?.let { viewModel.openRequestDialog(it) }
-                        },
-                        onNavigate = onNavigate,
-                        jellyfinItemId = jellyfinItemId,
-                        spoilerPendingArmed = uiState.spoilerPendingArmed,
-                        spoilerGuardAvailable = uiState.spoilerGuardAvailable,
-                        onToggleSpoilerPending = { viewModel.toggleSpoilerPending() },
-                        onBack = onBack,
-                        streamingRegion = seerrPrefs.streamingRegion,
-                        discoverRegion = seerrPrefs.discoverRegion,
-                        seerrServerUrl = seerrPrefs.serverUrl,
-                        selectedSeasonNumber = selectedSeasonNumber,
-                        episodesBySeason = episodesBySeason,
-                        isLoadingEpisodes = isLoadingEpisodes,
-                        onSeasonClick = { seasonNumber ->
-                            tvDetail?.id?.let { tvId ->
-                                viewModel.toggleSeason(tvId, seasonNumber)
-                            }
-                        },
-                        onVideoClick = rememberVideoClickHandler(
-                            uriHandler = uriHandler,
-                            onPlayYouTube = { key -> activeTrailerKey = key },
-                        ),
-                        preferences = preferences,
-                        onRequestMissingFromCollection = { collectionId ->
-                            viewModel.openCollectionRequests(collectionId)
-                        },
-                    )
+                    else -> {
+                        // Content renders underneath; overlays stay hidden.
+                    }
                 }
             }
 
@@ -332,8 +349,7 @@ fun SeerrDetailScreen(
                 )
             }
         }
-        } // CompositionLocalProvider
-            }
+        } // ProvideSeerrCardPrefetching
     }
 }
 
@@ -364,6 +380,7 @@ private fun SeerrDetailContent(
     onSeasonClick: (Int) -> Unit = {},
     onVideoClick: (SeerrRelatedVideo) -> Unit,
     preferences: SeerrDetailPreferences,
+    handoff: SharedArtworkHandoff.Entry? = null,
     /** Opens the batch collection-request sheet for a TMDB collection id. */
     onRequestMissingFromCollection: (Int) -> Unit = {},
 ) {
@@ -388,6 +405,45 @@ private fun SeerrDetailContent(
     val backdropUrl = view.backdropUrl
     val title = view.title
     val posterUrl = view.posterUrl
+    val effectivePosterUrl = posterUrl ?: handoff?.url
+    val sharedPosterKey = handoff?.sharedElementKey
+    val sharedEnabled = LocalSharedTransitionScope.current != null &&
+        LocalAnimatedVisibilityScope.current != null &&
+        sharedPosterKey != null
+    val cardPosterShape = rememberCardPosterShape()
+    val posterPlaceholderCacheKey = rememberMediaImageMemoryCacheKey(
+        url = effectivePosterUrl,
+        size = handoff?.decodeSize ?: rowCardDecodeSize(width = 360, aspectRatio = 2f / 3f),
+    )
+
+    @Composable
+    fun HeroPosterCard(
+        cardModifier: Modifier,
+        fallbackShape: androidx.compose.ui.graphics.Shape,
+        elevation: Dp,
+        decodeSize: coil3.size.Size,
+    ) {
+        val shape = if (sharedEnabled) cardPosterShape else fallbackShape
+        Card(
+            modifier = cardModifier,
+            shape = shape,
+            border = cardBorder,
+            elevation = CardDefaults.cardElevation(defaultElevation = elevation),
+        ) {
+            MediaImage(
+                url = effectivePosterUrl ?: "",
+                contentDescription = title,
+                placeholderMemoryCacheKey = posterPlaceholderCacheKey,
+                size = decodeSize,
+                crossfade = !sharedEnabled,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(shape)
+                    .then(rememberSharedElementModifier(if (sharedEnabled) sharedPosterKey else null)),
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
 
     val relatedVideos = view.relatedVideos
     val trailerVideo = remember(relatedVideos) {
@@ -586,24 +642,150 @@ private fun SeerrDetailContent(
                                 modifier = Modifier.width(240.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Card(
-                                    modifier = Modifier
+                                HeroPosterCard(
+                                    cardModifier = Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(2f / 3f),
-                                    shape = ShapeCache.smooth12,
-                                    border = cardBorder,
-                                    elevation = CardDefaults.cardElevation(defaultElevation = if (isSoothing) 1.5.dp else 12.dp)
-                                ) {
-                                    MediaImage(
-                                        url = posterUrl ?: "",
-                                        contentDescription = title,
-                                        size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(240.dp, 360.dp),
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
+                                    fallbackShape = ShapeCache.smooth12,
+                                    elevation = if (isSoothing) 1.5.dp else 12.dp,
+                                    decodeSize = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(240.dp, 360.dp),
+                                )
 
-                                Spacer(Modifier.height(24.dp))
+                                if (hasContent) {
+                                    Spacer(Modifier.height(24.dp))
+
+                                    MediaInfoCondensed(
+                                        view = view,
+                                        ratings = ratings,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+
+                                    Spacer(Modifier.height(24.dp))
+
+                                    SeerrActionButtons(
+                                        view = view,
+                                        onRequestClick = onRequestClick,
+                                        jellyfinItemId = jellyfinItemId,
+                                        onOpenInLibrary = { id ->
+                                            onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.MediaDetail(id))
+                                        },
+                                        spoilerPendingArmed = spoilerPendingArmed,
+                                        spoilerGuardAvailable = spoilerGuardAvailable,
+                                        onToggleSpoilerPending = onToggleSpoilerPending,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentFocusRequester = contentFocusRequester,
+                                    )
+
+                                    Spacer(Modifier.height(24.dp))
+
+                                    // The former private ExternalLinksRow, generalized into the
+                                    // shared DetailExternalLinksRow — same three brand chips,
+                                    // same id sources and url construction, plain links now.
+                                    val seerrMediaType = if (view.isMovie) "movie" else "tv"
+                                    val seerrTmdbId = view.tmdbId
+                                    val seerrImdbId = view.imdbId
+                                    val seerrTvdbId = view.tvdbId
+                                    val tmdbLabel = stringResource(Res.string.detail_link_tmdb)
+                                    val imdbLabel = stringResource(Res.string.detail_link_imdb)
+                                    val tvdbLabel = stringResource(Res.string.detail_link_tvdb)
+                                    val letterboxdLabel = stringResource(Res.string.detail_link_letterboxd)
+                                    val simklLabel = stringResource(Res.string.detail_link_simkl)
+                                    // Memoized on exactly the id inputs the builder
+                                    // reads (the media-detail externalLinks idiom)
+                                    // so the list is not re-allocated per
+                                    // recomposition of the rail.
+                                    val externalLinks = remember(
+                                        seerrMediaType,
+                                        seerrTmdbId,
+                                        seerrImdbId,
+                                        seerrTvdbId,
+                                        tmdbLabel,
+                                        imdbLabel,
+                                        tvdbLabel,
+                                        letterboxdLabel,
+                                        simklLabel,
+                                    ) {
+                                        buildList {
+                                            add(ExternalUrl(name = tmdbLabel, url = "https://www.themoviedb.org/$seerrMediaType/$seerrTmdbId"))
+                                            seerrImdbId?.let { add(ExternalUrl(name = imdbLabel, url = "https://www.imdb.com/title/$it")) }
+                                            seerrTvdbId?.let { add(ExternalUrl(name = tvdbLabel, url = "https://thetvdb.com/dereferrer/series/$seerrTvdbId")) }
+                                            if (view.isMovie) {
+                                                val lbUrl = seerrImdbId?.let { "https://letterboxd.com/imdb/$it" }
+                                                    ?: "https://letterboxd.com/tmdb/$seerrTmdbId"
+                                                add(ExternalUrl(name = letterboxdLabel, url = lbUrl))
+                                            }
+                                            val simklUrl = seerrImdbId?.let { "https://api.simkl.com/redirect?to=simkl&imdb=$it" }
+                                                ?: "https://api.simkl.com/redirect?to=simkl&tmdb=$seerrTmdbId&type=$seerrMediaType"
+                                            add(ExternalUrl(name = simklLabel, url = simklUrl))
+                                        }
+                                    }
+                                    DetailExternalLinksRow(links = externalLinks)
+                                }
+                            }
+
+                            if (hasContent) {
+                                detailBody(Modifier.weight(1f))
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp)
+                                .offset(y = (-40).dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                HeroPosterCard(
+                                    cardModifier = Modifier
+                                        .width(120.dp)
+                                        .aspectRatio(2f / 3f),
+                                    fallbackShape = ShapeCache.smooth8,
+                                    elevation = if (isSoothing) 1.5.dp else 8.dp,
+                                    decodeSize = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(120.dp, 180.dp),
+                                )
+                                Spacer(Modifier.width(16.dp))
+                                if (hasContent) {
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = title,
+                                                style = MaterialTheme.typography.headlineMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+
+                                            val contentRating = view.usContentRating
+                                            if (contentRating != null) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Surface(
+                                                    color = Color.Transparent,
+                                                    border = LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))),
+                                                    shape = ShapeCache.smooth4
+                                                ) {
+                                                    Text(
+                                                        text = contentRating,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        val tagline = view.tagline
+                                        tagline?.takeIf { it.isNotBlank() }?.let {
+                                            Text(
+                                                text = it,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (hasContent) {
+                                Spacer(Modifier.height(16.dp))
 
                                 MediaInfoCondensed(
                                     view = view,
@@ -627,144 +809,10 @@ private fun SeerrDetailContent(
                                     contentFocusRequester = contentFocusRequester,
                                 )
 
-                                Spacer(Modifier.height(24.dp))
+                                Spacer(Modifier.height(32.dp))
 
-                                // The former private ExternalLinksRow, generalized into the
-                                // shared DetailExternalLinksRow — same three brand chips,
-                                // same id sources and url construction, plain links now.
-                                val seerrMediaType = if (view.isMovie) "movie" else "tv"
-                                val seerrTmdbId = view.tmdbId
-                                val seerrImdbId = view.imdbId
-                                val seerrTvdbId = view.tvdbId
-                                val tmdbLabel = stringResource(Res.string.detail_link_tmdb)
-                                val imdbLabel = stringResource(Res.string.detail_link_imdb)
-                                val tvdbLabel = stringResource(Res.string.detail_link_tvdb)
-                                val letterboxdLabel = stringResource(Res.string.detail_link_letterboxd)
-                                val simklLabel = stringResource(Res.string.detail_link_simkl)
-                                // Memoized on exactly the id inputs the builder
-                                // reads (the media-detail externalLinks idiom)
-                                // so the list is not re-allocated per
-                                // recomposition of the rail.
-                                val externalLinks = remember(
-                                    seerrMediaType,
-                                    seerrTmdbId,
-                                    seerrImdbId,
-                                    seerrTvdbId,
-                                    tmdbLabel,
-                                    imdbLabel,
-                                    tvdbLabel,
-                                    letterboxdLabel,
-                                    simklLabel,
-                                ) {
-                                    buildList {
-                                        add(ExternalUrl(name = tmdbLabel, url = "https://www.themoviedb.org/$seerrMediaType/$seerrTmdbId"))
-                                        seerrImdbId?.let { add(ExternalUrl(name = imdbLabel, url = "https://www.imdb.com/title/$it")) }
-                                        seerrTvdbId?.let { add(ExternalUrl(name = tvdbLabel, url = "https://thetvdb.com/dereferrer/series/$seerrTvdbId")) }
-                                        if (view.isMovie) {
-                                            val lbUrl = seerrImdbId?.let { "https://letterboxd.com/imdb/$it" }
-                                                ?: "https://letterboxd.com/tmdb/$seerrTmdbId"
-                                            add(ExternalUrl(name = letterboxdLabel, url = lbUrl))
-                                        }
-                                        val simklUrl = seerrImdbId?.let { "https://api.simkl.com/redirect?to=simkl&imdb=$it" }
-                                            ?: "https://api.simkl.com/redirect?to=simkl&tmdb=$seerrTmdbId&type=$seerrMediaType"
-                                        add(ExternalUrl(name = simklLabel, url = simklUrl))
-                                    }
-                                }
-                                DetailExternalLinksRow(links = externalLinks)
+                                detailBody(Modifier.fillMaxWidth())
                             }
-
-                            detailBody(Modifier.weight(1f))
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                                .offset(y = (-40).dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Card(
-                                    modifier = Modifier
-                                        .width(120.dp)
-                                        .aspectRatio(2f / 3f),
-                                    shape = ShapeCache.smooth8,
-                                    border = cardBorder,
-                                    elevation = CardDefaults.cardElevation(defaultElevation = if (isSoothing) 1.5.dp else 8.dp)
-                                ) {
-                                    MediaImage(
-                                        url = posterUrl ?: "",
-                                        contentDescription = title,
-                                        size = com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize(120.dp, 180.dp),
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
-                                Spacer(Modifier.width(16.dp))
-                                Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = title,
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                    
-                                        val contentRating = view.usContentRating
-                                        if (contentRating != null) {
-                                            Spacer(Modifier.width(8.dp))
-                                            Surface(
-                                                color = Color.Transparent,
-                                                border = LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))),
-                                                shape = ShapeCache.smooth4
-                                            ) {
-                                                Text(
-                                                    text = contentRating,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    val tagline = view.tagline
-                                    tagline?.takeIf { it.isNotBlank() }?.let {
-                                        Text(
-                                            text = it,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(Modifier.height(16.dp))
-
-                            MediaInfoCondensed(
-                                view = view,
-                                ratings = ratings,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(Modifier.height(24.dp))
-
-                            SeerrActionButtons(
-                                view = view,
-                                onRequestClick = onRequestClick,
-                                jellyfinItemId = jellyfinItemId,
-                                onOpenInLibrary = { id ->
-                                    onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.MediaDetail(id))
-                                },
-                                spoilerPendingArmed = spoilerPendingArmed,
-                                spoilerGuardAvailable = spoilerGuardAvailable,
-                                onToggleSpoilerPending = onToggleSpoilerPending,
-                                modifier = Modifier.fillMaxWidth(),
-                                contentFocusRequester = contentFocusRequester,
-                            )
-
-                            Spacer(Modifier.height(32.dp))
-
-                            detailBody(Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -1225,6 +1273,15 @@ private fun SeerrHorizontalSection(
                 item = item,
                 imageUrl = item.posterUrl,
                 isLoading = loadingState?.isLoading(item.id) == true,
+                sharedElementKey = if (!item.posterUrl.isNullOrBlank()) {
+                    seerrPosterSharedElementKey(
+                        tmdbId = item.id,
+                        mediaType = item.mediaType,
+                        scope = "seerr_detail_$title",
+                    )
+                } else {
+                    null
+                },
                 onClick = seerrCardClickHandler(
                     loadingState = loadingState,
                     prefetch = prefetch,

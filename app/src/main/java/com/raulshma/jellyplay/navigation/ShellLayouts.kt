@@ -259,6 +259,13 @@ internal fun PhoneContent(
     overflowShortcuts: List<com.raulshma.jellyplay.core.ui.navigation.ResolvedShortcut> = emptyList(),
     /** Increments when a shortcut (or elsewhere) requests the Play On device sheet. */
     playOnOpenRequests: Int = 0,
+    /**
+     * A full-screen route is on the stack: the phone host renders it inline
+     * (single NavDisplay — see MainContent) with every chrome element folded
+     * off below (rail, status scrim, Play On bar, floating nav bar; the
+     * mini-player arrives already folded off by the caller's showMiniPlayer).
+     */
+    isFullScreenRoute: Boolean,
 ) {
     val navigationState = shellParams.navigationState
     val currentTopLevel = shellParams.currentTopLevel
@@ -408,7 +415,7 @@ internal fun PhoneContent(
         }
 
         NavigationSuiteScaffold(
-            navigationSuiteType = if (!isExpanded) NavigationSuiteType.None else NavigationSuiteType.NavigationRail,
+            navigationSuiteType = if (!isExpanded || isFullScreenRoute) NavigationSuiteType.None else NavigationSuiteType.NavigationRail,
             navigationItems = {
                 activeTopLevelRoutes.forEach { (route, label) ->
                     // Wrap in key(route) so per-item slot identity survives
@@ -480,13 +487,15 @@ internal fun PhoneContent(
                         ),
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(statusBarTop + 24.dp)
-                        .background(statusBarScrimBrush),
-                )
+                if (!isFullScreenRoute) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(statusBarTop + 24.dp)
+                            .background(statusBarScrimBrush),
+                    )
+                }
                 if (showMiniPlayer) {
                     if (isExpanded) {
                         MiniPlayerTitleHost(
@@ -533,7 +542,7 @@ internal fun PhoneContent(
                 // transport streams pass through as narrow flows (collected at
                 // the bar's leaf sliders) so this scope only recomposes on the
                 // low-frequency slice — connection, metadata, play/pause.
-                if (playOnState.isConnected && !isPlayOnCompanionOpen) {
+                if (playOnState.isConnected && !isPlayOnCompanionOpen && !isFullScreenRoute) {
                     com.raulshma.jellyplay.components.PlayOnMiniBar(
                         isVisible = playOnState.isConnected,
                         targetDeviceName = playOnState.targetDeviceName,
@@ -614,7 +623,7 @@ internal fun PhoneContent(
                             .padding(end = overflowInsets.end, bottom = overflowInsets.bottom)
                     },
                 )
-                if (!isExpanded) {
+                if (!isExpanded && !isFullScreenRoute) {
                     val navBarModifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(
@@ -664,9 +673,12 @@ private fun MiniPlayerTitleHost(
 }
 
 /**
- * Full-screen layout (player / onboarding / ambient / photo viewer): bare [Box] with
- * [MainNavDisplay]. Deliberately
- * omits drawer / nav-bar / mini-player chrome.
+ * Full-screen layout: bare [Box] with [MainNavDisplay], deliberately
+ * omitting drawer / nav-bar / mini-player chrome. TV-only since the phone
+ * host merge — on phone/tablet every route, full-screen ones included,
+ * renders inside PhoneContent's single NavDisplay with chrome folded off
+ * (see MainContent), so shared-element transitions can span pushes to
+ * full-screen destinations.
  */
 @Composable
 internal fun FullScreenContent(shellParams: ShellNavParams) {

@@ -26,6 +26,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.components.seerr.LocalSeerrPrefetch
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrCardLoadingState
 import com.raulshma.jellyplay.core.ui.components.seerr.SeerrMediaCard
+import com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey
 import com.raulshma.jellyplay.core.ui.components.mouseScroll
 
 /**
@@ -64,6 +65,7 @@ internal fun SeerrDiscoverRow(
     seerrPrefetch: (Int, String, () -> Unit) -> Unit,
     onSeerrItemClick: (Int, String) -> Unit,
     onSeerrRequest: (SeerrSearchItem) -> Unit,
+    sharedElementScope: String? = null,
 ) {
     // Memoize the per-card lambdas once per row. Allocating them
     // inside the `items {}` block would give every card a fresh lambda (with the
@@ -131,6 +133,15 @@ internal fun SeerrDiscoverRow(
                     imageUrl = seerrItem.posterUrl,
                     isLoading = seerrCardLoadingState.isLoading(seerrItem.id),
                     clipToShape = clippingEnabled,
+                    sharedElementKey = if (sharedElementScope != null && !seerrItem.posterUrl.isNullOrBlank()) {
+                        seerrPosterSharedElementKey(
+                            tmdbId = seerrItem.id,
+                            mediaType = seerrItem.mediaType,
+                            scope = sharedElementScope,
+                        )
+                    } else {
+                        null
+                    },
                     onClick = onClick,
                     onRequestClick = onRequestClick,
                     modifier = Modifier.animateItem(placementSpec = lazyItemPlacementSpec()).width(itemWidth),

@@ -51,6 +51,8 @@ import com.raulshma.jellyplay.core.model.seerr.isAvailable
 import com.raulshma.jellyplay.core.model.seerr.isPending
 import com.raulshma.jellyplay.core.model.seerr.isProcessing
 
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.ui.preview.LocalMediaPreviewController
@@ -70,6 +72,7 @@ fun SeerrMediaCard(
     onRequestClick: (() -> Unit)? = null,
     isLoading: Boolean = false,
     clipToShape: Boolean = false,
+    sharedElementKey: String? = null,
 ) {
     val isTv = LocalTvMode.current
 
@@ -108,7 +111,19 @@ fun SeerrMediaCard(
     } else null
 
     MediaCardScaffold(
-        onClick = onClick,
+        onClick = {
+            if (sharedElementKey != null && !imageUrl.isNullOrBlank()) {
+                SharedArtworkHandoff.put(
+                    seerrPosterSharedElementKey(item.id, item.mediaType),
+                    SharedArtworkHandoff.Entry(
+                        url = imageUrl,
+                        decodeSize = SeerrPosterDecodeSize,
+                        sharedElementKey = sharedElementKey,
+                    ),
+                )
+            }
+            onClick()
+        },
         image = { imageModifier ->
             if (imageUrl != null) {
                 MediaImage(
@@ -142,6 +157,7 @@ fun SeerrMediaCard(
         aspectRatio = 2f / 3f,
         enabled = !isLoading,
         clipToShape = clipToShape,
+        sharedElementKey = sharedElementKey,
         titleColor = if (isLoading) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         previewFactory = previewFactory,
         overlays = {

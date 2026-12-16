@@ -315,7 +315,25 @@ Settled by Q1 (user answer "A", this grill session):
   fade-through, push shared-axis, and the wide-card fallback PASS;
   predictive scrub remains unverified (3-button nav device).
   Music/photo morph plumbing (above) remains future work under the
-  fallback rule.
+  fallback rule. **Update 2026-12-16**: the photo leg landed and was
+  re-verified on the POCO F1 — album tile → photo viewer now flies at
+  intermediate bounds. It took more than the detail pattern: both
+  sides registered the same key in the same `SharedTransitionLayout`
+  yet `boundsTransform` never fired, because the phone shell hosted
+  full-screen routes in a separate `FullScreenContent` NavDisplay —
+  the push was an instant host swap across two `NavDisplay`s, which
+  no shared-element transition can span. The phone shell now runs
+  ONE NavDisplay (full-screen routes render inside `PhoneContent`
+  with chrome folded off; TV keeps the bare host, desktop was already
+  single-host), which also makes the decision-4 plain-fade kind for
+  full-screen hosts actually run. The viewer destination follows the
+  detail shape (ungated shared layer from the first frame, tap-time
+  handoff as the placeholder key, shared key following the current
+  photo across sibling swipes); the album `PhotoGridCard` is the
+  source half, and library poster sources pair through the same key.
+  The viewer's chrome also moved out of its `FadeThroughAnimatedContent`
+  branch (the filmstrip's `BottomCenter` resolved at the top of the
+  screen inside the branch).
 - Risks carried knowingly: canonical navigation replacement (decision 4)
   is a visible behaviour change on every journey; container morphs
   (decision 6) are the highest-fragility surface (lazy recycling, image

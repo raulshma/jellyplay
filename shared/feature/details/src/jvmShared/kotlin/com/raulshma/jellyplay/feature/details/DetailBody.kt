@@ -36,11 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -50,6 +46,7 @@ import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
 import com.raulshma.jellyplay.core.ui.components.rememberCardPosterShape
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
@@ -79,6 +76,7 @@ internal fun DetailBodyLandscape(
     isExpanded: Boolean,
     item: MediaItem?,
     promotedActions: List<MediaOption> = emptyList(),
+    disablePosterSharedElement: Boolean = false,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isTv = com.raulshma.jellyplay.core.ui.tv.LocalTvMode.current
@@ -90,9 +88,11 @@ internal fun DetailBodyLandscape(
     // morph window was missed (device pass 2026-12-14 finding 1). Corner
     // shape resolves through the card scaffold's own resolver so the morph
     // landing does not snap the radius.
-    val sharedEnabled = LocalSharedTransitionScope.current != null &&
-        LocalAnimatedVisibilityScope.current != null
     val handoff = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
+    val sharedEnabled = LocalSharedTransitionScope.current != null &&
+        LocalAnimatedVisibilityScope.current != null &&
+        handoff != null &&
+        !disablePosterSharedElement
     val landscapePosterShape = rememberCardPosterShape()
 
     Row(
@@ -134,7 +134,7 @@ internal fun DetailBodyLandscape(
                             posterWidth = 220.dp,
                             posterHeight = 330.dp,
                             contentAlphaState = scrollState.contentAlphaState,
-                            sharedElementKey = "poster_${state.itemId}",
+                            sharedElementKey = if (sharedEnabled) "poster_${state.itemId}" else null,
                             smoothShape = landscapePosterShape,
                             decodeWidth = 660,
                             decodeHeight = 990,
@@ -196,7 +196,7 @@ internal fun DetailBodyLandscape(
  * (not inlined) so the `ExperimentalSharedTransitionApi` opt-in is scoped to
  * one call site.
  */
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun DetailPoster(
     itemId: String,
@@ -206,33 +206,17 @@ private fun DetailPoster(
     posterHeight: androidx.compose.ui.unit.Dp,
     /** Snapshot-read content fade; read inside the graphicsLayer below. */
     contentAlphaState: State<Float>,
-    sharedElementKey: String,
+    sharedElementKey: String?,
     smoothShape: androidx.compose.ui.graphics.Shape,
     decodeWidth: Int,
     decodeHeight: Int,
     /** The tapped tile's decode bounds (tap handoff), for the placeholder key. */
     handoffDecodeSize: coil3.size.Size? = null,
 ) {
-    val sharedTransitionScope = LocalSharedTransitionScope.current
-    val animatedVisibilityScope = LocalAnimatedVisibilityScope.current
-    val sharedEnabled = sharedTransitionScope != null && animatedVisibilityScope != null
-    // Bounds token (ADR-0025 decision 6): mirror of the card-side wiring —
-    // the morph rides the dial's bounds spec and snaps under suppression.
-    val boundsLevel = if (LocalReducedMotion.current) {
-        MotionLevel.INSTANT
-    } else {
-        LocalThemeAppearance.current.motion.level
-    }
-    val sharedPosterModifier =
-        if (sharedEnabled) {
-            with(sharedTransitionScope) {
-                Modifier.sharedElement(
-                    rememberSharedContentState(key = sharedElementKey),
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    boundsTransform = { _, _ -> sharedElementBoundsSpec(boundsLevel) },
-                )
-            }
-        } else Modifier
+    val sharedPosterModifier = rememberSharedElementModifier(sharedElementKey)
+    val sharedEnabled = sharedElementKey != null &&
+        LocalSharedTransitionScope.current != null &&
+        LocalAnimatedVisibilityScope.current != null
     // The list→detail handoff (the portrait header poster's rationale): the
     // grid tile decoded this same poster URL at 360×540, so its memory-cache
     // key becomes the placeholder while this larger rail decode runs.

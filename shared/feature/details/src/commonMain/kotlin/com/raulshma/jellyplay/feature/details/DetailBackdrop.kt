@@ -16,10 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -27,7 +28,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.model.DetailPreferences
-import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
@@ -51,12 +51,27 @@ internal enum class BookCoverHero {
 }
 
 /**
+ * Caches a gradient [Brush] keyed solely on [Color], avoiding allocations when
+ * background colour animates without recomposing the backdrop tree.
+ */
+private class ColorScrimBrushCache {
+    private var cachedColor: Color = Color.Unspecified
+    private var cachedBrush: Brush? = null
+
+    inline fun getOrBuild(color: Color, build: (Color) -> Brush): Brush {
+        val existing = cachedBrush
+        if (existing != null && cachedColor == color) return existing
+        return build(color).also {
+            cachedColor = color
+            cachedBrush = it
+        }
+    }
+}
+
+/**
  * The full-bleed parallax backdrop behind the detail content: animated image
  * swap on item change, an optional muted autoplay trailer, and the scrim
  * gradient that fades the backdrop into the body background.
- *
- * Extracted verbatim from the former `DetailContent` in `MediaDetailScreen.kt`;
- * behaviour is identical.
  */
 @Composable
 internal fun DetailBackdrop(
@@ -100,6 +115,8 @@ internal fun DetailBackdrop(
      * behind a panel the user is reading. The mount resumes on dismiss.
      */
     suppressAmbientPreview: Boolean = false,
+    /** The tapped wide card's decode bounds (tap handoff), for the placeholder key. */
+    handoffDecodeSize: CoilSize? = null,
 ) {
     val baseBackdropHeight = scrollState.baseBackdropHeight
     val backdropHeight = scrollState.backdropHeight
@@ -110,27 +127,18 @@ internal fun DetailBackdrop(
     val scrollFractionState = scrollState.scrollFractionState
     val backgroundColorState = scrollState.backgroundColorState
 
-    // The autoplay pick runs over the MERGED trailer list. With
-    // `preferLocalTrailers` on, a local clip wins the pick — but only the
-    // pick: the embed below is the WebView YouTube mount and cannot play a
-    // local file, and the ThemeVideo mount below takes only the server
-    // ThemeVideo clip, so a Local pick leaves the hero on the backdrop image
-    // (mounting local file clips stays with the later video-hero batch).
-    // Off (or no local) → the historical YouTube trailer/teaser rule.
     val trailerPick = remember(trailers, preferences.preferLocalTrailers) {
         pickBackdropTrailerEntry(trailers, preferences.preferLocalTrailers)
     }
     val trailerVideo = (trailerPick as? DetailUiState.TrailerEntry.Remote)?.video
     var autoplayEmbedFailed by remember(targetBackdropId) { mutableStateOf(false) }
 
-    // The focus-gated mount decision (a no-op off TV — the pure
-    // machine mounts immediately whenever `trailerAutoplay` holds and the
-    // focus-preview semantic is not gating). The port being absent counts
-    // as NOT focus-gated: an unwired call site keeps today's mount.
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current
-    val placeholderDecodeSize = remember(adaptiveInfo, isTv, coverHero) {
-        if (coverHero != BookCoverHero.NONE) {
+    val placeholderDecodeSize = remember(adaptiveInfo, isTv, coverHero, handoffDecodeSize) {
+        if (handoffDecodeSize != null) {
+            handoffDecodeSize
+        } else if (coverHero != BookCoverHero.NONE) {
             rowCardDecodeSize(width = 360, aspectRatio = 2f / 3f)
         } else {
             wideCardDecodeSize(adaptiveInfo, isTv)
@@ -154,10 +162,8 @@ internal fun DetailBackdrop(
             // and unclipped it bled sideways over the tablet navigation rail
             // beside the content column.
             .clipToBounds()
+            .drawBehind { drawRect(backgroundColorState.value) }
             .graphicsLayer {
-                // The alpha fade always runs; the translate/zoom parallax is
-                // the detail_backdrop_parallax pref (off = a static backdrop
-                // under the arriving content).
                 if (preferences.backdropParallax) {
                     val scrollOffset = scrollOffsetState.value
                     translationY = -scrollOffset * 0.5f
@@ -170,8 +176,11 @@ internal fun DetailBackdrop(
         val backdropScaleIn = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         val backdropFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val backdropScaleOut = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+
         AnimatedContent(
             targetState = targetBackdropId,
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
             transitionSpec = {
                 fadeIn(
                     animationSpec = backdropFadeIn,
@@ -190,9 +199,6 @@ internal fun DetailBackdrop(
             val backdropModifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    // The scroll-driven zoom is part of the parallax posture —
-                    // off renders the backdrop at its fixed scale (blur mode's
-                    // cover boost still applies so the blur edges never show).
                     val parallaxScale = if (preferences.backdropParallax) {
                         1f + (scrollOffsetState.value * 0.001f).coerceAtLeast(0f)
                     } else {
@@ -203,14 +209,6 @@ internal fun DetailBackdrop(
                     scaleX = parallaxScale * coverBoost
                     scaleY = parallaxScale * coverBoost
                 }
-            // Prefer the on-disk backdrop (DetailAssets.backdropPath, or the
-            // book cover's poster path) for a LOCAL origin; fall back to the
-            // server URL for REMOTE or when no local path was resolved.
-            // The placeholder handoff reuses the wide-row tile's cached decode
-            // (matching Home's `maxWidth = 960` URL and `wideCardDecodeSize`, or
-            // PosterCard's 360×540 cover for books) while this full-bleed decode
-            // runs, so the artwork stays on screen across navigation instead of
-            // dropping to the blurHash.
             MediaImage(
                 url = localBackdropPath ?: getBackdropUrl(backdropId),
                 contentDescription = null,
@@ -219,36 +217,20 @@ internal fun DetailBackdrop(
                     url = localBackdropPath ?: getPlaceholderBackdropUrl(backdropId),
                     size = placeholderDecodeSize,
                 ),
-                modifier = backdropModifier
-                    .then(
-                        if (coverHero == BookCoverHero.BLURRED) Modifier.blur(28.dp)
-                        else Modifier,
-                    ),
+                modifier = backdropModifier.then(
+                    if (coverHero == BookCoverHero.BLURRED) Modifier.blur(28.dp)
+                    else Modifier,
+                ),
                 contentScale = ContentScale.Crop,
-                // Full-bleed hero backdrop: decode large enough for 4K TV width
-                // (3840 px). The default 384² produces visible blur on TV.
-                // performanceModeAware stays true: MediaImage now tiers the
-                // clamp so a ≥1080 request decodes at 768² in performance mode
-                // (crisp full-screen on phones) instead of 256².
-                // The decode target is the detail_backdrop_resolution pref —
-                // the shipped FHD_1920 keeps today's 1920x1080 request.
-                size = CoilSize(preferences.backdropResolution.decodeWidth, preferences.backdropResolution.decodeHeight),
+                crossfade = true,
+                size = CoilSize(
+                    preferences.backdropResolution.decodeWidth,
+                    preferences.backdropResolution.decodeHeight,
+                ),
             )
         }
 
-        // Trailer/clip preview rendered outside AnimatedContent so it composes
-        // independently when the merged trailer list loads asynchronously.
-        // The whole preview family is gated by [mountPreview] — autoplay
-        // off mounts nothing, TV focus-gating unmounts on focus-exit (the
-        // embed's own lifecycle observer handles an app backgrounding while
-        // mounted). Within the family the server ThemeVideo clip is
-        // preferred over the embed (both are muted, crop-to-fill fills).
-        // Mounted only for a Remote pick (the embed cannot play a local
-        // clip — see the pick note above).
         if (mountPreview) {
-            // mountPreview already carries the `trailerAutoplay` leg (the
-            // pure machine returns false without it), so both branches below
-            // are the autoplay-on posture.
             val themeVideoUrl = themeVideoStreamUrl
             val trailerKey = trailerVideo?.key
             when {
@@ -284,69 +266,50 @@ internal fun DetailBackdrop(
             }
         }
 
-        // The appearance row's backdrop-dim multiplier: read in composable
-        // context (a CompositionLocal read can't happen inside drawWithCache).
         val backdropDim = com.raulshma.jellyplay.core.ui.components.LocalBackdropDim.current
+        val fadeSpanFraction = remember(backdropHeight, baseBackdropHeight) {
+            val fadeSpan = (backdropHeight - (baseBackdropHeight - 200.dp)).coerceAtLeast(0.dp)
+            if (backdropHeight > 0.dp) (fadeSpan / backdropHeight).coerceIn(0f, 1f) else 0.5f
+        }
+        val bottomScrimCache = remember(backdropDim.multiplier, fadeSpanFraction) {
+            ColorScrimBrushCache()
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // drawWithCache rebuilds the scrim Brush only when the snapshot-
-                // read background colour actually changes, instead of allocating
-                // a fresh gradient on every draw pass of the colour animation.
-                .drawWithCache {
+                .drawBehind {
                     val backgroundColor = backgroundColorState.value
-                    // The dim multiplier scales the gradient's alpha stops (NONE
-                    // lifts the dim entirely, HEAVIER deepens it); DEFAULT (1f)
-                    // reproduces the shipped fade. Stops clamp so HEAVIER can't
-                    // overshoot opaque.
                     val dim = backdropDim.multiplier
-                    // Bottom-anchored fade, identical on every window size class.
-                    // The scroll spacer puts body content at baseBackdropHeight
-                    // - 150dp on every tier, so starting the gradient 50dp earlier
-                    // dissolves the artwork into the background colour under the
-                    // arriving content on phones, tablets and TV alike. Landscape
-                    // tablets previously got a full-height 0.5→1.0 wash instead,
-                    // which read as a dimmed backdrop rather than a fade.
-                    val scrimBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            backgroundColor.copy(alpha = (0.4f * dim).coerceIn(0f, 1f)),
-                            backgroundColor.copy(alpha = (0.9f * dim).coerceIn(0f, 1f)),
-                            backgroundColor,
-                        ),
-                        startY = (baseBackdropHeight - 200.dp).toPx(),
-                        endY = backdropHeight.toPx(),
-                    )
-                    onDrawBehind {
-                        drawRect(scrimBrush)
+                    val scrimBrush = bottomScrimCache.getOrBuild(backgroundColor) { color ->
+                        val startStop = (1f - fadeSpanFraction).coerceIn(0f, 1f)
+                        val span = 1f - startStop
+                        Brush.verticalGradient(
+                            startStop to Color.Transparent,
+                            (startStop + span / 3f) to color.copy(alpha = (0.4f * dim).coerceIn(0f, 1f)),
+                            (startStop + span * 2f / 3f) to color.copy(alpha = (0.9f * dim).coerceIn(0f, 1f)),
+                            1f to color,
+                        )
                     }
+                    drawRect(brush = scrimBrush)
                 },
         )
 
-        // Top-edge scrim behind the status bar: the system time/battery
-        // icons draw over this backdrop's top strip with no app scrim
-        // behind them, so a bright-topped artwork washed them out
-        // (device pass). A 64dp fade in the animated body colour — inside
-        // the parallax Box, so it fades with the backdrop as the top bar
-        // solidifies over it. Deliberately independent of the backdrop-dim
-        // multiplier for the same reason as the tier-2 identity scrim.
+        // Top-edge scrim behind the status bar.
+        val topScrimCache = remember { ColorScrimBrushCache() }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .drawWithCache {
-                    val topScrimColor = backgroundColorState.value
-                    val topScrimBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            topScrimColor.copy(alpha = 0.45f),
-                            Color.Transparent,
-                        ),
-                        startY = 0f,
-                        endY = size.height,
-                    )
-                    onDrawBehind {
-                        drawRect(topScrimBrush)
+                .drawBehind {
+                    val topScrimBrush = topScrimCache.getOrBuild(backgroundColorState.value) { color ->
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                color.copy(alpha = 0.45f),
+                                Color.Transparent,
+                            ),
+                        )
                     }
+                    drawRect(brush = topScrimBrush)
                 },
         )
     }

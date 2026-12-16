@@ -1,11 +1,17 @@
 package com.raulshma.jellyplay.core.ui.components
 
 import coil3.size.Size as CoilSize
+import com.raulshma.jellyplay.core.model.MediaImageTags
+import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class SharedArtworkHandoffTest {
 
@@ -80,5 +86,226 @@ class SharedArtworkHandoffTest {
 
         assertNull(SharedArtworkHandoff.peek("item-1"))
         assertEquals(1, SharedArtworkHandoff.size)
+    }
+
+    @Test
+    fun `backdrop key is distinct from poster keys and coexists in handoff`() {
+        val posterEntry = entry("https://x/poster.jpg")
+        val backdropEntry = SharedArtworkHandoff.Entry(
+            url = "https://x/backdrop.jpg",
+            decodeSize = CoilSize(520, 292),
+        )
+        val backdropKey = backdropSharedElementKey("item-1")
+
+        assertNotEquals("item-1", backdropKey)
+        assertNotEquals("poster_item-1", backdropKey)
+
+        SharedArtworkHandoff.put("item-1", posterEntry)
+        SharedArtworkHandoff.put(backdropKey, backdropEntry)
+
+        assertSame(posterEntry, SharedArtworkHandoff.peek("item-1"))
+        assertSame(backdropEntry, SharedArtworkHandoff.peek(backdropKey))
+    }
+
+    @Test
+    fun `wideCardHandoffUrl selects backdrop for tagged or local items and primary fallback for untagged episodes`() {
+        val movieWithBackdrop = MediaItem(
+            id = "m1",
+            name = "Movie",
+            mediaType = MediaType.MOVIE,
+            imageTags = MediaImageTags(primary = "p1", backdrop = "b1"),
+        )
+        assertEquals(
+            "https://s/Items/m1/Images/Backdrop?tag=b1",
+            wideCardHandoffUrl(
+                item = movieWithBackdrop,
+                backdropUrl = "https://s/Items/m1/Images/Backdrop?tag=b1",
+                imageUrl = "https://s/Items/m1/Images/Primary?tag=p1",
+            ),
+        )
+
+        val episodeWithoutBackdrop = MediaItem(
+            id = "e1",
+            name = "Episode",
+            mediaType = MediaType.EPISODE,
+            imageTags = MediaImageTags(primary = "p2", backdrop = null),
+        )
+        assertEquals(
+            "https://s/Items/e1/Images/Primary?tag=p2",
+            wideCardHandoffUrl(
+                item = episodeWithoutBackdrop,
+                backdropUrl = "https://s/Items/e1/Images/Backdrop",
+                imageUrl = "https://s/Items/e1/Images/Primary?tag=p2",
+            ),
+        )
+
+        assertEquals(
+            "/data/offline/e1/backdrop.jpg",
+            wideCardHandoffUrl(
+                item = episodeWithoutBackdrop,
+                backdropUrl = "/data/offline/e1/backdrop.jpg",
+                imageUrl = "/data/offline/e1/poster.jpg",
+            ),
+        )
+
+        assertEquals(
+            "/data/offline/e1/poster.jpg",
+            wideCardHandoffUrl(
+                item = episodeWithoutBackdrop,
+                backdropUrl = "",
+                imageUrl = "/data/offline/e1/poster.jpg",
+            ),
+        )
+    }
+
+    @Test
+    fun `wideCardFallbackUrls keeps the chain only when the backdrop stays primary`() {
+        // Tagged movie / offline local path: primary is still the backdrop
+        // URL, so the Primary still remains the fallback (today's chain).
+        assertEquals(
+            listOf("https://s/Items/m1/Images/Primary?tag=p1"),
+            wideCardFallbackUrls(
+                backdropUrl = "https://s/Items/m1/Images/Backdrop?tag=b1",
+                imageUrl = "https://s/Items/m1/Images/Primary?tag=p1",
+                handoffUrl = "https://s/Items/m1/Images/Backdrop?tag=b1",
+            ),
+        )
+        assertEquals(
+            listOf("/data/offline/e1/poster.jpg"),
+            wideCardFallbackUrls(
+                backdropUrl = "/data/offline/e1/backdrop.jpg",
+                imageUrl = "/data/offline/e1/poster.jpg",
+                handoffUrl = "/data/offline/e1/backdrop.jpg",
+            ),
+        )
+
+        // Untagged remote episode: the Primary still IS the primary request,
+        // so the 404 backdrop URL must not ride along as a fallback hop.
+        assertEquals(
+            emptyList(),
+            wideCardFallbackUrls(
+                backdropUrl = "https://s/Items/e1/Images/Backdrop",
+                imageUrl = "https://s/Items/e1/Images/Primary?tag=p2",
+                handoffUrl = "https://s/Items/e1/Images/Primary?tag=p2",
+            ),
+        )
+
+        // Blank image URL never enters the chain either way.
+        assertEquals(
+            emptyList(),
+            wideCardFallbackUrls(backdropUrl = "https://s/b.jpg", imageUrl = "", handoffUrl = "https://s/b.jpg"),
+        )
+    }
+
+    @Test
+    fun `seerrPosterSharedElementKey normalizes media types and scopes duplicate cards`() {
+        assertEquals(
+            seerrPosterSharedElementKey(550, "MOVIE"),
+            seerrPosterSharedElementKey(550, "movie"),
+        )
+        assertEquals(
+            seerrPosterSharedElementKey(1399, "TV"),
+            seerrPosterSharedElementKey(1399, "tv"),
+        )
+
+        val scopedRow0 = seerrPosterSharedElementKey(550, "movie", scope = "discover_0")
+        val scopedRow3 = seerrPosterSharedElementKey(550, "movie", scope = "discover_3")
+        assertNotEquals(scopedRow0, scopedRow3)
+
+        val handoffKey = seerrPosterSharedElementKey(550, "movie")
+        SharedArtworkHandoff.put(
+            handoffKey,
+            SharedArtworkHandoff.Entry(
+                url = "https://image.tmdb.org/t/p/w500/p.jpg",
+                decodeSize = CoilSize(360, 540),
+                sharedElementKey = scopedRow3,
+            ),
+        )
+        assertEquals(scopedRow3, SharedArtworkHandoff.peek(handoffKey)?.sharedElementKey)
+    }
+
+    @Test
+    fun `wideCardMatchesDetailBackdrop is true only when card and detail backdrop show the same artwork`() {
+        val movieWithBackdrop = MediaItem(
+            id = "m1",
+            name = "Movie",
+            mediaType = MediaType.MOVIE,
+            imageTags = MediaImageTags(primary = "p1", backdrop = "b1"),
+        )
+        assertTrue(
+            wideCardMatchesDetailBackdrop(movieWithBackdrop, "https://s/Items/m1/Images/Backdrop?tag=b1"),
+        )
+
+        val movieWithoutBackdrop = MediaItem(
+            id = "m2",
+            name = "Movie No Backdrop",
+            mediaType = MediaType.MOVIE,
+            imageTags = MediaImageTags(primary = "p2", backdrop = null),
+        )
+        assertFalse(
+            wideCardMatchesDetailBackdrop(movieWithoutBackdrop, "https://s/Items/m2/Images/Backdrop"),
+        )
+
+        val episodeWithSeries = MediaItem(
+            id = "e1",
+            name = "Episode",
+            mediaType = MediaType.EPISODE,
+            seriesId = "s1",
+            imageTags = MediaImageTags(primary = "p3", backdrop = null),
+        )
+        assertFalse(
+            wideCardMatchesDetailBackdrop(episodeWithSeries, "https://s/Items/e1/Images/Backdrop"),
+        )
+
+        // Even if an episode carries its own backdrop tag, DetailContent uses seriesId's backdrop.
+        val episodeWithOwnBackdropTag = episodeWithSeries.copy(
+            imageTags = MediaImageTags(primary = "p3", backdrop = "b3"),
+        )
+        assertFalse(
+            wideCardMatchesDetailBackdrop(episodeWithOwnBackdropTag, "https://s/Items/e1/Images/Backdrop?tag=b3"),
+        )
+
+        val seasonWithSeries = MediaItem(
+            id = "se1",
+            name = "Season 1",
+            mediaType = MediaType.SEASON,
+            seriesId = "s1",
+            imageTags = MediaImageTags(primary = "p4", backdrop = "b4"),
+        )
+        assertFalse(
+            wideCardMatchesDetailBackdrop(seasonWithSeries, "https://s/Items/se1/Images/Backdrop?tag=b4"),
+        )
+
+        val standaloneEpisodeWithBackdrop = MediaItem(
+            id = "e2",
+            name = "Standalone Episode",
+            mediaType = MediaType.EPISODE,
+            seriesId = null,
+            imageTags = MediaImageTags(primary = "p5", backdrop = "b5"),
+        )
+        assertTrue(
+            wideCardMatchesDetailBackdrop(standaloneEpisodeWithBackdrop, "https://s/Items/e2/Images/Backdrop?tag=b5"),
+        )
+
+        val book = MediaItem(
+            id = "b1",
+            name = "Book",
+            mediaType = MediaType.BOOK,
+            imageTags = MediaImageTags(primary = "p6", backdrop = "b6"),
+        )
+        assertFalse(
+            wideCardMatchesDetailBackdrop(book, "https://s/Items/b1/Images/Backdrop?tag=b6"),
+        )
+        assertFalse(
+            wideCardMatchesDetailBackdrop(book, "/data/offline/b1/backdrop.jpg"),
+        )
+
+        // Offline local backdrop path matches DetailAssets.backdropPath directly.
+        assertTrue(
+            wideCardMatchesDetailBackdrop(episodeWithSeries, "/data/offline/e1/backdrop.jpg"),
+        )
+        assertFalse(
+            wideCardMatchesDetailBackdrop(episodeWithSeries, ""),
+        )
     }
 }

@@ -317,8 +317,8 @@ internal fun MainContent(
                 com.raulshma.jellyplay.core.ui.components.LocalNavigationBarColor provides environment.navBarColorState,
                 com.raulshma.jellyplay.core.ui.components.LocalFloatingNavOffset provides (if (!isExpanded && !isFullScreenRoute) environment.bottomNav.floatingNavOffset else ({ 0f })),
                 // The floating bottom nav paints ONLY in the compact phone branch
-                // (PhoneContent's `if (!isExpanded)` bar; TV composes TvContent,
-                // full-screen routes FullScreenContent, expanded widths a rail).
+                // (PhoneContent's bar, folded off on full-screen routes; TV
+                // composes TvContent, expanded widths a rail).
                 // Bottom-floating elements read this to skip the nav clearance
                 // wherever no bar is painted — the same fork as the offset above
                 // plus the !isTv guard.
@@ -405,6 +405,11 @@ internal fun MainContent(
                     audioPlaybackManager = audioPlaybackManager,
                     onDismissMiniPlayer = { isMiniPlayerDismissed = true },
                 )
+            } else if (isTv) {
+                // TV full-screen routes keep the bare host: TV has no morph
+                // sources and its shared-transition scope is nulled, so the
+                // single-NavDisplay merge below is a phone-only concern.
+                FullScreenContent(shellParams = arms.shellParams)
             } else {
                 if (!isFullScreenRoute) {
                     // Wire the system/gesture back button to in-app navigation
@@ -413,39 +418,48 @@ internal fun MainContent(
                     // second press. The full-screen player is excluded — it
                     // owns its own BackHandler.
                     BackExitHost(navigator = navigator)
-                    // The user's customized overflow menu (shipped defaults
-                    // while unconfigured) — resolved by the shared
-                    // ShortcutSurfaceResolver behind rememberShortcutSurfaces
-                    // (the store/catalog Koin resolution lives there, not in
-                    // this layout branch), so the menu chrome in PhoneContent
-                    // only clicks and decorates.
-                    val shortcutSurfaces = rememberShortcutSurfaces(
-                        isAdmin = arms.isAdminState.value,
-                        isOffline = isOffline,
-                        activeTopLevelRoutes = activeTopLevelRoutes.keys,
-                    )
-                    PhoneContent(
-                        shellParams = arms.shellParams,
-                        isAudioPlayerScreen = isAudioPlayerScreen,
-                        isExpanded = isExpanded,
-                        bottomNavScrollVisibility = environment.bottomNav.scrollVisibility,
-                        hideBottomNavOnScroll = navPrefs.hideBottomNavOnScroll,
-                        bottomNavOffsetHeightPx = environment.bottomNav.offsetHeightPx,
-                        showMiniPlayer = showMiniPlayer,
-                        audioPlaybackManager = audioPlaybackManager,
-                        audioItemId = audioItemId,
-                        onDismissMiniPlayer = { isMiniPlayerDismissed = true },
-                        animatedNavBarColorState = environment.animatedNavBarColorState,
-                        showNavBarLabels = navPrefs.navBarShowLabels,
-                        offlineMode = offlineMode,
-                        isGoingOnline = isGoingOnline,
-                        downloadCount = downloadCount,
-                        overflowShortcuts = shortcutSurfaces.overflow,
-                        playOnOpenRequests = arms.playOnOpenRequests.value,
-                    )
-                } else {
-                    FullScreenContent(shellParams = arms.shellParams)
                 }
+                // The user's customized overflow menu (shipped defaults
+                // while unconfigured) — resolved by the shared
+                // ShortcutSurfaceResolver behind rememberShortcutSurfaces
+                // (the store/catalog Koin resolution lives there, not in
+                // this layout branch), so the menu chrome in PhoneContent
+                // only clicks and decorates.
+                val shortcutSurfaces = rememberShortcutSurfaces(
+                    isAdmin = arms.isAdminState.value,
+                    isOffline = isOffline,
+                    activeTopLevelRoutes = activeTopLevelRoutes.keys,
+                )
+                // ONE phone NavDisplay hosts every route, full-screen ones
+                // included (their chrome folds off inside PhoneContent via
+                // isFullScreenRoute). The former separate FullScreenContent
+                // host made push/pop to a full-screen route an instant host
+                // swap across two NavDisplays, which no shared-element
+                // transition can span — the album-tile → photo-viewer morph
+                // paired with nothing (boundsTransform never fired) even
+                // though both sides registered the same key in the same
+                // SharedTransitionLayout. Full-screen entries keep their
+                // ADR-0025 plain-fade kind; it now actually runs.
+                PhoneContent(
+                    shellParams = arms.shellParams,
+                    isAudioPlayerScreen = isAudioPlayerScreen,
+                    isExpanded = isExpanded,
+                    bottomNavScrollVisibility = environment.bottomNav.scrollVisibility,
+                    hideBottomNavOnScroll = navPrefs.hideBottomNavOnScroll,
+                    bottomNavOffsetHeightPx = environment.bottomNav.offsetHeightPx,
+                    showMiniPlayer = showMiniPlayer,
+                    audioPlaybackManager = audioPlaybackManager,
+                    audioItemId = audioItemId,
+                    onDismissMiniPlayer = { isMiniPlayerDismissed = true },
+                    animatedNavBarColorState = environment.animatedNavBarColorState,
+                    showNavBarLabels = navPrefs.navBarShowLabels,
+                    offlineMode = offlineMode,
+                    isGoingOnline = isGoingOnline,
+                    downloadCount = downloadCount,
+                    overflowShortcuts = shortcutSurfaces.overflow,
+                    playOnOpenRequests = arms.playOnOpenRequests.value,
+                    isFullScreenRoute = isFullScreenRoute,
+                )
                 }
             } // end inner blur Box
                 com.raulshma.jellyplay.core.ui.components.JellyPlaySnackbarHost(

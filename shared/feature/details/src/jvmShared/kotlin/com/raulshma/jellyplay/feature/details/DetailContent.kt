@@ -41,6 +41,8 @@ import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.LoadingScreen
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.backdropSharedElementKey
 import com.raulshma.jellyplay.core.ui.components.floatingNavClearanceDp
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -382,6 +384,7 @@ internal fun DetailContent(
         // book BLURRED treatment), so the hero always carries art. Episodes
         // resolve through the series id (raw getter below) and are untouched.
         val posterFallbackHero = !isBook && item != null &&
+            !(showsParentSeriesContext(item.mediaType) && item.seriesId != null) &&
             item.imageTags.backdrop == null && state.core.assets.backdropPath == null
         val coverHero = when {
             posterFallbackHero -> BookCoverHero.BLURRED
@@ -396,7 +399,10 @@ internal fun DetailContent(
         // getter on [ArtworkCallbacks] (an id this scope holds no MediaItem
         // for), same target id as before. Remembered on the item (not its id)
         // so a tag change re-keys, per the bundle-resolver pattern.
-        val getBackdropUrl = remember(item, isBook, posterFallbackHero, callbacks.artwork) {
+        val backdropHandoff = remember(state.itemId) {
+            SharedArtworkHandoff.peek(backdropSharedElementKey(state.itemId))
+        }
+        val getBackdropUrl = remember(item, isBook, posterFallbackHero, backdropHandoff, callbacks.artwork) {
             { backdropId: String ->
                 when {
                     item != null && backdropId == item.id && isBook ->
@@ -405,6 +411,8 @@ internal fun DetailContent(
                         callbacks.artwork.urls.poster(item)
                     item != null && backdropId == item.id ->
                         callbacks.artwork.urls.backdrop(item)
+                    item == null && backdropId == state.itemId && backdropHandoff != null ->
+                        backdropHandoff.url
                     else -> callbacks.artwork.getBackdropUrl(backdropId)
                 }
             }
@@ -412,7 +420,7 @@ internal fun DetailContent(
         // Matches Home's wide-row backdrop URL (`maxWidth = WIDE_CARD_BACKDROP_WIDTH`)
         // so DetailBackdrop's `placeholderMemoryCacheKey` hits Coil's memory cache
         // while the full-resolution backdrop decodes (books reuse their poster URL).
-        val getPlaceholderBackdropUrl = remember(item, isBook, posterFallbackHero, callbacks.artwork) {
+        val getPlaceholderBackdropUrl = remember(item, isBook, posterFallbackHero, backdropHandoff, callbacks.artwork) {
             { backdropId: String ->
                 when {
                     item != null && backdropId == item.id && isBook ->
@@ -424,10 +432,15 @@ internal fun DetailContent(
                             item,
                             maxWidth = ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH,
                         )
+                    backdropHandoff != null ->
+                        // Wide-card journey: fall back to the tapped card's cached
+                        // bitmap before the loaded item provides its full URL.
+                        backdropHandoff.url
                     else -> callbacks.artwork.getWideCardBackdropUrl(backdropId)
                 }
             }
         }
+        val isWideCardEntry = backdropHandoff != null
         DetailBackdropHost(
             targetBackdropId = targetBackdropId,
             backdropBlurHash = if (isBook || posterFallbackHero) item?.blurHashes?.primary else item?.blurHashes?.backdrop,
@@ -439,6 +452,7 @@ internal fun DetailContent(
             coverHero = coverHero,
             trailerFocusPreview = trailerFocusPreview,
             suppressAmbientPreview = optionsMenuOpen,
+            handoffDecodeSize = backdropHandoff?.decodeSize,
         )
 
         // The port reaches the Play button through the composition
@@ -469,6 +483,7 @@ internal fun DetailContent(
                         isAudio = isAudio,
                         isAlbum = isAlbum,
                         promotedActions = promotedActions,
+                        disablePosterSharedElement = isWideCardEntry,
                     )
                 }
             } else {
@@ -485,6 +500,7 @@ internal fun DetailContent(
                     isAudio = isAudio,
                     isAlbum = isAlbum,
                     promotedActions = promotedActions,
+                    disablePosterSharedElement = isWideCardEntry,
                 )
             }
         }
@@ -561,6 +577,7 @@ private fun DetailScrollContent(
     isAlbum: Boolean,
     /** The ⋮ options' promoted subset for the landscape rail (empty = none). */
     promotedActions: List<MediaOption>,
+    disablePosterSharedElement: Boolean = false,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isLandscapeBody = isExpanded && adaptiveInfo.isLandscape
@@ -684,6 +701,7 @@ private fun DetailScrollContent(
                             isExpanded = isExpanded,
                             item = item,
                             promotedActions = promotedActions,
+                            disablePosterSharedElement = disablePosterSharedElement,
                         )
                     }
                 }
@@ -702,6 +720,7 @@ private fun DetailScrollContent(
                     admittedSections = admittedSections,
                     seasonsBand = seasonsBand,
                     sectionSpacing = detailSectionSpacing,
+                    disablePosterSharedElement = disablePosterSharedElement,
                 )
             }
         }
@@ -728,6 +747,7 @@ private fun DetailBackdropHost(
     coverHero: BookCoverHero,
     trailerFocusPreview: TrailerFocusPreviewState,
     suppressAmbientPreview: Boolean = false,
+    handoffDecodeSize: coil3.size.Size? = null,
 ) {
     val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(DetailLateEnrichments())
     DetailBackdrop(
@@ -743,5 +763,6 @@ private fun DetailBackdropHost(
         themeVideoStreamUrl = late.themeVideoStreamUrl,
         trailerFocusPreview = trailerFocusPreview,
         suppressAmbientPreview = suppressAmbientPreview,
+        handoffDecodeSize = handoffDecodeSize,
     )
 }
