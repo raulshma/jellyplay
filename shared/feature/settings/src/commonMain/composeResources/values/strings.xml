@@ -222,9 +222,15 @@
     <string name="settings_remote_display_content_subtitle">While nothing is playing, let another session open an item's details here</string>
     <string name="settings_deep_links">Deep Links</string>
     <string name="settings_deep_links_on">External apps can open supported links in JellyPlay</string>
-    <string name="settings_deep_links_off">External deep links are disabled</string>
+    <string name="settings_deep_links_off">Other apps and browsers can\'t open links; widgets, notifications and home shortcuts still work</string>
     <string name="settings_deep_links_enabled">Allow External Deep Links</string>
-    <string name="settings_deep_links_enabled_subtitle">Handle jellyplay:// and app links from other apps and browsers</string>
+    <string name="settings_deep_links_enabled_subtitle">jellyplay:// and web links from other apps and browsers, incl. TV Watch Next taps. When off, widgets, notifications and home shortcuts still work</string>
+    <string name="settings_deep_links_disable_confirm_title">Turn off external deep links?</string>
+    <string name="settings_deep_links_disable_stop_heading">Will stop working</string>
+    <string name="settings_deep_links_disable_stop_body">Links from other apps and browsers — jellyplay://, web links and shared links — will no longer open JellyPlay, and TV Watch Next taps will stop opening items.</string>
+    <string name="settings_deep_links_disable_keep_heading">Will keep working</string>
+    <string name="settings_deep_links_disable_keep_body">Widgets and notifications, home-screen shortcuts, and opening the app normally.</string>
+    <string name="settings_deep_links_disable_confirm">Turn off</string>
     <string name="settings_external_web_deep_links">Open External Web URLs</string>
     <string name="settings_external_web_deep_links_subtitle">Match TMDB, configured Seerr, and Jellyfin web links when shared or opened</string>
     <string name="settings_set_pin_lock">Set PIN Lock</string>

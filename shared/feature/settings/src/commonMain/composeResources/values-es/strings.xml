@@ -534,9 +534,15 @@
     <string name="settings_remote_display_content_subtitle">Mientras no se reproduce nada, otra sesión puede abrir aquí los detalles de un elemento</string>
     <string name="settings_deep_links">Enlaces profundos</string>
     <string name="settings_deep_links_on">Las aplicaciones externas pueden abrir enlaces compatibles en JellyPlay</string>
-    <string name="settings_deep_links_off">Los enlaces profundos externos están desactivados</string>
+    <string name="settings_deep_links_off">Otros apps y navegadores no pueden abrir enlaces; los widgets, las notificaciones y los accesos directos de la pantalla de inicio siguen funcionando</string>
     <string name="settings_deep_links_enabled">Permitir enlaces profundos externos</string>
-    <string name="settings_deep_links_enabled_subtitle">Gestionar enlaces jellyplay:// y enlaces de aplicación desde otras apps y navegadores</string>
+    <string name="settings_deep_links_enabled_subtitle">enlaces jellyplay:// y web desde otros apps y navegadores, incluidos los toques de TV Watch Next. Cuando está desactivado, los widgets, las notificaciones y los accesos directos siguen funcionando</string>
+    <string name="settings_deep_links_disable_confirm_title">¿Desactivar enlaces profundos externos?</string>
+    <string name="settings_deep_links_disable_stop_heading">Dejará de funcionar</string>
+    <string name="settings_deep_links_disable_stop_body">Los enlaces de otros apps y navegadores —jellyplay://, enlaces web y enlaces compartidos— ya no abrirán JellyPlay, y los toques en TV Watch Next dejarán de abrir elementos.</string>
+    <string name="settings_deep_links_disable_keep_heading">Seguirá funcionando</string>
+    <string name="settings_deep_links_disable_keep_body">Widgets y notificaciones, accesos directos en la pantalla de inicio y abrir la app normalmente.</string>
+    <string name="settings_deep_links_disable_confirm">Desactivar</string>
     <string name="settings_external_web_deep_links">Abrir URLs web externas</string>
     <string name="settings_external_web_deep_links_subtitle">Reconocer enlaces web de TMDB, Seerr configurado y Jellyfin al compartir o abrir</string>
     <string name="settings_idle_ambient">Pantalla de reposo</string>

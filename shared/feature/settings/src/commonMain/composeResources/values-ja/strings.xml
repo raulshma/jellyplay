@@ -532,9 +532,15 @@
     <string name="settings_remote_display_content_subtitle">再生していない間、別のセッションがこの端末でアイテムの詳細を開けるようにします</string>
     <string name="settings_deep_links">ディープリンク</string>
     <string name="settings_deep_links_on">外部アプリから対応リンクをJellyPlayで開けます</string>
-    <string name="settings_deep_links_off">外部ディープリンクは無効です</string>
+    <string name="settings_deep_links_off">他のアプリやブラウザからリンクを開けなくなります。ウィジェット、通知、ホーム画面のショートカットは引き続き動作します</string>
     <string name="settings_deep_links_enabled">外部ディープリンクを許可</string>
-    <string name="settings_deep_links_enabled_subtitle">他のアプリやブラウザからの jellyplay:// やアプリリンクを処理します</string>
+    <string name="settings_deep_links_enabled_subtitle">他のアプリやブラウザからの jellyplay:// やウェブリンク（TV Watch Next のタップを含む）を処理します。オフの場合も、ウィジェット、通知、ホーム画面のショートカットは引き続き動作します</string>
+    <string name="settings_deep_links_disable_confirm_title">外部ディープリンクをオフにしますか？</string>
+    <string name="settings_deep_links_disable_stop_heading">動作しなくなります</string>
+    <string name="settings_deep_links_disable_stop_body">他のアプリやブラウザからのリンク（jellyplay://、ウェブリンク、共有リンク）は JellyPlay を開けなくなり、TV Watch Next のタップもアイテムを開けなくなります。</string>
+    <string name="settings_deep_links_disable_keep_heading">引き続き動作します</string>
+    <string name="settings_deep_links_disable_keep_body">ウィジェットと通知、ホーム画面のショートカット、通常のアプリ起動です。</string>
+    <string name="settings_deep_links_disable_confirm">オフにする</string>
     <string name="settings_external_web_deep_links">外部Web URLを開く</string>
     <string name="settings_external_web_deep_links_subtitle">共有や開く操作でTMDB、設定済みSeerr、JellyfinのWebリンクを一致させます</string>
     <string name="settings_idle_ambient">アイドル画面</string>

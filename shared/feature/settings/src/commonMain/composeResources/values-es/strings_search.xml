@@ -456,7 +456,7 @@
     <string name="ss_remote_control_enabled_title">Permitir control remoto</string>
     <string name="ss_remote_control_enabled_subtitle">Permite que otras sesiones reproduzcan, pausen y busquen en este dispositivo</string>
     <string name="ss_deep_links_enabled_title">Permitir enlaces profundos externos</string>
-    <string name="ss_deep_links_enabled_subtitle">Activar o desactivar la apertura de JellyPlay desde URLs externas y otras apps</string>
+    <string name="ss_deep_links_enabled_subtitle">Otros apps/navegadores abriendo enlaces de JellyPlay; desactivado, los widgets, las notificaciones y los accesos directos siguen funcionando</string>
     <string name="ss_external_web_deep_links_enabled_title">Abrir URLs web externas</string>
     <string name="ss_external_web_deep_links_enabled_subtitle">Dirigir enlaces web de TMDB y de Seerr o Jellyfin configurados a las pantallas de detalles</string>
     <string name="ss_auto_lock_timer_title">Temporizador de bloqueo automático</string>

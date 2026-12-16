@@ -532,9 +532,15 @@
     <string name="settings_remote_display_content_subtitle">재생 중이 아닐 때 다른 세션이 이 기기에서 항목 세부 정보를 열 수 있습니다</string>
     <string name="settings_deep_links">딥 링크</string>
     <string name="settings_deep_links_on">외부 앱에서 지원되는 링크를 JellyPlay로 열 수 있습니다</string>
-    <string name="settings_deep_links_off">외부 딥 링크가 비활성화되었습니다</string>
+    <string name="settings_deep_links_off">다른 앱과 브라우저에서 링크를 열 수 없습니다. 위젯, 알림, 홈 화면 바로 가기는 계속 작동합니다</string>
     <string name="settings_deep_links_enabled">외부 딥 링크 허용</string>
-    <string name="settings_deep_links_enabled_subtitle">다른 앱 및 브라우저의 jellyplay:// 및 앱 링크 처리</string>
+    <string name="settings_deep_links_enabled_subtitle">다른 앱 및 브라우저의 jellyplay:// 및 웹 링크(TV Watch Next 탭 포함)를 처리합니다. 꺼져 있는 경우에도 위젯, 알림, 홈 화면 바로 가기는 계속 작동합니다</string>
+    <string name="settings_deep_links_disable_confirm_title">외부 딥 링크를 끄시겠어요?</string>
+    <string name="settings_deep_links_disable_stop_heading">작동하지 않게 됩니다</string>
+    <string name="settings_deep_links_disable_stop_body">다른 앱과 브라우저의 링크(jellyplay://, 웹 링크, 공유 링크)는 더 이상 JellyPlay를 열지 않으며, TV Watch Next 탭도 항목을 열지 않게 됩니다.</string>
+    <string name="settings_deep_links_disable_keep_heading">계속 작동합니다</string>
+    <string name="settings_deep_links_disable_keep_body">위젯과 알림, 홈 화면 바로 가기, 앱의 일반적인 실행입니다.</string>
+    <string name="settings_deep_links_disable_confirm">끄기</string>
     <string name="settings_external_web_deep_links">외부 웹 URL 열기</string>
     <string name="settings_external_web_deep_links_subtitle">공유하거나 열 때 TMDB, 구성된 Seerr 및 Jellyfin 웹 링크 연결</string>
     <string name="settings_idle_ambient">유휴 화면</string>

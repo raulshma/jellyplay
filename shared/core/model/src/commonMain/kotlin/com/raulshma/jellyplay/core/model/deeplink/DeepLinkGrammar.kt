@@ -111,6 +111,10 @@ object DeepLinkGrammar {
      * Dedicated Intent action used by Android TV Watch Next items (where
      * `WatchNextProgram` serializes intents via `URI_INTENT_SCHEME` and strips
      * `Parcelable` extras). Paired with an explicit `MainActivity` component.
+     * Routing vocabulary only — NOT origin proof: the deep-link handler gates
+     * it like any external `ACTION_VIEW` (any app can set the action string),
+     * so TV Watch Next stops navigating while the user has disabled external
+     * deep links in Security settings.
      */
     const val ACTION_INTERNAL_WATCH_NEXT = "com.raulshma.jellyplay.internal.WATCH_NEXT"
 

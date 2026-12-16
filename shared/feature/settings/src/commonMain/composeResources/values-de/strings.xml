@@ -532,9 +532,15 @@
     <string name="settings_remote_display_content_subtitle">Solange nichts abgespielt wird, darf eine andere Sitzung hier die Details eines Elements öffnen</string>
     <string name="settings_deep_links">Deep-Links</string>
     <string name="settings_deep_links_on">Externe Apps können unterstützte Links in JellyPlay öffnen</string>
-    <string name="settings_deep_links_off">Externe Deep-Links sind deaktiviert</string>
+    <string name="settings_deep_links_off">Andere Apps und Browser können keine Links öffnen; Widgets, Benachrichtigungen und Startbildschirm-Verknüpfungen funktionieren weiterhin</string>
     <string name="settings_deep_links_enabled">Externe Deep-Links erlauben</string>
-    <string name="settings_deep_links_enabled_subtitle">jellyplay://- und App-Links aus anderen Apps und Browsern verarbeiten</string>
+    <string name="settings_deep_links_enabled_subtitle">jellyplay://- und Weblinks aus anderen Apps und Browsern, inkl. TV Watch Next-Taps. Wenn deaktiviert, funktionieren Widgets, Benachrichtigungen und Startbildschirm-Verknüpfungen weiterhin</string>
+    <string name="settings_deep_links_disable_confirm_title">Externe Deep-Links deaktivieren?</string>
+    <string name="settings_deep_links_disable_stop_heading">Funktioniert nicht mehr</string>
+    <string name="settings_deep_links_disable_stop_body">Links aus anderen Apps und Browsern — jellyplay://, Weblinks und geteilte Links — öffnen JellyPlay nicht mehr, und TV Watch Next-Taps öffnen keine Inhalte mehr.</string>
+    <string name="settings_deep_links_disable_keep_heading">Funktioniert weiterhin</string>
+    <string name="settings_deep_links_disable_keep_body">Widgets und Benachrichtigungen, Startbildschirm-Verknüpfungen und das normale Öffnen der App.</string>
+    <string name="settings_deep_links_disable_confirm">Deaktivieren</string>
     <string name="settings_external_web_deep_links">Externe Web-URLs öffnen</string>
     <string name="settings_external_web_deep_links_subtitle">TMDB-, konfigurierte Seerr- und Jellyfin-Weblinks beim Teilen oder Öffnen erkennen</string>
     <string name="settings_idle_ambient">Ruhebildschirm</string>
