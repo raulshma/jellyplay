@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
  * Two conventions carried over from the hand-written entries:
  *  - the gate lambda stays a pure snapshot read — a user preference rides the
  *    BODY via [DetailSectionEnrichmentHost.detailPreferences] (the
- *    externalRatings convention). The former themeMusic/themeVideo gate
+ *    externalRatings convention). The former themeVideo gate
  *    pref-reads moved to their bodies: same observable behavior (a gated-out
  *    body writes nothing either way), one more launched coroutine.
  *  - every body re-checks the staleness guard at its suspension-point writes
@@ -62,8 +62,7 @@ internal object DetailEnrichmentRegistry {
         media: DetailMediaRoles,
         pluginGate: DetailPluginGateRole,
     ): List<DetailEnrichment> =
-        ThemeMusicEnrichmentModule.enrichments(host, ambient) +
-            ArrServerResolveEnrichmentModule.enrichments(host, ambient) +
+        ArrServerResolveEnrichmentModule.enrichments(host, ambient) +
             SimilarItemsEnrichmentModule.enrichments(host, similar) +
             MediaSegmentsEnrichmentModule.enrichments(host, media) +
             SeerrDiscoveryEnrichmentModule.enrichments(host, ambient) +
@@ -85,30 +84,6 @@ internal object DetailEnrichmentRegistry {
             MovieReleaseDatesEnrichmentModule.enrichments(host, ratings) +
             DtddEnrichmentModule.enrichments(host, pluginGate, ratings) +
             WikidataEnrichmentModule.enrichments(host, pluginGate, ratings)
-}
-
-/**
- * The theme-music arm: plays the series' theme while its detail screen is up.
- * Gate matrix preserved from the hand-written entry: the global pref must be
- * ON and the series not per-series muted (the mute chip's memory) on top of
- * the shared remote gate — a muted series's enrichment doesn't start playback
- * at all.
- */
-internal object ThemeMusicEnrichmentModule {
-    fun enrichments(
-        host: DetailSectionEnrichmentHost,
-        ambient: DetailAmbientRoles,
-    ) = listOf(
-        DetailEnrichment(
-            name = "themeMusic",
-            gate = { it.remoteDiscoveryAllowed },
-        ) { inputs ->
-            val prefs = host.detailPreferences()
-            val themeSourceId = inputs.detail.item.seriesId ?: inputs.itemId
-            if (!prefs.playThemeMusic || prefs.isThemeMusicMutedFor(themeSourceId)) return@DetailEnrichment
-            ambient.playThemeMusic(themeSourceId)
-        },
-    )
 }
 
 /** The Sonarr-resolution arm: latches the canManageSeries menu's server flag. */

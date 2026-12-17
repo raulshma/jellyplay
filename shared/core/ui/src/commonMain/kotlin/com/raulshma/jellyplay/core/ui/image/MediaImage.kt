@@ -276,8 +276,8 @@ fun MediaImage(
     performanceModeAware: Boolean = true,
     /** The already displayed artwork to paint while the primary request resolves. */
     placeholderMemoryCacheKey: MemoryCache.Key? = null,
-    /** Reports the displayed URL (including fallback selection) without observing painter state in composition. */
-    onImageLoaded: ((String) -> Unit)? = null,
+    /** Reports the decoded candidate, or null while loading or after failure. */
+    onDisplayedUrlChanged: ((String?) -> Unit)? = null,
 ) {
     val perfConfig = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current
     val qualityCap = com.raulshma.jellyplay.core.ui.components.LocalImageQualityCap.current
@@ -386,7 +386,7 @@ fun MediaImage(
                 showPlaceholder = !showBlurHash,
                 placeholderIcon = placeholderIcon,
                 syncPlaceholderPainter = syncPlaceholderPainter,
-                onImageLoaded = onImageLoaded,
+                onDisplayedUrlChanged = onDisplayedUrlChanged,
                 url = url,
             )
         }
@@ -473,7 +473,7 @@ private fun FallbackAsyncImage(
     showPlaceholder: Boolean,
     placeholderIcon: ImageVector = Tabler.Outline.Photo,
     syncPlaceholderPainter: Painter? = null,
-    onImageLoaded: ((String) -> Unit)? = null,
+    onDisplayedUrlChanged: ((String?) -> Unit)? = null,
     url: String,
 ) {
     val context = LocalPlatformContext.current
@@ -491,10 +491,8 @@ private fun FallbackAsyncImage(
     // never write to discarded delegates.
     val index = imageState.currentIndex
     val candidate = if (index == 0) url else fallbackUrls[index - 1]
-    val onState = remember(imageState, index, onImageLoaded) { { state: AsyncImagePainter.State ->
-        if (state is AsyncImagePainter.State.Success && onImageLoaded != null) {
-            onImageLoaded(candidate)
-        }
+    val onState = remember(imageState, index, onDisplayedUrlChanged) { { state: AsyncImagePainter.State ->
+        onDisplayedUrlChanged?.invoke(if (state is AsyncImagePainter.State.Success) candidate else null)
         imageState.hasResolvedPainter = state.painter != null
         if (state is AsyncImagePainter.State.Error) {
             if (index < fallbackUrls.size) {

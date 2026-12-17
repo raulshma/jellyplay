@@ -51,7 +51,6 @@ import com.raulshma.jellyplay.core.model.seerr.isAvailable
 import com.raulshma.jellyplay.core.model.seerr.isPending
 import com.raulshma.jellyplay.core.model.seerr.isProcessing
 
-import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
 import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
@@ -118,16 +117,7 @@ fun SeerrMediaCard(
     val artwork = rememberCardArtwork(itemKey, key, imageUrl.orEmpty())
     MediaCardScaffold(
         onClick = {
-            if (key != null && !imageUrl.isNullOrBlank()) {
-                SharedArtworkHandoff.put(
-                    itemKey,
-                    SharedArtworkHandoff.Entry(
-                        url = imageUrl,
-                        decodeSize = SeerrPosterDecodeSize,
-                        sharedElementKey = key,
-                    ),
-                )
-            }
+            artwork.handOff(SeerrPosterDecodeSize)
             onClick()
         },
         image = { imageModifier ->
@@ -135,6 +125,7 @@ fun SeerrMediaCard(
                 MediaImage(
                     url = imageUrl,
                     placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
+                    onDisplayedUrlChanged = if (key != null) artwork.onDisplayedUrlChanged else null,
                     contentDescription = item.displayName,
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop,

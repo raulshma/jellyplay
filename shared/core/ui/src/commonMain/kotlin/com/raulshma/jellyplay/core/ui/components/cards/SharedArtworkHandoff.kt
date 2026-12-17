@@ -67,42 +67,49 @@ object SharedArtworkHandoff {
  * load. On pop, only the tapped tile needs a synchronous cache lookup. Validate
  * the URL against the current candidates so a refreshed row can't show old art.
  */
-internal class CardArtwork(private val initialUrl: String, val returningUrl: String? = null) {
+internal class CardArtwork(
+    private val itemId: String,
+    private val key: String?,
+    private val initialUrl: String,
+    val returningUrl: String? = null,
+) {
     // During a return, only the matching tile needs an overlay node on the
     // first layout. Arm the rest once visible, before a future tap can exit.
     @Composable
-    fun activeKey(key: String?): String? {
+    fun activeKey(): String? {
         if (key == null || returningUrl != null) return key
         val visibility = LocalAnimatedVisibilityScope.current
         return key.takeUnless { visibility?.transition?.currentState == EnterExitState.PreEnter }
     }
 
-    private var displayedUrl = returningUrl ?: initialUrl
+    // A URL (even a previous return placeholder) does not guarantee a decoded
+    // image. Keep return registration independent of readiness for the next tap.
+    private var displayedUrl: String? = null
 
-    val onLoaded: (String) -> Unit = { displayedUrl = it }
+    val onDisplayedUrlChanged: (String?) -> Unit = { displayedUrl = it }
 
     fun handOff(
-        item: MediaItem,
-        key: String?,
         size: CoilSize,
-        target: SharedArtworkHandoff.Target,
+        item: MediaItem? = null,
+        target: SharedArtworkHandoff.Target = SharedArtworkHandoff.Target.POSTER,
         matchesBackdrop: Boolean = false,
     ) {
-        if (key == null || displayedUrl.isBlank()) {
-            SharedArtworkHandoff.clear(item.id)
+        val url = displayedUrl
+        if (key == null || url.isNullOrBlank()) {
+            SharedArtworkHandoff.clear(itemId)
             return
         }
         SharedArtworkHandoff.put(
-            item.id,
+            itemId,
             SharedArtworkHandoff.Entry(
-                url = displayedUrl,
+                url = url,
                 decodeSize = size,
                 sharedElementKey = key,
                 target = target,
-                matchesBackdrop = matchesBackdrop && displayedUrl == initialUrl,
-                mediaType = item.mediaType,
-                seriesId = item.seriesId,
-                titleLength = item.name.length,
+                matchesBackdrop = matchesBackdrop && url == initialUrl,
+                mediaType = item?.mediaType,
+                seriesId = item?.seriesId,
+                titleLength = item?.name?.length,
             ),
         )
     }
@@ -119,5 +126,5 @@ internal fun rememberCardArtwork(
     val returningUrl = previous?.takeIf {
         it.sharedElementKey == key && (it.url == url || it.url in fallbackUrls)
     }?.url
-    CardArtwork(url, returningUrl)
+    CardArtwork(itemId, key, url, returningUrl)
 }

@@ -197,12 +197,12 @@ fun WideMediaCard(
     MediaCardScaffold(
         onClick = {
             artwork.handOff(
-                item, key, wideDecodeSize, SharedArtworkHandoff.Target.BACKDROP,
+                wideDecodeSize, item, SharedArtworkHandoff.Target.BACKDROP,
                 matchesBackdrop = wideCardMatchesDetailBackdrop(item, backdropUrl),
             )
             onClick()
         },
-        sharedElementKey = artwork.activeKey(key),
+        sharedElementKey = artwork.activeKey(),
         crossfadeSharedArtwork = true,
         image = { imageModifier ->
             // One render pipeline for online and offline cards alike: the
@@ -227,7 +227,7 @@ fun WideMediaCard(
                 contentDescription = item.name,
                 blurHash = item.blurHashes.backdrop,
                 placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                onImageLoaded = if (key != null && fallbackUrls.isNotEmpty()) artwork.onLoaded else null,
+                onDisplayedUrlChanged = if (key != null) artwork.onDisplayedUrlChanged else null,
                 modifier = imageModifier,
                 contentScale = ContentScale.Crop,
                 crossfade = false,

@@ -19,6 +19,8 @@ import com.raulshma.jellyplay.core.data.repository.PlaylistEntriesReader
 import com.raulshma.jellyplay.core.data.repository.PlaylistRepository
 import com.raulshma.jellyplay.core.data.repository.UserDataContainer
 import com.raulshma.jellyplay.core.data.repository.UserDataMutator
+import com.raulshma.jellyplay.core.concurrency.PollSpec
+import com.raulshma.jellyplay.core.concurrency.RefreshCycle
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.seerr.SeerrRequestStateHolder
 import com.raulshma.jellyplay.core.data.seerr.SeerrTitleIssues
@@ -45,9 +47,12 @@ import com.raulshma.jellyplay.core.ui.components.seerr.SeerrRequestDialogHolder
 import com.raulshma.jellyplay.core.ui.viewmodel.JellyPlayViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -186,7 +191,7 @@ class DetailViewModel internal constructor(
      * subtitles, local artwork, the download/sync attachment, and capabilities.
      * The loader ([DetailLoadOrchestrator]) collects its [DetailLoadState]
      * stream and reduces each emission into the content state; remote-only
-     * subordinate work (Seerr, Sonarr, theme music, similar/collection items)
+     * subordinate work (Seerr, Sonarr, similar/collection items)
      * fires off the resolved snapshot.
      * Also feeds the action helpers' season expansion / canonical-id lookups.
      */
@@ -343,11 +348,11 @@ class DetailViewModel internal constructor(
      */
     private val _directArrProgress = MutableStateFlow<DirectArrProgress?>(null)
 
-    init {
+    private fun observeDownloadProgress(activeScope: CoroutineScope) {
         // Refresh the current item's download progress whenever the loaded
         // detail changes (the fold below reads the map keyed by provider ids).
         arrProgressStore?.let { store ->
-            launch {
+            activeScope.launch {
                 _session.collect { session ->
                     val detail = session?.detail ?: return@collect
                     val key = com.raulshma.jellyplay.core.model.arrProgressKey(
@@ -364,8 +369,11 @@ class DetailViewModel internal constructor(
             // progresses without leaving the detail screen. Gated on the
             // same wiring as the ring store (production always wires both;
             // unwired test graphs park the ring hidden, as before).
-            launch {
-                var pollJob: Job? = null
+            activeScope.launch {
+                val repo = remoteDiscovery.arrRepository
+                val cycle = RefreshCycle(this, PollSpec(intervalMs = ARR_DIRECT_QUEUE_POLL_MS)) {
+                    runCatchingRethrowingCancellation { repo.refreshQueue() }
+                }
                 _session.collectLatest { session ->
                     val detail = session?.detail
                     val tmdbId = detail?.providerIds?.get("tmdb")?.toIntOrNull()
@@ -374,7 +382,6 @@ class DetailViewModel internal constructor(
                         _directArrProgress.value = null
                         return@collectLatest
                     }
-                    val repo = remoteDiscovery.arrRepository
                     runCatchingRethrowingCancellation { repo.refreshQueue() }
                     try {
                         repo.queue().collect { items ->
@@ -388,14 +395,10 @@ class DetailViewModel internal constructor(
                                     timeLeft = it.timeLeft?.takeIf(String::isNotBlank),
                                 )
                             }
-                            pollJob?.cancel()
                             if (active != null && active.percent < 100) {
-                                pollJob = launch {
-                                    while (isActive) {
-                                        delay(ARR_DIRECT_QUEUE_POLL_MS)
-                                        runCatchingRethrowingCancellation { repo.refreshQueue() }
-                                    }
-                                }
+                                if (!cycle.isActive) cycle.start()
+                            } else {
+                                cycle.stop()
                             }
                         }
                     } catch (e: Exception) {
@@ -403,6 +406,8 @@ class DetailViewModel internal constructor(
                         // the bridge store (when present) still drives it.
                         if (e is kotlinx.coroutines.CancellationException) throw e
                         _directArrProgress.value = null
+                    } finally {
+                        cycle.stop()
                     }
                 }
             }
@@ -454,7 +459,6 @@ class DetailViewModel internal constructor(
         pluginArms = pluginArms,
         tmdbApiClient = tmdbApiClient,
         appearanceStore = appearanceStore,
-        themeMusicPlayer = themeMusicPlayer,
         bookArms = bookArms,
         smartPlayDispatcher = smartPlayDispatcher,
         preferences = stores.projections.detailPreferences,
@@ -538,13 +542,13 @@ class DetailViewModel internal constructor(
                 target.tvdbId?.toString(),
             )
             if (key != null) {
-                launch { arrProgressStore?.refresh(listOf(key)) }
+                visibleScope?.launch { arrProgressStore?.refresh(listOf(key)) }
             }
             // Direct-queue twin: the repository refreshed once right after
             // the grab, but the server may create its queue row only after
             // the download client accepts the release — retry a bounded few
             // times so the detail progress chip lights without re-entry.
-            launch { refreshDirectQueueUntilRowAppears(target.tmdbId, target.tvdbId) }
+            visibleScope?.launch { refreshDirectQueueUntilRowAppears(target.tmdbId, target.tvdbId) }
         },
     )
 
@@ -780,6 +784,8 @@ class DetailViewModel internal constructor(
     /** The single command funnel — routes each intent to its private handler (the load intents land on the loader). */
     fun onEvent(event: DetailUiEvent) {
         when (event) {
+            DetailUiEvent.Resumed -> onDetailResumed()
+            DetailUiEvent.Paused -> onDetailPaused()
             is DetailUiEvent.LoadItem -> {
                 loader.load(event.itemId, refresh = false)
                 // Spoiler Guard mirror refresh: a gated pull per
@@ -1907,9 +1913,36 @@ class DetailViewModel internal constructor(
     suspend fun getAvailableStorageReading(isAudio: Boolean): StorageVolumeReading =
         storageProbe.probeVolume(isAudio)
 
-    override fun onCleared() {
-        super.onCleared()
+    private var visibleScope: CoroutineScope? = null
+
+    private fun onDetailResumed() {
+        if (visibleScope != null) return
+        val activeScope = scope + SupervisorJob(scope.coroutineContext.job)
+        visibleScope = activeScope
+        observeDownloadProgress(activeScope)
+        activeScope.launch {
+            _session.map { it?.themeSourceId }.distinctUntilChanged().collect { source ->
+                val prefs = preferences.value
+                if (source != null && prefs.playThemeMusic && !prefs.isThemeMusicMutedFor(source)) {
+                    // The singleton retains its live mute level across tracks.
+                    themeMusicPlayer.setMuted(false)
+                    themeMusicPlayer.playThemeFor(source)
+                }
+            }
+        }
+    }
+
+    private fun onDetailPaused() {
+        // Disposal can follow pause after another entry has taken the player.
+        val activeScope = visibleScope ?: return
+        visibleScope = null
+        activeScope.cancel()
         themeMusicPlayer.stop()
+    }
+
+    override fun onCleared() {
+        onDetailPaused()
+        super.onCleared()
     }
 }
 
