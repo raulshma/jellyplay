@@ -63,6 +63,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.EnterExitState
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -265,13 +268,22 @@ internal fun HomeScreen(
     // cards consume the map synchronously (zero per-card effects).
     val arrProgressStore: com.raulshma.jellyplay.core.data.repository.ArrProgressStore = org.koin.compose.koinInject()
     val arrProgress by arrProgressStore.progress.collectAsStateWithLifecycle()
-    LaunchedEffect(state.sections) {
-        val keys = state.sections.flatMap { it.items }.mapNotNull { item ->
+    // Existing badges are already visible. Refresh after navigation settles
+    // without observing transition progress in the Home composition.
+    val transition = LocalAnimatedVisibilityScope.current?.transition
+    suspend fun awaitHomeVisible() {
+        if (transition != null && transition.currentState != EnterExitState.Visible) {
+            snapshotFlow { transition.currentState }.first { it == EnterExitState.Visible }
+        }
+    }
+    LaunchedEffect(state.sections, transition) {
+        awaitHomeVisible()
+        val keys = state.sections.asSequence().flatMap { it.items }.mapNotNull { item ->
             com.raulshma.jellyplay.core.model.arrProgressKey(
                 item.providerIds?.get("tmdb"),
                 item.providerIds?.get("tvdb"),
             )
-        }.take(48)
+        }.take(48).toList()
         arrProgressStore.refresh(keys)
     }
 
@@ -282,7 +294,8 @@ internal fun HomeScreen(
     val mediaTagEntriesByProvider by mediaTagStore.entriesByProvider.collectAsStateWithLifecycle()
     val mediaTagConfig by mediaTagStore.config.collectAsStateWithLifecycle()
     val mediaTagVerdicts by mediaTagStore.transcodeVerdicts.collectAsStateWithLifecycle()
-    LaunchedEffect(state.sections) {
+    LaunchedEffect(state.sections, transition) {
+        awaitHomeVisible()
         mediaTagStore.refresh()
     }
     val mediaTagHostState = androidx.compose.runtime.remember(

@@ -108,7 +108,8 @@ internal fun DetailContent(
     // (including interruptions) without a timer or per-frame recomposition.
     val tapped = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
     val artwork = tapped?.takeIf { it.sharedElementKey != null && artworkTransitionsEnabled() }
-    val entering = artwork != null &&
+    val returning = remember(state.itemId) { item != null }
+    val entering = !returning && artwork != null &&
         LocalAnimatedVisibilityScope.current?.transition?.currentState == EnterExitState.PreEnter
     val contentVisible = item != null && !entering
     val scrollState = rememberDetailScrollState(listState, contentVisible)
@@ -596,7 +597,7 @@ private fun DetailScrollContent(
     // (the flattened body's admission + the seasons band fold read the merged
     // view) while the content root above does not — the root collects the base
     // projection, which collapses those emissions before they reach it.
-    val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(DetailLateEnrichments())
+    val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(LocalInitialDetailEnrichments.current)
     val mergedCore = remember(state.core, late) { state.core.mergedWith(late) }
     val bodyState = remember(state, mergedCore) { state.copy(core = mergedCore) }
     val detail = bodyState.core.detail.takeIf { contentVisible }
@@ -615,7 +616,8 @@ private fun DetailScrollContent(
     // The stagger-style preference rides as the fold's step input — it only
     // takes effect on the EXPRESSIVE dial (restrained reveals synchronously).
     val staggerStep = state.preferences.staggerStyle.step
-    val entranceProgress = rememberDetailEntrance(start = detail != null)
+    val alreadyLoaded = remember(state.itemId) { detail != null }
+    val entranceProgress = if (alreadyLoaded) null else rememberDetailEntrance(start = detail != null)
 
     // The flattened portrait body's admission (the registry's module rows,
     // re-sorted into the enum's declaration order + the user's stored section
@@ -759,7 +761,7 @@ private fun DetailBackdropHost(
     suppressAmbientPreview: Boolean = false,
     handoff: SharedArtworkHandoff.Entry? = null,
 ) {
-    val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(DetailLateEnrichments())
+    val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(LocalInitialDetailEnrichments.current)
     DetailBackdrop(
         targetBackdropId = targetBackdropId,
         backdropBlurHash = backdropBlurHash,

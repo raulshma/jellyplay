@@ -98,7 +98,7 @@ data class ShellNavParams(
     val navigator: Navigator,
     /** Hoisted in MainContent so saveable state survives layout-branch switches. */
     val saveableStateHolder: SaveableStateHolder,
-    val entryDecorator: NavEntryDecorator<NavKey>,
+    val entryDecorators: List<NavEntryDecorator<NavKey>>,
     /** Play On controller — MainContent's single construction site. */
     val playOn: PlayOnViewModel,
     /**

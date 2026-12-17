@@ -55,6 +55,8 @@ internal val LocalActiveDownloadFlow = staticCompositionLocalOf<kotlinx.coroutin
 internal val LocalDetailLateEnrichments =
     staticCompositionLocalOf<kotlinx.coroutines.flow.Flow<DetailLateEnrichments>> { DetailLateEnrichments.emptyFlow }
 
+internal val LocalInitialDetailEnrichments = staticCompositionLocalOf { DetailLateEnrichments() }
+
 /**
  * The ids with a completed download on this device (the VM's
  * `quickActionDownloadedIds` flow — completed items ∪ covered series ids),

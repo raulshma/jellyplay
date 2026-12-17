@@ -41,6 +41,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.awt.ComposeWindow
+import com.raulshma.jellyplay.feature.details.navigation.rememberMediaDetailDecorator
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
@@ -672,6 +673,7 @@ internal fun DesktopNavScaffold(
                             onBack = { guardedNavigator.goBack() },
                             entryDecorators = listOf(
                                 rememberSaveableStateHolderNavEntryDecorator(),
+                                rememberMediaDetailDecorator(),
                                 desktopSharedElementScopeDecorator,
                             ),
                             transitionSpec = {

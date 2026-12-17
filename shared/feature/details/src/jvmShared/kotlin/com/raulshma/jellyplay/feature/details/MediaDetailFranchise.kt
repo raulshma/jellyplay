@@ -72,6 +72,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun FranchiseCollectionRow(
+    parentId: String,
     collection: DetailUiState.FranchiseCollection,
     bodyContentPad: Dp,
     onPlayCollectionInOrder: (DetailUiState.FranchiseCollection) -> Unit,
@@ -193,7 +194,7 @@ internal fun FranchiseCollectionRow(
                 val memberImageUrl = remember(member) { urls.poster(member) }
                 PosterCard(
                     item = member,
-                    sharedElementKey = "poster_${member.id}",
+                    sharedElementKey = "detail_${parentId}_franchise_${collection.id}_${member.id}",
                     imageUrl = memberImageUrl,
                     onClick = memberClick,
                     modifier = focusModifier.width(franchiseCardWidth),
