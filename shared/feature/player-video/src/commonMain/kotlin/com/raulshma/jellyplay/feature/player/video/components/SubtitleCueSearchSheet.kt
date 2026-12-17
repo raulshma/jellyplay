@@ -127,8 +127,11 @@ internal fun SubtitleCueSearchSheet(
     val currentOnSheetVisibleChange by rememberUpdatedState(onSheetVisibleChange)
 
     val allCues = previewState.cues.orEmpty()
-    val filteredCues = remember(allCues, query) {
-        SubtitleCueSearch.search(allCues, query)
+    val cueIndex = remember(allCues) {
+        SubtitleCueSearch.Index(allCues)
+    }
+    val filteredCues = remember(cueIndex, query) {
+        cueIndex.search(query)
     }
     val nearestTrackIndex = remember(allCues, heardAtMs, currentDelayMs) {
         SubtitleCueSearch.findNearestCueIndex(allCues, heardAtMs, currentDelayMs)

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.settingssearch
 
+import kotlin.math.abs
+
 /**
  * Fuzzy, ranked matcher for the settings search registry.
  *
@@ -25,7 +27,6 @@ object SettingsSearchMatcher {
     private const val EXACT = 1.0
     private const val PREFIX = 0.9
     private const val SUBSTRING = 0.7
-    private const val WORD_PREFIX = 0.6
     private const val FUZZY_FLOOR = 0.6
 
     /** Per-field weights — category weighted low so it doesn't dominate. */
@@ -123,14 +124,13 @@ object SettingsSearchMatcher {
         if (candidate.startsWith(token)) return PREFIX
         if (candidate.contains(token)) return SUBSTRING
 
-        // Word-prefix within the candidate, e.g. token "frame" inside "frame rate match".
-        val words = candidate.split(' ', '-', '_', '/')
-        if (words.any { it.startsWith(token) || it == token }) return WORD_PREFIX
+        val maxLen = maxOf(token.length, candidate.length)
+        // Length difference lower-bounds edit distance; skip the DP if even the
+        // upper-bound score cannot reach the floor.
+        if (1.0 - abs(token.length - candidate.length).toDouble() / maxLen < FUZZY_FLOOR) return 0.0
 
         // Damerau-Levenshtein fuzzy for typos, only if reasonably close.
         val distance = damerauLevenshtein(token, candidate)
-        val maxLen = maxOf(token.length, candidate.length)
-        if (maxLen == 0) return 0.0
         val fuzzy = 1.0 - distance.toDouble() / maxLen
         return if (fuzzy >= FUZZY_FLOOR) fuzzy else 0.0
     }
