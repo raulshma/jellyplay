@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
@@ -71,9 +72,16 @@ class CardChrome(
     val focus: JellyFocusableInteraction,
     /** Peek handle when [rememberCardChrome] got a preview factory, else null. */
     val peek: MediaPeekHandle?,
-    /** The animated press-scale [graphicsLayer] (draw-phase — no recomposition). */
-    val pressScale: Modifier,
-)
+    internal val pressScaleState: State<Float>,
+) {
+    // Standalone cards use this modifier. The scaffold folds the same state
+    // into its clipping layer so each poster needs only one transform.
+    val pressScale: Modifier
+        get() = Modifier.graphicsLayer {
+            scaleX = pressScaleState.value
+            scaleY = pressScaleState.value
+        }
+}
 
 /**
  * Builds the card chrome. All parameters default to the values
@@ -126,22 +134,17 @@ fun rememberCardChrome(
         isPressed -> pressScaleValue
         else -> 1f
     }
-    val animatedPressScale by animateFloatAsState(
+    val animatedPressScale = animateFloatAsState(
         targetValue = targetPressScale,
         animationSpec = pressScaleSpec ?: MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "cardChromePressScale",
     )
-    val pressScaleModifier = Modifier.graphicsLayer {
-        scaleX = animatedPressScale
-        scaleY = animatedPressScale
-    }
-
     return CardChrome(
         interactionSource = interactionSource,
         isPressed = isPressed,
         focus = focusInteraction,
         peek = peek,
-        pressScale = pressScaleModifier,
+        pressScaleState = animatedPressScale,
     )
 }
 
