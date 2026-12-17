@@ -13,6 +13,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -162,6 +170,75 @@ class CardDetailTransitionTest {
 
     @Test
     fun earlyBackReversesTheOpen() = checkTrip(MediaType.MOVIE, earlyBack = true)
+
+    @Test
+    fun nestedDetailRestoresScrolledPosterDuringReturn() = runComposeUiTest {
+        val parent = MediaItem(id = "parent", name = "Parent", mediaType = MediaType.MOVIE)
+        val child = parent.copy(id = "child", name = "Child poster")
+        val opened = mutableStateOf(false)
+        val playback = mockk<MediaDetailPlaybackSeams>(relaxed = true)
+        val callbacks = DetailContentCallbacks(
+            navigation = NavigationCallbacks(onItemClick = { opened.value = true }),
+            artwork = ArtworkCallbacks(
+                urls = object : ArtworkUrls by ArtworkUrls.EMPTY {
+                    override fun poster(item: MediaItem, maxWidth: Int) = if (item == child) art.path else otherArt.path
+                },
+                getBackdropUrl = { otherArt.path },
+            ),
+        )
+        lateinit var scope: SharedTransitionScope
+        setContent {
+            val holder = rememberSaveableStateHolder()
+            SharedTransitionLayout(Modifier.size(390.dp, 660.dp)) {
+                scope = this
+                CompositionLocalProvider(
+                    LocalSharedTransitionScope provides this,
+                    LocalAdaptiveInfo provides AdaptiveInfo(WindowSizeClass.Compact, false),
+                ) {
+                    AnimatedContent(opened.value) { nested ->
+                        val item = if (nested) child else parent
+                        holder.SaveableStateProvider(item.id) {
+                            CompositionLocalProvider(
+                                LocalAnimatedVisibilityScope provides this,
+                                LocalDetailLateEnrichments provides kotlinx.coroutines.flow.emptyFlow(),
+                                LocalInitialDetailEnrichments provides DetailLateEnrichments(
+                                    relatedItems = if (nested) emptyList() else listOf(child),
+                                ),
+                            ) {
+                                DetailContent(
+                                    state = DetailContentState(
+                                        core = DetailUiState(detail = MediaDetail(item)),
+                                        itemId = item.id,
+                                    ),
+                                    callbacks = callbacks,
+                                    availableStorageProvider = { 0L },
+                                    seams = playback,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val poster = hasContentDescription(child.name)
+        onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(poster)
+        onNode(poster).performScrollTo()
+        onAllNodes(hasScrollToIndexAction())[0].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 400f) }
+        waitForIdle()
+        val start = onNode(poster).fetchSemanticsNode().positionInRoot.y
+        mainClock.autoAdvance = false
+        onNode(poster).performClick()
+        mainClock.advanceTimeBy(64)
+        assertTrue(scope.isTransitionActive, "missing nested push")
+        mainClock.advanceTimeBy(1500)
+        assertFalse(scope.isTransitionActive)
+        opened.value = false
+        mainClock.advanceTimeBy(64)
+        assertTrue(scope.isTransitionActive, "missing nested pop")
+        mainClock.advanceTimeBy(1500)
+        // The card can still carry the focus scale when the semantics node is sampled.
+        assertEquals(start, onNode(poster).fetchSemanticsNode().positionInRoot.y, 3f)
+    }
 
     private fun checkTrip(
         type: MediaType,

@@ -491,7 +491,7 @@ fun PosterCard(
                 contentDescription = stringResource(if (isBook) Res.string.core_ui_read else Res.string.core_ui_play),
             )
         },
-        sharedElementKey = key,
+        sharedElementKey = artwork.activeKey(key),
         crossfadeSharedArtwork = target.crossfade,
         scrim = gradientBrush?.let { CardScrim(brush = it) },
         previewFactory = previewFactory,

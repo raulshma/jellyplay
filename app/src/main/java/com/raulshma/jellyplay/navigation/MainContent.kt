@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation3.runtime.NavEntryDecorator
+import com.raulshma.jellyplay.feature.details.navigation.rememberMediaDetailDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import com.raulshma.jellyplay.R
@@ -335,7 +335,9 @@ internal fun MainContent(
             // created per MainNavDisplay call site would lose saveable state on
             // every layout-branch switch (e.g. entering the player and back).
             val saveableStateHolder = rememberSaveableStateHolder()
-            val entryDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>(saveableStateHolder)
+            val savedState = rememberSaveableStateHolderNavEntryDecorator<NavKey>(saveableStateHolder)
+            val mediaDetails = rememberMediaDetailDecorator()
+            val entryDecorators = remember(savedState, mediaDetails) { listOf(savedState, mediaDetails) }
             // The shell-host arms holder (ShellHostArms.kt): the Play On
             // controller, the admin states, the shared
             // rememberShellComposition construction (audio clicks, admin
@@ -357,7 +359,7 @@ internal fun MainContent(
                 currentTopLevel = currentTopLevel,
                 activeTopLevelRoutes = activeTopLevelRoutes,
                 saveableStateHolder = saveableStateHolder,
-                entryDecorator = entryDecorator,
+                entryDecorators = entryDecorators,
             )
 
             // The shell-rooted Random Picker host — ONE per shell, above the

@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.EnterExitState
 import androidx.compose.runtime.remember
 import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -67,6 +68,15 @@ object SharedArtworkHandoff {
  * the URL against the current candidates so a refreshed row can't show old art.
  */
 internal class CardArtwork(private val initialUrl: String, val returningUrl: String? = null) {
+    // During a return, only the matching tile needs an overlay node on the
+    // first layout. Arm the rest once visible, before a future tap can exit.
+    @Composable
+    fun activeKey(key: String?): String? {
+        if (key == null || returningUrl != null) return key
+        val visibility = LocalAnimatedVisibilityScope.current
+        return key.takeUnless { visibility?.transition?.currentState == EnterExitState.PreEnter }
+    }
+
     private var displayedUrl = returningUrl ?: initialUrl
 
     val onLoaded: (String) -> Unit = { displayedUrl = it }

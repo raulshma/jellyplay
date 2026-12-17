@@ -39,6 +39,7 @@ kotlin {
             // The navigation entry uses entry<Route> from the nav3 runtime/ui
             // artifacts only (syncplay/arrqueue precedent: the legacy
             // lifecycle-viewmodel-navigation3 edge is gone).
+            implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.coil.compose)
         }
         // (kotlin("test") comes from the convention plugin.)

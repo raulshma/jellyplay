@@ -73,7 +73,7 @@ internal fun MainNavDisplay(
     val navigationState = shellParams.navigationState
     val navigator = shellParams.navigator
     val saveableStateHolder = shellParams.saveableStateHolder
-    val entryDecorator = shellParams.entryDecorator
+    val entryDecorators = shellParams.entryDecorators
     val playOn = shellParams.playOn
     val shellHost = shellParams.shellHost
 
@@ -174,7 +174,7 @@ internal fun MainNavDisplay(
     NavDisplay(
         backStack = currentBackStack,
         onBack = { navigator.goBack() },
-        entryDecorators = listOf(entryDecorator, paddingDecorator, sharedElementScopeDecorator),
+        entryDecorators = entryDecorators + listOf(paddingDecorator, sharedElementScopeDecorator),
         transitionSpec = {
             resolveShellTransition(motionScheme, motionLevel, isTv, reducedMotion, NavDirection.FORWARD)
         },

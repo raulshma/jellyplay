@@ -202,7 +202,7 @@ fun WideMediaCard(
             )
             onClick()
         },
-        sharedElementKey = key,
+        sharedElementKey = artwork.activeKey(key),
         crossfadeSharedArtwork = true,
         image = { imageModifier ->
             // One render pipeline for online and offline cards alike: the

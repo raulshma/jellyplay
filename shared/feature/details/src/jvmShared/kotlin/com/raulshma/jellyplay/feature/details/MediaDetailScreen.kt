@@ -184,14 +184,17 @@ fun MediaDetailScreen(
     // content tree further down ([LocalDetailLateEnrichments]), leaf-collected
     // where they are consumed (the scroll body's admission fold, the seasons
     // band, the backdrop host).
-    // The shared VM can replay the previous item's snapshot before LoadItem
-    // resets it. Never mount that item's artwork, palette or sections here.
+    // Seed both projections together. Measuring a placeholder list even once
+    // clamps a restored scroll index before its poster row can be matched.
+    val initial = remember(viewModel, itemId) {
+        viewModel.uiState.value.takeIf { it.detail?.item?.id == itemId } ?: DetailUiState()
+    }
     val routeState = remember(viewModel, itemId) {
         viewModel.uiState.filter { it.detail == null || it.detail.item.id == itemId }
     }
     val uiState by remember(routeState) {
         routeState.map { it.withoutLateEnrichments() }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(DetailUiState())
+    }.collectAsStateWithLifecycle(remember(initial) { initial.withoutLateEnrichments() })
 
     // Import pickup: an arrival naming this title's successor
     // redirects the open detail in place.
@@ -1211,6 +1214,7 @@ fun MediaDetailScreen(
                         // KDoc): the scroll body collects it for the merged
                         // admission/render view and the backdrop host
                         // leaf-collects its two late reads — never this root.
+                        LocalInitialDetailEnrichments provides remember(initial) { initial.lateEnrichments() },
                         LocalDetailLateEnrichments provides remember(routeState) {
                             routeState
                                 .map { it.lateEnrichments() }

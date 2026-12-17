@@ -2158,7 +2158,7 @@ internal fun DetailCollectionItemsSection(
                 val collectionImageUrl = remember(collectionItem) { callbacks.artwork.urls.poster(collectionItem) }
                 PosterCard(
                     item = collectionItem,
-                    sharedElementKey = "poster_${collectionItem.id}",
+                    sharedElementKey = "detail_${state.itemId}_collection_${collectionItem.id}",
                     imageUrl = collectionImageUrl,
                     onClick = collectionClick,
                     showProgress = collectionProgress != null && collectionProgress > 0f,
@@ -2812,6 +2812,7 @@ internal fun DetailMoreInCollectionSection(
         Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
             rows.forEach { collection ->
                 FranchiseCollectionRow(
+                    parentId = state.itemId,
                     collection = collection,
                     bodyContentPad = bodyContentPad,
                     onPlayCollectionInOrder = callbacks.playback.onPlayCollectionInOrder,
@@ -2891,7 +2892,7 @@ internal fun DetailMoreLikeThisSection(
                     val relatedImageUrl = remember(related) { callbacks.artwork.urls.poster(related) }
                     PosterCard(
                         item = related,
-                        sharedElementKey = "poster_${related.id}",
+                        sharedElementKey = "detail_${state.itemId}_related_${related.id}",
                         imageUrl = relatedImageUrl,
                         onClick = relatedClick,
                         modifier = focusModifier.width(relatedCardWidth),
@@ -2977,7 +2978,7 @@ internal fun DetailJellyPlaySimilarSection(
                 val similarImageUrl = remember(similarItem) { callbacks.artwork.urls.poster(similarItem) }
                 PosterCard(
                     item = similarItem,
-                    sharedElementKey = "poster_${similarItem.id}",
+                    sharedElementKey = "detail_${state.itemId}_similar_${similarItem.id}",
                     imageUrl = similarImageUrl,
                     onClick = similarClick,
                     modifier = focusModifier.width(similarCardWidth),

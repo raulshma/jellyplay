@@ -1,5 +1,10 @@
 package com.raulshma.jellyplay.feature.details.navigation
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.raulshma.jellyplay.core.ui.navigation.Navigator
@@ -18,6 +23,28 @@ import com.raulshma.jellyplay.feature.details.rememberMediaTagHostState
 import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
 import androidx.compose.runtime.CompositionLocalProvider
 
+private const val MEDIA_DETAIL_STORE = "jellyplay.mediaDetailStore"
+
+// A covered detail must keep its loaded rows until its own entry is popped.
+// Limit the store override to media details so other destinations retain their existing scope.
+@Composable
+fun rememberMediaDetailDecorator(): NavEntryDecorator<NavKey> {
+    val stores = rememberViewModelStoreProvider()
+    return remember(stores) {
+        NavEntryDecorator(
+            onPop = { stores.clearKey(it) },
+            decorate = { entry ->
+                if (entry.metadata[MEDIA_DETAIL_STORE] == true) {
+                    val owner = remember(entry.contentKey) { stores.getOrCreateOwner(entry.contentKey) }
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { entry.Content() }
+                } else {
+                    entry.Content()
+                }
+            },
+        )
+    }
+}
+
 fun EntryProviderScope<NavKey>.detailsSection(
     navigator: Navigator,
 ) {
@@ -30,7 +57,7 @@ fun EntryProviderScope<NavKey>.detailsSection(
         )
     }
 
-    entry<Route.MediaDetail> { key ->
+    entry<Route.MediaDetail>(metadata = mapOf(MEDIA_DETAIL_STORE to true)) { key ->
         CompositionLocalProvider(LocalMediaTags provides rememberMediaTagHostState()) {
         MediaDetailScreen(
             itemId = key.itemId,
