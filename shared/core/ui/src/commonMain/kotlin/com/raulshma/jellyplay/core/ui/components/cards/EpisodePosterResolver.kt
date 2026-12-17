@@ -25,15 +25,9 @@ data class PosterCardImage(
     val aspectRatio: Float = 2f / 3f,
     /**
      * True when [imageUrl] is the item's OWN Primary artwork — the exact
-     * bitmap the detail destination's poster slot renders (`urls.poster(item)`).
-     * False when the card shows series art in the item's place (episode →
-     * series poster/backdrop, art-less season → series poster): those cards
-     * must NOT pass a `poster_<id>` shared-element key, or the card → detail
-     * morph (ADR-0025 decision 6) flies the series artwork into bounds that
-     * land on a different image — a blank placeholder flight and an
-     * image swap at landing (device pass 2026-12-14 fix verification,
-     * Home Upcoming episode card). Gate keys on this field; the morph then
-     * falls back to the shared-axis nav transition, never a wrong morph.
+     * bitmap the detail poster renders. Home shares bounds and fades between
+     * images for series art. A caller without this treatment should only
+     * share an element for the item's own poster.
      */
     val showsItemOwnPoster: Boolean = false,
 )

@@ -28,11 +28,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.model.DetailPreferences
-import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
-import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
-import com.raulshma.jellyplay.core.ui.image.wideCardDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 
 /**
@@ -115,8 +114,7 @@ internal fun DetailBackdrop(
      * behind a panel the user is reading. The mount resumes on dismiss.
      */
     suppressAmbientPreview: Boolean = false,
-    /** The tapped wide card's decode bounds (tap handoff), for the placeholder key. */
-    handoffDecodeSize: CoilSize? = null,
+    handoff: SharedArtworkHandoff.Entry? = null,
 ) {
     val baseBackdropHeight = scrollState.baseBackdropHeight
     val backdropHeight = scrollState.backdropHeight
@@ -134,16 +132,6 @@ internal fun DetailBackdrop(
     var autoplayEmbedFailed by remember(targetBackdropId) { mutableStateOf(false) }
 
     val isTv = LocalTvMode.current
-    val adaptiveInfo = LocalAdaptiveInfo.current
-    val placeholderDecodeSize = remember(adaptiveInfo, isTv, coverHero, handoffDecodeSize) {
-        if (handoffDecodeSize != null) {
-            handoffDecodeSize
-        } else if (coverHero != BookCoverHero.NONE) {
-            rowCardDecodeSize(width = 360, aspectRatio = 2f / 3f)
-        } else {
-            wideCardDecodeSize(adaptiveInfo, isTv)
-        }
-    }
     val windowVisible = rememberWindowVisible()
     val mountPreview = !suppressAmbientPreview && trailerPreviewShouldMount(
         trailerAutoplayEnabled = preferences.trailerAutoplay,
@@ -171,6 +159,16 @@ internal fun DetailBackdrop(
                 alpha = 1f - (scrollFractionState.value * 0.8f)
             },
     ) {
+        // Keep ONE target outside the id swap (episode → parent series).
+        // Its image shares the card's animated crop, but stays in place under
+        // the scrims, poster and app bar, inheriting the screen's fade. Only
+        // the outgoing/incoming tile needs to escape its row into the overlay.
+        val sharedBackdrop = rememberSharedElementModifier(
+            key = handoff?.sharedElementKey,
+            crossfade = true,
+            renderInOverlay = false,
+        )
+
         // Capture in composable scope; AnimatedContent's transitionSpec is not composable.
         val backdropFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val backdropScaleIn = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -179,7 +177,7 @@ internal fun DetailBackdrop(
 
         AnimatedContent(
             targetState = targetBackdropId,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(sharedBackdrop),
             contentAlignment = Alignment.Center,
             transitionSpec = {
                 fadeIn(
@@ -215,7 +213,6 @@ internal fun DetailBackdrop(
                 blurHash = backdropBlurHash,
                 placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
                     url = localBackdropPath ?: getPlaceholderBackdropUrl(backdropId),
-                    size = placeholderDecodeSize,
                 ),
                 modifier = backdropModifier.then(
                     if (coverHero == BookCoverHero.BLURRED) Modifier.blur(28.dp)

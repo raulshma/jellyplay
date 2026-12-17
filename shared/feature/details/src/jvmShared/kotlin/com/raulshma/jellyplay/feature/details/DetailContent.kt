@@ -1,5 +1,6 @@
 package com.raulshma.jellyplay.feature.details
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,8 +42,9 @@ import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.LoadingScreen
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
-import com.raulshma.jellyplay.core.ui.components.backdropSharedElementKey
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import com.raulshma.jellyplay.core.ui.components.floatingNavClearanceDp
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -100,8 +102,15 @@ internal fun DetailContent(
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isExpanded = adaptiveInfo.windowSizeClass != WindowSizeClass.Compact
     val isTv = LocalTvMode.current
-    val contentVisible = state.core.detail != null && item != null
-
+    // Freeze the tapped source before any lazy item composes. Start fetching
+    // the full artwork immediately, but keep heavy sections and their own
+    // entrances off the moving frames. The visibility state follows navigation
+    // (including interruptions) without a timer or per-frame recomposition.
+    val tapped = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
+    val artwork = tapped?.takeIf { it.sharedElementKey != null && artworkTransitionsEnabled() }
+    val entering = artwork != null &&
+        LocalAnimatedVisibilityScope.current?.transition?.currentState == EnterExitState.PreEnter
+    val contentVisible = item != null && !entering
     val scrollState = rememberDetailScrollState(listState, contentVisible)
 
     // Options-menu open state, lifted so the backdrop can hold its ambient
@@ -109,8 +118,9 @@ internal fun DetailContent(
     // the open panel).
     var optionsMenuOpen by remember { mutableStateOf(false) }
 
-    val targetBackdropId = item
-        ?.takeIf { showsParentSeriesContext(it.mediaType) }?.seriesId
+    val mediaType = item?.mediaType ?: artwork?.mediaType
+    val seriesId = if (item != null) item.seriesId else artwork?.seriesId
+    val targetBackdropId = seriesId?.takeIf { mediaType != null && showsParentSeriesContext(mediaType) }
         ?: state.itemId
 
     val contentFocusRequester = remember { FocusRequester() }
@@ -377,7 +387,7 @@ internal fun DetailContent(
         // card; compact phones crop the cover sharp edge-to-edge and drop the
         // poster card (the portrait hero's hideBookPoster) since the hero
         // already shows it.
-        val isBook = item?.mediaType == MediaType.BOOK
+        val isBook = mediaType == MediaType.BOOK
         // Missing-backdrop fallback (V-21): an item with no backdrop tag (and
         // no on-disk backdrop) rendered a full-height black void — the hero
         // band was empty scrim. The poster then fills the band blurred (the
@@ -399,10 +409,14 @@ internal fun DetailContent(
         // getter on [ArtworkCallbacks] (an id this scope holds no MediaItem
         // for), same target id as before. Remembered on the item (not its id)
         // so a tag change re-keys, per the bundle-resolver pattern.
-        val backdropHandoff = remember(state.itemId) {
-            SharedArtworkHandoff.peek(backdropSharedElementKey(state.itemId))
+        val targetsBackdrop = artwork?.target == SharedArtworkHandoff.Target.BACKDROP ||
+            coverHero == BookCoverHero.SHARP
+        val posterHandoff = artwork?.takeUnless { targetsBackdrop }
+        val backdropHandoff = artwork?.takeIf { targetsBackdrop }
+        val backdropSeed = backdropHandoff?.takeIf {
+            it.matchesBackdrop || coverHero == BookCoverHero.SHARP
         }
-        val getBackdropUrl = remember(item, isBook, posterFallbackHero, backdropHandoff, callbacks.artwork) {
+        val getBackdropUrl = remember(item, isBook, posterFallbackHero, backdropSeed, callbacks.artwork) {
             { backdropId: String ->
                 when {
                     item != null && backdropId == item.id && isBook ->
@@ -411,8 +425,8 @@ internal fun DetailContent(
                         callbacks.artwork.urls.poster(item)
                     item != null && backdropId == item.id ->
                         callbacks.artwork.urls.backdrop(item)
-                    item == null && backdropId == state.itemId && backdropHandoff != null ->
-                        backdropHandoff.url
+                    item == null && backdropSeed != null ->
+                        backdropSeed.url
                     else -> callbacks.artwork.getBackdropUrl(backdropId)
                 }
             }
@@ -420,9 +434,10 @@ internal fun DetailContent(
         // Matches Home's wide-row backdrop URL (`maxWidth = WIDE_CARD_BACKDROP_WIDTH`)
         // so DetailBackdrop's `placeholderMemoryCacheKey` hits Coil's memory cache
         // while the full-resolution backdrop decodes (books reuse their poster URL).
-        val getPlaceholderBackdropUrl = remember(item, isBook, posterFallbackHero, backdropHandoff, callbacks.artwork) {
+        val getPlaceholderBackdropUrl = remember(item, isBook, posterFallbackHero, backdropSeed, callbacks.artwork) {
             { backdropId: String ->
                 when {
+                    backdropSeed != null -> backdropSeed.url
                     item != null && backdropId == item.id && isBook ->
                         callbacks.artwork.urls.poster(item)
                     item != null && backdropId == item.id && posterFallbackHero ->
@@ -432,15 +447,10 @@ internal fun DetailContent(
                             item,
                             maxWidth = ImageUrlProvider.WIDE_CARD_BACKDROP_WIDTH,
                         )
-                    backdropHandoff != null ->
-                        // Wide-card journey: fall back to the tapped card's cached
-                        // bitmap before the loaded item provides its full URL.
-                        backdropHandoff.url
                     else -> callbacks.artwork.getWideCardBackdropUrl(backdropId)
                 }
             }
         }
-        val isWideCardEntry = backdropHandoff != null
         DetailBackdropHost(
             targetBackdropId = targetBackdropId,
             backdropBlurHash = if (isBook || posterFallbackHero) item?.blurHashes?.primary else item?.blurHashes?.backdrop,
@@ -452,7 +462,7 @@ internal fun DetailContent(
             coverHero = coverHero,
             trailerFocusPreview = trailerFocusPreview,
             suppressAmbientPreview = optionsMenuOpen,
-            handoffDecodeSize = backdropHandoff?.decodeSize,
+            handoff = backdropHandoff,
         )
 
         // The port reaches the Play button through the composition
@@ -483,7 +493,7 @@ internal fun DetailContent(
                         isAudio = isAudio,
                         isAlbum = isAlbum,
                         promotedActions = promotedActions,
-                        disablePosterSharedElement = isWideCardEntry,
+                        posterHandoff = posterHandoff,
                     )
                 }
             } else {
@@ -500,7 +510,7 @@ internal fun DetailContent(
                     isAudio = isAudio,
                     isAlbum = isAlbum,
                     promotedActions = promotedActions,
-                    disablePosterSharedElement = isWideCardEntry,
+                    posterHandoff = posterHandoff,
                 )
             }
         }
@@ -577,7 +587,7 @@ private fun DetailScrollContent(
     isAlbum: Boolean,
     /** The ⋮ options' promoted subset for the landscape rail (empty = none). */
     promotedActions: List<MediaOption>,
-    disablePosterSharedElement: Boolean = false,
+    posterHandoff: SharedArtworkHandoff.Entry? = null,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isLandscapeBody = isExpanded && adaptiveInfo.isLandscape
@@ -589,7 +599,7 @@ private fun DetailScrollContent(
     val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(DetailLateEnrichments())
     val mergedCore = remember(state.core, late) { state.core.mergedWith(late) }
     val bodyState = remember(state, mergedCore) { state.copy(core = mergedCore) }
-    val detail = bodyState.core.detail
+    val detail = bodyState.core.detail.takeIf { contentVisible }
 
     // Single source of truth for the body's horizontal inset so text, chips,
     // and the poster/action row all share the same left edge.
@@ -701,7 +711,7 @@ private fun DetailScrollContent(
                             isExpanded = isExpanded,
                             item = item,
                             promotedActions = promotedActions,
-                            disablePosterSharedElement = disablePosterSharedElement,
+                            posterHandoff = posterHandoff,
                         )
                     }
                 }
@@ -720,7 +730,7 @@ private fun DetailScrollContent(
                     admittedSections = admittedSections,
                     seasonsBand = seasonsBand,
                     sectionSpacing = detailSectionSpacing,
-                    disablePosterSharedElement = disablePosterSharedElement,
+                    posterHandoff = posterHandoff,
                 )
             }
         }
@@ -747,7 +757,7 @@ private fun DetailBackdropHost(
     coverHero: BookCoverHero,
     trailerFocusPreview: TrailerFocusPreviewState,
     suppressAmbientPreview: Boolean = false,
-    handoffDecodeSize: coil3.size.Size? = null,
+    handoff: SharedArtworkHandoff.Entry? = null,
 ) {
     val late by LocalDetailLateEnrichments.current.collectAsStateWithLifecycle(DetailLateEnrichments())
     DetailBackdrop(
@@ -763,6 +773,6 @@ private fun DetailBackdropHost(
         themeVideoStreamUrl = late.themeVideoStreamUrl,
         trailerFocusPreview = trailerFocusPreview,
         suppressAmbientPreview = suppressAmbientPreview,
-        handoffDecodeSize = handoffDecodeSize,
+        handoff = handoff,
     )
 }

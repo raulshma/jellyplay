@@ -97,6 +97,7 @@ import com.raulshma.jellyplay.core.ui.components.HorizontalEdgePullRefreshBox
 import com.raulshma.jellyplay.core.ui.components.OfflineMediaCard
 import com.raulshma.jellyplay.core.ui.components.PlayButtonWithProgress
 import com.raulshma.jellyplay.core.ui.components.PosterCard
+import com.raulshma.jellyplay.core.ui.components.homeArtworkKey
 import com.raulshma.jellyplay.core.ui.components.WideMediaCard
 import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
 import com.raulshma.jellyplay.core.model.progressFraction
@@ -121,6 +122,13 @@ import com.raulshma.jellyplay.feature.home.generated.resources.home_row_unwatche
 import com.raulshma.jellyplay.feature.home.generated.resources.home_see_all
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 
+// Photos and channels have their own destinations and key conventions.
+internal fun homePosterKey(sectionId: String, itemId: String, type: MediaType): String =
+    when (type) {
+        MediaType.PHOTO, MediaType.PHOTO_FOLDER, MediaType.CHANNEL, MediaType.LIVE_TV -> "poster_$itemId"
+        else -> homeArtworkKey(sectionId, itemId)
+    }
+
 /**
  * Horizontal scroller for a home media row on touch devices. When [clippingEnabled]
  * is true (the experimental "Card Clipping" feature) it renders the
@@ -143,6 +151,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.Res
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun OfflineHomeMediaRow(
+    sectionId: String,
     title: String,
     items: List<OfflineMediaItem>,
     onItemClick: (OfflineMediaItem) -> Unit,
@@ -215,7 +224,7 @@ internal fun OfflineHomeMediaRow(
                 onPlayClick = onPlayClick?.let { click -> ({ click(item) }) },
                 modifier = mod.width(metrics.cardWidth),
                 showStatusBadge = false,
-                sharedElementKey = "poster_${item.id}",
+                sharedElementKey = homePosterKey(sectionId, item.id, item.mediaType),
                 clipToShape = clippingEnabled,
                 gradientBrush = posterScrimBrush,
                 progressFractionOverride = progressFractionFor?.invoke(item),
@@ -439,6 +448,7 @@ private fun HorizontalMediaScroller(
  */
 @Composable
 internal fun <T> ContinueWatchingRow(
+    sectionId: String,
     title: String,
     items: List<T>,
     toMediaItem: (T) -> MediaItem,
@@ -517,6 +527,7 @@ internal fun <T> ContinueWatchingRow(
                 modifier = mod.onFocusChanged { peekFocused.value = it.hasFocus },
                 clipToShape = clippingEnabled,
                 trickplayPeek = trickplayPeek,
+                sharedElementKey = homeArtworkKey(sectionId, mediaItem.id),
             )
         }
     }
@@ -525,6 +536,7 @@ internal fun <T> ContinueWatchingRow(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun HomeMediaRow(
+    sectionId: String,
     title: String,
     items: List<MediaItem>,
     imageUrlBuilder: (MediaItem) -> String,
@@ -718,11 +730,8 @@ internal fun HomeMediaRow(
                 bookProgressFractionOverride = progressPercent,
                 blurHash = cardImage.blurHash,
                 onPlayClick = memoizedPlayClick,
-                // Own-poster only (see PosterCardImage.showsItemOwnPoster):
-                // episode cards showing series art must not morph into the
-                // episode-still poster slot (blank flight + image swap at
-                // landing, device pass 2026-12-14 fix verification).
-                sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
+                sharedElementKey = homePosterKey(sectionId, item.id, item.mediaType),
+                showsItemOwnPoster = cardImage.showsItemOwnPoster,
                 photoFolderChildImageUrls = photoFolderChildImageUrls,
                 clipToShape = clippingEnabled,
                 showEpisodeSeriesBadge = cardImage.showSeriesBadge,

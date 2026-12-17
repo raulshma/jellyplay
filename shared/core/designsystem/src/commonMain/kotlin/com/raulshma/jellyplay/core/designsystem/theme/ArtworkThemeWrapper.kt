@@ -20,19 +20,10 @@ fun ArtworkThemeWrapper(
     accentColorSwatch: String = "dynamic",
     content: @Composable () -> Unit,
 ) {
-    if (!dynamicTheming || imageUrl.isNullOrBlank()) {
-        CompositionLocalProvider(LocalArtworkColors provides null) {
-            content()
-        }
-        return
-    }
-
-    val colors = rememberArtworkColors(imageUrl)
-    // Palette arrival and scheme regeneration land in ONE recomposition pass:
-    // `rememberArtworkColors` returns state, and when the async extraction
-    // writes it the wrapper recomposes once, re-running this synchronous
-    // remember — so the CompositionLocal update and the MaterialTheme remount
-    // below always apply together in the same frame, not as separate batches.
+    val colors = if (dynamicTheming && !imageUrl.isNullOrBlank()) rememberArtworkColors(imageUrl) else null
+    // Keep one content call site as the seed and palette arrive. Moving the
+    // subtree between themed and unthemed branches destroys remembered list
+    // state and unregisters shared artwork in the middle of navigation.
     val colorScheme: androidx.compose.material3.ColorScheme? = remember(
         colors, darkTheme, oledMode, colorStyle, accentColorSwatch,
     ) {
@@ -48,14 +39,9 @@ fun ArtworkThemeWrapper(
     }
 
     CompositionLocalProvider(LocalArtworkColors provides colors) {
-        if (colorScheme != null) {
-            MaterialTheme(
-                colorScheme = colorScheme,
-                typography = MaterialTheme.typography,
-                content = content,
-            )
-        } else {
-            content()
-        }
+        MaterialTheme(
+            colorScheme = colorScheme ?: MaterialTheme.colorScheme,
+            content = content,
+        )
     }
 }

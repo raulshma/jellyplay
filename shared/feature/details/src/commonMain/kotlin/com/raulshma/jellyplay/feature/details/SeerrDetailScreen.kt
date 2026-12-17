@@ -99,8 +99,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
 import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
 import com.raulshma.jellyplay.core.ui.components.CircleBgBackButton
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
-import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
-import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
 import com.raulshma.jellyplay.core.ui.components.rememberCardPosterShape
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
@@ -115,7 +114,6 @@ import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
-import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.FocusRestoringItemRow
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -407,14 +405,9 @@ private fun SeerrDetailContent(
     val posterUrl = view.posterUrl
     val effectivePosterUrl = posterUrl ?: handoff?.url
     val sharedPosterKey = handoff?.sharedElementKey
-    val sharedEnabled = LocalSharedTransitionScope.current != null &&
-        LocalAnimatedVisibilityScope.current != null &&
-        sharedPosterKey != null
+    val sharedEnabled = sharedPosterKey != null && artworkTransitionsEnabled()
     val cardPosterShape = rememberCardPosterShape()
-    val posterPlaceholderCacheKey = rememberMediaImageMemoryCacheKey(
-        url = effectivePosterUrl,
-        size = handoff?.decodeSize ?: rowCardDecodeSize(width = 360, aspectRatio = 2f / 3f),
-    )
+    val posterPlaceholderCacheKey = rememberMediaImageMemoryCacheKey(handoff?.url ?: effectivePosterUrl)
 
     @Composable
     fun HeroPosterCard(
@@ -439,7 +432,7 @@ private fun SeerrDetailContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(shape)
-                    .then(rememberSharedElementModifier(if (sharedEnabled) sharedPosterKey else null)),
+                    .then(rememberSharedElementModifier(sharedPosterKey, overlayShape = shape)),
                 contentScale = ContentScale.Crop,
             )
         }

@@ -23,13 +23,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -41,14 +39,8 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
-import com.raulshma.jellyplay.core.ui.image.MediaImage
-import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
-import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
-import com.raulshma.jellyplay.core.ui.components.rememberCardPosterShape
-import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 
 /**
  * The portrait detail body's VIRTUALIZED composition: instead of one
@@ -116,7 +108,7 @@ internal fun LazyListScope.detailBodyPortraitItems(
      * the design's section token (28dp) under Expressive.
      */
     sectionSpacing: Dp = DETAIL_SECTION_SPACING,
-    disablePosterSharedElement: Boolean = false,
+    posterHandoff: SharedArtworkHandoff.Entry? = null,
 ) {
     // The hero band owns the body's first slots: the pinned chrome kinds
     // (HEADER, then ACTION_ROW — their canonical pinned order) are what sat
@@ -162,7 +154,7 @@ internal fun LazyListScope.detailBodyPortraitItems(
                 detail = detail,
                 bodyContentPad = bodyContentPad,
                 heroKinds = heroKinds,
-                disablePosterSharedElement = disablePosterSharedElement,
+                posterHandoff = posterHandoff,
             )
         }
     }
@@ -243,7 +235,7 @@ private fun DetailPortraitHeroContent(
     detail: MediaDetail?,
     bodyContentPad: Dp,
     heroKinds: List<DetailSectionKind>,
-    disablePosterSharedElement: Boolean = false,
+    posterHandoff: SharedArtworkHandoff.Entry? = null,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     // Expressive section rhythm (28dp) inside the hero band, matching the
@@ -272,7 +264,7 @@ private fun DetailPortraitHeroContent(
             LocalWindowInfo.current.containerSize.width.toDp()
         }
         val availableWidth = windowWidth - bodyContentPad * 2
-        if ((item?.name?.length ?: 0) > 28) {
+        if ((posterHandoff?.titleLength ?: item?.name?.length ?: 0) > 28) {
             88.dp
         } else {
             (availableWidth * 0.30f).coerceIn(88.dp, 104.dp)
@@ -317,7 +309,7 @@ private fun DetailPortraitHeroContent(
                             contentVisible = contentVisible,
                             width = tier2PosterWidth,
                             height = tier2PosterHeight,
-                            disablePosterSharedElement = disablePosterSharedElement,
+                            posterHandoff = posterHandoff,
                         )
                         Spacer(Modifier.width(16.dp))
                     }
@@ -367,7 +359,7 @@ private fun DetailPortraitHeroContent(
                             contentVisible = contentVisible,
                             width = posterWidth,
                             height = posterHeight,
-                            disablePosterSharedElement = disablePosterSharedElement,
+                            posterHandoff = posterHandoff,
                         )
                     }
                 }
@@ -440,74 +432,23 @@ private fun DetailHeroPoster(
     contentVisible: Boolean,
     width: Dp,
     height: Dp,
-    disablePosterSharedElement: Boolean = false,
+    posterHandoff: SharedArtworkHandoff.Entry? = null,
 ) {
-    // Card→detail morph (decision 6): the shared element only pairs while
-    // BOTH transition scopes are live, and only if this poster is composed
-    // and painted during the nav transition itself. The former shape —
-    // gated on `contentVisible` (detail loaded) inside FadingItem's
-    // load-started entrance, alpha driven by the same load-gated scalar —
-    // composed the poster ~150–700 ms AFTER the nav slide had finished, so
-    // the morph window was missed entirely (found in on-device QA,
-    // 2026-12-14). When shared elements are
-    // live the poster therefore renders ungated from the first frame: its
-    // entrance IS the morph, at alpha 1, from the tap-handoff URL (or the
-    // untagged id-level URL on a deep link) until the loaded item's tagged
-    // URL / on-disk asset takes over below. Perf-off/TV postures (null
-    // SharedTransitionScope) keep the former gated entrance verbatim.
-    // Only reveal the poster ungated from frame 0 when a PosterCard actually
-    // handed off its artwork (`handoff != null`); non-poster entries (deep
-    // links, Continue Watching episodes) reveal the poster together with the
-    // rest of the hero once content arrives.
-    val handoff = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
-    val sharedEnabled = LocalSharedTransitionScope.current != null &&
-        LocalAnimatedVisibilityScope.current != null &&
-        handoff != null &&
-        !disablePosterSharedElement
-    // Same corner resolver as MediaCardScaffold — the morph interpolates
-    // bounds, not clip shape, so a mismatched radius would snap at landing.
-    val posterShape = rememberCardPosterShape()
-    // Prefer the on-disk poster (DetailAssets.posterPath) for a LOCAL origin
-    // before the server fallback. The loaded item's id IS state.itemId, so
-    // the resolver tags the URL with the item's own Primary tag; pre-load
-    // the handoff URL stands in (identical string to the tile's request),
-    // then the untagged id-level URL (deep links) — both start decoding on
-    // the first frame instead of after the load.
-    val posterUrl = state.core.assets.posterPath
-        ?: item?.let { callbacks.artwork.urls.poster(it) }
-        ?: handoff?.url
-        ?: callbacks.artwork.urls.posterFor(item, state.itemId)
-
     @Composable
     fun HeroPosterImage() {
-        MediaImage(
-            url = posterUrl,
-            contentDescription = null,
-            blurHash = item?.blurHashes?.primary,
-            placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
-                url = posterUrl,
-                size = handoff?.decodeSize ?: coil3.size.Size(360, 540),
-            ),
-            // Portrait poster (~120 dp × 3× ≈ 432 px) — decode a
-            // right-sized thumbnail instead of the default 512×512
-            // (or larger) bitmap. MUST mirror PosterCardDetailDecodeSize's
-            // tap-time preload in core:ui.
-            size = coil3.size.Size(480, 600),
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(posterShape)
-                .graphicsLayer {
-                    alpha = if (sharedEnabled) 1f else scrollState.contentAlphaState.value
-                }
-                // Card→detail morph (decision 6): same key the grid
-                // PosterCards pass, matching the landscape rail. Null when
-                // arriving from a WideMediaCard so only the backdrop morphs.
-                .then(rememberSharedElementModifier(if (sharedEnabled) "poster_${state.itemId}" else null)),
-            contentScale = ContentScale.Crop,
+        DetailPoster(
+            state = state,
+            callbacks = callbacks,
+            item = item,
+            scrollState = scrollState,
+            handoff = posterHandoff,
+            decodeSize = coil3.size.Size(480, 600),
+            modifier = Modifier.fillMaxSize(),
         )
     }
 
-    if (sharedEnabled) {
+    // A matched poster must participate before the loading gate opens.
+    if (posterHandoff != null) {
         Box(
             modifier = Modifier
                 .width(width)

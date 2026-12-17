@@ -146,8 +146,8 @@ Settled by Q1 (user answer "A", this grill session):
    the artwork morphs via the shared-element bounds token (decision 3)
    while the remainder follows shared-axis/fade-through; the mini-player
    ↔ player morph extends on the same terms. Where no stable identity
-   exists (recycled lazy items without a settled key, placeholder source/
-   crop swaps, episode rows, TV focus paths that cannot hold the element),
+   exists (recycled lazy items without a settled key, missing artwork,
+   TV focus paths that cannot hold the element),
    the journey falls back to shared-axis/fade-through — never a wrong
    morph. Conversely, a morph never runs under reduced-motion/performance
    suppression or an INSTANT row: the theme scheme/token collapse covers
@@ -525,3 +525,18 @@ changes — every item is an existing decision applied at a missed site):
   artwork handoff) landed the same evening and re-verified on device —
   cold/warm/back/landscape flights all captured at intermediate bounds.
   Predictive scrub still unverified (3-button nav device).
+
+## Home artwork follow-up (2026-12-17)
+
+A Home section and item together identify the tapped card. A matching
+poster shares its image with the detail poster. Wide cards now share bounds
+with the backdrop, and compact book covers share bounds with the full-bleed
+cover. When the artwork differs, as with a series poster and an episode
+still, the two images dissolve within those moving bounds. This supersedes
+the earlier wide-card and episode fallback for these rows. Without a stable
+source the normal screen transition still applies.
+
+Navigation artwork follows the shared-axis travel token on both legs, so
+its overlay settles with the screen. Only the artwork changes bounds.
+Controls, labels and scrims stay in their respective screens. A restored
+Home skips its initial feed reveal so the target row stays in place.

@@ -89,22 +89,22 @@ class SharedArtworkHandoffTest {
     }
 
     @Test
-    fun `backdrop key is distinct from poster keys and coexists in handoff`() {
-        val posterEntry = entry("https://x/poster.jpg")
-        val backdropEntry = SharedArtworkHandoff.Entry(
-            url = "https://x/backdrop.jpg",
-            decodeSize = CoilSize(520, 292),
-        )
-        val backdropKey = backdropSharedElementKey("item-1")
-
-        assertNotEquals("item-1", backdropKey)
-        assertNotEquals("poster_item-1", backdropKey)
-
-        SharedArtworkHandoff.put("item-1", posterEntry)
-        SharedArtworkHandoff.put(backdropKey, backdropEntry)
-
-        assertSame(posterEntry, SharedArtworkHandoff.peek("item-1"))
-        assertSame(backdropEntry, SharedArtworkHandoff.peek(backdropKey))
+    fun `the same movie in different sections only pairs with the tapped card`() {
+        val item = MediaItem(id = "m1", name = "Movie", mediaType = MediaType.MOVIE)
+        val first = homeArtworkKey("recent", item.id)
+        val second = homeArtworkKey("next_up", item.id)
+        assertNotEquals(first, second)
+        val poster = CardArtwork("poster")
+        poster.handOff(item, first, CoilSize(360, 540), SharedArtworkHandoff.Target.POSTER)
+        assertEquals(first, SharedArtworkHandoff.peek(item.id)?.sharedElementKey)
+        val wide = CardArtwork("backdrop")
+        wide.onLoaded("actual-fallback")
+        wide.handOff(item, second, CoilSize(520, 292), SharedArtworkHandoff.Target.BACKDROP, matchesBackdrop = true)
+        val tapped = SharedArtworkHandoff.peek(item.id)!!
+        assertEquals(second, tapped.sharedElementKey)
+        assertEquals("actual-fallback", tapped.url)
+        assertFalse(tapped.matchesBackdrop)
+        assertEquals(1, SharedArtworkHandoff.size)
     }
 
     @Test

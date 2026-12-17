@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import com.composables.icons.tabler.Tabler
 import kotlinx.coroutines.launch
@@ -183,8 +184,13 @@ fun MediaDetailScreen(
     // content tree further down ([LocalDetailLateEnrichments]), leaf-collected
     // where they are consumed (the scroll body's admission fold, the seasons
     // band, the backdrop host).
-    val uiState by remember(viewModel) {
-        viewModel.uiState.map { it.withoutLateEnrichments() }.distinctUntilChanged()
+    // The shared VM can replay the previous item's snapshot before LoadItem
+    // resets it. Never mount that item's artwork, palette or sections here.
+    val routeState = remember(viewModel, itemId) {
+        viewModel.uiState.filter { it.detail == null || it.detail.item.id == itemId }
+    }
+    val uiState by remember(routeState) {
+        routeState.map { it.withoutLateEnrichments() }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(DetailUiState())
 
     // Import pickup: an arrival naming this title's successor
@@ -1205,8 +1211,8 @@ fun MediaDetailScreen(
                         // KDoc): the scroll body collects it for the merged
                         // admission/render view and the backdrop host
                         // leaf-collects its two late reads — never this root.
-                        LocalDetailLateEnrichments provides remember(viewModel) {
-                            viewModel.uiState
+                        LocalDetailLateEnrichments provides remember(routeState) {
+                            routeState
                                 .map { it.lateEnrichments() }
                                 .distinctUntilChanged()
                         },
