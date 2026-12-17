@@ -45,7 +45,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.cardTitleStyle
 import com.raulshma.jellyplay.core.designsystem.theme.rememberCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
-import com.raulshma.jellyplay.core.ui.animation.hoverScale
+import com.raulshma.jellyplay.core.ui.animation.rememberHoverScale
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
 import com.raulshma.jellyplay.core.ui.tv.enableMarqueeOnFocus
 
@@ -179,6 +179,7 @@ fun MediaCardScaffold(
     // the shared layer; this scaffold is one of its layouts.
     val chrome = rememberCardChrome(previewFactory = previewFactory)
     val focusScale = chrome.focus.scale
+    val hoverScale = if (isTv) null else rememberHoverScale(chrome.interactionSource)
     val appearance = LocalThemeAppearance.current
     // The shape override (the home screen's card-radius pref) wins — unless
     // the user customized corner radii in Appearance advanced customization:
@@ -232,15 +233,12 @@ fun MediaCardScaffold(
                 .fillMaxWidth()
                 .then(chrome.focus.modifier)
                 .then(chrome.peek?.boundsModifier ?: Modifier)
-                .then(chrome.pressScale)
-                // Desktop hover affordance — the mouse-first counterpart to
-                // pressScale (touch never produces hover, so phones are
-                // unaffected; reduced motion flattens it to 1f).
-                .then(if (!isTv) Modifier.hoverScale(interactionSource = chrome.interactionSource) else Modifier)
+                // All three scales share the same bounds and center pivot.
+                // Read the animations in the layer block, never in composition.
                 .graphicsLayer {
-                    scaleX = focusScale
-                    scaleY = focusScale
-                    shadowElevation = 0f
+                    val scale = chrome.pressScaleState.value * (hoverScale?.value ?: 1f) * focusScale
+                    scaleX = scale
+                    scaleY = scale
                     clip = clipToShape
                     shape = cardShape
                 }

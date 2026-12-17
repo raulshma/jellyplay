@@ -19,6 +19,9 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.Alignment
@@ -100,6 +103,61 @@ class CardDetailTransitionTest {
         art.delete()
         otherArt.delete()
         SharedArtworkHandoff.clear("movie-id")
+    }
+
+    @Test
+    fun keyboardFocusSurvivesShowingAndHidingThePosterBorder() = runComposeUiTest {
+        lateinit var focusManager: androidx.compose.ui.focus.FocusManager
+        setContent {
+            focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+            PosterCard(
+                item = MediaItem(id = "movie-id", name = "Poster", mediaType = MediaType.MOVIE),
+                imageUrl = art.path,
+                onClick = {},
+                modifier = Modifier.width(160.dp),
+            )
+        }
+        val poster = onNode(hasClickAction())
+        repeat(2) {
+            poster.performSemanticsAction(SemanticsActions.RequestFocus)
+            waitForIdle()
+            poster.assertIsFocused()
+            runOnIdle { focusManager.clearFocus(force = true) }
+            waitForIdle()
+            poster.assertIsNotFocused()
+        }
+    }
+
+    @Test
+    fun posterCombinesHoverAndPressAndReturnsToRest() = runComposeUiTest {
+        var clicks = 0
+        setContent {
+            Box(Modifier.size(390.dp, 660.dp), contentAlignment = Alignment.Center) {
+                PosterCard(
+                    item = MediaItem(id = "movie-id", name = "Poster", mediaType = MediaType.MOVIE),
+                    imageUrl = art.path,
+                    onClick = { clicks++ },
+                    modifier = Modifier.width(200.dp),
+                )
+            }
+        }
+        waitUntil(timeoutMillis = 5000) { artworkTop() != null }
+        waitForIdle()
+        val rest = requireNotNull(artworkTop())
+        val poster = onNode(hasClickAction())
+        poster.performMouseInput { enter(center) }
+        waitForIdle()
+        assertTrue(requireNotNull(artworkTop()) < rest, "hover should enlarge the artwork")
+        poster.performMouseInput { press() }
+        waitForIdle()
+        assertTrue(requireNotNull(artworkTop()) > rest, "press should shrink the hovered artwork")
+        poster.performMouseInput {
+            release()
+            exit()
+        }
+        waitForIdle()
+        assertEquals(1, clicks)
+        assertEquals(rest, artworkTop())
     }
 
     @Test

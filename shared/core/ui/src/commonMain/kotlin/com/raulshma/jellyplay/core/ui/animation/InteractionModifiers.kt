@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -134,24 +135,20 @@ fun Modifier.focusScale(
 /**
  * Desktop hover affordance: a small scale rise while the pointer hovers,
  * mirroring [pressScale]'s feedback for mouse-first surfaces. Hover
- * interactions never fire on touch, so the modifier is inert on phones/TV.
+ * interactions never fire on touch, so the scale stays at 1f on touch devices.
  * Flattens to 1f under reduced motion.
  */
 @Composable
-fun Modifier.hoverScale(
+internal fun rememberHoverScale(
     interactionSource: InteractionSource,
     hoverScale: Float = AnimationTokens.HoverScale,
     reducedMotion: Boolean = isMotionSuppressed(),
-): Modifier {
+): State<Float> {
     val isHovered by interactionSource.collectIsHoveredAsState()
     val target = if (reducedMotion) 1f else if (isHovered) hoverScale else 1f
-    val animatedScale by animateFloatAsState(
+    return animateFloatAsState(
         targetValue = target,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "hoverScale",
     )
-    return this.graphicsLayer {
-        scaleX = animatedScale
-        scaleY = animatedScale
-    }
 }
