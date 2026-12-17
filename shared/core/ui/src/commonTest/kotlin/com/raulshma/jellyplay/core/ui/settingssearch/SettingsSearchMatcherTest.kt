@@ -16,7 +16,7 @@ import kotlin.test.Test
  * The item lists themselves live in :feature:settings next to their screens
  * (aggregated by `SettingsSearchCatalog`, pinned by that module's own
  * `SettingsSearchCatalogTest`); core/ui only owns matching, so this suite
- * stays JVM-pure and dependency-free — no registry, resources or Robolectric.
+ * stays pure common logic — no registry, resources or Robolectric.
  */
 class SettingsSearchMatcherTest {
 
@@ -131,5 +131,45 @@ class SettingsSearchMatcherTest {
     @Test fun `score is zero when no token matches`() {
         val someItem = items.first { it.id == "decoder" }
         assertEquals(0.0, SettingsSearchMatcher.scoreItem("network", someItem), 0.0)
+    }
+
+    @Test fun `fuzzy score exactly at the floor is kept`() {
+        // Query "xcayt" vs title "cat": length difference 2 over maxLen 5 gives the
+        // inclusive floor 0.6; deleting x and y is 2 edits over maxLen 5 → 3/5, so
+        // the pre-check must not skip it.
+        val target = item(id = "cat", title = "cat", category = "")
+        assertEquals(1.5 * 0.6, SettingsSearchMatcher.scoreItem("xcayt", target), 1e-12)
+    }
+
+    @Test fun `length-difference pre-check rejects scores below the floor`() {
+        // 0.5 < 0.6 upper bound from the length difference — skipped before the DP.
+        val target = item(id = "artx", title = "artx", category = "")
+        assertEquals(0.0, SettingsSearchMatcher.scoreItem("at", target), 0.0)
+    }
+
+    @Test fun `long substring still matches despite large length difference`() {
+        val target = item(
+            id = "long_substring",
+            title = "A long descriptive setting title that contains spdif somewhere inside it",
+            category = "",
+        )
+        assertEquals(1.5 * 0.7, SettingsSearchMatcher.scoreItem("spdif", target), 1e-12)
+    }
+
+    @Test fun `mid-string word prefix still ranks as substring`() {
+        val target = items.first { it.id == "frame_rate_matching" }
+        assertEquals(1.5 * 0.7, SettingsSearchMatcher.scoreItem("rate", target), 1e-12)
+    }
+
+    @Test fun `single-edit typo scores fuzzy similarity`() {
+        // Query "xdecoder" vs title "decoder": deleting the leading x is 1 edit over
+        // maxLen 8 → 7/8 similarity.
+        val target = item(id = "decoder", title = "decoder", category = "")
+        assertEquals(1.5 * (1.0 - 1.0 / 8.0), SettingsSearchMatcher.scoreItem("xdecoder", target), 1e-12)
+    }
+
+    @Test fun `distant typo below the floor is rejected`() {
+        val target = item(id = "decoder", title = "decoder", category = "")
+        assertEquals(0.0, SettingsSearchMatcher.scoreItem("dxxxxxr", target), 0.0)
     }
 }

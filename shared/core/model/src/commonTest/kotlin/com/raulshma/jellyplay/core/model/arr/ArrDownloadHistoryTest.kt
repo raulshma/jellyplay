@@ -122,6 +122,47 @@ class ArrDownloadHistoryTest {
     }
 
     @Test
+    fun `pack date picks the newest valid record and preserves tie and invalid handling`() {
+        val tie = groupSonarrDownloadEvents(
+            listOf(
+                event(1, downloadId = "pack", dateUtc = "2026-02-02T03:04:09Z", episodeNumber = 1),
+                event(2, downloadId = "pack", dateUtc = "2026-02-02T05:04:09+02:00", episodeNumber = 2),
+                event(3, downloadId = "pack", dateUtc = "not-a-date", episodeNumber = 3),
+            ),
+            instanceKey = "main",
+        ).single()
+        assertEquals(
+            "2026-02-02T03:04:09Z",
+            tie.dateUtc,
+            "equal instants tie: the first occurrence wins",
+        )
+
+        val mixed = groupSonarrDownloadEvents(
+            listOf(
+                event(1, downloadId = "pack", dateUtc = "not-a-date", episodeNumber = 1),
+                event(2, downloadId = "pack", dateUtc = "2026-02-02T03:04:05Z", episodeNumber = 2),
+                event(3, downloadId = "pack", dateUtc = "2026-02-02T03:04:09Z", episodeNumber = 3),
+                event(4, downloadId = "pack", dateUtc = "yesterday", episodeNumber = 4),
+            ),
+            instanceKey = "main",
+        ).single()
+        assertEquals("2026-02-02T03:04:09Z", mixed.dateUtc)
+
+        val allInvalid = groupSonarrDownloadEvents(
+            listOf(
+                event(1, downloadId = "pack", dateUtc = "first-invalid", episodeNumber = 1),
+                event(2, downloadId = "pack", dateUtc = "second-invalid", episodeNumber = 2),
+            ),
+            instanceKey = "main",
+        ).single()
+        assertEquals(
+            "first-invalid",
+            allInvalid.dateUtc,
+            "unparseable dates tie at the floor: the first occurrence wins",
+        )
+    }
+
+    @Test
     fun `a fully imported pack reads imported and a fully failed one failed`() {
         val imported = groupSonarrDownloadEvents(
             listOf(
@@ -245,6 +286,58 @@ class ArrDownloadHistoryTest {
 
         val many = (1..ARR_DOWNLOAD_HISTORY_WINDOW + 40).map { row("row-$it", "2026-01-01T00:00:00Z") }
         assertEquals(ARR_DOWNLOAD_HISTORY_WINDOW, mergeArrDownloadHistory(many).size)
+    }
+
+    @Test
+    fun `merged history keeps input order on equal instants and sorts null and unparseable dates last`() {
+        fun row(key: String, dateUtc: String?) =
+            ArrHistoryEntry(
+                key = key,
+                service = ArrServiceKind.SONARR,
+                outcome = ArrDownloadOutcome.IMPORTED,
+                title = key,
+                dateUtc = dateUtc,
+            )
+
+        val merged = mergeArrDownloadHistory(
+            listOf(
+                row("undated-a", null),
+                row("equal-z", "2026-01-01T00:00:00Z"),
+                row("invalid-a", "not-a-date"),
+                row("equal-offset", "2026-01-01T01:00:00+01:00"),
+                row("older", "2025-12-31T23:59:59Z"),
+                row("undated-b", null),
+                row("invalid-b", "yesterday"),
+            ),
+        )
+        // Equal instants tie: stable sort keeps their input order. Null and
+        // unparseable dates all sit at the floor, last, in their input order.
+        assertEquals(
+            listOf("equal-z", "equal-offset", "older", "undated-a", "invalid-a", "undated-b", "invalid-b"),
+            merged.map { it.key },
+        )
+    }
+
+    @Test
+    fun `merged window cap drops lower-ranked rows and keeps ties in input order`() {
+        fun row(key: String, dateUtc: String?) =
+            ArrHistoryEntry(
+                key = key,
+                service = ArrServiceKind.SONARR,
+                outcome = ArrDownloadOutcome.IMPORTED,
+                title = key,
+                dateUtc = dateUtc,
+            )
+
+        val dated = (1..ARR_DOWNLOAD_HISTORY_WINDOW).map { row("row-$it", "2026-01-01T00:00:00Z") }
+        val capped = mergeArrDownloadHistory(
+            listOf(row("undated", null)) + dated,
+        )
+        assertEquals(
+            dated.map { it.key },
+            capped.map { it.key },
+            "the undated row sorts last and is dropped by the cap; equal dates keep input order",
+        )
     }
 
     // ── scoping ──────────────────────────────────────────────────────────────
