@@ -7,7 +7,7 @@ name: Beta Release
 # that turned on "Beta updates" (Settings → About). It installs over the
 # stable app: same applicationId, same release key, and a versionCode the
 # scheme places between the previous release and the coming stable
-# (app/build.gradle.kts — base - 8 + N). Nothing here reaches a device that
+# (app/build.gradle.kts — base - 98 + N). Nothing here reaches a device that
 # did not opt in:
 #  * prerelease:true + make_latest:false keep the release off
 #    /releases/latest, so the stable updater (release.yml's line) never
@@ -16,8 +16,8 @@ name: Beta Release
 #    shift the stable's number and a stable cut may follow its betas freely.
 #
 # The ordinal bumps per push — a re-cut ships beta.N+1, like the desktop alpha
-# lane. Tags are immutable, and one version carries at most 7 betas (its
-# stable's versionCode sits directly above beta.7): determine-version fails
+# lane. Tags are immutable, and one version carries at most 97 betas (its
+# stable's versionCode sits directly above beta.97): determine-version fails
 # before anything builds once either limit is hit.
 #
 # Push a branch NAMED AFTER THE TARGET VERSION — release-beta/v0.11.18. No
@@ -62,6 +62,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       apk_version: ${{ steps.version.outputs.apk_version }}
+      expected_code: ${{ steps.version.outputs.expected_code }}
       previous_stable: ${{ steps.version.outputs.previous_stable }}
       build_only: ${{ steps.version.outputs.build_only }}
     steps:
@@ -76,63 +77,17 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BRANCH_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            BASE="v${INPUT_VERSION}"
-            echo "build_only=true" >> "$GITHUB_OUTPUT"
-          else
-            # The branch carries the v (release-beta/v0.11.18); the dispatch
-            # input does not (0.11.18).
-            BASE="${BRANCH_NAME#release-beta/}"
-            echo "build_only=false" >> "$GITHUB_OUTPUT"
-          fi
-          if ! [[ "$BASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::'$BASE' is not a plain vX.Y.Z. Name the branch release-beta/vX.Y.Z — the channel lives in the tag, not the branch."
-            exit 1
-          fi
-
-          # git tag -l prints nothing (exit 0) when no tag matches.
-          latest_beta=$(git tag -l "${BASE}-beta.*" | sort -V | tail -n 1)
-          if [ -n "$latest_beta" ]; then
-            ordinal=$(( ${latest_beta##*.} + 1 ))
-          else
-            ordinal=1
-          fi
-          if [ "$ordinal" -gt 7 ]; then
-            echo "::error::$BASE already has 7 betas (the most one version carries — its stable's versionCode sits directly above beta.7). Cut the stable or bump the version."
-            exit 1
-          fi
-
-          # A beta of a version that already shipped could never install over
-          # that stable (its versionCode is the lower one).
-          if [ -n "$(git tag -l "$BASE")" ]; then
-            echo "::error::Stable tag $BASE already exists — a beta of a shipped version cannot install over it. Bump the version."
-            exit 1
-          fi
-
-          previous_stable=$(git tag -l 'v[0-9]*' | grep -v -e '-' | sort -V | tail -n 1 || true)
-
-          BETA_TAG="${BASE}-beta.${ordinal}"
-          echo "Next beta tag: $BETA_TAG"
-          echo "Previous stable: ${previous_stable:-none}"
-          echo "Build only: $(cat "$GITHUB_OUTPUT" | grep -oE 'build_only=(true|false)')"
-          echo "tag=$BETA_TAG" >> "$GITHUB_OUTPUT"
-          echo "apk_version=${BETA_TAG#v}" >> "$GITHUB_OUTPUT"
-          echo "previous_stable=$previous_stable" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/android-beta-version.sh
 
       - name: Report the versionCode the build must produce
         env:
           APK_VERSION: ${{ steps.version.outputs.apk_version }}
+          expected_code: ${{ steps.version.outputs.expected_code }}
         run: |
-          IFS='.' read -r major minor patch <<< "${APK_VERSION%-beta.*}"
-          ordinal="${APK_VERSION##*.}"
-          expected_code=$(( major * 100000 + minor * 1000 + patch * 10 - 8 + ordinal ))
           {
             echo "### $APK_VERSION"
             echo ""
             echo "Expected \`versionCode\` in every APK: **$expected_code**"
-            echo ""
-            echo "(base $(( major * 100000 + minor * 1000 + patch * 10 )) − 8 + $ordinal — the scheme in \`app/build.gradle.kts\`.)"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The whole shared-tree / app / fdroid-smoke / desktop gate, unchanged: the
@@ -199,12 +154,13 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         # No -PversionCode: the code follows the name (X.Y.Z-beta.N → base
-        # − 8 + N). Passing a disagreeing code fails the build by design.
+        # − 98 + N). Passing a disagreeing code fails the build by design.
         run: ./gradlew assemble${{ matrix.flavor == 'phone' && 'PhoneStore' || 'TvStore' }}Release -PversionName="${{ needs.determine-version.outputs.apk_version }}" $BUILD_UNIVERSAL
 
       - name: Verify APK versionCode
         env:
           APK_VERSION: ${{ needs.determine-version.outputs.apk_version }}
+          expected_code: ${{ needs.determine-version.outputs.expected_code }}
         run: |
           # The published tag is immutable and the code decides who can
           # install over what — refuse to upload an APK whose manifest
@@ -216,9 +172,6 @@ jobs:
             echo "::error::apkanalyzer not found under $sdk/cmdline-tools"
             exit 1
           fi
-          IFS='.' read -r major minor patch <<< "${APK_VERSION%-beta.*}"
-          ordinal="${APK_VERSION##*.}"
-          expected_code=$(( major * 100000 + minor * 1000 + patch * 10 - 8 + ordinal ))
           shopt -s nullglob
           apks=(app/build/outputs/apk/*/*/*.apk)
           if [ ${#apks[@]} -eq 0 ]; then

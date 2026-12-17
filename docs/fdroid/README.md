@@ -29,13 +29,13 @@ live behind same-FQCN flavor objects — see
 ## 2. Release flow (F-Droid portion)
 
 The versioning scheme: committed `version.properties`
-(`jellyplay.versionName=0.11.13`, `jellyplay.versionCode=11130`), scheme
-`major*100000 + minor*1000 + patch*10`. F-Droid gets one APK per ABI with
+(`jellyplay.versionName=0.12.0`, `jellyplay.versionCode=120000`), scheme
+`major*1000000 + minor*10000 + patch*100`. F-Droid gets one APK per ABI with
 `versionCode = base + abiIndex`: `arm64-v8a = +1`, `x86_64 = +2`
-(v0.11.13 → 11131 and 11132). GitHub releases sit on the same base
+(v0.12.0 → 120001 and 120002). GitHub releases sit on the same base
 ([ADR 0021](../adr/0021-android-beta-release-channel.md)): the stable `X.Y.Z`
 is `base`, and its betas (`X.Y.Z-beta.N`, the opt-in Android beta channel)
-are `base − 8 + N` — so an F-Droid install of one version sits above that
+are `base − 98 + N` — so an F-Droid install of one version sits above that
 version's betas and below every build of the next, and never meets a beta
 (the fdroid flavor has no self-updater, `NoopAppUpdateCoordinator`, and the
 metadata's `UpdateCheckMode` tag pattern, `^v[0-9]+\.[0-9]+\.[0-9]+$`, does

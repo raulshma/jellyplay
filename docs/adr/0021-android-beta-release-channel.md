@@ -31,13 +31,16 @@ channel-agnostic, and the installer handoff is untouched.
 
 ## Decision
 
-1. **`versionCode` follows the version name** (ADR-0013's base stays:
-   `major*100_000 + minor*1_000 + patch*10`).
+1. **`versionCode` follows the version name** with 100 codes per patch
+   from `0.12.0-beta.7` onward. The base is
+   `major*1_000_000 + minor*10_000 + patch*100`. Earlier versions retain
+   ADR-0013's ten-code spacing and `base − 8 + N` for betas. In particular,
+   `0.12.0-beta.6` stays at 11998 and `0.12.0-beta.7` uses 119909.
 
    | Build | versionCode |
    |---|---|
    | Stable `X.Y.Z` | base |
-   | Beta `X.Y.Z-beta.N`, N = 1..7 | base − 8 + N |
+   | Beta `X.Y.Z-beta.N`, N = 1..97 | base − 98 + N |
    | F-Droid arm64-v8a / x86_64 | base + 1 / base + 2 |
 
    `-PversionName` is the only build input (F-Droid keeps reading the
@@ -113,7 +116,7 @@ channel-agnostic, and the installer handoff is untouched.
   must not offer a beta, or start downloading one, on a stable device.
 - Editing a shipped migration after the first published beta of a version is
   forbidden; schema changes after that point are new migrations on top.
-- The beta ordinal is capped at 7 because the eighth beta's code would equal
+- The beta ordinal is capped at 97 because the 98th beta's code would equal
   the stable's; the workflow fails before building when the cap or an
   existing `vX.Y.Z` tag is hit.
 - ADR-0014's "run_number must never leak into fdroid builds" note is moot:
