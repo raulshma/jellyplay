@@ -18,17 +18,17 @@ plugins {
 // root:
 //   jellyplay.versionName=0.11.18
 //   jellyplay.versionCode=11180
-// The versionCode scheme is major*100_000 + minor*1_000 + patch*10 —
-// 0.11.18 → 11180 — leaving room for a per-ABI suffix: F-Droid expects one
+// From 0.12.0-beta.7, versionCode = major*1_000_000 + minor*10_000 + patch*100 —
+// 0.12.0 → 120000 — leaving room for a per-ABI suffix: F-Droid expects one
 // APK per ABI whose versionCode is the base plus a small abiIndex (map
 // below), which is exactly what `-PabiFilter=<abi>` produces.
 //
 // ONE code space for every distribution channel (GitHub stable, GitHub beta
 // pre-releases, F-Droid), so a build can only ever move a device forward:
 //   stable X.Y.Z            base
-//   beta  X.Y.Z-beta.N      base - 8 + N   (N = 1..7)
+//   beta  X.Y.Z-beta.N      base - 98 + N   (N = 1..97)
 //   F-Droid arm64 / x86_64  base + 1 / + 2  (-PabiFilter)
-// The betas take the units digits F-Droid leaves unused: a beta of the next
+// The betas take the last two digits F-Droid leaves unused: a beta of the next
 // version always installs over the previous release of any channel, and its
 // own stable always installs over the beta.
 //
@@ -36,7 +36,7 @@ plugins {
 //   no -PversionName            → name + code from the file (+ abiIndex under
 //                                 -PabiFilter) — F-Droid and local builds;
 //   -PversionName=X.Y.Z         → code = base (+ abiIndex under -PabiFilter);
-//   -PversionName=X.Y.Z-beta.N  → code = base - 8 + N (never with -PabiFilter:
+//   -PversionName=X.Y.Z-beta.N  → code = base - 98 + N (never with -PabiFilter:
 //                                 those codes would collide with F-Droid's).
 // -PversionCode is still an override, but with an explicit name the two must
 // agree — an off-scheme code out in the wild is exactly what this scheme
@@ -50,16 +50,50 @@ val versionProperties = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-// Per-ABI versionCode suffix, added on top of the version.properties base
-// when `-PabiFilter` narrows a build to one ABI. armeabi-v7a keeps 0
-// (reserved — no lane builds it today), arm64-v8a is the default split (1),
-// x86_64 the emulator/second device ABI (2).
-val abiVersionIndexes = mapOf(
-    "armeabi-v7a" to 0,
-    "arm64-v8a" to 1,
-    "x86_64" to 2,
-)
+object AndroidVersionCode {
+    // Per-ABI versionCode suffix, added on top of the version.properties base
+    // when `-PabiFilter` narrows a build to one ABI. armeabi-v7a keeps 0
+    // (reserved — no lane builds it today), arm64-v8a is the default split (1),
+    // x86_64 the emulator/second device ABI (2).
+    val abiVersionIndexes = mapOf(
+        "armeabi-v7a" to 0,
+        "arm64-v8a" to 1,
+        "x86_64" to 2,
+    )
 
+    // The two Android release name shapes: `X.Y.Z` (stable) and `X.Y.Z-beta.N`.
+    val releaseNamePattern = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?\$")
+
+    val VERSION_CODE_STRIDE = 100
+
+    fun code(versionName: String, abiFilter: String? = null): Int? =
+        releaseNamePattern.matchEntire(versionName)?.destructured?.let { (major, minor, patch, betaOrdinal) ->
+            val patchIndex = major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt()
+            val ordinal = betaOrdinal.takeIf { it.isNotEmpty() }?.toInt()
+            // Preserve the ten-code scheme through 0.11.x and the first six published 0.12.0 betas.
+            val legacy = patchIndex < 1200 || (patchIndex == 1200 && ordinal != null && ordinal <= 6)
+            val stride = if (legacy) 10 else VERSION_CODE_STRIDE
+            val base = patchIndex * stride
+            if (ordinal == null) {
+                base + (abiFilter?.let { abiVersionIndexes.getValue(it) } ?: 0)
+            } else {
+                if (abiFilter != null) {
+                    throw GradleException("A beta (-PversionName='$versionName') cannot be built with -PabiFilter.")
+                }
+                // The previous stable and its two F-Droid offsets occupy the first three codes.
+                val maxOrdinal = stride - 3
+                if (ordinal !in 1..maxOrdinal) {
+                    throw GradleException(
+                        "Unsupported -PversionName='$versionName': expected beta.N with N = 1..$maxOrdinal. " +
+                            "Ship the stable or bump the version."
+                    )
+                }
+                base - (maxOrdinal + 1) + ordinal
+            }
+        }
+}
+
+val abiVersionIndexes = AndroidVersionCode.abiVersionIndexes
 // `-PabiFilter=<abi>`: F-Droid per-ABI build mode. Restricts the ABI split
 // to exactly one ABI (splits block below — which also constrains what the
 // packaged APK carries), disables the universal APK, and — when no explicit
@@ -74,60 +108,16 @@ if (abiFilter != null && abiFilter !in abiVersionIndexes) {
     )
 }
 
-// The two Android release name shapes: `X.Y.Z` (stable) and `X.Y.Z-beta.N`.
-val releaseNamePattern = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?\$")
-
-/** Highest beta ordinal one version can carry: the betas own units digits 3..9 of their base. */
-val BETA_MAX_ORDINAL = 7
-
-/**
- * The scheme's versionCode for an Android release name: `base` for a stable,
- * `base - 8 + N` for `X.Y.Z-beta.N`, plus the abiIndex when `-PabiFilter`
- * narrows the build. Null for any other name shape.
- */
-val schemeVersionCode: (String) -> Int? = { versionName ->
-    releaseNamePattern.matchEntire(versionName)?.destructured?.let { (major, minor, patch, betaOrdinal) ->
-        val base = major.toInt() * 100_000 + minor.toInt() * 1_000 + patch.toInt() * 10
-        if (betaOrdinal.isEmpty()) {
-            base + (abiFilter?.let { abiVersionIndexes.getValue(it) } ?: 0)
-        } else {
-            base - (BETA_MAX_ORDINAL + 1) + betaOrdinal.toInt()
-        }
-    }
-}
-
 // versionName: -PversionName → version.properties → "0.0.1".
 val explicitVersionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
 val resolvedVersionName = explicitVersionName
     ?: versionProperties.getProperty("jellyplay.versionName")
     ?: "0.0.1"
 
-if (explicitVersionName != null && !releaseNamePattern.matches(explicitVersionName)) {
-    throw GradleException(
-        "Unsupported -PversionName='$explicitVersionName'. " +
-            "Expected X.Y.Z or X.Y.Z-beta.N (N = 1..$BETA_MAX_ORDINAL)."
+val namedVersionCode = explicitVersionName?.let { name ->
+    AndroidVersionCode.code(name, abiFilter) ?: throw GradleException(
+        "Unsupported -PversionName='$name'. Expected X.Y.Z or X.Y.Z-beta.N."
     )
-}
-val betaOrdinal = explicitVersionName
-    ?.let { releaseNamePattern.matchEntire(it) }
-    ?.groupValues
-    ?.get(4)
-    ?.takeIf { it.isNotEmpty() }
-    ?.toInt()
-if (betaOrdinal != null) {
-    if (betaOrdinal !in 1..BETA_MAX_ORDINAL) {
-        throw GradleException(
-            "Unsupported -PversionName='$explicitVersionName': a version carries at most " +
-                "$BETA_MAX_ORDINAL betas (N = 1..$BETA_MAX_ORDINAL) — its stable's versionCode " +
-                "sits directly above the last one. Ship the stable or bump the version."
-        )
-    }
-    if (abiFilter != null) {
-        throw GradleException(
-            "A beta (-PversionName='$explicitVersionName') cannot be built with -PabiFilter: " +
-                "its versionCode would collide with F-Droid's per-ABI codes."
-        )
-    }
 }
 
 // versionCode: -PversionCode → the scheme's code for an explicit
@@ -135,20 +125,51 @@ if (betaOrdinal != null) {
 // no explicit code is passed) → 1.
 val explicitVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
 if (explicitVersionCode != null && explicitVersionName != null &&
-    explicitVersionCode != schemeVersionCode(explicitVersionName)
+    explicitVersionCode != namedVersionCode
 ) {
     throw GradleException(
         "-PversionCode=$explicitVersionCode disagrees with the scheme for " +
-            "-PversionName='$explicitVersionName' (expected ${schemeVersionCode(explicitVersionName)}). " +
+            "-PversionName='$explicitVersionName' (expected ${namedVersionCode}). " +
             "Drop -PversionCode — the code follows the name."
     )
 }
 val resolvedVersionCode = explicitVersionCode
-    ?: explicitVersionName?.let { schemeVersionCode(it) }
+    ?: namedVersionCode
     ?: versionProperties.getProperty("jellyplay.versionCode")?.toIntOrNull()?.let { base ->
         base + (abiFilter?.let { abiVersionIndexes.getValue(it) } ?: 0)
     }
     ?: 1
+
+// Exercise the same resolver as the APK build, including the published migration boundary.
+tasks.register("verifyAndroidVersionCodes") {
+    group = "verification"
+    doLast {
+        fun expect(name: String, expected: Int, abi: String? = null) {
+            val actual = AndroidVersionCode.code(name, abi)
+            check(actual == expected) { "$name ($abi): expected $expected, got $actual" }
+        }
+        fun reject(name: String, abi: String? = null) {
+            val result = runCatching { AndroidVersionCode.code(name, abi) }
+            check(result.exceptionOrNull() is GradleException) { "Expected rejection of $name ($abi): $result" }
+        }
+
+        expect("0.11.18", 11180)
+        expect("0.11.18", 11182, "x86_64")
+        for (n in 1..7) expect("0.11.18-beta.$n", 11172 + n)
+        reject("0.11.18-beta.8")
+        for (n in 1..6) expect("0.12.0-beta.$n", 11992 + n)
+        for (n in 7..97) expect("0.12.0-beta.$n", 119902 + n)
+        expect("0.12.0", 120000)
+        expect("0.12.0", 120001, "arm64-v8a")
+        expect("0.12.0", 120002, "x86_64")
+        for (n in 1..97) expect("0.12.1-beta.$n", 120002 + n)
+        expect("0.12.1", 120100)
+        expect("1.0.0", 1000000)
+        reject("0.12.0-beta.98")
+        reject("0.12.1-beta.0")
+        reject("0.12.1-beta.1", "arm64-v8a")
+    }
+}
 
 android {
     namespace = "com.raulshma.jellyplay"

@@ -192,7 +192,7 @@ class GitHubReleasesApiImplTest {
     """.trimIndent()
 
     /**
-     * Answers every call with a canned 200 carrying [body]. Application-level
+     * Answers with [body] on page one and [followingPages] for later pages. Application-level
      * (above the retry/follow-up machinery) so no socket is ever opened; for
      * the moved-repo test [boundTo] pins the canned response to a DIFFERENT
      * request — exactly the final post-redirect shape OkHttp hands the impl
@@ -201,22 +201,29 @@ class GitHubReleasesApiImplTest {
     private class CannedGitHub(
         private val body: String,
         private val boundTo: Request? = null,
+        private val followingPages: List<String> = emptyList(),
     ) : Interceptor {
         val requests = mutableListOf<Request>()
 
-        override fun intercept(chain: Interceptor.Chain): Response = Response.Builder()
-            .request(boundTo ?: chain.request().also { requests += it })
-            .protocol(Protocol.HTTP_1_1)
-            .code(200)
-            .message("OK")
-            .body(body.toResponseBody("application/json".toMediaType()))
-            .build()
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val request = chain.request()
+            requests += request
+            val page = request.url.queryParameter("page")?.toInt() ?: 1
+            val json = if (page == 1) body else followingPages[page - 2]
+            return Response.Builder()
+                .request(boundTo ?: request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(json.toResponseBody("application/json".toMediaType()))
+                .build()
+        }
     }
 
     private class CannedApi(val api: GitHubReleasesApiImpl, val interceptor: CannedGitHub)
 
-    private fun canned(body: String, boundTo: Request? = null): CannedApi {
-        val interceptor = CannedGitHub(body, boundTo)
+    private fun canned(body: String, boundTo: Request? = null, followingPages: List<String> = emptyList()): CannedApi {
+        val interceptor = CannedGitHub(body, boundTo, followingPages)
         val client = OkHttpClient.Builder().addInterceptor(interceptor).build()
         return CannedApi(GitHubReleasesApiImpl(client), interceptor)
     }
@@ -360,6 +367,47 @@ class GitHubReleasesApiImplTest {
             GitHubReleasesApiImpl.RELEASES_LIST_URL,
             fixture.interceptor.requests.single().url.toString(),
         )
+    }
+
+    private fun notesPage(tags: List<String>) =
+        tags.joinToString(prefix = "[", postfix = "]") { """{"tag_name":"$it"}""" }
+
+    @Test
+    fun `fetchReleaseNotes reaches stable notes behind 97 consecutive betas`() = runBlocking {
+        val tags = (97 downTo 1).map { "v0.12.0-beta.$it" } + listOf("v0.11.18", "v0.11.17")
+        val pages = tags.chunked(30).map(::notesPage)
+        val fixture = canned(pages.first(), followingPages = pages.drop(1))
+
+        val notes = fixture.api.fetchReleaseNotes().getOrThrow()
+
+        assertEquals(listOf("0.11.18", "0.11.17"), notes.map { it.version })
+        val base = GitHubReleasesApiImpl.RELEASES_LIST_URL
+        assertEquals(
+            listOf(base, "$base&page=2", "$base&page=3", "$base&page=4"),
+            fixture.interceptor.requests.map { it.url.toString() },
+        )
+    }
+
+    @Test
+    fun `fetchReleaseNotes keeps one request when a full page includes a stable release`() = runBlocking {
+        val fixture = canned(notesPage((29 downTo 1).map { "v0.12.0-beta.$it" } + "v0.11.18"))
+        assertEquals("0.11.18", fixture.api.fetchReleaseNotes().getOrThrow().single().version)
+        assertEquals(1, fixture.interceptor.requests.size)
+    }
+
+    @Test
+    fun `fetchReleaseNotes stops if the server repeats a full prerelease page`() = runBlocking {
+        val page = notesPage((30 downTo 1).map { "v0.12.0-beta.$it" })
+        val fixture = canned(page, followingPages = listOf(page))
+        assertTrue(fixture.api.fetchReleaseNotes().getOrThrow().isEmpty())
+        assertEquals(2, fixture.interceptor.requests.size)
+    }
+
+    @Test
+    fun `fetchReleaseNotes stops at a short page with no stable tags`() = runBlocking {
+        val fixture = canned("""[{"tag_name":"v0.12.0-beta.1"}]""")
+        assertTrue(fixture.api.fetchReleaseNotes().getOrThrow().isEmpty())
+        assertEquals(1, fixture.interceptor.requests.size)
     }
 
     @Test
