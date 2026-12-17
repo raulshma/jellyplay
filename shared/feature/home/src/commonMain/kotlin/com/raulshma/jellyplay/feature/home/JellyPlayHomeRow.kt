@@ -51,6 +51,7 @@ import com.raulshma.jellyplay.core.ui.components.PosterCard
  */
 @Composable
 internal fun JellyPlayHomeRow(
+    sectionId: String,
     title: String,
     entries: List<JellyPlayRowEntry>,
     imageUrlBuilder: (MediaItem) -> String,
@@ -139,7 +140,7 @@ internal fun JellyPlayHomeRow(
                     showProgress = local.hasPlaybackPosition,
                     progressPercent = progressPercent,
                     onPlayClick = memoizedPlayClick,
-                    sharedElementKey = "poster_${local.id}",
+                    sharedElementKey = homePosterKey(sectionId, local.id, local.mediaType),
                     clipToShape = clippingEnabled,
                     gradientBrush = posterScrimBrush,
                 )

@@ -869,14 +869,7 @@ private fun PhotoImage(
     val imageUrl = originalUrl ?: fitUrl ?: placeholderUrl
     // While the upgraded original loads, Coil paints the still-cached fitted
     // decode as its placeholder — the swap from the fitted rendition never
-    // drops to the blurHash (swiping back to an upgraded photo benefits the
-    // same way). The key reproduces the fitted request's auto-derived
-    // memory-cache key: the quality-cap-transformed URL plus Coil's resolved
-    // size string under the `coil#size` extra (the display path passes the
-    // size unclamped — performanceModeAware = false — so no clamp applies
-    // here either). Guarded like the prefetcher above: the viewport reads 0
-    // on the photo's first composition frame (pre-layout), where a Size-built
-    // key would throw.
+    // drops to the blurHash when switching resolutions.
     val qualityCap = LocalImageQualityCap.current
     val fitPlaceholderKey = remember(fitUrl, qualityCap, viewportWidthPx, viewportHeightPx) {
         fitUrl?.let { photoFitPlaceholderMemoryCacheKey(it, qualityCap, viewportWidthPx, viewportHeightPx) }
@@ -891,11 +884,7 @@ private fun PhotoImage(
     // Applies only until a swipe moves to a sibling (see
     // photoHandoffPlaceholderApplies); the zoom-upgrade path keeps its own
     // fitted-decode placeholder above.
-    val handoffPlaceholderKey = rememberMediaImageMemoryCacheKey(
-        url = handoff?.url,
-        size = handoff?.decodeSize
-            ?: coil3.size.Size(PHOTO_SHARED_PLACEHOLDER_MAX_WIDTH, PHOTO_SHARED_PLACEHOLDER_MAX_WIDTH),
-    )
+    val handoffPlaceholderKey = rememberMediaImageMemoryCacheKey(handoff?.url)
     val placeholderKey = fitPlaceholderKey?.takeIf { isOriginalResolution }
         ?: handoffPlaceholderKey.takeIf { photoHandoffPlaceholderApplies(photo?.id, routeItemId) }
     // Decode bounds: the ladder's viewport × settled-zoom once loaded; the

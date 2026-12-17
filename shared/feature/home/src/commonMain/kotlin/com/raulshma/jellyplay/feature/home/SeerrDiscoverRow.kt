@@ -116,7 +116,7 @@ internal fun SeerrDiscoverRow(
         ) {
             items(
                 count = items.size,
-                key = { idx -> items[idx].id },
+                key = { idx -> seerrPosterSharedElementKey(items[idx].id, items[idx].mediaType) },
                 contentType = { "seerrCard" },
             ) { idx ->
                 val seerrItem = items[idx]

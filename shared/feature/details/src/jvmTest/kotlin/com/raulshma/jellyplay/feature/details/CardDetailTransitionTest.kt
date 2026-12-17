@@ -1,0 +1,319 @@
+package com.raulshma.jellyplay.feature.details
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.memory.MemoryCache
+import com.raulshma.jellyplay.core.data.util.ArtworkUrls
+import com.raulshma.jellyplay.core.designsystem.theme.ArtworkThemeWrapper
+import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.appearance
+import com.raulshma.jellyplay.core.model.MediaDetail
+import com.raulshma.jellyplay.core.model.MediaImageTags
+import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
+import com.raulshma.jellyplay.core.testfixtures.MainDispatcherRule
+import com.raulshma.jellyplay.core.ui.adaptive.AdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
+import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
+import com.raulshma.jellyplay.core.ui.animation.NavTransitionKind
+import com.raulshma.jellyplay.core.ui.animation.toTransition
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.PosterCard
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.WideMediaCard
+import com.raulshma.jellyplay.core.ui.components.homeArtworkKey
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
+import io.mockk.mockk
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Rule
+
+/**
+ * Drive the real cards and lazy detail body under the shell's navigation transform.
+ * Only the tapped art is magenta. Checking its position catches empty transitions,
+ * mismatched duplicate cards, and two copies sliding independently.
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalSharedTransitionApi::class, ExperimentalCoroutinesApi::class)
+class CardDetailTransitionTest {
+    @get:Rule
+    val main = MainDispatcherRule(UnconfinedTestDispatcher())
+
+    private val art = File.createTempFile("card", ".png").apply {
+        val pixels = BufferedImage(64, 36, BufferedImage.TYPE_INT_RGB)
+        for (x in 0 until pixels.width) for (y in 0 until pixels.height) pixels.setRGB(x, y, 0xff00ff)
+        ImageIO.write(pixels, "png", this)
+    }
+
+    private val otherArt = File.createTempFile("other", ".png").apply {
+        ImageIO.write(BufferedImage(64, 36, BufferedImage.TYPE_INT_RGB), "png", this)
+    }
+
+    @AfterTest
+    fun cleanup() {
+        art.delete()
+        otherArt.delete()
+        SharedArtworkHandoff.clear("movie-id")
+    }
+
+    @Test
+    fun resolvingTheThemeSeedKeepsTheCardMounted() = runComposeUiTest {
+        val seed = mutableStateOf<String?>(null)
+        var mounts = 0
+        setContent {
+            ArtworkThemeWrapper(imageUrl = seed.value) {
+                DisposableEffect(Unit) {
+                    mounts++
+                    onDispose { }
+                }
+            }
+        }
+        waitForIdle()
+        seed.value = art.path
+        waitForIdle()
+        assertEquals(1, mounts)
+    }
+
+    @Test
+    fun actualCardCacheKey() = runComposeUiTest {
+        lateinit var cache: MemoryCache
+        lateinit var key: MemoryCache.Key
+        setContent {
+            val context = LocalPlatformContext.current
+            cache = SingletonImageLoader.get(context).memoryCache!!
+            key = rememberMediaImageMemoryCacheKey(art.path)!!
+            WideMediaCard(
+                item = MediaItem(id = "movie-id", name = "Wide", mediaType = MediaType.MOVIE),
+                imageUrl = "",
+                backdropUrl = art.path,
+                onClick = {},
+                cardWidth = 160.dp,
+                surfaceScrimBrush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black)),
+            )
+        }
+        waitUntil(timeoutMillis = 5000) { cache.keys.any { it.key.contains(art.name) } }
+        assertTrue(cache[key] != null, "expected $key, received ${cache.keys.filter { it.key.contains(art.name) }}")
+    }
+
+    @Test
+    fun wideMovieToBackdropAndBack() = checkTrip(MediaType.MOVIE, wide = true)
+
+    @Test
+    fun wideEpisodeUsesSeriesBackdrop() = checkTrip(MediaType.EPISODE, wide = true)
+
+    @Test
+    fun posterWithDuplicateInAnotherSection() = checkTrip(MediaType.MOVIE)
+
+    @Test
+    fun episodeWithSeriesPoster() = checkTrip(MediaType.EPISODE)
+
+    @Test
+    fun seasonWithMissingPosterUsesLoadedFallback() = checkTrip(MediaType.SEASON)
+
+    @Test
+    fun compactBookUsesCover() = checkTrip(MediaType.BOOK)
+
+    @Test
+    fun expressivePoster() = checkTrip(MediaType.MOVIE, expressive = true)
+
+    @Test
+    fun landscapeRail() = checkTrip(MediaType.MOVIE, landscape = true)
+
+    @Test
+    fun reducedMotionSkipsTheHandoff() = checkTrip(MediaType.MOVIE, reduced = true)
+
+    @Test
+    fun earlyBackReversesTheOpen() = checkTrip(MediaType.MOVIE, earlyBack = true)
+
+    private fun checkTrip(
+        type: MediaType,
+        wide: Boolean = false,
+        expressive: Boolean = false,
+        landscape: Boolean = false,
+        reduced: Boolean = false,
+        earlyBack: Boolean = false,
+    ) = runComposeUiTest {
+        val item = MediaItem(
+            id = "movie-id",
+            name = "A long title that shrinks the compact poster",
+            mediaType = type,
+            seriesId = if (type == MediaType.EPISODE || type == MediaType.SEASON) "series" else null,
+            imageTags = MediaImageTags(backdrop = "tag"),
+        )
+        val seriesName = "Loaded series"
+        val detail = mutableStateOf(false)
+        val loaded = mutableStateOf(landscape)
+        val playback = mockk<MediaDetailPlaybackSeams>(relaxed = true)
+        val callbacks = DetailContentCallbacks(
+            artwork = ArtworkCallbacks(
+                urls = object : ArtworkUrls by ArtworkUrls.EMPTY {
+                    override fun poster(item: MediaItem, maxWidth: Int) =
+                        if (type == MediaType.EPISODE) otherArt.path else art.path
+                    override fun backdrop(item: MediaItem, maxWidth: Int) = if (wide) art.path else otherArt.path
+                },
+                getBackdropUrl = { otherArt.path },
+            ),
+        )
+        val key = homeArtworkKey("tapped", item.id)
+        val appearance = if (expressive) ThemeVariant.EXPRESSIVE.appearance else ThemeVariant.STANDARD.appearance
+        val adaptive = AdaptiveInfo(if (landscape) WindowSizeClass.Expanded else WindowSizeClass.Compact, landscape)
+        lateinit var scope: SharedTransitionScope
+        setContent {
+            val scheme = MaterialTheme.motionScheme
+            val frame = if (landscape) Modifier.size(900.dp, 660.dp) else Modifier.size(390.dp, 760.dp)
+            SharedTransitionLayout(frame) {
+                scope = this
+                CompositionLocalProvider(
+                    LocalSharedTransitionScope provides this,
+                    LocalThemeAppearance provides appearance,
+                    LocalReducedMotion provides reduced,
+                    LocalAdaptiveInfo provides adaptive,
+                ) {
+                    AnimatedContent(detail.value, transitionSpec = {
+                        val kind = if (targetState) NavTransitionKind.SHARED_AXIS_PUSH else NavTransitionKind.SHARED_AXIS_POP
+                        val nav = kind.toTransition(scheme, appearance.motion.level)
+                        nav.enter togetherWith nav.exit
+                    }) { showingDetail ->
+                        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                            Box(Modifier.fillMaxSize()) {
+                                if (showingDetail) {
+                                    DetailContent(
+                                        state = DetailContentState(
+                                            core = DetailUiState(
+                                                detail = if (loaded.value) MediaDetail(item.copy(seriesName = seriesName)) else null,
+                                            ),
+                                            itemId = item.id,
+                                        ),
+                                        callbacks = callbacks,
+                                        availableStorageProvider = { 0L },
+                                        seams = playback,
+                                    )
+                                } else if (wide) {
+                                    WideMediaCard(
+                                        item = item,
+                                        imageUrl = art.path,
+                                        backdropUrl = if (type == MediaType.EPISODE) "" else art.path,
+                                        onClick = { detail.value = true },
+                                        cardWidth = 160.dp,
+                                        surfaceScrimBrush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black)),
+                                        modifier = Modifier.align(Alignment.BottomEnd),
+                                        sharedElementKey = key,
+                                    )
+                                } else {
+                                    PosterCard(
+                                        item = item,
+                                        imageUrl = otherArt.path,
+                                        onClick = {},
+                                        sharedElementKey = homeArtworkKey("other", item.id),
+                                        modifier = Modifier.align(Alignment.TopStart).width(100.dp),
+                                    )
+                                    PosterCard(
+                                        item = item,
+                                        imageUrl = if (type == MediaType.SEASON) "${art.path}.missing" else art.path,
+                                        fallbackUrls = if (type == MediaType.SEASON) listOf(art.path) else emptyList(),
+                                        onClick = { detail.value = true },
+                                        sharedElementKey = key,
+                                        showsItemOwnPoster = type != MediaType.EPISODE,
+                                        modifier = Modifier.align(Alignment.BottomEnd).width(120.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5000) { artworkTop() != null }
+        waitForIdle()
+        val start = requireNotNull(artworkTop())
+        mainClock.autoAdvance = false
+        onAllNodes(hasClickAction())[if (wide) 0 else 1].performTouchInput { click() }
+        mainClock.advanceTimeBy(64)
+        assertTrue(detail.value)
+        if (reduced) {
+            assertEquals(null, SharedArtworkHandoff.peek(item.id))
+            assertFalse(scope.isTransitionActive)
+            return@runComposeUiTest
+        }
+        val handoff = requireNotNull(SharedArtworkHandoff.peek(item.id))
+        assertEquals(key, handoff.sharedElementKey)
+        assertEquals(art.path, handoff.url)
+        assertTrue(scope.isTransitionActive, "no shared artwork on push")
+        val opening = requireNotNull(artworkTop()) { "empty push" }
+        assertTrue(opening in 1 until start, "expected one moving image between home and detail, got $opening")
+        loaded.value = true
+        mainClock.advanceTimeBy(64)
+        assertTrue(scope.isTransitionActive, "loading broke the match")
+        if (wide && type == MediaType.EPISODE) {
+            assertTrue(onAllNodesWithText(seriesName).fetchSemanticsNodes().isEmpty(), "body mounted during travel")
+        }
+        if (!earlyBack) {
+            mainClock.advanceTimeBy(336)
+            assertFalse(scope.isTransitionActive, "artwork still moving after navigation settled")
+            if (wide && type == MediaType.EPISODE) {
+                assertTrue(onAllNodesWithText(seriesName).fetchSemanticsNodes().isNotEmpty(), "missing detail body")
+            }
+            if (type != MediaType.EPISODE) {
+                assertTrue(requireNotNull(artworkTop()) < opening)
+            }
+        }
+
+        detail.value = false
+        mainClock.advanceTimeBy(96)
+        assertTrue(scope.isTransitionActive, "no shared artwork on pop")
+        val returning = requireNotNull(artworkTop()) { "empty pop" }
+        assertTrue(returning in 1 until start, "expected moving artwork, got $returning")
+        mainClock.advanceTimeBy(400)
+        assertFalse(scope.isTransitionActive)
+        assertEquals(start, artworkTop(), "did not land on the tapped tile")
+    }
+
+    private fun ComposeUiTest.artworkTop(): Int? {
+        val pixels = onRoot().captureToImage().toPixelMap()
+        for (y in 0 until pixels.height) {
+            for (x in 0 until pixels.width step 4) {
+                val c = pixels[x, y]
+                if (c.red - c.green > 0.35f && c.blue - c.green > 0.35f && c.alpha > 0.35f) return y
+            }
+        }
+        return null
+    }
+}

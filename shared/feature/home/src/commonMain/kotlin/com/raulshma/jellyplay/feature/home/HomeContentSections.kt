@@ -559,10 +559,15 @@ internal fun HomeContentList(
         // SectionHeader.
         val headerModifier = if (state.core.homeBackdropEnabled) Modifier else flatBackgroundModifier
 
-        // One shared-scalar reveal for the whole feed on first data arrival
-        // (this branch only composes once sections exist). Cells composed
-        // later during scroll just read the settled 1f and render instantly.
-        val feedEntrance = rememberDetailEntrance()
+        // Reveal on first data arrival only. Replaying the feed translation
+        // on back would move the target underneath the returning artwork.
+        var feedShown by rememberSaveable { mutableStateOf(false) }
+        val revealFeed = remember { !feedShown }
+        val feedEntrance = if (revealFeed) {
+            LaunchedEffect(Unit) { feedShown = true }
+            val progress = rememberDetailEntrance()
+            Modifier.detailEntrance(progress = { progress.value })
+        } else Modifier
 
         // ONE derivedStateOf over the layout info checks whether the visible
         // item keys actually changed before allocating a new Set — avoiding a
@@ -600,7 +605,7 @@ internal fun HomeContentList(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .detailEntrance(progress = { feedEntrance.value })
+                .then(feedEntrance)
                 // Desktop: mouse drag scrolls the page (the wheel already does
                 // via the built-in scrollable; drag is touch-only there).
                 .mouseScroll(listState, Orientation.Vertical),
@@ -1232,6 +1237,7 @@ private fun HomeSectionJellyPlayRow(
         )
     }
     JellyPlayHomeRow(
+        sectionId = ctx.section.id,
         title = ctx.title,
         entries = ctx.section.jellyPlayRowEntries,
         // Artwork-backed lambdas are remembered ONCE per arm off the bundle's
@@ -1359,6 +1365,7 @@ private fun HomeSectionOfflinePosterRow(
         )
     }
     OfflineHomeMediaRow(
+        sectionId = ctx.section.id,
         title = sectionTitle,
         items = offlineItems,
         onItemClick = rowItemClick,
@@ -1429,6 +1436,7 @@ private fun HomeSectionOfflineWideRow(
         )
     }
     ContinueWatchingRow(
+        sectionId = ctx.section.id,
         title = sectionTitle,
         items = offlineItems,
         toMediaItem = { it.toMediaItem() },
@@ -1471,6 +1479,7 @@ private fun HomeSectionOnlineWideRow(
         )
     }
     ContinueWatchingRow(
+        sectionId = ctx.section.id,
         title = sectionTitle,
         items = section.items,
         toMediaItem = { it },
@@ -1547,6 +1556,7 @@ private fun HomeSectionOnlinePosterRow(
         derivedStateOf { diceRowId != null && diceRowId in spinners.rollingDiscoverRowIds }
     }
     HomeMediaRow(
+        sectionId = ctx.section.id,
         title = sectionTitle,
         items = section.items,
         imageUrlBuilder = rememberHomePosterUrl(renderInputs.artwork),

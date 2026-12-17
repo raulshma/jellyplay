@@ -2,15 +2,23 @@ package com.raulshma.jellyplay.core.ui.components
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
-import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
-import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
+import com.raulshma.jellyplay.core.designsystem.theme.sharedArtworkBoundsSpec
+import com.raulshma.jellyplay.core.designsystem.theme.sharedArtworkExitSpec
 import com.raulshma.jellyplay.core.model.seerr.SeerrMediaKind
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -33,12 +41,8 @@ val LocalAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> 
 @Composable
 expect fun currentNavAnimatedContentScope(): AnimatedContentScope
 
-/**
- * [SharedArtworkHandoff] key for wide-card → detail-backdrop cache handoffs
- * (`"backdrop_<itemId>"`), distinct from `"poster_<itemId>"` and the bare
- * `itemId` poster handoff key so the two slots never collide.
- */
-fun backdropSharedElementKey(itemId: String): String = "backdrop_$itemId"
+/** Scope a home source to its stable lazy section, including on a restored back stack. */
+fun homeArtworkKey(sectionId: String, itemId: String): String = "home_${sectionId.length}_${sectionId}_$itemId"
 
 /**
  * Shared-element / [SharedArtworkHandoff] key for Seerr poster → [SeerrDetailScreen]
@@ -64,37 +68,49 @@ fun seerrPosterSharedElementKey(
 }
 
 @Composable
-private fun rememberSharedBoundsLevel(): MotionLevel =
-    if (LocalReducedMotion.current) {
-        MotionLevel.INSTANT
-    } else {
-        LocalThemeAppearance.current.motion.level
-    }
+fun artworkTransitionsEnabled(): Boolean =
+    LocalSharedTransitionScope.current != null && LocalAnimatedVisibilityScope.current != null && !isMotionSuppressed()
 
 /**
- * Builds the shared-element modifier for a card image when both transition
- * scopes are present in the composition, otherwise returns [Modifier] so the
- * caller composes unchanged (e.g. under Performance Mode, where
- * [LocalSharedTransitionScope] is null). Centralises the opt-in so callers
- * don't each need [ExperimentalSharedTransitionApi].
- *
- * Pass the same [key] to the source and destination of a transition
- * (e.g. `"poster_${item.id}"`) so the bounds morph between them.
+ * A direct artwork match paints just the incoming image. When a card and its
+ * destination use different art, share the bounds and dissolve the two images
+ * instead. Remeasuring the image alone keeps ContentScale.Crop centered at
+ * every aspect ratio without resizing the card, its badges or the detail text.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun rememberSharedElementModifier(key: String?): Modifier {
-    if (key == null) return Modifier
-    val sharedTransitionScope = LocalSharedTransitionScope.current ?: return Modifier
-    val animatedVisibilityScope = LocalAnimatedVisibilityScope.current ?: return Modifier
-    // Bounds token (ADR-0025 decision 6): the morph rides the dial's
-    // shared-element bounds spec, collapsing to snap under suppression.
-    val boundsLevel = rememberSharedBoundsLevel()
-    return with(sharedTransitionScope) {
-        Modifier.sharedElement(
-            rememberSharedContentState(key = key),
-            animatedVisibilityScope = animatedVisibilityScope,
-            boundsTransform = { _, _ -> sharedElementBoundsSpec(boundsLevel) },
-        )
+fun rememberSharedElementModifier(
+    key: String?,
+    crossfade: Boolean = false,
+    overlayShape: Shape = RectangleShape,
+    renderInOverlay: Boolean = true,
+): Modifier {
+    if (key == null || isMotionSuppressed()) return Modifier
+    val scope = LocalSharedTransitionScope.current ?: return Modifier
+    val visibility = LocalAnimatedVisibilityScope.current ?: return Modifier
+    val level = LocalThemeAppearance.current.motion.level
+    return with(scope) {
+        val state = rememberSharedContentState(key)
+        val clip = remember(scope, overlayShape) { OverlayClip(overlayShape) }
+        if (crossfade) {
+            val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            Modifier.sharedBounds(
+                state,
+                animatedVisibilityScope = visibility,
+                boundsTransform = { _, _ -> sharedArtworkBoundsSpec(level) },
+                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                enter = if (renderInOverlay) fadeIn(animationSpec = effects) else EnterTransition.None,
+                exit = if (renderInOverlay) fadeOut(animationSpec = sharedArtworkExitSpec(level)) else ExitTransition.None,
+                renderInOverlayDuringTransition = renderInOverlay,
+                clipInOverlayDuringTransition = clip,
+            )
+        } else {
+            Modifier.sharedElement(
+                state,
+                animatedVisibilityScope = visibility,
+                boundsTransform = { _, _ -> sharedArtworkBoundsSpec(level) },
+                clipInOverlayDuringTransition = clip,
+            )
+        }
     }
 }

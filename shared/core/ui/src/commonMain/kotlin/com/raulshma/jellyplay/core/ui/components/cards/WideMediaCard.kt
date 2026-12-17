@@ -131,6 +131,7 @@ fun WideMediaCard(
     clipToShape: Boolean = false,
     bookProgressFractionOverride: Float? = null,
     trickplayPeek: TrickplayPeekTile? = null,
+    sharedElementKey: String = "backdrop_${item.id}",
 ) {
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current
@@ -188,22 +189,21 @@ fun WideMediaCard(
         wideCardHandoffUrl(item = item, backdropUrl = backdropUrl, imageUrl = imageUrl)
     }
 
+    val fallbackUrls = remember(backdropUrl, imageUrl, handoffUrl) {
+        wideCardFallbackUrls(backdropUrl, imageUrl, handoffUrl)
+    }
+    val key = sharedElementKey.takeIf { artworkTransitionsEnabled() }
+    val artwork = rememberCardArtwork(item.id, key, handoffUrl, fallbackUrls)
     MediaCardScaffold(
         onClick = {
-            SharedArtworkHandoff.clear(item.id)
-            if (wideCardMatchesDetailBackdrop(item = item, backdropUrl = backdropUrl)) {
-                SharedArtworkHandoff.put(
-                    backdropSharedElementKey(item.id),
-                    SharedArtworkHandoff.Entry(
-                        url = handoffUrl,
-                        decodeSize = wideDecodeSize,
-                    ),
-                )
-            } else {
-                SharedArtworkHandoff.clear(backdropSharedElementKey(item.id))
-            }
+            artwork.handOff(
+                item, key, wideDecodeSize, SharedArtworkHandoff.Target.BACKDROP,
+                matchesBackdrop = wideCardMatchesDetailBackdrop(item, backdropUrl),
+            )
             onClick()
         },
+        sharedElementKey = key,
+        crossfadeSharedArtwork = true,
         image = { imageModifier ->
             // One render pipeline for online and offline cards alike: the
             // backdrop fills the 16:9 frame (Crop) and falls back to the
@@ -223,28 +223,14 @@ fun WideMediaCard(
                 // full-width morph rect for the pop journey's first frames,
                 // after Home's fresh recomposition reset this painter.
                 url = handoffUrl,
-                fallbackUrls = remember(backdropUrl, imageUrl, handoffUrl) {
-                    wideCardFallbackUrls(backdropUrl, imageUrl, handoffUrl)
-                },
+                fallbackUrls = fallbackUrls,
                 contentDescription = item.name,
                 blurHash = item.blurHashes.backdrop,
-                // Self-seed from Coil's memory cache: this tile's own request
-                // key, derived by the one-definition contract. On the pop
-                // journey's fresh recomposition the cached bitmap paints as
-                // the placeholder from the first frame instead of dropping
-                // to the BlurHash under the morphing rect; a cold miss keeps
-                // the BlurHash exactly as before.
-                placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
-                    url = handoffUrl,
-                    size = wideDecodeSize,
-                ),
+                placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
+                onImageLoaded = if (key != null && fallbackUrls.isNotEmpty()) artwork.onLoaded else null,
                 modifier = imageModifier,
                 contentScale = ContentScale.Crop,
                 crossfade = false,
-                // Aspect-correct decode bounds shared with DetailBackdrop's
-                // placeholderMemoryCacheKey handoff (wideCardDecodeSize, ~2×
-                // density of the tier's base wide-card width): without a
-                // shared key the detail backdrop drops to blurHash on tap.
                 size = wideDecodeSize,
             )
         },

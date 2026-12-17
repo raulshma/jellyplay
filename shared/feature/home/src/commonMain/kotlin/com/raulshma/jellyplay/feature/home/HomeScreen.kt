@@ -761,11 +761,12 @@ private fun MainHomeContent(
     // (mint ↔ salmon) while the bottom nav — outside this wrapper — kept
     // the app scheme. Leaving Home disposes this composition, so re-entry
     // re-seeds from whatever hero is then featured.
-    var themedBackdropUrl by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(heroController.backdropUrl) {
-        if (themedBackdropUrl.isNullOrBlank()) {
-            themedBackdropUrl = heroController.backdropUrl
-        }
+    // Seed synchronously on return so a cached palette applies before the
+    // feed is measured. A cold visit still waits for the first candidate.
+    var themedBackdropUrl by remember { mutableStateOf(heroController.backdropUrl) }
+    if (themedBackdropUrl.isNullOrBlank()) {
+        val firstBackdrop = heroController.backdropUrl
+        LaunchedEffect(firstBackdrop) { themedBackdropUrl = firstBackdrop }
     }
     ArtworkThemeWrapper(
         imageUrl = themedBackdropUrl,

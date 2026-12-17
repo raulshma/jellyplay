@@ -43,6 +43,9 @@ kotlin {
         }
         // (kotlin("test") comes from the convention plugin.)
         getByName("jvmTest").dependencies {
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
+            implementation(compose.desktop.currentOs)
             implementation(libs.coroutines.test)
             implementation(libs.mockk)
             // The shared FakeUserDataMutator double (test-scoped only — see

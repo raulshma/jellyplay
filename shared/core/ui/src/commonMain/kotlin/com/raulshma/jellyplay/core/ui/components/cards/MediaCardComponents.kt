@@ -72,7 +72,6 @@ import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import coil3.compose.LocalPlatformContext
-import coil3.size.Size as CoilSize
 import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -83,6 +82,7 @@ import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.image.PhotoFolderPoster
 import com.raulshma.jellyplay.core.ui.image.mediaImageUrl
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
@@ -312,14 +312,6 @@ private fun posterPlaceholderIcon(type: MediaType): ImageVector = when (type) {
     else -> Tabler.Outline.Movie
 }
 
-/**
- * The portrait detail hero poster's decode bounds — MUST mirror
- * `DetailHeroPoster`'s `MediaImage` size in feature:details, so the
- * tap-time preload lands in the same Coil memory-cache entry the
- * destination's first request reads.
- */
-internal val PosterCardDetailDecodeSize = CoilSize(480, 600)
-
 @Composable
 fun PosterCard(
     item: MediaItem,
@@ -335,6 +327,7 @@ fun PosterCard(
     blurHash: String? = null,
     onPlayClick: (() -> Unit)? = null,
     sharedElementKey: String? = null,
+    showsItemOwnPoster: Boolean = true,
     photoFolderChildImageUrls: List<String> = emptyList(),
     clipToShape: Boolean = false,
     showEpisodeSeriesBadge: Boolean = false,
@@ -442,32 +435,20 @@ fun PosterCard(
         remember(item, controller) { { controller.show(item) } }
     }
 
-    // The tile's decode bounds, resolved once so the tap-time handoff (below)
-    // records the exact size this tile requested — the detail destination's
-    // placeholder cache key must reproduce it byte-for-byte, aspect included
-    // (masonry tiles decode at the item's intrinsic ratio, not 2:3).
     val posterDecodeSize = rowCardDecodeSize(width = 360, aspectRatio = aspectRatio)
-    val platformContext = LocalPlatformContext.current
+    val key = sharedElementKey?.takeIf { artworkTransitionsEnabled() }
+    val artwork = rememberCardArtwork(item.id, key, imageUrl, fallbackUrls)
+    // A book may land on a full-bleed cover. A series or fallback image
+    // can differ from the loaded poster. Keep the same mode on both ends.
+    val target = if (isBook || !showsItemOwnPoster || fallbackUrls.isNotEmpty()) {
+        SharedArtworkHandoff.Target.CROSSFADE_POSTER
+    } else {
+        SharedArtworkHandoff.Target.POSTER
+    }
 
     MediaCardScaffold(
-        // Tap-time artwork handoff + destination-decode prefetch (shared-
-        // element journeys only): stash this tile's exact URL/decode size so
-        // the detail poster can paint the tile's cached bitmap from its
-        // first frame, and preload the destination's 480×600 decode while
-        // the nav transition runs. Ungated cards (no shared key) navigate
-        // exactly as before.
         onClick = {
-            if (sharedElementKey != null) {
-                SharedArtworkHandoff.clear(backdropSharedElementKey(item.id))
-                SharedArtworkHandoff.put(
-                    item.id,
-                    SharedArtworkHandoff.Entry(
-                        url = imageUrl,
-                        decodeSize = posterDecodeSize,
-                    ),
-                )
-                prefetchSharedArtwork(platformContext, imageUrl, PosterCardDetailDecodeSize)
-            }
+            artwork.handOff(item, key, posterDecodeSize, target)
             onClick()
         },
         image = { imageModifier ->
@@ -481,6 +462,8 @@ fun PosterCard(
                 MediaImage(
                     url = imageUrl,
                     fallbackUrls = fallbackUrls,
+                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
+                    onImageLoaded = if (key != null && fallbackUrls.isNotEmpty()) artwork.onLoaded else null,
                     contentDescription = item.name,
                     blurHash = blurHash,
                     placeholderIcon = posterPlaceholderIcon(item.mediaType),
@@ -508,7 +491,8 @@ fun PosterCard(
                 contentDescription = stringResource(if (isBook) Res.string.core_ui_read else Res.string.core_ui_play),
             )
         },
-        sharedElementKey = sharedElementKey,
+        sharedElementKey = key,
+        crossfadeSharedArtwork = target.crossfade,
         scrim = gradientBrush?.let { CardScrim(brush = it) },
         previewFactory = previewFactory,
         onLongPress = onQuickActionsLongPress,

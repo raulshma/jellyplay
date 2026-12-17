@@ -176,11 +176,26 @@ fun defaultContentSizeSpec() = MaterialTheme.motionScheme.defaultSpatialSpec<Int
  * keeps the former deliberate overslide curve; EXPRESSIVE lengthens it on
  * the emphasized easing; INSTANT snaps.
  */
-fun sharedAxisSpec(level: MotionLevel): FiniteAnimationSpec<IntOffset> = when (level) {
-    MotionLevel.INSTANT -> snap()
-    MotionLevel.RESTRAINED -> tween(durationMillis = 300, easing = OverslideEasing)
-    MotionLevel.EXPRESSIVE -> tween(durationMillis = 380, easing = ExpressiveEmphasizedEasing)
-}
+fun sharedAxisSpec(level: MotionLevel): FiniteAnimationSpec<IntOffset> = sharedAxisTravel(level)
+
+/**
+ * Navigation artwork travels on the screen's clock. A spring can overshoot
+ * the edge of a row and keep the image above the screen after the slide ends.
+ * Standalone transforms (e.g. the audio player) retain the spring below.
+ */
+fun sharedArtworkBoundsSpec(level: MotionLevel): FiniteAnimationSpec<androidx.compose.ui.geometry.Rect> =
+    sharedAxisTravel(level)
+
+/** Keep the outgoing tile legible until the incoming image has moved under it. */
+fun sharedArtworkExitSpec(level: MotionLevel): FiniteAnimationSpec<Float> =
+    sharedAxisTravel(level, FastOutSlowInEasing)
+
+private fun <T> sharedAxisTravel(level: MotionLevel, easing: Easing? = null): FiniteAnimationSpec<T> =
+    when (level) {
+        MotionLevel.INSTANT -> snap()
+        MotionLevel.RESTRAINED -> tween(durationMillis = 300, easing = easing ?: OverslideEasing)
+        MotionLevel.EXPRESSIVE -> tween(durationMillis = 380, easing = easing ?: ExpressiveEmphasizedEasing)
+    }
 
 /**
  * Spring for the modal vertical slide (ADR-0025 decision 8): calm settle

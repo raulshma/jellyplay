@@ -163,6 +163,7 @@ fun MediaCardScaffold(
     cardWidth: Dp? = null,
     play: PlayAffordance? = null,
     sharedElementKey: String? = null,
+    crossfadeSharedArtwork: Boolean = false,
     scrim: CardScrim? = null,
     border: AnimatedCardBorder? = null,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -198,9 +199,12 @@ fun MediaCardScaffold(
     val spoilerSafe = remember(cardPrefs) { spoilerSafeCardState(cardPrefs) }
     val effectiveShowProgress = showProgress && spoilerSafe.showProgress
 
-    // Shared-element transition: wrap the image when a key and both scopes are
-    // present (same-aspect poster/photo morphs; wide cards ride shared-axis).
-    val sharedImageModifier = rememberSharedElementModifier(key = sharedElementKey)
+    // Parent clips do not apply in the transition overlay.
+    val sharedImageModifier = rememberSharedElementModifier(
+        key = sharedElementKey,
+        crossfade = crossfadeSharedArtwork,
+        overlayShape = cardShape,
+    )
 
     val imageModifier = Modifier
         .then(sharedImageModifier)

@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,8 +41,6 @@ import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
-import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
-import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
 import com.raulshma.jellyplay.core.ui.components.rememberCardPosterShape
 import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
@@ -51,7 +48,6 @@ import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import androidx.compose.ui.ExperimentalComposeUiApi
 
 /**
  * Landscape (two-column) layout: poster + action buttons in the left rail, body
@@ -76,24 +72,12 @@ internal fun DetailBodyLandscape(
     isExpanded: Boolean,
     item: MediaItem?,
     promotedActions: List<MediaOption> = emptyList(),
-    disablePosterSharedElement: Boolean = false,
+    posterHandoff: SharedArtworkHandoff.Entry? = null,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isTv = com.raulshma.jellyplay.core.ui.tv.LocalTvMode.current
-    val detail = state.core.detail
-    // Card→detail morph (decision 6), landscape twin of the portrait hero
-    // poster: when shared elements are live the rail poster renders ungated
-    // from the first frame (its entrance IS the morph) — gated on
-    // `contentVisible` it composed after the nav transition ended and the
-    // morph window was missed (device pass 2026-12-14 finding 1). Corner
-    // shape resolves through the card scaffold's own resolver so the morph
-    // landing does not snap the radius.
-    val handoff = remember(state.itemId) { SharedArtworkHandoff.peek(state.itemId) }
-    val sharedEnabled = LocalSharedTransitionScope.current != null &&
-        LocalAnimatedVisibilityScope.current != null &&
-        handoff != null &&
-        !disablePosterSharedElement
-    val landscapePosterShape = rememberCardPosterShape()
+    val detail = state.core.detail.takeIf { contentVisible }
+    val sharedEnabled = posterHandoff != null
 
     Row(
         modifier = Modifier
@@ -115,30 +99,15 @@ internal fun DetailBodyLandscape(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Prefer the on-disk poster (DetailAssets.posterPath) for a
-                    // LOCAL origin before the server fallback; the loaded item's
-                    // id IS state.itemId, so the resolver tags the URL with the
-                    // item's own Primary tag. Pre-load, the tap handoff URL
-                    // (the tile's exact request string) or the untagged
-                    // id-level URL stands in so the morph paints a real bitmap
-                    // from the first frame.
-                    val posterImageUrl = state.core.assets.posterPath
-                        ?: item?.let { callbacks.artwork.urls.poster(it) }
-                        ?: handoff?.url
-                        ?: callbacks.artwork.urls.posterFor(item, state.itemId)
                     val poster: @Composable () -> Unit = {
                         DetailPoster(
-                            itemId = state.itemId,
-                            primaryBlurHash = item?.blurHashes?.primary,
-                            getImageUrl = { posterImageUrl },
-                            posterWidth = 220.dp,
-                            posterHeight = 330.dp,
-                            contentAlphaState = scrollState.contentAlphaState,
-                            sharedElementKey = if (sharedEnabled) "poster_${state.itemId}" else null,
-                            smoothShape = landscapePosterShape,
-                            decodeWidth = 660,
-                            decodeHeight = 990,
-                            handoffDecodeSize = handoff?.decodeSize,
+                            state = state,
+                            callbacks = callbacks,
+                            item = item,
+                            scrollState = scrollState,
+                            handoff = posterHandoff,
+                            decodeSize = coil3.size.Size(660, 990),
+                            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
                         )
                     }
                     if (posterFadesIn) {
@@ -191,56 +160,39 @@ internal fun DetailBodyLandscape(
     }
 }
 
-/**
- * The shared-transition-aware poster used by the landscape left rail. Kept here
- * (not inlined) so the `ExperimentalSharedTransitionApi` opt-in is scoped to
- * one call site.
- */
-@OptIn(ExperimentalComposeUiApi::class)
+/** The same image, clip and handoff for the compact hero and landscape rail. */
 @Composable
-private fun DetailPoster(
-    itemId: String,
-    primaryBlurHash: String?,
-    getImageUrl: (String) -> String,
-    posterWidth: androidx.compose.ui.unit.Dp,
-    posterHeight: androidx.compose.ui.unit.Dp,
-    /** Snapshot-read content fade; read inside the graphicsLayer below. */
-    contentAlphaState: State<Float>,
-    sharedElementKey: String?,
-    smoothShape: androidx.compose.ui.graphics.Shape,
-    decodeWidth: Int,
-    decodeHeight: Int,
-    /** The tapped tile's decode bounds (tap handoff), for the placeholder key. */
-    handoffDecodeSize: coil3.size.Size? = null,
+internal fun DetailPoster(
+    state: DetailContentState,
+    callbacks: DetailContentCallbacks,
+    item: MediaItem?,
+    scrollState: DetailScrollState,
+    handoff: SharedArtworkHandoff.Entry?,
+    decodeSize: coil3.size.Size,
+    modifier: Modifier,
 ) {
-    val sharedPosterModifier = rememberSharedElementModifier(sharedElementKey)
-    val sharedEnabled = sharedElementKey != null &&
-        LocalSharedTransitionScope.current != null &&
-        LocalAnimatedVisibilityScope.current != null
-    // The list→detail handoff (the portrait header poster's rationale): the
-    // grid tile decoded this same poster URL at 360×540, so its memory-cache
-    // key becomes the placeholder while this larger rail decode runs.
+    val url = state.core.assets.posterPath
+        ?: item?.let { callbacks.artwork.urls.poster(it) }
+        ?: handoff?.url
+        ?: callbacks.artwork.urls.posterFor(item, state.itemId)
+    val shape = rememberCardPosterShape()
     MediaImage(
-        url = getImageUrl(itemId),
+        url = url,
         contentDescription = null,
-        blurHash = primaryBlurHash,
-        placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(
-            url = getImageUrl(itemId),
-            size = handoffDecodeSize ?: coil3.size.Size(360, 540),
-        ),
-        // posterWidth × 3× decode width; 2/3 aspect → proportional height.
-        // Avoids under-sized decode (blur on TV) and over-sized decode (memory
-        // waste on phone) from the default size.
-        size = coil3.size.Size(decodeWidth, decodeHeight),
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(2f / 3f)
-            .clip(smoothShape)
-            // Ungated while shared elements are live (see DetailBodyLandscape):
-            // the morph is the entrance, so the load-gated content alpha must
-            // not fade the poster in over it.
-            .graphicsLayer { alpha = if (sharedEnabled) 1f else contentAlphaState.value }
-            .then(sharedPosterModifier),
+        blurHash = item?.blurHashes?.primary,
+        placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(handoff?.url ?: url),
+        size = decodeSize,
+        crossfade = handoff == null || handoff.url != url,
+        modifier = modifier
+            .clip(shape)
+            .graphicsLayer { alpha = if (handoff != null) 1f else scrollState.contentAlphaState.value }
+            .then(
+                rememberSharedElementModifier(
+                    key = handoff?.sharedElementKey,
+                    crossfade = handoff?.target?.crossfade == true,
+                    overlayShape = shape,
+                ),
+            ),
         contentScale = ContentScale.Crop,
     )
 }

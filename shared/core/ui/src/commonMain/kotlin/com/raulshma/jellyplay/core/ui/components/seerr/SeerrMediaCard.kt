@@ -52,6 +52,9 @@ import com.raulshma.jellyplay.core.model.seerr.isPending
 import com.raulshma.jellyplay.core.model.seerr.isProcessing
 
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
+import com.raulshma.jellyplay.core.ui.components.artworkTransitionsEnabled
+import com.raulshma.jellyplay.core.ui.components.rememberCardArtwork
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
@@ -110,15 +113,18 @@ fun SeerrMediaCard(
         }
     } else null
 
+    val key = sharedElementKey?.takeIf { artworkTransitionsEnabled() }
+    val itemKey = seerrPosterSharedElementKey(item.id, item.mediaType)
+    val artwork = rememberCardArtwork(itemKey, key, imageUrl.orEmpty())
     MediaCardScaffold(
         onClick = {
-            if (sharedElementKey != null && !imageUrl.isNullOrBlank()) {
+            if (key != null && !imageUrl.isNullOrBlank()) {
                 SharedArtworkHandoff.put(
-                    seerrPosterSharedElementKey(item.id, item.mediaType),
+                    itemKey,
                     SharedArtworkHandoff.Entry(
                         url = imageUrl,
                         decodeSize = SeerrPosterDecodeSize,
-                        sharedElementKey = sharedElementKey,
+                        sharedElementKey = key,
                     ),
                 )
             }
@@ -128,6 +134,7 @@ fun SeerrMediaCard(
             if (imageUrl != null) {
                 MediaImage(
                     url = imageUrl,
+                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
                     contentDescription = item.displayName,
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop,
@@ -157,7 +164,7 @@ fun SeerrMediaCard(
         aspectRatio = 2f / 3f,
         enabled = !isLoading,
         clipToShape = clipToShape,
-        sharedElementKey = sharedElementKey,
+        sharedElementKey = key,
         titleColor = if (isLoading) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         previewFactory = previewFactory,
         overlays = {
