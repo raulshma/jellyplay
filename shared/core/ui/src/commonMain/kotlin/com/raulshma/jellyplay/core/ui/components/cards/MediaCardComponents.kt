@@ -448,7 +448,7 @@ fun PosterCard(
 
     MediaCardScaffold(
         onClick = {
-            artwork.handOff(item, key, posterDecodeSize, target)
+            artwork.handOff(posterDecodeSize, item, target)
             onClick()
         },
         image = { imageModifier ->
@@ -463,7 +463,7 @@ fun PosterCard(
                     url = imageUrl,
                     fallbackUrls = fallbackUrls,
                     placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
-                    onImageLoaded = if (key != null && fallbackUrls.isNotEmpty()) artwork.onLoaded else null,
+                    onDisplayedUrlChanged = if (key != null) artwork.onDisplayedUrlChanged else null,
                     contentDescription = item.name,
                     blurHash = blurHash,
                     placeholderIcon = posterPlaceholderIcon(item.mediaType),
@@ -491,7 +491,7 @@ fun PosterCard(
                 contentDescription = stringResource(if (isBook) Res.string.core_ui_read else Res.string.core_ui_play),
             )
         },
-        sharedElementKey = artwork.activeKey(key),
+        sharedElementKey = artwork.activeKey(),
         crossfadeSharedArtwork = target.crossfade,
         scrim = gradientBrush?.let { CardScrim(brush = it) },
         previewFactory = previewFactory,

@@ -22,6 +22,8 @@ internal data class DetailSession(
     val itemId: String,
     val seriesId: String? = null,
     val detail: MediaDetail? = null,
+    /** Remote discovery permits this theme. Only the resumed screen may play it. */
+    val themeSourceId: String? = null,
     val seasons: List<MediaItem> = emptyList(),
     val episodes: Map<String, List<MediaItem>> = emptyMap(),
     val sortedEpisodes: List<MediaItem> = emptyList(),

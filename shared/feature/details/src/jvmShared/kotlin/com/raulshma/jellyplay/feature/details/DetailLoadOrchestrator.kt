@@ -116,7 +116,7 @@ internal class DetailLoadOrchestrator(
      * local subtitles, the download/sync attachment, and capabilities.
      * [load] collects its [DetailLoadState] stream and reduces each emission
      * into the content state; remote-only subordinate work (Seerr, Sonarr,
-     * theme music, similar/collection items) fires off the resolved snapshot.
+     * similar/collection items) fires off the resolved snapshot.
      */
     private val mediaDetailProvider: MediaDetailProvider,
     /** The item-attached extras + provider-id reads (special features, trailers, ThemeVideo, the upcoming strip). */
@@ -133,7 +133,6 @@ internal class DetailLoadOrchestrator(
     private val tmdbApiClient: com.raulshma.jellyplay.core.network.api.TmdbApiClient?,
     /** The appearance store behind the awards badge toggle (nullable — an OFF toggle). */
     private val appearanceStore: com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore?,
-    private val themeMusicPlayer: DetailThemeMusic,
     /** The book-only seams ([DetailBookArms]) — the TOC cache, marks, prober. */
     private val bookArms: DetailBookArms,
     /** The engine store (the persisted remote stream selection applied on a new resolution). */
@@ -461,7 +460,7 @@ internal class DetailLoadOrchestrator(
      *    target, then recomputes it — for both origins, since a LOCAL series
      *    carries the same loaded episode data and should expose the same
      *    Play/Resume/Next up target. For a REMOTE origin, additionally fires the
-     *    remote-only subordinate work (similar/collection items, theme music,
+     *    remote-only subordinate work (similar/collection items,
      *    Sonarr resolution, Seerr discovery) exactly once per resolution. For a
      *    LOCAL origin no remote coroutines start.
      * 2. **Attachment tick** (same generation): updates ONLY detailContext,
@@ -492,7 +491,9 @@ internal class DetailLoadOrchestrator(
 
         // Publish the resolved session to the action helpers (command-time
         // reads now see the full content snapshot).
+        val inputs = DetailEnrichmentInputs(itemId, snapshot)
         session.value = DetailSession(
+            themeSourceId = if (inputs.remoteDiscoveryAllowed) detail.item.seriesId ?: itemId else null,
             itemId = itemId,
             seriesId = currentSeriesId,
             detail = detail,
@@ -549,7 +550,7 @@ internal class DetailLoadOrchestrator(
         // Declared enrichment fan-out: the subordinate loads below the core
         // resolution, as an ordered declaration list (see [enrichments] for
         // the gate table and what deliberately stayed inline).
-        runEnrichments(itemId, snapshot)
+        runEnrichments(inputs)
         // Book extras (TOC cache + marks counts) ride their own observe job —
         // cache-first, with the local-file probe as the never-opened fallback.
         // DELIBERATELY NOT a [DetailEnrichment] declaration: its entry must
@@ -788,8 +789,6 @@ internal class DetailLoadOrchestrator(
     }
 
     private val ambientRoles = object : DetailAmbientRoles {
-        override fun playThemeMusic(itemId: String) = themeMusicPlayer.playThemeFor(itemId)
-
         override suspend fun resolveArrServers(): Result<ArrServiceSummary> =
             remoteDiscovery.arrRepository.resolveServers()
 
@@ -825,7 +824,7 @@ internal class DetailLoadOrchestrator(
     }
 
     private val enrichments: List<DetailEnrichment> =
-        // The twelve state-feeding declarations moved verbatim into
+        // The state-feeding declarations moved verbatim into
         // DetailEnrichmentModules.kt (one module per arm family, evaluated
         // through the role adapters above); the section modules' arms stay
         // spliced between the registry's leading and trailing lists — the
@@ -881,8 +880,7 @@ internal class DetailLoadOrchestrator(
      * body's first suspension point. [DetailLoadGuard] stays the single
      * admission seam: every body re-checks it at its suspension-point writes.
      */
-    private fun runEnrichments(itemId: String, snapshot: MediaDetailSnapshot) {
-        val inputs = DetailEnrichmentInputs(itemId = itemId, snapshot = snapshot)
+    private fun runEnrichments(inputs: DetailEnrichmentInputs) {
         for (enrichment in enrichments) {
             if (!enrichment.gate(inputs)) continue
             scope.launch { enrichment.run(inputs) }

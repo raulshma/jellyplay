@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -167,6 +168,13 @@ fun MediaDetailScreen(
     // per-series notify toggle's first enable invokes it beside the config
     // write — the MainActivity cold-start prompt pattern, mirrored.
     val requestSeriesNotificationPermission = rememberSeriesNotificationPermissionRequest()
+
+    // Navigation keeps covered entries alive. Only the resumed destination owns
+    // the shared theme player and download progress refreshes.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onEvent(DetailUiEvent.Resumed)
+        onPauseOrDispose { viewModel.onEvent(DetailUiEvent.Paused) }
+    }
 
     LaunchedEffect(itemId) {
         viewModel.onEvent(DetailUiEvent.LoadItem(itemId))

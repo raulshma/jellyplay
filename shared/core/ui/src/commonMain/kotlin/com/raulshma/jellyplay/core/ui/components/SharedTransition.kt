@@ -69,7 +69,8 @@ fun seerrPosterSharedElementKey(
 
 @Composable
 fun artworkTransitionsEnabled(): Boolean =
-    LocalSharedTransitionScope.current != null && LocalAnimatedVisibilityScope.current != null && !isMotionSuppressed()
+    LocalSharedTransitionScope.current != null && LocalAnimatedVisibilityScope.current != null &&
+        !isMotionSuppressed() && !rememberImagesDataSaverActive()
 
 /**
  * A direct artwork match paints just the incoming image. When a card and its
@@ -85,7 +86,7 @@ fun rememberSharedElementModifier(
     overlayShape: Shape = RectangleShape,
     renderInOverlay: Boolean = true,
 ): Modifier {
-    if (key == null || isMotionSuppressed()) return Modifier
+    if (key == null || isMotionSuppressed() || rememberImagesDataSaverActive()) return Modifier
     val scope = LocalSharedTransitionScope.current ?: return Modifier
     val visibility = LocalAnimatedVisibilityScope.current ?: return Modifier
     val level = LocalThemeAppearance.current.motion.level

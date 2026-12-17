@@ -75,6 +75,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -289,7 +290,7 @@ class DetailViewModelEnrichmentsTest {
         pluginArms = pluginArms,
         appearanceStore = appearanceStore,
         arrProgressStore = arrProgressStore,
-    )
+    ).also { it.onEvent(DetailUiEvent.Resumed) }
 
     private fun stubProvider(
         itemId: String,
@@ -587,6 +588,41 @@ class DetailViewModelEnrichmentsTest {
         // the tick adopted the same generation and skipped the fan-out.
         coVerify(exactly = 1) { detailFeed.getSimilarItems("m3", limit = 12) }
         verify(exactly = 1) { themeMusicPlayer.playThemeFor(any()) }
+    }
+
+    @Test
+    fun nestedDetailRestartsParentThemeWithoutReloadingItsRows() = runTest(mainDispatcherRule.testDispatcher) {
+        for (id in listOf("parent", "child")) {
+            stubProvider(
+                id,
+                snapshot(
+                    origin = DetailOrigin.REMOTE,
+                    detail = MediaDetail(item = MediaItem(id = id, name = id, mediaType = MediaType.MOVIE)),
+                    remoteDiscoveryAllowed = true,
+                ),
+            )
+        }
+        viewModel.onEvent(DetailUiEvent.LoadItem("parent"))
+        advanceUntilIdle()
+        viewModel.onEvent(DetailUiEvent.Paused)
+        val child = buildViewModel()
+        child.onEvent(DetailUiEvent.LoadItem("child"))
+        advanceUntilIdle()
+        child.onEvent(DetailUiEvent.Paused)
+        viewModel.onEvent(DetailUiEvent.LoadItem("parent"))
+        viewModel.onEvent(DetailUiEvent.Resumed)
+        advanceUntilIdle()
+        child.onEvent(DetailUiEvent.Paused) // A late disposal must leave the restored parent alone.
+
+        io.mockk.verifyOrder {
+            themeMusicPlayer.playThemeFor("parent")
+            themeMusicPlayer.stop()
+            themeMusicPlayer.playThemeFor("child")
+            themeMusicPlayer.stop()
+            themeMusicPlayer.playThemeFor("parent")
+        }
+        verify(exactly = 2) { themeMusicPlayer.stop() }
+        coVerify(exactly = 1) { detailFeed.getSimilarItems("parent", limit = 12) }
     }
 
     // ── the themeMusic enrichment gate — the pref/mute matrix ────────
@@ -1196,7 +1232,11 @@ class DetailViewModelEnrichmentsTest {
                 ),
             )
             every { arrRepository.queue() } returns queue
-            coEvery { arrRepository.refreshQueue() } returns Result.success(Unit)
+            var refreshes = 0
+            coEvery { arrRepository.refreshQueue() } answers {
+                refreshes++
+                Result.success(Unit)
+            }
             val emptyStore = object : ArrProgressStore {
                 override val progress = MutableStateFlow(
                     emptyMap<String, com.raulshma.jellyplay.core.model.ArrItemProgress>(),
@@ -1226,12 +1266,27 @@ class DetailViewModelEnrichmentsTest {
 
             assertEquals(0.42f, vm.uiState.value.arrProgressFraction)
             assertEquals("00:01:00", vm.uiState.value.arrProgressTimeLeft)
-            coVerify(atLeast = 1) { arrRepository.refreshQueue() }
+            advanceTimeBy(15_001)
+            val beforePause = refreshes
+
+            vm.onEvent(DetailUiEvent.Paused)
+            advanceTimeBy(45_000)
+            val whilePaused = refreshes
+
+            vm.onEvent(DetailUiEvent.Resumed)
+            vm.onEvent(DetailUiEvent.Resumed)
+            advanceTimeBy(15_001)
+            val afterResume = refreshes
 
             queue.value = emptyList()
             runCurrent()
             runCurrent()
 
+            advanceTimeBy(30_000)
+            assertEquals(2, beforePause)
+            assertEquals(beforePause, whilePaused)
+            assertEquals(4, afterResume)
+            assertEquals(afterResume, refreshes)
             assertNull(vm.uiState.value.arrProgressFraction)
             assertNull(vm.uiState.value.arrProgressTimeLeft)
         }

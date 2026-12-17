@@ -59,6 +59,8 @@ import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.animation.NavTransitionKind
 import com.raulshma.jellyplay.core.ui.animation.toTransition
 import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
+import com.raulshma.jellyplay.core.ui.components.LocalImagesDataSaver
+import com.raulshma.jellyplay.core.ui.components.LocalNetworkMetered
 import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
 import com.raulshma.jellyplay.core.ui.components.PosterCard
 import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
@@ -197,6 +199,56 @@ class CardDetailTransitionTest {
         }
         waitUntil(timeoutMillis = 5000) { cache.keys.any { it.key.contains(art.name) } }
         assertTrue(cache[key] != null, "expected $key, received ${cache.keys.filter { it.key.contains(art.name) }}")
+    }
+
+    @Test
+    fun missingPosterAndBlockedBackdropNavigateWithoutSharingPlaceholders() = runComposeUiTest {
+        val item = MediaItem(id = "movie-id", name = "Movie", mediaType = MediaType.MOVIE)
+        val blocked = mutableStateOf(false)
+        val key = homeArtworkKey("row", item.id)
+        var clicks = 0
+        setContent {
+            SharedTransitionLayout {
+                CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                    AnimatedContent(Unit) {
+                        CompositionLocalProvider(
+                            LocalAnimatedVisibilityScope provides this,
+                            LocalImagesDataSaver provides blocked.value,
+                            LocalNetworkMetered provides true,
+                        ) {
+                            if (blocked.value) {
+                                WideMediaCard(
+                                    item = item,
+                                    imageUrl = art.path,
+                                    backdropUrl = art.path,
+                                    onClick = { clicks++ },
+                                    cardWidth = 160.dp,
+                                    surfaceScrimBrush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black)),
+                                    sharedElementKey = key,
+                                )
+                            } else {
+                                PosterCard(
+                                    item = item,
+                                    imageUrl = "${art.path}.missing",
+                                    onClick = { clicks++ },
+                                    sharedElementKey = key,
+                                    modifier = Modifier.width(120.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (dataSaver in listOf(false, true)) {
+            blocked.value = dataSaver
+            waitForIdle()
+            // A previous tap must not supply artwork for this failed request.
+            SharedArtworkHandoff.put(item.id, SharedArtworkHandoff.Entry(art.path, coil3.size.Size(64, 36), key))
+            onNode(hasClickAction()).performClick()
+            assertEquals(null, SharedArtworkHandoff.peek(item.id), "dataSaver=$dataSaver")
+        }
+        assertEquals(2, clicks)
     }
 
     @Test

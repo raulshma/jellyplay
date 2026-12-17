@@ -27,6 +27,10 @@ import com.raulshma.jellyplay.core.model.seerr.SeerrIssueType
  *   not commands.
  */
 sealed interface DetailUiEvent {
+    /** Navigation can keep loaded entries alive while another screen owns playback and polling. */
+    data object Resumed : DetailUiEvent
+    data object Paused : DetailUiEvent
+
     /** Loads (or re-navigates to) the item with [itemId] — screen entry and the error-state Retry. */
     data class LoadItem(val itemId: String) : DetailUiEvent
 

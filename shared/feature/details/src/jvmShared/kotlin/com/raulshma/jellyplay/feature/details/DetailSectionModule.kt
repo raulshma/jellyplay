@@ -373,14 +373,11 @@ internal interface DetailCollectionStripRoles {
 
 /**
  * The ambient side-effect roles: the arms whose "fetch" is a trigger rather
- * than a state payload — the theme-music start, the Sonarr/ARR server resolve
+ * than a state payload — the Sonarr/ARR server resolve
  * that latches the canManageSeries flag, and the Seerr companion discovery
  * trigger. Default no-op/success like the other batch-3 roles.
  */
 internal interface DetailAmbientRoles {
-
-    /** The theme-music player's start ([DetailThemeMusic.playThemeFor]) — the themeMusic arm. Defaults to no-op. */
-    fun playThemeMusic(itemId: String) {}
 
     /** The ARR servers resolve ([ArrRepository.resolveServers]) — the arrServerResolve arm. */
     suspend fun resolveArrServers(): Result<ArrServiceSummary> = Result.success(ArrServiceSummary())

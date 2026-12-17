@@ -94,17 +94,23 @@ class SharedArtworkHandoffTest {
         val first = homeArtworkKey("recent", item.id)
         val second = homeArtworkKey("next_up", item.id)
         assertNotEquals(first, second)
-        val poster = CardArtwork("poster")
-        poster.handOff(item, first, CoilSize(360, 540), SharedArtworkHandoff.Target.POSTER)
+        val poster = CardArtwork(item.id, first, "poster")
+        poster.handOff(CoilSize(360, 540), item)
+        assertNull(SharedArtworkHandoff.peek(item.id))
+        poster.onDisplayedUrlChanged("poster")
+        poster.handOff(CoilSize(360, 540), item)
         assertEquals(first, SharedArtworkHandoff.peek(item.id)?.sharedElementKey)
-        val wide = CardArtwork("backdrop")
-        wide.onLoaded("actual-fallback")
-        wide.handOff(item, second, CoilSize(520, 292), SharedArtworkHandoff.Target.BACKDROP, matchesBackdrop = true)
+        val wide = CardArtwork(item.id, second, "backdrop")
+        wide.onDisplayedUrlChanged("actual-fallback")
+        wide.handOff(CoilSize(520, 292), item, SharedArtworkHandoff.Target.BACKDROP, matchesBackdrop = true)
         val tapped = SharedArtworkHandoff.peek(item.id)!!
         assertEquals(second, tapped.sharedElementKey)
         assertEquals("actual-fallback", tapped.url)
         assertFalse(tapped.matchesBackdrop)
         assertEquals(1, SharedArtworkHandoff.size)
+        wide.onDisplayedUrlChanged(null)
+        wide.handOff(CoilSize(520, 292), item, SharedArtworkHandoff.Target.BACKDROP)
+        assertNull(SharedArtworkHandoff.peek(item.id))
     }
 
     @Test
