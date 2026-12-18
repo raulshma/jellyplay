@@ -164,10 +164,10 @@ fun ThemeAppearance.panelHairline(): BorderStroke? {
     val outline = borderScheme().outline
     val width = borders.panelHairlineWidth
     if (width == null) {
-        // Explicit customization NONE: a zero-width stroke (non-null) so
+        // Explicit customization NONE: a transparent stroke (non-null) so
         // legacy-fallback sites honour it instead of redrawing their border.
         if (!borders.panelHairlineExplicitNone) return null
-        return remember(outline) { BorderStroke(0.dp, outline) }
+        return remember { BorderStroke(0.dp, Color.Transparent) }
     }
     val alpha = borders.panelHairlineAlpha
     return remember(width, outline, alpha) {

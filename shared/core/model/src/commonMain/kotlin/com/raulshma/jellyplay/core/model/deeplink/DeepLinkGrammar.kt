@@ -195,7 +195,7 @@ object DeepLinkGrammar {
 
     // Detail and Up Next compare IDs with the SDK's lowercase, dashed UUIDs.
     // Keep opaque IDs (including non-Jellyfin links) unchanged.
-    private fun canonicalItemId(id: String): String = normalizeItemIdGuid(id)?.lowercase() ?: id
+    fun canonicalItemId(id: String): String = normalizeItemIdGuid(id)?.lowercase() ?: id
 
     /**
      * Parses a custom-scheme link from its already-extracted parts. [host]

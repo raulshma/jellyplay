@@ -16,6 +16,18 @@ import kotlin.test.assertEquals
 class PagedCollectionLadderTest {
 
     @Test
+    fun retryKeepsTheOutgoingErrorSeparateFromTheIncomingLoadingState() {
+        val failure = RuntimeException("offline")
+        val outgoing = LoadState.Error(failure).refreshSnapshot(0)
+        val incoming = LoadState.Loading.refreshSnapshot(0)
+
+        assertEquals(PagedCollectionRung.RefreshError, outgoing.rung)
+        assertEquals(failure, outgoing.error)
+        assertEquals(PagedCollectionRung.InitialLoading, incoming.rung)
+        assertEquals(null, incoming.error)
+    }
+
+    @Test
     fun refreshLadder_blankScreenResolvesPerLoadStateAndCount() {
         // First load, nothing yet → full-screen loading.
         assertEquals(PagedCollectionRung.InitialLoading, pagedCollectionRung(PagedRefreshPhase.LOADING, 0))

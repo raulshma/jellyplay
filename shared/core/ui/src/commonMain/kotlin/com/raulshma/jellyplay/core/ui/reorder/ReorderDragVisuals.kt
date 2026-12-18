@@ -74,17 +74,16 @@ fun Modifier.reorderDragVisual(
     return zIndex(if (isActive) 1f else 0f)
         .graphicsLayer {
             val lift = dragLift()
-            if (lift > 0f) {
+            if (isActive && lift > 0f) {
                 val scale = 1f + (liftScale - 1f) * lift
                 scaleX = scale
                 scaleY = scale
-                if (!isActive && anyActive) {
-                    alpha = 1f - (1f - REORDER_SIBLING_DIM_ALPHA) * lift
-                }
                 if (shadowShape != null) {
                     shape = shadowShape
                     shadowElevation = elevationPx * lift
                 }
+            } else if (!isActive && anyActive) {
+                alpha = 1f - (1f - REORDER_SIBLING_DIM_ALPHA) * lift
             }
             translationY = if (isActive) dragTranslationY() else 0f
         }
