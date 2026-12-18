@@ -262,6 +262,12 @@ internal class TrackSelectionHelper(
                 track.copy(isSelected = if (isOff) isOffTrack else matches)
             })
         }
+        // A picked document has no durable server stream. Keep it toggleable
+        // without replacing the item's saved selection or cross-episode memory.
+        if (isLocalSubtitleTrack(option.id)) {
+            subtitleTrackBeforeToggleOff = option
+            return
+        }
         // Remember a real subtitle selection for cross-episode scoring.
         if (option.index >= 0 && option.index < SERVER_TRACK_INDEX_BASE) {
             val tracks = _state.value.subtitleTracks

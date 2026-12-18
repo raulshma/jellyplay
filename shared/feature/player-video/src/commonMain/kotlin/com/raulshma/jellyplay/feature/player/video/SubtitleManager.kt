@@ -548,7 +548,7 @@ internal class SubtitleManager(
         }
     }
 
-    fun addLocalSubtitle(uri: String, fileName: String) {
+    fun addLocalSubtitle(uri: String, fileName: String): ReadySubtitleHint {
         val ext = fileName.substringAfterLast('.', "").lowercase()
         val codec = SubtitleFormatCatalog.codecForExtension(ext)
 
@@ -561,10 +561,11 @@ internal class SubtitleManager(
             codec = codec,
             isDefault = false,
             isForced = false,
-            id = "local:${System.currentTimeMillis()}",
+            id = localSubtitleTrackId(System.currentTimeMillis()),
         )
         addExternalSubtitle(source)
         userMessageBus.info("Local subtitle loaded")
+        return ReadySubtitleHint(trackId = source.id)
     }
 
     /**

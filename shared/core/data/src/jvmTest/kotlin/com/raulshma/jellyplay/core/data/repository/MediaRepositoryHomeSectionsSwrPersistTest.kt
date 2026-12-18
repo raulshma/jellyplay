@@ -76,6 +76,10 @@ class MediaRepositoryHomeSectionsSwrPersistTest {
         coEvery { homeSectionCacheDao.get(any(), any(), any()) } answers {
             storedRows[Triple(firstArg(), secondArg(), thirdArg())]
         }
+        coEvery { homeSectionCacheDao.getFresh(any(), any(), any(), any()) } answers {
+            storedRows[Triple(firstArg(), secondArg(), thirdArg())]
+                ?.takeIf { it.fetchedAt > arg<Long>(3) }
+        }
         coEvery { homeSectionCacheDao.getFetchedAt(any(), any(), any()) } answers {
             storedRows[Triple(firstArg(), secondArg(), thirdArg())]?.fetchedAt
         }

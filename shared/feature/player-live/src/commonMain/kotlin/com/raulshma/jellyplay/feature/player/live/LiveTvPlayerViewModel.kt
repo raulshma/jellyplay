@@ -569,13 +569,16 @@ class LiveTvPlayerViewModel(
      * engine reloads the re-resolved URL. No-op if no channel is active.
      */
     private fun setLiveStreamOption(option: LiveStreamOption) {
-        val channel = _state.value.currentChannel ?: return
+        if (_state.value.currentChannel == null) return
+        val generation = playbackSession.tuneGeneration
         // Reflect the choice in UI state immediately (ahead of the async
         // DataStore -> preferences collector) so the option sheet keeps the
         // selection visible during the reload instead of briefly reverting.
         _state.value = _state.value.copy(liveStreamOption = option)
         viewModelScope.launch {
             playbackStore.setLiveStreamOption(option)
+            // Persist the choice even if a zap or stop superseded its reload.
+            if (generation != playbackSession.tuneGeneration) return@launch
             // DECLARED FIX (the LiveTvPlayerUiState buffering-chrome
             // migration): the former optimistic fold also raised the stored
             // `isBuffering = true` here, which — with no engineState write —
@@ -591,11 +594,7 @@ class LiveTvPlayerViewModel(
                 errorMessage = null,
                 isSwitchingChannel = true,
             )
-            playbackSession.playChannel(
-                channel = channel,
-                audioStreamIndex = null,
-                subtitleStreamIndex = null,
-            )
+            playbackSession.retry()
         }
     }
 

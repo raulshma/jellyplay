@@ -248,6 +248,21 @@ class PlaybackCapResolverTest {
         assertEquals(1080, caps.maxHeight)
     }
 
+    @Test
+    fun `a cold AUTO seed cannot override detection completed during the load`() = kotlinx.coroutines.runBlocking {
+        stubStores()
+        stubTuning(DevicePerformanceTier.LOW)
+        val seed = ResolvedPerformanceProfile(
+            requested = VideoPerformanceProfile.AUTO,
+            tier = DevicePerformanceTier.MEDIUM,
+            tuning = VideoPerformanceMatrix.forTier(DevicePerformanceTier.MEDIUM),
+            detection = null,
+        )
+        val caps = resolver().forPersistedQuality(null, PlaybackMode.AUTO, seed)
+        assertEquals(8_000_000L, caps.maxBitrate)
+        assertEquals(1080, caps.maxHeight)
+    }
+
     // ── bypass semantics ───────────────────────────────────────────────────
 
     @Test

@@ -25,6 +25,11 @@ internal fun externalSubtitleTrackId(streamIndex: Int): String = "external:$stre
 internal fun externalSubtitleTrackStreamIndex(id: String): Int? =
     id.takeIf { it.startsWith("external:") }?.removePrefix("external:")?.toIntOrNull()
 
+// A document pick is usable only for this playback session.
+private const val LOCAL_SUBTITLE_PREFIX = "local:"
+internal fun localSubtitleTrackId(timestampMs: Long): String = "$LOCAL_SUBTITLE_PREFIX$timestampMs"
+internal fun isLocalSubtitleTrack(id: String?): Boolean = id?.startsWith(LOCAL_SUBTITLE_PREFIX) == true
+
 /**
  * Offline side-loaded subtitle id: `"offline:{subtitle manifest index}"`.
  * Stamped by `SessionSubtitleSources.loadOfflineSubtitles` and matched by

@@ -258,12 +258,18 @@ internal class SessionLoadPipeline(
         // with the same bounded wait the manager's §5.7 resolve uses: on a
         // timeout the resolver's warmed value (the AUTO/MEDIUM seed) seeds the
         // leaves — the load proceeds, never wedged on a pathological probe.
-        val performance = withTimeoutOrNull(PERFORMANCE_SEED_RESOLVE_TIMEOUT_MS) {
+        val seedResolved = withTimeoutOrNull(PERFORMANCE_SEED_RESOLVE_TIMEOUT_MS) {
             videoPerformanceResolver.resolve(agg.playback.videoPerformanceProfile)
-        } ?: videoPerformanceResolver.resolved.value
+        }
+        val performance = seedResolved ?: videoPerformanceResolver.resolved.value
         // Resolution may suspend while settings change. Re-snapshot before the
         // non-suspending seed so its unguarded writes cannot restore stale prefs.
         agg = aggregateStore.aggregateRaw.first()
+        // Hand the seed's successful resolve to the manager's caps/engine
+        // stages only when it still matches the re-snapshotted preference;
+        // timeouts and settings changes keep the bounded re-resolve path.
+        val preResolvedPerformance = seedResolved
+            ?.takeIf { it.requested == agg.playback.videoPerformanceProfile }
         outputs.onPrefsProjected(
             PlayerPrefsSeed.seededProjection(
                 agg = agg,
@@ -321,6 +327,7 @@ internal class SessionLoadPipeline(
                 source = PlaybackSource.Online(request.itemId, request.mediaSourceId),
                 startPositionTicks = resolvedStartTicks,
                 preHydratedAgg = agg,
+                preResolvedPerformance = preResolvedPerformance,
             )
         } else {
             sessionManager.loadMedia(
@@ -328,6 +335,7 @@ internal class SessionLoadPipeline(
                 mediaSourceId = request.mediaSourceId,
                 startPositionTicks = resolvedStartTicks,
                 preHydratedAgg = agg,
+                preResolvedPerformance = preResolvedPerformance,
             )
         }
 

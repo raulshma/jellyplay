@@ -819,6 +819,7 @@ class PlayerSessionManagerTest {
         getCurrentPlayMethod = { PlayMethod.DIRECT_PLAY },
         matchPlayingMediaSource = { null },
         getEngineCapabilities = { null },
+        ioDispatcher = testDispatcher,
     )
 
     private fun downloadItem(

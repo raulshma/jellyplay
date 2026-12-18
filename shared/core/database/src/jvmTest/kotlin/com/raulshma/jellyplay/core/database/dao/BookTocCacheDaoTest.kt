@@ -76,6 +76,23 @@ class BookTocCacheDaoTest {
     }
 
     @Test
+    fun `getPageCountsFor projects only the requested rows and columns`() = runTest {
+        dao.upsert(cache("book-1").copy(format = "PDF", pageCount = 120, entriesJson = "[]"))
+        dao.upsert(cache("book-2").copy(format = "EPUB", pageCount = 0, entriesJson = """[{"title":"Hidden"}]"""))
+        dao.upsert(cache("book-3").copy(format = "CBZ", pageCount = 64, entriesJson = "[]"))
+
+        val rows = dao.getPageCountsFor(listOf("book-1", "book-3", "missing"))
+
+        assertEquals(
+            mapOf(
+                "book-1" to BookTocPageCountRow("book-1", "PDF", 120),
+                "book-3" to BookTocPageCountRow("book-3", "CBZ", 64),
+            ),
+            rows.associateBy { it.itemId },
+        )
+    }
+
+    @Test
     fun `deleteByItemId removes only the targeted item's cache`() = runTest {
         dao.upsert(cache("book-1"))
         dao.upsert(cache("book-2"))

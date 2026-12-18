@@ -383,3 +383,10 @@ fun VideoPerformanceProfile.toTier(): DevicePerformanceTier = when (this) {
     VideoPerformanceProfile.HIGH -> DevicePerformanceTier.HIGH
     VideoPerformanceProfile.AUTO -> DevicePerformanceTier.MEDIUM
 }
+
+/** AUTO can change while launch detection finishes during a load. */
+fun ResolvedPerformanceProfile.isReusableFor(
+    preference: VideoPerformanceProfile,
+    resolver: VideoPerformanceResolver,
+): Boolean = requested == preference &&
+    (requested != VideoPerformanceProfile.AUTO || (detection != null && detection == resolver.detection.value))

@@ -417,6 +417,23 @@ interface LoadEpochEngine {
 }
 
 /**
+ * Optional stronger capability for engines that can attribute a terminal
+ * state (READY or ENDED) to the exact [LoadEpochEngine.loadEpoch] that
+ * produced it.
+ *
+ * [terminalStateProofEpoch] holds the load epoch of the most recent terminal
+ * observation the adapter could prove belonged to that load's request; it is
+ * `null` until such an observation. Stale callbacks, prior-item terminal
+ * values, and callbacks while the player is in a different state must NOT
+ * update it. The session watcher settles a reused engine's terminal baseline
+ * as soon as this epoch matches the current request; engines that do not
+ * implement this interface retain the bounded baseline-grace fallback.
+ */
+interface TerminalStateProofEngine : LoadEpochEngine {
+    val terminalStateProofEpoch: StateFlow<Long?>
+}
+
+/**
  * How an engine keeps subtitles visible under pinch-zoom / crop. Declared by
  * [MediaEngine.zoomSafeSubtitleStrategy]; the screen dispatches its zoom-safe
  * subtitle rendering on this value rather than on a pair of capability booleans.
