@@ -14,6 +14,7 @@ import com.raulshma.jellyplay.core.data.playback.ThemeMusicPlayer
 import com.raulshma.jellyplay.core.data.playback.VideoPerformanceResolver
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
 import com.raulshma.jellyplay.core.data.repository.JellyPlayLiveResyncConnector
+import com.raulshma.jellyplay.core.data.repository.activeServer
 import com.raulshma.jellyplay.core.data.session.JellyPlayEventsSessionController
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepository
 import com.raulshma.jellyplay.core.data.widget.ContinueWatchingBroadcaster
@@ -33,7 +34,7 @@ import com.raulshma.jellyplay.core.datastore.di.DatastoreQualifiers
 import com.raulshma.jellyplay.core.datastore.identity.ServerIdentityStore
 import com.raulshma.jellyplay.core.datastore.network.NetworkOfflineStore
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
-import com.raulshma.jellyplay.core.model.deeplink.ExternalUrlConfig
+import com.raulshma.jellyplay.core.model.deeplink.activeServerExternalUrlConfig
 import com.raulshma.jellyplay.core.notification.scheduler.NotificationReconnectListener
 import com.raulshma.jellyplay.core.notification.scheduler.NotificationScheduler
 import com.raulshma.jellyplay.core.ui.message.UserMessageBus
@@ -97,13 +98,9 @@ fun androidAppModule(context: Context): Module = module {
             isExternalWebDeepLinksEnabled = { securityStore.firstPersistedSecurity().externalWebDeepLinksEnabled },
             externalUrlConfig = {
                 val seerrUrl = seerrPreferencesStore.preferences.first().serverUrl
-                val jellyfinUrls = authRepository.servers.first()
-                    .flatMap { server -> listOf(server.address) + server.alternateAddresses }
-                    .filter { it.isNotBlank() }
-                ExternalUrlConfig(
-                    allowTmdb = true,
-                    seerrBaseUrls = listOfNotNull(seerrUrl.takeIf { it.isNotBlank() }),
-                    jellyfinBaseUrls = jellyfinUrls,
+                activeServerExternalUrlConfig(
+                    activeServer = authRepository.activeServer(),
+                    seerrServerUrl = seerrUrl,
                 )
             },
         )

@@ -158,9 +158,10 @@ internal fun BaseItemDto.toMediaItem(now: DateTime = DateTime.now()) = MediaItem
         ?.maxByOrNull { it.width ?: 0 }
         ?.toTrickplayInfo(),
     // The external-provider-id map, carried only where the fetch projected
-    // `ProviderIds` (the detail projection; the getItemsWithUserData read the
-    // arr auto-arm's match index pages). Every other listing maps to null —
-    // null means "not projected", never "no ids".
+    // `ProviderIds` (list projections include it via LIST_PROJECTION_FIELDS,
+    // as do the detail projection and the getItemsWithUserData read the arr
+    // auto-arm's match index pages). Any unprojected read maps to null — null
+    // means "not projected", never "no ids".
     providerIds = providerIds.normalizedProviderIds(),
 )
 

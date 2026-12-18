@@ -17,6 +17,7 @@ import com.raulshma.jellyplay.core.data.remote.DisplayMessagePayload
 import com.raulshma.jellyplay.core.data.remote.RemoteControlReceiver
 import com.raulshma.jellyplay.core.data.remote.RemoteNavigationBridge
 import com.raulshma.jellyplay.core.data.repository.AuthRepository
+import com.raulshma.jellyplay.core.data.repository.activeServer
 import com.raulshma.jellyplay.core.data.update.AppUpdateRepository
 import com.raulshma.jellyplay.core.datastore.SeerrPreferencesStore
 import com.raulshma.jellyplay.core.datastore.appearance.AppearanceStore
@@ -27,7 +28,7 @@ import com.raulshma.jellyplay.core.datastore.runtime.AppRuntimeStateStore
 import com.raulshma.jellyplay.core.datastore.screensaver.ScreensaverStore
 import com.raulshma.jellyplay.core.datastore.security.SecurityStore
 import com.raulshma.jellyplay.core.model.SessionRestoreMode
-import com.raulshma.jellyplay.core.model.deeplink.ExternalUrlConfig
+import com.raulshma.jellyplay.core.model.deeplink.activeServerExternalUrlConfig
 import com.raulshma.jellyplay.core.model.remote.RemoteFocusDirection
 import com.raulshma.jellyplay.core.network.api.LibraryApiClient
 import com.raulshma.jellyplay.core.network.websocket.JellyfinWebSocketClient
@@ -511,16 +512,12 @@ internal fun rememberDesktopShellServices(
             readDeepLinkGate = {
                 val sec = securityStore.firstPersistedSecurity()
                 val seerrUrl = seerrPreferencesStore.preferences.first().serverUrl
-                val jellyfinUrls = authRepository.servers.first()
-                    .flatMap { server -> listOf(server.address) + server.alternateAddresses }
-                    .filter { it.isNotBlank() }
                 DesktopLinkGate(
                     deepLinksEnabled = sec.deepLinksEnabled,
                     externalWebDeepLinksEnabled = sec.externalWebDeepLinksEnabled,
-                    externalUrlConfig = ExternalUrlConfig(
-                        allowTmdb = true,
-                        seerrBaseUrls = listOfNotNull(seerrUrl.takeIf { it.isNotBlank() }),
-                        jellyfinBaseUrls = jellyfinUrls,
+                    externalUrlConfig = activeServerExternalUrlConfig(
+                        activeServer = authRepository.activeServer(),
+                        seerrServerUrl = seerrUrl,
                     ),
                 )
             },

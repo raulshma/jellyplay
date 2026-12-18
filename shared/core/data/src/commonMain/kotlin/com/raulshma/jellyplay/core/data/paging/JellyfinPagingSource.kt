@@ -8,6 +8,7 @@ import androidx.paging.PagingState
 import com.raulshma.jellyplay.core.data.repository.LibraryFeed
 import com.raulshma.jellyplay.core.model.LibraryFilters
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.SearchResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -32,11 +33,13 @@ internal class JellyfinPagingSource(
      * Opt-in within-page dedupe (V-41): when set, each loaded page drops
      * later items whose key repeats an earlier item IN THE SAME PAGE,
      * preferring the duplicate that carries Primary art. Off by default —
-     * the music artists/albums queries opt in because the server returns
-     * the same artist/album under several ids (virtual track artists,
-     * multi-library scans), which NAME sorts line up adjacently. The
-     * page's `nextKey` math stays on the RAW item count (server offsets),
-     * so a dropped duplicate never shifts the paging windows.
+     * the music artists/albums queries opt in with [musicDedupeKey]'s
+     * verified provider-identity key because the server can repeat one
+     * artist/album under several ids (virtual track artists, multi-library
+     * scans), which sorts line up adjacently. Names are NOT identity: missing
+     * or distinct provider ids never merge. The page's `nextKey` math stays
+     * on the RAW item count (server offsets), so a dropped duplicate never
+     * shifts the paging windows.
      *
      * Declared BEFORE [fetch] so existing trailing-lambda call sites keep
      * binding their fetch lambda to the last parameter.
@@ -123,6 +126,38 @@ internal fun dedupePageItems(
         }
     }
     return out
+}
+
+/**
+ * The within-page dedupe key for the music browse queries (V-41), keyed on
+ * VERIFIED shared identity: a canonical form of the item's projected
+ * [MediaItem.providerIds] (normalized lowercase keys, trimmed values, sorted
+ * and encoded so key order never changes the key). Names are deliberately
+ * not identity — distinct artists sharing a display name and separate album
+ * releases sharing title + album artist must stay separate cards. Items
+ * whose provider ids were not projected, are empty, or carry only blank
+ * values get a `null` key and are never merged. Only single-type ARTIST and
+ * ALBUM queries opt in; any other media-type set (mixed, empty, non-music)
+ * never dedupes — the same name is legitimate distinct content there.
+ */
+internal fun musicDedupeKey(mediaTypes: List<MediaType>): ((MediaItem) -> String?)? =
+    when (mediaTypes.singleOrNull()) {
+        MediaType.ARTIST, MediaType.ALBUM -> { item -> verifiedProviderIdentity(item) }
+        else -> null
+    }
+
+private fun verifiedProviderIdentity(item: MediaItem): String? {
+    val verified = item.providerIds.orEmpty()
+        .mapNotNull { (rawKey, rawValue) ->
+            val key = rawKey.trim().lowercase()
+            val value = rawValue.trim()
+            if (key.isEmpty() || value.isEmpty()) null else key to value
+        }
+        .sortedWith(compareBy({ it.first }, { it.second }))
+    if (verified.isEmpty()) return null
+    // Length-prefix each half so delimiters inside a key or value cannot
+    // make two different maps encode to the same string.
+    return verified.joinToString("") { (key, value) -> "${key.length}:$key=${value.length}:$value" }
 }
 
 /**

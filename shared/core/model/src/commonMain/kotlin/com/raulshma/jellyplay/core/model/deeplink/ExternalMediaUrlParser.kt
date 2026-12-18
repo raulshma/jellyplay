@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.model.deeplink
 
+import com.raulshma.jellyplay.core.model.ServerInfo
+
 /**
  * Configuration supplying which external web hosts may resolve to in-app
  * [DeepLinkTarget]s.
@@ -9,13 +11,39 @@ package com.raulshma.jellyplay.core.model.deeplink
  * @property seerrBaseUrls Configured Seerr/Jellyseerr/Overseerr server base URLs
  *   (e.g. `seerr_server_url`) whose `/movie/{id}`, `/tv/{id}`, `/discover`,
  *   `/requests`, and `/search` paths map into the app.
- * @property jellyfinBaseUrls Configured Jellyfin server base URLs whose
- *   `#/details?id=...` and `#/search?query=...` web routes map into the app.
+ * @property jellyfinBaseUrls Active Jellyfin server base URLs (primary plus
+ *   alternates) whose `#/details?id=...` and `#/search?query=...` web routes
+ *   map into the app. Only the ACTIVE server belongs here: parsed targets
+ *   carry just the item id, not the matched server, so a saved-but-inactive
+ *   server's URL would otherwise load that id from the active server. Build
+ *   this with [activeServerExternalUrlConfig].
  */
 data class ExternalUrlConfig(
     val allowTmdb: Boolean = true,
     val seerrBaseUrls: List<String> = emptyList(),
     val jellyfinBaseUrls: List<String> = emptyList(),
+)
+
+/**
+ * Builds the [ExternalUrlConfig] for the app's active server.
+ *
+ * The [jellyfinBaseUrls] carry ONLY [activeServer]'s primary and alternate
+ * addresses (blank entries dropped); with no active server no Jellyfin web
+ * URL is accepted. Both shells build their config here so the active-server
+ * scoping cannot drift. The Seerr URL is a separately configured integration
+ * and stays accepted regardless of which Jellyfin server is active.
+ */
+fun activeServerExternalUrlConfig(
+    activeServer: ServerInfo?,
+    seerrServerUrl: String?,
+    allowTmdb: Boolean = true,
+): ExternalUrlConfig = ExternalUrlConfig(
+    allowTmdb = allowTmdb,
+    seerrBaseUrls = listOfNotNull(seerrServerUrl?.takeIf { it.isNotBlank() }),
+    jellyfinBaseUrls = activeServer
+        ?.let { server -> listOf(server.address) + server.alternateAddresses }
+        .orEmpty()
+        .filter { it.isNotBlank() },
 )
 
 /**

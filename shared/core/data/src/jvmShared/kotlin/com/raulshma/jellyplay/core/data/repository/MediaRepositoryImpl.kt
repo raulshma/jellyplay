@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.data.repository
 
 import androidx.paging.PagingData
 import com.raulshma.jellyplay.core.data.paging.JellyfinPagingSource
+import com.raulshma.jellyplay.core.data.paging.musicDedupeKey
 import com.raulshma.jellyplay.core.data.paging.pagedMediaPager
 import com.raulshma.jellyplay.core.data.paging.searchPagingSource
 import com.raulshma.jellyplay.core.model.DiscoverRowConfig
@@ -332,27 +333,13 @@ class MediaRepositoryImpl internal constructor(
                     kindFilter = kindFilter,
                 )
             },
-            // Music artists/albums opt into within-page dedupe (V-41): the
-            // server repeats one artist/album under several ids, and the
-            // browse grids rendered each twin as its own card.
+            // Music artists/albums opt into within-page dedupe (V-41) keyed
+            // on verified provider identity — the server can repeat one
+            // artist/album under several ids; same-name distinct entries with
+            // missing or different ids stay separate cards.
             dedupeKey = musicDedupeKey(filters.mediaTypes),
         )
     }
-
-    /**
-     * The within-page dedupe key for the music browse queries (V-41):
-     * artists by normalized name, albums by name + album artist. Any other
-     * media-type set (mixed, empty, non-music) never dedupes — the same
-     * name is legitimate distinct content there.
-     */
-    private fun musicDedupeKey(mediaTypes: List<MediaType>): ((MediaItem) -> String?)? =
-        when (mediaTypes.singleOrNull()) {
-            MediaType.ARTIST -> { item -> item.name.trim().lowercase() }
-            MediaType.ALBUM -> { item ->
-                "${item.name.trim().lowercase()}|${item.albumArtist?.trim()?.lowercase().orEmpty()}"
-            }
-            else -> null
-        }
 
     override fun searchPaged(
         query: String,
