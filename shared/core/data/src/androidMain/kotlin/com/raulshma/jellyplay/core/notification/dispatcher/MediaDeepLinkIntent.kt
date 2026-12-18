@@ -38,9 +38,8 @@ private const val INTERNAL_PROOF_ACTION = "com.raulshma.jellyplay.action.INTERNA
  * Setters are chained directly on the Intent expression (not inside an
  * `Intent(...).apply { ... }` block) — CodeQL's implicit-PendingIntent
  * recognition only treats a setter call as making the intent explicit when
- * its receiver is the Intent expression itself; the `setPackage` scoping is
- * what keeps the PendingIntent from being hijacked by another app claiming
- * the scheme.
+ * its receiver is the Intent expression itself. Target MainActivity directly
+ * so internal taps bypass the switchable external deep-link aliases.
  */
 internal fun mediaDeepLinkIntent(
     context: Context,
@@ -48,4 +47,5 @@ internal fun mediaDeepLinkIntent(
 ): Intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(DeepLinkGrammar.mediaLink(itemId)))
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     .setPackage(context.packageName)
+    .setClassName(context.packageName, "com.raulshma.jellyplay.MainActivity")
     .putExtra(DeepLinkGrammar.EXTRA_INTERNAL_PROOF, createInternalDeepLinkProof(context))

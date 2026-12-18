@@ -238,7 +238,7 @@ data class BorderTokens(
     /**
      * The customization bundle explicitly removed panel hairlines (vs. the
      * variant row simply declaring none): `panelHairline()` then resolves to
-     * a zero-width stroke instead of null, so sites with a legacy fallback
+     * a transparent stroke instead of null, so sites with a legacy fallback
      * (`panelStroke ?: BorderStroke(hairlineBorderColor())`) honour the
      * choice instead of redrawing the legacy border.
      */

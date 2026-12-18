@@ -39,6 +39,7 @@ import com.composables.icons.tabler.outline.Trash
 import com.raulshma.jellyplay.core.designsystem.theme.ArtworkThemeWrapper
 import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
 import com.raulshma.jellyplay.core.model.MediaItem
+import com.raulshma.jellyplay.core.model.deeplink.DeepLinkGrammar
 import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.seriesIdForDetail
@@ -153,8 +154,9 @@ fun MediaDetailScreen(
     seams: MediaDetailPlaybackSeams = rememberMediaDetailPlaybackSeams(),
     viewModel: DetailViewModel = koinViewModel(),
 ) {
+    val routeItemId = remember(itemId) { DeepLinkGrammar.canonicalItemId(itemId) }
     // Declared before the load-item effect below so the trailer-dismiss reset
-    // can be merged into it (was previously a separate LaunchedEffect(itemId)).
+    // can be merged into it (was previously a separate LaunchedEffect(routeItemId)).
     var activeTrailerKey by remember { mutableStateOf<String?>(null) }
     var activePlaylistDialog by remember { mutableStateOf<PlaylistDialogKind?>(null) }
     // Spoiler Guard disable-confirm snooze opt-in — cleared on
@@ -176,10 +178,10 @@ fun MediaDetailScreen(
         onPauseOrDispose { viewModel.onEvent(DetailUiEvent.Paused) }
     }
 
-    LaunchedEffect(itemId) {
-        viewModel.onEvent(DetailUiEvent.LoadItem(itemId))
+    LaunchedEffect(routeItemId) {
+        viewModel.onEvent(DetailUiEvent.LoadItem(routeItemId))
         // Dismiss any open trailer dialog when navigating to a different item
-        // (previously a separate LaunchedEffect(itemId) block).
+        // (previously a separate LaunchedEffect(routeItemId) block).
         activeTrailerKey = null
         activePlaylistDialog = null
     }
@@ -194,11 +196,11 @@ fun MediaDetailScreen(
     // band, the backdrop host).
     // Seed both projections together. Measuring a placeholder list even once
     // clamps a restored scroll index before its poster row can be matched.
-    val initial = remember(viewModel, itemId) {
-        viewModel.uiState.value.takeIf { it.detail?.item?.id == itemId } ?: DetailUiState()
+    val initial = remember(viewModel, routeItemId) {
+        viewModel.uiState.value.takeIf { it.detail?.item?.id == routeItemId } ?: DetailUiState()
     }
-    val routeState = remember(viewModel, itemId) {
-        viewModel.uiState.filter { it.detail == null || it.detail.item.id == itemId }
+    val routeState = remember(viewModel, routeItemId) {
+        viewModel.uiState.filter { it.detail == null || it.detail.item.id == routeItemId }
     }
     val uiState by remember(routeState) {
         routeState.map { it.withoutLateEnrichments() }.distinctUntilChanged()
@@ -208,7 +210,7 @@ fun MediaDetailScreen(
     // redirects the open detail in place.
     LaunchedEffect(uiState.arrSuccessorItemId) {
         val successor = uiState.arrSuccessorItemId
-        if (successor != null && successor != itemId) {
+        if (successor != null && successor != routeItemId) {
             onItemClick(successor)
         }
     }
@@ -232,7 +234,7 @@ fun MediaDetailScreen(
     val targetBackdropId = currentItem
         ?.takeIf { it.mediaType == MediaType.EPISODE }?.seriesId
         ?: currentItem?.id
-        ?: itemId
+        ?: routeItemId
     // On-entry freshness check (TTL-gated, safe on every entry) — ports the
     // old OfflineDetailScreen auto-fire. Only relevant when there's local
     // content to check (an attached download or a local origin); the sync
@@ -589,12 +591,12 @@ fun MediaDetailScreen(
 
                 // Series id used by season-episode fetches. Keyed on BOTH the
                 // item id and the resolved series id so it recomputes once the
-                // detail arrives. Previously this keyed only on `itemId`, so on
+                // detail arrives. Previously this keyed only on `routeItemId`, so on
                 // first composition (detail still null) an episode resolved to
                 // its own id as the series id — producing wrong/empty season
                 // fetches and wasted refetches.
-                val seriesIdForSeasons = remember(itemId, detail?.item?.seriesId) {
-                    detail?.item?.seriesId ?: itemId
+                val seriesIdForSeasons = remember(routeItemId, detail?.item?.seriesId) {
+                    detail?.item?.seriesId ?: routeItemId
                 }
 
                 // Constructed directly (not via `remember`) — DetailContentState
@@ -605,7 +607,7 @@ fun MediaDetailScreen(
                 // field was added without updating the key list.
                 val state = DetailContentState(
                     core = uiState,
-                    itemId = itemId,
+                    itemId = routeItemId,
                     // Resolve the user's last-pinned season for this series from
                     // the projected preferences. An active resume still wins
                     // (decided in SeasonStartResolver); null when nothing is
@@ -713,7 +715,7 @@ fun MediaDetailScreen(
                         }
                     }
                 }
-                val playbackCallbacks = remember(viewModel, seams, onPlayClick, onAudioClick, onReadClick, itemId) {
+                val playbackCallbacks = remember(viewModel, seams, onPlayClick, onAudioClick, onReadClick, routeItemId) {
                     PlaybackCallbacks(
                         onPlayClick = { playItemId: String, sourceId: String?, start: Long ->
                             // The play click's whole decision is the pure
@@ -741,9 +743,9 @@ fun MediaDetailScreen(
                                     // The loaded detail item IS the route id; fall
                                     // back to the raw getter for the pre-load window.
                                     currentItemPosterUrl = uiState.detail?.item
-                                        ?.takeIf { it.id == itemId }
+                                        ?.takeIf { it.id == routeItemId }
                                         ?.let { viewModel.artwork.poster(it) }
-                                        ?: viewModel.getImageUrl(itemId),
+                                        ?: viewModel.getImageUrl(routeItemId),
                                     playTrailerBeforeMovie = seams.videoPlayerStore.videoPlayer.value.playTrailerBeforeMovie,
                                     isSyncPlayActive = seams.syncPlayManager.isInSyncPlaySession,
                                 ),
@@ -773,7 +775,7 @@ fun MediaDetailScreen(
                                 audioStreamIndex = viewModel.selectedAudioIndex,
                             )
                             onPlayClick(
-                                itemId,
+                                routeItemId,
                                 null,
                                 start,
                                 dispatch.subtitleStreamIndex,
@@ -787,7 +789,7 @@ fun MediaDetailScreen(
                             // from the parent item.
                             onPlayClick(extra.id, null, 0L, null, null)
                         },
-                        onAudioClick = { onAudioClick(itemId) },
+                        onAudioClick = { onAudioClick(routeItemId) },
                         onReadClick = { readItemId: String, jumpHref: String?, jumpPage: Int? ->
                             onReadClick(readItemId, jumpHref, jumpPage)
                         },
@@ -816,7 +818,7 @@ fun MediaDetailScreen(
                                 forceCinemaMode = true,
                             )
                             onPlayClick(
-                                itemId,
+                                routeItemId,
                                 null,
                                 0L,
                                 dispatch.subtitleStreamIndex,
@@ -881,7 +883,7 @@ fun MediaDetailScreen(
                     )
                 }
 
-                val downloadCallbacks = remember(viewModel, itemId, detail) {
+                val downloadCallbacks = remember(viewModel, routeItemId, detail) {
                     DownloadCallbacks(
                         onDownloadClick = { viewModel.downloads.startDownload() },
                         onOpenDownloadPicker = { viewModel.downloads.openDownloadPicker() },
@@ -894,7 +896,7 @@ fun MediaDetailScreen(
                             val isEpisode = target?.mediaType == MediaType.EPISODE
                             pendingDelete = pendingDelete.hold(
                                 PendingDelete(
-                                    itemId = target?.id ?: itemId,
+                                    itemId = target?.id ?: routeItemId,
                                     name = target?.name ?: "",
                                     sizeBytes = uiState.detailContext?.download?.totalSizeBytes ?: 0L,
                                     isEpisode = isEpisode,
@@ -918,7 +920,7 @@ fun MediaDetailScreen(
                             val target = detail?.item
                             pendingDeletePlaylistDownloads = pendingDeletePlaylistDownloads.hold(
                                 PendingPlaylistDownloadsDelete(
-                                    playlistId = target?.id ?: itemId,
+                                    playlistId = target?.id ?: routeItemId,
                                     name = target?.name ?: "",
                                 ),
                             )
@@ -1080,7 +1082,7 @@ fun MediaDetailScreen(
 
                 val navigationCallbacks = remember(
                     onItemClick, onPersonClick, onNavigateToSeries, onNavigate, onEditClick,
-                    onManageSeries, onManageMovie, onBack, itemId,
+                    onManageSeries, onManageMovie, onBack, routeItemId,
                 ) {
                     NavigationCallbacks(
                         onBack = onBack,
@@ -1088,21 +1090,21 @@ fun MediaDetailScreen(
                         onItemClick = onItemClick,
                         onPersonClick = onPersonClick,
                         onSeeAllCast = {
-                            onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.CastAndCrew(itemId))
+                            onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.CastAndCrew(routeItemId))
                         },
                         onNavigateToSeries = onNavigateToSeries,
-                        onManageSeries = { onManageSeries(itemId) },
-                        onManageMovie = { onManageMovie(itemId) },
+                        onManageSeries = { onManageSeries(routeItemId) },
+                        onManageMovie = { onManageMovie(routeItemId) },
                         onOpenVideoBookmarks = {
                             onNavigate(com.raulshma.jellyplay.core.ui.navigation.Route.VideoBookmarks)
                         },
-                        onEditClick = { onEditClick(itemId) },
+                        onEditClick = { onEditClick(routeItemId) },
                     )
                 }
 
-                val screenCallbacks = remember(viewModel, itemId, quickActionIntake) {
+                val screenCallbacks = remember(viewModel, routeItemId, quickActionIntake) {
                     ScreenCallbacks(
-                        onRetry = { viewModel.onEvent(DetailUiEvent.LoadItem(itemId)) },
+                        onRetry = { viewModel.onEvent(DetailUiEvent.LoadItem(routeItemId)) },
                         onRefresh = { viewModel.onEvent(DetailUiEvent.ForceRefresh) },
                         onMediaQuickActions = { item -> quickActionIntake.controller.show(item) },
                         onFocusedMediaItem = { item -> quickActionIntake.tvFocusedItem = item },
@@ -1212,7 +1214,7 @@ fun MediaDetailScreen(
                         // collects it, so a ~2 s transfer tick never re-executes
                         // the DetailContentState construction above.
                         LocalActiveDownloadFlow provides
-                            remember(itemId) { viewModel.downloads.downloadFlow(itemId) },
+                            remember(routeItemId) { viewModel.downloads.downloadFlow(routeItemId) },
                         // The device's downloaded-item ids (the flow, not the
                         // value — same placement rule as above): the playlist
                         // rows' marker and verbs, the ⋮ menu's delete entry and
@@ -1702,7 +1704,7 @@ fun MediaDetailScreen(
                     },
                     onDeleteEntireSeries = {
                         dialogSession.dismissDeleteEpisodesSheet()
-                        viewModel.offline.deleteOfflineSeries(itemId)
+                        viewModel.offline.deleteOfflineSeries(routeItemId)
                         onBack()
                     },
                     onDismiss = { dialogSession.dismissDeleteEpisodesSheet() },

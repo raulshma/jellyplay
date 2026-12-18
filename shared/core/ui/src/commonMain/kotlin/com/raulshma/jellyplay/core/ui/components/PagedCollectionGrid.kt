@@ -325,7 +325,6 @@ private fun <T : Any> PagedLadder(
     loadedContent: @Composable () -> Unit,
 ) {
     Box(modifier.fillMaxSize()) {
-        val refreshPhase = items.loadState.refresh.toPagedRefreshPhase()
         val footer: @Composable BoxScope.(PagedAppendRung) -> Unit =
             appendFooter ?: { rung ->
                 when (rung) {
@@ -347,22 +346,23 @@ private fun <T : Any> PagedLadder(
             }
         val body: @Composable BoxScope.() -> Unit = {
             FadeThroughAnimatedContent(
-                targetState = pagedCollectionRung(refreshPhase, items.itemCount),
-            ) { rung ->
-            when (rung) {
-                PagedCollectionRung.InitialLoading -> initialLoadingContent?.invoke() ?: ScreenLoadingState()
-                PagedCollectionRung.RefreshError -> ErrorScreen(
-                    message = (items.loadState.refresh as LoadState.Error).error.message
-                        ?: errorFallbackMessage,
-                    onRetry = { items.refresh() },
-                )
-                PagedCollectionRung.Empty -> ScreenEmptyState(
-                    icon = emptyIcon,
-                    title = emptyTitle,
-                    description = emptyDescription,
-                )
-                PagedCollectionRung.Content -> loadedContent()
-            }
+                targetState = items.loadState.refresh.refreshSnapshot(items.itemCount),
+                contentKey = { it.rung },
+            ) { snapshot ->
+                when (snapshot.rung) {
+                    PagedCollectionRung.InitialLoading -> initialLoadingContent?.invoke() ?: ScreenLoadingState()
+                    PagedCollectionRung.RefreshError -> ErrorScreen(
+                        message = snapshot.error?.message
+                            ?: errorFallbackMessage,
+                        onRetry = { items.refresh() },
+                    )
+                    PagedCollectionRung.Empty -> ScreenEmptyState(
+                        icon = emptyIcon,
+                        title = emptyTitle,
+                        description = emptyDescription,
+                    )
+                    PagedCollectionRung.Content -> loadedContent()
+                }
             }
             footer(pagedAppendRung(items.loadState.append.toPagedRefreshPhase()))
         }

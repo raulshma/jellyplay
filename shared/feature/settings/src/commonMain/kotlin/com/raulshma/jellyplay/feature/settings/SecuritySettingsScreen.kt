@@ -971,8 +971,8 @@ val biometricGate = rememberBiometricGate()
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.edit { scope -> scope.security.setDeepLinksEnabled(false) }
                     activeDialog = SecurityDialogPhase.Closed
+                    viewModel.edit { scope -> scope.security.setDeepLinksEnabled(false) }
                 }) { Text(stringResource(Res.string.settings_deep_links_disable_confirm)) }
             },
             dismissButton = {

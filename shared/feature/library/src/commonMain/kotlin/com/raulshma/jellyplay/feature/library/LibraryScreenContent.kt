@@ -63,7 +63,7 @@ import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
 import com.raulshma.jellyplay.core.ui.components.PagedAppendRung
 import com.raulshma.jellyplay.core.ui.components.PagedCollectionRung
 import com.raulshma.jellyplay.core.ui.components.pagedAppendRung
-import com.raulshma.jellyplay.core.ui.components.pagedCollectionRung
+import com.raulshma.jellyplay.core.ui.components.refreshSnapshot
 import com.raulshma.jellyplay.core.ui.components.PullToRefreshBox
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
@@ -202,10 +202,11 @@ internal fun LibraryContentSection(
         // above (via isRefreshing) and keeps the content visible —
         // the two must never render together.
         FadeThroughAnimatedContent(
-            targetState = pagedCollectionRung(pagedItems.loadState.refresh.toPagedRefreshPhase(), pagedItems.itemCount),
+            targetState = pagedItems.loadState.refresh.refreshSnapshot(pagedItems.itemCount),
+            contentKey = { it.rung },
             label = "libraryRung",
-        ) { rung ->
-        when (rung) {
+        ) { snapshot ->
+        when (snapshot.rung) {
             PagedCollectionRung.InitialLoading -> {
                 DelayedLoadingScreen()
             }
@@ -213,7 +214,7 @@ internal fun LibraryContentSection(
             PagedCollectionRung.RefreshError -> {
                 ErrorScreen(
                     message = UserErrorMessages.resolve(
-                        (pagedItems.loadState.refresh as LoadState.Error).error,
+                        snapshot.error,
                         stringResource(Res.string.library_failed_to_load_items),
                     ),
                     onRetry = { pagedItems.retry() },
