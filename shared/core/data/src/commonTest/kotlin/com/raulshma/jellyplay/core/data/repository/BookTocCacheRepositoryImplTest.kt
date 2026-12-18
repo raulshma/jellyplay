@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.data.repository
 
 import com.raulshma.jellyplay.core.database.dao.BookTocCacheDao
+import com.raulshma.jellyplay.core.database.dao.BookTocPageCountRow
 import com.raulshma.jellyplay.core.database.entity.BookTocCacheEntity
 import com.raulshma.jellyplay.core.model.EpochMillisSource
 import com.raulshma.jellyplay.core.model.BookFormat
@@ -33,6 +34,11 @@ class BookTocCacheRepositoryImplTest {
             table.map { it[itemId] }
 
         override suspend fun getByItemId(itemId: String): BookTocCacheEntity? = table.value[itemId]
+
+        override suspend fun getPageCountsFor(itemIds: List<String>): List<BookTocPageCountRow> =
+            itemIds.mapNotNull { id ->
+                table.value[id]?.let { BookTocPageCountRow(it.itemId, it.format, it.pageCount) }
+            }
 
         override suspend fun deleteByItemId(itemId: String) {
             table.value = table.value - itemId
@@ -99,6 +105,61 @@ class BookTocCacheRepositoryImplTest {
         val cached = repository.getToc("item1")!!
         assertEquals(10, cached.pageCount)
         assertTrue(cached.entries.isEmpty())
+    }
+
+    @Test
+    fun `page counts use the narrow projection and reject corrupt formats and invalid counts`() = runTest {
+        dao.upsert(
+            BookTocCacheEntity(
+                itemId = "book-1",
+                format = "PDF",
+                pageCount = 120,
+                entriesJson = "{not json", // narrow read must not decode entries
+                updatedAt = 1L,
+            ),
+        )
+        dao.upsert(
+            BookTocCacheEntity(
+                itemId = "book-2",
+                format = "MOBI", // unknown format is rejected like getToc
+                pageCount = 80,
+                entriesJson = "[]",
+                updatedAt = 1L,
+            ),
+        )
+        dao.upsert(
+            BookTocCacheEntity(
+                itemId = "book-3",
+                format = "EPUB",
+                pageCount = 0, // reflowable / unknown count is omitted
+                entriesJson = "[]",
+                updatedAt = 1L,
+            ),
+        )
+        dao.upsert(
+            BookTocCacheEntity(
+                itemId = "book-4",
+                format = "CBZ",
+                pageCount = 64,
+                entriesJson = "[]",
+                updatedAt = 1L,
+            ),
+        )
+        dao.upsert(
+            BookTocCacheEntity(
+                itemId = "book-5",
+                format = "PDF",
+                pageCount = 99,
+                entriesJson = "[]",
+                updatedAt = 1L,
+            ),
+        )
+
+        assertEquals(
+            mapOf("book-1" to 120, "book-4" to 64),
+            repository.getPageCounts(listOf("book-1", "book-2", "book-3", "book-4", "missing")),
+        )
+        assertEquals(emptyMap(), repository.getPageCounts(emptyList()))
     }
 
     @Test

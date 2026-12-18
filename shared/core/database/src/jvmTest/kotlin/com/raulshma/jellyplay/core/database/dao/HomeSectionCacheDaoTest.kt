@@ -53,6 +53,30 @@ class HomeSectionCacheDaoTest {
     )
 
     @Test
+    fun `getFresh enforces the strict cutoff and key scope`() = runTest {
+        homeSectionCacheDao.upsert(
+            createEntry(
+                serverId = "server-1",
+                userId = "user-A",
+                cacheKey = "key-home",
+                payloadJson = """{"fresh":true}""",
+                fetchedAt = 1_000L,
+            ),
+        )
+
+        // Exactly at the cutoff is stale (HomeFreshness uses strict "< stale").
+        assertNull(homeSectionCacheDao.getFresh("server-1", "user-A", "key-home", minFetchedAt = 1_000L))
+        assertEquals(
+            """{"fresh":true}""",
+            homeSectionCacheDao.getFresh("server-1", "user-A", "key-home", minFetchedAt = 999L)!!.payloadJson,
+        )
+        // Other identity or cacheKey rows never satisfy the lookup.
+        assertNull(homeSectionCacheDao.getFresh("server-2", "user-A", "key-home", minFetchedAt = 0L))
+        assertNull(homeSectionCacheDao.getFresh("server-1", "user-B", "key-home", minFetchedAt = 0L))
+        assertNull(homeSectionCacheDao.getFresh("server-1", "user-A", "key-other", minFetchedAt = 0L))
+    }
+
+    @Test
     fun `getLatestForIdentity returns null when the table is empty`() = runTest {
         assertNull(homeSectionCacheDao.getLatestForIdentity("server-1", "user-A"))
     }

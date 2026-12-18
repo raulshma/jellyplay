@@ -1,12 +1,10 @@
 package com.raulshma.jellyplay.feature.home
 
-import com.raulshma.jellyplay.core.concurrency.DEFAULT_FANOUT_PARALLELISM
-import com.raulshma.jellyplay.core.concurrency.mapConcurrent
 import com.raulshma.jellyplay.core.concurrency.runCatchingRethrowingCancellation
 import com.raulshma.jellyplay.core.data.repository.BookTocCacheRepository
+import com.raulshma.jellyplay.core.data.repository.getPageCountsIndividually
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.bookProgressFraction
-import kotlinx.coroutines.sync.Semaphore
 
 /**
  * The one Continue-Reading fraction decode, shared by the online refresher
@@ -18,24 +16,27 @@ import kotlinx.coroutines.sync.Semaphore
  * item (percent fallback or skipped when there is no position to decode),
  * never the row.
  *
- * The per-item lookups fan out over [DEFAULT_FANOUT_PARALLELISM] permits
- * (they are suspending Room reads fanned out off the fetch's critical path,
- * ahead of every sections write). The decode still completes before the
- * caller's write, and the fan-out preserves the sequential loop's result: [mapConcurrent] — not the catching variant — because
- * a null page count (miss, zero count, failed read) is a VALUE here, the
- * percent fallback's input, never a drop.
+ * Page counts come from one narrow batch projection read
+ * ([BookTocCacheRepository.getPageCounts]) instead of decoding each book's
+ * full table of contents; a batch failure falls back to the per-item lookups
+ * so one bad row cannot blank the row. The decode still completes before the
+ * caller's write and preserves the sequential loop's result.
  */
 internal suspend fun BookTocCacheRepository.decodeBookProgressFractions(
     items: List<MediaItem>,
 ): Map<String, Float> {
-    val pageCounts = Semaphore(DEFAULT_FANOUT_PARALLELISM).mapConcurrent(items) { item ->
-        item to runCatchingRethrowingCancellation {
-            getToc(item.id)?.pageCount?.takeIf { it > 0 }
-        }.getOrNull()
-    }
+    if (items.isEmpty()) return emptyMap()
+    val ids = items.map { it.id }
+    // One narrow batch page-count read instead of loading and decoding every
+    // book's full table of contents. If the batch read fails, fall back to
+    // the per-item lookups so one bad row still cannot blank the whole row.
+    val pageCounts: Map<String, Int> =
+        runCatchingRethrowingCancellation { getPageCounts(ids) }.getOrElse {
+            getPageCountsIndividually(ids)
+        }
     return buildMap {
-        for ((item, pageCount) in pageCounts) {
-            val fraction = item.bookProgressFraction(pageCount) ?: continue
+        for (item in items) {
+            val fraction = item.bookProgressFraction(pageCounts[item.id]) ?: continue
             put(item.id, fraction)
         }
     }

@@ -23,11 +23,15 @@ import com.raulshma.jellyplay.feature.player.video.engine.LoadEpochEngine
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
 import com.raulshma.jellyplay.feature.player.video.engine.PlaybackRequest
 import com.raulshma.jellyplay.feature.player.video.engine.PlayerEngineFactory
+import com.raulshma.jellyplay.feature.player.video.engine.TerminalStateProofEngine
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -190,6 +194,30 @@ class PlayerSessionManagerLoadPhaseTest {
     }
 
     @Test
+    fun cancelledWarmCannotReplaceANewerWarmForTheSameEpisode() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        var resolves = 0
+        coEvery { detailFeed.getMediaDetail(any(), force = false) } coAnswers {
+            val id = firstArg<String>()
+            Result.success(MediaDetail(item = MediaItem(id = id, name = id, mediaType = MediaType.EPISODE)))
+        }
+        coEvery { playbackRepository.getMediaSegments(any()) } returns Result.success(emptyList())
+        coEvery { playbackRepository.resolvePlayable(any()) } coAnswers {
+            val attempt = ++resolves
+            if (attempt == 1) withContext(NonCancellable) { gate.await() }
+            PlaybackResolution.StaticFallback("https://example.com/$attempt")
+        }
+
+        sessionManager.warmNextEpisode("a")
+        sessionManager.warmNextEpisode("b")
+        sessionManager.warmNextEpisode("a")
+        assertEquals("https://example.com/3", sessionManager.warmNextStream.value?.streamUrl)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals("https://example.com/3", sessionManager.warmNextStream.value?.streamUrl)
+    }
+
+    @Test
     fun testAwaitLoadReadyOrFailedSuspendsUntilEngineReady() = runTest(testDispatcher) {
         val dummyDetail = MediaDetail(
             item = MediaItem(id = "item-456", name = "Test Series", mediaType = MediaType.EPISODE),
@@ -315,6 +343,178 @@ class PlayerSessionManagerLoadPhaseTest {
     }
 
     /**
+     * With an adapter-proven terminal callback for THIS request epoch, a
+     * reused engine settles as soon as the proof lands — before the bounded
+     * 500 ms baseline grace the non-proof epoch path needs.
+     */
+    @Test
+    fun proofCapableReusedEngine_settlesBeforeTheBaselineGraceOnceCurrentRequestProofArrives() = runTest {
+        val queued = StandardTestDispatcher(testScheduler)
+        val manager = buildSessionManager(CoroutineScope(queued + SupervisorJob()))
+        val proofEngine = ProofCapableEngine(mockEngine)
+        coEvery { engineFactory.create(any()) } returns proofEngine
+
+        coEvery { detailFeed.getMediaDetail("item-a", force = false) } returns Result.success(
+            MediaDetail(item = MediaItem(id = "item-a", name = "First", mediaType = MediaType.MOVIE)),
+        )
+        coEvery { playbackRepository.resolvePlayable(any()) } returns
+            PlaybackResolution.StaticFallback("https://example.com/a.mp4")
+        manager.loadMedia(PlaybackSource.Auto("item-a", null), startPositionTicks = 0L)
+        enginePlaybackStateFlow.value = EnginePlaybackState.READY
+        runCurrent()
+        assertTrue("precondition: the first load settled", manager.sessionState.value.isReady)
+        val firstEpoch = proofEngine.currentEpoch
+
+        coEvery { detailFeed.getMediaDetail("item-b", force = false) } returns Result.success(
+            MediaDetail(item = MediaItem(id = "item-b", name = "Second", mediaType = MediaType.MOVIE)),
+        )
+        manager.loadMedia(PlaybackSource.Auto("item-b", null), startPositionTicks = 0L)
+        assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Loading)
+        runCurrent()
+        val requestEpoch = proofEngine.currentEpoch
+        assertEquals("the second load bumps the request epoch", firstEpoch + 1, requestEpoch)
+
+        // The playback state stayed at the reused engine's stale READY
+        // baseline; only the explicit proof for the current epoch lands.
+        proofEngine.publishProof(requestEpoch)
+        runCurrent()
+
+        assertTrue(
+            "proof settles the new load without waiting the 500 ms grace",
+            manager.sessionState.value.isReady,
+        )
+        assertEquals("item-b", manager.sessionState.value.currentItemId)
+    }
+
+    @Test
+    fun staleProofCannotShortenGraceButMissingProofStillFallsBack() = runTest {
+        val queued = StandardTestDispatcher(testScheduler)
+        val manager = buildSessionManager(CoroutineScope(queued + SupervisorJob()))
+        val proofEngine = ProofCapableEngine(mockEngine)
+        coEvery { engineFactory.create(any()) } returns proofEngine
+
+        coEvery { detailFeed.getMediaDetail("item-a", force = false) } returns Result.success(
+            MediaDetail(item = MediaItem(id = "item-a", name = "First", mediaType = MediaType.MOVIE)),
+        )
+        coEvery { playbackRepository.resolvePlayable(any()) } returns
+            PlaybackResolution.StaticFallback("https://example.com/a.mp4")
+        manager.loadMedia(PlaybackSource.Auto("item-a", null), startPositionTicks = 0L)
+        enginePlaybackStateFlow.value = EnginePlaybackState.ENDED
+        runCurrent()
+        assertTrue("precondition: an ended first load settles", manager.sessionState.value.isReady)
+        val staleEpoch = proofEngine.currentEpoch
+
+        coEvery { detailFeed.getMediaDetail("item-b", force = false) } returns Result.success(
+            MediaDetail(item = MediaItem(id = "item-b", name = "Second", mediaType = MediaType.MOVIE)),
+        )
+        manager.loadMedia(PlaybackSource.Auto("item-b", null), startPositionTicks = 0L)
+        assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Loading)
+        runCurrent()
+
+        // Simulate a stale prior-request callback arriving after this request
+        // was issued while the state still rests at the ENDED baseline.
+        proofEngine.publishProof(staleEpoch)
+        runCurrent()
+        advanceTimeBy(499)
+        runCurrent()
+        assertFalse("stale proof must not shorten the grace", manager.sessionState.value.isReady)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue("missing proof retains the bounded fallback", manager.sessionState.value.isReady)
+        assertEquals("item-b", manager.sessionState.value.currentItemId)
+    }
+
+    /**
+     * A superseded request's proof cannot settle the newer request: the old
+     * watcher is cancelled and the new epoch rejects the stale proof.
+     */
+    @Test
+    fun proofCapableEngine_doesNotSettleNewerRequestFromSupersededProof() = runTest {
+        val queued = StandardTestDispatcher(testScheduler)
+        val manager = buildSessionManager(CoroutineScope(queued + SupervisorJob()))
+        val proofEngine = ProofCapableEngine(mockEngine)
+        coEvery { engineFactory.create(any()) } returns proofEngine
+
+        coEvery { detailFeed.getMediaDetail("item-a", force = false) } returns Result.success(
+            MediaDetail(item = MediaItem(id = "item-a", name = "First", mediaType = MediaType.MOVIE)),
+        )
+        coEvery { playbackRepository.resolvePlayable(any()) } returns
+            PlaybackResolution.StaticFallback("https://example.com/a.mp4")
+        manager.loadMedia(PlaybackSource.Auto("item-a", null), startPositionTicks = 0L)
+        enginePlaybackStateFlow.value = EnginePlaybackState.READY
+        runCurrent()
+        assertTrue(manager.sessionState.value.isReady)
+
+        coEvery { detailFeed.getMediaDetail("item-b", force = false) } returns Result.success(
+            MediaDetail(item = MediaItem(id = "item-b", name = "Second", mediaType = MediaType.MOVIE)),
+        )
+        coEvery { detailFeed.getMediaDetail("item-c", force = false) } returns Result.success(
+            MediaDetail(item = MediaItem(id = "item-c", name = "Third", mediaType = MediaType.MOVIE)),
+        )
+        manager.loadMedia(PlaybackSource.Auto("item-b", null), startPositionTicks = 0L)
+        runCurrent()
+        val bEpoch = proofEngine.currentEpoch
+
+        manager.loadMedia(PlaybackSource.Auto("item-c", null), startPositionTicks = 0L)
+        runCurrent()
+        val cEpoch = proofEngine.currentEpoch
+        assertEquals(bEpoch + 1, cEpoch)
+
+        proofEngine.publishProof(bEpoch)
+        runCurrent()
+        assertFalse("the superseded request's proof must not settle item-c", manager.sessionState.value.isReady)
+
+        proofEngine.publishProof(cEpoch)
+        runCurrent()
+        assertTrue(manager.sessionState.value.isReady)
+        assertEquals("item-c", manager.sessionState.value.currentItemId)
+    }
+
+    /**
+     * A replacement engine's watcher observes only that replacement's proof
+     * flow; the released engine's proof cannot settle the new attempt.
+     */
+    @Test
+    fun proofCapableReplacementEngine_ignoresReleasedEnginesProof() = runTest {
+        val manager = buildSessionManager(CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob()))
+        val releasedEngine = ProofCapableEngine(mockEngine)
+        val replacementEngine = ProofCapableEngine(mockEngine)
+        var creates = 0
+        coEvery { engineFactory.create(any()) } coAnswers {
+            if (creates++ == 0) releasedEngine else replacementEngine
+        }
+
+        val dummyDetail = MediaDetail(
+            item = MediaItem(id = "item-swap", name = "Swap", mediaType = MediaType.MOVIE),
+            mediaSources = listOf(MediaSource(id = "src-5", name = "1080p")),
+        )
+        coEvery { detailFeed.getMediaDetail("item-swap", force = false) } returns Result.success(dummyDetail)
+        coEvery { playbackRepository.resolvePlayable(any()) } returns
+            PlaybackResolution.StaticFallback("https://example.com/swap.mp4")
+
+        manager.loadMedia(PlaybackSource.Auto("item-swap", null), startPositionTicks = 0L)
+        assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Loading.PrimingBuffer)
+        advanceTimeBy(20_000)
+        runCurrent()
+        assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Failed)
+
+        // The old engine's terminal READY is the replacement watcher's
+        // baseline on this shared state flow.
+        enginePlaybackStateFlow.value = EnginePlaybackState.READY
+        manager.reloadWithEngine(PlayerType.EXO_PLAYER, currentPositionMs = 0L)
+        assertTrue(manager.sessionState.value.loadPhase is LoadPhase.Loading.PrimingBuffer)
+
+        releasedEngine.publishProof(releasedEngine.currentEpoch)
+        runCurrent()
+        assertFalse("the released engine's proof must not settle the replacement", manager.sessionState.value.isReady)
+
+        replacementEngine.publishProof(replacementEngine.currentEpoch)
+        runCurrent()
+        assertTrue("the replacement engine's own proof settles the attempt", manager.sessionState.value.isReady)
+    }
+
+    /**
      * A retry after a priming-timeout failure starts a FRESH load lifecycle:
      * the engine swap restores Loading (onEngineReady only settles a Loading
      * phase, so without the restore the replacement's READY would land on a
@@ -425,6 +625,28 @@ class PlayerSessionManagerLoadPhaseTest {
         override fun load(request: PlaybackRequest) {
             _loadEpoch.value += 1
             relaxed.load(request)
+        }
+    }
+
+    /**
+     * Adds the request-attributed terminal proof capability to the relaxed
+     * engine; [publishProof] simulates the adapter's terminal callback for a
+     * given load epoch.
+     */
+    private class ProofCapableEngine(private val relaxed: MediaEngine) :
+        MediaEngine by relaxed, TerminalStateProofEngine {
+        private val _loadEpoch = MutableStateFlow(0L)
+        override val loadEpoch: StateFlow<Long> = _loadEpoch.asStateFlow()
+        private val _terminalStateProofEpoch = MutableStateFlow<Long?>(null)
+        override val terminalStateProofEpoch: StateFlow<Long?> = _terminalStateProofEpoch.asStateFlow()
+        val currentEpoch: Long get() = _loadEpoch.value
+        override fun load(request: PlaybackRequest) {
+            _loadEpoch.value += 1
+            _terminalStateProofEpoch.value = null
+            relaxed.load(request)
+        }
+        fun publishProof(epoch: Long = _loadEpoch.value) {
+            _terminalStateProofEpoch.value = epoch
         }
     }
 }

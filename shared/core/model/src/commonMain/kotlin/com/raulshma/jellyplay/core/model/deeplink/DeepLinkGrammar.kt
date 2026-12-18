@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.model.deeplink
 
+import com.raulshma.jellyplay.core.model.normalizeItemIdGuid
+
 /**
  * Canonical grammar for the app's deep links. Pure Kotlin — no Android
  * imports — so every module that emits a link (notifications, TV Watch Next,
@@ -191,6 +193,10 @@ object DeepLinkGrammar {
 
     // --- parsing ---
 
+    // Detail and Up Next compare IDs with the SDK's lowercase, dashed UUIDs.
+    // Keep opaque IDs (including non-Jellyfin links) unchanged.
+    private fun canonicalItemId(id: String): String = normalizeItemIdGuid(id)?.lowercase() ?: id
+
     /**
      * Parses a custom-scheme link from its already-extracted parts. [host]
      * and [pathSegments] mirror android.net.Uri's host/pathSegments (and any
@@ -207,10 +213,10 @@ object DeepLinkGrammar {
         return when (normalizedHost) {
             HOST_MEDIA -> pathSegments.firstOrNull()
                 ?.takeIf { it.isNotBlank() }
-                ?.let(DeepLinkTarget::MediaDetail)
+                ?.let { DeepLinkTarget.MediaDetail(canonicalItemId(it)) }
             HOST_PLAY -> {
                 val itemId = pathSegments.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
-                DeepLinkTarget.VideoPlayer(itemId, parseStartPositionTicks(queryParameters))
+                DeepLinkTarget.VideoPlayer(canonicalItemId(itemId), parseStartPositionTicks(queryParameters))
             }
             HOST_AUDIO -> pathSegments.firstOrNull()
                 ?.takeIf { it.isNotBlank() }
@@ -268,10 +274,10 @@ object DeepLinkGrammar {
         tail: List<String>,
         queryParameters: Map<String, String>,
     ): DeepLinkTarget? = when (type) {
-        HOST_MEDIA -> DeepLinkTarget.MediaDetail(itemId)
+        HOST_MEDIA -> DeepLinkTarget.MediaDetail(canonicalItemId(itemId))
         HOST_NEWSLETTER -> DeepLinkTarget.NewsletterSection(itemId)
         HOST_PLAY -> itemId.takeIf { it.isNotBlank() }?.let {
-            DeepLinkTarget.VideoPlayer(it, parseStartPositionTicks(queryParameters))
+            DeepLinkTarget.VideoPlayer(canonicalItemId(it), parseStartPositionTicks(queryParameters))
         }
         HOST_AUDIO -> itemId.takeIf { it.isNotBlank() }?.let(DeepLinkTarget::AudioPlayer)
         HOST_PERSON -> itemId.takeIf { it.isNotBlank() }?.let(DeepLinkTarget::PersonDetail)

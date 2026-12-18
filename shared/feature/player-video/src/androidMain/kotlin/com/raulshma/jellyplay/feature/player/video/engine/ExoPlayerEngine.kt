@@ -129,10 +129,13 @@ class ExoPlayerEngine(
     // Nullable + defaulted so non-Hilt constructions (contract tests) compile
     // unchanged; a null cache simply disables byte caching (passthrough).
     private val videoStreamCache: VideoStreamCache? = null,
-) : ReloadablePlayerEngine(context), AndroidSurfaceProvider, Media3PlayerHost {
+) : ReloadablePlayerEngine(context), AndroidSurfaceProvider, Media3PlayerHost, TerminalStateProofEngine {
 
     @Volatile
     private var cachedVolume: Float = 1f
+
+    private val _terminalStateProofEpoch = MutableStateFlow<Long?>(null)
+    override val terminalStateProofEpoch: StateFlow<Long?> = _terminalStateProofEpoch.asStateFlow()
 
     @Volatile
     private var lastAppliedAudioSessionId: Int = -1
@@ -472,6 +475,12 @@ class ExoPlayerEngine(
                 Player.STATE_ENDED -> EnginePlaybackState.ENDED
                 else -> EnginePlaybackState.IDLE
             }
+            terminalProofEpochForCallback(
+                callbackState = state,
+                playerState = player?.playbackState,
+                itemTag = player?.currentMediaItem?.localConfiguration?.tag,
+                currentRequestEpoch = loadEpoch.value,
+            )?.let { _terminalStateProofEpoch.value = it }
         }
 
         override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -745,6 +754,7 @@ class ExoPlayerEngine(
         // Per-request epoch first (see bumpLoadEpoch): the session watcher's
         // stale-baseline drop reads it, so it must move before any state write.
         bumpLoadEpoch()
+        _terminalStateProofEpoch.value = null
         ensurePlayerThread("load")
 
         currentNormalizationGain = request.requestSpecific?.normalizationGain
@@ -1392,6 +1402,7 @@ class ExoPlayerEngine(
 
         return MediaItem.Builder()
             .setUri(request.uri)
+            .setTag(loadEpoch.value)
             .apply {
                 // MIME-type hint so DefaultMediaSourceFactory selects the right
                 // MediaSource (HlsMediaSource vs progressive extractor):
@@ -1595,6 +1606,7 @@ class ExoPlayerEngine(
         }
         trackSelector = null
         currentMediaItem = null
+        _terminalStateProofEpoch.value = null
         serverDurationMs = 0L
         currentSubtitleConfigs.clear()
         releaseAudioEffects()
@@ -3238,12 +3250,20 @@ private class AssClockPumpRenderer(
 }
 
 /**
- * Maps a Media3 [PlaybackException] onto the [EngineError] taxonomy so the UI
- * can distinguish retryable from fatal failures. Previously every error
- * collapsed to `EngineError.Unknown(raw)` and the retry / switch-engine
- * affordances (gated on `retryable` / specific subtypes) could never fire.
- *
- * The mapping lives in the shared engine-contract module
- * ([toEngineError][com.raulshma.jellyplay.feature.player.video.engine.toEngineError])
- * so any Media3-based engine maps codes through one table.
+ * Attributes a Media3 playback-state callback to the current request only
+ * when the callback's state is terminal, the player still reports that same
+ * state, and the current media item was built for [currentRequestEpoch].
+ * Stale queued callbacks from a replaced item or earlier request fail at
+ * least one guard and return `null`.
  */
+internal fun terminalProofEpochForCallback(
+    callbackState: Int,
+    playerState: Int?,
+    itemTag: Any?,
+    currentRequestEpoch: Long,
+): Long? {
+    if (callbackState != Player.STATE_READY && callbackState != Player.STATE_ENDED) return null
+    if (playerState != callbackState) return null
+    val tagEpoch = itemTag as? Long ?: return null
+    return tagEpoch.takeIf { it == currentRequestEpoch }
+}

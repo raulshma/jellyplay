@@ -20,9 +20,10 @@ import kotlin.test.assertTrue
  * single-line JSON carries the boot mark, per-mark null-vs-number MISSING_MARK
  * handling, and 3-decimal locale-independent deltas relative to boot.
  *
- * Exact delta math is pinned through the one injectable mark:
- * [DesktopStartupPerf.markFirstFrame] takes an explicit nanos value, so with a
- * constructor-supplied boot the first-frame delta is exact ("1.500" for boot +
+ * Exact delta math is pinned through the injectable marks:
+ * [DesktopStartupPerf.markFirstFrame] takes an explicit nanos value and the
+ * post-Koin fine-grained marks accept an optional injected timestamp, so with a
+ * constructor-supplied boot their deltas are exact ("1.500" for boot +
  * 1_500_000L). The auto-exit / heap-sample timer hooks are deliberately NOT
  * exercised here — autoExit calls exitProcess(0) and would kill this JVM.
  */
@@ -143,6 +144,12 @@ class DesktopStartupPerfTest {
         assertEquals("null", jsonValue(json, "preKoinDoneMs"))
         assertEquals("null", jsonValue(json, "koinStartedNanos"), "unmarked marks serialize as JSON null")
         assertEquals("null", jsonValue(json, "koinStartMs"))
+        assertEquals("null", jsonValue(json, "imageLoaderInstalledNanos"))
+        assertEquals("null", jsonValue(json, "imageLoaderInstalledMs"))
+        assertEquals("null", jsonValue(json, "windowPlacementLoadedNanos"))
+        assertEquals("null", jsonValue(json, "windowPlacementLoadedMs"))
+        assertEquals("null", jsonValue(json, "displayEnumeratedNanos"))
+        assertEquals("null", jsonValue(json, "displayEnumeratedMs"))
         val windowShownNanos = jsonValue(json, "windowShownNanos")
         assertTrue(windowShownNanos.toLongOrNull() != null && windowShownNanos != "null", "in: $json")
         val windowShownMs = jsonValue(json, "windowShownMs").toDouble()
@@ -150,6 +157,46 @@ class DesktopStartupPerfTest {
         assertEquals("1.500", jsonValue(json, "firstFrameMs"), "(boot + 1.5 ms) − boot, exact 3-decimal render")
         assertEquals((boot + 1_500_000L).toString(), jsonValue(json, "firstFrameNanos"))
         assertEquals("true", jsonValue(json, "persistRequested"))
+    }
+
+    @Test
+    fun fineGrainedPostKoinMarksCarryExactDeltas() {
+        val dir = newLogsDir()
+        System.setProperty(DesktopStartupPerf.PROP_PERSIST, "true")
+        val boot = 42_000_000_000L
+        val perf = DesktopStartupPerf(logsDirNio = dir, bootT0Nanos = boot)
+
+        perf.markImageLoaderInstalled(boot + 1_000_000L)
+        perf.markWindowPlacementLoaded(boot + 2_500_000L)
+        perf.markDisplayEnumerated(boot + 4_000_000L)
+        perf.markWindowShown()
+        perf.markFirstFrame(boot + 5_000_000L)
+
+        val json = startupJsonOf(dir)
+        assertEquals((boot + 1_000_000L).toString(), jsonValue(json, "imageLoaderInstalledNanos"))
+        assertEquals("1.000", jsonValue(json, "imageLoaderInstalledMs"))
+        assertEquals((boot + 2_500_000L).toString(), jsonValue(json, "windowPlacementLoadedNanos"))
+        assertEquals("2.500", jsonValue(json, "windowPlacementLoadedMs"))
+        assertEquals((boot + 4_000_000L).toString(), jsonValue(json, "displayEnumeratedNanos"))
+        assertEquals("4.000", jsonValue(json, "displayEnumeratedMs"))
+    }
+
+    @Test
+    fun displayEnumerationStaysNullWhenNoSavedPlacementSkipsIt() {
+        val dir = newLogsDir()
+        System.setProperty(DesktopStartupPerf.PROP_PERSIST, "true")
+        val boot = 42_000_000_000L
+        val perf = DesktopStartupPerf(logsDirNio = dir, bootT0Nanos = boot)
+
+        perf.markImageLoaderInstalled(boot + 1_000_000L)
+        perf.markWindowPlacementLoaded(boot + 2_000_000L)
+        perf.markWindowShown()
+        perf.markFirstFrame(boot + 3_000_000L)
+
+        val json = startupJsonOf(dir)
+        assertEquals("2.000", jsonValue(json, "windowPlacementLoadedMs"))
+        assertEquals("null", jsonValue(json, "displayEnumeratedNanos"))
+        assertEquals("null", jsonValue(json, "displayEnumeratedMs"))
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.raulshma.jellyplay.core.data.playback.PlaybackIdentity
 import com.raulshma.jellyplay.core.data.playback.PlayerLifecycleManager
 import com.raulshma.jellyplay.core.data.playback.TranscodeReasonsRefresher
 import com.raulshma.jellyplay.core.data.playback.VideoPerformanceResolver
+import com.raulshma.jellyplay.core.data.playback.isReusableFor
 import com.raulshma.jellyplay.core.data.repository.DetailFeed
 import com.raulshma.jellyplay.core.data.repository.OfflineRepository
 import com.raulshma.jellyplay.core.data.repository.PlaybackRepository
@@ -45,6 +46,7 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 
 
 import com.raulshma.jellyplay.feature.player.video.engine.LoadEpochEngine
+import com.raulshma.jellyplay.feature.player.video.engine.TerminalStateProofEngine
 import com.raulshma.jellyplay.feature.player.video.engine.MediaEngine
 import com.raulshma.jellyplay.feature.player.video.engine.PlaybackRequest
 import com.raulshma.jellyplay.feature.player.video.engine.PlayerEngineFactory
@@ -52,9 +54,14 @@ import com.raulshma.jellyplay.feature.player.video.engine.SubtitleSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -548,23 +555,24 @@ internal class PlayerSessionManager(
                 if (eng == null) return@launch
                 if (baseline == EnginePlaybackState.READY || baseline == EnginePlaybackState.ENDED) {
                     val epochFlow = (eng as? LoadEpochEngine)?.loadEpoch
+                    val proofFlow = (eng as? TerminalStateProofEngine)?.terminalStateProofEpoch
                     if (epochFlow != null && armedAtEpoch != null) {
                         // Request-aware drop: the epoch bumps at eng.load entry
                         // and NEVER returns to the pre-request value, so this
                         // wait ALWAYS completes (it cannot conflate the way a
                         // repeated value can). It marks the request issued; the
-                        // bounded departure wait below then keeps provenance —
-                        // an engine that has begun the request shows a
-                        // non-terminal state, so settling on a value that still
-                        // EQUALS the stale baseline happens only once this
-                        // load's whole BUFFERING→READY ladder has already
-                        // conflated into a terminal value EQUAL to the baseline
-                        // (READY(old) → READY(new), indistinguishable by value
-                        // — at that point the published READY is THIS
-                        // request's, never the prior item's).
-                        epochFlow.first { it > armedAtEpoch }
+                        // wait below then keeps provenance.
+                        val requestEpoch = epochFlow.first { it > armedAtEpoch }
+                        // Proof can shorten the grace, but a missing callback must
+                        // not strand a conflated READY/ENDED until the watchdog.
                         withTimeoutOrNull(REUSED_ENGINE_BASELINE_GRACE_MS) {
-                            eng.playbackState.first { it != baseline }
+                            if (proofFlow == null) {
+                                eng.playbackState.first { it != baseline }
+                            } else {
+                                combine(eng.playbackState, proofFlow) { state, provenEpoch ->
+                                    state != baseline || provenEpoch == requestEpoch
+                                }.first { it }
+                            }
                         }
                     } else {
                         // Engines without the epoch capability (NoOpEngine,
@@ -615,8 +623,14 @@ internal class PlayerSessionManager(
         mediaSourceId: String?,
         startPositionTicks: Long,
         preHydratedAgg: VideoPlayerAggregate? = null,
+        preResolvedPerformance: ResolvedPerformanceProfile? = null,
     ) {
-        loadMedia(PlaybackSource.Auto(itemId, mediaSourceId), startPositionTicks, preHydratedAgg)
+        loadMedia(
+            PlaybackSource.Auto(itemId, mediaSourceId),
+            startPositionTicks,
+            preHydratedAgg,
+            preResolvedPerformance,
+        )
     }
 
     /**
@@ -637,6 +651,7 @@ internal class PlayerSessionManager(
         source: PlaybackSource,
         startPositionTicks: Long,
         preHydratedAgg: VideoPlayerAggregate? = null,
+        preResolvedPerformance: ResolvedPerformanceProfile? = null,
     ) {
         val itemId = source.itemId
         // Kill any in-flight reasons fetch up front: reloading the *same*
@@ -663,6 +678,10 @@ internal class PlayerSessionManager(
         // back-to-back aggregateRaw.first() snapshots inside one load spine);
         // direct callers without one still await the hydrated DataStore value.
         val hydratedAgg = preHydratedAgg ?: aggregateStore.aggregateRaw.first()
+        // Reuse the pipeline's single resolve only when it still matches the
+        // hydrated preference; a timeout fallback or live change re-resolves.
+        val resolvedPerformance = preResolvedPerformance
+            ?.takeIf { it.requested == hydratedAgg.playback.videoPerformanceProfile }
 
         val resolved = when (source) {
             is PlaybackSource.Auto -> {
@@ -699,12 +718,14 @@ internal class PlayerSessionManager(
                 downloadPath = resolved.downloadPath,
                 startPositionTicks = startPositionTicks,
                 agg = hydratedAgg,
+                resolvedPerformance = resolvedPerformance,
             )
             is PlaybackSource.Online -> loadOnline(
                 itemId = itemId,
                 mediaSourceId = resolved.mediaSourceId,
                 startPositionTicks = startPositionTicks,
                 agg = hydratedAgg,
+                resolvedPerformance = resolvedPerformance,
             )
             is PlaybackSource.Auto -> error("PlaybackSource.Auto must be resolved before dispatch")
         }
@@ -740,6 +761,7 @@ internal class PlayerSessionManager(
         downloadPath: String,
         startPositionTicks: Long,
         agg: VideoPlayerAggregate,
+        resolvedPerformance: ResolvedPerformanceProfile? = null,
     ) {
         val localFile = java.io.File(downloadPath).takeIf { it.exists() }
         if (localFile == null) {
@@ -877,6 +899,7 @@ internal class PlayerSessionManager(
             agg = agg,
             mimeType = mimeHint,
             persistedSubtitleStreams = null,
+            resolvedPerformance = resolvedPerformance,
         )
 
         // Attach external subtitles bundled with the download (offline subs).
@@ -968,42 +991,63 @@ internal class PlayerSessionManager(
         // (single-flight detail read, session-scoped segments cache), so the
         // warming call is the exact call loadOnline/fetchMediaSegments make —
         // they hit the warm entries with no integration.
-        val detail = detailFeed.getMediaDetail(itemId, force = false).getOrNull() ?: run {
+        val detail = detailFeed.getMediaDetail(itemId, force = false).getOrNull()
+        // A → B → A can reuse the item ID while the first A is still returning.
+        currentCoroutineContext().ensureActive()
+        if (detail == null) {
             // Offline miss / vanished item: drop the slot so a later trigger
             // can re-attempt, and stay silent (autoplay re-resolves anyway).
-            warmNextItemId = null
-            _warmNextStream.value = null
+            if (warmNextItemId == itemId) {
+                warmNextItemId = null
+                _warmNextStream.value = null
+            }
             return
         }
-        playbackRepository.getMediaSegments(itemId)
+        if (warmNextItemId != itemId) return
+        coroutineScope {
+            // The segments fetch has no dependency on the resolve request:
+            // start it as soon as detail succeeds, in parallel with caps and
+            // PlaybackInfo, and only join it at the end so the resolution is
+            // still published as soon as it lands. Failures are carried in
+            // the Result for the session's normal segment consumer.
+            val segmentsDeferred = async { playbackRepository.getMediaSegments(itemId) }
 
-        val agg = aggregateStore.aggregateRaw.first()
-        val source = detail.preferredMediaSource(
-            getPreferredMediaSourceId(itemId, detail.item.seriesId),
-        )
-        // The auto-advance path always starts at 0.
-        val request = buildResolveRequest(itemId, source, startTimeTicks = 0L, agg = agg)
-        val resolution = playbackRepository.resolvePlayable(request)
-        warmNextResolution = request to resolution
-        // Publish the byte-warm snapshot: the same play-method fold the live
-        // path applies (Resolved rides as-is; StaticFallback is the client-
-        // built direct URL, i.e. the DIRECT_PLAY default; Unplayable clears).
-        when (resolution) {
-            is PlaybackResolution.Resolved -> _warmNextStream.value = WarmNextStream(
-                itemId = itemId,
-                streamUrl = resolution.playback.streamUrl,
-                playMethod = resolution.playback.playMethod,
-                playerType = request.playerType,
-                container = resolution.playback.container,
+            val agg = aggregateStore.aggregateRaw.first()
+            val source = detail.preferredMediaSource(
+                getPreferredMediaSourceId(itemId, detail.item.seriesId),
             )
-            is PlaybackResolution.StaticFallback -> _warmNextStream.value = WarmNextStream(
-                itemId = itemId,
-                streamUrl = resolution.streamUrl,
-                playMethod = PlayMethod.DIRECT_PLAY,
-                playerType = request.playerType,
-                container = null,
-            )
-            PlaybackResolution.Unplayable -> _warmNextStream.value = null
+            // The auto-advance path always starts at 0.
+            val request = buildResolveRequest(itemId, source, startTimeTicks = 0L, agg = agg)
+            val resolution = playbackRepository.resolvePlayable(request)
+            ensureActive()
+            // A replacement warm target cancels this job; the guard keeps a
+            // non-cancellable/racing resolve from writing into the new slot.
+            if (warmNextItemId != itemId) {
+                segmentsDeferred.cancel()
+                return@coroutineScope
+            }
+            warmNextResolution = request to resolution
+            // Publish the byte-warm snapshot: the same play-method fold the live
+            // path applies (Resolved rides as-is; StaticFallback is the client-
+            // built direct URL, i.e. the DIRECT_PLAY default; Unplayable clears).
+            when (resolution) {
+                is PlaybackResolution.Resolved -> _warmNextStream.value = WarmNextStream(
+                    itemId = itemId,
+                    streamUrl = resolution.playback.streamUrl,
+                    playMethod = resolution.playback.playMethod,
+                    playerType = request.playerType,
+                    container = resolution.playback.container,
+                )
+                is PlaybackResolution.StaticFallback -> _warmNextStream.value = WarmNextStream(
+                    itemId = itemId,
+                    streamUrl = resolution.streamUrl,
+                    playMethod = PlayMethod.DIRECT_PLAY,
+                    playerType = request.playerType,
+                    container = null,
+                )
+                PlaybackResolution.Unplayable -> _warmNextStream.value = null
+            }
+            segmentsDeferred.await()
         }
     }
 
@@ -1034,8 +1078,9 @@ internal class PlayerSessionManager(
         source: MediaSource?,
         startTimeTicks: Long,
         agg: VideoPlayerAggregate,
+        resolvedPerformance: ResolvedPerformanceProfile? = null,
     ): PlaybackResolveRequest {
-        val caps = persistedQualityCaps(agg.playback.playbackMode, agg)
+        val caps = persistedQualityCaps(agg.playback.playbackMode, agg, resolvedPerformance)
         return PlaybackResolveRequest(
             itemId = itemId,
             mediaSourceId = source?.id ?: "",
@@ -1071,9 +1116,13 @@ internal class PlayerSessionManager(
      * bandwidth) + the active wifi/cellular quality tier, with the profile
      * ceiling min-folded on top.
      */
-    private suspend fun persistedQualityCaps(mode: PlaybackMode, agg: VideoPlayerAggregate): PlaybackCaps =
+    private suspend fun persistedQualityCaps(
+        mode: PlaybackMode,
+        agg: VideoPlayerAggregate,
+        resolvedPerformance: ResolvedPerformanceProfile? = null,
+    ): PlaybackCaps =
         withTimeoutOrNull(PROFILE_RESOLVE_TIMEOUT_MS) {
-            playbackCapResolver.forPersistedQuality(sessionServerHost(), mode)
+            playbackCapResolver.forPersistedQuality(sessionServerHost(), mode, resolvedPerformance)
         } ?: playbackCapResolver.applyProfileCeiling(
             // The timeout fallback: identical base inputs, warmed tuning.
             baseBitrate = adaptiveBitrateManager.resolveEffectiveMaxBitrate(sessionServerHost()),
@@ -1122,6 +1171,7 @@ internal class PlayerSessionManager(
         mediaSourceId: String?,
         startPositionTicks: Long,
         agg: VideoPlayerAggregate,
+        resolvedPerformance: ResolvedPerformanceProfile? = null,
     ) {
         val startMs = (sessionState.value.loadPhase as? LoadPhase.Loading)?.startedAtMs ?: monotonicNowMillis()
         sessionLoadWatchdog.recordStage("FetchingMetadata")
@@ -1177,6 +1227,7 @@ internal class PlayerSessionManager(
             source = source,
             startTimeTicks = startPositionTicks,
             agg = agg,
+            resolvedPerformance = resolvedPerformance,
         )
         // Warm-slot first (the Up-Next card pre-resolved this exact request
         // during the countdown); any input drift falls through to the live
@@ -1244,6 +1295,7 @@ internal class PlayerSessionManager(
             // offline) is available on the next playback without a server
             // round-trip.
             persistedSubtitleStreams = streams,
+            resolvedPerformance = resolvedPerformance,
         )
 
         primeBuffer(playerType = playerType, playMethod = playMethod, startedAtMs = startMs)
@@ -1260,6 +1312,7 @@ internal class PlayerSessionManager(
         mimeType: String? = null,
         /** The server stream list the persisted provider subs reconcile against (null offline). */
         persistedSubtitleStreams: List<MediaStream>? = null,
+        resolvedPerformance: ResolvedPerformanceProfile? = null,
     ) {
         // Reuse the live engine when the player type is unchanged (the common
         // binge-watch/autoplay case): every engine's load() resets per-item
@@ -1274,11 +1327,13 @@ internal class PlayerSessionManager(
         } else {
             createReplacementEngine(playerType)
         }
-        // §5.8: resolve the effective profile BEFORE the engine adopts its
-        // config and the request plan folds — the same bounded resolve every
-        // §5.7 path uses, so the config fold, the AUTO-mode bitrate cap and
-        // the §5.9 buffer ceiling all see ONE tier per load.
-        val performanceProfile = resolvedProfileOrWarmed(agg)
+        // §5.8: reuse the pipeline's single resolve for this load when it
+        // still matches the aggregate snapshot; direct loads and preference
+        // drift keep the bounded resolve path, so the config fold, the
+        // AUTO-mode bitrate cap and the §5.9 buffer ceiling still agree.
+        val performanceProfile = resolvedPerformance
+            ?.takeIf { it.isReusableFor(agg.playback.videoPerformanceProfile, videoPerformanceResolver) }
+            ?: resolvedProfileOrWarmed(agg)
         adoptEngine(
             playerType = playerType,
             eng = eng,

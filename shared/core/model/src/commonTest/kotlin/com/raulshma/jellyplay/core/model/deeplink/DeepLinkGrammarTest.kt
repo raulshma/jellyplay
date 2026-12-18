@@ -16,6 +16,17 @@ import kotlin.test.assertTrue
  */
 class DeepLinkGrammarTest {
 
+    @Test
+    fun compactMediaAndPlaybackLinksMatchSdkItemIds() {
+        val compact = "D27F3684C285863AC935D847F16548D1"
+        val id = "d27f3684-c285-863a-c935-d847f16548d1"
+        for (base in listOf("jellyplay://", "https://raulshma.github.io/jellyplay/")) {
+            assertEquals(DeepLinkTarget.MediaDetail(id), parseLink("${base}media/$compact"))
+            assertEquals(DeepLinkTarget.VideoPlayer(id, 55L), parseLink("${base}play/$compact?ticks=55"))
+            assertEquals(DeepLinkTarget.MediaDetail("MixedCase"), parseLink("${base}media/MixedCase"))
+        }
+    }
+
     // --- builder literals (relocation, not format change) ---
 
     @Test

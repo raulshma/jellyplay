@@ -178,6 +178,7 @@ fun main(args: Array<String>) {
     // lazily-sized ImageCache.DIR disk cache rooted at <configDir>) — over
     // this shell's two divergences. See DesktopImageLoader.
     installDesktopImageLoader(koinApp, configDir = paths.configDir)
+    startupPerf.markImageLoaderInstalled()
 
     // Window placement memory: restore the last session's floating bounds
     // when they're still reachable on the CURRENT monitor setup (sanitize
@@ -190,8 +191,13 @@ fun main(args: Array<String>) {
     val windowStateStore = DesktopWindowStateStore(
         paths.configDirNio.resolve("window-state.properties"),
     )
-    val savedWindowGeometry = windowStateStore.load()
-        ?.let { DesktopWindowStateStore.sanitize(it, DesktopWindowStateStore.availableScreens()) }
+    val loadedWindowGeometry = windowStateStore.load()
+    startupPerf.markWindowPlacementLoaded()
+    val savedWindowGeometry = loadedWindowGeometry?.let { geometry ->
+        val screens = DesktopWindowStateStore.availableScreens()
+        startupPerf.markDisplayEnumerated()
+        DesktopWindowStateStore.sanitize(geometry, screens)
+    }
     val pxToDp = DesktopWindowPlacementController.pxToDpFactor()
 
     //  startup mark: closes main()'s synchronous post-Koin segment (the

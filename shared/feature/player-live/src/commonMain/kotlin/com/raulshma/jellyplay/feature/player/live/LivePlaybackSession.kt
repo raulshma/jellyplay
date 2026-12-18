@@ -31,6 +31,7 @@ import com.raulshma.jellyplay.feature.player.video.engine.FallbackPolicy
 import com.raulshma.jellyplay.feature.player.video.engine.WatchdogScope
 import com.raulshma.jellyplay.feature.player.video.chrome.mirrorPlaying
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -204,6 +205,21 @@ internal class LivePlaybackSession(
     /** Delivery method of the current tune — feeds the error-detail merge. */
     private var playMethod: LivePlayMethod? = null
 
+    /** Channel whose stream is currently loaded into [engine] (for stale-fallback checks). */
+    private var tunedChannelId: String? = null
+
+    /**
+     * Tracked tune/fallback jobs. A newer zap, retry, channel-list commit, or
+     * explicit tune supersedes the previous generation: the old resolve/loading
+     * coroutine is cancelled promptly, and every post-suspension side effect
+     * checks [isCurrentTune] so a non-cancellable resume cannot emit or load
+     * stale work.
+     */
+    private var tuneJob: Job? = null
+    private var fallbackJob: Job? = null
+    var tuneGeneration = 0L
+        private set
+
     /** Server-reported transcode reasons of the current tune (same consumer). */
     private var transcodeReasons: List<String> = emptyList()
 
@@ -259,13 +275,16 @@ internal class LivePlaybackSession(
     ) {
         if (initialized) return
         initialized = true
-        scope.launch { loadChannelsAndPlay(routeChannelId, audioStreamIndex, subtitleStreamIndex) }
+        launchTune { generation ->
+            loadChannelsAndPlay(routeChannelId, audioStreamIndex, subtitleStreamIndex, generation)
+        }
     }
 
     private suspend fun loadChannelsAndPlay(
         routeChannelId: String,
         audioStreamIndex: Int?,
         subtitleStreamIndex: Int?,
+        generation: Long,
     ) {
         loadingChannels = true
         emit(LivePlaybackEvent.ChannelLoadStarted)
@@ -278,6 +297,7 @@ internal class LivePlaybackSession(
         val scopeKey = channelListScopeKey()
         val fetched = scopeKey?.let { channelListCache.get(it) }
             ?: liveTvRepository.getLiveTvChannels(limit = CHANNEL_LIST_LIMIT).getOrNull()
+        if (!isCurrentTune(generation)) return
         if (!fetched.isNullOrEmpty() && scopeKey != null) {
             channelListCache.put(scopeKey, fetched)
         }
@@ -297,6 +317,7 @@ internal class LivePlaybackSession(
         // requested, and the first channel is the last resort so we never
         // silently play the wrong channel when the tapped one is missing.
         val storedId = lastChannelStore.observeLastChannelId().first()
+        if (!isCurrentTune(generation)) return
         val targetId = loaded.firstOrNull { it.id == routeChannelId }?.id
             ?: loaded.firstOrNull { it.id == storedId }?.id
             ?: loaded.first().id
@@ -317,7 +338,7 @@ internal class LivePlaybackSession(
             val zapped = (index + deferredZap.direction + loaded.size) % loaded.size
             switchTo(zapped, deferredZap.audioStreamIndex, deferredZap.subtitleStreamIndex)
         } else {
-            playChannel(loaded[index], audioStreamIndex, subtitleStreamIndex)
+            playChannelForTune(loaded[index], audioStreamIndex, subtitleStreamIndex, generation)
         }
     }
 
@@ -363,11 +384,14 @@ internal class LivePlaybackSession(
         subtitleStreamIndex: Int?,
     ) {
         if (index !in channels.indices) return
+        val channel = channels[index]
         channelIndex = index
-        emit(LivePlaybackEvent.ChannelSelected(index, channels[index]))
-        scope.launch {
-            playChannel(channels[index], audioStreamIndex, subtitleStreamIndex)
-            lastChannelStore.setLastChannelId(channels[index].id)
+        emit(LivePlaybackEvent.ChannelSelected(index, channel))
+        launchTune { generation ->
+            playChannelForTune(channel, audioStreamIndex, subtitleStreamIndex, generation)
+            if (isCurrentTune(generation)) {
+                lastChannelStore.setLastChannelId(channel.id)
+            }
         }
     }
 
@@ -385,12 +409,15 @@ internal class LivePlaybackSession(
      * and refresh the program window (the last two as [LivePlaybackEvent.TuneStarted]
      * folds — ViewModel side).
      */
-    suspend fun playChannel(
+    private suspend fun playChannelForTune(
         channel: LiveTvChannel,
         audioStreamIndex: Int?,
         subtitleStreamIndex: Int?,
+        generation: Long,
     ) {
+        if (!isCurrentTune(generation)) return
         val playback = playbackStore.playback.first()
+        if (!isCurrentTune(generation)) return
         val resolved = sessionManager.resolve(
             channel = channel,
             audioStreamIndex = audioStreamIndex,
@@ -398,13 +425,16 @@ internal class LivePlaybackSession(
             option = playback.liveStreamOption,
             playerType = playback.preferredPlayer,
         ) ?: run {
-            emit(
-                LivePlaybackEvent.TuneFailed(
-                    UiMessage.Resource(Res.string.live_error_resolve_failed, listOf(channel.name))
+            if (isCurrentTune(generation)) {
+                emit(
+                    LivePlaybackEvent.TuneFailed(
+                        UiMessage.Resource(Res.string.live_error_resolve_failed, listOf(channel.name))
+                    )
                 )
-            )
+            }
             return
         }
+        if (!isCurrentTune(generation)) return
 
         Log.i(
             TAG,
@@ -417,6 +447,7 @@ internal class LivePlaybackSession(
         // HTTP data-source factory), not per-request — see ensureEngine.
         val livePlayMethod = resolved.playMethod.toLivePlayMethod()
         playMethod = livePlayMethod
+        tunedChannelId = channel.id
         emit(LivePlaybackEvent.PlayMethodChanged(livePlayMethod))
         refreshTranscodeReasons(channel.id, livePlayMethod)
         ensureEngine()
@@ -449,7 +480,36 @@ internal class LivePlaybackSession(
         subtitleStreamIndex: Int? = null,
     ) {
         val channel = channels.getOrNull(channelIndex) ?: return
-        scope.launch { playChannel(channel, audioStreamIndex, subtitleStreamIndex) }
+        launchTune { generation ->
+            playChannelForTune(channel, audioStreamIndex, subtitleStreamIndex, generation)
+        }
+    }
+
+    private fun supersedeTuneWork(): Long {
+        // Invalidate first, including for cancellation handlers that resume inline.
+        tuneGeneration += 1
+        tunedChannelId = null
+        tuneJob?.cancel()
+        tuneJob = null
+        fallbackJob?.cancel()
+        fallbackJob = null
+        return tuneGeneration
+    }
+
+    private fun isCurrentTune(generation: Long): Boolean = generation == tuneGeneration
+
+    private fun launchTune(block: suspend (Long) -> Unit): Job {
+        val generation = supersedeTuneWork()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                block(generation)
+            } finally {
+                if (tuneJob === coroutineContext[Job]) tuneJob = null
+            }
+        }
+        tuneJob = job
+        job.start()
+        return job
     }
 
     // ── Engine + policy shell ─────────────────────────────────────────────────
@@ -643,44 +703,59 @@ internal class LivePlaybackSession(
      */
     private fun onTranscodeFallback() {
         val channel = channels.getOrNull(channelIndex) ?: return
-        scope.launch {
-            val playback = playbackStore.playback.first()
-            val resolved = sessionManager.resolve(
-                channel = channel,
-                audioStreamIndex = null,
-                subtitleStreamIndex = null,
-                option = LiveStreamOption.TRANSCODE,
-                playerType = playback.preferredPlayer,
-            ) ?: run {
-                // The failed tune was direct/direct-stream, so there are no
-                // server transcode reasons yet. The engine stayed in BUFFERING
-                // to avoid flashing the error overlay mid-fallback, which also
-                // kept observeEngine from mirroring its captured error —
-                // surface that originating error here so the banner answers
-                // "why did this tune fail" (the client forced the fallback).
-                emit(
-                    LivePlaybackEvent.TranscodeFallbackFailed(
-                        message = UiMessage.Resource(
-                            Res.string.live_error_transcode_fallback, listOf(channel.name)
-                        ),
-                        engineErrorDetail = engine?.errorDetail?.value,
+        if (tunedChannelId != channel.id) return
+        val generation = tuneGeneration
+        fallbackJob?.cancel()
+        fallbackJob = null
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                if (!isCurrentTune(generation)) return@launch
+                val playback = playbackStore.playback.first()
+                if (!isCurrentTune(generation)) return@launch
+                val resolved = sessionManager.resolve(
+                    channel = channel,
+                    audioStreamIndex = null,
+                    subtitleStreamIndex = null,
+                    option = LiveStreamOption.TRANSCODE,
+                    playerType = playback.preferredPlayer,
+                ) ?: run {
+                    if (isCurrentTune(generation)) {
+                        // The failed tune was direct/direct-stream, so there are no
+                        // server transcode reasons yet. The engine stayed in BUFFERING
+                        // to avoid flashing the error overlay mid-fallback, which also
+                        // kept observeEngine from mirroring its captured error —
+                        // surface that originating error here so the banner answers
+                        // "why did this tune fail" (the client forced the fallback).
+                        emit(
+                            LivePlaybackEvent.TranscodeFallbackFailed(
+                                message = UiMessage.Resource(
+                                    Res.string.live_error_transcode_fallback, listOf(channel.name)
+                                ),
+                                engineErrorDetail = engine?.errorDetail?.value,
+                            )
+                        )
+                    }
+                    return@launch
+                }
+                if (!isCurrentTune(generation)) return@launch
+                // Reflect the method change in the chrome badge before reloading.
+                playMethod = LivePlayMethod.TRANSCODE
+                emit(LivePlaybackEvent.PlayMethodChanged(LivePlayMethod.TRANSCODE))
+                refreshTranscodeReasons(channel.id, LivePlayMethod.TRANSCODE)
+                engine?.load(
+                    LivePlaybackRequest(
+                        url = resolved.streamUrl,
+                        title = channel.name,
+                        playMethod = LivePlayMethod.TRANSCODE,
+                        container = resolved.container,
                     )
                 )
-                return@launch
+            } finally {
+                if (fallbackJob === coroutineContext[Job]) fallbackJob = null
             }
-            // Reflect the method change in the chrome badge before reloading.
-            playMethod = LivePlayMethod.TRANSCODE
-            emit(LivePlaybackEvent.PlayMethodChanged(LivePlayMethod.TRANSCODE))
-            refreshTranscodeReasons(channel.id, LivePlayMethod.TRANSCODE)
-            engine?.load(
-                LivePlaybackRequest(
-                    url = resolved.streamUrl,
-                    title = channel.name,
-                    playMethod = LivePlayMethod.TRANSCODE,
-                    container = resolved.container,
-                )
-            )
         }
+        fallbackJob = job
+        job.start()
     }
 
     // ── Engine transport (thin forwards the ViewModel funnels into) ──────────
@@ -740,6 +815,12 @@ internal class LivePlaybackSession(
      * returns to the same channel.
      */
     fun release() {
+        // Cancel any in-flight tune/fallback resolve before tearing the
+        // engine down: its continuation must not create or load an engine
+        // after release. This includes the initial channel-list request.
+        supersedeTuneWork()
+        loadingChannels = false
+        channels = emptyList()
         // Tear down the engine-event shell BEFORE releasing the engine so no
         // policy collector (the buffering watchdog included) observes a
         // released engine — the same order the VOD session's release applies.
@@ -752,6 +833,7 @@ internal class LivePlaybackSession(
         mediaSessionController?.release()
         engine?.release()
         engine = null
+        tunedChannelId = null
         initialized = false
         // Drop any zap deferred during an in-flight load — it belongs to the
         // session being torn down and must not fire on the next entry's load.

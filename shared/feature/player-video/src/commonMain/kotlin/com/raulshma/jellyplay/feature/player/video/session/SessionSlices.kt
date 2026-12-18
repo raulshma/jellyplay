@@ -431,7 +431,7 @@ internal class SheetsSessionSlice(
     scope: CoroutineScope,
     private val subtitles: SubtitleManager,
     private val subtitleStyleController: SubtitleStyleController,
-    trackSelectionHelper: TrackSelectionHelper,
+    private val trackSelectionHelper: TrackSelectionHelper,
     videoQueue: VideoQueueController,
     private val effects: VideoEffectsController,
     private val syncPlay: SyncPlayBridge,
@@ -522,7 +522,10 @@ internal class SheetsSessionSlice(
     fun openSubtitleHub(resetFirst: Boolean) = subtitles.openSubtitleHub(resetFirst)
 
     /** Side-loads a local subtitle document (the SAF picker's callback). */
-    fun addLocalSubtitle(uri: String, fileName: String) = subtitles.addLocalSubtitle(uri, fileName)
+    fun addLocalSubtitle(uri: String, fileName: String) {
+        // Keep the explicit pick active when the engine republishes its tracks asynchronously.
+        trackSelectionHelper.requestSubtitleSelection(subtitles.addLocalSubtitle(uri, fileName))
+    }
 
     /** Downloads a server-listed remote subtitle (open + search result rows). */
     fun downloadSubtitle(subtitleInfo: RemoteSubtitleInfo) = subtitles.downloadSubtitle(subtitleInfo)
