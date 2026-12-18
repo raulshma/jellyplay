@@ -70,6 +70,9 @@ import com.composables.icons.tabler.outline.FileText
 import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Refresh
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.ActivityLogEntry
@@ -79,6 +82,8 @@ import com.raulshma.jellyplay.core.model.formatBytes
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
@@ -210,7 +215,11 @@ fun LogsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
-            when (state.selectedTabIndex) {
+            FadeThroughAnimatedContent(
+                targetState = state.selectedTabIndex,
+                label = "logsTabs",
+            ) { face ->
+            when (face) {
                 0 -> {
                     LogFilesTab(
                         logFiles = state.filteredLogFiles,
@@ -236,6 +245,7 @@ fun LogsScreen(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -256,7 +266,11 @@ private fun LogFilesTab(
     // (the old `selectedLogFileName ?: loading` fallback was the torn
     // triple's tell), only Loading draws the progress bar, and only Loaded
     // carries the list / pause toggle / line count.
-    if (panelPhase != LogPanelPhase.Idle) {
+    FadeThroughAnimatedContent(
+        targetState = if (panelPhase != LogPanelPhase.Idle) "panel" else "idle",
+        label = "logPanel",
+    ) { extracted ->
+    if (extracted == "panel") {
         val activeFileName = when (val panel = panelPhase) {
             is LogPanelPhase.Loading -> panel.fileName
             is LogPanelPhase.Loaded -> panel.file.name
@@ -321,7 +335,11 @@ private fun LogFilesTab(
                     }
                 }
             }
-            if (panelPhase is LogPanelPhase.Loading) {
+            FadeThroughAnimatedContent(
+                targetState = panelPhase is LogPanelPhase.Loading,
+                label = "logPanelBody",
+            ) { loading ->
+            if (loading) {
                 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
                 JellyPlayLinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth(),
@@ -416,6 +434,7 @@ private fun LogFilesTab(
                     }
                 }
             }
+            }
         }
     } else {
         if (logFiles.isEmpty()) {
@@ -443,6 +462,7 @@ private fun LogFilesTab(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -450,7 +470,7 @@ private fun LogFileItem(file: LogFile, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "logFileScale",
     )
@@ -615,7 +635,7 @@ private fun ActivityEntryItem(entry: ActivityLogEntry, isNew: Boolean = false) {
             containerColor = if (isNew) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
             else MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = if (isNew) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)) else null,
+        border = if (isNew) LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))) else null,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),

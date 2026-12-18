@@ -231,12 +231,14 @@ internal data class RadarrBlocklistRecord(
     val movie: RadarrMovieResource? = null,
 )
 
-/** Radarr `POST /command` body — the movie-id fields are Radarr-only wire names. */
+/**
+ * Radarr `POST /command` body — `movieIds` is the field every Radarr
+ * movie command binds (the singular `movieId` no command reads).
+ */
 @Serializable
 internal data class RadarrCommandRequest(
     val name: String,
     val movieIds: List<Int>? = null,
-    val movieId: Int? = null,
 )
 
 /** Radarr `PUT /movie/monitor` body (Sonarr's counterpart keys `episodeIds`). */
@@ -530,13 +532,22 @@ internal data class ArrReleaseGrabBody(
     val guid: String,
     val indexerId: Int,
     val quality: ArrQuality? = null,
-    val languages: List<ArrLanguage> = emptyList(),
+    /**
+     * Nullable-with-null-default (NOT emptyList): both services require a
+     * non-null `Languages` on the override arm, and `encodeDefaults=false`
+     * would omit an explicit empty list (it equals the emptyList default),
+     * landing as null server-side. Null default + explicit list (even empty)
+     * encodes faithfully.
+     */
+    val languages: List<ArrLanguage>? = null,
     /** Radarr's movie identity (required on the override arm). */
     val movieId: Int? = null,
     /** Sonarr's series identity (required on the override arm). */
     val seriesId: Int? = null,
     /** Sonarr's episode identity (episode releases on the override arm). */
     val episodeIds: List<Int>? = null,
+    /** Sonarr's single-episode identity (the plain arm's fallback key). */
+    val episodeId: Int? = null,
     val downloadClientId: Int? = null,
     val shouldOverride: Boolean? = null,
 )

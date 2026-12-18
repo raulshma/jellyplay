@@ -38,6 +38,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Lock
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.components.PasswordTextField
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -186,9 +188,11 @@ private fun PassphrasePanel(
                 color = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 shape = ShapeCache.smooth28,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                border = LocalThemeAppearance.current.bundleBorder(
+                    BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    ),
                 ),
                 shadowElevation = 8.dp,
                 tonalElevation = 3.dp,
@@ -280,9 +284,11 @@ private fun PassphrasePanel(
                             onClick = onDismiss,
                             enabled = !isBusy,
                             shape = ShapeCache.smoothPill,
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            border = LocalThemeAppearance.current.bundleBorder(
+                                BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                ),
                             ),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

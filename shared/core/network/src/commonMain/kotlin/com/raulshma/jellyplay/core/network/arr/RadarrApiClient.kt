@@ -203,7 +203,7 @@ interface RadarrApiClient {
     /**
      * `DELETE /api/v3/movieFile/{id}` — deletes a movie's file (the same flow
      * the Radarr web UI uses under movie detail → delete file). Clears
-     * `hasFile` server-side so a subsequent `SearchMovie` will re-grab.
+     * `hasFile` server-side so a subsequent `MoviesSearch` will re-grab.
      * Returns 200 (not 204); a 409 indicates the movie's root folder is missing
      * or empty (surfaced as an actionable error).
      */
@@ -277,7 +277,7 @@ interface RadarrApiClient {
  * contract, mirroring how the *arr clients own their DTO shapes.
  */
 data class RadarrMovieInfo(
-    /** Radarr internal movie id (used for `SearchMovie` + monitor). */
+    /** Radarr internal movie id (used for `MoviesSearch` + monitor). */
     val id: Int,
     /** The movie file's id; 0 when no file exists. Used for `DELETE /movieFile/{id}`. */
     val movieFileId: Int,

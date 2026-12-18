@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -37,7 +38,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -72,8 +80,20 @@ internal fun AlphabetJumpRail(
 ) {
     if (letters.isEmpty()) return
     val isLight = LocalIsLightTheme.current
-    val railShape = ShapeCache.smooth12
-    val railBg = if (isLight) Color.Black.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.08f)
+    val appearance = LocalThemeAppearance.current
+    val railShape = appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth12)
+    // Near-opaque dock backing (V-16): at white@0.08 the rail was a ghost
+    // stripe — white letters over bright posters with nothing behind them.
+    val railBg = if (appearance.flatPanels) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+    }
+    val railBorder = if (appearance.flatPanels) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    }
     val contentColor = MaterialTheme.colorScheme.onBackground
     val primaryColor = MaterialTheme.colorScheme.primary
     val density = LocalDensity.current
@@ -130,9 +150,10 @@ internal fun AlphabetJumpRail(
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .width(28.dp)
+                .width(36.dp)
                 .clip(railShape)
-                .background(railBg),
+                .background(railBg)
+                .appearanceBorder(appearance.panelHairline() ?: androidx.compose.foundation.BorderStroke(1.dp, railBorder), railShape),
         ) {
             // Letters. Each row delegates to a skippable [LetterItem] that owns its
             // own TV-focus state and fisheye draw-layer. The fisheye scale is read
@@ -230,8 +251,8 @@ internal fun AlphabetJumpRail(
             // composes during the exit fade when the source is null.
             AnimatedVisibility(
                 visible = bubbleVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                 modifier = Modifier.align(Alignment.CenterStart),
             ) {
                 val bubbleSizePx = with(density) { BUBBLE_SIZE.toPx() }
@@ -291,7 +312,7 @@ private fun LetterItem(
     activeColor: Color,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.15f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
     val interactionSource = remember { MutableInteractionSource() }
     // Soft handoff when the active letter moves (scroll) or the drag bubble
     // passes through — the fisheye already glides, the color shouldn't snap.
@@ -303,7 +324,9 @@ private fun LetterItem(
     Box(
         modifier = Modifier
             .height(LETTER_ROW_HEIGHT)
-            .width(LETTER_ROW_HEIGHT)
+            // Full rail width (V-16): the fisheye-scaled letter was clipped
+            // by the 28dp rail at peak magnification.
+            .width(36.dp)
             .graphicsLayer {
                 // Combined fisheye + TV focus scale, read in the draw phase so
                 // finger motion animates the bell-curve with zero recomposition.
@@ -323,7 +346,9 @@ private fun LetterItem(
     ) {
         Text(
             text = letter.uppercaseChar().toString(),
-            style = MaterialTheme.typography.labelSmall,
+            // labelMedium (V-16): labelSmall at rail size was illegible
+            // white-on-artwork at arm's length.
+            style = MaterialTheme.typography.labelMedium,
             color = letterColor,
             fontWeight = FontWeight.SemiBold,
         )

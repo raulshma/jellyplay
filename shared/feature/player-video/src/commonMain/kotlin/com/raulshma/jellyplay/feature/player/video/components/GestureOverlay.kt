@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import com.raulshma.jellyplay.feature.player.video.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_brightness_decrease
 import com.raulshma.jellyplay.feature.player.video.generated.resources.a11y_brightness_increase
@@ -487,7 +491,7 @@ private fun SeekCircleOverlay(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                animation = loopTweenSpec(LoopMotionTokens.SEEK_RIPPLE_MILLIS, FastOutSlowInEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "seek_ripple_progress",

@@ -85,15 +85,21 @@ import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Share
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import com.raulshma.jellyplay.core.ui.components.ArtworkIconScrim
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.LoadingScreen
+import com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope
 import com.raulshma.jellyplay.core.ui.components.LocalImageQualityCap
+import com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope
+import com.raulshma.jellyplay.core.ui.components.SharedArtworkHandoff
 import com.raulshma.jellyplay.core.ui.components.rememberImagesDataSaverActive
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import com.raulshma.jellyplay.core.ui.image.mediaImageUrl
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.message.LocalUserMessageBus
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -124,6 +130,13 @@ import com.raulshma.jellyplay.feature.photos.generated.resources.photos_reset
 // ShapeCache tokens flatten to zero corner in synthwave mode, and this shape
 // must stay rounded).
 private val filmstripThumbShape = smoothCornerShape(6.dp)
+
+/**
+ * Network width of the pre-load placeholder request (no tap handoff — deep
+ * links): matches the album tile's 400 px poster width so the untagged
+ * fallback decodes the same rendition the tile would have.
+ */
+private const val PHOTO_SHARED_PLACEHOLDER_MAX_WIDTH = 400
 
 /**
  * Holds the viewer's in-flight neighbor prefetches (the home hero's
@@ -187,6 +200,28 @@ fun photoViewerBackAction(
     else -> PhotoViewerBackAction.ExitViewer
 }
 
+/**
+ * The album-tile → viewer shared-element key for one photo. The literal is
+ * the cross-module convention every poster source already uses
+ * (`"poster_${item.id}"` — PosterCard, ThumbCard, the library grids), so a
+ * photo opened from any surface claims the same morph; [PhotoAlbumScreen]
+ * and this viewer both derive through here so the two sides cannot drift.
+ * A key mismatch fails silently (unpaired shared elements just render), so
+ * the literal is pinned by PhotoSharedElementKeyTest.
+ */
+internal fun photoSharedElementKey(itemId: String): String = "poster_$itemId"
+
+/**
+ * Whether the tapped tile's handoff bitmap may paint as the placeholder for
+ * the photo currently on screen: always pre-load (the flight itself), and
+ * after load only while the OPENED photo is showing. A swiped-to sibling
+ * must never paint the opened tile while its own fit decode runs — that
+ * would flash the wrong photo (the wrong-morph class the poster sources
+ * gate with `showsItemOwnPoster`).
+ */
+internal fun photoHandoffPlaceholderApplies(currentPhotoId: String?, routeItemId: String): Boolean =
+    currentPhotoId == null || currentPhotoId == routeItemId
+
 @Composable
 fun PhotoViewerScreen(
     itemId: String,
@@ -216,6 +251,15 @@ fun PhotoViewerScreen(
     val isSaving = viewModel.isSaving
     val savePhase by viewModel.savePhase
     val showAdjustments by viewModel.showAdjustments
+    // Album-tile → viewer morph (ADR-0025 decision 6): live only when both
+    // transition scopes are provided (null on TV / perf-off postures). The
+    // tapped tile's handoff (exact URL + decode size it already decoded)
+    // lets the ungated shared layer below paint the tile bitmap from the
+    // first frame instead of dropping to the untagged URL / blurHash.
+    val sharedEnabled = LocalSharedTransitionScope.current != null &&
+        LocalAnimatedVisibilityScope.current != null
+
+    val artworkHandoff = remember(itemId) { SharedArtworkHandoff.peek(itemId) }
 
     LaunchedEffect(itemId, parentId) {
         viewModel.load(itemId, parentId)
@@ -397,11 +441,58 @@ fun PhotoViewerScreen(
                 },
             ),
     ) {
-        when {
-            isLoading -> {
+        // Ungated shared photo layer (the detail hero poster's shape): it
+        // composes from the FIRST frame — pre-load it paints the tapped
+        // tile's handoff bitmap (or the untagged id URL on a deep link) and
+        // carries the shared element, so the morph has a destination during
+        // the nav transition instead of composing after it ended (the
+        // on-device QA lesson in DetailBodyItems). The same node then
+        // upgrades in place to the fitted decode as the load resolves, and
+        // its key follows the current photo so a swiped-to sibling morphs
+        // back to ITS tile. Perf-off/TV postures render it empty pre-load
+        // (see PhotoImage) and keep the spinner face below.
+        PhotoImage(
+            photo = photo,
+            routeItemId = itemId,
+            handoff = artworkHandoff,
+            sharedElementKey = photoSharedElementKey(photo?.id ?: itemId),
+            showSharedPlaceholder = sharedEnabled && error == null,
+            viewModel = viewModel,
+            currentIndex = currentIndex,
+            viewportWidthPx = prefetchViewportWidth,
+            viewportHeightPx = prefetchViewportHeight,
+            transform = transform,
+            onTap = { if (!isTv) showControls = !showControls },
+            onDoubleTap = { currentScale ->
+                // Same gate as the pan admission: zoomed in → collapse
+                // to the fitted identity, at fit → jump to the target.
+                if (PhotoGesturePolicy.acceptsPan(currentScale)) {
+                    transform.reset()
+                } else {
+                    transform.zoomTo(PHOTO_DOUBLE_TAP_ZOOM)
+                }
+            },
+        )
+
+        FadeThroughAnimatedContent(
+            targetState = when {
+                error != null -> "error"
+                photo != null -> "content"
+                // Shared journeys: the ungated layer above IS the loading
+                // face (its entrance is the morph) — a spinner here would
+                // only cover the flight. Non-shared postures keep the
+                // former delayed-spinner face verbatim.
+                sharedEnabled -> "blank"
+                isLoading -> "loading"
+                else -> "blank" // nothing loaded yet: render nothing (former fallthrough)
+            },
+            label = "photoViewer",
+        ) { extracted ->
+        when (extracted) {
+            "loading" -> {
                 DelayedLoadingScreen()
             }
-            error != null -> {
+            "error" -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -413,27 +504,17 @@ fun PhotoViewerScreen(
                     )
                 }
             }
-            photo != null -> {
-                PhotoImage(
-                    photo = photo!!,
-                    viewModel = viewModel,
-                    currentIndex = currentIndex,
-                    viewportWidthPx = prefetchViewportWidth,
-                    viewportHeightPx = prefetchViewportHeight,
-                    transform = transform,
-                    onTap = { if (!isTv) showControls = !showControls },
-                    onDoubleTap = { currentScale ->
-                        // Same gate as the pan admission: zoomed in → collapse
-                        // to the fitted identity, at fit → jump to the target.
-                        if (PhotoGesturePolicy.acceptsPan(currentScale)) {
-                            transform.reset()
-                        } else {
-                            transform.zoomTo(PHOTO_DOUBLE_TAP_ZOOM)
-                        }
-                    },
-                )
+            else -> Unit // "blank"/"content": the photo layer above and the
+            // ungated chrome below carry the screen; this AnimatedContent
+            // owns only the loading/error faces.
+        }
+        }
 
-                AnimatedVisibility(
+        // Ungated chrome (the detail overlay shape): alignment resolves in
+        // the root Box scope here — inside the FadeThrough branch the
+        // filmstrip's BottomCenter landed at the top of the screen.
+        if (photo != null) {
+            AnimatedVisibility(
                     visible = showControls || isTv,
                     enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
                     exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
@@ -660,7 +741,6 @@ fun PhotoViewerScreen(
                     }
                 }
             }
-        }
     }
 }
 
@@ -735,7 +815,11 @@ private fun PhotoAdjustmentsPanel(
 
 @Composable
 private fun PhotoImage(
-    photo: com.raulshma.jellyplay.core.model.MediaItem,
+    photo: com.raulshma.jellyplay.core.model.MediaItem?,
+    routeItemId: String,
+    handoff: SharedArtworkHandoff.Entry?,
+    sharedElementKey: String,
+    showSharedPlaceholder: Boolean,
     viewModel: PhotoViewerViewModel,
     currentIndex: Int,
     viewportWidthPx: Int,
@@ -764,35 +848,60 @@ private fun PhotoImage(
     // once per photo ([PhotoViewerViewModel.requestOriginalResolution] — the
     // set keeps the upgraded request across swipes so returning re-requests
     // the SAME url from Coil's caches instead of downgrading), and the decode
-    // ladder stays the memory bound in both postures.
-    val isOriginalResolution = photo.id in viewModel.originalResolutionIds.value
+    // ladder stays the memory bound in both postures. Pre-load (photo == null,
+    // the shared-element flight) the ladder stands down: the tapped tile's
+    // handoff request paints first (the detail hero's URL fallback chain),
+    // then the untagged id-level URL at tile width on a deep link.
+    val isOriginalResolution = photo != null && photo.id in viewModel.originalResolutionIds.value
     val fitMaxWidth = photoFitNetworkMaxWidth(viewportWidthPx)
     val fitUrl = remember(photo, fitMaxWidth) {
-        viewModel.getImageUrl(photo, maxWidth = fitMaxWidth)
+        photo?.let { viewModel.getImageUrl(it, maxWidth = fitMaxWidth) }
     }
-    val imageUrl = if (isOriginalResolution) {
+    val originalUrl = if (isOriginalResolution) {
         remember(photo) { viewModel.getImageUrl(photo, maxWidth = null) }
     } else {
-        fitUrl
+        null
     }
+    val placeholderUrl = remember(handoff, routeItemId) {
+        handoff?.url
+            ?: viewModel.getImageUrl(routeItemId, maxWidth = PHOTO_SHARED_PLACEHOLDER_MAX_WIDTH)
+    }
+    val imageUrl = originalUrl ?: fitUrl ?: placeholderUrl
     // While the upgraded original loads, Coil paints the still-cached fitted
     // decode as its placeholder — the swap from the fitted rendition never
-    // drops to the blurHash (swiping back to an upgraded photo benefits the
-    // same way). The key reproduces the fitted request's auto-derived
-    // memory-cache key: the quality-cap-transformed URL plus Coil's resolved
-    // size string under the `coil#size` extra (the display path passes the
-    // size unclamped — performanceModeAware = false — so no clamp applies
-    // here either). Guarded like the prefetcher above: the viewport reads 0
-    // on the photo's first composition frame (pre-layout), where a Size-built
-    // key would throw.
+    // drops to the blurHash when switching resolutions.
     val qualityCap = LocalImageQualityCap.current
     val fitPlaceholderKey = remember(fitUrl, qualityCap, viewportWidthPx, viewportHeightPx) {
-        photoFitPlaceholderMemoryCacheKey(fitUrl, qualityCap, viewportWidthPx, viewportHeightPx)
+        fitUrl?.let { photoFitPlaceholderMemoryCacheKey(it, qualityCap, viewportWidthPx, viewportHeightPx) }
     }
     var lastTapTime by remember { mutableStateOf(0L) }
     // Per-photo, like the screen's transform reset per index: a photo switch
     // restarts at the fitted decode.
-    var decodeScale by remember(photo.id) { mutableFloatStateOf(1f) }
+    var decodeScale by remember(photo?.id) { mutableFloatStateOf(1f) }
+    // Tile→viewer placeholder handoff: while the fitted (or pre-load) decode
+    // runs, Coil paints the tapped tile's cached bitmap — the grid image
+    // stays on screen across the morph instead of dropping to the blurHash.
+    // Applies only until a swipe moves to a sibling (see
+    // photoHandoffPlaceholderApplies); the zoom-upgrade path keeps its own
+    // fitted-decode placeholder above.
+    val handoffPlaceholderKey = rememberMediaImageMemoryCacheKey(handoff?.url)
+    val placeholderKey = fitPlaceholderKey?.takeIf { isOriginalResolution }
+        ?: handoffPlaceholderKey.takeIf { photoHandoffPlaceholderApplies(photo?.id, routeItemId) }
+    // Decode bounds: the ladder's viewport × settled-zoom once loaded; the
+    // handoff tile's own bounds pre-load (its request is already cached at
+    // exactly that size).
+    val displayDecodeSize = if (photo == null) {
+        handoff?.decodeSize
+            ?: coil3.size.Size(PHOTO_SHARED_PLACEHOLDER_MAX_WIDTH, PHOTO_SHARED_PLACEHOLDER_MAX_WIDTH)
+    } else {
+        coil3.size.Size(
+            (viewportWidthPx * decodeScale).roundToInt().coerceAtLeast(1),
+            (viewportHeightPx * decodeScale).roundToInt().coerceAtLeast(1),
+        )
+    }
+    // Read once here (before the visibility guard below returns) so the
+    // shared-element registration is unconditional in this composition.
+    val sharedModifier = rememberSharedElementModifier(sharedElementKey)
 
     // Zoom settle → re-decode: snapshotFlow re-emits on every scale change and
     // collectLatest cancels the pending settle when a new value arrives, so
@@ -806,14 +915,23 @@ private fun PhotoImage(
     // fit is the network ladder's upgrade hook: the request moves to the
     // original resolution (once per photo) exactly when the decode moves
     // past the viewport.
-    LaunchedEffect(photo.id) {
+    LaunchedEffect(photo?.id) {
+        val loadedPhoto = photo ?: return@LaunchedEffect
         snapshotFlow { transform.scale }
             .collectLatest {
                 kotlinx.coroutines.delay(PHOTO_ZOOM_SETTLE_MS)
                 val target = photoDecodeTarget(transform.scale, decodeScale) ?: return@collectLatest
                 decodeScale = target
-                if (target > 1f) viewModel.requestOriginalResolution(photo.id)
+                if (target > 1f) viewModel.requestOriginalResolution(loadedPhoto.id)
             }
+    }
+
+    // Nothing to fly with: perf-off/TV preloads (the spinner face above owns
+    // the screen) and failed loads (the error face does) render empty here,
+    // preserving their former look. Shared journeys render the placeholder.
+    if (photo == null && !showSharedPlaceholder) {
+        Box(modifier = Modifier.fillMaxSize())
+        return
     }
 
     Box(
@@ -823,7 +941,10 @@ private fun PhotoImage(
             // admission, tap discrimination, swipe direction) live in
             // PhotoGesturePolicy / PhotoTransformState — this loop only
             // translates pointer events into those calls.
-            .pointerInput(photo.id) {
+            .pointerInput(photo?.id ?: routeItemId) {
+                // Pre-load the layer is a passive morph surface: no gesture
+                // consumption until the photo (and its siblings) resolve.
+                if (photo == null) return@pointerInput
                 awaitEachGesture {
                     val firstDown = awaitFirstDown()
                     firstDown.consume()
@@ -916,14 +1037,18 @@ private fun PhotoImage(
     ) {
         MediaImage(
             url = imageUrl,
-            contentDescription = photo.name,
-            blurHash = photo.blurHashes.primary,
+            contentDescription = photo?.name ?: "",
+            blurHash = photo?.blurHashes?.primary,
             // The photo is Fit (letterboxed) so the actual image keeps its
             // aspect ratio, but the blurHash background should fill the whole
             // screen behind it instead of letterboxing the same way.
             blurHashContentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
+                // Tile → viewer morph (ADR-0025 decision 6): same key the
+                // album/library tiles registered, matching bounds spec via
+                // the helper; a plain Modifier when scopes are null.
+                .then(sharedModifier)
                 .graphicsLayer {
                     scaleX = transform.scale
                     scaleY = transform.scale
@@ -934,18 +1059,17 @@ private fun PhotoImage(
             // Decode ladder: viewport-fit at 1×, viewport × the settled zoom
             // after (capped at PHOTO_MAX_DECODE_SCALE) — the decode is always
             // bounded by the viewport regardless of the downloaded rendition.
-            size = coil3.size.Size(
-                (viewportWidthPx * decodeScale).roundToInt().coerceAtLeast(1),
-                (viewportHeightPx * decodeScale).roundToInt().coerceAtLeast(1),
-            ),
+            // Pre-load it is the handoff tile's own bounds (displayDecodeSize).
+            size = displayDecodeSize,
             // Full-screen surface: the ladder's decode passes unclamped —
             // performance mode's concrete-size tiers (768²/256²) would
             // regress the sharpness a full-screen photo needs.
             performanceModeAware = false,
-            // The fitted decode stands in for the upgraded original request
-            // while it loads (null on the fitted request itself — its own key
-            // is what Coil resolves anyway).
-            placeholderMemoryCacheKey = fitPlaceholderKey?.takeIf { isOriginalResolution },
+            // Placeholder chain: the fitted decode stands in for the upgraded
+            // original while it loads; otherwise the tapped tile's cached
+            // bitmap stands in for the fitted/pre-load decode (null once a
+            // sibling is showing — see photoHandoffPlaceholderApplies).
+            placeholderMemoryCacheKey = placeholderKey,
             colorFilter = colorFilter,
         )
     }

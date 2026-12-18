@@ -1,7 +1,9 @@
 package com.raulshma.jellyplay.core.network.arr
 
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
+import com.raulshma.jellyplay.core.model.arr.ArrReleaseLanguage
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
+import com.raulshma.jellyplay.core.model.arr.SonarrReleaseIdentity
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.network.seerr.SeerrApiClientImpl
 import kotlinx.coroutines.test.runTest
@@ -105,7 +107,11 @@ class ArrReleaseSearchWireTest {
         assertEquals("Movie.2024.WEBDL-1080p-GROUP", row.title)
         assertEquals("WEBDL-1080p", row.quality)
         assertEquals(7, row.qualityId)
-        assertEquals(listOf("English"), row.languages)
+        assertEquals(
+            listOf(ArrReleaseLanguage(name = "English", id = 1)),
+            row.languages,
+            "language entries carry their numeric id for the override grab",
+        )
         assertEquals(2147483648L, row.size)
         assertEquals(5.5, row.ageHours)
         assertEquals(40, row.seeders)
@@ -291,7 +297,7 @@ class ArrReleaseSearchWireTest {
         val request = server.takeRequest()
         assertEquals("/api/v3/release", request.path)
         assertEquals(
-            """{"guid":"g-2","indexerId":3,"quality":{"quality":{"name":"WEBDL-1080p","id":7}},"movieId":12,"shouldOverride":true}""",
+            """{"guid":"g-2","indexerId":3,"quality":{"quality":{"name":"WEBDL-1080p","id":7}},"languages":[],"movieId":12,"shouldOverride":true}""",
             request.body.readUtf8(),
         )
     }
@@ -303,8 +309,7 @@ class ArrReleaseSearchWireTest {
         val result = sonarr.grabRelease(
             conn,
             release(guide = "g-3", indexerId = 4, quality = "WEBDL-720p", qualityId = 5),
-            seriesId = 9,
-            episodeIds = listOf(21),
+            identity = SonarrReleaseIdentity(seriesId = 9, episodeIds = listOf(21)),
             shouldOverride = true,
         )
 
@@ -312,7 +317,7 @@ class ArrReleaseSearchWireTest {
         val request = server.takeRequest()
         assertEquals("/api/v3/release", request.path)
         assertEquals(
-            """{"guid":"g-3","indexerId":4,"quality":{"quality":{"name":"WEBDL-720p","id":5}},"seriesId":9,"episodeIds":[21],"shouldOverride":true}""",
+            """{"guid":"g-3","indexerId":4,"quality":{"quality":{"name":"WEBDL-720p","id":5}},"languages":[],"seriesId":9,"episodeIds":[21],"shouldOverride":true}""",
             request.body.readUtf8(),
         )
     }
@@ -327,6 +332,47 @@ class ArrReleaseSearchWireTest {
         assertEquals("""{"guid":"g-4","indexerId":4}""", server.takeRequest().body.readUtf8())
     }
 
+    @Test
+    fun `sonarr plain grab posts the episodeId fallback identity`() = runTest {
+        enqueueBody("""null""")
+
+        val result = sonarr.grabRelease(
+            conn,
+            release(guide = "g-5", indexerId = 4),
+            identity = SonarrReleaseIdentity(episodeId = 21),
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals("""{"guid":"g-5","indexerId":4,"episodeId":21}""", server.takeRequest().body.readUtf8())
+    }
+
+    @Test
+    fun `grab maps the expired-cache 404 to ArrReleaseCacheMiss`() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(404)
+                .setBody("""{"message":"Couldn't find requested release in cache, try searching again"}"""),
+        )
+
+        val result = radarr.grabRelease(conn, release(guide = "g-6", indexerId = 3))
+
+        val error = assertIs<ArrReleaseCacheMiss>(result.exceptionOrNull())
+        assertEquals("Radarr", error.serviceName)
+    }
+
+    @Test
+    fun `grab leaves other 404s untyped`() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(404)
+                .setBody("""{"message":"Unable to find matching movie, will need to be manually provided"}"""),
+        )
+
+        val result = radarr.grabRelease(conn, release(guide = "g-7", indexerId = 3))
+
+        assertTrue(result.exceptionOrNull() !is ArrReleaseCacheMiss)
+    }
+
     // ── Grab-body encoding, directly (the override forms' full shape) ───────
 
     @Test
@@ -337,7 +383,8 @@ class ArrReleaseSearchWireTest {
             json.encodeToString(ArrReleaseGrabBody(guid = "g", indexerId = 1)),
         )
         // The override form keeps only the fields the arm sets: quality prefill,
-        // the per-service identity, and the flag itself.
+        // the per-service identity, and the flag itself. (Languages stay null
+        // here — releaseGrabBody, not the DTO default, owns that prefill.)
         assertEquals(
             """{"guid":"g","indexerId":1,"quality":{"quality":{"name":"BluRay-2160p","id":18}},"movieId":6,"shouldOverride":true}""",
             json.encodeToString(
@@ -349,6 +396,44 @@ class ArrReleaseSearchWireTest {
                     shouldOverride = true,
                 ),
             ),
+        )
+    }
+
+    @Test
+    fun `override grab body pairs language names with ids and encodes empty languages`() {
+        val json = SeerrApiClientImpl.lenientJson
+        val withLanguages = ArrRelease(
+            guid = "g-lang",
+            indexerId = 2,
+            title = "Release",
+            quality = "WEBDL-1080p",
+            qualityId = 7,
+            languages = listOf(
+                ArrReleaseLanguage(name = "English", id = 1),
+                ArrReleaseLanguage(name = "German", id = 7),
+            ),
+        )
+        assertEquals(
+            """{"guid":"g-lang","indexerId":2,"quality":{"quality":{"name":"WEBDL-1080p","id":7}},"languages":[{"name":"English","id":1},{"name":"German","id":7}],"movieId":9,"shouldOverride":true}""",
+            json.encodeToString(releaseGrabBody(withLanguages, shouldOverride = true, movieId = 9)),
+        )
+        // No languages on the row: the override arm still sends an explicit
+        // [] (the server Requires non-null Languages; encodeDefaults=false
+        // would drop an emptyList-valued field with an emptyList default).
+        assertEquals(
+            """{"guid":"g-none","indexerId":2,"languages":[],"movieId":9,"shouldOverride":true}""",
+            json.encodeToString(
+                releaseGrabBody(
+                    ArrRelease(guid = "g-none", indexerId = 2, title = "Release"),
+                    shouldOverride = true,
+                    movieId = 9,
+                ),
+            ),
+        )
+        // The plain arm sends neither quality nor languages.
+        assertEquals(
+            """{"guid":"g-lang","indexerId":2,"movieId":9}""",
+            json.encodeToString(releaseGrabBody(withLanguages, shouldOverride = false, movieId = 9)),
         )
     }
 

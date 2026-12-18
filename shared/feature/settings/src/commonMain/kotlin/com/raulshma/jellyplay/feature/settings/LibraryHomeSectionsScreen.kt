@@ -1,5 +1,12 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -37,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import org.koin.compose.viewmodel.koinViewModel
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.model.LibraryFolder
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -150,8 +156,8 @@ private fun LibrarySectionRow(
     onToggleExpand: () -> Unit,
     onToggleSection: (HomeSectionType, Boolean) -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     Column(modifier = Modifier.padding(vertical = 2.dp)) {
         androidx.compose.material3.ListItem(
@@ -182,7 +188,7 @@ private fun LibrarySectionRow(
                 )
             },
             colors = androidx.compose.material3.ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                containerColor = groupedItemContainerColor(),
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -194,8 +200,8 @@ private fun LibrarySectionRow(
 
         AnimatedVisibility(
             visible = isExpanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
+            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
             Column(modifier = Modifier.padding(start = 24.dp, end = 16.dp, top = 2.dp, bottom = 4.dp)) {
                 SubSectionToggle(
@@ -223,8 +229,8 @@ private fun SubSectionToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
-    val shape = expressiveListShape(0, 1, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
+    val shape = LocalThemeAppearance.current.groupedShape(0, 1, innerRadius = 0.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -252,6 +258,7 @@ private fun SubSectionToggle(
         androidx.compose.material3.Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            colors = settingsSwitchColors(),
         )
     }
 }

@@ -32,7 +32,10 @@ import kotlin.test.assertTrue
  *    fresh Entering (clearing the banner) — and the in-flight arm cannot
  *    dismiss or type (field disabled), so `loading && error` and
  *    `loading && partial-code` are unrepresentable;
- *  - the QC confirm enablement (`!loading && code.length == 6`).
+ *  - the QC confirm enablement (`!loading && code.length == 6`);
+ *  - the deep-links disable confirm: only the on→off transition opens the
+ *    [SecurityDialogPhase.DisableDeepLinks] arm (every other transition
+ *    applies immediately), and that arm never touches the PIN buffer.
  *
  * Comment-pinned (composition facts, declared at the slot's KDoc and the
  * render site): which callback fires which rule, the dialogs' modality and
@@ -240,5 +243,37 @@ class SecurityDialogSlotTest {
             SecurityDialogRules.qcEntryChanged(inFlight, "7"),
             "the field is disabled in flight - the rule is a defensive no-op",
         )
+    }
+
+    // ── the deep-links disable confirm ──
+
+    @Test
+    fun `only turning deep links off needs confirmation - every other transition applies immediately`() {
+        assertTrue(
+            SecurityDialogRules.deepLinksDisableNeedsConfirmation(currentEnabled = true, requested = false),
+            "on -> off opens the explain-then-confirm dialog instead of applying",
+        )
+        assertFalse(
+            SecurityDialogRules.deepLinksDisableNeedsConfirmation(currentEnabled = true, requested = true),
+            "on -> on is no transition - nothing to confirm",
+        )
+        assertFalse(
+            SecurityDialogRules.deepLinksDisableNeedsConfirmation(currentEnabled = false, requested = true),
+            "turning deep links back on applies immediately - no confirm",
+        )
+        assertFalse(
+            SecurityDialogRules.deepLinksDisableNeedsConfirmation(currentEnabled = false, requested = false),
+            "already off - no transition, no dialog",
+        )
+    }
+
+    @Test
+    fun `the deep-links confirm arm never touches the shared pin buffer`() {
+        for (exit in DialogExit.entries) {
+            assertFalse(
+                SecurityDialogRules.exitClearsPinInput(SecurityDialogPhase.DisableDeepLinks, exit),
+                "DisableDeepLinks + $exit must keep the buffer - the arm never touches PIN entry",
+            )
+        }
     }
 }

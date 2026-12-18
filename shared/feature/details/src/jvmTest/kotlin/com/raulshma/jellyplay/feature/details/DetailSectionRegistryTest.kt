@@ -13,8 +13,11 @@ import com.raulshma.jellyplay.core.model.MediaDetailSnapshot
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.SearchResult
 import com.raulshma.jellyplay.core.model.CollectionSummary
+import com.raulshma.jellyplay.core.model.MediaSource
+import com.raulshma.jellyplay.core.model.MediaStream
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.RemoteConnectivity
+import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.seerr.SeerrSearchItem
 import com.raulshma.jellyplay.core.model.seerr.TmdbReview
 import kotlinx.coroutines.test.runTest
@@ -47,6 +50,19 @@ class DetailSectionRegistryTest {
         // Admits CHAPTERS_OR_TOC (the capabilities.chapters && hasChapters
         // conjunction), matching the former full-admission pin.
         chapters = listOf(ChapterInfo(name = "Intro", startPositionTicks = 0L)),
+        // A loaded movie carries its media source — MEDIA_INFO's admission
+        // is content-aware now (a source-less item admits no slot, so no
+        // empty pad reserves a dead band under the action row).
+        mediaSources = listOf(
+            MediaSource(
+                id = "src1",
+                name = "Source",
+                mediaStreams = listOf(
+                    MediaStream(index = 0, type = StreamType.VIDEO),
+                    MediaStream(index = 1, type = StreamType.AUDIO),
+                ),
+            ),
+        ),
     )
 
     private fun allCapabilities() = DetailCapabilities(
@@ -199,6 +215,7 @@ class DetailSectionRegistryTest {
                 DetailSectionKind.SPECIAL_FEATURES,
                 DetailSectionKind.TMDB_REVIEWS,
                 DetailSectionKind.DOWNLOAD_FOOTER,
+                DetailSectionKind.SEERR_SECTION_ERROR,
             ),
             kinds,
         )
@@ -422,6 +439,19 @@ class DetailSectionRegistryTest {
                     val detail = MediaDetail(
                         item = MediaItem(id = "k1", name = "Item", mediaType = mediaType),
                         chapters = listOf(ChapterInfo(name = "Intro", startPositionTicks = 0L)),
+                        // Content present: a loaded source with streams, so
+                        // MEDIA_INFO's content-aware admission fires in the
+                        // remote/local span rows.
+                        mediaSources = listOf(
+                            MediaSource(
+                                id = "src1",
+                                name = "Source",
+                                mediaStreams = listOf(
+                                    MediaStream(index = 0, type = StreamType.VIDEO),
+                                    MediaStream(index = 1, type = StreamType.AUDIO),
+                                ),
+                            ),
+                        ),
                     )
                     val state = DetailContentState(
                         core = DetailUiState(
@@ -443,6 +473,7 @@ class DetailSectionRegistryTest {
                             seerrSimilar = listOf(
                                 SeerrSearchItem(id = 2, mediaType = "movie"),
                             ),
+                            seerrSectionError = "HTTP 500: boom",
                             specialFeatures = listOf(
                                 MediaItem(id = "sf1", name = "Extra", mediaType = MediaType.MOVIE),
                             ),

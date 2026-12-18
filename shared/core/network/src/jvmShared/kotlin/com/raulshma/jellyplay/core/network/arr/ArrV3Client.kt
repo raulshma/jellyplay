@@ -11,6 +11,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrRelease
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
 import com.raulshma.jellyplay.core.model.arr.arrDownloadOutcomeOf
 import com.raulshma.jellyplay.core.network.api.ApiException
+import com.raulshma.jellyplay.core.network.config.LongReadTimeoutTag
 import com.raulshma.jellyplay.core.network.seerr.SeerrApiClientImpl
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -22,6 +23,18 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * Read budget for the interactive release search (`GET /release`): the
+ * service fans the search out to every configured indexer, which routinely
+ * takes 15–60s+ — past even the Very Relaxed network timeout preset — so
+ * [getReleases] tags the request with this floor (see
+ * `LongReadTimeoutTag`) on both the direct and plugin-brokered arms. The
+ * plugin sender carries the matching 120s budget for proxied release
+ * searches. Grab (`POST /release`) answers immediately and stays on the
+ * preset.
+ */
+internal const val ARR_RELEASE_SEARCH_READ_TIMEOUT_SEC = 120
 
 /**
  * The per-service divergences of the *arr v3 REST schema — everything the
@@ -412,7 +425,7 @@ internal class ArrV3Client(
         params: List<Pair<String, String>>,
     ): Result<List<ArrRelease>> =
         support.parseRequest(
-            getRequest(server, "/release", params),
+            getRequest(server, "/release", params, longReadTimeoutSec = ARR_RELEASE_SEARCH_READ_TIMEOUT_SEC),
             ListSerializer(ArrReleaseResource.serializer()),
         )
             .map { list -> list.map { it.toArrRelease() } }
@@ -422,6 +435,22 @@ internal class ArrV3Client(
                 }
                 throw e
             }
+
+    /**
+     * `POST /release` — the interactive grab. A 404 whose body names the
+     * decision cache ("Couldn't find requested release in cache…") remaps
+     * to [ArrReleaseCacheMiss] exactly like [getReleases], so the sheet
+     * offers "Search again" instead of a raw HTTP failure; other 404s
+     * (unmatched movie/episode) and every other failure pass through.
+     */
+    suspend fun postReleaseGrab(server: ArrServerConfig, bodyJson: String): Result<Unit> =
+        postJson(server, "/release", bodyJson).recoverCatching { e ->
+            val api = e as? ApiException
+            if (api?.httpCode == 404 && api.message?.contains("cache", ignoreCase = true) == true) {
+                throw ArrReleaseCacheMiss(service.serviceName, e)
+            }
+            throw e
+        }
 
     /**
      * `POST {path}` with a JSON body — the release grab (`/release`), the
@@ -438,11 +467,17 @@ internal class ArrV3Client(
 
     // ── assembly helpers ────────────────────────────────────────────────────
 
-    /** GET with the params attached in list order (the folded clients' exact order). */
+    /**
+     * GET with the params attached in list order (the folded clients' exact
+     * order). [longReadTimeoutSec] tags the request with a read-budget floor
+     * above the network timeout preset (release search only — see
+     * [ARR_RELEASE_SEARCH_READ_TIMEOUT_SEC]).
+     */
     private fun getRequest(
         server: ArrServerConfig,
         path: String,
         params: List<Pair<String, String>>,
+        longReadTimeoutSec: Int? = null,
     ): Request =
         Request.Builder()
             .url(
@@ -451,6 +486,11 @@ internal class ArrV3Client(
                 }.build(),
             )
             .withArrAuth(server, support.bridge)
+            .apply {
+                if (longReadTimeoutSec != null) {
+                    tag(LongReadTimeoutTag::class.java, LongReadTimeoutTag(longReadTimeoutSec))
+                }
+            }
             .get()
             .build()
 

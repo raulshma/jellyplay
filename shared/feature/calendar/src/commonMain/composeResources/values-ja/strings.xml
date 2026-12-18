@@ -15,7 +15,9 @@
     <string name="calendar_filter_series">シリーズ</string>
 
     <!-- Day header -->
-    <string name="calendar_releases_count">%1$d 件のリリース</string>
+    <plurals name="calendar_releases_count">
+        <item quantity="other">%1$d 件のリリース</item>
+    </plurals>
 
     <!-- Empty / error -->
     <string name="calendar_empty_title">予定はありません</string>

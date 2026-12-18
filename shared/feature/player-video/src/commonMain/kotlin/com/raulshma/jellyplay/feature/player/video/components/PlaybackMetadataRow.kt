@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,8 +41,14 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Subtitles
 import com.composables.icons.tabler.outline.Wifi
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
+import com.raulshma.jellyplay.core.designsystem.theme.DirectPlayBadgeKind
 import com.raulshma.jellyplay.core.designsystem.theme.HdrColors
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
 import com.raulshma.jellyplay.core.model.MediaStream
@@ -184,13 +193,32 @@ internal fun PlaybackMetadataRow(
     val hdrGold = HdrColors.hdr10Gold
     val dolbyVisionGold = HdrColors.dolbyVisionGold
     val onScrim = playerOnScrim()
-    val defaultBackground = playerScrimColor().copy(alpha = 0.55f)
+    // 0.65 (V-36): at 0.55 the translucent fill picked up the video's hue
+    // (olive over yellow-green fields) and the spec chips stopped matching
+    // the row's other pills.
+    val defaultBackground = playerScrimColor().copy(alpha = 0.65f)
     val defaultBorder = onScrim.copy(alpha = 0.16f)
 
     val isDirectPlay = !isDirectPlayForced && playMethod.equals("Direct Play", ignoreCase = true)
     val isTranscode = isDirectPlayForced || playMethod.lowercase().contains("transcod")
 
+    // The Direct Play badge kind is a player token: Expressive paints the
+    // plum admin badge; flat-panel rows take T3's accent-on-surface hairline
+    // badge; everyone else the primary wash.
+    val directPlayBadgeKind = LocalThemeAppearance.current.player.directPlayBadgeKind
     val (playMethodTextColor, playMethodContainerColor, playMethodBorderColor, playMethodHasDot) = when {
+        isDirectPlay && directPlayBadgeKind == DirectPlayBadgeKind.ADMIN -> Quadruple(
+            ExpressiveColors.onBadgeAdmin,
+            ExpressiveColors.badgeAdmin,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+            true,
+        )
+        isDirectPlay && directPlayBadgeKind == DirectPlayBadgeKind.HAIRLINE_ACCENT -> Quadruple(
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
+            MaterialTheme.colorScheme.outline,
+            true,
+        )
         isDirectPlay -> Quadruple(
             primaryColor,
             primaryColor.copy(alpha = 0.14f),
@@ -250,6 +278,7 @@ internal fun PlaybackMetadataRow(
                     textColor = onScrim,
                     containerColor = defaultBackground,
                     borderColor = defaultBorder,
+                    mono = true,
                 )
             },
             videoCodec?.let {
@@ -258,6 +287,7 @@ internal fun PlaybackMetadataRow(
                     textColor = onScrim,
                     containerColor = defaultBackground,
                     borderColor = defaultBorder,
+                    mono = true,
                 )
             },
             hdrLabel?.let {
@@ -293,6 +323,7 @@ internal fun PlaybackMetadataRow(
                         textColor = onScrim.copy(alpha = 0.95f),
                         containerColor = defaultBackground,
                         borderColor = defaultBorder,
+                        mono = true,
                     )
                 }
             } else null,
@@ -302,6 +333,7 @@ internal fun PlaybackMetadataRow(
                     textColor = onScrim.copy(alpha = 0.90f),
                     containerColor = defaultBackground,
                     borderColor = defaultBorder,
+                    mono = true,
                 )
             },
             if (subtitleDelayMs != 0L) {
@@ -384,7 +416,7 @@ private fun MetadataChip(
     tvDownFocusRequester: FocusRequester? = null,
 ) {
     val isTv = LocalTvMode.current
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     Box(
         modifier = modifier
@@ -400,7 +432,7 @@ private fun MetadataChip(
             )
             .clip(ShapeCache.smoothPill)
             .background(item.containerColor)
-            .border(1.dp, item.borderColor, ShapeCache.smoothPill)
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, item.borderColor)), ShapeCache.smoothPill)
             .then(
                 if (onClick != null) {
                     Modifier
@@ -442,15 +474,25 @@ private fun MetadataChip(
             Text(
                 text = item.text,
                 color = item.textColor,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    fontSize = 12.sp,
-                ),
+                // Spec chips (480p / H.264 / AAC / Stereo) render in the
+                // row's mono token where the variant declares one.
+                style = if (item.mono) {
+                    LocalThemeAppearance.current.monoStyleOr(legacySpecChipStyle())
+                } else {
+                    legacySpecChipStyle()
+                },
             )
         }
     }
 }
+
+/** Legacy spec-chip fallback style (Bold tracked labelSmall) when the row declares no mono. */
+@Composable
+private fun legacySpecChipStyle() = MaterialTheme.typography.labelSmall.copy(
+    fontWeight = FontWeight.Bold,
+    letterSpacing = 0.5.sp,
+    fontSize = 12.sp,
+)
 
 private fun deriveResolutionLabel(
     videoStream: MediaStream?,
@@ -526,5 +568,7 @@ private data class MetadataItem(
     val hasIndicatorDot: Boolean = false,
     val dotColor: Color = Color.Unspecified,
     val onClick: (() -> Unit)? = null,
+    /** Technical spec chips (480p, H.264, AAC…): mono face under Expressive. */
+    val mono: Boolean = false,
 )
 

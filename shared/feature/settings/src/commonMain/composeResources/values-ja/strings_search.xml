@@ -455,6 +455,10 @@
     <string name="ss_quick_connect_authorize_subtitle">他のデバイスからのクイック接続コードを承認します</string>
     <string name="ss_remote_control_enabled_title">リモートコントロールを許可</string>
     <string name="ss_remote_control_enabled_subtitle">他のセッションがこのデバイスで再生、一時停止、シークできるようにします</string>
+    <string name="ss_deep_links_enabled_title">外部ディープリンクを許可</string>
+    <string name="ss_deep_links_enabled_subtitle">他のアプリ/ブラウザから JellyPlay のリンクを開く機能。オフでもウィジェット、通知、ショートカットは動作します</string>
+    <string name="ss_external_web_deep_links_enabled_title">外部Web URLを開く</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">TMDBや設定済みのSeerr・JellyfinのWebリンクを詳細画面へ移動します</string>
     <string name="ss_auto_lock_timer_title">自動ロックタイマー</string>
     <string name="ss_auto_lock_timer_subtitle">離脱後にアプリをロックするまでの時間</string>
     <string name="ss_backup_export_title">設定バックアップをエクスポート</string>
@@ -482,7 +486,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">ダイアログ増幅のレベル</string>
     <string name="ss_reset_engine_defaults_subtitle">MPV、LibVLC、ExoPlayer の設定を復元</string>
     <string name="ss_MEDIA_CARD_PEEK_title">長押しプレビュー</string>
-    <string name="ss_theme_style_subtitle">テーマのルックを選択: Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura、Vector Pop</string>
+    <string name="ss_theme_style_subtitle">テーマのルックを選択: Standard、Synthwave、Soothing、Monochrome、Vivid、Aurora、Sakura、Vector Pop、Expressive、Minimal</string>
     <string name="ss_style_accent_title">テーマスタイルのアクセント</string>
     <string name="ss_style_accent_subtitle">現在のテーマスタイルのアクセントカラー</string>
     <string name="ss_mpv_shader_pack_title">MPVシェーダーパック</string>

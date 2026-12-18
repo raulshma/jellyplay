@@ -197,8 +197,8 @@ class TvWatchNextPublisher(
         val artworkUri = imageUrlProvider.getBackdropUrl(item.id, BACKDROP_WIDTH).toUri()
         setPosterArtUri(artworkUri)
 
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DeepLinkGrammar.mediaLink(item.id)))
-            .setPackage(context.packageName)
+        val intent = Intent(DeepLinkGrammar.ACTION_INTERNAL_WATCH_NEXT, Uri.parse(DeepLinkGrammar.mediaLink(item.id)))
+            .setClassName(context.packageName, "com.raulshma.jellyplay.MainActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         setIntent(intent)
     }.build()

@@ -23,6 +23,13 @@ data class PosterCardImage(
     val blurHash: String?,
     val showSeriesBadge: Boolean,
     val aspectRatio: Float = 2f / 3f,
+    /**
+     * True when [imageUrl] is the item's OWN Primary artwork — the exact
+     * bitmap the detail poster renders. Home shares bounds and fades between
+     * images for series art. A caller without this treatment should only
+     * share an element for the item's own poster.
+     */
+    val showsItemOwnPoster: Boolean = false,
 )
 
 /**
@@ -139,6 +146,7 @@ fun rememberEpisodeCardImage(
                 blurHash = item.blurHashes.primary,
                 showSeriesBadge = true,
                 aspectRatio = item.posterAspectRatio,
+                showsItemOwnPoster = true,
             )
             isSeason && itemImageUrl.isBlank() && seriesPoster.isNotBlank() -> PosterCardImage(
                 // No season artwork at all — show the series poster outright.
@@ -166,6 +174,7 @@ fun rememberEpisodeCardImage(
                 blurHash = item.blurHashes.primary,
                 showSeriesBadge = false,
                 aspectRatio = item.posterAspectRatio,
+                showsItemOwnPoster = true,
             )
             else -> PosterCardImage(
                 imageUrl = itemImageUrl,
@@ -173,6 +182,7 @@ fun rememberEpisodeCardImage(
                 blurHash = item.blurHashes.primary,
                 showSeriesBadge = showEpisodeSeriesBadge,
                 aspectRatio = item.posterAspectRatio,
+                showsItemOwnPoster = true,
             )
         }
     }

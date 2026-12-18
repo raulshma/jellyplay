@@ -337,6 +337,10 @@ fun RequestListItem(
                             }
                         }
                         RequestAction.DELETE in rowActions -> {
+                            // Quiet at rest (V-48): a saturated error pill on
+                            // every row dominated the trailing edge and
+                            // invited mis-taps. The red fill now appears only
+                            // in the armed confirm state.
                             FilledTonalButton(
                                 onClick = {
                                     if (deleteConfirm.isConfirming) deleteConfirm.confirm(onDelete)
@@ -348,8 +352,16 @@ fun RequestListItem(
                                     .height(28.dp)
                                     .focusIndicator(),
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = colorScheme.errorContainer,
-                                    contentColor = colorScheme.onErrorContainer,
+                                    containerColor = if (deleteConfirm.isConfirming) {
+                                        colorScheme.errorContainer
+                                    } else {
+                                        colorScheme.surfaceVariant
+                                    },
+                                    contentColor = if (deleteConfirm.isConfirming) {
+                                        colorScheme.onErrorContainer
+                                    } else {
+                                        colorScheme.error
+                                    },
                                 ),
                             ) {
                                 Text(

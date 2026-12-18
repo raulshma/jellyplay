@@ -12,10 +12,12 @@ import com.raulshma.jellyplay.core.network.api.fromNetwork
 import com.raulshma.jellyplay.core.network.seerr.SeerrApiClientImpl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -136,22 +138,22 @@ class GitHubReleasesApiImpl(
 
     override suspend fun fetchReleaseNotes(): Result<List<GitHubReleaseNotes>> = try {
         withContext(Dispatchers.IO) {
-            val items = fetchPinnedJson<List<GitHubReleaseListItem>>(releasesListUrl)
-            items.mapNotNull { item ->
-                val tag = versionOf(item.tagName)
-                // Stable releases only: What's New is the history of SHIPPED
-                // releases, and a pre-release (a desktop `-alpha.N`, an
-                // Android `-beta.N`) is not shipped — testers read a beta's
-                // notes in the update sheet and on its release page.
-                if (tag.isBlank() || isPreReleaseVersion(tag)) null
-                else GitHubReleaseNotes(
-                    version = tag,
-                    // ISO-8601 `2026-09-26T10:00:00Z` → display date.
-                    date = item.publishedAt?.takeIf { it.length >= 10 }?.take(10),
-                    title = item.name?.takeIf { it.isNotBlank() },
-                    body = item.body.orEmpty(),
-                )
+            var items = fetchPinnedJson<List<GitHubReleaseListItem>>(releasesListUrl)
+            var notes = items.stableNotes()
+            var page = 1
+            // Only page past a full window of prereleases. Keep the usual single request
+            // and build every subsequent URL from the pinned endpoint.
+            while (notes.isEmpty() && items.size == RELEASES_PAGE_SIZE) {
+                ensureActive()
+                val url = releasesListUrl.toHttpUrl().newBuilder()
+                    .setQueryParameter("page", (++page).toString())
+                    .build()
+                val next = fetchPinnedJson<List<GitHubReleaseListItem>>(url.toString())
+                if (next == items) break // A server ignoring pagination must not loop forever.
+                items = next
+                notes = items.stableNotes()
             }
+            notes
         }.let { Result.success(it) }
     } catch (e: CancellationException) {
         throw e
@@ -162,6 +164,23 @@ class GitHubReleasesApiImpl(
     } catch (e: Exception) {
         Result.failure(ApiException.fromNetwork(e, e.message ?: "GitHub request failed"))
     }
+
+    private fun List<GitHubReleaseListItem>.stableNotes(): List<GitHubReleaseNotes> =
+        mapNotNull { item ->
+            val tag = versionOf(item.tagName)
+            // Stable releases only: What's New is the history of SHIPPED
+            // releases, and a pre-release (a desktop `-alpha.N`, an
+            // Android `-beta.N`) is not shipped — testers read a beta's
+            // notes in the update sheet and on its release page.
+            if (tag.isBlank() || isPreReleaseVersion(tag)) null
+            else GitHubReleaseNotes(
+                version = tag,
+                // ISO-8601 `2026-09-26T10:00:00Z` → display date.
+                date = item.publishedAt?.takeIf { it.length >= 10 }?.take(10),
+                title = item.name?.takeIf { it.isNotBlank() },
+                body = item.body.orEmpty(),
+            )
+        }
 
     /**
      * Gate #1, shared by every release-endpoint read: GET [url], then verify
@@ -255,13 +274,15 @@ class GitHubReleasesApiImpl(
         const val LATEST_RELEASE_URL =
             "https://api.github.com/repos/raulshma/jellyplay/releases/latest"
 
+        private const val RELEASES_PAGE_SIZE = 30
+
         /**
          * The recent-releases list: the What's New feed's remote source, and
          * the beta channel's (pre-releases are listed here, never on
          * `/releases/latest`).
          */
         const val RELEASES_LIST_URL =
-            "https://api.github.com/repos/raulshma/jellyplay/releases?per_page=30"
+            "https://api.github.com/repos/raulshma/jellyplay/releases?per_page=$RELEASES_PAGE_SIZE"
 
         /**
          * A release tag as the version the comparator and the tag predicates

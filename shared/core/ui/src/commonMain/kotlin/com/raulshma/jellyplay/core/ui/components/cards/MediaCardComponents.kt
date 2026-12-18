@@ -60,19 +60,19 @@ import com.raulshma.jellyplay.core.designsystem.theme.LocalIsMonochromeTheme
 import com.raulshma.jellyplay.core.model.MediaCardSurface
 import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagLayout
-import com.raulshma.jellyplay.core.model.MediaTagSpacing
 import com.raulshma.jellyplay.core.model.effectiveFor
 import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
 import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagOverlayPlacement
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSoothingTheme
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsSynthwave
 import com.raulshma.jellyplay.core.designsystem.theme.LocalPerformanceConfig
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
 import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.cardBorder
 import coil3.compose.LocalPlatformContext
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.progressFor
@@ -80,7 +80,9 @@ import com.raulshma.jellyplay.core.model.progressFor
 import com.raulshma.jellyplay.core.ui.animation.fastEffectsSpec
 import com.raulshma.jellyplay.core.ui.animation.pressScale
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.image.MediaImage
+import com.raulshma.jellyplay.core.ui.image.rememberMediaImageMemoryCacheKey
 import com.raulshma.jellyplay.core.ui.image.PhotoFolderPoster
 import com.raulshma.jellyplay.core.ui.image.mediaImageUrl
 import com.raulshma.jellyplay.core.ui.image.rowCardDecodeSize
@@ -166,14 +168,14 @@ fun PlayButtonWithProgress(
     icon: ImageVector = Tabler.Outline.PlayerPlay,
     contentDescription: String = stringResource(Res.string.core_ui_play),
 ) {
-    val focusInteraction = rememberJellyFocusableInteraction(focusedScale = 1.15f)
+    val focusInteraction = rememberJellyFocusableInteraction(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     // Single animation toward the combined press × focus target; the animated
     // value is read only inside the graphicsLayer lambda below so animation
     // frames don't recompose the button.
     val scale = animateFloatAsState(
-        targetValue = (if (isPressed) 0.85f else 1f) * focusInteraction.scale,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.ButtonPressScale) * focusInteraction.scale,
         animationSpec = fastEffectsSpec(),
         label = "playBtnScale",
     )
@@ -295,6 +297,21 @@ fun PlayButtonWithProgress(
     }
 }
 
+/**
+ * The empty-artwork glyph for a poster card, by media kind (V-31/V-40): a
+ * missing poster previously rendered a bare dark rectangle; the card now
+ * states what kind of thing is missing instead of showing a void.
+ */
+private fun posterPlaceholderIcon(type: MediaType): ImageVector = when (type) {
+    MediaType.BOOK -> Tabler.Outline.Book
+    MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE,
+    MediaType.LIVE_TV, MediaType.CHANNEL -> Tabler.Outline.DeviceTv
+    MediaType.MUSIC, MediaType.AUDIO, MediaType.ALBUM,
+    MediaType.ARTIST, MediaType.MUSIC_VIDEO -> Tabler.Outline.Disc
+    MediaType.PHOTO, MediaType.PHOTO_FOLDER -> Tabler.Outline.Photo
+    else -> Tabler.Outline.Movie
+}
+
 @Composable
 fun PosterCard(
     item: MediaItem,
@@ -310,6 +327,7 @@ fun PosterCard(
     blurHash: String? = null,
     onPlayClick: (() -> Unit)? = null,
     sharedElementKey: String? = null,
+    showsItemOwnPoster: Boolean = true,
     photoFolderChildImageUrls: List<String> = emptyList(),
     clipToShape: Boolean = false,
     showEpisodeSeriesBadge: Boolean = false,
@@ -417,8 +435,22 @@ fun PosterCard(
         remember(item, controller) { { controller.show(item) } }
     }
 
+    val posterDecodeSize = rowCardDecodeSize(width = 360, aspectRatio = aspectRatio)
+    val key = sharedElementKey?.takeIf { artworkTransitionsEnabled() }
+    val artwork = rememberCardArtwork(item.id, key, imageUrl, fallbackUrls)
+    // A book may land on a full-bleed cover. A series or fallback image
+    // can differ from the loaded poster. Keep the same mode on both ends.
+    val target = if (isBook || !showsItemOwnPoster || fallbackUrls.isNotEmpty()) {
+        SharedArtworkHandoff.Target.CROSSFADE_POSTER
+    } else {
+        SharedArtworkHandoff.Target.POSTER
+    }
+
     MediaCardScaffold(
-        onClick = onClick,
+        onClick = {
+            artwork.handOff(posterDecodeSize, item, target)
+            onClick()
+        },
         image = { imageModifier ->
             if (item.mediaType == MediaType.PHOTO_FOLDER && photoFolderChildImageUrls.isNotEmpty()) {
                 PhotoFolderPoster(
@@ -430,8 +462,11 @@ fun PosterCard(
                 MediaImage(
                     url = imageUrl,
                     fallbackUrls = fallbackUrls,
+                    placeholderMemoryCacheKey = rememberMediaImageMemoryCacheKey(artwork.returningUrl),
+                    onDisplayedUrlChanged = if (key != null) artwork.onDisplayedUrlChanged else null,
                     contentDescription = item.name,
                     blurHash = blurHash,
+                    placeholderIcon = posterPlaceholderIcon(item.mediaType),
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop,
                     crossfade = false,
@@ -439,7 +474,7 @@ fun PosterCard(
                     // follow the card's aspect ratio (360 ≈ 2× density for
                     // typical grid card sizes ≤180 dp wide, clamped against
                     // extreme ratios) — the shared rowCardDecodeSize policy.
-                    size = rowCardDecodeSize(width = 360, aspectRatio = aspectRatio),
+                    size = posterDecodeSize,
                 )
             }
         },
@@ -456,7 +491,8 @@ fun PosterCard(
                 contentDescription = stringResource(if (isBook) Res.string.core_ui_read else Res.string.core_ui_play),
             )
         },
-        sharedElementKey = sharedElementKey,
+        sharedElementKey = artwork.activeKey(),
+        crossfadeSharedArtwork = target.crossfade,
         scrim = gradientBrush?.let { CardScrim(brush = it) },
         previewFactory = previewFactory,
         onLongPress = onQuickActionsLongPress,
@@ -513,38 +549,21 @@ fun PosterCard(
                 }
                 QualityBadgeRow(badges = if (mediaTagsActive) null else qualityBadges)
                 if (mediaTagsInTopLeftStack) {
-                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = imageUrl)
+                    // The ★ RatingBadge above already shows the community
+                    // score — dedupe the tag system's restatement (V-01).
+                    MediaTagOverlay(item = item, surface = MediaCardSurface.GRID, imageUrl = imageUrl, dedupeCommunityRating = true)
                 }
             }
 
             // Extended media tags outside the top-left stack:
             // other corners anchors, bands, caption strip, summary/minimal.
             if (mediaTagsActive && !mediaTagsInTopLeftStack) {
-                val edgePad = when (mediaTagConfig.edgeSpacing) {
-                    MediaTagSpacing.TIGHT -> 4.dp
-                    MediaTagSpacing.DEFAULT -> 6.dp
-                    MediaTagSpacing.ROOMY -> 10.dp
-                }
-                val anchorAlignment = when (mediaTagConfig.anchor) {
-                    MediaTagAnchor.TOP_START -> Alignment.TopStart
-                    MediaTagAnchor.TOP_CENTER -> Alignment.TopCenter
-                    MediaTagAnchor.TOP_END -> Alignment.TopEnd
-                    MediaTagAnchor.CENTER_START -> Alignment.CenterStart
-                    MediaTagAnchor.CENTER -> Alignment.Center
-                    MediaTagAnchor.CENTER_END -> Alignment.CenterEnd
-                    MediaTagAnchor.BOTTOM_START -> Alignment.BottomStart
-                    MediaTagAnchor.BOTTOM_CENTER -> Alignment.BottomCenter
-                    MediaTagAnchor.BOTTOM_END -> Alignment.BottomEnd
-                }
                 MediaTagOverlay(
                     item = item,
                     surface = MediaCardSurface.GRID,
                     imageUrl = imageUrl,
-                    modifier = when (mediaTagLayout) {
-                        MediaTagLayout.BANDS -> Modifier.matchParentSize()
-                        MediaTagLayout.CAPTION -> Modifier.align(Alignment.BottomCenter)
-                        else -> Modifier.align(anchorAlignment).padding(edgePad)
-                    },
+                    dedupeCommunityRating = true,
+                    modifier = mediaTagOverlayPlacement(mediaTagConfig, mediaTagLayout),
                 )
             }
 
@@ -560,15 +579,20 @@ fun PosterCard(
                     .padding(end = 6.dp, bottom = 6.dp),
             )
 
-            // Bottom-left season/episode chip for episode cards surfaced in
-            // Latest Media rows; the series name is shown as the card title.
-            if (showEpisodeSeriesBadge && item.mediaType == MediaType.EPISODE) {
+            // Bottom-left S#/E# chip on the artwork for EVERY episode poster:
+            // the chip reads at a glance in grids, search, favorites and
+            // detail rows alike (the footer meta repeats the code as text
+            // where the surface shows it). EpisodeChip renders nothing when
+            // both numbers are absent, so unnumbered episodes stay clean.
+            // (The showEpisodeSeriesBadge param still gates only the
+            // series-name title + footer code, not this artwork chip.)
+            if (item.mediaType == MediaType.EPISODE) {
                 EpisodeChip(
                     seasonNumber = item.seasonNumber,
                     episodeNumber = item.episodeNumber,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 6.dp, bottom = 6.dp),
+                        .padding(6.dp),
                 )
             }
         },

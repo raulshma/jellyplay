@@ -39,7 +39,16 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Music
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemeOnPrimary
+import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemePrimary
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
@@ -64,7 +73,13 @@ internal fun MusicHomeSpotlight(
         isTv -> 252.dp
         else -> 224.dp
     }
-    val titleColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val appearance = LocalThemeAppearance.current
+    val flatPanels = appearance.flatPanels
+    val titleColor = if (flatPanels) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
 
     // Spotlight wash rebuilt only when its two theme colours change, not on
     // every recomposition (the remembered-fadeBrush pattern).
@@ -79,8 +94,18 @@ internal fun MusicHomeSpotlight(
     BoxWithConstraints(
         modifier = modifier
             .height(cardHeight)
-            .clip(ShapeCache.smooth28)
-            .background(spotlightBrush),
+            .clip(appearance.shape(AppearanceShape.LARGE, ShapeCache.smooth28))
+            .then(
+                if (flatPanels) {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainer)
+                } else {
+                    Modifier.background(spotlightBrush)
+                },
+            )
+            .appearanceBorder(
+                appearance.panelHairline(),
+                appearance.shape(AppearanceShape.LARGE, ShapeCache.smooth28),
+            ),
     ) {
         val artworkSize = when {
             maxWidth < 380.dp -> 104.dp
@@ -93,7 +118,7 @@ internal fun MusicHomeSpotlight(
             maxWidth - discSize - 44.dp,
         ).coerceAtLeast(120.dp)
 
-        Box(
+        if (appearance.chromeExtras.spotlightDecorations) Box(
             modifier = Modifier
                 .size(180.dp)
                 .offset(x = 52.dp, y = (-52).dp)
@@ -108,32 +133,34 @@ internal fun MusicHomeSpotlight(
                 .align(Alignment.CenterEnd)
                 .padding(end = if (isExpanded) 30.dp else 18.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            )
-            Box(
-                modifier = Modifier
-                    .size(discSize * 0.74f)
-                    .align(Alignment.Center)
-                    .clip(CircleShape)
-                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f), CircleShape),
-            )
-            Box(
-                modifier = Modifier
-                    .size(discSize * 0.52f)
-                    .align(Alignment.Center)
-                    .clip(CircleShape)
-                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.11f), CircleShape),
-            )
+            if (appearance.chromeExtras.spotlightDecorations) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(discSize * 0.74f)
+                        .align(Alignment.Center)
+                        .clip(CircleShape)
+                        .appearanceBorder(appearance.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f))), CircleShape),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(discSize * 0.52f)
+                        .align(Alignment.Center)
+                        .clip(CircleShape)
+                        .appearanceBorder(appearance.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.11f))), CircleShape),
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(artworkSize)
                     .align(Alignment.CenterStart)
                     .offset(x = (-12).dp)
-                    .clip(ShapeCache.smooth20)
+                    .clip(appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth20))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
@@ -168,10 +195,14 @@ internal fun MusicHomeSpotlight(
             Text(
                 text = eyebrow.uppercase(),
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
+                    fontWeight = if (flatPanels) FontWeight.Medium else FontWeight.Bold,
+                    letterSpacing = if (flatPanels) 0.sp else 1.2.sp,
                 ),
-                color = titleColor.copy(alpha = 0.76f),
+                color = if (flatPanels) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    titleColor.copy(alpha = 0.76f)
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -179,7 +210,7 @@ internal fun MusicHomeSpotlight(
             Text(
                 text = item.name,
                 style = if (isExpanded) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (flatPanels) FontWeight.Medium else FontWeight.Bold,
                 color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -193,7 +224,11 @@ internal fun MusicHomeSpotlight(
                 Text(
                     text = artist,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = titleColor.copy(alpha = 0.78f),
+                    color = if (flatPanels) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    titleColor.copy(alpha = 0.78f)
+                },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -206,9 +241,10 @@ internal fun MusicHomeSpotlight(
                     .focusProperties {
                         down = downFocusRequester
                     },
+                shape = appearance.shape(AppearanceShape.SMALL, ButtonDefaults.shape),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = appearance.pinnedOrSchemePrimary(),
+                    contentColor = appearance.pinnedOrSchemeOnPrimary(),
                 ),
             ) {
                 Icon(

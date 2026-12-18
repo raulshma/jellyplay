@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,8 +47,9 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.ChevronDown
 import com.composables.icons.tabler.outline.ChevronUp
 import com.composables.icons.tabler.outline.Eye
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.HiddenContentEntry
 import com.raulshma.jellyplay.core.model.HiddenScope
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
@@ -355,8 +358,8 @@ private fun HiddenContentRowView(
     onToggleExpanded: () -> Unit = {},
     indent: Boolean = false,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val item = row.item
     val displayName = item?.name?.takeIf { it.isNotBlank() }
         ?: stringResource(Res.string.hidden_content_unknown)
@@ -409,7 +412,7 @@ private fun HiddenContentRowView(
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (expandable) {
-                    val expandFocusState = rememberTvFocusState(focusedScale = 1.12f)
+                    val expandFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                     Box(
                         modifier = Modifier
                             .size(32.dp)
@@ -430,7 +433,7 @@ private fun HiddenContentRowView(
                         )
                     }
                 }
-                val unhideFocusState = rememberTvFocusState(focusedScale = 1.12f)
+                val unhideFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleProminent)
                 Box(
                     modifier = Modifier
                         .size(32.dp)

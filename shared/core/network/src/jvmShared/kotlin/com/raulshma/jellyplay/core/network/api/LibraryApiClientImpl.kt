@@ -86,6 +86,16 @@ private val SEARCH_SUGGESTIONS_SORT = SEARCH_SUGGESTIONS_SORT_BY.map { token ->
 private const val BOX_SET_ENUMERATE_CAP = 100
 
 /**
+ * Membership-probe paging for [LibraryApiClient.getBoxSetsContaining]: each
+ * boxset's members are scanned in [BOX_SET_PROBE_PAGE_SIZE] pages until the
+ * item is found or the boxset is exhausted, capped at
+ * [BOX_SET_PROBE_MAX_PAGES] pages (2500 members) per boxset — the accepted,
+ * documented truncation for a pathological mega-collection.
+ */
+private const val BOX_SET_PROBE_PAGE_SIZE = 250
+private const val BOX_SET_PROBE_MAX_PAGES = 10
+
+/**
  * Cap on the total library items the tag scan behind
  * [LibraryApiClient.getTags] pages through: the filter sheets need every tag
  * in the library, and the former first-page-only read silently dropped any
@@ -791,11 +801,21 @@ class LibraryApiClientImpl(
             // among /Items/{id}/Ancestors (verified against 12.2 — an item's
             // ancestors stop at the library folder), so enumerate the user's
             // boxsets (same query shape as getCollections) and probe each one
-            // for the item. The probe is an id-filtered query under the
-            // boxset parent — 0 or 1 stub items per boxset, so cost scales
-            // with boxset count, not library size. No parental filter (mirrors
-            // findItemByProviderId): ids/names/poster tags feed a navigation
-            // row, and the server scopes the read to the authenticated user.
+            // for the item. The probe CANNOT be an id-filtered query under the
+            // boxset parent: measured on a live 12.4 server, combining
+            // `parentId` + `ids` misbehaves in both recursive modes — without
+            // `recursive` the server answers with the boxset's first child
+            // regardless of `ids`, and with `recursive = true` it returns the
+            // `ids` items ignoring the parent entirely — so EVERY boxset
+            // probed as containing the item and the franchise row showed the
+            // first enumerated collections ("More in 28 Days…" on an unrelated
+            // anime detail). Membership therefore scans the boxset's members
+            // through the one shape proven to list them correctly (the
+            // getCollectionItems recursive parent query, no `ids`) and matches
+            // the item's id client-side.
+            // No parental filter (mirrors findItemByProviderId):
+            // ids/names/poster tags feed a navigation row, and the server
+            // scopes the read to the authenticated user.
             // Members resolve through getCollectionItems — not duplicated here.
             //
             // Probes run CONCURRENTLY: the old serial `filter`
@@ -815,11 +835,27 @@ class LibraryApiClientImpl(
                 limit = BOX_SET_ENUMERATE_CAP,
             ).content.items
             Semaphore(DEFAULT_FANOUT_PARALLELISM).mapConcurrent(boxSets) { boxSet ->
-                boxSet to api.itemsApi.getItems(
-                    parentId = boxSet.id,
-                    ids = listOf(itemUuid),
-                    limit = 1,
-                ).content.items.isNotEmpty()
+                // Membership scan (see the header note): page the boxset's
+                // members in the getCollectionItems shape until the item
+                // turns up or the boxset runs out — one page for every
+                // realistic collection, early-exiting on the hit.
+                var found = false
+                var startIndex = 0
+                var pages = 0
+                while (!found && pages < BOX_SET_PROBE_MAX_PAGES) {
+                    val page = api.itemsApi.getItems(
+                        parentId = boxSet.id,
+                        recursive = true,
+                        startIndex = startIndex,
+                        limit = BOX_SET_PROBE_PAGE_SIZE,
+                    ).content.items
+                    if (page.isEmpty()) break
+                    found = page.any { it.id == itemUuid }
+                    if (page.size < BOX_SET_PROBE_PAGE_SIZE) break
+                    startIndex += page.size
+                    pages++
+                }
+                boxSet to found
             }
                 .filter { it.second }
                 .map { (item, _) ->

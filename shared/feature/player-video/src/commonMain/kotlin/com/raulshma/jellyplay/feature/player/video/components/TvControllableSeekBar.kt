@@ -29,6 +29,10 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.seekActiveColor
+import com.raulshma.jellyplay.core.designsystem.theme.seekTrackColor
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -156,8 +160,19 @@ internal fun TvControllableSeekBar(
 
     val progress = seekController.progress(currentPosition)
 
-    val activeColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+    // Scrubber colours + timestamp mono are player tokens: Expressive
+    // paints on primaryContainer over the surfaceContainerHighest track
+    // with Fira Code timestamps; Minimal takes the accent over T3's own
+    // border colour (flat hairline track) with its mono timestamps.
+    val appearance = LocalThemeAppearance.current
+    val activeColor = appearance.seekActiveColor()
+    val trackColor = appearance.seekTrackColor(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
+    val timestampStyle = appearance.monoStyleOr(
+        MaterialTheme.typography.labelSmall.copy(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium,
+        ),
+    )
     val isActive = isPressed || isDragging || (isTv && isSeekBarFocused)
     // The style knob scales the stock geometry — TALL ≈ 1.75x the track
     // thickness (and the thumb with it, so the head stays proportional).
@@ -396,7 +411,9 @@ internal fun TvControllableSeekBar(
                 // old window while the back-buffer survives behind the
                 // playhead).
                 if (showBufferedRange && bufferedBands.isNotEmpty()) {
-                    val bufferColor = activeColor.copy(alpha = 0.25f)
+                    // Softened (V-36): at 0.25 the buffered tail past the
+                    // playhead read as a stray bright dash on the track.
+                    val bufferColor = activeColor.copy(alpha = 0.16f)
                     bufferedBands.forEach { band ->
                         drawRoundRect(
                             color = bufferColor,
@@ -543,10 +560,7 @@ internal fun TvControllableSeekBar(
                 if (seekPreviewTime) {
                     Text(
                         formatDuration(displayMs),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style = timestampStyle,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -566,10 +580,7 @@ internal fun TvControllableSeekBar(
             ) {
                 Text(
                     currentPositionText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
-                    ),
+                    style = timestampStyle,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                 )
                 // The buffered-percentage readout sits BETWEEN the pair —
@@ -579,10 +590,7 @@ internal fun TvControllableSeekBar(
                 if (bufferPercentText != null) {
                     Text(
                         bufferPercentText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style = timestampStyle,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     )
                 }
@@ -593,10 +601,7 @@ internal fun TvControllableSeekBar(
                 }
                 Text(
                     endLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
-                    ),
+                    style = timestampStyle,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                 )
             }

@@ -38,9 +38,12 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Trash
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.ManagedUser
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
+import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
@@ -60,7 +63,7 @@ fun UserRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "userRowScale",
     )
@@ -98,9 +101,10 @@ fun UserRow(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontWeight = FontWeight.SemiBold,
                 )
+                val avatarRequest = rememberArtworkRequest(avatarUrl)
                 if (avatarUrl != null && !avatarFailed) {
                     AsyncImage(
-                        model = avatarUrl,
+                        model = avatarRequest,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(40.dp),

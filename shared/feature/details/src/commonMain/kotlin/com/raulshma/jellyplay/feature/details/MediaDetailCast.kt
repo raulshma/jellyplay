@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -38,6 +40,7 @@ import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import androidx.compose.ui.unit.Dp
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 /**
  * Adapts a remote [PersonInfo] into the [OfflinePersonInfo] shape consumed by
@@ -100,12 +103,12 @@ internal fun PersonItem(
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.9f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.IconPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "personScale",
     )
 
-    val personFocusState = rememberTvFocusState(focusedScale = 1.08f)
+    val personFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -140,12 +143,15 @@ internal fun PersonItem(
             overflow = TextOverflow.Ellipsis,
         )
         person.role?.let {
+            // Two lines (V-27): "Name (voice)"-shaped roles ellipsized on
+            // nearly every entry at the rail's narrow column width.
             Text(
                 text = it,
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
         // People tags: age / death / birthplace from the hoisted

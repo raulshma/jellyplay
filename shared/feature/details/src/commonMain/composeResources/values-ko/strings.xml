@@ -568,7 +568,6 @@
     <string name="detail_header_release_physical">실물 매체 · %1$s</string>
     <string name="detail_header_air_next">다음 방영 · %1$s</string>
     <string name="detail_header_air_last">마지막 방영 · %1$s</string>
-    <string name="detail_header_audio_language_format">오디오 · %1$s</string>
     <string name="detail_elsewhere_title">시청 가능한 곳</string>
     <string name="detail_elsewhere_search_country">국가 코드 검색 (예: KR, US, GB)</string>
     <string name="detail_elsewhere_open_justwatch">TMDB에서 보기</string>
@@ -670,7 +669,7 @@
     <string name="detail_household_body_hint">생각을 공유하세요 (선택 사항)</string>
     <string name="detail_household_save">저장</string>
     <string name="detail_household_cancel">취소</string>
-    <string name="detail_arr_downloading_percent">다운로드 중 %1$d%%</string>
+    <string name="detail_arr_downloading_percent">다운로드 중 %1$d%2$s</string>
     <string name="detail_content_warnings_title">콘텐츠 경고</string>
     <string name="detail_dtdd_track_triggers">트리거 추적</string>
     <string name="detail_dtdd_not_reported">%1$s: 보고 없음</string>
@@ -680,13 +679,29 @@
     <string name="detail_ribbon_certified_fresh">RT 인증 프레시</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d위</string>
     <string name="detail_person_awards_title">수상 내역</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_cd_sort_oldest_first_label">오래된순</string>
+    <string name="detail_cd_sort_newest_first_label">최신순</string>
+    <string name="detail_cd_layout_list_label">목록</string>
+    <string name="detail_cd_layout_cards_label">카드</string>
+    <string name="detail_hide">숨기기</string>
+    <string name="detail_option_visibility">표시</string>
+    <string name="video_bookmarks_empty_title">아직 북마크가 없습니다</string>
+    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes 비평가 평점 %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 관객 평점 %1$s</string>
+    <string name="detail_rating_cd_imdb">IMDb 평점 %1$s</string>
+    <string name="detail_rating_cd_tmdb">TMDB 평점 %1$s</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">AniList 리뷰</string>
     <string name="detail_reviews_translate">번역</string>
     <string name="detail_reviews_show_original">원문 표시</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">유지 (삭제 중단)</string>
     <string name="detail_option_leaving_postpone">삭제 30일 연기</string>
     <string name="detail_option_leaving_mark">삭제 예정으로 표시</string>
     <string name="detail_option_leaving_request_removal">삭제 요청</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">해당 릴리스를 가져오지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="detail_arr_grab_cache_expired">해당 검색 결과는 서버에서 만료되었습니다. 다시 검색한 후 가져와 주세요.</string>
+    <string name="detail_arr_downloading_time_left">%1$s 남음</string>
+    <string name="detail_download_series_armed_short">지정됨</string>
+    <string name="detail_seerr_section_error_title">Seerr 섹션을 불러올 수 없습니다</string>
 </resources>

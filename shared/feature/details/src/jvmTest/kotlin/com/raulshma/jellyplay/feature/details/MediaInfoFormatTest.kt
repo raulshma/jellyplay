@@ -158,15 +158,17 @@ class MediaInfoFormatTest {
 
     @Test
     fun `mediaAudioLabel prepends uppercased language and channel layout`() {
-        assertEquals("ENG - 5.1", mediaAudioLabel(audio(lang = "eng", channels = 6), "%d ch"))
-        assertEquals("ENG - MONO", mediaAudioLabel(audio(lang = "eng", channels = 1), "%d ch"))
-        assertEquals("ENG - STEREO", mediaAudioLabel(audio(lang = "eng", channels = 2), "%d ch"))
-        assertEquals("ENG - 7.1", mediaAudioLabel(audio(lang = "eng", channels = 8), "%d ch"))
+        // Abbreviated separator/channels (V-26): the pill label must fit
+        // its third-of-row share whole instead of ellipsizing mid-word.
+        assertEquals("ENG · 5.1", mediaAudioLabel(audio(lang = "eng", channels = 6), "%d ch"))
+        assertEquals("ENG · 1.0", mediaAudioLabel(audio(lang = "eng", channels = 1), "%d ch"))
+        assertEquals("ENG · 2.0", mediaAudioLabel(audio(lang = "eng", channels = 2), "%d ch"))
+        assertEquals("ENG · 7.1", mediaAudioLabel(audio(lang = "eng", channels = 8), "%d ch"))
     }
 
     @Test
     fun `mediaAudioLabel falls back to format string for uncommon channel counts`() {
-        assertEquals("FRA - 4 ch", mediaAudioLabel(audio(lang = "fra", channels = 4), "%d ch"))
+        assertEquals("FRA · 4 ch", mediaAudioLabel(audio(lang = "fra", channels = 4), "%d ch"))
     }
 
     private fun video(

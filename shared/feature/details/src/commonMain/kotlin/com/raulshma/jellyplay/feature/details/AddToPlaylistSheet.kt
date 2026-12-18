@@ -32,6 +32,7 @@ import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.Plus
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.Playlist
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -84,8 +85,15 @@ fun AddToPlaylistSheet(
 
         Spacer(Modifier.height(12.dp))
 
-        when {
-            isLoading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        isLoading -> "loading"
+        else -> "content"
+    },
+    label = "addToPlaylist",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -156,6 +164,7 @@ fun AddToPlaylistSheet(
                 }
             }
         }
+}
 
         Spacer(Modifier.height(16.dp))
 

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.audio.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import android.app.AlertDialog
 import android.content.DialogInterface
 import androidx.compose.foundation.layout.size
@@ -50,7 +52,7 @@ actual fun CastButton(
     val castConnectedDesc = stringResource(Res.string.audio_cast_connected)
     val castDesc = stringResource(Res.string.audio_cast)
     var showDialog by remember { mutableStateOf(false) }
-    val castFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val castFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
 
     DisposableEffect(Unit) {
         castController.startDiscovery()

@@ -37,9 +37,11 @@ import com.raulshma.jellyplay.feature.music.generated.resources.music_play
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import androidx.compose.animation.core.animateFloatAsState
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 @Composable
 fun HeartShapeArtistCard(
@@ -53,7 +55,7 @@ fun HeartShapeArtistCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "artist_card_scale"
     )

@@ -71,16 +71,16 @@ class ArrRequestWireTest {
     }
 
     @Test
-    fun `radarr command body writes name plus movieIds and firstOrNull movieId`() {
+    fun `radarr command body writes name plus movieIds only`() {
         assertEquals(
             """{"name":"MoviesSearch"}""",
-            json.encodeToString(RadarrCommandRequest(name = ArrCommandName.SEARCH_MOVIES.serialName, movieIds = null, movieId = null)),
+            json.encodeToString(RadarrCommandRequest(name = ArrCommandName.SEARCH_MOVIES.serialName, movieIds = null)),
             "null ids omitted — the global search carries no id fields",
         )
         assertEquals(
-            """{"name":"SearchMovie","movieIds":[55],"movieId":55}""",
-            json.encodeToString(RadarrCommandRequest(name = ArrCommandName.SEARCH_MOVIE.serialName, movieIds = listOf(55), movieId = 55)),
-            "movieId = movieIds.firstOrNull() exactly when a single movie is targeted",
+            """{"name":"MoviesSearch","movieIds":[55]}""",
+            json.encodeToString(RadarrCommandRequest(name = ArrCommandName.SEARCH_MOVIE.serialName, movieIds = listOf(55))),
+            "MoviesSearchCommand binds MovieIds only — the former SearchMovie name matched no command type (Radarr by-name lookup answered HTTP 500)",
         )
     }
 

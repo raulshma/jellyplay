@@ -580,7 +580,6 @@
     <string name="detail_header_release_physical">Physisch · %1$s</string>
     <string name="detail_header_air_next">Nächste Ausstrahlung · %1$s</string>
     <string name="detail_header_air_last">Letzte Ausstrahlung · %1$s</string>
-    <string name="detail_header_audio_language_format">Ton · %1$s</string>
     <string name="detail_elsewhere_title">Verfügbarkeit</string>
     <string name="detail_elsewhere_search_country">Ländercode suchen (z. B. DE, US, GB)</string>
     <string name="detail_elsewhere_open_justwatch">Auf TMDB ansehen</string>
@@ -682,7 +681,7 @@
     <string name="detail_household_body_hint">Teile deine Gedanken (optional)</string>
     <string name="detail_household_save">Speichern</string>
     <string name="detail_household_cancel">Abbrechen</string>
-    <string name="detail_arr_downloading_percent">Wird heruntergeladen: %1$d%%</string>
+    <string name="detail_arr_downloading_percent">Wird heruntergeladen: %1$d%2$s</string>
     <string name="detail_content_warnings_title">Inhaltswarnungen</string>
     <string name="detail_dtdd_track_triggers">Trigger verfolgen</string>
     <string name="detail_dtdd_not_reported">%1$s: nicht gemeldet</string>
@@ -692,13 +691,29 @@
     <string name="detail_ribbon_certified_fresh">RT-zertifiziert frisch</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d</string>
     <string name="detail_person_awards_title">Auszeichnungen</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_cd_sort_oldest_first_label">Älteste zuerst</string>
+    <string name="detail_cd_sort_newest_first_label">Neueste zuerst</string>
+    <string name="detail_cd_layout_list_label">Liste</string>
+    <string name="detail_cd_layout_cards_label">Karten</string>
+    <string name="detail_hide">Ausblenden</string>
+    <string name="detail_option_visibility">Sichtbarkeit</string>
+    <string name="video_bookmarks_empty_title">Noch keine Lesezeichen</string>
+    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes Kritikerwertung %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes Publikumswertung %1$s</string>
+    <string name="detail_rating_cd_imdb">IMDb-Bewertung %1$s</string>
+    <string name="detail_rating_cd_tmdb">TMDB-Bewertung %1$s</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">AniList-Bewertungen</string>
     <string name="detail_reviews_translate">Übersetzen</string>
     <string name="detail_reviews_show_original">Original anzeigen</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">Behalten (Entfernung stoppen)</string>
     <string name="detail_option_leaving_postpone">Entfernung 30 Tage aufschieben</string>
     <string name="detail_option_leaving_mark">Zur Entfernung markieren</string>
     <string name="detail_option_leaving_request_removal">Entfernung beantragen</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">Dieses Release konnte nicht gegriffen werden. Versuche es erneut.</string>
+    <string name="detail_arr_grab_cache_expired">Diese Suchergebnisse sind auf dem Server abgelaufen. Suche erneut und greife dann zu.</string>
+    <string name="detail_arr_downloading_time_left">Noch %1$s</string>
+    <string name="detail_download_series_armed_short">Aktiviert</string>
+    <string name="detail_seerr_section_error_title">Seerr-Bereiche konnten nicht geladen werden</string>
 </resources>

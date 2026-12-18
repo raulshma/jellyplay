@@ -1,12 +1,17 @@
 package com.raulshma.jellyplay.feature.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -15,12 +20,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,9 +35,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.model.MediaCardSurface
+import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaTagAnchor
 import com.raulshma.jellyplay.core.model.MediaTagAggregation
 import com.raulshma.jellyplay.core.model.MediaTagConfig
@@ -41,11 +53,25 @@ import com.raulshma.jellyplay.core.model.MediaTagLayout
 import com.raulshma.jellyplay.core.model.MediaTagMinResolution
 import com.raulshma.jellyplay.core.model.MediaTagPreset
 import com.raulshma.jellyplay.core.model.MediaTagSpacing
+import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.MdbListScaleMode
+import com.raulshma.jellyplay.core.model.TagLogo
+import com.raulshma.jellyplay.core.model.TagNamedRating
+import com.raulshma.jellyplay.core.model.TagStreamFacts
+import com.raulshma.jellyplay.core.model.effectiveFor
 import com.raulshma.jellyplay.core.model.extractLookLayout
+import com.raulshma.jellyplay.core.model.localMediaTagEntry
+import com.raulshma.jellyplay.core.model.mediaTagKey
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.LocalMediaTags
+import com.raulshma.jellyplay.core.ui.components.MediaTagHostState
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
+import com.raulshma.jellyplay.core.ui.components.cards.MediaTagOverlay
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagLayoutFor
+import com.raulshma.jellyplay.core.ui.components.cards.mediaTagOverlayPlacement
 import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.DeviceTv
+import com.composables.icons.tabler.outline.Movie
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Tag
 import com.composables.icons.tabler.outline.Trash
@@ -118,6 +144,7 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_medi
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_preset_cinephile
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_preset_kids
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_preset_minimal
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_preview
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_preview_diff
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_rebuild
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_mediatags_rebuilt
@@ -217,6 +244,12 @@ fun MediaTagSettingsScreen(
                 checked = config.enabled,
                 onCheckedChange = { checked -> viewModel.update { it.copy(enabled = checked) } },
             )
+
+            // Live preview: the sample movie poster + episode thumb re-render
+            // through the real MediaTagOverlay as every knob below changes, so
+            // layout/density/toggles read as the cards will.
+            MediaTagSectionTitle(stringResource(Res.string.settings_mediatags_preview))
+            MediaTagLivePreview(config)
 
             MediaTagSectionTitle(stringResource(Res.string.settings_mediatags_section_layout))
             ChipChoiceRow(
@@ -748,6 +781,146 @@ fun MediaTagSettingsScreen(
         }
 
         null -> Unit
+    }
+}
+
+/**
+ * The studio's live preview: a sample movie poster beside a landscape
+ * episode thumb, both rendered through the real [MediaTagOverlay] against a
+ * synthetic [MediaTagHostState] carrying the in-progress [config] — every
+ * layout/density/spacing/group/surface knob on this screen updates the
+ * chips here immediately (the episode thumb also exercises the per-shape
+ * layout overrides). The "artwork" is a gradient wash with the kind glyph,
+ * so the preview never waits on a network image.
+ */
+@Composable
+private fun MediaTagLivePreview(config: MediaTagConfig) {
+    val movie = remember {
+        MediaItem(
+            id = "preview-movie",
+            name = "Sample Movie",
+            mediaType = MediaType.MOVIE,
+            year = 2026,
+            communityRating = 8.4f,
+            officialRating = "PG-13",
+            genres = listOf("Drama", "Sci-Fi"),
+            studios = listOf("A24"),
+            tags = listOf("Award Winner"),
+        )
+    }
+    val episode = remember {
+        MediaItem(
+            id = "preview-episode",
+            name = "Sample Episode",
+            mediaType = MediaType.EPISODE,
+            year = 2026,
+            officialRating = "TV-MA",
+            genres = listOf("Thriller"),
+            studios = listOf("A24"),
+            tags = listOf("Award Winner"),
+            seriesId = "preview-series",
+            seriesName = "Sample Series",
+            seasonNumber = 2,
+            episodeNumber = 7,
+        )
+    }
+    val entries = remember(movie, episode) {
+        listOf(movie, episode).associateBy({ mediaTagKey(it.id) }) { item ->
+            // Seeded from the local fallback derivation (the same projection a
+            // plugin-less card renders), enriched with the server-only groups
+            // (named ratings, languages, awards) the preview wants to show.
+            localMediaTagEntry(item).copy(
+                communityRating = item.communityRating?.toDouble() ?: 9.1,
+                namedRatings = listOf(
+                    TagNamedRating("community", 8.4, 10),
+                    TagNamedRating("rtcritics", 92.0, 100),
+                ),
+                awards = listOf("Cannes Palme d'Or"),
+                logos = listOf(TagLogo("A24", "studio")),
+                audioLanguages = listOf("en", "es"),
+                partialAudioLanguages = listOf("es"),
+                subtitleLanguages = listOf("en", "fr"),
+                stream = TagStreamFacts(
+                    resolution = "4K",
+                    source = "WEB",
+                    edition = "Director's Cut",
+                    versions = 2,
+                    videoCodecs = listOf("HEVC"),
+                    hdrFormats = listOf("DV", "HDR10+"),
+                    audioCodecs = listOf("ATMOS", "DD+"),
+                ),
+                status = "Just Added",
+            )
+        }
+    }
+    val host = remember(config, entries) {
+        MediaTagHostState(entriesById = entries, config = config)
+    }
+    CompositionLocalProvider(LocalMediaTags provides host) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.width(124.dp)) {
+                MediaTagPreviewCard(
+                    item = movie,
+                    landscape = false,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+                )
+                Text(
+                    text = "${movie.name} · ${movie.year}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                MediaTagPreviewCard(
+                    item = episode,
+                    landscape = true,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                )
+                Text(
+                    text = "${episode.seriesName} · S${episode.seasonNumber} E${episode.episodeNumber}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/** One preview card: gradient "artwork" + glyph, with the tag overlay placed as a real card places it. */
+@Composable
+private fun MediaTagPreviewCard(item: MediaItem, landscape: Boolean, modifier: Modifier = Modifier) {
+    val host = LocalMediaTags.current
+    val entry = host.entryFor(item)
+    val effective = host.config.effectiveFor(entry, item)
+    val layout = mediaTagLayoutFor(effective, item, MediaCardSurface.GRID)
+    val brush = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                androidx.compose.ui.graphics.Color(0xFF5B4A8A),
+                androidx.compose.ui.graphics.Color(0xFF26324D),
+            ),
+        )
+    }
+    Box(modifier = modifier.clip(ShapeCache.smooth12).background(brush)) {
+        Icon(
+            imageVector = if (landscape) Tabler.Outline.DeviceTv else Tabler.Outline.Movie,
+            contentDescription = null,
+            tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f),
+            modifier = Modifier.align(Alignment.Center).size(40.dp),
+        )
+        MediaTagOverlay(
+            item = item,
+            surface = MediaCardSurface.GRID,
+            // Real posters dedupe the community-score restatement (V-01);
+            // the preview must agree or it shows chips no card renders.
+            dedupeCommunityRating = true,
+            modifier = mediaTagOverlayPlacement(effective, layout),
+        )
     }
 }
 

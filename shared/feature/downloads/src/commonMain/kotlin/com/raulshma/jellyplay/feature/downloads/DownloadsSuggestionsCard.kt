@@ -28,6 +28,9 @@ import com.composables.icons.tabler.outline.Bell
 import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.X
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.AutoDownloadSuggestion
 import com.raulshma.jellyplay.feature.downloads.generated.resources.Res
 import com.raulshma.jellyplay.feature.downloads.generated.resources.downloads_suggestions_count
@@ -85,7 +88,7 @@ internal fun AutoDownloadSuggestionsCard(
                 )
             }
             Spacer(Modifier.size(8.dp))
-            Button(onClick = onDownloadAll, shape = ShapeCache.smoothPill) {
+            Button(onClick = onDownloadAll, shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill)) {
                 Icon(
                     imageVector = Tabler.Outline.Download,
                     contentDescription = null,
@@ -137,7 +140,7 @@ private fun SuggestionRow(
         }
         OutlinedButton(
             onClick = onDownload,
-            shape = ShapeCache.smoothPill,
+            shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
             Text(stringResource(Res.string.downloads_suggestions_download))

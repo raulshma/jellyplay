@@ -162,19 +162,24 @@ internal fun mergeCuratedHeroCandidates(
 }
 
 /**
- * Resolves the hero height for the current form factor.
+ * Resolves the hero height for the current form factor, scaled by the
+ * [com.raulshma.jellyplay.core.model.HomeHeroHeight] pref ([scaledHeroHeight]).
  */
 @Composable
-internal fun rememberHeroHeight(): Dp {
+internal fun rememberHeroHeight(
+    height: com.raulshma.jellyplay.core.model.HomeHeroHeight =
+        com.raulshma.jellyplay.core.model.HomeHeroHeight.COMPACT,
+): Dp {
     val isTv = LocalTvMode.current
     val adaptiveInfo = LocalAdaptiveInfo.current
-    return remember(isTv, adaptiveInfo.isLandscape, adaptiveInfo.windowSizeClass) {
-        when {
+    return remember(isTv, adaptiveInfo.isLandscape, adaptiveInfo.windowSizeClass, height) {
+        val base = when {
             isTv -> AdaptiveHeroHeight.Tv
             adaptiveInfo.isLandscape && adaptiveInfo.windowSizeClass != WindowSizeClass.Compact ->
                 AdaptiveHeroHeight.LandscapeMedium
             else -> AdaptiveHeroHeight.PortraitCompact
         }
+        scaledHeroHeight(base, height)
     }
 }
 

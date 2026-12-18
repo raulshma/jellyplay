@@ -71,6 +71,7 @@ import com.raulshma.jellyplay.PlayOnViewModel
 import com.raulshma.jellyplay.R
 import com.raulshma.jellyplay.core.designsystem.theme.CastColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.imageCrossfadeMillis
 import com.raulshma.jellyplay.core.designsystem.theme.rememberArtworkColors
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.formatDurationMs
@@ -202,10 +203,11 @@ fun PlayOnCompanionScreen(
                         modifier = Modifier.size(72.dp),
                     )
                 } else {
+                    val companionCrossfadeMillis = if (com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.imageCrossfade) imageCrossfadeMillis() else 0
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(uiState.artworkUri)
-                            .crossfade(true)
+                            .crossfade(companionCrossfadeMillis)
                             .build(),
                         contentDescription = uiState.title,
                         contentScale = ContentScale.Crop,

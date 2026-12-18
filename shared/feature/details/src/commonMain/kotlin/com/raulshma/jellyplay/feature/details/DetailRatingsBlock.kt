@@ -28,7 +28,11 @@ data class DetailExternalRatings(
     val audience: Int? = null,
     /** IMDb user rating, 0..10 (rendered with exactly one decimal). */
     val imdb: Float? = null,
-    /** TMDB vote average, 0..10 (rendered as a 0..100 percent). */
+    /**
+     * TMDB vote average, 0..10 (rendered with one decimal — the IMDb chip's
+     * grammar, NOT a percent: a percent TMDB chip read as a duplicate of the
+     * RT critics percent whenever both landed on 100, V-24).
+     */
     val tmdb: Float? = null,
     /** Deep link for the RT chips (one url serves both scores). */
     val rtUrl: String? = null,
@@ -92,6 +96,37 @@ internal fun externalRatingChipSources(ratings: DetailExternalRatings): List<Det
         DetailExternalRatings(imdb = ratings.imdb, imdbUrl = ratings.imdbUrl),
         DetailExternalRatings(tmdb = ratings.tmdb, tmdbUrl = ratings.tmdbUrl),
     ).filterNot { it.isEmpty }
+
+/**
+ * Which provider/icon a single-chip [DetailExternalRatings] (one entry of
+ * [externalRatingChipSources]) belongs to — the shared [RatingsRow] picks
+ * the source GLYPH and the screen-reader label from this instead of
+ * re-deriving which score field is set at each render site. Null for an
+ * empty chip (no score set), which the chip plan never emits. Pure →
+ * directly unit-testable.
+ */
+internal enum class RatingChipSource {
+    /** Rotten Tomatoes critics score (tomato-fruit glyph). */
+    RT_CRITICS,
+
+    /** Rotten Tomatoes audience score (popcorn glyph). */
+    RT_AUDIENCE,
+
+    /** IMDb user rating (filled-star glyph). */
+    IMDB,
+
+    /** TMDB vote average (north-star glyph). */
+    TMDB,
+}
+
+/** The [RatingChipSource] of a one-score chip, or null when it carries no score. */
+internal fun ratingChipSource(chip: DetailExternalRatings): RatingChipSource? = when {
+    chip.critics != null -> RatingChipSource.RT_CRITICS
+    chip.audience != null -> RatingChipSource.RT_AUDIENCE
+    chip.imdb != null -> RatingChipSource.IMDB
+    chip.tmdb != null -> RatingChipSource.TMDB
+    else -> null
+}
 
 /**
  * Whether the external-ratings chips render STANDALONE in the header metadata row (after the

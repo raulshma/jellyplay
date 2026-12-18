@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +41,11 @@ import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.text.KeyboardOptions
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.model.HomeLayoutConfig
 import com.raulshma.jellyplay.core.model.HomeLayoutPreset
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
@@ -330,8 +335,8 @@ private fun ActionRow(
     isDestructive: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     androidx.compose.material3.ListItem(
         headlineContent = {
@@ -371,7 +376,7 @@ private fun ActionRow(
             )
         },
         colors = androidx.compose.material3.ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = groupedItemContainerColor(),
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -389,8 +394,8 @@ private fun PresetRow(
     count: Int,
     onClick: () -> Unit,
 ) {
-    val shape = expressiveListShape(index, count, innerRadius = 0.dp)
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     val dateLabel = remember(preset.createdAt) {
         runCatching { formatDate(preset.createdAt, DateFormatPreference.LONG) }
             .getOrDefault("")
@@ -421,13 +426,13 @@ private fun PresetRow(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Tabler.Outline.Bookmarks,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = primaryContainerContentColor(base = groupedItemContainerColor()),
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -441,7 +446,7 @@ private fun PresetRow(
             )
         },
         colors = androidx.compose.material3.ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = groupedItemContainerColor(),
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -579,8 +584,8 @@ private fun PresetActionSheet(
                 items(actions.size, key = { actions[it].second }, contentType = { "preset_action" }) { index ->
                     val (icon, title, subtitle) = actions[index]
                     val isDestructive = title == "Delete"
-                    val shape = expressiveListShape(index, actions.size, innerRadius = 0.dp)
-                    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+                    val shape = LocalThemeAppearance.current.groupedShape(index, actions.size, innerRadius = 0.dp)
+                    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
                     val headlineColor = if (isDestructive) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurface
                     Row(

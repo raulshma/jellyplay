@@ -32,9 +32,12 @@ class JumpIndexByLetterTest {
     }
 
     @Test
-    fun `keys keep the letters' display order`() {
-        val map = jumpIndexByLetter(listOf("mango", "apple")) { it }
-        assertEquals(listOf('m', 'a'), map.keys.toList())
+    fun `map keeps first-appearance order internally, display order is sorted`() {
+        val map = jumpIndexByLetter(listOf("mango", "apple", "2001")) { it }
+        // Internal fold stays insertion-ordered (active-letter walk by index)…
+        assertEquals(listOf('m', 'a', '#'), map.keys.toList())
+        // …but the rail displays A–Z with '#' first regardless of list sort.
+        assertEquals(listOf('#', 'a', 'm'), railDisplayLetters(map))
     }
 
     @Test

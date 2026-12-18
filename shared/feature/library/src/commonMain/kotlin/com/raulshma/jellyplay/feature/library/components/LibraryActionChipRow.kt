@@ -28,6 +28,8 @@ import com.composables.icons.tabler.outline.List
 import com.composables.icons.tabler.outline.Resize
 import com.composables.icons.tabler.outline.Stack2
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
 import com.raulshma.jellyplay.core.model.LibraryViewMode
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -128,7 +130,10 @@ private fun LibraryActionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {    val isLight = LocalIsLightTheme.current
-    val bgColor = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f)
+    val bgColor = LocalThemeAppearance.current.chipContainerColor(
+        selected = false,
+        legacyUnselected = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f),
+    )
     val contentColor = MaterialTheme.colorScheme.onSurface
 
     ExpressiveChipContainer(

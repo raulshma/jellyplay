@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -502,21 +503,30 @@ private fun HomeLayoutGroupBody(
 
         homeSections.items.forEachIndexed { index, sectionType ->
             val enabled = sectionType in preferences.enabledHomeSectionTypes
-            SettingReorderableToggleItem(
-                icon = homeSectionIcon(sectionType),
-                title = sectionType.displayName,
-                subtitle = sectionType.description,
-                checked = enabled,
-                index = index,
-                count = homeSections.items.size,
-                modifier = Modifier.onSizeChanged { homeSections.recordHeight(sectionType, it.height) },
-                onCheckedChange = { checked ->
-                    viewModel.edit { it.homeDiscovery.setSectionVisible(sectionType, checked) }
-                },
-                onDrag = { delta -> homeSections.onDrag(sectionType, delta) },
-                onDragStart = { homeSections.onDragStart(sectionType) },
-                onDragEnd = homeSections::onDragEnd,
-            )
+            // key(sectionType): row identity follows the item across swaps, so
+            // the handle's gesture (and any row state) can never address the
+            // item that happened to occupy this position at first composition.
+            key(sectionType) {
+                SettingReorderableToggleItem(
+                    icon = homeSectionIcon(sectionType),
+                    title = sectionType.displayName,
+                    subtitle = sectionType.description,
+                    checked = enabled,
+                    index = index,
+                    count = homeSections.items.size,
+                    isDragging = homeSections.draggingItem == sectionType,
+                    anyDragActive = homeSections.draggingItem != null,
+                    dragTranslationY = { homeSections.dragTranslation.value },
+                    dragLiftProgress = { homeSections.dragLift.value },
+                    modifier = Modifier.onSizeChanged { homeSections.recordHeight(sectionType, it.height) },
+                    onCheckedChange = { checked ->
+                        viewModel.edit { it.homeDiscovery.setSectionVisible(sectionType, checked) }
+                    },
+                    onDrag = { delta -> homeSections.onDrag(sectionType, delta) },
+                    onDragStart = { homeSections.onDragStart(sectionType) },
+                    onDragEnd = homeSections::onDragEnd,
+                )
+            }
         }
     }
 }

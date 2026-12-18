@@ -107,8 +107,8 @@ internal fun ReaderTopBar(
 ) {
     AnimatedVisibility(
         visible = state.showControls,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         modifier = modifier,
     ) {
         Surface(color = Color.Black.copy(alpha = 0.6f)) {

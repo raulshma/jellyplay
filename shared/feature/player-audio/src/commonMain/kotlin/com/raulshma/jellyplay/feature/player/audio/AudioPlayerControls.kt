@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.player.audio
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,7 +44,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.filled.*
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemeOnPrimary
+import com.raulshma.jellyplay.core.designsystem.theme.pinnedOrSchemePrimary
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.Res
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_ab_clear
@@ -64,6 +74,9 @@ import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_con
 import com.raulshma.jellyplay.feature.player.audio.generated.resources.audio_up_next
 import com.raulshma.jellyplay.feature.player.audio.components.WaveformSeekBar
 import com.raulshma.jellyplay.core.data.playback.AudioRepeatMode
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.JellyPlayCircularProgressIndicator
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -105,14 +118,19 @@ internal fun PixelProgressSection(
             .padding(top = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        val appearance = LocalThemeAppearance.current
         Text(
             positionText,
-            style = MaterialTheme.typography.labelSmall,
-            color = accentColor.copy(alpha = 0.8f),
+            style = appearance.monoStyleOr(MaterialTheme.typography.labelSmall),
+            color = if (appearance.flatPanels) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                accentColor.copy(alpha = 0.8f)
+            },
         )
         Text(
             durationText,
-            style = MaterialTheme.typography.labelSmall,
+            style = appearance.monoStyleOr(MaterialTheme.typography.labelSmall),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -130,18 +148,24 @@ internal fun PixelTransportControls(
     accentColor: Color,
     playFocusRequester: FocusRequester? = null,
 ) {
+    val appearance = LocalThemeAppearance.current
+    val transportShape = appearance.shape(AppearanceShape.LARGE, ShapeCache.smoothPill)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .focusGroup()
-            .clip(ShapeCache.smoothPill)
-            .background(pillSurface)
+            .clip(transportShape)
+            .background(
+                if (appearance.flatPanels) MaterialTheme.colorScheme.surfaceContainerHigh else pillSurface,
+            )
+            .appearanceBorder(appearance.panelHairline(), transportShape)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val sharedTransitionScope = com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope.current
         val animatedVisibilityScope = com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope.current
+        val boundsSpec = sharedElementBoundsSpec()
 
         @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
         val sharedNextModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
@@ -149,6 +173,7 @@ internal fun PixelTransportControls(
                 Modifier.sharedElement(
                     rememberSharedContentState(key = "audio_player_skip_next"),
                     animatedVisibilityScope = animatedVisibilityScope,
+                    boundsTransform = { _, _ -> boundsSpec },
                 )
             }
         } else Modifier
@@ -232,12 +257,21 @@ internal fun PixelSecondaryControls(
     val repeatOff = stringResource(Res.string.audio_controls_repeat_off)
     val repeatAll = stringResource(Res.string.audio_controls_repeat_all)
     val repeatOne = stringResource(Res.string.audio_controls_repeat_one)
+    val appearance = LocalThemeAppearance.current
+    val secondaryShape = appearance.shape(AppearanceShape.LARGE, ShapeCache.smoothPill)
     Row(
         modifier = Modifier
             .fillMaxWidth(0.8f)
             .focusGroup()
-            .clip(ShapeCache.smoothPill)
-            .background(pillSurfaceDark)
+            .clip(secondaryShape)
+            .background(
+                if (appearance.flatPanels) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    pillSurfaceDark
+                },
+            )
+            .appearanceBorder(appearance.panelHairline(), secondaryShape)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -280,8 +314,11 @@ internal fun PixelSecondaryControls(
                         .size(22.dp)
                         .semantics { this.contentDescription = label },
                 ) {
+                    // Always "A-B" (V-44): the bare "A" read as a stray text
+                    // glyph; the full notation names the feature at rest,
+                    // state rides the tint + screen-reader label.
                     Text(
-                        text = if (abLoopEndMs != null) abLoopActiveLabel else abPointALabel,
+                        text = abLoopActiveLabel,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = if (abLoopStartMs != null) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -401,7 +438,7 @@ internal fun NextTrackBar(
     }
 }
 
-/** Pixel Player play/pause: rounded-square, light accent background */
+/** Pixel Player play/pause: circular, primary accent background (V-44) */
 @Composable
 internal fun PixelPlayPauseButton(
     isPlaying: Boolean,
@@ -415,13 +452,14 @@ internal fun PixelPlayPauseButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.88f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.IconButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "pixelPlayScale",
     )
 
     val sharedTransitionScope = com.raulshma.jellyplay.core.ui.components.LocalSharedTransitionScope.current
     val animatedVisibilityScope = com.raulshma.jellyplay.core.ui.components.LocalAnimatedVisibilityScope.current
+    val boundsSpec = sharedElementBoundsSpec()
 
     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
     val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
@@ -429,12 +467,20 @@ internal fun PixelPlayPauseButton(
             Modifier.sharedElement(
                 rememberSharedContentState(key = "audio_player_play_pause"),
                 animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> boundsSpec },
             )
         }
     } else Modifier
 
-    val buttonBg = MaterialTheme.colorScheme.primaryContainer
-    val iconColor = MaterialTheme.colorScheme.onPrimaryContainer
+    // Primary fill + onPrimary ink (V-44): primaryContainer read as a
+    // second, clashing accent (rust, from the artwork seed) against the
+    // primary knob/timestamps/"Up next" — one accent family now.
+    // Flat-panel rows pin the fill to the variant's own T3 accent: this
+    // subtree runs under the artwork-derived ambient scheme, whose primary
+    // is the artwork tint, not the variant's blue.
+    val appearance = LocalThemeAppearance.current
+    val buttonBg = appearance.pinnedOrSchemePrimary()
+    val iconColor = appearance.pinnedOrSchemeOnPrimary()
 
     // Light confirmation haptic on play/pause toggle (matches video player).
     // Gated by the in-app `hapticsEnabled` preference.
@@ -445,6 +491,7 @@ internal fun PixelPlayPauseButton(
         }
     }
 
+    val playShape = appearance.shape(AppearanceShape.LARGE, CircleShape)
     Box(
         modifier = Modifier
             .then(sharedModifier)
@@ -452,8 +499,8 @@ internal fun PixelPlayPauseButton(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(focusState.focusModifier)
-            .tvFocusIndicator(focusState, ShapeCache.smooth20)
-            .clip(ShapeCache.smooth20)
+            .tvFocusIndicator(focusState, playShape)
+            .clip(playShape)
             .background(buttonBg)
 
             .clickable(
@@ -494,7 +541,7 @@ private fun IconButtonWithPressAnimation(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.85f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "transportScale",
     )
@@ -514,8 +561,10 @@ private fun IconButtonWithPressAnimation(
             .size(size)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(focusState.focusModifier)
-            .tvFocusIndicator(focusState, CircleShape)
-            ,
+            .tvFocusIndicator(
+                focusState,
+                LocalThemeAppearance.current.shape(AppearanceShape.SMALL, CircleShape),
+            ),
         shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
         interactionSource = interactionSource,
     ) {

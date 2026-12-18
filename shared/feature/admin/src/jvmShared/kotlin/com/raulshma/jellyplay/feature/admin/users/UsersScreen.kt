@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.admin.users
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,7 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.core.model.ManagedUser
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.admin.users.components.CreateUserDialog
 import com.raulshma.jellyplay.feature.admin.users.components.UserRow
 
@@ -141,7 +144,12 @@ fun UsersScreen(
             // the else arm (payload extracted once, indicator from the arm),
             // so a refresh never remounts the list across the
             // Loaded → Refreshing → Loaded transitions.
-            when (val phase = state.loadPhase) {
+            FadeThroughAnimatedContent(
+                targetState = state.loadPhase,
+                contentKey = { it::class },
+                label = "users",
+            ) { phase ->
+            when (phase) {
                 UsersLoadPhase.Loading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
                 is UsersLoadPhase.Failed -> {
                     ErrorScreen(
@@ -167,12 +175,13 @@ fun UsersScreen(
                     )
                 }
             }
+            }
             // FAB clears the floating nav bar + the gesture-nav inset and rides
             // its hide/show animation via clearFloatingNav. Presence-aware: the
             // desktop shell paints no floating nav, so only margin + inset
             // remain there.
             if (!isTv) {
-                val addUserFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val addUserFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 FloatingActionButton(
                     onClick = { viewModel.showCreateDialog() },
                     shape = ShapeCache.smooth16,

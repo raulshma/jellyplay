@@ -27,6 +27,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.model.ClientCertificateStatus
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -110,6 +111,7 @@ internal fun ClientCertificateSection(
                     Switch(
                         checked = status.enabled,
                         onCheckedChange = onToggle,
+                        colors = settingsSwitchColors(),
                     )
                 }
                 Row(

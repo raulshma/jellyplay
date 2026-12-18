@@ -39,6 +39,10 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Moon
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.playerOnScrim
 import com.raulshma.jellyplay.core.designsystem.theme.playerScrimColor
@@ -102,13 +106,13 @@ fun StillWatchingOverlay(
         }
     }
 
-    val reducedMotion = LocalReducedMotion.current
+    // Dialog-scale chrome fade (ADR-0025 decisions 8+12): the scheme's
+    // effects tokens collapse it under suppression, no local guard needed.
+    val chromeFade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val enter: EnterTransition =
-        if (reducedMotion) EnterTransition.None
-        else fadeIn(tween(150)) + scaleIn(initialScale = 0.92f, animationSpec = tween(150))
+        fadeIn(chromeFade) + scaleIn(initialScale = 0.92f, animationSpec = chromeFade)
     val exit: ExitTransition =
-        if (reducedMotion) ExitTransition.None
-        else fadeOut(tween(200)) + scaleOut(targetScale = 0.92f, animationSpec = tween(200))
+        fadeOut(chromeFade) + scaleOut(targetScale = 0.92f, animationSpec = chromeFade)
 
     AnimatedVisibility(
         visible = state != null,
@@ -119,7 +123,7 @@ fun StillWatchingOverlay(
         Surface(
             shape = ShapeCache.smooth24,
             color = playerScrimColor().copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.1f)),
+            border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.1f))),
             modifier = Modifier.width(320.dp),
         ) {
             Column(
@@ -176,11 +180,11 @@ fun StillWatchingOverlay(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    val stopFocusState = rememberTvFocusState(focusedScale = 1.06f)
+                    val stopFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleOverlayButton)
                     Surface(
                         shape = ShapeCache.smoothPill,
                         color = playerOnScrim().copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.2f)),
+                        border = LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, playerOnScrim().copy(alpha = 0.2f))),
                         modifier = Modifier
                             .weight(1f)
                             .tvFocusIndicator(stopFocusState, ShapeCache.smoothPill)
@@ -196,7 +200,7 @@ fun StillWatchingOverlay(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
-                    val continueFocusState = rememberTvFocusState(focusedScale = 1.06f)
+                    val continueFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleOverlayButton)
                     Surface(
                         shape = ShapeCache.smoothPill,
                         color = MaterialTheme.colorScheme.primary,

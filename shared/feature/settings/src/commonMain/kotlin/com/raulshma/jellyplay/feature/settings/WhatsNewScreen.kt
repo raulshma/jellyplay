@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -185,7 +187,7 @@ private fun ReleaseSection(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "releaseChevronRotation",
     )
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.02f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val interactionSource = remember { MutableInteractionSource() }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -194,7 +196,7 @@ private fun ReleaseSection(
                 .fillMaxWidth()
                 .pressScale(
                     interactionSource = interactionSource,
-                    defaultScale = 0.98f,
+                    defaultScale = AnimationTokens.CompactRowPressScale,
                     spec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 )
                 .tvFocusIndicator(tvFocusState, ShapeCache.smooth16)

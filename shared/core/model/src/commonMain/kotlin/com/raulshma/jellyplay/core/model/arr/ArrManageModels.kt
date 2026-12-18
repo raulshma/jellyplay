@@ -87,7 +87,7 @@ data class ArrAddMovieRequest(
     val rootFolderPath: String,
     val monitored: Boolean = true,
     val minimumAvailability: ArrMinimumAvailability = ArrMinimumAvailability.RELEASED,
-    /** Queue a `SearchMovie` right after adding (Radarr's `addOptions.searchForMovie`). */
+    /** Queue a `MoviesSearch` right after adding (Radarr's `addOptions.searchForMovie`). */
     val searchForMovie: Boolean = true,
 )
 

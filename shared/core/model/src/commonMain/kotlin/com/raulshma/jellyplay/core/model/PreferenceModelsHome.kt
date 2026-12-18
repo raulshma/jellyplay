@@ -39,6 +39,20 @@ enum class HomeHeroStyle {
     TV_SLIDER,
 }
 
+/**
+ * The home hero's height scale over the per-form-factor adaptive base
+ * (`AdaptiveHeroHeight`): [COMPACT] is the decreased shipped height,
+ * [STANDARD] the legacy base, [LARGE] a taller billboard. Persistence is
+ * the enum NAME.
+ */
+@Immutable
+@Serializable
+enum class HomeHeroHeight {
+    COMPACT,
+    STANDARD,
+    LARGE,
+}
+
 /** The home poster rows' card width scale. Persistence is the enum NAME. */
 @Immutable
 @Serializable

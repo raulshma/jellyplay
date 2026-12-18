@@ -13,10 +13,10 @@
     <string name="core_ui_auth_biometric_prompt">認証に生体認証を使用</string>
     <string name="core_ui_seerr_season">シーズン %1$d</string>
     <string name="detail_episodes_selected">%2$d 件中 %1$d 件のエピソードを選択</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_ui_auth_use_screen_lock">Use screen lock</string>
-    <string name="core_ui_auth_unlock_screen_lock">Unlock with screen lock</string>
-    <string name="core_ui_auth_device_credential_prompt">Use your device screen lock to unlock</string>
-    <string name="core_ui_auth_no_unlock_method">Unlock is unavailable: no biometrics or screen lock are usable on this device. Clear app data to reset the lock.</string>
-    <string name="ui_text_test_server_reported">Server said: %1$s</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
+    <string name="core_ui_auth_use_screen_lock">画面ロックを使用</string>
+    <string name="core_ui_auth_unlock_screen_lock">画面ロックでロック解除</string>
+    <string name="core_ui_auth_device_credential_prompt">デバイスの画面ロックを使用してロック解除</string>
+    <string name="core_ui_auth_no_unlock_method">ロック解除は利用できません。このデバイスでは生体認証も画面ロックも使用できません。ロックをリセットするにはアプリデータを消去してください。</string>
+    <string name="ui_text_test_server_reported">サーバーからの回答：%1$s</string>
 </resources>

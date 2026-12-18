@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +102,7 @@ fun VideoFilterSheet(
         gaussianBlur = blur,
     )
 
-    val resetAllFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val resetAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     PickerSheetScaffold(
         title = stringResource(Res.string.player_video_video_filters),
@@ -274,7 +276,7 @@ private fun FilterSlider(
     isTv: Boolean,
     focusRequester: FocusRequester? = null,
 ) {
-    val resetFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val resetFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     Column {
         Row(

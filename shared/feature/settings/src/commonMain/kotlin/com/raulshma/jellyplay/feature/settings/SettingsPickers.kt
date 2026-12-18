@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import com.raulshma.jellyplay.core.ui.components.matchesPickerQuery
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
 import com.raulshma.jellyplay.core.ui.components.TvSafeSheet
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -59,8 +62,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -193,14 +205,19 @@ internal fun SettingsChipPickerSheet(
                                 )
                             },
                             modifier = Modifier.weight(1f),
-                            shape = ShapeCache.smoothPill,
+                            shape = LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_LARGE, ShapeCache.smoothPill),
+                            // Selected ink measured against the container wash
+                            // (primaryContainerContentColor): neither onSurface
+                            // nor onPrimaryContainer wins in every scheme.
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = primaryContainerContentColor(),
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 borderColor = Color.Transparent,
-                                selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                                // The border follows the measured ink, never
+                                // the paired container ink the label rejects.
+                                selectedBorderColor = primaryContainerContentColor(),
                                 enabled = true,
                                 selected = isSelected,
                             ),
@@ -237,22 +254,25 @@ private fun ChipOptionRow(
     count: Int,
     onClick: () -> Unit,
 ) {
-    val shape = when {
-        count == 1 -> ShapeCache.smooth16
-        index == 0 || index == count - 1 -> expressiveListShape(index, count)
-        else -> ShapeCache.smooth8
-    }
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    val appearance = LocalThemeAppearance.current
+    // One grouped list: outer corners only on the first/last row (all four
+    // on a lone row), square joins between — never a rounded middle row.
+    val shape = appearance.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 2.dp)
+            .semantics {
+                this.selected = selected
+                role = Role.RadioButton
+            }
             .tvFocusIndicator(tvFocusState, shape)
             .clip(shape)
             .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else groupedItemContainerColor(),
             )
             .then(tvFocusState.focusModifier)
             .clickable(onClick = onClick)
@@ -265,24 +285,15 @@ private fun ChipOptionRow(
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             ),
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurface,
         )
         if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Tabler.Outline.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
+            Icon(
+                Tabler.Outline.Check,
+                contentDescription = null,
+                tint = primaryContainerContentColor(),
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
@@ -294,6 +305,7 @@ internal fun <T> SettingsListPickerSheet(
     items: List<T>,
     label: (T) -> String,
     subtitle: (T) -> String = { "" },
+    leadingColor: (T) -> androidx.compose.ui.graphics.Color? = { null },
     isSelected: (T) -> Boolean,
     onDismiss: () -> Unit,
     onSelect: (T) -> Unit,
@@ -363,23 +375,24 @@ internal fun <T> SettingsListPickerSheet(
                 ) { index, option ->
                     val item = option.item
                     val selected = isSelected(item)
-                    val shape = when {
-                        visibleItems.size == 1 -> ShapeCache.smooth16
-                        index == 0 || index == visibleItems.lastIndex -> expressiveListShape(index, visibleItems.size)
-                        else -> ShapeCache.smooth8
-                    }
+                    val appearance = LocalThemeAppearance.current
+                    val shape = appearance.groupedShape(index, visibleItems.size, innerRadius = 0.dp)
 
-                    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+                    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 2.dp)
+                            .semantics {
+                                this.selected = selected
+                                role = Role.RadioButton
+                            }
                             .tvFocusIndicator(tvFocusState, shape)
                             .clip(shape)
                             .background(
-                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                                if (selected) MaterialTheme.colorScheme.primaryContainer
+                                else groupedItemContainerColor(),
                             )
                             .then(tvFocusState.focusModifier)
                             .clickable {
@@ -390,14 +403,25 @@ internal fun <T> SettingsListPickerSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        leadingColor(item)?.let { dotColor ->
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    // Hairline ring so pale preview dots (e.g. a
+                                    // pastel seed on a light sheet) stay visible.
+                                    .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                                    .background(dotColor),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 label(item),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 ),
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface,
+                                color = if (selected) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurface,
                             )
                             subtitle(item).takeIf { it.isNotBlank() }?.let {
                                 Text(
@@ -408,20 +432,12 @@ internal fun <T> SettingsListPickerSheet(
                             }
                         }
                         if (selected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Tabler.Outline.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
+                            Icon(
+                                Tabler.Outline.Check,
+                                contentDescription = null,
+                                tint = primaryContainerContentColor(),
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
@@ -530,7 +546,7 @@ internal fun SettingsSliderSheet(
             androidx.compose.material3.Button(
                 onClick = { onConfirm(sliderValue) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = ShapeCache.smoothPill,
+                shape = LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_LARGE, ShapeCache.smoothPill),
             ) {
                 Text(stringResource(Res.string.settings_confirm))
             }
@@ -613,7 +629,7 @@ internal fun SettingsTextPickerSheet(
             androidx.compose.material3.Button(
                 onClick = { onSave(text) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = ShapeCache.smoothPill,
+                shape = LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_LARGE, ShapeCache.smoothPill),
             ) {
                 Text(stringResource(Res.string.settings_save))
             }

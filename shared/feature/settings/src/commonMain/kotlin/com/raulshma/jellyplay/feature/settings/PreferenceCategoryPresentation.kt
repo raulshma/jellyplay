@@ -496,6 +496,18 @@ private val appearanceDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_colored_ratings_title", { it.appearance.coloredRatingsEnabled }, Boolean::onOff)
     spec("ss_daily_theme_rotation_title", { it.appearance.dailyThemeRotationEnabled }, Boolean::onOff)
     spec("ss_icon_style_title", { it.appearance.iconStyle }, enumLabel = IconStyle::labelResource)
+    // The advanced customization bundle (ADR-0024 amendment): ten spec-backed
+    // characteristics restyled over the variant row on the Theme leaf.
+    spec("ss_appearance_corner_radius_title", { it.appearance.appearanceCornerRadius }, { v -> v.enumDisplay() })
+    spec("ss_appearance_border_style_title", { it.appearance.appearanceBorderStyle }, { v -> v.enumDisplay() })
+    spec("ss_appearance_panel_style_title", { it.appearance.appearancePanelStyle }, { v -> v.enumDisplay() })
+    spec("ss_appearance_spacing_scale_title", { it.appearance.appearanceSpacingScale }, { v -> v.enumDisplay() })
+    spec("ss_appearance_elevation_title", { it.appearance.appearanceElevation }, { v -> v.enumDisplay() })
+    spec("ss_appearance_chip_selection_title", { it.appearance.appearanceChipSelection }, { v -> v.enumDisplay() })
+    spec("ss_appearance_motion_style_title", { it.appearance.appearanceMotionStyle }, { v -> v.enumDisplay() })
+    spec("ss_appearance_mono_values_title", { it.appearance.appearanceMonoValues }, { v -> v.enumDisplay() })
+    spec("ss_appearance_title_weight_title", { it.appearance.appearanceTitleWeight }, { v -> v.enumDisplay() })
+    spec("ss_appearance_primary_fill_title", { it.appearance.appearancePrimaryFill }, { v -> v.enumDisplay() })
 }
 
 private val playbackDiffFields: List<DiffField<*>> = diffRows(
@@ -739,6 +751,7 @@ private val homeDiscoveryDiffFields: List<DiffField<*>> = diffRows(
     spec("ss_home_mode_title", { it.homeDiscovery.homeMode }, { v -> v.enumDisplay() })
     spec("ss_hero_section_title", { it.homeDiscovery.homeHeroEnabled }, Boolean::onOff)
     spec("ss_home_hero_style_title", { it.homeDiscovery.homeHeroStyle }, enumLabel = ::homeHeroStyleLabelRes)
+    spec("ss_home_hero_height_title", { it.homeDiscovery.homeHeroHeight }, enumLabel = ::homeHeroHeightLabelRes)
     spec("ss_home_hero_slideshow_interval_title", { it.homeDiscovery.homeHeroSlideshowIntervalSec }, Int::toString)
     spec("ss_hide_top_header_title", { it.homeDiscovery.hideTopHeaderOnScroll }, Boolean::onOff)
     hand(DiffField(Res.string.diff_enabled_home_sections, { it.homeDiscovery.enabledHomeSectionTypes }, { it.size.sections() }))
@@ -857,6 +870,8 @@ private val securityDiffFields: List<DiffField<*>> = listOf(
     DiffField(Res.string.ss_pin_for_player_lock_title, { it.security.usePinForPlayerLock }, Boolean::onOff),
     DiffField(Res.string.ss_auto_lock_timer_title, { it.security.autoLockTimerMs }, Long::millisToSeconds),
     DiffField(Res.string.ss_remote_control_enabled_title, { it.security.remoteControlEnabled }, Boolean::onOff),
+    DiffField(Res.string.ss_deep_links_enabled_title, { it.security.deepLinksEnabled }, Boolean::onOff),
+    DiffField(Res.string.ss_external_web_deep_links_enabled_title, { it.security.externalWebDeepLinksEnabled }, Boolean::onOff),
 )
 
 private val notificationsDiffFields: List<DiffField<*>> = diffRows(

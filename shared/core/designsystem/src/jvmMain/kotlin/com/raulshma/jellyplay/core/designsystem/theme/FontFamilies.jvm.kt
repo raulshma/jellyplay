@@ -19,6 +19,15 @@ import com.raulshma.jellyplay.core.designsystem.generated.resources.roboto_flex_
 import com.raulshma.jellyplay.core.designsystem.generated.resources.roboto_flex_regular
 import com.raulshma.jellyplay.core.designsystem.generated.resources.roboto_flex_semibold
 import com.raulshma.jellyplay.core.designsystem.generated.resources.share_tech_mono_regular
+import com.raulshma.jellyplay.core.designsystem.generated.resources.fira_code_regular
+import com.raulshma.jellyplay.core.designsystem.generated.resources.plus_jakarta_sans_bold
+import com.raulshma.jellyplay.core.designsystem.generated.resources.plus_jakarta_sans_medium
+import com.raulshma.jellyplay.core.designsystem.generated.resources.plus_jakarta_sans_regular
+import com.raulshma.jellyplay.core.designsystem.generated.resources.plus_jakarta_sans_semibold
+import com.raulshma.jellyplay.core.designsystem.generated.resources.radio_canada_big_bold
+import com.raulshma.jellyplay.core.designsystem.generated.resources.radio_canada_big_medium
+import com.raulshma.jellyplay.core.designsystem.generated.resources.radio_canada_big_regular
+import com.raulshma.jellyplay.core.designsystem.generated.resources.radio_canada_big_semibold
 import com.raulshma.jellyplay.core.designsystem.generated.resources.space_grotesk_bold
 import com.raulshma.jellyplay.core.designsystem.generated.resources.space_grotesk_medium
 import com.raulshma.jellyplay.core.designsystem.generated.resources.space_grotesk_regular
@@ -131,4 +140,29 @@ internal actual val vividFontFamily: FontFamily
         Font(Res.font.space_grotesk_medium, FontWeight.Medium, FontStyle.Normal),
         Font(Res.font.space_grotesk_semibold, FontWeight.SemiBold, FontStyle.Normal),
         Font(Res.font.space_grotesk_bold, FontWeight.Bold, FontStyle.Normal),
+    )
+
+// The Expressive faces ARE bundled (androidMain/res/font statics, SIL OFL —
+// license texts in licenses/fonts/), so desktop renders the same Radio
+// Canada Big / Plus Jakarta Sans / Fira Code as the Android GMS provider.
+// Fira Code ships the Regular cut only — the mono-sm token is 400-only.
+internal actual val expressiveDisplayFontFamily: FontFamily
+    @Composable get() = FontFamily(
+        Font(Res.font.radio_canada_big_regular, FontWeight.Normal, FontStyle.Normal),
+        Font(Res.font.radio_canada_big_medium, FontWeight.Medium, FontStyle.Normal),
+        Font(Res.font.radio_canada_big_semibold, FontWeight.SemiBold, FontStyle.Normal),
+        Font(Res.font.radio_canada_big_bold, FontWeight.Bold, FontStyle.Normal),
+    )
+
+internal actual val expressiveBodyFontFamily: FontFamily
+    @Composable get() = FontFamily(
+        Font(Res.font.plus_jakarta_sans_regular, FontWeight.Normal, FontStyle.Normal),
+        Font(Res.font.plus_jakarta_sans_medium, FontWeight.Medium, FontStyle.Normal),
+        Font(Res.font.plus_jakarta_sans_semibold, FontWeight.SemiBold, FontStyle.Normal),
+        Font(Res.font.plus_jakarta_sans_bold, FontWeight.Bold, FontStyle.Normal),
+    )
+
+internal actual val expressiveMonoFontFamily: FontFamily
+    @Composable get() = FontFamily(
+        Font(Res.font.fira_code_regular, FontWeight.Normal, FontStyle.Normal),
     )

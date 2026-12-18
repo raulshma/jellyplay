@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.live.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +112,7 @@ fun LiveStreamOptionSheet(
                         val isSelected = option == currentOption
                         val isFirstOrSelected = isSelected ||
                             (currentOption !in LiveStreamOption.entries && option == LiveStreamOption.AUTO)
-                        val optionFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                        val optionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                         val shape = ShapeCache.smooth8
                         Row(
                             modifier = Modifier

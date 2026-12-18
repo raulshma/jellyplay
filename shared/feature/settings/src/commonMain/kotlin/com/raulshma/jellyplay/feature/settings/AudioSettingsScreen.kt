@@ -573,6 +573,11 @@ fun AudioSettingsScreen(
                     // cache id expands the group it renders in.
                     initiallyExpanded = highlightSettingId in SettingsScreenGroups.audioCache.itemIdSet,
                 ) {
+                    // The enable toggle plus, while caching is on, the five
+                    // cache rows gated below.
+                    SettingsItemList(
+                        total = 1 + if (preferences.audioCachingEnabled) 5 else 0,
+                    ) {
                     SettingToggleItem(
                             icon = Tabler.Outline.Database,
                             title = rowTitle(AudioRows.AudioCachingEnabled),
@@ -667,8 +672,9 @@ fun AudioSettingsScreen(
                                 onClick = { viewModel.clearAudioCache() },
                             )
                         }
-                    }
+                    } // SettingsItemList
                 }
+            }
             add(cacheSlot)
         }
         // The advanced "Fine-tuning" group (the phase-5 reclassification):

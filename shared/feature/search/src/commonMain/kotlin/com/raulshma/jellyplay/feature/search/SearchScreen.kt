@@ -2,7 +2,7 @@ package com.raulshma.jellyplay.feature.search
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -84,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -137,8 +139,15 @@ import com.raulshma.jellyplay.feature.search.components.SearchSortSheet
 import com.raulshma.jellyplay.feature.search.components.SearchStatusSheet
 import com.raulshma.jellyplay.feature.search.components.playedStatusLabel
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.chipContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.components.rememberSharedElementModifier
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -280,18 +289,16 @@ internal fun SearchScreen(
     val pagedResults = viewModel.pagedResults.collectAsLazyPagingItems()
     val refreshPhase = pagedResults.loadState.refresh.toPagedRefreshPhase()
 
-    // Result-set entrance generation (bumped by the leaf below): the id set
-    // is recreated per generation, so each result card plays its entrance
-    // exactly once per settled search — cards scrolled out and back inside
-    // one generation compose settled instead of replaying the fade. Mirrors
-    // the Library masonry's refreshGeneration threading.
+    // Result-set entrance generation (bumped by the leaf below): the shared
+    // entrance scalar is re-keyed per generation, so each settled search
+    // reveals once — cards scrolled out and back inside one generation
+    // compose settled instead of replaying the fade (decision 9).
     val entranceGeneration = remember { mutableIntStateOf(0) }
     SearchResultEntranceGeneration(
         pagedResults = pagedResults,
         viewModel = viewModel,
         generation = entranceGeneration,
     )
-    val entranceAnimatedIds = remember(entranceGeneration.intValue) { mutableSetOf<String>() }
 
     // Only persist the query to "Recent Searches" once the pager confirms a
     // non-empty result set for it. See [SearchHistoryRecorder] — the effect
@@ -320,12 +327,14 @@ internal fun SearchScreen(
     val focusManager = LocalFocusManager.current
     var isSearchFocused by remember { mutableStateOf(false) }
 
-    // Grab focus into the search field on TV entry. Without this the first D-pad press drifts to
-    // the drawer rail and expands it. LaunchedEffect(Unit) re-fires on every composition entry
-    // (including back-nav from a detail page), which is the desired behavior for a top-level screen.
-    val isTvEntry = LocalTvMode.current
+    // Grab focus into the search field on entry (TV and touch alike, V-18):
+    // without this the first D-pad press drifts to the drawer rail and
+    // expands it (TV), and deeplink arrivals on touch land on a dead field
+    // with no keyboard. LaunchedEffect(Unit) re-fires on every composition
+    // entry (including back-nav from a detail page), which is the desired
+    // behavior for a top-level screen.
     RequestOrRestoreFocus(
-        focusRequester = if (isTvEntry) focusRequester else null,
+        focusRequester = focusRequester,
         debugKey = "search_field",
     )
 
@@ -420,10 +429,9 @@ internal fun SearchScreen(
             // The gradient brush is rebuilt in the draw cache only when the
             // animated background color actually changes, not per recomposition.
             val headlineLarge = MaterialTheme.typography.headlineLarge
-            val headerTitleStyle = remember(headlineLarge) {
-                headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                )
+            val screenTitleWeight = LocalThemeAppearance.current.typography.screenTitleWeight
+            val headerTitleStyle = remember(headlineLarge, screenTitleWeight) {
+                headlineLarge.copy(fontWeight = screenTitleWeight)
             }
             Column(
                 modifier = Modifier
@@ -448,6 +456,7 @@ internal fun SearchScreen(
                         MaterialTheme.motionScheme.slowSpatialSpec(),
                         initialOffsetY = { -40 },
                     ),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { -40 })
                 ) {
                     Row(
                         modifier = Modifier
@@ -537,8 +546,8 @@ internal fun SearchScreen(
                 // ── Active filters bar (dismissible glass tags) ──
                 AnimatedVisibility(
                     visible = hasActiveFilters,
-                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + expandVertically(),
-                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(),
+                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
                 ) {
                     // The shared active-filter bar (core:ui) over the canonical
                     // [LibraryFilters.activeTags] fold — the same fold the
@@ -562,6 +571,7 @@ internal fun SearchScreen(
                 AnimatedVisibility(
                     visible = pagedResults.itemCount > 0,
                     enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
                 ) {
                     Text(
                         text = pluralStringResource(Res.plurals.search_result_count, pagedResults.itemCount, pagedResults.itemCount),
@@ -697,6 +707,15 @@ internal fun SearchScreen(
                                 item = seerrItem,
                                 imageUrl = seerrItem.posterUrl,
                                 isLoading = seerrLoadingState.isLoading(seerrItem.id),
+                                sharedElementKey = if (!seerrItem.posterUrl.isNullOrBlank()) {
+                                    com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey(
+                                        tmdbId = seerrItem.id,
+                                        mediaType = seerrItem.mediaType,
+                                        scope = "search",
+                                    )
+                                } else {
+                                    null
+                                },
                                 onClick = onClick,
                                 onRequestClick = onRequestClick,
                                 modifier = itemModifier.width(seerrCardWidth),
@@ -940,7 +959,7 @@ internal fun SearchScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(bottom = 12.dp),
+                                            .padding(bottom = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -965,7 +984,7 @@ internal fun SearchScreen(
                                     }
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
                                         searchHistory.forEach { item ->
                                             val historyRowFocusState = rememberTvFocusState()
@@ -978,7 +997,11 @@ internal fun SearchScreen(
                                                     .clickable {
                                                         viewModel.onEvent(SearchUiEvent.Search(item.query))
                                                     }
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    // Tighter rows (V-18): 10dp
+                                                    // vertical padding + stack
+                                                    // spacing read airy against
+                                                    // the rest of the screen.
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
@@ -1041,9 +1064,14 @@ internal fun SearchScreen(
                             // pagedAppendRung), but this renderer overlays refresh
                             // loading/error ON TOP of the settled grid instead of
                             // swapping rungs, fades its append footer in over a
-                            // gradient, and wraps each result in AnimatedSearchItem —
+                            // gradient, and wraps each result in the shared detailEntrance —
                             // none of which the shared grid variants compose.
                             // ── Library grid ──
+                            // One entrance scalar per settled generation
+                            // (decision 9): re-keyed by the generation so a
+                            // new result set replays the reveal once, while
+                            // scrolled-in cards compose settled at 1f.
+                            val entrance = key(entranceGeneration.intValue) { rememberDetailEntrance() }
                             TvFocusableGrid(
                                 itemCount = pagedResults.itemCount,
                                 // The shared bounds-safe paging key (Library's
@@ -1078,7 +1106,7 @@ internal fun SearchScreen(
                                     null
                                 }
                                 if (item != null) {
-                                    AnimatedSearchItem(itemId = item.id, animatedIds = entranceAnimatedIds) {
+                                    Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = index)) {
                                         val itemProgress = item.progressFraction()
                                         // Memoize the per-item URL + click lambda (LibraryScreen
                                         // already does this) so a results re-emit (paging,
@@ -1308,6 +1336,7 @@ private fun SearchInputBar(
             MaterialTheme.motionScheme.slowSpatialSpec(),
             initialOffsetY = { 40 },
         ),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { 40 })
     ) {
         DockedSearchBar(
             inputField = {
@@ -1384,9 +1413,12 @@ private fun SearchInputBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
-            shape = ShapeCache.smooth16,
+            shape = LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth16),
             colors = SearchBarDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                containerColor = LocalThemeAppearance.current.chipContainerColor(
+                    selected = false,
+                    legacyUnselected = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                ),
             ),
         ) { }
     }
@@ -1435,45 +1467,6 @@ private fun SearchResultEntranceGeneration(
         if (refreshLoadState is LoadState.NotLoading) {
             generation.intValue++
         }
-    }
-}
-
-@Composable
-private fun AnimatedSearchItem(
-    itemId: String,
-    animatedIds: MutableSet<String>,
-    content: @Composable () -> Unit,
-) {
-    // The entrance plays once per result generation: the hoisted set records
-    // each id when its card first animates, so a card re-entering view later
-    // (scroll-back after grid disposal) composes settled instead of replaying
-    // the fade. Set membership is only read here; the add happens in the
-    // effect coroutine, never during composition.
-    val alreadyAnimated = itemId in animatedIds
-    var visible by remember { mutableStateOf(alreadyAnimated) }
-    if (!alreadyAnimated) {
-        androidx.compose.runtime.LaunchedEffect(Unit) {
-            visible = true
-            animatedIds += itemId
-        }
-    }
-
-    val animationProgress by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "searchItemAnimation",
-    )
-
-    Box(
-        modifier = Modifier.graphicsLayer {
-            this.alpha = animationProgress
-            translationY = (1f - animationProgress) * 20f
-            val scale = 0.95f + (0.05f * animationProgress)
-            scaleX = scale
-            scaleY = scale
-        },
-    ) {
-        content()
     }
 }
 
@@ -1532,7 +1525,7 @@ private fun SuggestionSection(
                 item = item,
                 imageUrl = imageUrl,
                 onClick = { onItemClick(item) },
-                sharedElementKey = "suggestion_${item.id}",
+                sharedElementKey = "poster_${item.id}",
                 modifier = itemModifier.width(cardWidth),
             )
         }
@@ -1615,6 +1608,7 @@ private fun OfflineSearchCard(
             .fillMaxWidth()
             .aspectRatio(2f / 3f)
             .clip(ShapeCache.smooth12)
+            .then(rememberSharedElementModifier("poster_${item.id}"))
         if (!item.posterPath.isNullOrBlank()) {
             MediaImage(
                 url = item.posterPath!!,

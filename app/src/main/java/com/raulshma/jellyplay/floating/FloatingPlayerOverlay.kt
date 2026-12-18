@@ -38,6 +38,7 @@ import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.PlayerTrackNext
 import com.composables.icons.tabler.outline.PlayerTrackPrev
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.imageCrossfadeMillis
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 
 /**
@@ -83,11 +84,12 @@ fun FloatingPlayerOverlay(
             ) {
                 if (artworkUrl != null) {
                     val context = LocalContext.current
-                    val artworkRequest = remember(artworkUrl) {
+                    val floatingCrossfadeMillis = if (com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current.imageCrossfade) imageCrossfadeMillis() else 0
+                    val artworkRequest = remember(artworkUrl, floatingCrossfadeMillis) {
                         ImageRequest.Builder(context)
                             .data(artworkUrl)
                             .size(168, 168)
-                            .crossfade(true)
+                            .crossfade(floatingCrossfadeMillis)
                             .build()
                     }
                     AsyncImage(

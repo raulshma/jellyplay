@@ -353,6 +353,11 @@ fun VideoPlayerScreen(
     // programmatic-close collector and the ladder's exit arm read the LIVE
     // nav lambda (the parent may rebuild it mid-session).
     val currentOnBack by rememberUpdatedState(onBack)
+    // The one exit path (V-33): hide the chrome BEFORE popping so the
+    // transport glyphs fade out inside the player instead of ghosting over
+    // the destination screen through the pop crossfade (the pause disc
+    // bleeding over the detail hero).
+    val exitPlayer: () -> Unit = { chrome.hide(); currentOnBack() }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     // The window/lifecycle cluster's ONE registration — the #145 parked
     // closePlayer collector followed by the eight window/lifecycle effects
@@ -365,7 +370,7 @@ fun VideoPlayerScreen(
     rememberPlayerWindowSession(
         lifecycleOwner = lifecycleOwner,
         closePlayer = viewModel.closePlayer,
-        onClosePlayer = { currentOnBack() },
+        onClosePlayer = exitPlayer,
         windowOps = windowOps,
         isInPipMode = isInPipMode,
         isTv = isTv,
@@ -587,7 +592,7 @@ fun VideoPlayerScreen(
         skipSegmentVisible = isSkipSegmentVisible,
         closeSheet = { currentSheet = PlayerSheet.None },
         confirmExit = { uiState.uiPrefs.confirmExit },
-        onExit = { currentOnBack() },
+        onExit = exitPlayer,
         tvCinemaIntroFocusRequester = tvCinemaIntroFocusRequester,
         tvNextEpisodeFocusRequester = tvNextEpisodeFocusRequester,
         tvSkipSegmentFocusRequester = tvSkipSegmentFocusRequester,
@@ -894,7 +899,7 @@ fun VideoPlayerScreen(
         doSeekForward = doSeekForward,
         doSeekBack = doSeekBack,
         setShowDelayOverlay = { showDelayOverlay = it },
-        onBack = { currentOnBack() },
+        onBack = exitPlayer,
         onScreenshotClick = { currentOnScreenshotClick() },
         performConfirmHaptic = performConfirmHaptic,
         onUserInteraction = onKeyUserInteraction,
@@ -1404,6 +1409,7 @@ fun VideoPlayerScreen(
                 isInPipMode = isInPipMode,
                 isScreenLocked = isScreenLocked,
                 isCasting = isCastConnected,
+                controlsVisible = chrome.visible,
                 onResume = doPlay,
             )
 
@@ -1857,7 +1863,7 @@ fun VideoPlayerScreen(
                 PlayerInitializingOverlay(
                     viewModel = viewModel,
                     uiState = uiState,
-                    onCancel = { currentOnBack() },
+                    onCancel = exitPlayer,
                 )
             }
         }

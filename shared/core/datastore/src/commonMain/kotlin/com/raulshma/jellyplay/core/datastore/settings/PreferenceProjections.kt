@@ -532,6 +532,8 @@ internal fun toSecurityPreferences(security: SecuritySlice, video: VideoPlayerSl
         incognitoModeEnabled = video.incognitoModeEnabled,
         remoteControlEnabled = security.remoteControlEnabled,
         remoteDisplayContentEnabled = security.remoteDisplayContentEnabled,
+        deepLinksEnabled = security.deepLinksEnabled,
+        externalWebDeepLinksEnabled = security.externalWebDeepLinksEnabled,
     )
 
 /** [PreferenceProjections.downloadPreferences]. */
@@ -632,6 +634,7 @@ internal fun toHomeScreenPreferences(home: HomeDiscoverySlice): HomeScreenPrefer
         homeMode = home.homeMode,
         homeHeroEnabled = home.homeHeroEnabled,
         homeHeroStyle = home.homeHeroStyle,
+        homeHeroHeight = home.homeHeroHeight,
         homeHeroSlideshowIntervalSec = home.homeHeroSlideshowIntervalSec,
         homeHeroVideoEnabled = home.homeHeroVideoEnabled,
         homeHeroVideoTvEnabled = home.homeHeroVideoTvEnabled,
@@ -839,6 +842,7 @@ internal fun toSettingsScreenPreferences(
         dynamicTheming = g1.appearance.dynamicTheming,
         oledMode = g1.appearance.oledMode,
         contrastLevel = g1.appearance.contrastLevel,
+        themeVariant = g1.appearance.themeVariant,
         performanceMode = g1.appearance.performanceMode,
         performanceLevel = g1.appearance.performanceLevel,
         perfAnimations = g1.appearance.perfAnimations,

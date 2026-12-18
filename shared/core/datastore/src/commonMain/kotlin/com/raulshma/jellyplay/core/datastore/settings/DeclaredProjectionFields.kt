@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.core.datastore.settings
 
 import com.raulshma.jellyplay.core.datastore.appearance.AppearanceSlice
+import com.raulshma.jellyplay.core.datastore.appearance.appearanceCustomization
 import com.raulshma.jellyplay.core.datastore.audio.AudioSlice
 import com.raulshma.jellyplay.core.datastore.audioeffects.AudioEffectsSlice
 import com.raulshma.jellyplay.core.datastore.audiocache.AudioCacheSlice
@@ -473,6 +474,7 @@ internal fun AppearanceCoreValues.toAppearanceScreenPreferences(
         coloredRatingsEnabled = appearance.coloredRatingsEnabled,
         dailyThemeRotationEnabled = appearance.dailyThemeRotationEnabled,
         iconStyle = appearance.iconStyle,
+        appearanceCustomization = appearance.appearanceCustomization(),
     )
 
 /**
@@ -555,6 +557,7 @@ internal fun mainScreenPreferences(
         coloredRatingsEnabled = appearance.coloredRatingsEnabled,
         dailyThemeRotationEnabled = appearance.dailyThemeRotationEnabled,
         iconStyle = appearance.iconStyle,
+        appearanceCustomization = appearance.appearanceCustomization(),
         dataSaverEnabled = networkOffline.dataSaverEnabled,
         preferredPlayer = playback.preferredPlayer,
         preferredExternalPlayer = playback.preferredExternalPlayer,

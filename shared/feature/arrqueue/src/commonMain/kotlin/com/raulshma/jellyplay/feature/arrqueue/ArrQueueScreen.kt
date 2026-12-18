@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +67,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrDownloadStatus
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.model.formatBytes
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
@@ -83,6 +85,7 @@ import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_bloc
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_cancel
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_clear_selection
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_delete
+import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_row_options
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_no_servers_body
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_no_servers_title
 import com.raulshma.jellyplay.feature.arrqueue.generated.resources.arrqueue_empty_body
@@ -194,17 +197,26 @@ fun ArrQueueScreen(
                 // the SINGLE list call site (the indicator from the phase),
                 // so a refresh never remounts the list.
                 val phase = state.loadPhase
-                when {
-                    phase is ArrQueueLoadPhase.Loading && state.queue.isEmpty() -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        phase is ArrQueueLoadPhase.Loading && state.queue.isEmpty() -> "loading"
+        phase is ArrQueueLoadPhase.Failed && state.queue.isEmpty() -> "error"
+        phase is ArrQueueLoadPhase.Ready && state.queue.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "arrQueue",
+) { extracted ->
+when (extracted) {
+                    "loading" -> {
                         ScreenLoadingState()
                     }
-                    phase is ArrQueueLoadPhase.Failed && state.queue.isEmpty() -> {
+                    "error" -> {
                         ErrorScreen(
-                            message = phase.message,
+                            message = (phase as? ArrQueueLoadPhase.Failed)?.message.orEmpty(),
                             onRetry = { viewModel.refresh() },
                         )
                     }
-                    phase is ArrQueueLoadPhase.Ready && state.queue.isEmpty() -> {
+                    "empty" -> {
                         ScreenEmptyState(
                             icon = Tabler.Outline.Download,
                             title = stringResource(Res.string.arrqueue_empty_title),
@@ -221,6 +233,7 @@ fun ArrQueueScreen(
                         isTv = isTv,
                     )
                 }
+}
             }
 
             // Selection-mode bottom action bar.
@@ -315,6 +328,7 @@ fun ArrQueueScreen(
             onRequestGrab = { releaseSearchViewModel.requestGrab(it) },
             onDismissGrabDialog = { releaseSearchViewModel.dismissGrabDialog() },
             onConfirmGrab = { releaseSearchViewModel.confirmGrab() },
+            onDismissGrabError = { releaseSearchViewModel.dismissGrabError() },
         )
     }
 }
@@ -497,38 +511,57 @@ private fun QueueRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // Compact content padding + single-line labels (V-47):
+                    // at the default 24dp button padding the icon+label
+                    // overflowed each third-of-row share and wrapped
+                    // MID-WORD ("Delet/e", "Impo/rt").
                     OutlinedButton(
                         onClick = onDelete,
                         enabled = !actionInProgress,
                         modifier = Modifier.weight(1f),
                         shape = ShapeCache.smooth12,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error,
                         ),
                     ) {
-                        Icon(Tabler.Outline.Trash, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.arrqueue_delete))
+                        Icon(Tabler.Outline.Trash, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(Res.string.arrqueue_delete),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     OutlinedButton(
                         onClick = onGrab,
                         enabled = !actionInProgress,
                         modifier = Modifier.weight(1f),
                         shape = ShapeCache.smooth12,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
-                        Icon(Tabler.Outline.PlayerPlay, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.arrqueue_grab))
+                        Icon(Tabler.Outline.PlayerPlay, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(Res.string.arrqueue_grab),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     OutlinedButton(
                         onClick = onImport,
                         enabled = !actionInProgress,
                         modifier = Modifier.weight(1f),
                         shape = ShapeCache.smooth12,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
-                        Icon(Tabler.Outline.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.arrqueue_import))
+                        Icon(Tabler.Outline.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(Res.string.arrqueue_import),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -556,7 +589,8 @@ private fun QueueRowOverflowMenu(
     IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.size(32.dp)) {
         Icon(
             Tabler.Outline.DotsVertical,
-            contentDescription = null,
+            // Labeled (V-47 adjacent): was a bare unlabeled glyph.
+            contentDescription = stringResource(Res.string.arrqueue_row_options),
             modifier = Modifier.size(16.dp),
         )
     }

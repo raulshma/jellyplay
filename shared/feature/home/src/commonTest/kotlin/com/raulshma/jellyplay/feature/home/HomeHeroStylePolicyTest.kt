@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.home
 
+import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.model.HomeHeroHeight
 import com.raulshma.jellyplay.core.model.HomeHeroStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -111,6 +113,28 @@ class HomeHeroStylePolicyTest {
     fun `tv slider folds back to the carousel flags when the pool cannot page`() {
         assertEquals(decision, homeHeroStyleDecision(HomeHeroStyle.TV_SLIDER, isTv = true, slideshowIntervalSec = 8, candidateCount = 1))
         assertEquals(decision, homeHeroStyleDecision(HomeHeroStyle.TV_SLIDER, isTv = true, slideshowIntervalSec = 8, candidateCount = 0))
+    }
+
+    // -- hero height scale ([scaledHeroHeight]) --------------------------------
+
+    @Test
+    fun `compact scales the base down and standard keeps it verbatim`() {
+        assertEquals(416.dp, scaledHeroHeight(520.dp, HomeHeroHeight.COMPACT))
+        assertEquals(520.dp, scaledHeroHeight(520.dp, HomeHeroHeight.STANDARD))
+        assertEquals(320.dp, scaledHeroHeight(320.dp, HomeHeroHeight.STANDARD))
+    }
+
+    @Test
+    fun `large scales the base up`() {
+        assertEquals(598.dp, scaledHeroHeight(520.dp, HomeHeroHeight.LARGE))
+        assertEquals(368.dp, scaledHeroHeight(320.dp, HomeHeroHeight.LARGE))
+    }
+
+    @Test
+    fun `scaling never drops below the floor`() {
+        // The landscape-medium base at COMPACT lands exactly on the floor.
+        assertEquals(MinScaledHeroHeight, scaledHeroHeight(320.dp, HomeHeroHeight.COMPACT))
+        assertEquals(MinScaledHeroHeight, scaledHeroHeight(200.dp, HomeHeroHeight.COMPACT))
     }
 
     // -- the default instance IS the carousel output --------------------------

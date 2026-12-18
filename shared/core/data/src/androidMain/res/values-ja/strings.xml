@@ -52,10 +52,10 @@
     <string name="data_download_started">ダウンロードを開始しました</string>
     <string name="data_download_start_failed">ダウンロードを開始できませんでした</string>
     <string name="data_series_download_queued">エピソードをダウンロードキューに追加しました</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <plurals name="data_auto_download_suggestions">
-            <item quantity="one">%1$d new episode ready to download</item>
-            <item quantity="other">%1$d new episodes ready to download</item>
+            <item quantity="one">%1$d 件の新しいエピソードをダウンロードできます</item>
+            <item quantity="other">%1$d 件の新しいエピソードをダウンロードできます</item>
         </plurals>
-    <string name="data_auto_download_suggestions_text">Auto-download is set to ask before downloading. Tap to review.</string>
+    <string name="data_auto_download_suggestions_text">自動ダウンロードは「ダウンロード前に確認」に設定されています。確認するにはタップしてください。</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.navigation.components
 
 import androidx.compose.ui.graphics.TransformOrigin
+import com.raulshma.jellyplay.core.designsystem.theme.OverflowMenuMotionTokens
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -111,8 +112,8 @@ class OverflowMenuItemsAnimationTest {
 
     @Test
     fun `total exit duration accounts for cascading item collapse delays`() {
-        assertEquals(OVERFLOW_MENU_EXIT_DURATION_MS, overflowMenuTotalExitDurationMs(0))
-        assertEquals(OVERFLOW_MENU_EXIT_DURATION_MS, overflowMenuTotalExitDurationMs(1))
+        assertEquals(OverflowMenuMotionTokens.EXIT_MILLIS, overflowMenuTotalExitDurationMs(0))
+        assertEquals(OverflowMenuMotionTokens.EXIT_MILLIS, overflowMenuTotalExitDurationMs(1))
         assertEquals(280, overflowMenuTotalExitDurationMs(5)) // (5 - 1) * 25 + 180 = 280
         assertEquals(330, overflowMenuTotalExitDurationMs(7)) // (7 - 1) * 25 + 180 = 330
     }
@@ -121,9 +122,9 @@ class OverflowMenuItemsAnimationTest {
     fun `animation constants provide macOS dock scale expansion and timing`() {
         assertTrue(OVERFLOW_MENU_INITIAL_SCALE < 0.5f)
         assertTrue(OVERFLOW_MENU_TARGET_EXIT_SCALE < 0.5f)
-        assertTrue(OVERFLOW_MENU_ENTER_DURATION_MS in 200..400)
-        assertTrue(OVERFLOW_MENU_EXIT_DURATION_MS in 100..300)
-        assertTrue(OVERFLOW_MENU_ENTER_DELAY_STEP_MS in 20..60)
-        assertTrue(OVERFLOW_MENU_EXIT_DELAY_STEP_MS in 15..50)
+        assertTrue(OverflowMenuMotionTokens.ENTER_MILLIS in 200..400)
+        assertTrue(OverflowMenuMotionTokens.EXIT_MILLIS in 100..300)
+        assertTrue(OverflowMenuMotionTokens.ENTER_DELAY_STEP_MILLIS in 20..60)
+        assertTrue(OverflowMenuMotionTokens.EXIT_DELAY_STEP_MILLIS in 15..50)
     }
 }

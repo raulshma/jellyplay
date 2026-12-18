@@ -102,4 +102,5 @@
     <string name="random_picker_open">ランダム選択</string>
     <string name="random_picker_kind_collection">コレクション</string>
     <string name="random_picker_kind_playlist">プレイリスト</string>
+    <string name="random_picker_no_containers">プレイリストやコレクションがまだありません</string>
 </resources>

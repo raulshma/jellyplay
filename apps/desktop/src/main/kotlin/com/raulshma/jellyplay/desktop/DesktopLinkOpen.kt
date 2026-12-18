@@ -2,6 +2,8 @@ package com.raulshma.jellyplay.desktop
 
 import com.raulshma.jellyplay.core.model.deeplink.DeepLinkGrammar
 import com.raulshma.jellyplay.core.model.deeplink.DeepLinkTarget
+import com.raulshma.jellyplay.core.model.deeplink.ExternalMediaUrlParser
+import com.raulshma.jellyplay.core.model.deeplink.ExternalUrlConfig
 import com.raulshma.jellyplay.core.ui.navigation.Route
 import com.raulshma.jellyplay.core.ui.navigation.toRoute
 import kotlinx.coroutines.channels.Channel
@@ -41,7 +43,20 @@ import kotlinx.coroutines.flow.receiveAsFlow
 sealed interface DesktopOpenLinkEvent {
 
     /** A parsable link — the scaffold routes [target] through [DesktopLinkOpenPolicy.targetRoute]. */
-    data class Link(val target: DeepLinkTarget) : DesktopOpenLinkEvent
+    data class Link(
+        val target: DeepLinkTarget,
+        val isFromClipboard: Boolean = false,
+    ) : DesktopOpenLinkEvent
+
+    /**
+     * An `http(s)://` URL that did not match the built-in `raulshma.github.io`
+     * mirror — resolved at consume time against the user's Security settings
+     * (`externalWebDeepLinksEnabled`) and configured Seerr/Jellyfin/TMDB hosts.
+     */
+    data class ExternalUrlCandidate(
+        val rawUrl: String,
+        val isFromClipboard: Boolean = true,
+    ) : DesktopOpenLinkEvent
 
     /**
      * The input was not a parsable link (clipboard paste only — argv misses
@@ -49,6 +64,16 @@ sealed interface DesktopOpenLinkEvent {
      */
     data object NoLinkFound : DesktopOpenLinkEvent
 }
+
+/**
+ * Runtime deep-link gate + external-host configuration read by the desktop
+ * scaffold when draining [DesktopLinkOpenQueue].
+ */
+internal data class DesktopLinkGate(
+    val deepLinksEnabled: Boolean = true,
+    val externalWebDeepLinksEnabled: Boolean = false,
+    val externalUrlConfig: ExternalUrlConfig = ExternalUrlConfig(),
+)
 
 /**
  * Pure parse/route policy for the desktop link-open inputs (no Compose, no
@@ -66,7 +91,7 @@ object DesktopLinkOpenPolicy {
      * exactly like the Android handler's (`DeepLinkGrammar.SCHEME_HTTPS`
      * only — a plain http:// URL is not a link we parse).
      */
-    fun parse(raw: String): DeepLinkTarget? {
+    fun parse(raw: String, externalUrlConfig: ExternalUrlConfig? = null): DeepLinkTarget? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return null
         val uri = try {
@@ -74,15 +99,24 @@ object DesktopLinkOpenPolicy {
         } catch (_: java.net.URISyntaxException) {
             return null
         }
+        val queryParameters = uri.rawQuery.queryParameters()
         return when (uri.scheme?.lowercase()) {
             DeepLinkGrammar.SCHEME_CUSTOM -> DeepLinkGrammar.parseCustom(
                 host = uri.host?.lowercase(),
                 pathSegments = uri.pathSegments(),
-                queryParameters = uri.rawQuery.queryParameters(),
+                queryParameters = queryParameters,
             )
             DeepLinkGrammar.SCHEME_HTTPS ->
                 if (uri.host?.lowercase() == DeepLinkGrammar.HOST_WEB) {
-                    DeepLinkGrammar.parseWeb(uri.pathSegments())
+                    DeepLinkGrammar.parseWeb(uri.pathSegments(), queryParameters)
+                } else if (externalUrlConfig != null) {
+                    ExternalMediaUrlParser.parse(trimmed, externalUrlConfig)
+                } else {
+                    null
+                }
+            "http" ->
+                if (externalUrlConfig != null) {
+                    ExternalMediaUrlParser.parse(trimmed, externalUrlConfig)
                 } else {
                     null
                 }
@@ -122,7 +156,7 @@ object DesktopLinkOpenPolicy {
 
     /** android.net.Uri.getPathSegments over java.net.URI's path (decoded, like Android's). */
     private fun java.net.URI.pathSegments(): List<String> =
-        (path ?: "").removePrefix("/").split('/').map { percentDecode(it) }
+        (path ?: "").removePrefix("/").split('/').filter { it.isNotEmpty() }.map { percentDecode(it) }
 
     /** android.net.Uri.getQueryParameter over java.net.URI's raw query. */
     private fun String?.queryParameters(): Map<String, String> {
@@ -158,6 +192,7 @@ object DesktopLinkOpenPolicy {
 internal object DesktopLinkOpenMessages {
     const val NO_LINK_IN_CLIPBOARD = "Clipboard does not contain a JellyPlay link."
     const val NO_DESKTOP_ROUTE = "This link has no desktop destination."
+    const val DEEP_LINKS_DISABLED = "External deep links are disabled in Security settings."
 }
 
 /**
@@ -208,8 +243,15 @@ internal class DesktopLinkOpenQueue {
      * @return the enqueued event (the caller may also want it for logging).
      */
     fun submitRaw(raw: String): DesktopOpenLinkEvent {
-        val target = DesktopLinkOpenPolicy.parse(raw)
-        val event = if (target != null) DesktopOpenLinkEvent.Link(target) else DesktopOpenLinkEvent.NoLinkFound
+        val trimmed = raw.trim()
+        val target = DesktopLinkOpenPolicy.parse(trimmed)
+        val event = when {
+            target != null -> DesktopOpenLinkEvent.Link(target, isFromClipboard = true)
+            trimmed.startsWith("https://", ignoreCase = true) ||
+                trimmed.startsWith("http://", ignoreCase = true) ->
+                DesktopOpenLinkEvent.ExternalUrlCandidate(trimmed, isFromClipboard = true)
+            else -> DesktopOpenLinkEvent.NoLinkFound
+        }
         events.trySend(event)
         return event
     }

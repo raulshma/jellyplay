@@ -18,6 +18,30 @@ interface HomeSectionCacheDao {
     )
     suspend fun get(serverId: String, userId: String, cacheKey: String): HomeSectionCacheEntity?
 
+    /**
+     * Freshness-filtered variant of [get] — same key, but only returns the
+     * row when `fetchedAt > :minFetchedAt`. The cold-open SWR read passes
+     * `now - HomeFreshness.ROOM_SWR_STALE_MS`, so an expired snapshot never
+     * loads its multi-hundred-KB `payloadJson` column just to be discarded.
+     * Strict `>` matches [HomeFreshness.isRoomSnapshotFresh]'s
+     * `now - fetchedAt < stale` boundary (a row exactly at the ceiling is
+     * stale).
+     */
+    @Query(
+        """
+        SELECT * FROM home_section_cache
+        WHERE serverId = :serverId AND userId = :userId AND cacheKey = :cacheKey
+          AND fetchedAt > :minFetchedAt
+        LIMIT 1
+        """
+    )
+    suspend fun getFresh(
+        serverId: String,
+        userId: String,
+        cacheKey: String,
+        minFetchedAt: Long,
+    ): HomeSectionCacheEntity?
+
     @Query(
         """
         SELECT fetchedAt FROM home_section_cache

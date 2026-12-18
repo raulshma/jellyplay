@@ -79,6 +79,7 @@ import com.raulshma.jellyplay.feature.admin.statistics.components.TrendLineChart
 import com.raulshma.jellyplay.feature.admin.statistics.components.WatchTimeCard
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Share
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_activity_30_days
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_by_genre
@@ -157,9 +158,17 @@ fun UserStatisticsDetailScreen(
         val restTopItems = remember(state.detail.topItems) {
             state.detail.topItems.drop(5)
         }
-        when {
-            state.isLoading -> ScreenLoadingState()
-            state.error != null -> ErrorScreen(
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        state.error != null -> "error"
+        else -> "content"
+    },
+    label = "userStatisticsDetail",
+) { extracted ->
+when (extracted) {
+            "loading" -> ScreenLoadingState()
+            "error" -> ErrorScreen(
                 message = state.error ?: stringResource(Res.string.admin_failed_load_user_details),
                 onRetry = { viewModel.loadUser(userId) },
             )
@@ -323,6 +332,7 @@ fun UserStatisticsDetailScreen(
                 }
             }
         }
+}
     }
 }
 

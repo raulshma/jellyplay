@@ -12,6 +12,9 @@ import com.raulshma.jellyplay.core.model.StreamType
 import com.raulshma.jellyplay.core.model.subtitle.SubtitleProviderKind
 import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilities
 import com.raulshma.jellyplay.feature.player.video.engine.SubtitleSource
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The session's subtitle-sourcing collaborator: where the side-loaded
@@ -57,6 +60,7 @@ internal class SessionSubtitleSources(
     private val matchPlayingMediaSource: (MediaDetail) -> MediaSource?,
     /** The live engine's capabilities, or null with no engine (the bitmap-sidecar gate reads it). */
     private val getEngineCapabilities: () -> EngineCapabilities?,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
     /**
@@ -82,35 +86,41 @@ internal class SessionSubtitleSources(
      */
     suspend fun loadStreamingSubtitles(itemId: String, currentStreams: List<MediaStream>?): List<SubtitleSource> {
         val saved = streamingSubtitleStore.loadAll(itemId)
+        if (saved.isEmpty()) return emptyList()
         val currentIndexes = currentStreams
             ?.filter { it.type == StreamType.SUBTITLE }
             ?.map { it.index }
             ?.toSet()
         val sources = mutableListOf<SubtitleSource>()
-        for (entry in saved) {
-            val recordedIndex = entry.serverStreamIndex
-            if (recordedIndex != null && currentIndexes != null && recordedIndex !in currentIndexes) {
-                Log.d(
-                    "SubtitleUse",
-                    "loadStreamingSubtitles: skipping ${entry.provider}:${entry.providerSubtitleId} " +
-                        "(server stream $recordedIndex deleted)",
+        // One bounded I/O block around the ordered traversal: fileFor's
+        // per-entry dispatch plus the blocking exists() check otherwise run
+        // once per saved track on the caller's dispatcher.
+        withContext(ioDispatcher) {
+            for (entry in saved) {
+                val recordedIndex = entry.serverStreamIndex
+                if (recordedIndex != null && currentIndexes != null && recordedIndex !in currentIndexes) {
+                    Log.d(
+                        "SubtitleUse",
+                        "loadStreamingSubtitles: skipping ${entry.provider}:${entry.providerSubtitleId} " +
+                            "(server stream $recordedIndex deleted)",
+                    )
+                    continue
+                }
+                val file = streamingSubtitleStore.fileFor(itemId, entry)
+                if (!file.exists()) continue
+                sources.add(
+                    SubtitleSource(
+                        url = fileUriString(file),
+                        label = entry.language ?: entry.fileName,
+                        language = entry.language,
+                        mimeType = null,
+                        codec = entry.codec,
+                        isDefault = false,
+                        isForced = entry.isForced,
+                        id = streamingSubtitleTrackId(entry.provider, entry.providerSubtitleId),
+                    ),
                 )
-                continue
             }
-            val file = streamingSubtitleStore.fileFor(itemId, entry)
-            if (!file.exists()) continue
-            sources.add(
-                SubtitleSource(
-                    url = fileUriString(file),
-                    label = entry.language ?: entry.fileName,
-                    language = entry.language,
-                    mimeType = null,
-                    codec = entry.codec,
-                    isDefault = false,
-                    isForced = entry.isForced,
-                    id = streamingSubtitleTrackId(entry.provider, entry.providerSubtitleId),
-                ),
-            )
         }
         return sources
     }
@@ -174,42 +184,50 @@ internal class SessionSubtitleSources(
     }
 
     suspend fun loadOfflineSubtitles(itemId: String, downloadPath: String) {
+        // The manifest read already owns its IO dispatch; only the directory
+        // probes and per-entry exists() checks are batched off the caller's
+        // dispatcher, keeping the original order and attach context.
         val manifest = downloadWriter.loadLocalSubtitleManifest(downloadPath, itemId) ?: return
         if (manifest.subtitles.isEmpty()) return
         val parentDir = java.io.File(downloadPath).parentFile ?: return
-        // Try item-scoped directory first, fall back to legacy un-scoped.
-        val scopedDir = java.io.File(parentDir, "subtitles_$itemId")
-        val subtitlesDir = if (scopedDir.exists()) scopedDir else java.io.File(parentDir, "subtitles")
         val engineCapabilities = getEngineCapabilities()
-        for (entry in manifest.subtitles) {
-            val file = java.io.File(subtitlesDir, entry.fileName)
-            if (!file.exists()) continue
-            // Bitmap sidecars (PGS/VOBSUB — bytes delivered verbatim via a server
-            // deliveryUrl) decode only through mpv's libav decoders; Exo/LibVLC
-            // would fail silently at render time, so skip them there. Mirrors the
-            // streaming path in [buildExternalSubtitles], which relies on the
-            // server refusing image endpoints instead.
-            if (entry.isBitmapSidecar && engineCapabilities?.supportsImageSubtitles != true) {
-                Log.d(
-                    "SubtitleUse",
-                    "loadOfflineSubtitles: skipping image sidecar index=${entry.index} " +
-                        "codec=${entry.codec} — engine lacks bitmap-subtitle support",
+        val sources = withContext(ioDispatcher) {
+            // Try item-scoped directory first, fall back to legacy un-scoped.
+            val scopedDir = java.io.File(parentDir, "subtitles_$itemId")
+            val subtitlesDir = if (scopedDir.exists()) scopedDir else java.io.File(parentDir, "subtitles")
+            val resolved = mutableListOf<SubtitleSource>()
+            for (entry in manifest.subtitles) {
+                val file = java.io.File(subtitlesDir, entry.fileName)
+                if (!file.exists()) continue
+                // Bitmap sidecars (PGS/VOBSUB — bytes delivered verbatim via a server
+                // deliveryUrl) decode only through mpv's libav decoders; Exo/LibVLC
+                // would fail silently at render time, so skip them there. Mirrors the
+                // streaming path in [buildExternalSubtitles], which relies on the
+                // server refusing image endpoints instead.
+                if (entry.isBitmapSidecar && engineCapabilities?.supportsImageSubtitles != true) {
+                    Log.d(
+                        "SubtitleUse",
+                        "loadOfflineSubtitles: skipping image sidecar index=${entry.index} " +
+                            "codec=${entry.codec} — engine lacks bitmap-subtitle support",
+                    )
+                    continue
+                }
+                resolved.add(
+                    SubtitleSource(
+                        url = fileUriString(file),
+                        label = entry.displayTitle ?: entry.title ?: entry.language ?: "Subtitle ${entry.index}",
+                        language = entry.language,
+                        mimeType = null,
+                        codec = entry.codec,
+                        isDefault = entry.isDefault,
+                        isForced = entry.isForced,
+                        id = offlineSubtitleTrackId(entry.index),
+                    ),
                 )
-                continue
             }
-            addExternalSubtitle(
-                SubtitleSource(
-                    url = fileUriString(file),
-                    label = entry.displayTitle ?: entry.title ?: entry.language ?: "Subtitle ${entry.index}",
-                    language = entry.language,
-                    mimeType = null,
-                    codec = entry.codec,
-                    isDefault = entry.isDefault,
-                    isForced = entry.isForced,
-                    id = offlineSubtitleTrackId(entry.index),
-                )
-            )
+            resolved
         }
+        sources.forEach { addExternalSubtitle(it) }
     }
 
     /**

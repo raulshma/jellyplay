@@ -290,11 +290,19 @@ fun RestoreWizardScreen(
             if (uiState.step == WizardStep.DIFF) {
                 when (val phase = uiState.applyPhase) {
                     is ApplyPhase.Failed -> item(key = "apply_error") {
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                        ) {
                         WizardWarningCard(
                             icon = Tabler.Outline.AlertTriangle,
                             title = phase.message,
                             message = null,
                         )
+                        }
                     }
                     else -> Unit
                 }
@@ -1004,6 +1012,7 @@ private fun WizardGroupCard(
     var expanded by rememberSaveable(title) { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "wizardChevron",
     )
 
@@ -1083,8 +1092,8 @@ private fun WizardGroupCard(
 
         AnimatedVisibility(
             visible = expanded && rows.isNotEmpty(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
             Column(
                 modifier = Modifier

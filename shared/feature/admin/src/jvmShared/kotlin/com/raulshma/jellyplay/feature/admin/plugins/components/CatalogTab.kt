@@ -30,6 +30,7 @@ import com.composables.icons.tabler.outline.Search
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.PluginInfo
 import com.raulshma.jellyplay.core.model.PluginPackage
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
@@ -55,10 +56,13 @@ fun CatalogTab(
     contentPadding: PaddingValues = PaddingValues(),
     modifier: Modifier = Modifier,
 ) {
-    if (isCatalogLoading && allPackages.isEmpty()) {
+    FadeThroughAnimatedContent(
+        targetState = if (isCatalogLoading && allPackages.isEmpty()) "loading" else "content",
+        label = "catalogTab",
+    ) { extracted ->
+    if (extracted == "loading") {
         ScreenLoadingState()
-        return
-    }
+    } else {
 
     val installedGuids = installedPlugins.map { it.id }.toSet()
     val isTv = LocalTvMode.current
@@ -139,4 +143,6 @@ fun CatalogTab(
             )
         }
     }
-}
+
+    }
+    }}

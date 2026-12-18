@@ -61,6 +61,7 @@ import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.arr.ArrSeriesEpisode
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
@@ -156,13 +157,22 @@ fun ManageSeriesScreen(
                 }
             },
         ) { innerPadding ->
-            when {
-                uiState.isLoading -> LoadingScreen()
-                uiState.error != null && uiState.series == null -> ErrorScreen(
-                    message = uiState.error!!,
+            FadeThroughAnimatedContent(
+                targetState = when {
+                    uiState.isLoading && uiState.series == null -> "loading"
+                    uiState.error != null && uiState.series == null -> "error"
+                    uiState.series == null -> "missing"
+                    else -> "content"
+                },
+                label = "manageseries",
+            ) { extracted ->
+            when (extracted) {
+                "loading" -> LoadingScreen()
+                "error" -> ErrorScreen(
+                    message = uiState.error.orEmpty(),
                     onRetry = { viewModel.onEvent(ManageSeriesUiEvent.Load(seriesId)) },
                 )
-                uiState.series == null -> ErrorScreen(
+                "missing" -> ErrorScreen(
                     message = stringResource(Res.string.detail_manage_not_tracked),
                 )
                 else -> ManageSeriesContent(
@@ -179,6 +189,7 @@ fun ManageSeriesScreen(
                     onSearchEpisode = { viewModel.onEvent(ManageSeriesUiEvent.SearchEpisode(it)) },
                     onRequestDeleteEpisode = { viewModel.onEvent(ManageSeriesUiEvent.RequestDeleteEpisode(it)) },
                 )
+            }
             }
         }
 

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import com.raulshma.jellyplay.core.ui.animation.lazyItemPlacementSpec
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -60,8 +63,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,9 +74,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.detailCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalReducedMotion
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
 import com.raulshma.jellyplay.core.designsystem.theme.sharedElementBoundsSpec
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
 import com.raulshma.jellyplay.core.model.EpisodeStreamInfo
@@ -87,6 +94,7 @@ import com.raulshma.jellyplay.core.ui.components.localDateFromIsoTimestamp
 import com.raulshma.jellyplay.core.ui.components.shortMonthDayYear
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.rowCardWidth
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.preview.MediaPreview
 import com.raulshma.jellyplay.core.ui.preview.rememberMediaPeek
@@ -100,8 +108,12 @@ import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_airs_date_format
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_season_options
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_layout_cards_label
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_layout_list_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_newest_first
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_newest_first_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_oldest_first
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_sort_oldest_first_label
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_switch_to_cards
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_switch_to_list
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_delete_episode_cd
@@ -457,14 +469,31 @@ internal fun LazyListScope.detailSeasonBandItems(
     /** The spacing after the band's last item (the section tail or the body tail). */
     sectionTailSpacing: Dp,
 ) {
+    // Seamless band arrivals (see the section slots in DetailBodyItems): the
+    // header/loading/empty/block items fade + slide as they take their place,
+    // and compact episode rows at least spring their placement so everything
+    // below the band glides instead of jumping when rows land. Episode rows
+    // deliberately ride placement ONLY (no fade specs): a season switch
+    // replaces the rows wholesale under season-keyed ids, and retained
+    // fade-out ghosts would double the band's height mid-switch.
     if (band == null) {
         item(key = "detail_section_SEASONS", contentType = "detail_section_SEASONS") {
-            DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = sectionTailSpacing) { }
+            val placementSpec = lazyItemPlacementSpec()
+            val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            DetailBodySectionSlot(
+                modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+                scrollState = scrollState, bottomSpacing = sectionTailSpacing,
+            ) { }
         }
         return
     }
     item(key = "detail_section_SEASONS", contentType = "detail_section_SEASONS") {
-        DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = 0.dp) {
+        val placementSpec = lazyItemPlacementSpec()
+        val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        DetailBodySectionSlot(
+            modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+            scrollState = scrollState, bottomSpacing = 0.dp,
+        ) {
             SeasonsBandHeaderItem(band)
         }
     }
@@ -473,7 +502,12 @@ internal fun LazyListScope.detailSeasonBandItems(
             key = "detail_season_loading_${band.selectedSeason?.id.orEmpty()}",
             contentType = "detail_season_loading",
         ) {
-            DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = sectionTailSpacing) {
+            val placementSpec = lazyItemPlacementSpec()
+            val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            DetailBodySectionSlot(
+                modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+                scrollState = scrollState, bottomSpacing = sectionTailSpacing,
+            ) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     SeasonLoadingSlot()
                 }
@@ -487,7 +521,9 @@ internal fun LazyListScope.detailSeasonBandItems(
                         key = "detail_episode_${band.selectedSeason?.id.orEmpty()}_${episode.id}",
                         contentType = "detail_compact_episode",
                     ) {
+                        val placementSpec = lazyItemPlacementSpec()
                         DetailBodySectionSlot(
+                            modifier = Modifier.animateItem(placementSpec = placementSpec),
                             scrollState = scrollState,
                             bottomSpacing = if (episodeIndex == episodes.lastIndex) {
                                 sectionTailSpacing
@@ -530,7 +566,12 @@ internal fun LazyListScope.detailSeasonBandItems(
                     key = "detail_season_empty_${band.selectedSeason?.id.orEmpty()}",
                     contentType = "detail_season_empty",
                 ) {
-                    DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = sectionTailSpacing) {
+                    val placementSpec = lazyItemPlacementSpec()
+                    val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                    DetailBodySectionSlot(
+                        modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+                        scrollState = scrollState, bottomSpacing = sectionTailSpacing,
+                    ) {
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             SeasonEmptySlot()
                         }
@@ -542,7 +583,12 @@ internal fun LazyListScope.detailSeasonBandItems(
             key = "detail_section_SEASONS_episodes",
             contentType = "detail_section_SEASONS_episodes",
         ) {
-            DetailBodySectionSlot(scrollState = scrollState, bottomSpacing = sectionTailSpacing) {
+            val placementSpec = lazyItemPlacementSpec()
+            val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            DetailBodySectionSlot(
+                modifier = Modifier.animateItem(fadeInSpec = fadeSpec, fadeOutSpec = fadeSpec, placementSpec = placementSpec),
+                scrollState = scrollState, bottomSpacing = sectionTailSpacing,
+            ) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     SeasonsEpisodesBlock(
                         presentation = band.presentation,
@@ -645,47 +691,91 @@ internal fun SeasonsSectionHeader(
                 // Only offered on compact/mobile widths — TV and tablet always
                 // use the horizontal focus row.
                 if (showLayoutToggle) {
-                    val layoutFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                    val layoutFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+                    // Visible current-state label beside the glyph (V-28):
+                    // the bare icon never said which layout was active; the
+                    // action stays the screen-reader description.
+                    val layoutActionLabel = stringResource(
+                        if (presentation.compactEpisodeList) Res.string.detail_cd_switch_to_cards
+                        else Res.string.detail_cd_switch_to_list,
+                    )
+                    val layoutStateLabel = stringResource(
+                        if (presentation.compactEpisodeList) Res.string.detail_cd_layout_list_label
+                        else Res.string.detail_cd_layout_cards_label,
+                    )
                     Surface(
                         modifier = Modifier
                             .clip(ShapeCache.smooth16)
                             .then(layoutFocusState.focusModifier)
                             .then(Modifier.tvFocusIndicator(layoutFocusState, ShapeCache.smooth16))
-                            .clickable { callbacks.onCompactEpisodeListChange(!presentation.compactEpisodeList) },
+                            .clickable { callbacks.onCompactEpisodeListChange(!presentation.compactEpisodeList) }
+                            .semantics {
+                                contentDescription = layoutActionLabel
+                                stateDescription = layoutStateLabel
+                            },
                         color = if (presentation.compactEpisodeList) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         shape = ShapeCache.smooth16,
                     ) {
-                        Icon(
-                            imageVector = if (presentation.compactEpisodeList) Tabler.Outline.LayoutGrid else Tabler.Outline.List,
-                            contentDescription = stringResource(
-                                if (presentation.compactEpisodeList) Res.string.detail_cd_switch_to_cards
-                                else Res.string.detail_cd_switch_to_list
-                            ),
-                            modifier = Modifier.padding(8.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (presentation.compactEpisodeList) Tabler.Outline.LayoutGrid else Tabler.Outline.List,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = layoutStateLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
-                val sortFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                val sortFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+                // Visible current-order label (V-28): a descending list
+                // opening at Ep24 gave no hint the sort was reversible; the
+                // glyph now carries its state ("Newest first") in text.
+                val sortActionLabel = stringResource(
+                    if (presentation.episodesDescending) Res.string.detail_cd_sort_oldest_first
+                    else Res.string.detail_cd_sort_newest_first,
+                )
+                val sortStateLabel = stringResource(
+                    if (presentation.episodesDescending) Res.string.detail_cd_sort_newest_first_label
+                    else Res.string.detail_cd_sort_oldest_first_label,
+                )
                 Surface(
                     modifier = Modifier
                         .clip(ShapeCache.smooth16)
                         .then(sortFocusState.focusModifier)
                         .then(Modifier.tvFocusIndicator(sortFocusState, ShapeCache.smooth16))
-                        .clickable { callbacks.onEpisodesDescendingChange(!presentation.episodesDescending) },
+                        .clickable { callbacks.onEpisodesDescendingChange(!presentation.episodesDescending) }
+                        .semantics {
+                            contentDescription = sortActionLabel
+                            stateDescription = sortStateLabel
+                        },
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = ShapeCache.smooth16,
                 ) {
-                    Icon(
-                        imageVector = if (presentation.episodesDescending) Tabler.Outline.SortDescending2 else Tabler.Outline.SortAscending2,
-                        contentDescription = stringResource(
-                            if (presentation.episodesDescending) Res.string.detail_cd_sort_oldest_first
-                            else Res.string.detail_cd_sort_newest_first
-                        ),
-                        modifier = Modifier.padding(8.dp),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (presentation.episodesDescending) Tabler.Outline.SortDescending2 else Tabler.Outline.SortAscending2,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = sortStateLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }
@@ -713,12 +803,12 @@ internal fun SeasonsSectionHeader(
             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "seasonContentColor",
         )
-        val seasonTabFocusState = rememberTvFocusState(focusedScale = 1.05f)
+        val seasonTabFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
         val seasonColors = ButtonDefaults.buttonColors(
             containerColor = surfaceColor,
             contentColor = contentColor,
         )
-        val trailingFocusState = rememberTvFocusState(focusedScale = 1.05f)
+        val trailingFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
         var menuExpanded by remember { mutableStateOf(false) }
         val seasonName = season.name ?: stringResource(
             Res.string.detail_season_format, season.indexNumber ?: (index + 1),
@@ -884,8 +974,16 @@ internal fun SeasonsEpisodesBlock(
     // thumbnail and the wide-card thumbnail are the same image, so the
     // outgoing/incoming copies glide between their bounds while the
     // surrounding metadata crossfades.
+    // Dial level captured in composable scope (the BoundsTransform lambda
+    // is not composable); suppression collapses to INSTANT here since the
+    // shared-element scope itself only vanishes under performance mode.
+    val motionLevel = if (LocalReducedMotion.current) {
+        MotionLevel.INSTANT
+    } else {
+        LocalThemeAppearance.current.motion.level
+    }
     val episodeThumbBoundsTransform: BoundsTransform = { _, _ ->
-        sharedElementBoundsSpec()
+        sharedElementBoundsSpec(motionLevel)
     }
 
     AnimatedContent(
@@ -1055,8 +1153,9 @@ internal fun EpisodeCard(
     // Card chrome — press scale, focus tracking, click, peek wiring — seats on
     // core/ui's shared CardChrome layer (the implementation MediaCardScaffold
     // consumes). This file keeps its own horizontal thumbnail+metadata layout
-    // and its historical chrome values: 0.96 press scale on the fast effects
-    // spec, scaling even under reduced motion, 1.03 nominal focus scale, and
+    // and its historical chrome values: the episode-card press token on the
+    // fast effects spec (flattening under the reduced posture like every
+    // press arm, decision 17), the nominal focus scale, and
     // the smooth16 focus indicator. Long-press keeps resolving to the caller's
     // handler before the peek's.
     val episodePreviewFactory = remember(episode, episodeImageUrl) {
@@ -1072,15 +1171,14 @@ internal fun EpisodeCard(
     }
     val chrome = rememberCardChrome(
         previewFactory = episodePreviewFactory,
-        focusedScale = 1.03f,
-        pressScaleValue = 0.96f,
+        focusedScale = AnimationTokens.TvFocusScaleCompact,
+        pressScaleValue = AnimationTokens.EpisodeCardPressScale,
         pressScaleSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        pressScaleOverridesReducedMotion = true,
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = if (isPlayPressed) 0.85f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPlayPressed, defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "episodePlayScale",
     )
@@ -1094,15 +1192,8 @@ internal fun EpisodeCard(
     // in remember so the Modifier + gradient aren't rebuilt per card per recompose.
     // includeAurora = false keeps the historical no-border look under Aurora
     // (only the Seerr detail cards glow there).
-    val themeVariant = LocalThemeVariant.current
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val outlineColor = MaterialTheme.colorScheme.outline
-    val borderModifier = remember(themeVariant, primaryColor, secondaryColor, outlineColor) {
-        themeVariant.detailCardBorder(primaryColor, secondaryColor, outlineColor, includeAurora = false)
-            ?.let { Modifier.border(it, ShapeCache.smooth16) }
-            ?: Modifier
-    }
+    val detailBorder = LocalThemeAppearance.current.rememberDetailCardBorder(includeAurora = false)
+    val borderModifier = detailBorder?.let { Modifier.border(it, ShapeCache.smooth16) } ?: Modifier
 
     // Virtual (missing/unaired) episodes dim like watched ones: the row is a
     // placeholder, not playable content, so it recedes behind real episodes.
@@ -1149,7 +1240,6 @@ internal fun EpisodeCard(
                 chrome.clickModifier(
                     onClick = onDetailClick,
                     onLongPress = onLongPress,
-                    useReducedMotionIndication = false,
                 )
             )
     ) {
@@ -1249,7 +1339,7 @@ internal fun EpisodeCard(
             // this (downloading stays in `SeriesDownloadSheet`), and a virtual
             // episode has no file on disk to delete either.
             if (presentation.showDeleteAffordance) {
-                val deleteFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                val deleteFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -1356,14 +1446,14 @@ private fun CompactEpisodeRow(
     val cardInteractionSource = remember { MutableInteractionSource() }
     val isCardPressed by cardInteractionSource.collectIsPressedAsState()
     val cardScale by animateFloatAsState(
-        targetValue = if (isCardPressed) 0.98f else 1f,
+        targetValue = pressScaleTarget(isPressed = isCardPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "compactEpisodeRowScale",
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = if (isPlayPressed) 0.85f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPlayPressed, defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "compactEpisodeRowPlayScale",
     )
@@ -1539,7 +1629,7 @@ private fun CompactEpisodeRow(
         // — the compact row has room for a dedicated affordance. Mirrors the
         // offline compact row. A virtual episode has no on-disk file to delete.
         if (presentation.showDeleteAffordance) {
-            val deleteFocusState = rememberTvFocusState(focusedScale = 1.1f)
+            val deleteFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             Box(
                 modifier = Modifier
                     .padding(end = 12.dp)
@@ -1676,10 +1766,7 @@ private fun ColumnScope.EpisodeMetaLines(
     showStreamBadges: Boolean = false,
 ) {
     Text(
-        text = buildString {
-            episode.indexNumber?.let { append("$it. ") }
-            append(episode.name)
-        },
+        text = episodeRowTitle(episode.indexNumber, episode.name),
         style = titleStyle,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
@@ -1842,7 +1929,7 @@ private fun EpisodePlayAffordance(
     iconPadding: Dp,
     tvFocusable: Boolean,
 ) {
-    val focusState = if (tvFocusable) rememberTvFocusState(focusedScale = 1.15f) else null
+    val focusState = if (tvFocusable) rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis) else null
     Icon(
         Tabler.Outline.PlayerPlay,
         contentDescription = stringResource(Res.string.detail_cd_episode_play),

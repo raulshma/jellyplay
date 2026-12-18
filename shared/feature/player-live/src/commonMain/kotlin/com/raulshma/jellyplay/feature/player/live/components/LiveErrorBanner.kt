@@ -1,6 +1,10 @@
 package com.raulshma.jellyplay.feature.player.live.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -126,7 +130,10 @@ fun LiveErrorBanner(
                             modifier = Modifier.height(16.dp),
                         )
                     }
-                    AnimatedVisibility(visible = expanded) {
+                    AnimatedVisibility(visible = expanded,
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+                    ) {
                         Text(
                             errorDetail,
                             color = Color.White.copy(alpha = 0.6f),

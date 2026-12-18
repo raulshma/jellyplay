@@ -90,6 +90,87 @@ class JellyfinPagingSourceTest {
 
     private fun mediaItem(i: Int) = MediaItem(id = "i$i", name = "Item $i", mediaType = MediaType.MOVIE)
 
+    // ── within-page dedupe (music artists/albums, V-41) ──────────────────
+
+    private fun namedItem(id: String, name: String, primaryTag: String? = null) = MediaItem(
+        id = id,
+        name = name,
+        mediaType = MediaType.ARTIST,
+        imageTags = com.raulshma.jellyplay.core.model.MediaImageTags(primary = primaryTag),
+    )
+
+    private fun dedupeSource(fetchItems: List<MediaItem>) = JellyfinPagingSource(
+        fetch = { _, _ -> Result.success(SearchResult(items = fetchItems, totalRecordCount = fetchItems.size, startIndex = 0)) },
+        dedupeKey = { item -> item.name.trim().lowercase() },
+    )
+
+    @Test
+    fun `dedupe drops later same-name items within the page`() = runTest {
+        val source = dedupeSource(
+            listOf(
+                namedItem("a1", "Diljit"),
+                namedItem("b1", "Beyoncé"),
+                namedItem("a2", "diljit "),
+                namedItem("a3", "DILJIT"),
+            ),
+        )
+
+        val page = source.load(
+            PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false),
+        ).page<Int>()
+
+        assertEquals(listOf("a1", "b1"), page.data.map { it.id })
+    }
+
+    @Test
+    fun `dedupe prefers the duplicate carrying Primary art`() = runTest {
+        val source = dedupeSource(
+            listOf(
+                namedItem("a1", "B.T.F.U"),
+                namedItem("a2", "B.T.F.U", primaryTag = "tag2"),
+                namedItem("a3", "B.T.F.U", primaryTag = "tag3"),
+            ),
+        )
+
+        val page = source.load(
+            PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false),
+        ).page<Int>()
+
+        // The art-carrying twin replaces the blank first occurrence in
+        // place; the third duplicate (also tagged) drops.
+        assertEquals(listOf("a2"), page.data.map { it.id })
+    }
+
+    @Test
+    fun `dedupe keeps nextKey on the raw server count`() = runTest {
+        val items = listOf(namedItem("a1", "A"), namedItem("a2", "A"), namedItem("a3", "B"))
+        val source = JellyfinPagingSource(
+            fetch = { _, _ -> Result.success(SearchResult(items = items, totalRecordCount = 100, startIndex = 0)) },
+            dedupeKey = { item -> item.name.trim().lowercase() },
+        )
+
+        val page = source.load(
+            PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false),
+        ).page<Int>()
+
+        assertEquals(2, page.data.size)
+        assertEquals(3, page.nextKey) // raw count drives server offsets, not the deduped size
+    }
+
+    @Test
+    fun `no dedupe key leaves the page untouched`() = runTest {
+        val items = listOf(namedItem("a1", "A"), namedItem("a2", "A"))
+        val source = JellyfinPagingSource(
+            fetch = { _, _ -> Result.success(SearchResult(items = items, totalRecordCount = items.size, startIndex = 0)) },
+        )
+
+        val page = source.load(
+            PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false),
+        ).page<Int>()
+
+        assertEquals(listOf("a1", "a2"), page.data.map { it.id })
+    }
+
     private fun <K : Any> PagingSource.LoadResult<K, MediaItem>.page(): PagingSource.LoadResult.Page<K, MediaItem> =
         assertIs<PagingSource.LoadResult.Page<K, MediaItem>>(this)
 

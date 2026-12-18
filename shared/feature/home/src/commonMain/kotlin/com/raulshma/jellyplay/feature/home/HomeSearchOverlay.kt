@@ -60,6 +60,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.feature.home.generated.resources.home_tv_show
 import com.raulshma.jellyplay.feature.home.generated.resources.home_settings
 import com.raulshma.jellyplay.feature.home.generated.resources.home_request_via_seerr
@@ -554,7 +555,7 @@ private fun HomeSearchResultRow(
                 if (isTv) Modifier
                 else Modifier.pressScale(
                     interactionSource = interactionSource,
-                    defaultScale = 0.97f,
+                    defaultScale = AnimationTokens.RowPressScale,
                 )
             )
             .clip(ShapeCache.smooth12)

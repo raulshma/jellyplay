@@ -61,3 +61,10 @@ fun rememberConfirmHaptic(): () -> Unit = rememberHaptic(HapticFeedbackType.Conf
  */
 @Composable
 fun rememberSelectionTickHaptic(): () -> Unit = rememberHaptic(HapticFeedbackType.SegmentTick)
+
+/**
+ * Long-press haptic for gesture pickups: the drag-to-reorder grip's
+ * "you've got the row" moment (see core:ui reorder's ReorderDragHandle).
+ */
+@Composable
+fun rememberLongPressHaptic(): () -> Unit = rememberHaptic(HapticFeedbackType.LongPress)

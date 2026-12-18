@@ -202,4 +202,5 @@
     <string name="home_active_streams_title">%1$d transmisiones activas</string>
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">Cerrar</string>
-</resources>
+    <string name="activity_empty_title">Aún no hay actividad</string>
+    </resources>

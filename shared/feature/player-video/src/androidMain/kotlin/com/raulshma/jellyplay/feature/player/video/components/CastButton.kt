@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import android.app.AlertDialog
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -37,7 +39,7 @@ internal fun CastButton(
     val isConnected by castManager.isConnectedFlow.collectAsStateWithLifecycle(initialValue = false)
     val discoveredDevices by castManager.discoveredDevices.collectAsStateWithLifecycle(initialValue = emptyList())
     val pickerRequested by routeButton.pickerRequested.collectAsStateWithLifecycle(initialValue = false)
-    val castFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val castFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
 
     DisposableEffect(Unit) {
         castManager.startDiscovery(context)

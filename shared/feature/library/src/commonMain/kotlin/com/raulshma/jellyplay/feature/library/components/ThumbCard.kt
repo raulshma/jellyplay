@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.size.Size as CoilSize
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaCardSurface
@@ -57,8 +58,8 @@ private val ThumbScrimBrush = Brush.verticalGradient(
  * overlaid title, and 3dp Material progress bar are layout-shaped and stay
  * local). No peek; long-press opens the host screen's quick-action sheet when
  * a controller is wired ([LocalMediaQuickActionController] — the PosterCard
- * pattern), and the indication stays hard-null in every motion mode, exactly
- * as before.
+ * pattern). The click indication follows the reduced-motion posture
+ * (restored under suppression, decision 17) instead of staying hard-null.
  */
 @Composable
 fun ThumbCard(
@@ -79,7 +80,7 @@ fun ThumbCard(
     // keeps only the animated value. Focus tracking sits above the clickable
     // (the scaffold's proven pattern) instead of the legacy focusIndicator +
     // redundant .focusable() pair.
-    val chrome = rememberCardChrome(pressScaleValue = 0.95f)
+    val chrome = rememberCardChrome(pressScaleValue = AnimationTokens.CardPressScale)
 
     // When the host screen provides a quick-action controller, long-press
     // opens the action sheet — the PosterCard pattern, through the chrome's
@@ -100,7 +101,6 @@ fun ThumbCard(
                     chrome.clickModifier(
                         onClick = onClick,
                         onLongPress = onQuickActionsLongPress,
-                        useReducedMotionIndication = false,
                     )
                 ),
             shape = cardShape,

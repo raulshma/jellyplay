@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -61,9 +65,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.RatingColors
+import com.raulshma.jellyplay.core.designsystem.theme.SectionHeaderKind
+import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.sectionHeaderStyle
 import com.raulshma.jellyplay.core.model.HomeSection
 import com.raulshma.jellyplay.core.model.HomeSectionType
 import com.raulshma.jellyplay.core.model.MediaItem
@@ -90,6 +97,7 @@ import com.raulshma.jellyplay.core.ui.components.HorizontalEdgePullRefreshBox
 import com.raulshma.jellyplay.core.ui.components.OfflineMediaCard
 import com.raulshma.jellyplay.core.ui.components.PlayButtonWithProgress
 import com.raulshma.jellyplay.core.ui.components.PosterCard
+import com.raulshma.jellyplay.core.ui.components.homeArtworkKey
 import com.raulshma.jellyplay.core.ui.components.WideMediaCard
 import com.raulshma.jellyplay.core.ui.components.formatRemainingTimeFromTicks
 import com.raulshma.jellyplay.core.model.progressFraction
@@ -114,6 +122,13 @@ import com.raulshma.jellyplay.feature.home.generated.resources.home_row_unwatche
 import com.raulshma.jellyplay.feature.home.generated.resources.home_see_all
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 
+// Photos and channels have their own destinations and key conventions.
+internal fun homePosterKey(sectionId: String, itemId: String, type: MediaType): String =
+    when (type) {
+        MediaType.PHOTO, MediaType.PHOTO_FOLDER, MediaType.CHANNEL, MediaType.LIVE_TV -> "poster_$itemId"
+        else -> homeArtworkKey(sectionId, itemId)
+    }
+
 /**
  * Horizontal scroller for a home media row on touch devices. When [clippingEnabled]
  * is true (the experimental "Card Clipping" feature) it renders the
@@ -136,6 +151,7 @@ import com.raulshma.jellyplay.feature.home.generated.resources.Res
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun OfflineHomeMediaRow(
+    sectionId: String,
     title: String,
     items: List<OfflineMediaItem>,
     onItemClick: (OfflineMediaItem) -> Unit,
@@ -208,7 +224,7 @@ internal fun OfflineHomeMediaRow(
                 onPlayClick = onPlayClick?.let { click -> ({ click(item) }) },
                 modifier = mod.width(metrics.cardWidth),
                 showStatusBadge = false,
-                sharedElementKey = "poster_${item.id}",
+                sharedElementKey = homePosterKey(sectionId, item.id, item.mediaType),
                 clipToShape = clippingEnabled,
                 gradientBrush = posterScrimBrush,
                 progressFractionOverride = progressFractionFor?.invoke(item),
@@ -277,7 +293,12 @@ internal fun homeRowMetrics(widthScale: Float? = null): HomeRowMetrics {
             ?.let { scale -> (baseWidth * scale).coerceAtLeast(WIDE_CARD_MIN_WIDTH) }
             ?: baseWidth,
         contentPad = adaptiveInfo.contentPadding(isTv),
-        spacing = adaptiveInfo.itemSpacing(isTv),
+        // Expressive carousel gaps use the design's gutter-md (12dp) on
+        // touch; Minimal uses its own gutter-md, so the gap stops growing
+        // with the window class on tablets. TV keeps the adaptive spacing.
+        spacing = LocalThemeAppearance.current.spacing.itemSpacingOverride
+            ?.takeIf { !isTv }
+            ?: adaptiveInfo.itemSpacing(isTv),
     )
 }
 
@@ -427,6 +448,7 @@ private fun HorizontalMediaScroller(
  */
 @Composable
 internal fun <T> ContinueWatchingRow(
+    sectionId: String,
     title: String,
     items: List<T>,
     toMediaItem: (T) -> MediaItem,
@@ -492,10 +514,12 @@ internal fun <T> ContinueWatchingRow(
                 item = mediaItem,
                 isFocused = { peekFocused.value },
             )
+            val itemImageUrl = imageUrl(item)
+            val itemBackdropUrl = backdropUrl(item)
             WideMediaCard(
                 item = mediaItem,
-                imageUrl = imageUrl(item),
-                backdropUrl = backdropUrl(item),
+                imageUrl = itemImageUrl,
+                backdropUrl = itemBackdropUrl,
                 onClick = memoizedClick,
                 onPlayClick = memoizedPlayClick,
                 cardWidth = cardWidth,
@@ -503,6 +527,7 @@ internal fun <T> ContinueWatchingRow(
                 modifier = mod.onFocusChanged { peekFocused.value = it.hasFocus },
                 clipToShape = clippingEnabled,
                 trickplayPeek = trickplayPeek,
+                sharedElementKey = homeArtworkKey(sectionId, mediaItem.id),
             )
         }
     }
@@ -511,6 +536,7 @@ internal fun <T> ContinueWatchingRow(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun HomeMediaRow(
+    sectionId: String,
     title: String,
     items: List<MediaItem>,
     imageUrlBuilder: (MediaItem) -> String,
@@ -704,7 +730,8 @@ internal fun HomeMediaRow(
                 bookProgressFractionOverride = progressPercent,
                 blurHash = cardImage.blurHash,
                 onPlayClick = memoizedPlayClick,
-                sharedElementKey = "poster_${item.id}",
+                sharedElementKey = homePosterKey(sectionId, item.id, item.mediaType),
+                showsItemOwnPoster = cardImage.showsItemOwnPoster,
                 photoFolderChildImageUrls = photoFolderChildImageUrls,
                 clipToShape = clippingEnabled,
                 showEpisodeSeriesBadge = cardImage.showSeriesBadge,
@@ -1003,16 +1030,29 @@ internal fun HomeRowTitle(
 ) {
     val isTv = LocalTvMode.current
     val interactionSource = remember { MutableInteractionSource() }
+    // Section rhythm is spacing/typography tokens: Expressive headline-md
+    // titles with 28/16dp top pads and a 12dp header gap; Minimal's 20dp
+    // section token and a titleMedium-Medium title (T3's 14/20 panel
+    // headers), not the 22sp semibold default.
+    val appearance = LocalThemeAppearance.current
+    val expressiveTitle = !isTv &&
+        appearance.typography.sectionHeaderKind == SectionHeaderKind.EXPRESSIVE_HEADLINE
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onLongClick != null && !isTv) {
+                // The whole header row is the tap surface (V-15): sections
+                // with a See-All destination navigate on any header tap (the
+                // pill/dice children keep their own clicks), and the
+                // long-press section-config rides the same surface. Before,
+                // only the ~30dp pill was tappable and the title was inert,
+                // so the affordance read as present-or-absent per section.
+                if ((onLongClick != null || onSeeAllClick != null) && !isTv) {
                     Modifier.combinedClickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = {},
+                        onClick = { onSeeAllClick?.invoke() },
                         onLongClick = onLongClick,
                     )
                 } else Modifier,
@@ -1020,16 +1060,21 @@ internal fun HomeRowTitle(
             .padding(
                 start = contentPad,
                 end = contentPad,
-                top = if (standalone) 24.dp else 8.dp,
-                bottom = 8.dp,
+                top = when {
+                    expressiveTitle && standalone -> appearance.spacing.section
+                    expressiveTitle -> appearance.spacing.lg
+                    !isTv &&
+                        appearance.typography.sectionHeaderKind == SectionHeaderKind.MINIMAL_TITLE_MEDIUM &&
+                        standalone -> appearance.spacing.section
+                    standalone -> 24.dp
+                    else -> 8.dp
+                },
+                bottom = if (expressiveTitle) appearance.spacing.md else 8.dp,
             ),
     ) {
         Text(
             text = title,
-            style = (
-                if (isTv && !standalone) MaterialTheme.typography.headlineSmall
-                else MaterialTheme.typography.titleLarge
-                ).copy(fontWeight = FontWeight.SemiBold),
+            style = appearance.sectionHeaderStyle(isTv = isTv, standalone = standalone),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1057,7 +1102,7 @@ internal fun HomeRowTitle(
                     initialValue = 0f,
                     targetValue = 360f,
                     animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 900, easing = LinearEasing),
+                        animation = loopTweenSpec(LoopMotionTokens.DICE_TUMBLE_MILLIS, LinearEasing),
                     ),
                     label = "diceTumble",
                 ).value
@@ -1106,7 +1151,8 @@ private fun SeeAllPill(
         onClick = onClick,
         modifier = modifier,
         containerColor = bgColor,
-        contentPadding = PaddingValues(6.dp),
+        // ≥38dp target (V-15): the bare 6dp padding left a ~30dp pill.
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
     ) {
         Icon(
             imageVector = Tabler.Outline.ChevronRight,

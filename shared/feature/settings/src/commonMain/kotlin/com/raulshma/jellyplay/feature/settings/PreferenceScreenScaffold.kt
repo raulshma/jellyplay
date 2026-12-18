@@ -1,9 +1,11 @@
 package com.raulshma.jellyplay.feature.settings
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -27,6 +30,7 @@ import com.composables.icons.tabler.outline.Refresh
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
@@ -342,9 +346,17 @@ internal fun PreferenceScreenScaffold(
         },
     ) { innerPadding ->
         CenteredBringIntoView {
+            // Same adaptive detail-body cap as the root browse pane (Infinity
+            // on Compact/TV — a no-op there): sub-screen groups don't stretch
+            // edge-to-edge on tablet/desktop either.
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
             LazyColumn(
                 state = scrollState,
                 modifier = Modifier
+                    .widthIn(max = adaptiveInfo.detailBodyMaxWidth(isTv))
                     .fillMaxSize()
                     .padding(innerPadding)
                     .tvFocusGroupRestorer()
@@ -381,6 +393,7 @@ internal fun PreferenceScreenScaffold(
                 } else {
                     content(activePicker)
                 }
+            }
             }
         }
     }

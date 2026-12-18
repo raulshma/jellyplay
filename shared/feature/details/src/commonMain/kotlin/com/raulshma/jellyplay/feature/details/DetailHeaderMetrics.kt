@@ -40,13 +40,6 @@ internal data class DetailMediaMetrics(
 )
 
 @Immutable
-internal data class DetailAudioLanguageChip(
-    val rawLanguage: String,
-    val displayName: String,
-    val filterTag: String,
-)
-
-@Immutable
 internal data class SeriesAirDates(
     val nextAirDate: String? = null,
     val lastAirDate: String? = null,
@@ -182,34 +175,6 @@ internal fun resolveDetailMediaMetrics(
         videoBitrateBps = videoBitrate,
         totalBitrateBps = totalBitrate,
     )
-}
-
-internal fun resolveDetailAudioLanguages(
-    detail: MediaDetail,
-    selectedVersionId: String?,
-    languageName: (String) -> String?,
-): List<DetailAudioLanguageChip> {
-    val source = detail.preferredMediaSource(selectedVersionId) ?: return emptyList()
-    val seenCodes = LinkedHashSet<String>()
-    val chips = mutableListOf<DetailAudioLanguageChip>()
-    for (stream in source.mediaStreams) {
-        if (stream.type != StreamType.AUDIO) continue
-        val raw = stream.language?.trim()?.takeIf {
-            it.isNotBlank() && !it.equals("und", ignoreCase = true) && !it.equals("unknown", ignoreCase = true)
-        } ?: continue
-        val normalized = raw.lowercase()
-        if (!seenCodes.add(normalized)) continue
-        val display = languageName(raw)?.takeIf { it.isNotBlank() } ?: raw.uppercase()
-        val matchingTag = detail.item.tags.firstOrNull { tag ->
-            tag.equals(display, ignoreCase = true) || tag.equals(raw, ignoreCase = true)
-        } ?: display
-        chips += DetailAudioLanguageChip(
-            rawLanguage = raw,
-            displayName = display,
-            filterTag = matchingTag,
-        )
-    }
-    return chips
 }
 
 internal fun resolveSeriesAirDates(

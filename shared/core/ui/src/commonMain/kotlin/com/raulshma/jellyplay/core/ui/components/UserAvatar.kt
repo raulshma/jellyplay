@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 
 /**
  * Renders the user avatar — a colored circle with the first initial — shared
@@ -62,9 +63,10 @@ fun UserAvatar(
             fontWeight = FontWeight.Bold,
             color = onAvatarColor,
         )
+        val avatarRequest = rememberArtworkRequest(imageUrl)
         if (showImage) {
             AsyncImage(
-                model = imageUrl,
+                model = avatarRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size),

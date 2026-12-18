@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,8 +35,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Check
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
 import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.core.ui.components.PlayerModalBottomSheet
 import com.raulshma.jellyplay.core.ui.components.SheetHeader
@@ -166,7 +169,7 @@ internal fun TvFocusableOptionRow(
     // The value is ceremonial — core/ui's TvFocusState never scales (scale is
     // fixed at 1f) — which is why the 1.04/1.05 stragglers in some sheets were
     // silently identical; the chassis carries the one documented value.
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
 
     Row(
         modifier = modifier
@@ -221,12 +224,10 @@ internal fun TvOptionRowLabel(
 }
 
 /**
- * Grouped-list row shape shared by the chapter/track/subtitle lists: a lone
- * row is fully rounded `smooth16`, the last row of [itemCount] gets the
- * expressive outer-corner treatment, rows in between stay `smooth8`.
+ * Grouped-list row shape shared by the chapter/track/subtitle lists: only
+ * the first/last row of [itemCount] rounds its outer corners (a lone row
+ * rounds all four); rows in between get square joins.
  */
-internal fun pickerRowShape(itemCount: Int, isLast: Boolean): Shape = when {
-    itemCount == 1 -> ShapeCache.smooth16
-    isLast -> expressiveListShape(itemCount - 1, itemCount)
-    else -> ShapeCache.smooth8
-}
+@Composable
+internal fun pickerRowShape(index: Int, itemCount: Int): Shape =
+    LocalThemeAppearance.current.groupedShape(index, itemCount, innerRadius = 0.dp)

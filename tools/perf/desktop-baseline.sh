@@ -16,7 +16,9 @@
 #      Get-Process) once per ~0.75 s tick until exit; hard-kills by PID only
 #      if the deadline passes.
 #   3. parses <profile>/logs/startup-latest.json + memory-latest.json and
-#      prints a markdown results table (min/median/max over measured runs).
+#      prints a markdown results table (min/median/max over measured runs),
+#      including the fine-grained post-Koin image-loader/placement/display
+#      marks so adjacent deltas can be subtracted per run.
 #
 # Spawn-path notes (empirical, Windows) — behavior DIFFERS by spawn path:
 #   * Via PowerShell Start-Process: `(Start-Process -PassThru).Id` returns a
@@ -199,6 +201,9 @@ $OBSERVED_PIDS" in *"$pid_cur"*) ;; *) OBSERVED_PIDS="$OBSERVED_PIDS$pid_cur"$'\
     fi
 
     EMIT_KOIN_MS="$(extract_number "$startup_json" koinStartMs)"
+    EMIT_IMAGE_LOADER_MS="$(extract_number "$startup_json" imageLoaderInstalledMs)"
+    EMIT_PLACEMENT_MS="$(extract_number "$startup_json" windowPlacementLoadedMs)"
+    EMIT_DISPLAY_MS="$(extract_number "$startup_json" displayEnumeratedMs)"
     EMIT_SHOWN_MS="$(extract_number "$startup_json" windowShownMs)"
     EMIT_FRAME_MS="$(extract_number "$startup_json" firstFrameMs)"
     EMIT_HEAP_MB=""
@@ -217,9 +222,9 @@ echo "== JellyPlay desktop Skia startup/memory baseline =="
 echo "out dir: $OUTDIR"
 say_machine_specs
 
-HDR="| run | koinStartMs | windowShownMs | firstFrameMs | idleWS_MB(post-launch-WS-window) | maxWS_MB | usedHeap_MB |"
+HDR="| run | koinStartMs | imageLoaderInstalledMs | windowPlacementLoadedMs | displayEnumeratedMs | windowShownMs | firstFrameMs | idleWS_MB(post-launch-WS-window) | maxWS_MB | usedHeap_MB |"
 ROWS_FILE="$OUTDIR/rows.txt"; : > "$ROWS_FILE"
-CSV="$OUTDIR/raw.csv"; echo "run,koinStartMs,windowShownMs,firstFrameMs,idleWSMB,maxWSMB,usedHeapMB" > "$CSV"
+CSV="$OUTDIR/raw.csv"; echo "run,koinStartMs,imageLoaderInstalledMs,windowPlacementLoadedMs,displayEnumeratedMs,windowShownMs,firstFrameMs,idleWSMB,maxWSMB,usedHeapMB" > "$CSV"
 
 total_runs=$(( WARMUP_RUNS + MEASURED_RUNS ))
 for i in $(seq 0 $(( total_runs - 1 ))); do
@@ -227,8 +232,8 @@ for i in $(seq 0 $(( total_runs - 1 ))); do
     (( i >= WARMUP_RUNS )) && label=$(( i - WARMUP_RUNS + 1 ))
     echo "-- run i=$i label=$label launching..." >&2
     run_one "$i"
-    echo "| $label | ${EMIT_KOIN_MS:--} | ${EMIT_SHOWN_MS:--} | ${EMIT_FRAME_MS:--} | ${EMIT_IDLE_WS_MB:--} | ${EMIT_MAX_WS_MB:--} | ${EMIT_HEAP_MB:--} |" >> "$ROWS_FILE"
-    echo "$label,$EMIT_KOIN_MS,$EMIT_SHOWN_MS,$EMIT_FRAME_MS,$EMIT_IDLE_WS_MB,$EMIT_MAX_WS_MB,$EMIT_HEAP_MB" >> "$CSV"
+    echo "| $label | ${EMIT_KOIN_MS:--} | ${EMIT_IMAGE_LOADER_MS:--} | ${EMIT_PLACEMENT_MS:--} | ${EMIT_DISPLAY_MS:--} | ${EMIT_SHOWN_MS:--} | ${EMIT_FRAME_MS:--} | ${EMIT_IDLE_WS_MB:--} | ${EMIT_MAX_WS_MB:--} | ${EMIT_HEAP_MB:--} |" >> "$ROWS_FILE"
+    echo "$label,$EMIT_KOIN_MS,$EMIT_IMAGE_LOADER_MS,$EMIT_PLACEMENT_MS,$EMIT_DISPLAY_MS,$EMIT_SHOWN_MS,$EMIT_FRAME_MS,$EMIT_IDLE_WS_MB,$EMIT_MAX_WS_MB,$EMIT_HEAP_MB" >> "$CSV"
 done
 
 # Summary over MEASURED runs only (warmups dropped): min / median / max per field.
@@ -256,11 +261,14 @@ summarize_field() { # $1 col index(1-based) → "min / median / max", missing '-
     echo "| field | min / median / max |"
     echo "|---|---|"
     echo "| koinStart (ms) | $(summarize_field 2) |"
-    echo "| windowShown (ms) | $(summarize_field 3) |"
-    echo "| firstFrame (ms) | $(summarize_field 4) |"
-    echo "| idle combined working set (MB, launcher+app; WS ticks ≈ ${HEAP_SAMPLE_SECONDS}–$((HEAP_SAMPLE_SECONDS + 5)) post-launch — NOT app-t=${HEAP_SAMPLE_SECONDS}s) | $(summarize_field 5) |"
-    echo "| largest single-process working set to exit (MB) | $(summarize_field 6) |"
-    echo "| JVM used heap @${HEAP_SAMPLE_SECONDS}s (MB) | $(summarize_field 7) |"
+    echo "| imageLoaderInstalled (ms) | $(summarize_field 3) |"
+    echo "| windowPlacementLoaded (ms) | $(summarize_field 4) |"
+    echo "| displayEnumerated (ms; '-' when no saved placement skipped enumeration) | $(summarize_field 5) |"
+    echo "| windowShown (ms) | $(summarize_field 6) |"
+    echo "| firstFrame (ms) | $(summarize_field 7) |"
+    echo "| idle combined working set (MB, launcher+app; WS ticks ≈ ${HEAP_SAMPLE_SECONDS}–$((HEAP_SAMPLE_SECONDS + 5)) post-launch — NOT app-t=${HEAP_SAMPLE_SECONDS}s) | $(summarize_field 8) |"
+    echo "| largest single-process working set to exit (MB) | $(summarize_field 9) |"
+    echo "| JVM used heap @${HEAP_SAMPLE_SECONDS}s (MB) | $(summarize_field 10) |"
 } | tee "$OUTDIR/summary.md"
 
 rm -rf "$RUNS_ROOT_NIX"/profile-run-* 2>/dev/null

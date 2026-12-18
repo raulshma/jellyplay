@@ -48,7 +48,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import com.raulshma.jellyplay.core.ui.animation.defaultEffectsSpec
 import com.raulshma.jellyplay.core.ui.animation.fastEffectsSpec
@@ -187,8 +192,8 @@ fun ConfirmDialog(
         ) {
             AnimatedVisibility(
                 visibleState = transitionState,
-                enter = fadeIn(defaultEffectsSpec()) + scaleIn(initialScale = 0.92f),
-                exit = fadeOut(fastEffectsSpec()) + scaleOut(targetScale = 0.96f),
+                enter = fadeIn(defaultEffectsSpec()) + scaleIn(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.92f),
+                exit = fadeOut(fastEffectsSpec()) + scaleOut(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.96f),
             ) {
                 ConfirmPanel(
                     title = title,
@@ -243,27 +248,31 @@ internal fun ConfirmPanel(
         else confirmFocus.tryRequestFocus("confirm_action")
     }
 
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
     Surface(
         modifier = modifier.widthIn(max = 420.dp),
         // surface (not surfaceContainer) to match the pure-black OLED backgrounds
         // of Library / MediaDetail in every theme mode, plus a subtle MD3 nav floating border.
+        // Shape-scale rows (Minimal) swap the soft 28dp elevation card for
+        // T3's flat panel: 16dp corners, no shadow or tonal lift, hairline.
         color = colorScheme.surface,
         contentColor = colorScheme.onSurface,
-        shape = ShapeCache.smooth28,
-        border = BorderStroke(
+        shape = appearance.shape(AppearanceShape.EXTRA_LARGE, ShapeCache.smooth28),
+        border = panelStroke ?: BorderStroke(
             width = 1.dp,
             color = colorScheme.onSurface.copy(alpha = 0.08f),
         ),
-        shadowElevation = 8.dp,
-        tonalElevation = 3.dp,
+        shadowElevation = if (appearance.flatPanels) 0.dp else 8.dp,
+        tonalElevation = if (appearance.flatPanels) 0.dp else 3.dp,
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(appearance.spacing.dialogPadding ?: 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (icon != null) {
                 Surface(
-                    shape = ShapeCache.smooth16,
+                    shape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16),
                     color = badgeColor,
                     contentColor = badgeContentColor,
                     modifier = Modifier.size(52.dp),
@@ -285,7 +294,7 @@ internal fun ConfirmPanel(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = appearance.typography.screenTitleWeight,
                 color = colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
@@ -304,7 +313,7 @@ internal fun ConfirmPanel(
                 Spacer(Modifier.height(16.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = ShapeCache.smooth16,
+                    shape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth16),
                     color = colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
                     border = BorderStroke(
                         width = 1.dp,
@@ -333,7 +342,7 @@ internal fun ConfirmPanel(
                     val secColors = confirmButtonColors(secondaryAction.tone)
                     Button(
                         onClick = { secondaryAction.onClick(); onDismiss() },
-                        shape = ShapeCache.smoothPill,
+                        shape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
                         colors = secColors,
                     ) {
                         Text(secondaryAction.text, fontWeight = FontWeight.SemiBold)
@@ -342,8 +351,8 @@ internal fun ConfirmPanel(
                 if (dismissText != null) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = ShapeCache.smoothPill,
-                        border = BorderStroke(
+                        shape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
+                        border = panelStroke ?: BorderStroke(
                             width = 1.dp,
                             color = colorScheme.onSurface.copy(alpha = 0.12f),
                         ),
@@ -360,7 +369,7 @@ internal fun ConfirmPanel(
                     Button(
                         onClick = onConfirm,
                         enabled = confirmEnabled && !confirmLoading,
-                        shape = ShapeCache.smoothPill,
+                        shape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smoothPill),
                         colors = btnColors,
                         modifier = Modifier.focusRequester(confirmFocus),
                     ) {
@@ -371,7 +380,7 @@ internal fun ConfirmPanel(
                                 color = btnColors.disabledContentColor,
                             )
                         } else {
-                            Text(confirmText, fontWeight = FontWeight.Bold)
+                            Text(confirmText, fontWeight = appearance.typography.screenTitleWeight)
                         }
                     }
                 }

@@ -1,6 +1,15 @@
 package com.raulshma.jellyplay.feature.onboarding.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.OnboardingEntranceTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -47,7 +56,9 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.raulshma.jellyplay.core.designsystem.theme.JellyPlayExpressiveTitles
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.Res
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_feature_download
 import com.raulshma.jellyplay.feature.onboarding.generated.resources.onboarding_feature_music
@@ -72,7 +83,7 @@ fun WelcomeStep(
             floatingOffset.animateTo(
                 targetValue = 6f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 2500, easing = LinearEasing),
+                    animation = loopTweenSpec(LoopMotionTokens.ONBOARDING_HALO_MILLIS, LinearEasing),
                     repeatMode = RepeatMode.Reverse,
                 ),
             )
@@ -84,7 +95,7 @@ fun WelcomeStep(
             glowScale.animateTo(
                 targetValue = 1.15f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 3000, easing = LinearEasing),
+                    animation = loopTweenSpec(LoopMotionTokens.WELCOME_GLOW_MILLIS, LinearEasing),
                     repeatMode = RepeatMode.Reverse,
                 ),
             )
@@ -93,46 +104,39 @@ fun WelcomeStep(
 
     val iconScale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.3f,
-        animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "welcomeIconScale",
     )
 
     val titleAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(500),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "welcomeTitleAlpha",
     )
     val titleOffset by animateFloatAsState(
         targetValue = if (visible) 0f else 20f,
-        animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
         label = "welcomeTitleOffset",
     )
 
     val subtitleAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(600, 100),
+        animationSpec = delayedTweenSpec(MaterialTheme.motionScheme, OnboardingEntranceTokens.WELCOME_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_100_MILLIS),
         label = "welcomeSubtitleAlpha",
     )
 
     val featuresAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(600, 200),
+        animationSpec = delayedTweenSpec(MaterialTheme.motionScheme, OnboardingEntranceTokens.WELCOME_SUBTITLE_MILLIS, OnboardingEntranceTokens.STAGGER_DELAY_200_MILLIS),
         label = "welcomeFeaturesAlpha",
     )
     val featuresOffset by animateFloatAsState(
         targetValue = if (visible) 0f else 24f,
-        animationSpec = if (reducedMotion) snap() else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
         label = "welcomeFeaturesOffset",
     )
+
+    val entrance = rememberDetailEntrance(start = visible)
 
     val iconColor = MaterialTheme.colorScheme.onPrimaryContainer
     val glowColor = MaterialTheme.colorScheme.primaryContainer
@@ -231,6 +235,7 @@ fun WelcomeStep(
                             icon = icon,
                             text = stringResource(labelRes),
                             index = rowIndex * 2 + column,
+                            entrance = entrance,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -253,21 +258,9 @@ private fun StaggeredFeatureHighlight(
     icon: ImageVector,
     text: String,
     index: Int,
+    entrance: Animatable<Float, AnimationVector1D>,
     modifier: Modifier = Modifier,
 ) {
-    var visible by remember { mutableStateOf(false) }
-    val reducedMotion = com.raulshma.jellyplay.core.ui.components.LocalReducedMotion.current
-
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(index * AnimationTokens.StaggerDelayPerItem.toLong())
-        visible = true
-    }
-
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(300),
-        label = "featureAlpha_$index",
-    )
 
     // Tile: the icon sits in its own tinted well so each capability reads as
     // one unit at a glance rather than a line of text.
@@ -278,7 +271,7 @@ private fun StaggeredFeatureHighlight(
             .clip(ShapeCache.smooth16)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 16.dp, vertical = 16.dp)
-            .graphicsLayer { this.alpha = alpha },
+            .detailEntrance(progress = { entrance.value }, itemIndex = index),
     ) {
         Box(
             modifier = Modifier

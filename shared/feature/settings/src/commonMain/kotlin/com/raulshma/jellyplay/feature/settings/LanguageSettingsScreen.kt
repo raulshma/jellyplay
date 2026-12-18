@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -50,8 +53,14 @@ import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveListShape
-import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryContainerContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.groupedShape
 import com.raulshma.jellyplay.feature.player.video.engine.EngineCapabilityMatrix
 import androidx.compose.ui.draw.clip
 import com.composables.icons.tabler.Tabler
@@ -657,6 +666,8 @@ fun LanguageSettingsScreen(
                     SubtitleCustomColorRow(
                         customArgb = preferences.subtitleStyle.fontColorArgb,
                         fallbackColor = preferences.subtitleStyle.fontColor,
+                        index = 0,
+                        count = SubtitleColor.entries.size + 1,
                         onClick = {
                             activeDialog = LanguageSettingsDialog.None
                             hexPickerTarget = SubtitleColorTarget.TEXT
@@ -666,6 +677,7 @@ fun LanguageSettingsScreen(
                 SubtitleColorSheetList(
                     selectedColor = preferences.subtitleStyle.fontColor,
                     customArgb = preferences.subtitleStyle.fontColorArgb,
+                    indexOffset = if (supportsCustomSubtitleColors) 1 else 0,
                     onSelect = { color ->
                         val current = preferences.subtitleStyle
                         viewModel.edit { scope ->
@@ -693,6 +705,8 @@ fun LanguageSettingsScreen(
                     SubtitleCustomColorRow(
                         customArgb = preferences.subtitleStyle.backgroundColorArgb,
                         fallbackColor = preferences.subtitleStyle.backgroundColor,
+                        index = 0,
+                        count = SubtitleColor.entries.size + 1,
                         onClick = {
                             activeDialog = LanguageSettingsDialog.None
                             hexPickerTarget = SubtitleColorTarget.BACKGROUND
@@ -702,6 +716,7 @@ fun LanguageSettingsScreen(
                 SubtitleColorSheetList(
                     selectedColor = preferences.subtitleStyle.backgroundColor,
                     customArgb = preferences.subtitleStyle.backgroundColorArgb,
+                    indexOffset = if (supportsCustomSubtitleColors) 1 else 0,
                     onSelect = { color ->
                         val current = preferences.subtitleStyle
                         viewModel.edit { scope ->
@@ -812,17 +827,21 @@ fun LanguageSettingsScreen(
 private fun SubtitleCustomColorRow(
     customArgb: Int?,
     fallbackColor: SubtitleColor,
+    index: Int,
+    count: Int,
     onClick: () -> Unit,
 ) {
-    val shape = ShapeCache.smooth8
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+    // The custom row heads the preset list below it — one grouped list, so
+    // it rounds only its top corners and the presets shift down one slot.
+    val shape = LocalThemeAppearance.current.groupedShape(index, count, innerRadius = 0.dp)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp)
             .tvFocusIndicator(tvFocusState, shape)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .background(groupedItemContainerColor())
             .then(tvFocusState.focusModifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -861,6 +880,8 @@ private fun SubtitleColorSheetList(
     selectedColor: SubtitleColor,
     customArgb: Int?,
     onSelect: (SubtitleColor) -> Unit,
+    indexOffset: Int = 0,
+    totalCount: Int = SubtitleColor.entries.size + indexOffset,
 ) {
     LazyColumn(
         // KMP replacement for the Android-only LocalConfiguration.screenHeightDp:
@@ -873,17 +894,21 @@ private fun SubtitleColorSheetList(
     ) {
         itemsIndexed(SubtitleColor.entries, key = { _, color -> color.name }, contentType = { _, _ -> "color" }) { index, color ->
             val selected = color == selectedColor && customArgb == null
-            val shape = expressiveListShape(index, SubtitleColor.entries.size)
-            val tvFocusState = rememberTvFocusState(focusedScale = 1.01f)
+            val shape = LocalThemeAppearance.current.groupedShape(index + indexOffset, totalCount, innerRadius = 0.dp)
+            val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp)
+                    .semantics {
+                        this.selected = selected
+                        role = Role.RadioButton
+                    }
                     .tvFocusIndicator(tvFocusState, shape)
                     .clip(shape)
                     .background(
-                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                        if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else groupedItemContainerColor(),
                     )
                     .then(tvFocusState.focusModifier)
                     .clickable { onSelect(color) }
@@ -892,10 +917,20 @@ private fun SubtitleColorSheetList(
             ) {
                 Text(
                     color.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                    ),
+                    color = if (selected) primaryContainerContentColor() else MaterialTheme.colorScheme.onSurface,
                 )
+                if (selected) {
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        Tabler.Outline.Check,
+                        contentDescription = null,
+                        tint = primaryContainerContentColor(),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }

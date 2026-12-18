@@ -8,8 +8,8 @@ import kotlin.test.assertNull
  * Pins the version-label ladder ([MediaSource.qualityLabel] /
  * [mediaQualityLabel]) — the display contract the detail-screen badges and
  * both version pickers share, so the three surfaces can never drift apart —
- * plus the picked-version projections read by the version pickers
- * ([toVersionDisplayInfo]) and the title page's spec caption ([mediaSpecChips]).
+ * plus the picked-version projection read by the version pickers
+ * ([toVersionDisplayInfo]).
  */
 class MediaSourceVersionLabelTest {
 
@@ -147,57 +147,5 @@ class MediaSourceVersionLabelTest {
         ).toVersionDisplayInfo()
         assertEquals("MP4", containerOnly.headline)
         assertNull(containerOnly.qualityBadge)
-    }
-
-    // ── mediaSpecChips ──────────────────────────────────────────────────
-
-    @Test
-    fun `mediaSpecChips lists codecs and container, omitting the tier the 4K pill already spells out`() {
-        val video = MediaStream(
-            index = 0,
-            type = StreamType.VIDEO,
-            codec = "hevc",
-            width = 3840,
-            height = 1600,
-            videoRangeType = "HDR10",
-        )
-        val audio = MediaStream(
-            index = 2,
-            type = StreamType.AUDIO,
-            codec = "truehd",
-            channels = 8,
-            isDefault = true,
-        )
-
-        assertEquals(listOf("HEVC", "TrueHD", "MKV"), mediaSpecChips(video, audio, "mkv"))
-    }
-
-    @Test
-    fun `mediaSpecChips surfaces the tier the HD bucket hides, by width for letterboxed frames`() {
-        assertEquals(
-            listOf("1080p", "H.264"),
-            mediaSpecChips(video(width = 1920, height = 800, codec = "h264"), null, null),
-        )
-        assertEquals(
-            listOf("720p", "H.264"),
-            mediaSpecChips(video(width = 1280, height = 536, codec = "avc"), null, null),
-        )
-        assertEquals(
-            listOf("1440p", "HEVC"),
-            mediaSpecChips(video(width = 2560, height = 1440, codec = "hevc"), null, null),
-        )
-    }
-
-    @Test
-    fun `mediaSpecChips is empty for an unprobed source and skips blank parts`() {
-        assertEquals(emptyList(), mediaSpecChips(null, null, null))
-        assertEquals(
-            emptyList(),
-            mediaSpecChips(video(), MediaStream(index = 1, type = StreamType.AUDIO), "  "),
-        )
-        assertEquals(
-            listOf("AAC"),
-            mediaSpecChips(null, MediaStream(index = 1, type = StreamType.AUDIO, codec = "aac"), null),
-        )
     }
 }

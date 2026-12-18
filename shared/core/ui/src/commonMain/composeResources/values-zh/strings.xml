@@ -480,33 +480,35 @@
     <string name="core_input_key_7">7</string>
     <string name="core_input_key_8">8</string>
     <string name="core_input_key_9">9</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
-    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
-    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
-    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
-    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
-    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
-    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
-    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
-    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <string name="core_unwatched_count">%1$d 个未观看</string>
+    <string name="core_ui_seerr_collection_status_requested">已请求</string>
+    <string name="core_ui_seerr_upcoming">即将发布</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
+    <string name="core_ui_seerr_quota_remaining">剩余请求 %1$d / %2$d</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">下一个名额在 %1$d 分钟后</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">下一个名额在 %1$d 小时后</string>
+    <string name="core_ui_seerr_quota_resets_in_days">下一个名额在 %1$d 天后</string>
+    <string name="core_ui_seerr_quota_reset_now">现在有可用名额</string>
+    <string name="core_ui_seerr_quota_exceeded_title">已达到请求上限</string>
+    <string name="core_ui_seerr_quota_exceeded_body">您本期的请求次数已全部用完。</string>
+    <string name="core_ui_seerr_tvdb_match_title">TheTVDB 匹配</string>
+    <string name="core_ui_seerr_tvdb_match_body">Seerr 在 TheTVDB 上找不到这部剧集。请选择 Sonarr 的匹配结果，或手动输入 TVDB ID。</string>
     <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
-    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
-    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
-    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
-    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
-    <string name="core_ui_seerr_issue_season">Season</string>
-    <string name="core_ui_seerr_issue_episode">Episode</string>
-    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
-    <string name="core_ui_seerr_issue_submit">Report issue</string>
-    <string name="core_ui_seerr_issue_sending">Reporting…</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
-    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
-    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
-    <string name="core_ui_seerr_collection_status_available">Available</string>
-    <string name="core_ui_seerr_collection_status_pending">Pending</string>
-    <string name="core_ui_seerr_collection_status_processing">Processing</string>
+    <string name="core_ui_seerr_tvdb_automatic">自动</string>
+    <string name="core_ui_seerr_issue_loading">正在加载问题…</string>
+    <string name="core_ui_seerr_issue_none">该标题暂无问题报告</string>
+    <string name="core_ui_seerr_issue_report_new">报告新问题</string>
+    <string name="core_ui_seerr_issue_season">季</string>
+    <string name="core_ui_seerr_issue_episode">集</string>
+    <string name="core_ui_seerr_issue_message_hint">描述问题…</string>
+    <string name="core_ui_seerr_issue_submit">报告问题</string>
+    <string name="core_ui_seerr_issue_sending">正在报告…</string>
+    <string name="core_ui_seerr_collection_loading">正在加载合集…</string>
+    <string name="core_ui_seerr_collection_select_all">全选电影</string>
+    <string name="core_ui_seerr_collection_request">请求电影 (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">可用</string>
+    <string name="core_ui_seerr_collection_status_pending">等待中</string>
+    <string name="core_ui_seerr_collection_status_processing">处理中</string>
 
     <string name="core_ui_see_all">查看全部</string>
     <string name="core_ui_seerr_discover_movies">电影</string>
@@ -535,4 +537,7 @@
     <string name="releaseSearch_seeders_leechers">%1$d 做种 · %2$d 下载</string>
     <string name="arrRelease_grab">强制抓取</string>
     <string name="arrRelease_unknown_error">未知错误</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="releaseSearch_dismiss_error">关闭错误</string>
+    <string name="download_sheet_auto_download">自动下载</string>
 </resources>

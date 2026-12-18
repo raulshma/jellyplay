@@ -68,6 +68,7 @@ class MediaRepositoryHomeSectionsCacheTest {
     private val homeSectionsCachePort: HomeSectionsCachePort = mockk(relaxed = true)
     private val homeSectionCacheDao: HomeSectionCacheDao = mockk(relaxed = true) {
         coEvery { get(any(), any(), any()) } returns null
+        coEvery { getFresh(any(), any(), any(), any()) } returns null
     }
 
     /** Wall-clock fake behind the SWR staleness check; tests move [nowMs] across the 24h ceiling. */

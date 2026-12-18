@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.core.ui.image
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_image_placeholder
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -28,7 +30,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.compose.asPainter
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -37,6 +41,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.isOriginal
 import coil3.size.pxOrElse
+import com.raulshma.jellyplay.core.designsystem.theme.imageCrossfadeMillis
 import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_TIER_PX
 import com.raulshma.jellyplay.core.model.DECODE_FULL_BLEED_THRESHOLD_PX
 import com.raulshma.jellyplay.core.model.ResolvedPerformanceConfig
@@ -84,14 +89,8 @@ private val DefaultDecodeSize = CoilSize(384, 384)
  *    pixel height caps EVERY non-original request — flat, by design (the
  *    explicit rows have no small/large tiering).
  *
- * Public because three consumers must reproduce the DISPLAY request's decode
- * size exactly: the home-hero rotation prefetch (a preload computed at a
- * different size produces a separate memory-cache key, so the display path
- * would re-fetch and re-decode), the list→detail placeholder handoff
- * ([rememberMediaImageMemoryCacheKey] — Coil embeds the size string in the
- * auto-derived memory-cache key, so a handoff key built at the wrong size
- * never hits), and the display path itself. Keep this the single definition
- * of the clamp.
+ * Keep the home-hero rotation prefetch and the display request on the
+ * same clamp so Coil can reuse a sufficiently large decode.
  */
 fun mediaImageDecodeSize(
     size: CoilSize,
@@ -148,19 +147,12 @@ fun rowCardDecodeSize(width: Int, aspectRatio: Float): CoilSize =
     CoilSize(width, (width / aspectRatio).toInt().coerceIn(240, 810))
 
 /**
- * Wide-card width multiplier and minimum width shared between Home's wide rows
- * and [wideCardDecodeSize] so list decode bounds and detail backdrop handoff
- * keys derive from one source of truth.
+ * Wide-card metrics shared between Home layout and the matching decode bounds.
  */
 const val WIDE_CARD_WIDTH_SCALE = 1.6f
 val WIDE_CARD_MIN_WIDTH: Dp = 260.dp
 
-/**
- * Wide (16:9) home-row card decode bounds — shared by `WideMediaCard` and
- * `DetailBackdrop`'s `placeholderMemoryCacheKey` handoff so Coil's `coil#size`
- * extra matches identically across the list→detail transition (independent of
- * `homeCardScale`, matching `PosterCard`'s fixed-tier handoff posture).
- */
+/** Wide (16:9) home-row card decode bounds. */
 fun wideCardDecodeSize(adaptiveInfo: AdaptiveInfo, isTv: Boolean): CoilSize {
     val baseWidthDp = (adaptiveInfo.rowCardWidth(isTv).value * WIDE_CARD_WIDTH_SCALE)
         .coerceAtLeast(WIDE_CARD_MIN_WIDTH.value)
@@ -205,66 +197,17 @@ fun rememberDpDecodeSize(
 }
 
 /**
- * The `coil#size` extra key Coil's MemoryCacheService appends to a request's
- * auto-derived memory-cache key (transformation-free requests carry the
- * resolved size string under this extra; [MediaImage] requests never set
- * transformations). Byte-identical to Coil's own constant, hoisted so the
- * handoff helper below reproduces the derivation without drift.
+ * Coil 3 keys untransformed requests by their mapped URL. Size is checked
+ * when reusing a decode, but only transformed requests add a size extra.
+ * Placeholder lookup is an exact key lookup, so adding one here misses.
  */
-private const val COIL_SIZE_EXTRA_KEY = "coil#size"
+fun mediaImageMemoryCacheKey(url: String?, qualityCap: Int?): MemoryCache.Key? =
+    url?.takeIf { it.isNotBlank() }?.let { MemoryCache.Key(mediaImageUrl(it, qualityCap)) }
 
-/** Pure key derivation behind [rememberMediaImageMemoryCacheKey]; testable without a composition. */
-internal fun mediaImageMemoryCacheKey(
-    url: String?,
-    size: CoilSize,
-    perfConfig: ResolvedPerformanceConfig,
-    qualityCap: Int?,
-): MemoryCache.Key? {
-    val effectiveUrl = if (url.isNullOrEmpty()) null else mediaImageUrl(url, qualityCap)
-    return if (effectiveUrl.isNullOrEmpty()) {
-        null
-    } else {
-        MemoryCache.Key(
-            key = effectiveUrl,
-            extras = mapOf(
-                COIL_SIZE_EXTRA_KEY to mediaImageDecodeSize(size, perfConfig).toString(),
-            ),
-        )
-    }
-}
-
-/**
- * The exact memory-cache key a [MediaImage] request for [url] at [size]
- * auto-derives (Coil keys transformation-free requests as
- * `MemoryCache.Key(url, extras)` with the resolved size string under the
- * `coil#size` extra), with the same performance-mode clamp [MediaImage]
- * applies. Feeding this into a LARGER request's `placeholderMemoryCacheKey`
- * makes Coil paint the cached list bitmap as that request's placeholder while
- * the larger decode runs — the list→detail handoff: the grid tile's image
- * stays on screen across the navigation instead of dropping to the blurHash.
- * (Coil looks the placeholder key up raw against the memory cache — no size
- * re-validation — so the whole Key, extras included, must match.)
- *
- * [size] is the LIST call site's decode size (e.g. a poster grid tile's
- * 360×540), NOT the consuming request's. Null for a null/blank url — nothing
- * to hand off.
- */
 @Composable
-fun rememberMediaImageMemoryCacheKey(url: String?, size: CoilSize): MemoryCache.Key? {
-    // The SAME resolved posture the display path clamps with — the handoff
-    // key must embed the display request's exact decode-size string or the
-    // placeholder lookup misses (the ONE-definition contract on
-    // [mediaImageDecodeSize]).
-    val perfConfig = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current
+fun rememberMediaImageMemoryCacheKey(url: String?): MemoryCache.Key? {
     val qualityCap = com.raulshma.jellyplay.core.ui.components.LocalImageQualityCap.current
-    return remember(url, size, perfConfig, qualityCap) {
-        mediaImageMemoryCacheKey(
-            url = url,
-            size = size,
-            perfConfig = perfConfig,
-            qualityCap = qualityCap,
-        )
-    }
+    return remember(url, qualityCap) { mediaImageMemoryCacheKey(url, qualityCap) }
 }
 
 /**
@@ -278,9 +221,33 @@ fun rememberMediaImageMemoryCacheKey(url: String?, size: CoilSize): MemoryCache.
  * Pure; JVM-testable.
  */
 fun mediaImageUrl(url: String, qualityCap: Int?): String {
-    if (qualityCap == null) return url
+    // A quality query on a local download path changes the filename.
+    if (qualityCap == null || !(url.startsWith("https://", true) || url.startsWith("http://", true))) return url
     val separator = if (url.contains('?')) '&' else '?'
     return "${url}${separator}quality=$qualityCap"
+}
+
+/**
+ * Per-request artwork model for the direct `AsyncImage` sites that cannot
+ * route through [MediaImage] (they observe load state/error themselves):
+ * the request carries the level-folded crossfade duration (decision 10)
+ * gated on the resolved posture's image-crossfade row, instead of the
+ * loader's process-fixed default. Null [url] yields a null model (renders
+ * nothing); callers keep their own blank/failed guards around the call.
+ */
+@Composable
+fun rememberArtworkRequest(url: String?): ImageRequest? {
+    val perfConfig = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current
+    val crossfadeMillis = if (perfConfig.imageCrossfade) imageCrossfadeMillis() else 0
+    val context = LocalPlatformContext.current
+    return remember(url, crossfadeMillis) {
+        url?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .crossfade(crossfadeMillis)
+                .build()
+        }
+    }
 }
 
 @Composable
@@ -307,21 +274,10 @@ fun MediaImage(
     // to thumbnail resolution looks badly blurry, and there is only ever one
     // such image on screen so the memory saving is negligible.
     performanceModeAware: Boolean = true,
-    /**
-     * Coil's placeholder-memory-cache handoff for the list→detail transition:
-     * the memory-cache key of the SMALLER list request that already decoded
-     * this artwork (build it with [rememberMediaImageMemoryCacheKey] from the
-     * LIST call site's URL and decode size). While this request runs, Coil
-     * paints that cached bitmap as the placeholder, so the grid tile's image
-     * stays on screen across the navigation instead of dropping to the
-     * blurHash. Null (default) keeps today's behavior.
-     *
-     * The full `MemoryCache.Key` (not a bare URL string) is required because
-     * Coil's auto-derived keys carry the `coil#size` extra and the placeholder
-     * lookup matches the whole key. Applied to the PRIMARY request only — the
-     * fallback chain's requests are different URLs with no handoff semantics.
-     */
+    /** The already displayed artwork to paint while the primary request resolves. */
     placeholderMemoryCacheKey: MemoryCache.Key? = null,
+    /** Reports the decoded candidate, or null while loading or after failure. */
+    onDisplayedUrlChanged: ((String?) -> Unit)? = null,
 ) {
     val perfConfig = com.raulshma.jellyplay.core.ui.components.LocalPerformanceConfig.current
     val qualityCap = com.raulshma.jellyplay.core.ui.components.LocalImageQualityCap.current
@@ -344,6 +300,9 @@ fun MediaImage(
     // performance mode OR reduce motion" behavior). The blurHash gate above
     // stays a pure memory/quality optimization and ignores the motion fold.
     val effectiveCrossfade = if (perfConfig.imageCrossfade && !perfConfig.reducedMotion) crossfade else false
+    // Level-folded duration (decision 10): fast-effects token per dial,
+    // 0 when the gate above disables crossfade or posture suppresses it.
+    val crossfadeMillis = if (effectiveCrossfade) imageCrossfadeMillis() else 0
     val effectiveUrl = remember(url, qualityCap) { mediaImageUrl(url, qualityCap) }
     // Nothing to request at all: an empty primary URL with no fallback is a
     // slot whose artwork is known to be absent (an untagged person's portrait,
@@ -354,10 +313,10 @@ fun MediaImage(
     // "?quality=N", which is just as unfetchable.
     val hasUrl = remember(url, fallbackUrls) { url.isNotEmpty() || fallbackUrls.any { it.isNotEmpty() } }
     val context = LocalPlatformContext.current
-    val imageRequest = remember(effectiveUrl, effectiveSize, effectiveCrossfade, placeholderMemoryCacheKey) {
+    val imageRequest = remember(effectiveUrl, effectiveSize, crossfadeMillis, placeholderMemoryCacheKey) {
         val builder = ImageRequest.Builder(context)
             .data(effectiveUrl)
-            .crossfade(effectiveCrossfade)
+            .crossfade(crossfadeMillis)
             .size(effectiveSize)
         if (placeholderMemoryCacheKey != null) {
             builder.placeholderMemoryCacheKey(placeholderMemoryCacheKey)
@@ -365,8 +324,20 @@ fun MediaImage(
         builder.build()
     }
 
+    val syncPlaceholderPainter = remember(placeholderMemoryCacheKey, context, dataSaverActive) {
+        if (dataSaverActive) return@remember null
+        placeholderMemoryCacheKey?.let { key ->
+            SingletonImageLoader.get(context)
+                .memoryCache
+                ?.get(key)
+                ?.image
+                ?.asPainter(context)
+        }
+    }
+    val showBlurHash = !effectiveBlurHash.isNullOrEmpty() && syncPlaceholderPainter == null
+
     Box(modifier = modifier) {
-        if (!effectiveBlurHash.isNullOrEmpty()) {
+        if (showBlurHash) {
             BlurHashImage(
                 blurHash = effectiveBlurHash,
                 modifier = Modifier.fillMaxSize(),
@@ -385,6 +356,8 @@ fun MediaImage(
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
             }
+        } else if (!hasUrl && syncPlaceholderPainter != null) {
+            Image(syncPlaceholderPainter, contentDescription, Modifier.fillMaxSize(), contentScale = contentScale, colorFilter = colorFilter)
         } else if (!hasUrl) {
             // With a blurHash the blur keeps showing, exactly as a parked
             // chain would leave it.
@@ -406,12 +379,15 @@ fun MediaImage(
                 primaryRequest = imageRequest,
                 fallbackUrls = fallbackUrls,
                 effectiveSize = effectiveSize,
-                effectiveCrossfade = effectiveCrossfade,
+                crossfadeMillis = crossfadeMillis,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 colorFilter = colorFilter,
-                showPlaceholder = effectiveBlurHash.isNullOrEmpty(),
+                showPlaceholder = !showBlurHash,
                 placeholderIcon = placeholderIcon,
+                syncPlaceholderPainter = syncPlaceholderPainter,
+                onDisplayedUrlChanged = onDisplayedUrlChanged,
+                url = url,
             )
         }
     }
@@ -464,6 +440,9 @@ private class FallbackImageState {
     /** Bumped per auto-retry / reload-epoch-driven refresh; remounts AsyncImage. */
     var retryEpoch by mutableIntStateOf(0)
 
+    /** The current candidate has taken over from the synchronous thumbnail. */
+    var hasResolvedPainter by mutableStateOf(false)
+
     /** Remaining auto-retry attempts; counts down the [AUTO_RETRY_BACKOFF_MS] ladder. */
     var retriesLeft by mutableIntStateOf(AUTO_RETRY_BACKOFF_MS.size)
 
@@ -477,6 +456,7 @@ private class FallbackImageState {
      */
     fun rearm() {
         retryEpoch++
+        hasResolvedPainter = false
         isError = false
     }
 }
@@ -486,46 +466,37 @@ private fun FallbackAsyncImage(
     primaryRequest: ImageRequest,
     fallbackUrls: List<String>,
     effectiveSize: CoilSize,
-    effectiveCrossfade: Boolean,
+    crossfadeMillis: Int,
     contentDescription: String?,
     contentScale: ContentScale,
     colorFilter: ColorFilter?,
     showPlaceholder: Boolean,
     placeholderIcon: ImageVector = Tabler.Outline.Photo,
+    syncPlaceholderPainter: Painter? = null,
+    onDisplayedUrlChanged: ((String?) -> Unit)? = null,
+    url: String,
 ) {
     val context = LocalPlatformContext.current
-    val fallbackKey = remember(fallbackUrls) {
-        when (fallbackUrls.size) {
-            0 -> ""
-            1 -> fallbackUrls[0]
-            else -> fallbackUrls.joinToString("|")
-        }
-    }
-    val allUrls = remember(primaryRequest.data, fallbackKey) {
-        if (fallbackUrls.isEmpty()) {
-            listOf(primaryRequest.data.toString())
-        } else {
-            ArrayList<String>(fallbackUrls.size + 1).apply {
-                add(primaryRequest.data.toString())
-                addAll(fallbackUrls)
-            }
-        }
-    }
+    val qualityCap = com.raulshma.jellyplay.core.ui.components.LocalImageQualityCap.current
     // The reload epoch keys the holder: bumping it discards the chain state
     // (error flag cleared, index back to the primary URL, retry budget
     // restored) and re-enters AsyncImage, which issues a fresh request. A
     // succeeded image keeps the same Coil model, so it is unaffected.
     val reloadEpoch = LocalImageReloadEpoch.current
-    val imageState = remember(primaryRequest.data, fallbackKey, reloadEpoch) { FallbackImageState() }
+    val imageState = remember(primaryRequest.data, fallbackUrls, reloadEpoch) { FallbackImageState() }
 
     // Hoist the onState lambda out of the AsyncImage call so a fresh closure
     // isn't allocated on every recomposition of this (very common) subtree.
     // The lambda writes through the stable [imageState] holder, so it can
     // never write to discarded delegates.
-    val onState = remember(allUrls.size, primaryRequest.data, reloadEpoch) { { state: AsyncImagePainter.State ->
+    val index = imageState.currentIndex
+    val candidate = if (index == 0) url else fallbackUrls[index - 1]
+    val onState = remember(imageState, index, onDisplayedUrlChanged) { { state: AsyncImagePainter.State ->
+        onDisplayedUrlChanged?.invoke(if (state is AsyncImagePainter.State.Success) candidate else null)
+        imageState.hasResolvedPainter = state.painter != null
         if (state is AsyncImagePainter.State.Error) {
-            if (imageState.currentIndex < allUrls.size - 1) {
-                imageState.currentIndex++
+            if (index < fallbackUrls.size) {
+                imageState.currentIndex = index + 1
             } else {
                 imageState.isError = true
             }
@@ -561,14 +532,26 @@ private fun FallbackAsyncImage(
         }
     }
 
-    if (!imageState.isError && imageState.currentIndex < allUrls.size) {
-        val currentRequest = if (imageState.currentIndex == 0) {
+    if (syncPlaceholderPainter != null && !imageState.hasResolvedPainter) {
+        // Paint the cached handoff bitmap synchronously on frame 0 before
+        // AsyncImagePainter.onRemembered() resolves its memory-cache job;
+        // unmounts immediately once AsyncImage emits its first painter.
+        Image(
+            painter = syncPlaceholderPainter,
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = contentScale,
+            colorFilter = colorFilter,
+        )
+    }
+    if (!imageState.isError) {
+        val currentRequest = if (index == 0) {
             primaryRequest
         } else {
-            remember(allUrls[imageState.currentIndex], effectiveSize, effectiveCrossfade) {
+            remember(candidate, qualityCap, effectiveSize, crossfadeMillis) {
                 ImageRequest.Builder(context)
-                    .data(allUrls[imageState.currentIndex])
-                    .crossfade(effectiveCrossfade)
+                    .data(mediaImageUrl(candidate, qualityCap))
+                    .crossfade(crossfadeMillis)
                     .size(effectiveSize)
                     .build()
             }
@@ -588,7 +571,7 @@ private fun FallbackAsyncImage(
                 onState = onState,
             )
         }
-    } else if (showPlaceholder && imageState.retriesLeft <= 0) {
+    } else if (showPlaceholder && syncPlaceholderPainter == null && imageState.retriesLeft <= 0) {
         // Only park on the placeholder once the retry budget is spent; while
         // retries remain, render nothing so the blurHash beneath (or the
         // surrounding surface when there is none — the same look as a load
@@ -610,7 +593,10 @@ private fun ImagePlaceholder(placeholderIcon: ImageVector) {
             imageVector = placeholderIcon,
             contentDescription = stringResource(Res.string.core_ui_image_placeholder),
             modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            // onSurface@0.6, not onSurfaceVariant (V-40): the variant-on-
+            // variant pairing rendered the missing-art glyph near-invisible
+            // — a flat grey void that read as perpetual loading.
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
     }
 }

@@ -1,5 +1,11 @@
 package com.raulshma.jellyplay.feature.book
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+
+import com.raulshma.jellyplay.core.designsystem.theme.fadeTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -21,6 +27,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -281,8 +288,8 @@ internal fun PagedReaderContent(
         )
         AnimatedVisibility(
             visible = state.showControls,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             PagedBottomBar(
@@ -382,12 +389,15 @@ private fun PageTile(
     }
 
     // Double-tap toggle: 1× ↔ 2.5×, animated; the settle effect below
-    // re-rasters once the animation comes to rest.
+    // re-rasters once the animation comes to rest. The scheme is captured
+    // in composable scope (the effect lambda is not) so the settle
+    // collapses under suppression via fadeTweenSpec.
+    val readerMotionScheme = MaterialTheme.motionScheme
     LaunchedEffect(doubleTapZoomToken) {
         if (doubleTapZoomToken == 0) return@LaunchedEffect
         val target = if (zoomState.visual > 1.05f) 1f else DOUBLE_TAP_ZOOM_SCALE
         val animatable = Animatable(zoomState.visual)
-        animatable.animateTo(target, tween(durationMillis = DOUBLE_TAP_ZOOM_ANIM_MS)) {
+        animatable.animateTo(target, fadeTweenSpec(readerMotionScheme, LoopMotionTokens.BOOK_DOUBLE_TAP_ZOOM_MILLIS, FastOutSlowInEasing)) {
             zoomState.setVisual(value)
         }
     }
@@ -486,7 +496,6 @@ private fun PageTile(
 
 /** Double-tap zoom target and its animation length. */
 private const val DOUBLE_TAP_ZOOM_SCALE = 2.5f
-private const val DOUBLE_TAP_ZOOM_ANIM_MS = 220
 
 /** Stillness window that fires a zoom re-raster. */
 private const val ZOOM_SETTLE_MS = 300L

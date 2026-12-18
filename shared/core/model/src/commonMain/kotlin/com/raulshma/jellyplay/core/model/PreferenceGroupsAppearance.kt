@@ -251,4 +251,6 @@ data class AppearanceScreenPreferences(
     val dailyThemeRotationEnabled: Boolean = false,
     /** The scoped icon style for tags / badges / detail chips / activity icons. */
     val iconStyle: IconStyle = IconStyle.LUCIDE,
+    /** Advanced customization bundle (ADR-0024 amendment) — the Theme leaf's Advanced group. */
+    val appearanceCustomization: AppearanceCustomization = AppearanceCustomization(),
 )

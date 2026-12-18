@@ -5,6 +5,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrMediaType
 import com.raulshma.jellyplay.core.model.arr.ArrServerConfig
 import com.raulshma.jellyplay.core.model.arr.ArrServiceKind
 import com.raulshma.jellyplay.core.network.api.ApiException
+import com.raulshma.jellyplay.core.network.config.LongReadTimeoutTag
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -252,6 +253,26 @@ class SonarrApiClientTest {
         val error = result.exceptionOrNull()!! as ApiException
         assertEquals("Connection to Sonarr timed out. The server took too long to respond.", error.message)
         assertTrue(error.isRetryable)
+    }
+
+    @Test
+    fun `searchReleases tags the request with the long read budget`() = runBlocking {
+        var capturedTag: LongReadTimeoutTag? = null
+        val taggingClient = SonarrApiClientImpl(
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    capturedTag = chain.request().tag(LongReadTimeoutTag::class.java)
+                    chain.proceed(chain.request())
+                }
+                .build(),
+        )
+        mockWebServer.enqueue(MockResponse().setBody("[]").setResponseCode(200))
+
+        val result = taggingClient.searchReleases(conn, episodeId = 42, seriesId = null, seasonNumber = null)
+
+        assertTrue(result.isSuccess)
+        assertEquals(ARR_RELEASE_SEARCH_READ_TIMEOUT_SEC, capturedTag?.seconds)
+        assertTrue(mockWebServer.takeRequest().path!!.startsWith("/api/v3/release"))
     }
 
     @Test

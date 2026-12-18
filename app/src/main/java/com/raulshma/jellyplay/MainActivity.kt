@@ -44,6 +44,7 @@ import com.raulshma.jellyplay.core.ui.tv.isTv
 import com.raulshma.jellyplay.di.KoinViewModelFactory
 import com.raulshma.jellyplay.deeplink.IncomingIntentDisposition
 import com.raulshma.jellyplay.deeplink.IncomingIntentRequest
+import com.raulshma.jellyplay.deeplink.shouldDispatchLaunchIntent
 import com.raulshma.jellyplay.feature.shell.LaunchPhase
 import com.raulshma.jellyplay.navigation.JellyPlayApp
 import com.raulshma.jellyplay.shell.AppLockRedirect
@@ -199,8 +200,17 @@ class MainActivity : FragmentActivity() {
         // restoration's skip signal rides the ShellInfra bundle below (an
         // explicit launch destination — shortcut / deep link / shared text /
         // search — is never hijacked by a "resume last watched?" prompt). The
-        // dispatch still runs through the same single classification.
-        val launchDisposition = handleIncomingIntent(intent)
+        // dispatch still runs through the same single classification, but only
+        // a FRESH launch dispatches it (shouldDispatchLaunchIntent): Android
+        // redelivers the original launch intent on every recreate/restore, so
+        // dispatching a restored launch would re-open its deep link (or
+        // re-arm its shortcut/shared-text/search) on every relaunch. The
+        // restored leg still classifies, preserving the explicit-destination
+        // fact above.
+        val launchDisposition = handleIncomingIntent(
+            intent,
+            dispatch = shouldDispatchLaunchIntent(restored = savedInstanceState != null),
+        )
         // Bundled once here (before the splash gate below reads the session
         // coordinator's restore flag) so the shell host's cross-cutting
         // services — the infrastructure providers plus the three shell
@@ -550,7 +560,11 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
+        // No setIntent(intent) here: handleIncomingIntent consumes the
+        // delivery (it replaces the activity intent with an empty one), so
+        // a delivered deep link can never be re-dispatched by a later
+        // recreation — storing it as the activity intent is exactly the
+        // stale-deep-link replay this guards.
         handleIncomingIntent(intent)
     }
 
@@ -560,24 +574,39 @@ class MainActivity : FragmentActivity() {
      * into the shell entry point. Returns the disposition — onCreate feeds it
      * to [ShellInfra]'s `launchedWithExplicitDestination` (the cold-start
      * session restoration's skip signal); onNewIntent ignores it.
+     *
+     * [dispatch] is the consume-once gate ([shouldDispatchLaunchIntent]):
+     * onCreate passes it fresh-only, so a recreated/restored launch still
+     * classifies (the fact above keeps its meaning) but never re-dispatches.
+     * Every delivery is then consumed — the activity intent is replaced
+     * with an empty one, which classifies to None — so a same-process
+     * recreation (`recreate()`) cannot re-dispatch it either; the gate
+     * covers the cross-process leg, where the system redelivers the
+     * original intent regardless of what this instance stored.
      */
-    private fun handleIncomingIntent(intent: Intent?): IncomingIntentDisposition? {
+    private fun handleIncomingIntent(
+        intent: Intent?,
+        dispatch: Boolean = true,
+    ): IncomingIntentDisposition? {
         if (intent == null) return null
         return IncomingIntentRequest.from(intent).classify().also { disposition ->
-            when (disposition) {
-                is IncomingIntentDisposition.Shortcut -> {
-                    viewModel.handleShortcutIntent(disposition)
-                    if (disposition.armsRandomPickOnLaunch) {
-                        KoinPlatform.getKoinOrNull()
-                            ?.getOrNull<com.raulshma.jellyplay.core.data.random.RandomPickerController>()
-                            ?.requestExternalPick()
+            if (dispatch) {
+                when (disposition) {
+                    is IncomingIntentDisposition.Shortcut -> {
+                        viewModel.handleShortcutIntent(disposition)
+                        if (disposition.armsRandomPickOnLaunch) {
+                            KoinPlatform.getKoinOrNull()
+                                ?.getOrNull<com.raulshma.jellyplay.core.data.random.RandomPickerController>()
+                                ?.requestExternalPick()
+                        }
                     }
+                    IncomingIntentDisposition.DeepLink -> viewModel.handleDeepLink(intent)
+                    is IncomingIntentDisposition.SharedText -> viewModel.handleSharedText(disposition.sharedText)
+                    is IncomingIntentDisposition.Search -> viewModel.handleSearchQuery(disposition.query)
+                    IncomingIntentDisposition.None -> Unit
                 }
-                IncomingIntentDisposition.DeepLink -> viewModel.handleDeepLink(intent)
-                is IncomingIntentDisposition.SharedText -> viewModel.handleSharedText(disposition.sharedText)
-                is IncomingIntentDisposition.Search -> viewModel.handleSearchQuery(disposition.query)
-                IncomingIntentDisposition.None -> Unit
             }
+            setIntent(Intent())
         }
     }
 

@@ -15,7 +15,10 @@
     <string name="calendar_filter_series">Series</string>
 
     <!-- Day header -->
-    <string name="calendar_releases_count">%1$d estrenos</string>
+    <plurals name="calendar_releases_count">
+        <item quantity="one">%1$d estreno</item>
+        <item quantity="other">%1$d estrenos</item>
+    </plurals>
 
     <!-- Empty / error -->
     <string name="calendar_empty_title">No hay próximos estrenos</string>

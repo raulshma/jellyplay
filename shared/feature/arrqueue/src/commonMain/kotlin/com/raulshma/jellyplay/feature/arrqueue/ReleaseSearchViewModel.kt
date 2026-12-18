@@ -2,6 +2,7 @@ package com.raulshma.jellyplay.feature.arrqueue
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
+import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.ArrReleaseOperations
 import com.raulshma.jellyplay.core.model.arr.ArrQueueItem
 import com.raulshma.jellyplay.core.model.arr.ArrRelease
@@ -93,6 +94,8 @@ class ReleaseSearchViewModel(
 
     fun dismissGrabDialog() = apply(ReleaseSearchEvent.GrabDismissed)
 
+    fun dismissGrabError() = apply(ReleaseSearchEvent.GrabErrorDismissed)
+
     /**
      * Confirms the pending grab: rejected rows ride `shouldOverride` (the
      * "grab anyway" arm) with the release's own quality prefilled by the
@@ -114,7 +117,11 @@ class ReleaseSearchViewModel(
                         dismiss()
                     },
                     onFailure = { e ->
-                        apply(ReleaseSearchEvent.GrabFailed(e.message))
+                        // Cache-expired throws already carry the actionable
+                        // "search again" text; rawOrNull keeps non-null
+                        // messages verbatim and leaves nulls to the sheet's
+                        // localized unknown-error fallback (GrabPhase.Failed).
+                        apply(ReleaseSearchEvent.GrabFailed(UserErrorMessages.rawOrNull(e)))
                     },
                 )
         }

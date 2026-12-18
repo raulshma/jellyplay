@@ -160,6 +160,7 @@ class FusedRowsRatchetTest {
         "appearance.performance" to AppearancePerformanceRows,
         "appearance.eyeCare" to AppearanceEyeCareRows,
         "appearance.newsletter" to AppearanceNewsletterRows,
+        "appearance.customization" to AppearanceCustomizationRows,
         // performance hub (the master level row + the four expert groups)
         "performance.level" to PerformanceLevelRows,
         "performance.motion" to PerformanceMotionRows,
@@ -205,6 +206,7 @@ class FusedRowsRatchetTest {
         "storage.downloads" to StorageDownloadsRows,
         // security
         "security" to SecurityRowsList,
+        "security.deepLinks" to SecurityDeepLinksRowsList,
         // system
         "system.core" to SystemCoreRows,
         "system.screensaver" to SystemScreensaverRows,

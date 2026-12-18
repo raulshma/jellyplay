@@ -173,6 +173,11 @@ fun PhotoAlbumScreen(
                 blurHash = photo.blurHashes.primary,
                 onClick = memoizedClick,
                 modifier = itemModifier,
+                // Album → viewer shared-element morph (ADR-0025 decision 6):
+                // the same key + tap handoff the PosterCard sources use, so
+                // every photo surface flies into the viewer identically.
+                sharedElementKey = photoSharedElementKey(photo.id),
+                handoffItemId = photo.id,
             )
         }
     }

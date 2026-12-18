@@ -5,6 +5,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.raulshma.jellyplay.core.model.ColorStyle
+import com.raulshma.jellyplay.core.model.ContrastLevel
 
 /** Accent options for the Vector Pop variant. First entry is the default. */
 val VectorPopAccents = listOf(
@@ -21,13 +22,14 @@ val VectorPopAccents = listOf(
  * card borders and zero elevations, so the only scheme override is a true-ink
  * outline role (the generator's soft gray can't carry the signature border).
  */
-fun getVectorPopColorScheme(accent: String, isDark: Boolean): ColorScheme {
+fun getVectorPopColorScheme(accent: String, isDark: Boolean, contrastLevel: ContrastLevel = ContrastLevel.DEFAULT): ColorScheme {
     val accentDef = VectorPopAccents.find { it.id == accent.lowercase() } ?: VectorPopAccents.first()
     return ColorGenerator.generateColorScheme(
         seedColor = if (isDark) accentDef.darkColor else accentDef.lightColor,
         style = ColorStyle.VIBRANT,
         darkTheme = isDark,
         oledMode = false,
+        contrastLevel = contrastLevel,
     ).copy(outline = if (isDark) Color(0xFFD6D6D0) else Color(0xFF141414))
 }
 

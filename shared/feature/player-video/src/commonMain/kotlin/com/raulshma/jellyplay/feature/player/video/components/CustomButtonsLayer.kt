@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,7 +131,7 @@ private fun ButtonStack(
                 shape = RoundedCornerShape(percent = 50),
                 color = Color.Black.copy(alpha = 0.5f),
                 contentColor = Color.White,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                border = LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))),
             ) {
                 Text(
                     text = button.label,

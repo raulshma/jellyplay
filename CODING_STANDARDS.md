@@ -23,6 +23,9 @@ Mechanical invariants are enforced deterministically by test suites rather than 
 - **Keep I/O off the main/composition thread.** Blocking disk, Room, DataStore, or OkHttp calls (including `JellyfinRawRequester` consumers) must dispatch onto `Dispatchers.IO` (injectable for tests), never execute synchronously on the caller's dispatcher or during composition.
 - **Tag heterogeneous lazy lists with `contentType`.** Any `Lazy*` container mixing distinct item layouts should provide `contentType` lambdas so Compose can reuse slots.
 - **Avoid per-recomposition allocations.** Hoist static modifiers/lambdas/derivations or wrap derived computations in `remember(keys)` / `derivedStateOf` when inputs change more frequently than outputs.
+- **Motion is tokens, never literals (ADR-0025).** Animation specs come from `MaterialTheme.motionScheme` or the named motion tokens in designsystem — no `tween`/`spring`/duration literals at call sites (the stage-1 ratchet allowlist only shrinks; growing it means amending ADR-0025). Material built-in components are never overridden for motion; custom components consume tier-2 interaction tokens. Infinite loops exist only as named loop tokens with a declared static fallback.
+- **Suppression is one fold (ADR-0025).** Reduced/performance suppression resolves once (`LocalPerformanceConfig` posture → scheme + guards); call sites never add parallel motion gates. Suppression never applies to functional progress indication or finger-tracked direct manipulation (scrub/drag follows the pointer 1:1, settling on release).
+- **Continuous motion reads in draw phase.** Where a pattern allows (the `detailEntrance` precedent), read animated values inside `graphicsLayer`/draw lambdas rather than recomposing per frame, and keep one animation scalar per screen/list — never per lazy item.
 
 ## Feature-flag retirement & backup compatibility (ADR-0019)
 
@@ -33,7 +36,7 @@ When removing or graduating an experimental feature flag:
 
 ## i18n & Compose string resources
 
-- **Default + 8 locales (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`) stay in parity.** Either translate new strings across all 9 locale files in the change, or scaffold via `./gradlew propagateStrings` when deferring translation. `PENDING` entries still count as missing under `I18nParityRatchetTest`, and its baseline carries only deliberate accepted gaps (see the `baselineMissingKeys` KDoc), so a deferred key fails CI until it is translated or added to `baselineMissingKeys` with a KDoc reference to the tracking issue (https://github.com/raulshma/jellyplay/issues/246).
+- **Default + 8 locales (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `zh`) stay in parity.** Either translate new strings across all 9 locale files in the change, or scaffold via `./gradlew propagateStrings` when deferring translation. `PENDING` entries still count as missing under `I18nParityRatchetTest`, and its baseline carries only deliberate accepted gaps (see the `baselineMissingKeys` KDoc), so a deferred key fails CI until it is translated or added to `baselineMissingKeys` as a deliberate accepted gap recorded in its KDoc.
 - **Mark non-translatable strings explicitly.** Brand names, URLs, acronyms, and proper nouns take `translatable="false"`; intentionally default-locale-only diff keys use the `diff_` prefix.
 - Always verify with `./gradlew checkStrings` after editing `strings*.xml`.
 

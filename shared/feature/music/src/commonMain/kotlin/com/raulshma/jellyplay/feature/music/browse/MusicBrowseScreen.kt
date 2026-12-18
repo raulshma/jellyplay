@@ -82,6 +82,12 @@ fun MusicBrowseScreen(
     onGenreClick: (id: String, name: String) -> Unit,
     onPlaylistClick: (String) -> Unit,
     viewModel: MusicBrowseViewModel = koinViewModel(),
+    /**
+     * Back affordance when this surface was PUSHED or entered cross-mode
+     * (V-42): null at the music tab's own root (the start route), where a
+     * back arrow would be a dead control. The host owns the verdict.
+     */
+    onBack: (() -> Unit)? = null,
 ) {
     val adaptiveInfo = LocalAdaptiveInfo.current
     val isTv = LocalTvMode.current
@@ -101,6 +107,7 @@ fun MusicBrowseScreen(
 
     JellyPlayScreenScaffold(
         title = stringResource(Res.string.music_browse_music),
+        onBack = onBack,
     ) { _ ->
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -110,13 +117,26 @@ fun MusicBrowseScreen(
                 containerColor = MaterialTheme.colorScheme.background,
             ) {
                 tabs.forEachIndexed { index, title ->
+                    val isSelected = pagerState.currentPage == index
                     Tab(
-                        selected = pagerState.currentPage == index,
+                        selected = isSelected,
                         onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
                         text = {
+                            // One line, ellipsized (V-39): five equal tabs on
+                            // a phone made "Albums"/"Playlists" wrap
+                            // mid-word ("Album/s"). Selected reads onSurface
+                            // (not the all-lavender primary wash) so the
+                            // underline + weight carry the state.
                             Text(
                                 text = title,
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         },
                     )

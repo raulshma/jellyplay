@@ -1,4 +1,6 @@
 package com.raulshma.jellyplay.core.ui.components
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.generated.resources.Res
 import com.raulshma.jellyplay.core.ui.generated.resources.core_ui_back
 
@@ -76,11 +78,11 @@ fun rememberScreenBackgroundColorState(
     artworkColor: Color? = null,
     isLightTheme: Boolean = com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme.current,
 ): State<Color> {
-    val themeVariant = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current
+    val appearance = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current
     // Gradient variants (Synthwave, Aurora) paint their own full-bleed background,
     // so the remembered screen background must stay transparent over them.
-    return if (themeVariant.backgroundBrush() != null) {
-        remember(themeVariant) { mutableStateOf(Color.Transparent) }
+    return if (appearance.backgroundBrush() != null) {
+        remember(appearance) { mutableStateOf(Color.Transparent) }
     } else {
         val baseColor = artworkColor
             ?: MaterialTheme.colorScheme.background
@@ -168,8 +170,7 @@ fun JellyPlayScreenScaffold(
 
     val isTv = LocalJellyPlayUi.current.isTv
 
-    val themeVariant = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant.current
-    val variantBrush = themeVariant.backgroundBrush()
+    val variantBrush = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current.backgroundBrush()
     val backgroundModifier = if (variantBrush != null) {
         Modifier.background(variantBrush)
     } else {
@@ -230,10 +231,11 @@ fun JellyPlayScreenScaffold(
 
 @Composable
 private fun ScreenTitle(text: String, isCollapsing: Boolean = false) {
+    val appearance = com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance.current
     Text(
         text = text,
         style = (if (isCollapsing) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleLarge).copy(
-            fontWeight = FontWeight.Bold,
+            fontWeight = appearance.typography.screenTitleWeight,
         ),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
@@ -248,8 +250,12 @@ private fun ScreenTitle(text: String, isCollapsing: Boolean = false) {
  * light themes and erases the icon exactly when there is no artwork behind it
  * (gh-228). Paired with white icon tints; theme-owned `onSurface` chrome
  * (solid-background screens) must not use it.
+ *
+ * Alpha 0.5, not the shipped 0.3: at 0.3 a white glyph over bright artwork
+ * (pale skin tones, sky) measured under the 3:1 non-text contrast floor —
+ * the detail overflow dots all but vanished on light backdrops.
  */
-val ArtworkIconScrim: Color = Color.Black.copy(alpha = 0.3f)
+val ArtworkIconScrim: Color = Color.Black.copy(alpha = 0.5f)
 
 @Composable
 fun CircleBgBackButton(
@@ -382,7 +388,7 @@ fun ScreenEmptyState(
             }
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(8.dp))
-                val actionFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val actionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 androidx.compose.material3.OutlinedButton(
                     onClick = onAction,
                     enabled = !actionLoading,
@@ -401,7 +407,7 @@ fun ScreenEmptyState(
                 }
             }
             if (secondaryActionLabel != null && onSecondaryAction != null) {
-                val secondaryFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val secondaryFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 androidx.compose.material3.TextButton(
                     onClick = onSecondaryAction,
                     modifier = Modifier

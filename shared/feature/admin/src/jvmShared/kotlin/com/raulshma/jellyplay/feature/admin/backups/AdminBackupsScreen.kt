@@ -49,6 +49,7 @@ import com.composables.icons.tabler.outline.Database
 import com.composables.icons.tabler.outline.Refresh
 import com.raulshma.jellyplay.core.model.BackupComponentOptions
 import com.raulshma.jellyplay.core.model.ServerBackup
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
@@ -188,7 +189,12 @@ fun AdminBackupsScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            when (val phase = state.loadPhase) {
+            FadeThroughAnimatedContent(
+                targetState = state.loadPhase,
+                contentKey = { it::class },
+                label = "backups",
+            ) { phase ->
+            when (phase) {
                 AdminBackupsLoadPhase.Loading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
 
                 is AdminBackupsLoadPhase.Failed -> {
@@ -208,9 +214,17 @@ fun AdminBackupsScreen(
                 // unreachable outcome outrank the content exactly as
                 // before), so a refresh never remounts the list.
                 else -> {
-                    when {
-                        !state.isSupported -> unsupportedFace()
-                        state.restorePhase is RestorePhase.ServerUnreachable -> unreachableFace()
+FadeThroughAnimatedContent(
+    targetState = when {
+        !state.isSupported -> "unsupported"
+        state.restorePhase is RestorePhase.ServerUnreachable -> "unreachable"
+        else -> "content"
+    },
+    label = "backupsInner",
+) { extracted ->
+when (extracted) {
+                        "unsupported" -> unsupportedFace()
+                        "unreachable" -> unreachableFace()
                         else -> BackupsContent(
                             state = state,
                             onCreate = { showCreateDialog = true },
@@ -219,7 +233,9 @@ fun AdminBackupsScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+}
                 }
+            }
             }
         }
     }

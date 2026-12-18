@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.playlists
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +74,9 @@ import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.HeaderStatusIndicator
 import com.raulshma.jellyplay.core.ui.components.ImeAlertDialog
+import com.raulshma.jellyplay.core.ui.components.JellyPlayLoadingIndicator
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.LocalNetworkStatus
 import com.raulshma.jellyplay.core.ui.components.clearFloatingNav
 import com.raulshma.jellyplay.core.ui.components.resolveHeaderStatus
@@ -89,6 +93,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 
 /**
  * Standalone playlists route — the deliberate chassis exception among the
@@ -156,11 +161,44 @@ fun PlaylistsScreen(
                 },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                when {
-                    loadErrorText != null && playlists.isEmpty() -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        loadErrorText != null && playlists.isEmpty() -> "error"
+        isLoading && playlists.isEmpty() -> "loading"
+        playlists.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "playlists",
+) { extracted ->
+when (extracted) {
+                    "error" -> {
                         ErrorScreen(
-                            message = loadErrorText,
+                            message = loadErrorText.orEmpty(),
                             onRetry = { viewModel.load() },
+                        )
+                    }
+                    // First load: centered spinner instead of a blank body
+                    // (V-45) — the chassis empty rung used to be the only
+                    // non-error state, so an empty library and a pending
+                    // load rendered identically: nothing.
+                    "loading" -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            JellyPlayLoadingIndicator()
+                        }
+                    }
+                    // Empty library: the chassis empty state with a create
+                    // CTA (V-45/F-A2) — formerly a blank-black body under
+                    // the header + FAB with no explanation.
+                    "empty" -> {
+                        ScreenEmptyState(
+                            icon = MusicCollectionKind.PLAYLISTS.emptyIcon,
+                            title = stringResource(MusicCollectionKind.PLAYLISTS.emptyTitleRes),
+                            actionLabel = stringResource(Res.string.music_new_playlist),
+                            onAction = { viewModel.openCreateDialog() },
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                     else -> {
@@ -190,6 +228,7 @@ fun PlaylistsScreen(
                         }
                     }
                 }
+}
             }
 
             // Command/mutation errors surface as a dismissible banner over
@@ -224,7 +263,7 @@ fun PlaylistsScreen(
                 }
             }
 
-            val newPlaylistFocusState = rememberTvFocusState(focusedScale = 1.05f)
+            val newPlaylistFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
             ExtendedFloatingActionButton(
                 onClick = { viewModel.openCreateDialog() },
                 icon = { Icon(Tabler.Outline.Plus, contentDescription = null) },

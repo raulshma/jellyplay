@@ -23,7 +23,7 @@
     <string name="shortcuts_item_requests_description">请求电影和电视节目。</string>
     <string name="shortcuts_item_newsletters_title">简报</string>
     <string name="shortcuts_item_newsletters_description">最新简报和更新。</string>
-    <string name="shortcuts_item_seerr_description">配置 Seerr 集成。</string>
+    <string name="shortcuts_item_seerr_description">Seerr 服务器、请求和媒体设置。</string>
     <string name="shortcuts_item_activity_queue_title">活动队列</string>
     <string name="shortcuts_item_activity_queue_description">合并的 Radarr/Sonarr 下载队列和管理。</string>
     <string name="shortcuts_item_upcoming_title">即将推出</string>

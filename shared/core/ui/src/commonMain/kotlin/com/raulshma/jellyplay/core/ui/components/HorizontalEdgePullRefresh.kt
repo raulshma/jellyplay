@@ -2,8 +2,6 @@ package com.raulshma.jellyplay.core.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
@@ -42,6 +40,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshHideSpec
+import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshReleaseSpec
+import com.raulshma.jellyplay.core.designsystem.theme.PullRefreshSettleSpec
 import com.raulshma.jellyplay.core.ui.animation.isReducedMotion
 import kotlin.math.abs
 
@@ -164,9 +165,9 @@ fun HorizontalEdgePullRefreshBox(
                     refreshing -> offset.animateReveal(
                         settlePx * if (refreshSideIsStart) 1f else -1f,
                         reducedMotion,
-                        SettleSpring,
+                        PullRefreshSettleSpec,
                     )
-                    wasRefreshing -> offset.animateReveal(0f, reducedMotion, HideSpring)
+                    wasRefreshing -> offset.animateReveal(0f, reducedMotion, PullRefreshHideSpec)
                 }
                 wasRefreshing = refreshing
             }
@@ -191,10 +192,10 @@ fun HorizontalEdgePullRefreshBox(
                     offset.animateReveal(
                         settlePx * if (pulled > 0f) 1f else -1f,
                         reducedMotion,
-                        SettleSpring,
+                        PullRefreshSettleSpec,
                     )
                 } else if (!isRefreshingState.value) {
-                    offset.animateReveal(0f, reducedMotion, ReleaseSpring)
+                    offset.animateReveal(0f, reducedMotion, PullRefreshReleaseSpec)
                 }
             }
     }
@@ -376,15 +377,3 @@ private const val MaxDragRatio = 1.6f
 
 /** The damping on the drag follow — sub-1 so the shift feels elastic, not rigid. */
 private const val DragFollowRatio = 0.62f
-
-/** Release below the threshold: a quick, slightly lively glide home. */
-private val ReleaseSpring = spring<Float>(dampingRatio = 0.8f, stiffness = 350f)
-
-/** Trigger: a gentle, non-bouncy settle into the refresh offset. */
-private val SettleSpring = spring<Float>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow,
-)
-
-/** Refresh done: a slower, softer glide home — the row visibly "lands". */
-private val HideSpring = spring<Float>(dampingRatio = 0.85f, stiffness = 300f)

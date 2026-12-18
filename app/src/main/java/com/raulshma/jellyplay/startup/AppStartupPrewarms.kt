@@ -298,50 +298,62 @@ class AppStartupPrewarms(
                     securityStore.value.firstPersistedSecurity()
                 }
             }
-            // Koin-owned since the player-video migration (the Hilt
-            // javax.inject.Provider fields died with the module flip); still
-            // resolved here, inside the IO launcher, so the font-asset copy +
-            // cache-index open stay off the cold-start critical path.
+            // The splash-gate chain (SessionCoordinator → AuthRepositoryImpl →
+            // base OkHttp client → ClientCertificateManager) and the
+            // independent cache/performance/audio work start concurrently
+            // here, right after the ordered DataStore reads — MainActivity can
+            // demand the coordinator while the rest is still warming. Koin
+            // memoization keeps singleton identity; no start() runs here (the
+            // coordinators arm their collectors from MainViewModel's init).
             coroutineScope {
-                // runCatching stays INSIDE each async so a failed prewarm
-                // neither cancels the sibling nor fails the outer launch —
-                // the same per-call swallow the sequential runCatching chain
-                // had.
-                // FontProvider.prewarm() suspends, so it needs the
-                // cancellation-rethrowing variant; VideoStreamCache.prewarm()
-                // doesn't, so plain runCatching still suffices there.
-                async { runCatchingRethrowingCancellation { fontProvider.value.prewarm() } }
-                async { runCatching { videoStreamCache.value.prewarm() } }
+                async {
+                    okHttpClient.value
+                    authRepository.value
+                    sessionCoordinator.value
+                }
+                async {
+                    // Koin-owned since the player-video migration (the Hilt
+                    // javax.inject.Provider fields died with the module flip);
+                    // still resolved here, inside the IO launcher, so the
+                    // font-asset copy + cache-index open stay off the
+                    // cold-start critical path.
+                    coroutineScope {
+                        // runCatching stays INSIDE each async so a failed
+                        // prewarm neither cancels the sibling nor fails the
+                        // outer launch — the same per-call swallow the
+                        // sequential runCatching chain had.
+                        // FontProvider.prewarm() suspends, so it needs the
+                        // cancellation-rethrowing variant; VideoStreamCache.prewarm()
+                        // doesn't, so plain runCatching still suffices there.
+                        async { runCatchingRethrowingCancellation { fontProvider.value.prewarm() } }
+                        async { runCatching { videoStreamCache.value.prewarm() } }
+                    }
+                    // The performance resolver's own runCatching already
+                    // swallows a broken probe; this outer wrap only keeps a
+                    // cancellation from tearing down the rest of the block.
+                    runCatchingRethrowingCancellation { performanceResolver.value.warm() }
+                    // Plain CONSTRUCTION of the audio manager at t=0, off
+                    // main: the authenticated composition forces
+                    // `audioPlaybackManagerLazy.value` (JellyPlayApp.kt), and
+                    // the 2 s-deferred group below only start()s it — session
+                    // restore usually beats that deferral, so the 14-dep graph
+                    // (Room queue restore included) constructed ON MAIN inside
+                    // first composition. Resolving the lazy here (Koin
+                    // memoization = identity-neutral) moves the construction to
+                    // IO while the documented side-effect free ctor and the
+                    // deferred start() stay exactly where they were.
+                    audioPlaybackManager.value
+                    // Remaining MainViewModel constructor graph warmups —
+                    // side-effect-free ctors, identity-neutral (see the
+                    // parameter comments above).
+                    updateCoordinator.value
+                    whatsNewCoordinator.value
+                    syncPlayOpenCoordinator.value
+                    seerrSecureCredentialsStore.value
+                    arrSecureCredentialsStore.value
+                    subtitleProviderSecureCredentialsStore.value
+                }
             }
-            // The performance resolver's own runCatching already swallows a
-            // broken probe; this outer wrap only keeps a cancellation from
-            // tearing down the rest of the critical block.
-            runCatchingRethrowingCancellation { performanceResolver.value.warm() }
-            // Plain CONSTRUCTION of the audio manager at t=0, off main: the
-            // authenticated composition forces
-            // `audioPlaybackManagerLazy.value` (JellyPlayApp.kt), and the
-            // 2 s-deferred group below only start()s it — session restore
-            // usually beats that deferral, so the 14-dep graph (Room queue
-            // restore included) constructed ON MAIN inside first composition.
-            // Resolving the lazy here (Koin memoization = identity-neutral)
-            // moves the construction to IO while the documented side-effect
-            // free ctor and the deferred start() stay exactly where they were.
-            audioPlaybackManager.value
-            // Same off-main CONSTRUCTION move for the splash-gate chain
-            // (SessionCoordinator → AuthRepositoryImpl → base OkHttp client →
-            // ClientCertificateManager) and the rest of MainViewModel's
-            // constructor graph — see the parameter comments above. No
-            // start() here: the coordinators arm their collectors from
-            // MainViewModel's init, exactly as before.
-            okHttpClient.value
-            authRepository.value
-            sessionCoordinator.value
-            updateCoordinator.value
-            whatsNewCoordinator.value
-            syncPlayOpenCoordinator.value
-            seerrSecureCredentialsStore.value
-            arrSecureCredentialsStore.value
-            subtitleProviderSecureCredentialsStore.value
         }
     }
 

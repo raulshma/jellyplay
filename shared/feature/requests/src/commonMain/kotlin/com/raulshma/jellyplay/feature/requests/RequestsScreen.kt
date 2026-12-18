@@ -47,6 +47,7 @@ import com.composables.icons.tabler.outline.History
 import com.composables.icons.tabler.outline.Inbox
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.seerr.SeerrRequestItem
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
@@ -227,7 +228,11 @@ fun RequestsScreen(
                     onRefresh = { viewModel.loadRequests(refresh = true) },
                     modifier = Modifier.weight(1f),
                 ) {
-                    when (state.listPhase()) {
+                    FadeThroughAnimatedContent(
+                        targetState = state.listPhase(),
+                        label = "requests",
+                    ) { face ->
+                    when (face) {
                         RequestsListPhase.LOADING -> ScreenLoadingState()
                         RequestsListPhase.FAILED -> ErrorScreen(
                             message = state.listFailure() ?: stringResource(Res.string.requests_error_unknown),
@@ -249,6 +254,7 @@ fun RequestsScreen(
                             bottomPadding = bottomPadding,
                             onOpenRequest = { selectedRequestId = it },
                         )
+                    }
                     }
                 }
             }
@@ -512,8 +518,8 @@ private fun RequestsList(
             item {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = state.actionError != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                 ) {
                     state.actionError?.let { error ->
                         Row(

@@ -54,4 +54,5 @@
     <string name="arrqueue_remove_only">Supprimer seulement</string>
     <string name="arrqueue_remove_search">Supprimer et chercher de nouveau</string>
     <string name="arrqueue_blocklist_search">Liste de blocage et recherche</string>
-</resources>
+    <string name="arrqueue_row_options">Options de l’élément de la file d’attente</string>
+    </resources>

@@ -125,10 +125,13 @@ import com.composables.icons.tabler.outline.PlayerPlay
 import com.composables.icons.tabler.outline.Share
 import com.raulshma.jellyplay.core.data.repository.DailyWatchActivity
 import com.raulshma.jellyplay.core.data.repository.HeatmapFilter
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
@@ -451,8 +454,16 @@ fun WatchProgressHeatmapScreen(
         // other phase flows through the else arm, so a refresh never
         // remounts the heatmap content (and its scroll states).
         val phase = state.loadPhase
-        when {
-            phase is WatchProgressHeatmapLoadPhase.Loading -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        phase is WatchProgressHeatmapLoadPhase.Loading && state.dailyActivities.isEmpty() -> "loading"
+        phase is WatchProgressHeatmapLoadPhase.Failed && state.dailyActivities.isEmpty() -> "error"
+        else -> "content"
+    },
+    label = "heatmap",
+) { extracted ->
+when (extracted) {
+            "loading" -> {
                 ScreenLoadingState(
                     message = stringResource(Res.string.insights_loading),
                     modifier = Modifier
@@ -460,10 +471,10 @@ fun WatchProgressHeatmapScreen(
                         .padding(innerPadding),
                 )
             }
-            phase is WatchProgressHeatmapLoadPhase.Failed && state.dailyActivities.isEmpty() -> {
+            "error" -> {
                 val content: @Composable (Modifier) -> Unit = { mod ->
                     ErrorScreen(
-                        message = phase.message,
+                        message = (phase as? WatchProgressHeatmapLoadPhase.Failed)?.message.orEmpty(),
                         onRetry = { viewModel.refresh() },
                         icon = Tabler.Outline.AlertTriangle,
                         modifier = mod.fillMaxSize(),
@@ -485,6 +496,7 @@ fun WatchProgressHeatmapScreen(
             }
             else -> contentFace()
         }
+}
     }
 
     state.selectedDay?.let { dayInfo ->
@@ -540,9 +552,11 @@ private fun StreakStats(
         modifier = modifier.fillMaxWidth(),
         shape = ShapeCache.smooth12,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        border = LocalThemeAppearance.current.bundleBorder(
+            androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            ),
         ),
     ) {
         Row(

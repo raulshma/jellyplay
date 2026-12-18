@@ -44,6 +44,7 @@ import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
 import com.raulshma.jellyplay.core.ui.components.SettingListItem
 import com.raulshma.jellyplay.core.ui.components.SettingToggleItem
+import com.raulshma.jellyplay.core.ui.components.SettingsItemList
 import com.raulshma.jellyplay.core.ui.generated.resources.Res as CoreUiRes
 import com.raulshma.jellyplay.core.ui.generated.resources.core_cancel
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -175,21 +176,23 @@ fun AboutScreen(
                 title = rowTitle(AboutRows.AboutVersion),
                 initiallyExpanded = true,
             ) {
-                SettingInfoItem(
-                    icon = Tabler.Outline.Activity,
-                    title = stringResource(Res.string.settings_version_label),
-                    subtitle = stringResource(Res.string.settings_version_with_build, viewModel.appVersion, viewModel.buildType),
-                )
-                SettingInfoItem(
-                    icon = Tabler.Outline.DeviceMobile,
-                    title = stringResource(Res.string.settings_min_android),
-                    subtitle = viewModel.minSdkInfo,
-                )
-                SettingInfoItem(
-                    icon = Tabler.Outline.DeviceMobile,
-                    title = stringResource(Res.string.settings_target_android),
-                    subtitle = viewModel.targetSdkInfo,
-                )
+                SettingsItemList(total = 3) {
+                    SettingInfoItem(
+                        icon = Tabler.Outline.Activity,
+                        title = stringResource(Res.string.settings_version_label),
+                        subtitle = stringResource(Res.string.settings_version_with_build, viewModel.appVersion, viewModel.buildType),
+                    )
+                    SettingInfoItem(
+                        icon = Tabler.Outline.DeviceMobile,
+                        title = stringResource(Res.string.settings_min_android),
+                        subtitle = viewModel.minSdkInfo,
+                    )
+                    SettingInfoItem(
+                        icon = Tabler.Outline.DeviceMobile,
+                        title = stringResource(Res.string.settings_target_android),
+                        subtitle = viewModel.targetSdkInfo,
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -200,24 +203,26 @@ fun AboutScreen(
                     title = stringResource(Res.string.settings_server_info),
                     initiallyExpanded = true,
                 ) {
-                    SettingInfoItem(
-                        icon = Tabler.Outline.Server,
-                        title = stringResource(Res.string.settings_server_name_label),
-                        subtitle = viewModel.serverName ?: stringResource(Res.string.settings_unknown),
-                        copyableValue = viewModel.serverName,
-                    )
-                    SettingInfoItem(
-                        icon = Tabler.Outline.Server,
-                        title = stringResource(Res.string.settings_server_version_label),
-                        subtitle = viewModel.serverVersion ?: stringResource(Res.string.settings_unknown),
-                        copyableValue = viewModel.serverVersion,
-                    )
-                    SettingInfoItem(
-                        icon = Tabler.Outline.Server,
-                        title = stringResource(Res.string.settings_server_address_label_info),
-                        subtitle = viewModel.serverAddress ?: stringResource(Res.string.settings_unknown),
-                        copyableValue = viewModel.serverAddress,
-                    )
+                    SettingsItemList(total = 3) {
+                        SettingInfoItem(
+                            icon = Tabler.Outline.Server,
+                            title = stringResource(Res.string.settings_server_name_label),
+                            subtitle = viewModel.serverName ?: stringResource(Res.string.settings_unknown),
+                            copyableValue = viewModel.serverName,
+                        )
+                        SettingInfoItem(
+                            icon = Tabler.Outline.Server,
+                            title = stringResource(Res.string.settings_server_version_label),
+                            subtitle = viewModel.serverVersion ?: stringResource(Res.string.settings_unknown),
+                            copyableValue = viewModel.serverVersion,
+                        )
+                        SettingInfoItem(
+                            icon = Tabler.Outline.Server,
+                            title = stringResource(Res.string.settings_server_address_label_info),
+                            subtitle = viewModel.serverAddress ?: stringResource(Res.string.settings_unknown),
+                            copyableValue = viewModel.serverAddress,
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -228,44 +233,46 @@ fun AboutScreen(
                 title = stringResource(Res.string.settings_links),
                 initiallyExpanded = true,
             ) {
-                SettingListItem(
-                    icon = Tabler.Outline.InfoCircle,
-                    title = stringResource(Res.string.settings_changelog),
-                    subtitle = "",
-                    onClick = {
-                        platformIntents.openUrl("https://github.com/raulshma/jellyplay/releases")
-                    },
-                )
-                SettingListItem(
-                    icon = Tabler.Outline.Help,
-                    title = stringResource(Res.string.settings_help_faq),
-                    subtitle = "",
-                    onClick = {
-                        platformIntents.openUrl("https://github.com/raulshma/jellyplay/wiki")
-                    },
-                )
-                SettingListItem(
-                    icon = Tabler.Outline.InfoCircle,
-                    title = stringResource(Res.string.settings_github),
-                    subtitle = "",
-                    onClick = {
-                        platformIntents.openUrl("https://github.com/raulshma/jellyplay")
-                    },
-                )
-                SettingListItem(
-                    icon = Tabler.Outline.License,
-                    title = stringResource(Res.string.settings_license),
-                    subtitle = "",
-                    onClick = {
-                        platformIntents.openUrl("https://www.gnu.org/licenses/gpl-3.0.en.html")
-                    },
-                )
-                SettingListItem(
-                    icon = Tabler.Outline.ExternalLink,
-                    title = stringResource(Res.string.settings_open_source_licenses),
-                    subtitle = "",
-                    onClick = onLicensesClick,
-                )
+                SettingsItemList(total = 5) {
+                    SettingListItem(
+                        icon = Tabler.Outline.InfoCircle,
+                        title = stringResource(Res.string.settings_changelog),
+                        subtitle = "",
+                        onClick = {
+                            platformIntents.openUrl("https://github.com/raulshma/jellyplay/releases")
+                        },
+                    )
+                    SettingListItem(
+                        icon = Tabler.Outline.Help,
+                        title = stringResource(Res.string.settings_help_faq),
+                        subtitle = "",
+                        onClick = {
+                            platformIntents.openUrl("https://github.com/raulshma/jellyplay/wiki")
+                        },
+                    )
+                    SettingListItem(
+                        icon = Tabler.Outline.InfoCircle,
+                        title = stringResource(Res.string.settings_github),
+                        subtitle = "",
+                        onClick = {
+                            platformIntents.openUrl("https://github.com/raulshma/jellyplay")
+                        },
+                    )
+                    SettingListItem(
+                        icon = Tabler.Outline.License,
+                        title = stringResource(Res.string.settings_license),
+                        subtitle = "",
+                        onClick = {
+                            platformIntents.openUrl("https://www.gnu.org/licenses/gpl-3.0.en.html")
+                        },
+                    )
+                    SettingListItem(
+                        icon = Tabler.Outline.ExternalLink,
+                        title = stringResource(Res.string.settings_open_source_licenses),
+                        subtitle = "",
+                        onClick = onLicensesClick,
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -275,6 +282,18 @@ fun AboutScreen(
                 title = stringResource(Res.string.settings_diagnostics),
                 initiallyExpanded = true,
             ) {
+                // Total = the rows emitted below: the optional log-share row,
+                // the two self-update toggles, the optional beta-channel row,
+                // and the two check/dismiss rows behind the enabled toggle.
+                SettingsItemList(
+                    total = (if (settingsCapabilities.supportsLogSharing) 1 else 0) +
+                        if (selfUpdateSupported) {
+                            2 + (if (settingsCapabilities.supportsBetaUpdates) 1 else 0) +
+                                if (viewModel.selfUpdateCheckEnabled) 2 else 0
+                        } else {
+                            0
+                        },
+                ) {
                 // Desktop's LogCollector seam returns null — no log bundle to
                 // share, so the row stays off the surface there.
                 if (settingsCapabilities.supportsLogSharing) {
@@ -379,6 +398,7 @@ fun AboutScreen(
                         )
                     }
                 }
+                } // SettingsItemList
             }
 
             Spacer(Modifier.height(16.dp))

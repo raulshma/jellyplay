@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -91,7 +93,7 @@ private fun DeviceRow(
     device: CastDevice,
     onClick: () -> Unit,
 ) {
-    val focusState = rememberTvFocusState(focusedScale = 1.02f)
+    val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     Row(
         modifier = Modifier
             .fillMaxWidth()

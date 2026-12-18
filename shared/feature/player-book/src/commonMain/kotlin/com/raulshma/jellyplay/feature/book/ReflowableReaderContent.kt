@@ -451,8 +451,8 @@ internal fun ReflowableReaderContent(
         ) {
             AnimatedVisibility(
                 visible = state.showControls,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 // Hot top-bar slices collected HERE — the leaf that renders
                 // them — so a page turn or a timer tick recomposes only this
@@ -566,8 +566,8 @@ internal fun ReflowableReaderContent(
             // bottom-anchored bars would fight for the same edge.
             AnimatedVisibility(
                 visible = state.showControls && selection == null,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
                 // Hot bar slices (location percent, speech state/availability)
                 // collected HERE — the leaf that renders them — so a page turn
@@ -727,8 +727,8 @@ internal fun ReflowableReaderContent(
         // bottom-anchored bars would fight for the same edge.
         AnimatedVisibility(
             visible = state.showControls && selection == null,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             // Hot bar slices (location percent, speech state/availability)

@@ -508,12 +508,18 @@ class SpecDerivedSearchItemsTest {
         // ADR-0017's home split. The hub: three entrance rows + the advanced
         // Fine-tuning group (the former display group's tuning subset, still
         // routed home_settings). The display-main leaf: the mainstream
-        // remainder (28). The Rows & layout leaf: Next Up (6) + layout (5) +
+        // remainder (29). The Rows & layout leaf: Next Up (6) + layout (5) +
         // the curation quartet (4). The Cards & badges leaf: the dozen
         // toggles + the card-chrome trio (15).
         assertEquals(3, HomeHubSearchItems.size)
         assertEquals(8, HomeTuningSearchItems.size)
-        assertEquals(28, HomeDisplayMainSearchItems.size)
+        assertEquals(29, HomeDisplayMainSearchItems.size)
+        // The 29th display-main row is the home_hero_height pref leaf — pin
+        // the member itself, not just the count, so a future row swap that
+        // keeps the size still fails here.
+        assertIs<Route.HomeDisplaySettings>(
+            HomeDisplayMainSearchItems.single { it.id == HomeRows.HomeHeroHeight.id }.route,
+        )
         assertEquals(HomeRows.HomeMode.id, HomeDisplayMainSearchItems.first().id)
         assertEquals(HomeRows.ContinueWatchingClick.id, HomeDisplayMainSearchItems.last().id)
         assertEquals(6, HomeNextUpSearchItems.size)

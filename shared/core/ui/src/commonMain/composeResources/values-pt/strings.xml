@@ -481,33 +481,35 @@
     <string name="core_input_key_7">7</string>
     <string name="core_input_key_8">8</string>
     <string name="core_input_key_9">9</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_ui_seerr_quota_remaining">%1$d of %2$d requests left</string>
-    <string name="core_ui_seerr_quota_resets_in_minutes">Next slot in %1$d min</string>
-    <string name="core_ui_seerr_quota_resets_in_hours">Next slot in %1$d h</string>
-    <string name="core_ui_seerr_quota_resets_in_days">Next slot in %1$d d</string>
-    <string name="core_ui_seerr_quota_reset_now">A slot is available now</string>
-    <string name="core_ui_seerr_quota_exceeded_title">Request quota reached</string>
-    <string name="core_ui_seerr_quota_exceeded_body">You have used all your requests for this period.</string>
-    <string name="core_ui_seerr_tvdb_match_title">TheTVDB match</string>
-    <string name="core_ui_seerr_tvdb_match_body">Seerr could not find this show on TheTVDB. Pick a Sonarr match or enter a TVDB id manually.</string>
+    <string name="core_unwatched_count">%1$d não assistidos</string>
+    <string name="core_ui_seerr_collection_status_requested">Solicitado</string>
+    <string name="core_ui_seerr_upcoming">Próximos</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
+    <string name="core_ui_seerr_quota_remaining">%1$d de %2$d pedidos restantes</string>
+    <string name="core_ui_seerr_quota_resets_in_minutes">Próximo espaço em %1$d min</string>
+    <string name="core_ui_seerr_quota_resets_in_hours">Próximo espaço em %1$d h</string>
+    <string name="core_ui_seerr_quota_resets_in_days">Próximo espaço em %1$d dias</string>
+    <string name="core_ui_seerr_quota_reset_now">Há um espaço disponível agora</string>
+    <string name="core_ui_seerr_quota_exceeded_title">Quota de pedidos atingida</string>
+    <string name="core_ui_seerr_quota_exceeded_body">Utilizou todos os pedidos deste período.</string>
+    <string name="core_ui_seerr_tvdb_match_title">Correspondência TheTVDB</string>
+    <string name="core_ui_seerr_tvdb_match_body">O Seerr não conseguiu encontrar esta série no TheTVDB. Escolha uma correspondência do Sonarr ou introduza um ID do TVDB manualmente.</string>
     <string name="core_ui_seerr_tvdb_manual_hint">TVDB id</string>
-    <string name="core_ui_seerr_tvdb_automatic">Automatic</string>
-    <string name="core_ui_seerr_issue_loading">Loading issues…</string>
-    <string name="core_ui_seerr_issue_none">No issues reported on this title yet</string>
-    <string name="core_ui_seerr_issue_report_new">Report a new issue</string>
-    <string name="core_ui_seerr_issue_season">Season</string>
-    <string name="core_ui_seerr_issue_episode">Episode</string>
-    <string name="core_ui_seerr_issue_message_hint">Describe the problem…</string>
-    <string name="core_ui_seerr_issue_submit">Report issue</string>
-    <string name="core_ui_seerr_issue_sending">Reporting…</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_ui_seerr_collection_loading">Loading collection…</string>
-    <string name="core_ui_seerr_collection_select_all">Select all movies</string>
-    <string name="core_ui_seerr_collection_request">Request movies (%1$d)</string>
-    <string name="core_ui_seerr_collection_status_available">Available</string>
-    <string name="core_ui_seerr_collection_status_pending">Pending</string>
-    <string name="core_ui_seerr_collection_status_processing">Processing</string>
+    <string name="core_ui_seerr_tvdb_automatic">Automático</string>
+    <string name="core_ui_seerr_issue_loading">A carregar problemas…</string>
+    <string name="core_ui_seerr_issue_none">Ainda não foram reportados problemas neste título</string>
+    <string name="core_ui_seerr_issue_report_new">Reportar um novo problema</string>
+    <string name="core_ui_seerr_issue_season">Temporada</string>
+    <string name="core_ui_seerr_issue_episode">Episódio</string>
+    <string name="core_ui_seerr_issue_message_hint">Descreva o problema…</string>
+    <string name="core_ui_seerr_issue_submit">Reportar problema</string>
+    <string name="core_ui_seerr_issue_sending">A reportar…</string>
+    <string name="core_ui_seerr_collection_loading">A carregar a coleção…</string>
+    <string name="core_ui_seerr_collection_select_all">Selecionar todos os filmes</string>
+    <string name="core_ui_seerr_collection_request">Pedir filmes (%1$d)</string>
+    <string name="core_ui_seerr_collection_status_available">Disponível</string>
+    <string name="core_ui_seerr_collection_status_pending">Pendente</string>
+    <string name="core_ui_seerr_collection_status_processing">A processar</string>
 
     <string name="core_ui_see_all">Ver tudo</string>
     <string name="core_ui_seerr_discover_movies">Filmes</string>
@@ -536,4 +538,7 @@
     <string name="releaseSearch_seeders_leechers">%1$d seeders · %2$d leechers</string>
     <string name="arrRelease_grab">Forçar</string>
     <string name="arrRelease_unknown_error">Erro desconhecido</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="releaseSearch_dismiss_error">Dispensar erro</string>
+    <string name="download_sheet_auto_download">Download automático</string>
 </resources>

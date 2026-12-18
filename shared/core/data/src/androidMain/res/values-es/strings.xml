@@ -54,10 +54,10 @@
     <string name="data_download_started">Descarga iniciada</string>
     <string name="data_download_start_failed">No se pudo iniciar la descarga</string>
     <string name="data_series_download_queued">Episodios añadidos a la cola de descarga</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <plurals name="data_auto_download_suggestions">
-            <item quantity="one">%1$d new episode ready to download</item>
-            <item quantity="other">%1$d new episodes ready to download</item>
+            <item quantity="one">%1$d episodio nuevo listo para descargar</item>
+            <item quantity="other">%1$d episodios nuevos listos para descargar</item>
         </plurals>
-    <string name="data_auto_download_suggestions_text">Auto-download is set to ask before downloading. Tap to review.</string>
+    <string name="data_auto_download_suggestions_text">La descarga automática está configurada para preguntar antes de descargar. Toca para revisarlos.</string>
 </resources>

@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaQuickActionScope
 import com.raulshma.jellyplay.core.model.MediaType
@@ -73,6 +74,7 @@ import com.raulshma.jellyplay.core.ui.components.rememberQuickActionIntake
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.model.mediaTypeDisplayNamePlural
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.defaultGridCacheWindow
 import com.raulshma.jellyplay.core.ui.tv.input.onDpadKey
@@ -221,6 +223,7 @@ internal fun FavoritesScreen(
                 }
                 PosterCard(
                     item = item,
+                    sharedElementKey = "poster_${item.id}",
                     imageUrl = remember(item, viewModel.artworkUrls) { viewModel.artworkUrls.poster(item) },
                     blurHash = item.blurHashes.primary,
                     onClick = { onItemClick(item.id, item.mediaType, item.parentId, item.name) },
@@ -282,7 +285,7 @@ private fun MediaTypeFilterRow(
             val interactionSource = remember { MutableInteractionSource() }
             val isPressed by interactionSource.collectIsPressedAsState()
             val scale by animateFloatAsState(
-                targetValue = if (isPressed) 0.95f else 1.0f,
+                targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "filterChipScale_$label",
             )

@@ -26,6 +26,10 @@ fun EntryProviderScope<NavKey>.musicSection(navigator: Navigator) {
             onTrackClick = { trackId -> navigator.navigate(Route.AudioPlayer(trackId)) },
             onGenreClick = { genreId, genreName -> navigator.navigate(Route.GenreDetail(genreId, genreName)) },
             onPlaylistClick = { playlistId -> navigator.navigate(Route.MediaDetail(playlistId)) },
+            // Back arrow only off the start route (V-42): pushed from
+            // Shortcuts in video mode (or any non-start entry) the surface
+            // gets a way back; as the start destination it stays a root tab.
+            onBack = if (navigator.state.startRoute == Route.MusicBrowse) null else ({ navigator.goBack() }),
         )
     }
     entry<Route.Artists> {

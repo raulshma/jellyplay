@@ -2,16 +2,20 @@ package com.raulshma.jellyplay.core.ui.animation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.MotionScheme
-import com.raulshma.jellyplay.core.designsystem.theme.expressiveSlideSpec
+import com.raulshma.jellyplay.core.designsystem.theme.MotionLevel
+import com.raulshma.jellyplay.core.designsystem.theme.NavTransitionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.modalSpringSpec
+import com.raulshma.jellyplay.core.designsystem.theme.sharedAxisSpec
 
 /**
  * Coarse classification of a destination route, used purely to pick a transition.
@@ -36,28 +40,28 @@ enum class NavDirection {
 }
 
 /**
- * The intended transition for a navigation event. Pure enum so the decision logic
- * ([NavTransitionPolicy.kind]) is unit-testable without constructing Compose
- * [EnterTransition]/[ExitTransition] objects or loading the Route hierarchy.
- * [kindToTransition] maps each kind to concrete transition pair.
+ * The intended transition for a navigation event (ADR-0025 decision 4):
+ * Google's canonical Material 3 vocabulary — emphasized shared-axis X for
+ * hierarchical push/pop, fade-through for non-hierarchical destination
+ * changes (tabs), vertical shared-axis for modals, plain fade for
+ * immersive hosts, instant under suppression. Pure enum so the decision
+ * logic ([NavTransitionPolicy.kind]) is unit-testable without constructing
+ * Compose [EnterTransition]/[ExitTransition] objects or loading the Route
+ * hierarchy; [kindToTransition] maps each kind to a concrete transition pair.
  */
 enum class NavTransitionKind {
     /** Fade in/out — ambient & fullscreen (immersive, no spatial distraction). */
     FADE,
-    /** Detail push: fade + slide-in 8% from the right. */
-    DETAIL_PUSH,
-    /** Detail pop: fade + slide-out to the right. */
-    DETAIL_POP,
-    /** Modal push: fade + slide up 15%. */
+    /** Hierarchical push: emphasized shared-axis X enter, partial-axis exit. */
+    SHARED_AXIS_PUSH,
+    /** Hierarchical pop: reverse shared-axis X. */
+    SHARED_AXIS_POP,
+    /** Non-hierarchical change (tab switch): fade-through with a slight scale. */
+    FADE_THROUGH,
+    /** Modal push: vertical shared-axis slide up + fade. */
     MODAL_PUSH,
-    /** Modal pop: fade + slide down. */
+    /** Modal pop: vertical slide down + fade. */
     MODAL_POP,
-    /** Tab switch: fast fade (instant-feeling). */
-    TAB_SWITCH,
-    /** Default forward push: horizontal slide. */
-    DEFAULT_PUSH,
-    /** Default pop: reverse horizontal slide. */
-    DEFAULT_POP,
     /** Reduced motion: instant, no animation. */
     INSTANT,
 }
@@ -98,8 +102,8 @@ interface NavTransitionPolicy {
 
 /**
  * The default (and currently only) policy. Shared by phone and TV since both
- * use the same [MainNavDisplay]. Branch mirrors the intent of the original
- * inline transitionSpec logic but is centralized and testable.
+ * use the same [MainNavDisplay] (TV tempers durations in the mapper, ADR-0025
+ * decision 15); desktop maps the same kinds in its rail scaffold (decision 16).
  */
 object DefaultNavTransitionPolicy : NavTransitionPolicy {
 
@@ -131,112 +135,133 @@ object DefaultNavTransitionPolicy : NavTransitionPolicy {
 
     private fun forwardKind(target: NavRouteClass, initial: NavRouteClass): NavTransitionKind = when {
         target == NavRouteClass.MODAL -> NavTransitionKind.MODAL_PUSH
-        // Tab switch: both endpoints are top-level tabs.
+        // Tab switch: both endpoints are top-level tabs — a
+        // non-hierarchical change, so fade-through (no spatial claim).
         target == NavRouteClass.TOP_LEVEL_TAB && initial == NavRouteClass.TOP_LEVEL_TAB ->
-            NavTransitionKind.TAB_SWITCH
-        target == NavRouteClass.DETAIL || initial == NavRouteClass.DETAIL ->
-            NavTransitionKind.DETAIL_PUSH
-        else -> NavTransitionKind.DEFAULT_PUSH
+            NavTransitionKind.FADE_THROUGH
+        // Detail and default pushes share the one canonical axis — the
+        // bespoke per-class fractions are retired (ADR-0025 decision 4).
+        else -> NavTransitionKind.SHARED_AXIS_PUSH
     }
 
     private fun popKind(target: NavRouteClass, initial: NavRouteClass): NavTransitionKind = when {
         // Popping away from a modal: modal slides down.
         initial == NavRouteClass.MODAL -> NavTransitionKind.MODAL_POP
-        target == NavRouteClass.DETAIL || initial == NavRouteClass.DETAIL ->
-            NavTransitionKind.DETAIL_POP
-        else -> NavTransitionKind.DEFAULT_POP
+        target == NavRouteClass.TOP_LEVEL_TAB && initial == NavRouteClass.TOP_LEVEL_TAB ->
+            NavTransitionKind.FADE_THROUGH
+        else -> NavTransitionKind.SHARED_AXIS_POP
     }
 
-    private fun predictivePopKind(target: NavRouteClass, initial: NavRouteClass): NavTransitionKind = when {
-        target == NavRouteClass.DETAIL || initial == NavRouteClass.DETAIL ->
-            NavTransitionKind.DETAIL_POP
-        else -> NavTransitionKind.DEFAULT_POP
-    }
+    /**
+     * Predictive pop (ADR-0025 decision 5): hierarchical pops return the
+     * spatial pop transform Nav3 scrubs by gesture progress; tab switches
+     * return plain FADE — non-hierarchical hosts do not scrub, and the
+     * fade-through scale must not become a finger-driven spatial claim.
+     * (Ambient/fullscreen already flattened to FADE above.)
+     */
+    private fun predictivePopKind(target: NavRouteClass, initial: NavRouteClass): NavTransitionKind =
+        if (target == NavRouteClass.TOP_LEVEL_TAB && initial == NavRouteClass.TOP_LEVEL_TAB) {
+            NavTransitionKind.FADE
+        } else {
+            popKind(target, initial)
+        }
 }
 
 // ---------------------------------------------------------------------------
-// Expressive spec helpers (used by the mapper below).
+// Canonical mapper (ADR-0025 decisions 3–5, 15–16).
 //
-// The slide/modal specs live in the designsystem theme package
-// (`expressiveSlideSpec()` / `modalSpringSpec()`) so they can be reused by
-// other mappers (e.g. shared-element bounds). MotionScheme is a fixed Material 3
-// interface and cannot be extended with new methods. Under reduced motion the
-// policy returns INSTANT, so these expressive specs never run in that mode.
+// Specs resolve from the designsystem token home, parameterized by the
+// dial [MotionLevel]: fades ride the scheme's effects slots, the X axis
+// rides [sharedAxisSpec], the modal axis rides [modalSpringSpec].
+// [temperFast] swaps both axes to the scheme's fast spatial slot and
+// fades to the fast effects slot — the TV execution tempering (decision
+// 15). Predictive pop returns the same shared-axis pop transform: Nav3
+// scrubs the returned transform by gesture progress (its own default
+// predictive spec ignores the progress Int the same way), so commit and
+// cancel fall out of the platform mechanism (decision 5).
 // ---------------------------------------------------------------------------
 
-/** Fast fade for tab switches — should feel near-instant. */
-private const val TAB_FADE_MS = 200
-
 /**
- * Converts a [NavTransitionKind] to a concrete [NavTransition] using the current
- * [motionScheme] for fade durations + the expressive specs above for spatial
- * motion. Thin and deterministic — all decision logic lives in the policy.
+ * Converts a [NavTransitionKind] to a concrete [NavTransition]. Thin and
+ * deterministic — all decision logic lives in the policy. INSTANT snaps
+ * unconditionally: the kind already means the caller's instant fold
+ * fired (reduced posture OR the `navTransitionsInstant` override), and
+ * the override leg does not reduce the scheme — routing INSTANT through
+ * scheme specs would animate fades for override-only users.
  */
 fun NavTransitionKind.toTransition(
     motionScheme: MotionScheme,
+    level: MotionLevel,
+    temperFast: Boolean = false,
 ): NavTransition {
-    val defaultFade = motionScheme.defaultEffectsSpec<Float>()
-    val fastFade = motionScheme.fastEffectsSpec<Float>()
+    val enterFade = if (temperFast) {
+        motionScheme.fastEffectsSpec<Float>()
+    } else {
+        motionScheme.defaultEffectsSpec<Float>()
+    }
+    val exitFade = motionScheme.fastEffectsSpec<Float>()
+    val axisSpec = if (temperFast) {
+        motionScheme.fastSpatialSpec()
+    } else {
+        sharedAxisSpec(level)
+    }
+    val modalSpec = if (temperFast) {
+        motionScheme.fastSpatialSpec()
+    } else {
+        modalSpringSpec(level)
+    }
 
     return when (this) {
         NavTransitionKind.INSTANT -> NavTransition(
-            enter = fadeIn(tween(durationMillis = 0)),
-            exit = fadeOut(tween(durationMillis = 0)),
+            enter = fadeIn(snap()),
+            exit = fadeOut(snap()),
         )
         NavTransitionKind.FADE -> NavTransition(
-            enter = fadeIn(defaultFade),
-            exit = fadeOut(fastFade),
+            enter = fadeIn(enterFade),
+            exit = fadeOut(exitFade),
         )
-        NavTransitionKind.TAB_SWITCH -> NavTransition(
-            enter = fadeIn(tween(durationMillis = TAB_FADE_MS)),
-            exit = fadeOut(tween(durationMillis = TAB_FADE_MS)),
-        )
-        NavTransitionKind.DETAIL_PUSH -> NavTransition(
-            enter = fadeIn(defaultFade) + slideInHorizontally(
-                initialOffsetX = { it / 12 },
-                animationSpec = expressiveSlideSpec(),
+        NavTransitionKind.FADE_THROUGH -> NavTransition(
+            enter = fadeIn(enterFade) + scaleIn(
+                initialScale = NavTransitionTokens.FADE_THROUGH_SCALE,
+                animationSpec = enterFade,
             ),
-            exit = fadeOut(fastFade),
+            exit = fadeOut(exitFade) + scaleOut(
+                targetScale = NavTransitionTokens.FADE_THROUGH_SCALE,
+                animationSpec = exitFade,
+            ),
         )
-        NavTransitionKind.DETAIL_POP -> NavTransition(
-            enter = fadeIn(defaultFade),
-            exit = fadeOut(fastFade) + slideOutHorizontally(
-                targetOffsetX = { it / 12 },
-                animationSpec = expressiveSlideSpec(),
+        NavTransitionKind.SHARED_AXIS_PUSH -> NavTransition(
+            enter = fadeIn(enterFade) + slideInHorizontally(
+                initialOffsetX = { it },
+                animationSpec = axisSpec,
+            ),
+            exit = fadeOut(exitFade) + slideOutHorizontally(
+                targetOffsetX = { -it / 3 },
+                animationSpec = axisSpec,
+            ),
+        )
+        NavTransitionKind.SHARED_AXIS_POP -> NavTransition(
+            enter = fadeIn(enterFade) + slideInHorizontally(
+                initialOffsetX = { -it / 3 },
+                animationSpec = axisSpec,
+            ),
+            exit = fadeOut(exitFade) + slideOutHorizontally(
+                targetOffsetX = { it },
+                animationSpec = axisSpec,
             ),
         )
         NavTransitionKind.MODAL_PUSH -> NavTransition(
-            enter = fadeIn(defaultFade) + slideInVertically(
-                initialOffsetY = { it / 6 },
-                animationSpec = modalSpringSpec(),
+            enter = fadeIn(enterFade) + slideInVertically(
+                initialOffsetY = { it / 3 },
+                animationSpec = modalSpec,
             ),
-            exit = fadeOut(fastFade),
+            exit = fadeOut(exitFade),
         )
         NavTransitionKind.MODAL_POP -> NavTransition(
-            enter = fadeIn(fastFade),
-            exit = fadeOut(fastFade) + slideOutVertically(
-                targetOffsetY = { it / 6 },
-                animationSpec = modalSpringSpec(),
-            ),
-        )
-        NavTransitionKind.DEFAULT_PUSH -> NavTransition(
-            enter = fadeIn(defaultFade) + slideInHorizontally(
-                initialOffsetX = { it / 8 },
-                animationSpec = expressiveSlideSpec(),
-            ),
-            exit = fadeOut(fastFade) + slideOutHorizontally(
-                targetOffsetX = { -it / 18 },
-                animationSpec = expressiveSlideSpec(),
-            ),
-        )
-        NavTransitionKind.DEFAULT_POP -> NavTransition(
-            enter = fadeIn(defaultFade) + slideInHorizontally(
-                initialOffsetX = { -it / 12 },
-                animationSpec = expressiveSlideSpec(),
-            ),
-            exit = fadeOut(fastFade) + slideOutHorizontally(
-                targetOffsetX = { it / 10 },
-                animationSpec = expressiveSlideSpec(),
+            enter = fadeIn(enterFade),
+            exit = fadeOut(exitFade) + slideOutVertically(
+                targetOffsetY = { it / 3 },
+                animationSpec = modalSpec,
             ),
         )
     }

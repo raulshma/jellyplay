@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +46,7 @@ import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_hide_collection_row
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hide
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_play_collection_in_order
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_more_in_collection_format
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_see_all
@@ -68,6 +72,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun FranchiseCollectionRow(
+    parentId: String,
     collection: DetailUiState.FranchiseCollection,
     bodyContentPad: Dp,
     onPlayCollectionInOrder: (DetailUiState.FranchiseCollection) -> Unit,
@@ -97,8 +102,8 @@ internal fun FranchiseCollectionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(8.dp))
-                val playFocusState = rememberTvFocusState(focusedScale = 1.1f)
-                val hideFocusState = rememberTvFocusState(focusedScale = 1.1f)
+                val playFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+                val hideFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
                 val confirmHaptic = rememberConfirmHaptic()
                 Surface(
                     modifier = Modifier
@@ -116,7 +121,9 @@ internal fun FranchiseCollectionRow(
                     Icon(
                         imageVector = Tabler.Outline.PlayerPlay,
                         contentDescription = stringResource(Res.string.detail_play_collection_in_order),
-                        modifier = Modifier.padding(8.dp).size(20.dp),
+                        // Compact (V-28): the header's three actions were
+                        // squeezing the "More in …" title into an ellipsis.
+                        modifier = Modifier.padding(6.dp).size(18.dp),
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -133,14 +140,28 @@ internal fun FranchiseCollectionRow(
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = ShapeCache.smooth16,
                 ) {
-                    Icon(
-                        imageVector = Tabler.Outline.EyeOff,
-                        contentDescription = stringResource(Res.string.detail_cd_hide_collection_row),
-                        modifier = Modifier.padding(8.dp).size(20.dp),
-                    )
+                    // Visible "Hide" label (V-28) — see the Up Next header;
+                    // the glyph's screen-reader description stays the full
+                    // action name.
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Tabler.Outline.EyeOff,
+                            contentDescription = stringResource(Res.string.detail_cd_hide_collection_row),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.detail_hide),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.semantics { invisibleToUser() },
+                        )
+                    }
                 }
                 Spacer(Modifier.width(4.dp))
-                val seeAllFocusState = rememberTvFocusState(focusedScale = 1.05f)
+                val seeAllFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                 Text(
                     text = stringResource(Res.string.detail_see_all),
                     style = MaterialTheme.typography.labelLarge,
@@ -173,6 +194,7 @@ internal fun FranchiseCollectionRow(
                 val memberImageUrl = remember(member) { urls.poster(member) }
                 PosterCard(
                     item = member,
+                    sharedElementKey = "detail_${parentId}_franchise_${collection.id}_${member.id}",
                     imageUrl = memberImageUrl,
                     onClick = memberClick,
                     modifier = focusModifier.width(franchiseCardWidth),

@@ -13,7 +13,8 @@ import kotlin.system.exitProcess
  *
  * Marks are plain AtomicLong stores (~zero cost, always on). Everything that
  * touches disk or schedules exit is gated behind `jellyplay.perf.*` system
- * properties, so production boots gain nothing but four nanosecond writes:
+ * properties, so production boots gain nothing but a handful of nanosecond
+ * writes:
  *
  *  * `jellyplay.perf.dataDir=<dir>`     — reroute DesktopPaths under [dir]
  *    (surgical override in [DesktopPaths.resolve]; keeps measurements out of
@@ -33,16 +34,18 @@ import kotlin.system.exitProcess
  *
  * Output schema (single compact JSON line each):
  *  * `<logs>/startup-latest.json`: bootNanos/preKoinDoneNanos/koinStartedNanos/
- *    appEntryNanos/firstCompositionNanos/windowShownNanos/firstFrameNanos
- *    (absolute monotonic System.nanoTime, machine-local) plus
- *    preKoinDoneMs/koinStartMs/appEntryMs/firstCompositionMs/windowShownMs/
- *    firstFrameMs deltas relative to bootNanos; unrecorded marks serialize as
- *    null. The pre-Koin mark splits Main's synchronous pre-Koin IO
- *    (paths/lock/drop-file/crash-marker) from the `startKoin` graph-
- *    construction segment, so Koin A/Bs (e.g. eager-singleton changes) aren't
- *    polluted by the IO share; the app-entry and first-composition marks
- *    split the koin→windowShown gap into main()'s post-Koin sync work,
- *    Compose/Skia init + window creation, and the composition itself.
+ *    imageLoaderInstalledNanos/windowPlacementLoadedNanos/
+ *    displayEnumeratedNanos/appEntryNanos/firstCompositionNanos/
+ *    windowShownNanos/firstFrameNanos (absolute monotonic System.nanoTime,
+ *    machine-local) plus matching *Ms deltas relative to bootNanos; unrecorded
+ *    marks serialize as null. The pre-Koin mark splits Main's synchronous
+ *    pre-Koin IO (paths/lock/drop-file/crash-marker) from the `startKoin`
+ *    graph-construction segment, so Koin A/Bs (e.g. eager-singleton changes)
+ *    aren't polluted by the IO share; the image-loader, window-placement and
+ *    display-enumeration marks split the post-Koin synchronous work so a
+ *    dominant segment is attributable without adding work to the boot;
+ *    app-entry and first-composition split Compose/Skia init + window creation
+ *    from the composition itself.
  *  * `<logs>/memory-latest.json`: sampledUptimeMs + used/max heap bytes.
  */
 class DesktopStartupPerf(
@@ -55,6 +58,9 @@ class DesktopStartupPerf(
     private val boot = AtomicLong(bootT0Nanos)
     private val preKoinDone = AtomicLong(MISSING_MARK)
     private val koinStarted = AtomicLong(MISSING_MARK)
+    private val imageLoaderInstalled = AtomicLong(MISSING_MARK)
+    private val windowPlacementLoaded = AtomicLong(MISSING_MARK)
+    private val displayEnumerated = AtomicLong(MISSING_MARK)
     private val appEntry = AtomicLong(MISSING_MARK)
     private val firstComposition = AtomicLong(MISSING_MARK)
     private val windowShown = AtomicLong(MISSING_MARK)
@@ -75,6 +81,24 @@ class DesktopStartupPerf(
 
     fun markKoinStarted() {
         koinStarted.set(System.nanoTime())
+    }
+
+    /** Closes the desktop image-loader installation segment. */
+    fun markImageLoaderInstalled(atNanos: Long = System.nanoTime()) {
+        imageLoaderInstalled.set(atNanos)
+    }
+
+    /** Closes the saved-window-placement load segment. */
+    fun markWindowPlacementLoaded(atNanos: Long = System.nanoTime()) {
+        windowPlacementLoaded.set(atNanos)
+    }
+
+    /**
+     * Closes display enumeration when it runs. Stays [MISSING_MARK] (null in
+     * JSON) when no saved placement exists and screen enumeration is skipped.
+     */
+    fun markDisplayEnumerated(atNanos: Long = System.nanoTime()) {
+        displayEnumerated.set(atNanos)
     }
 
     /** Called immediately before `application {}` — closes main()'s post-Koin
@@ -204,12 +228,18 @@ class DesktopStartupPerf(
                 append("\"bootNanos\":").append(b)
                 append(",\"preKoinDoneNanos\":").append(jsonNumber(preKoinDone.get()))
                 append(",\"koinStartedNanos\":").append(jsonNumber(koinStarted.get()))
+                append(",\"imageLoaderInstalledNanos\":").append(jsonNumber(imageLoaderInstalled.get()))
+                append(",\"windowPlacementLoadedNanos\":").append(jsonNumber(windowPlacementLoaded.get()))
+                append(",\"displayEnumeratedNanos\":").append(jsonNumber(displayEnumerated.get()))
                 append(",\"appEntryNanos\":").append(jsonNumber(appEntry.get()))
                 append(",\"firstCompositionNanos\":").append(jsonNumber(firstComposition.get()))
                 append(",\"windowShownNanos\":").append(jsonNumber(windowShown.get()))
                 append(",\"firstFrameNanos\":").append(jsonNumber(firstFrame.get()))
                 append(",\"preKoinDoneMs\":").append(jsonDeltaMs(b, preKoinDone.get()))
                 append(",\"koinStartMs\":").append(jsonDeltaMs(b, koinStarted.get()))
+                append(",\"imageLoaderInstalledMs\":").append(jsonDeltaMs(b, imageLoaderInstalled.get()))
+                append(",\"windowPlacementLoadedMs\":").append(jsonDeltaMs(b, windowPlacementLoaded.get()))
+                append(",\"displayEnumeratedMs\":").append(jsonDeltaMs(b, displayEnumerated.get()))
                 append(",\"appEntryMs\":").append(jsonDeltaMs(b, appEntry.get()))
                 append(",\"firstCompositionMs\":").append(jsonDeltaMs(b, firstComposition.get()))
                 append(",\"windowShownMs\":").append(jsonDeltaMs(b, windowShown.get()))

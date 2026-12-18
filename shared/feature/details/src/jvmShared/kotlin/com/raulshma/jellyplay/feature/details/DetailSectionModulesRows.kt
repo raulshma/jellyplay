@@ -17,8 +17,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
-import com.raulshma.jellyplay.core.designsystem.theme.detailCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaType
 import com.raulshma.jellyplay.core.model.seerr.SeerrRelatedVideo
@@ -181,13 +181,7 @@ private fun VideosSection(
     // per video per recomposition. includeAurora = false keeps the historical
     // no-border look under Aurora (only the Seerr detail cards glow there).
     // (Family-local decision: the Seerr row renders the shared card borderless.)
-    val themeVariant = LocalThemeVariant.current
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val outlineColor = MaterialTheme.colorScheme.outline
-    val videoCardBorder = remember(themeVariant, primaryColor, secondaryColor, outlineColor) {
-        themeVariant.detailCardBorder(primaryColor, secondaryColor, outlineColor, includeAurora = false)
-    }
+    val videoCardBorder = LocalThemeAppearance.current.rememberDetailCardBorder(includeAurora = false)
     // The local-source badge resolved once (the merged row mixes the two
     // card variants; the badge marks the server-hosted entries). Null under
     // the badges-off pref (the card renders no pill).
@@ -381,6 +375,34 @@ internal object SeerrSimilarSectionModule : DetailSectionModule {
             keyPrefix = "seerr_sim",
             contentType = "seerrSimItem",
             callbacks = scope.callbacks,
+        )
+    }
+}
+
+/**
+ * The SEERR_SECTION_ERROR section module: the load-failure warning rendered
+ * at the very bottom of the body (declared last) when Seerr is connected
+ * and a companion leg failed — the sections themselves admit nothing on
+ * failure, so without this row they would vanish silently.
+ */
+internal object SeerrSectionErrorSectionModule : DetailSectionModule {
+
+    override val kind: DetailSectionKind = DetailSectionKind.SEERR_SECTION_ERROR
+
+    override fun isAdmitted(
+        state: DetailContentState,
+        detail: MediaDetail,
+        showActionButtons: Boolean,
+        showMediaInfo: Boolean,
+    ): Boolean =
+        state.core.isSeerrConnected && !state.core.seerrSectionError.isNullOrBlank()
+
+    @Composable
+    override fun Content(scope: DetailSectionRenderScope) {
+        DetailSeerrSectionErrorSection(
+            delayIndex = kind.delayIndex,
+            state = scope.state,
+            bodyContentPad = scope.bodyContentPad,
         )
     }
 }

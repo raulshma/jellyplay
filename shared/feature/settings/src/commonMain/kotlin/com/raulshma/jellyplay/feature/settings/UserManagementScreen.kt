@@ -1,8 +1,12 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +65,9 @@ import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import androidx.compose.foundation.shape.CircleShape
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_add_user
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_current_user_cd
@@ -97,7 +104,7 @@ fun UserManagementScreen(
     val backgroundColorState = com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState()
 
     val focusRequester = remember { FocusRequester() }
-    val addUserFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val addUserFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
     TvGrabInitialFocus(
         focusRequester = focusRequester,
         itemCount = if (!isLoading) serverUsers.size else 0,
@@ -116,11 +123,19 @@ fun UserManagementScreen(
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                isLoading && serverUsers.isEmpty() -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        isLoading && serverUsers.isEmpty() -> "loading"
+        serverUsers.isEmpty() -> "empty"
+        else -> "content"
+    },
+    label = "userManagement",
+) { extracted ->
+when (extracted) {
+                "loading" -> {
                     com.raulshma.jellyplay.core.ui.components.LoadingScreen()
                 }
-                serverUsers.isEmpty() -> {
+                "empty" -> {
                     ScreenEmptyState(
                         icon = Tabler.Outline.User,
                         title = stringResource(Res.string.settings_no_users),
@@ -130,6 +145,7 @@ fun UserManagementScreen(
                     )
                 }
                 else -> {
+                    val entrance = rememberDetailEntrance()
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -145,17 +161,7 @@ fun UserManagementScreen(
                     ) {
                         itemsIndexed(serverUsers, key = { _, it -> it.id }, contentType = { _, _ -> "user" }) { index, user ->
                             val isCurrentUser = currentUser?.id == user.id
-                            val visible = remember { mutableStateOf(false) }
-                            LaunchedEffect(Unit) { visible.value = true }
-                            AnimatedVisibility(
-                                visible = visible.value,
-                                enter = fadeIn(
-                                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-                                ) + slideInVertically(
-                                    initialOffsetY = { it / 10 },
-                                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                ),
-                            ) {
+                            Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = index)) {
                                 UserManagementCard(
                                     user = user,
                                     isCurrentUser = isCurrentUser,
@@ -185,14 +191,15 @@ fun UserManagementScreen(
                     }
                 }
             }
+}
 
             if (!isTv) {
                 AnimatedVisibility(
                     visible = serverUsers.isNotEmpty(),
                     enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                            slideInVertically(initialOffsetY = { it }),
+                            slideInVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), initialOffsetY = { it }),
                     exit = androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                            androidx.compose.animation.slideOutVertically(targetOffsetY = { it }),
+                            androidx.compose.animation.slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it }),
                     modifier = Modifier.align(Alignment.BottomEnd),
                 ) {
                     ExtendedFloatingActionButton(

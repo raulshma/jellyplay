@@ -92,7 +92,9 @@ class MediaTagStoreImpl(
             stripDigest?.let { this[KEY_STRIP_DIGEST] = it }
         },
         onHydrate = { prefs ->
-            cursor = prefs[KEY_CURSOR] ?: 0L
+            // Cursor is monotonic: never let a stale persisted read
+            // rewind a cursor already advanced before hydration landed.
+            cursor = maxOf(cursor, prefs[KEY_CURSOR] ?: 0L)
             filterRevision = prefs[KEY_FILTER_REVISION]
             stripDigest = prefs[KEY_STRIP_DIGEST]
         },

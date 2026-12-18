@@ -75,11 +75,38 @@ sealed interface ReleaseSearchEvent {
 
     /** The grab failed; [message] is the user-visible failure text (null = localized unknown-error). */
     data class GrabFailed(val message: String?) : ReleaseSearchEvent
+
+    /** The user dismissed the grab-failure banner. */
+    data object GrabErrorDismissed : ReleaseSearchEvent
+}
+
+/**
+ * The grab lifecycle as ONE sealed phase (the sealed-over-parallel-booleans
+ * rule): illegal combinations (grabbing AND failed, in-flight with no
+ * confirm target) are unrepresentable. [InFlight] deliberately RETAINS the
+ * release so the confirm dialog stays mounted with its loading button —
+ * the `BroadcastPhase` precedent (dismiss refused exactly-while-Sending,
+ * `docs/context/state-machines.md`), declared per-site here rather than the
+ * clear-before-dispatch default.
+ */
+@Immutable
+sealed interface GrabPhase {
+    /** No grab pending, in flight, or failed. */
+    data object Idle : GrabPhase
+
+    /** The confirm dialog is open for [release]. */
+    data class Confirming(val release: ArrRelease) : GrabPhase
+
+    /** The confirmed grab is in flight; the dialog stays (loading button). */
+    data class InFlight(val release: ArrRelease) : GrabPhase
+
+    /** The last grab failed; [message] null = localized unknown-error. */
+    data class Failed(val message: String?) : GrabPhase
 }
 
 /**
  * The release sheet's UI state — the pure machine [ReleaseSearchStateMachine]
- * reduces, kept compose-free apart from the [Immutable] marker so jvmTest pins
+ * reduces, kept compose-free apart from the [Immutable] marker so tests pin
  * the transitions directly (the screen's composables keep only the drawing).
  * One instance per opened sheet; closing the sheet discards it.
  */
@@ -90,19 +117,25 @@ data class ReleaseSearchState(
     val sort: ReleaseSort = ReleaseSort.SCORE,
     /** The release row whose rejection reasons are expanded, if any. */
     val infoExpandedGuid: String? = null,
-    /** The release awaiting a grab confirm, if any. */
-    val confirmGrab: ArrRelease? = null,
-    /** True while a confirmed grab is in flight (rows' grab buttons disable). */
-    val grabbing: Boolean = false,
-    /**
-     * The last failed grab's message (null = no failure since the last
-     * attempt; the sheet renders the localized unknown-error string on null),
-     * surfaced above the list until the next attempt.
-     */
-    val grabError: String? = null,
+    /** The grab lifecycle — the ONLY grab-related field (see [GrabPhase]). */
+    val grab: GrabPhase = GrabPhase.Idle,
     /** Client-side "already grabbed / failed" badges keyed by release guid. */
     val historyStatuses: Map<String, ArrReleaseHistoryStatus> = emptyMap(),
 ) {
+    /** The release whose confirm dialog is showing (confirming or in flight). */
+    val confirmGrab: ArrRelease?
+        get() = when (val phase = grab) {
+            is GrabPhase.Confirming -> phase.release
+            is GrabPhase.InFlight -> phase.release
+            else -> null
+        }
+
+    /** True while a confirmed grab is in flight (rows' grab buttons disable). */
+    val grabbing: Boolean get() = grab is GrabPhase.InFlight
+
+    /** The active failure banner's message (null outside [GrabPhase.Failed]). */
+    val grabError: String? get() = (grab as? GrabPhase.Failed)?.message
+
     /** [releases] in [sort] order — the list the sheet renders. */
     val sortedReleases: List<ArrRelease>
         get() = when (sort) {
@@ -132,8 +165,9 @@ val ArrRelease.needsOverride: Boolean get() = !approved
  * - [ReleaseSearchEvent.SearchSucceeded] picks Empty vs Results by row count.
  * - [ReleaseSearchEvent.SearchFailed] picks CacheMiss vs Error by the flag.
  * - Grab events form their own arm: request → confirm dialog, start → dialog
- *   closed + rows disabled, success → row removed (Empty when the last one),
- *   failure → [ReleaseSearchState.grabError] with the list intact.
+ *   STAYS with its loading button (rows disabled behind it), success → dialog
+ *   closed + row removed (Empty when the last one), failure → dialog closed +
+ *   [GrabPhase.Failed] banner with the list intact.
  */
 object ReleaseSearchStateMachine {
 
@@ -144,10 +178,12 @@ object ReleaseSearchStateMachine {
             phase = if (event.releases.isEmpty()) ReleaseSearchPhase.Empty else ReleaseSearchPhase.Results,
             releases = event.releases,
             historyStatuses = event.history,
+            grab = GrabPhase.Idle,
         )
 
         is ReleaseSearchEvent.SearchFailed -> state.copy(
             phase = if (event.cacheMiss) ReleaseSearchPhase.CacheMiss else ReleaseSearchPhase.Error(event.message),
+            grab = GrabPhase.Idle,
         )
 
         is ReleaseSearchEvent.SortSelected -> state.copy(sort = event.sort)
@@ -156,28 +192,38 @@ object ReleaseSearchStateMachine {
             infoExpandedGuid = if (state.infoExpandedGuid == event.guid) null else event.guid,
         )
 
-        is ReleaseSearchEvent.GrabRequested -> state.copy(confirmGrab = event.release, grabError = null)
+        is ReleaseSearchEvent.GrabRequested -> state.copy(grab = GrabPhase.Confirming(event.release))
 
-        is ReleaseSearchEvent.GrabDismissed -> state.copy(confirmGrab = null)
+        // A grab in flight owns the dialog (the BroadcastPhase precedent):
+        // dismiss is refused exactly-while-InFlight so the user keeps the
+        // loading state — and its outcome — in view.
+        is ReleaseSearchEvent.GrabDismissed -> when (state.grab) {
+            is GrabPhase.Confirming -> state.copy(grab = GrabPhase.Idle)
+            else -> state
+        }
 
-        is ReleaseSearchEvent.GrabStarted -> state.copy(
-            confirmGrab = null,
-            grabbing = true,
-            grabError = null,
-        )
+        // Confirming → InFlight (the dialog STAYS, loading button spinning);
+        // a start with nothing confirming is structurally impossible from
+        // the holders and defensively no-ops.
+        is ReleaseSearchEvent.GrabStarted -> when (val phase = state.grab) {
+            is GrabPhase.Confirming -> state.copy(grab = GrabPhase.InFlight(phase.release))
+            else -> state
+        }
 
         is ReleaseSearchEvent.GrabSucceeded -> {
             val remaining = state.releases.filterNot { it.guid == event.release.guid }
             state.copy(
                 releases = remaining,
-                grabbing = false,
+                grab = GrabPhase.Idle,
                 phase = if (remaining.isEmpty()) ReleaseSearchPhase.Empty else ReleaseSearchPhase.Results,
             )
         }
 
-        is ReleaseSearchEvent.GrabFailed -> state.copy(
-            grabbing = false,
-            grabError = event.message,
-        )
+        is ReleaseSearchEvent.GrabFailed -> state.copy(grab = GrabPhase.Failed(event.message))
+
+        is ReleaseSearchEvent.GrabErrorDismissed -> when (state.grab) {
+            is GrabPhase.Failed -> state.copy(grab = GrabPhase.Idle)
+            else -> state
+        }
     }
 }

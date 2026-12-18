@@ -161,6 +161,8 @@ data class HomeUiState(
     val homeHeroEnabled: Boolean = true,
     /** The hero block's presentation (`home_hero_style` pref mirror). */
     val homeHeroStyle: com.raulshma.jellyplay.core.model.HomeHeroStyle = com.raulshma.jellyplay.core.model.HomeHeroStyle.CAROUSEL,
+    /** The hero's height scale (`home_hero_height` pref mirror). Default COMPACT. */
+    val homeHeroHeight: com.raulshma.jellyplay.core.model.HomeHeroHeight = com.raulshma.jellyplay.core.model.HomeHeroHeight.COMPACT,
     /** The SLIDESHOW auto-advance pacing in seconds (`home_hero_slideshow_interval_sec` mirror). */
     val homeHeroSlideshowIntervalSec: Int = 8,
     val homeBackdropEnabled: Boolean = true,

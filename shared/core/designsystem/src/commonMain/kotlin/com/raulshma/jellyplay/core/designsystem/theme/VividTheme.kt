@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import com.raulshma.jellyplay.core.model.ColorStyle
+import com.raulshma.jellyplay.core.model.ContrastLevel
 
 /** Accent options for the Vivid variant. First entry is the default. */
 val VividAccents = listOf(
@@ -22,13 +23,14 @@ val VividAccents = listOf(
  * luminance). [ColorStyle.VIBRANT] boosts saturation and spins tertiary +120°
  * for the two-tone energy the variant is named for.
  */
-fun getVividColorScheme(accent: String, isDark: Boolean): ColorScheme {
+fun getVividColorScheme(accent: String, isDark: Boolean, contrastLevel: ContrastLevel = ContrastLevel.DEFAULT): ColorScheme {
     val accentDef = VividAccents.find { it.id == accent.lowercase() } ?: VividAccents.first()
     return ColorGenerator.generateColorScheme(
         seedColor = if (isDark) accentDef.darkColor else accentDef.lightColor,
         style = ColorStyle.VIBRANT,
         darkTheme = isDark,
         oledMode = false,
+        contrastLevel = contrastLevel,
     )
 }
 

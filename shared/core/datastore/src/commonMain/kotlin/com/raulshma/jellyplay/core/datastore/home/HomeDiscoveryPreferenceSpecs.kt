@@ -15,6 +15,7 @@ import com.raulshma.jellyplay.core.model.DiscoverRowConfig
 import com.raulshma.jellyplay.core.model.HomeCardScale
 import com.raulshma.jellyplay.core.model.HomeCwProgressStyle
 import com.raulshma.jellyplay.core.model.HomeDiscoverPattern
+import com.raulshma.jellyplay.core.model.HomeHeroHeight
 import com.raulshma.jellyplay.core.model.HomeHeroStyle
 import com.raulshma.jellyplay.core.model.HomeLayoutPreset
 import com.raulshma.jellyplay.core.model.HomeMode
@@ -222,6 +223,21 @@ object HomeDiscoveryPreferenceSpecs {
             subtitleKey = "ss_home_hero_style_subtitle",
             categoryKey = "ss_cat_home",
             keywords = listOf("hero", "style", "carousel", "slideshow", "detailed", "slider", "layout", "banner"),
+            routeKind = ROUTE_HOME_DISPLAY_SETTINGS,
+        ),
+    )
+
+    /** The hero's height scale over the adaptive base (COMPACT is the decreased shipped height). */
+    val HOME_HERO_HEIGHT: PreferenceSpec<HomeHeroHeight> = PreferenceSpec.enumRow(
+        keyName = "home_hero_height",
+        default = HomeHeroHeight.COMPACT,
+        resetCategory = PreferenceResetCategory.HOME_DISCOVERY,
+        search = PreferenceSearchSpec(
+            id = "home_hero_height",
+            titleKey = "ss_home_hero_height_title",
+            subtitleKey = "ss_home_hero_height_subtitle",
+            categoryKey = "ss_cat_home",
+            keywords = listOf("hero", "height", "size", "banner", "compact", "large", "tall", "home"),
             routeKind = ROUTE_HOME_DISPLAY_SETTINGS,
         ),
     )
@@ -1547,6 +1563,7 @@ object HomeDiscoveryPreferenceSpecs {
         HOME_MODE,
         HOME_HERO_ENABLED,
         HOME_HERO_STYLE,
+        HOME_HERO_HEIGHT,
         HOME_HERO_SLIDESHOW_INTERVAL_SEC,
         HOME_HERO_VIDEO_ENABLED,
         HOME_HERO_VIDEO_TV_ENABLED,
@@ -1730,6 +1747,13 @@ object HomeDiscoveryPreferenceSpecs {
             set = { s, v -> s.copy(homeHeroStyle = v) },
             readForUser = { _, prefs, userId -> HOME_HERO_STYLE.readEnumForUser(prefs, userId) },
             writeForUser = { prefs, userId, v -> prefs[HOME_HERO_STYLE.rawUserKey(userId)] = v.name },
+        ),
+        HomeDiscoverySliceRow(
+            spec = HOME_HERO_HEIGHT,
+            get = { it.homeHeroHeight },
+            set = { s, v -> s.copy(homeHeroHeight = v) },
+            readForUser = { _, prefs, userId -> HOME_HERO_HEIGHT.readEnumForUser(prefs, userId) },
+            writeForUser = { prefs, userId, v -> prefs[HOME_HERO_HEIGHT.rawUserKey(userId)] = v.name },
         ),
         HomeDiscoverySliceRow(
             spec = HOME_HERO_SLIDESHOW_INTERVAL_SEC,
@@ -2281,6 +2305,7 @@ object HomeDiscoveryPreferenceSpecs {
         HOME_MODE.searchEntry(),
         HOME_HERO_ENABLED.searchEntry(),
         HOME_HERO_STYLE.searchEntry(),
+        HOME_HERO_HEIGHT.searchEntry(),
         HOME_HERO_SLIDESHOW_INTERVAL_SEC.searchEntry(),
         HOME_HERO_VIDEO_ENABLED.searchEntry(),
         HOME_HERO_VIDEO_TV_ENABLED.searchEntry(),

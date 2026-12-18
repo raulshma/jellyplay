@@ -19,6 +19,11 @@ fun ImageUrlProvider.musicArtUrl(itemId: String): String =
  * [ImageUrlProvider.MUSIC_MAX_WIDTH] contract, with the item's own Primary
  * tag carried as the `?tag=` cache-buster (own-id target preserved — track
  * rows keep resolving through the track id exactly as before).
+ *
+ * No Primary tag → "" (V-40): the untagged URL 404s on the server, and the
+ * 404 parked every tag-less artist/album on a grey void (blurhash or the
+ * faint placeholder) instead of the card's initial-letter fallback. An
+ * empty url lets MediaImage's no-art path render the card's own fallback.
  */
 fun ArtworkUrls.musicArtUrl(item: MediaItem): String =
-    poster(item, maxWidth = ImageUrlProvider.MUSIC_MAX_WIDTH)
+    if (item.imageTags.primary == null) "" else poster(item, maxWidth = ImageUrlProvider.MUSIC_MAX_WIDTH)

@@ -4,7 +4,18 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.raulshma.jellyplay.core.datastore.TestDataStoreProvider
+import com.raulshma.jellyplay.core.model.AppearanceCustomization
 import com.raulshma.jellyplay.core.model.AppFontScale
+import com.raulshma.jellyplay.core.model.BorderStylePreference
+import com.raulshma.jellyplay.core.model.ChipSelectionPreference
+import com.raulshma.jellyplay.core.model.CornerRadiusPreference
+import com.raulshma.jellyplay.core.model.ElevationPreference
+import com.raulshma.jellyplay.core.model.MonoValuesPreference
+import com.raulshma.jellyplay.core.model.MotionStylePreference
+import com.raulshma.jellyplay.core.model.PanelStylePreference
+import com.raulshma.jellyplay.core.model.PrimaryFillPreference
+import com.raulshma.jellyplay.core.model.SpacingScalePreference
+import com.raulshma.jellyplay.core.model.TitleWeightPreference
 import com.raulshma.jellyplay.core.model.ColorBlindMode
 import com.raulshma.jellyplay.core.model.ColorStyle
 import com.raulshma.jellyplay.core.model.ContrastLevel
@@ -48,6 +59,52 @@ class AppearanceStoreTest {
             store = AppearanceStore(dataStore, scope)
             store.appearance.first()
         }
+    }
+
+    @Test
+    fun `appearance customization defaults to the variant defaults`() = runTest {
+        val slice = store.appearance.first()
+        assertEquals(AppearanceCustomization(), slice.appearanceCustomization())
+        assertEquals(CornerRadiusPreference.VARIANT_DEFAULT, slice.appearanceCornerRadius)
+        assertEquals(BorderStylePreference.VARIANT_DEFAULT, slice.appearanceBorderStyle)
+        assertEquals(PanelStylePreference.VARIANT_DEFAULT, slice.appearancePanelStyle)
+        assertEquals(SpacingScalePreference.VARIANT_DEFAULT, slice.appearanceSpacingScale)
+        assertEquals(ElevationPreference.VARIANT_DEFAULT, slice.appearanceElevation)
+        assertEquals(ChipSelectionPreference.VARIANT_DEFAULT, slice.appearanceChipSelection)
+        assertEquals(MotionStylePreference.VARIANT_DEFAULT, slice.appearanceMotionStyle)
+        assertEquals(MonoValuesPreference.VARIANT_DEFAULT, slice.appearanceMonoValues)
+        assertEquals(TitleWeightPreference.VARIANT_DEFAULT, slice.appearanceTitleWeight)
+        assertEquals(PrimaryFillPreference.VARIANT_DEFAULT, slice.appearancePrimaryFill)
+    }
+
+    @Test
+    fun `appearance customization writes through and restores`() = runTest {
+        val custom = AppearanceCustomization(
+            cornerRadius = CornerRadiusPreference.TIGHT,
+            borderStyle = BorderStylePreference.HAIRLINE,
+            panelStyle = PanelStylePreference.FLAT,
+            spacingScale = SpacingScalePreference.ROOMY,
+            elevation = ElevationPreference.FLAT,
+            chipSelection = ChipSelectionPreference.SURFACE_STEP,
+            motionStyle = MotionStylePreference.INSTANT,
+            monoValues = MonoValuesPreference.ON,
+            titleWeight = TitleWeightPreference.MEDIUM,
+            primaryFill = PrimaryFillPreference.NEUTRAL,
+        )
+        store.setAppearanceCustomization(custom)
+        val slice = store.appearance.first()
+        assertEquals(custom, slice.appearanceCustomization())
+        // Restore path (backup) carries the same bundle through the slice rows.
+        val raw = dataStore.data.first()
+        val restored = store.read(raw)
+        assertEquals(custom, restored.appearanceCustomization())
+        // Resetting one field back still writes the whole bundle atomically.
+        store.setAppearanceCustomization(custom.copy(cornerRadius = CornerRadiusPreference.VARIANT_DEFAULT))
+        assertEquals(
+            CornerRadiusPreference.VARIANT_DEFAULT,
+            store.appearance.first().appearanceCornerRadius,
+        )
+        assertEquals(ElevationPreference.FLAT, store.appearance.first().appearanceElevation)
     }
 
     @Test

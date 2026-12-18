@@ -54,6 +54,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.components.JellyPlayScreenScaffold
+import com.raulshma.jellyplay.core.ui.components.ScreenEmptyState
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.ui.image.MediaImage
@@ -73,6 +74,7 @@ import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmark
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_edit_time
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_edit_title
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_empty
+import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_empty_title
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_merge_duplicates
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_offset_hint
 import com.raulshma.jellyplay.feature.details.generated.resources.video_bookmarks_offset_seconds
@@ -193,11 +195,15 @@ fun VideoBookmarksScreen(
 
                 if (state.visibleRows.isEmpty()) {
                     item(key = "video-bookmarks-empty") {
-                        Text(
-                            text = stringResource(Res.string.video_bookmarks_empty),
-                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 24.dp),
+                        // Centered empty state (V-10), matching the other
+                        // library empty states instead of bare top-left text.
+                        ScreenEmptyState(
+                            icon = Tabler.Outline.Bookmark,
+                            title = stringResource(Res.string.video_bookmarks_empty_title),
+                            description = stringResource(Res.string.video_bookmarks_empty),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
                         )
                     }
                 } else {

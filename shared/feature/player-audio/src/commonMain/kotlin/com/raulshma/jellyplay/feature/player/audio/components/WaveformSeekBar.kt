@@ -38,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.sin
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.isMotionSuppressed
 import com.raulshma.jellyplay.core.ui.components.formatDurationMsNoHours
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
@@ -67,7 +69,12 @@ fun WaveformSeekBar(
     // Pause freezes the wave at its last phase rather than snapping back to 0,
     // so the paused waveform keeps the shape the user was just hearing.
     val phaseState = remember { mutableFloatStateOf(0f) }
-    val isAnimating = isPlaying || isDragging
+    // Decision 13: the scrolling phase is a decorative loop — under the
+    // reduced posture it freezes at the last phase (static wave shape)
+    // like every other loop token; seek/drag progress below is functional
+    // (decision 12/17) and keeps tracking.
+    val reducedMotion = isMotionSuppressed()
+    val isAnimating = (isPlaying || isDragging) && !reducedMotion
     LaunchedEffect(isAnimating) {
         if (!isAnimating) return@LaunchedEffect
         var lastPhaseUpdateNanos = 0L
@@ -79,7 +86,7 @@ fun WaveformSeekBar(
                 // the frame timestamp, so motion is unchanged — just stepped.
                 if (nanoTime - lastPhaseUpdateNanos >= MIN_PHASE_UPDATE_INTERVAL_NS) {
                     lastPhaseUpdateNanos = nanoTime
-                    phaseState.floatValue = ((nanoTime / 1_000_000f) % 2000f) / 2000f * (2 * PI).toFloat()
+                    phaseState.floatValue = ((nanoTime / 1_000_000f) % LoopMotionTokens.WAVEFORM_PHASE_MILLIS) / LoopMotionTokens.WAVEFORM_PHASE_MILLIS * (2 * PI).toFloat()
                 }
             }
         }
@@ -184,13 +191,19 @@ fun WaveformSeekBar(
                             drawPath(wavePath, color = activeColor, style = waveStroke)
                         }
 
-                        val dotY = centerY + amplitude * sin(
-                            (clamped * WAVE_FREQUENCY * 2 * PI + phaseState.floatValue).toFloat()
-                        ).toFloat()
+                        // Thumb clamped inside the track and centered on the
+                        // wave's midline (V-44): at progress ~0 the raw
+                        // center sat ON the left edge (half-clipped blob)
+                        // and riding the sine made it read as a droplet.
+                        val knobRadius = strokeWidthPx * 1.8f
+                        val knobX = progressX.coerceIn(
+                            knobRadius,
+                            (width - knobRadius).coerceAtLeast(knobRadius),
+                        )
                         drawCircle(
                             color = activeColor,
-                            radius = strokeWidthPx * 1.8f,
-                            center = Offset(progressX, dotY),
+                            radius = knobRadius,
+                            center = Offset(knobX, centerY),
                         )
                     }
                 },

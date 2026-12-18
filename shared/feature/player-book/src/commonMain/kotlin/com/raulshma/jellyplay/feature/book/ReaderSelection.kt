@@ -1,5 +1,8 @@
 package com.raulshma.jellyplay.feature.book
 
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,10 +95,14 @@ private fun AnnotationColorDots(
                 modifier = Modifier
                     .size(if (isSelected) 26.dp else 20.dp)
                     .background(color.swatch(), CircleShape)
-                    .border(
-                        width = if (isSelected) 2.dp else 0.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                        shape = CircleShape,
+                    .appearanceBorder(
+                        LocalThemeAppearance.current.bundleBorder(
+                            androidx.compose.foundation.BorderStroke(
+                                width = if (isSelected) 2.dp else 0.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                            ),
+                        ),
+                        CircleShape,
                     )
                     .clickable { onSelect(color) },
             )

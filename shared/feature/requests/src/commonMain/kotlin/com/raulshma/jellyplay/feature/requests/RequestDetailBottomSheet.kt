@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.requests
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -23,7 +25,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Adjustments
 import com.composables.icons.tabler.outline.Check
+import com.composables.icons.tabler.outline.DownloadOff
 import com.composables.icons.tabler.outline.ExternalLink
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.Trash
@@ -121,6 +127,9 @@ fun RequestDetailBottomSheet(
     val requestStatus = request.status
     val deleteConfirm = rememberInlineConfirm(request.id)
     val removeFromServiceConfirm = rememberInlineConfirm(request.id)
+    // Overview expand-on-tap (V-49): the synopsis was permanently ellipsized
+    // at 3 lines with no way to read the rest.
+    var overviewExpanded by remember(request.id) { mutableStateOf(false) }
     val mediaStatus = remember(request.is4k, request.media.status, request.media.status4k) {
         request.effectiveMediaStatus()
     }
@@ -225,8 +234,9 @@ fun RequestDetailBottomSheet(
                     text = mediaInfo!!.overview!!,
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant,
-                    maxLines = 3,
+                    maxLines = if (overviewExpanded) Int.MAX_VALUE else 3,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable { overviewExpanded = !overviewExpanded },
                 )
             }
 
@@ -410,12 +420,19 @@ fun RequestDetailBottomSheet(
                     // the media as removable (canRemove). It is intentionally NOT
                     // gated on request status: a user may want to remove the
                     // download files even while a request is still pending.
+                    //
+                    // Hierarchy (V-49): this deletes the downloaded FILES
+                    // (the wider blast radius), so it carries the filled
+                    // error treatment + a distinct icon; "Delete Request"
+                    // above deletes only the request record and stays
+                    // outlined. The twin identical salmon outlines gave the
+                    // two scopes no visual rank.
                     if (request.canRemove) {
                         val serviceLabel = stringResource(
                             if (request.kind == SeerrMediaKind.MOVIE) Res.string.requests_service_radarr
                             else Res.string.requests_service_sonarr
                         )
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = {
                                 if (removeFromServiceConfirm.isConfirming) removeFromServiceConfirm.confirm(onRemoveFromService)
                                 else removeFromServiceConfirm.arm()
@@ -424,11 +441,12 @@ fun RequestDetailBottomSheet(
                                 .fillMaxWidth()
                                 .focusIndicator(),
                             shape = ShapeCache.smooth12,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = colorScheme.error,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colorScheme.errorContainer,
+                                contentColor = colorScheme.onErrorContainer,
                             ),
                         ) {
-                            Icon(Tabler.Outline.Trash, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Tabler.Outline.DownloadOff, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 stringResource(

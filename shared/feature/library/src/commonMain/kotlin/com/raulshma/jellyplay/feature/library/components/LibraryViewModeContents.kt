@@ -193,7 +193,12 @@ internal fun LibraryThumbContent(
                     progressPercent = itemProgress ?: 0f,
                     blurHash = item.blurHashes.backdrop ?: item.blurHashes.primary,
                     modifier = Modifier,
-                    sharedElementKey = "poster_${item.id}",
+                    // Decision 6: the thumb shows the BACKDROP when one
+                    // exists (16:9) — morphing that into the portrait
+                    // detail poster would be a wrong morph. Key only the
+                    // poster-artwork case; backdrop thumbs fall back to
+                    // the shared-axis nav transition.
+                    sharedElementKey = if (item.blurHashes.backdrop != null) null else "poster_${item.id}",
                 )
             }
         }
@@ -266,7 +271,10 @@ internal fun LibraryGridContent(
                     showProgress = itemProgress != null && itemProgress > 0f,
                     progressPercent = itemProgress ?: 0f,
                     blurHash = cardImage.blurHash,
-                    sharedElementKey = "poster_${item.id}",
+                    // Own-poster only (see PosterCardImage.showsItemOwnPoster):
+                    // series-art episode/season cards fall back to the
+                    // shared-axis transition, never a wrong morph.
+                    sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
                     photoFolderChildImageUrls = photoFolderChildImageUrls,
                     showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                     modifier = Modifier,
@@ -379,7 +387,7 @@ internal fun LibraryMasonryContent(
                         showProgress = itemProgress != null && itemProgress > 0f,
                         progressPercent = itemProgress ?: 0f,
                         blurHash = cardImage.blurHash,
-                        sharedElementKey = "poster_${item.id}",
+                        sharedElementKey = if (cardImage.showsItemOwnPoster) "poster_${item.id}" else null,
                         showEpisodeSeriesBadge = cardImage.showSeriesBadge,
                     )
                 }

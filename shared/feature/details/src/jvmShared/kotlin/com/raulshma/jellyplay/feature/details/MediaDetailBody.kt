@@ -1,6 +1,9 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,9 +64,10 @@ import com.composables.icons.tabler.outline.Star
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.raulshma.jellyplay.core.data.util.ArtworkUrls
-import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeVariant
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
-import com.raulshma.jellyplay.core.designsystem.theme.detailCardBorder
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailCardBorder
 import com.raulshma.jellyplay.core.model.MediaDetail
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.MediaType
@@ -75,6 +80,7 @@ import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
 import com.raulshma.jellyplay.core.ui.adaptive.detailBodyMaxWidth
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.EpisodeWatchedTag
 import com.raulshma.jellyplay.core.ui.components.ExpandableText
 import com.raulshma.jellyplay.core.ui.components.PosterCard
@@ -89,6 +95,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_episode_play
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_cd_hide_up_next
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_hide
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_more_like_this_on_device
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_cast_crew
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_section_chapters
@@ -113,19 +120,15 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 
 /**
- * Shared entrance-reveal progress (0f → 1f) for the whole detail body.
- *
- * Previously each [FadingItem] and [StaggeredDetailSection] ran its own
- * `LaunchedEffect(Unit) + animateFloatAsState` pair — ~33 independent
- * coroutines and ~66 snapshot-state subscriptions fired on screen entry and
- * never fully released. This local is provided once (by [DetailContentBody])
- * from a single [Animatable], so every entrance-animated element reads the
- * same one snapshot/state and applies its stagger as pure arithmetic.
- *
- * `1f` is the default so elements outside a provider scope (e.g. tests) render
+ * The ONE shared entrance scalar for the whole detail body (ADR-0025
+ * decision 9): designsystem's `rememberDetailEntrance` Animatable,
+ * provided once by DetailScrollContent. Consumers apply it through
+ * `Modifier.detailEntrance` (alpha + rise, expressive-only capped
+ * stagger). Null outside a provider scope (e.g. tests) so elements render
  * immediately instead of stuck at alpha 0.
  */
-internal val LocalDetailEntrance = compositionLocalOf<Float> { 1f }
+internal val LocalDetailEntranceProgress =
+    compositionLocalOf<Animatable<Float, AnimationVector1D>?> { null }
 
 /**
  * The stagger step the shared entrance cascade subtracts per delayIndex,
@@ -137,29 +140,12 @@ internal val LocalDetailEntrance = compositionLocalOf<Float> { 1f }
 internal val LocalDetailStaggerStep = compositionLocalOf { DETAIL_STAGGER_STEP }
 
 /**
- * Drives the single shared entrance animation. Returns the current progress as a
- * snapshot-read [Float] so consumers re-render only while the animation runs.
- *
- * The target is `1f + maxStaggerSpan` (not `1f`) because [StaggeredDetailSection]
- * subtracts a per-index offset from this value: animating only to `1f` would
- * leave every section with delayIndex > 0 permanently stuck below full alpha
- * (e.g. the lowest section at alpha ~0.46), making the lower half of the detail
- * body look dim once the animation finishes. Driving past `1f` lets the stagger
- * only delay each section's *start* — all of them clamp to alpha 1.0 at rest.
- * [staggerStep] is the preference-scaled step (the SAME value
- * [LocalDetailStaggerStep] carries to the sections — a mismatched pair would
- * leave high-index sections permanently dim).
+ * Marks the eager landscape column (where no lazy item placement animation
+ * exists): late-landing sections expand/fade into place instead of cutting
+ * in, so the content below them slides smoothly to its new position. The
+ * flattened portrait list leaves this false and rides `animateItem` instead.
  */
-@Composable
-internal fun rememberDetailEntranceProgress(staggerStep: Float = DETAIL_STAGGER_STEP): Float {
-    val animatable = remember { Animatable(0f) }
-    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val target = 1f + DETAIL_MAX_STAGGER_INDEX * staggerStep
-    LaunchedEffect(spec, staggerStep) {
-        animatable.animateTo(target, spec)
-    }
-    return animatable.asState().value
-}
+internal val LocalDetailSeamlessSectionExpand = compositionLocalOf { false }
 
 @Composable
 internal fun FadingItem(
@@ -167,13 +153,18 @@ internal fun FadingItem(
     delayIndex: Int = 0,
     content: @Composable () -> Unit,
 ) {
-    val entrance = LocalDetailEntrance.current
-    // Per-element stagger is a pure offset against the shared progress — no
-    // coroutine, no extra snapshot subscription.
-    val alpha = (entrance - delayIndex * 0.03f).coerceIn(0f, 1f)
+    val entrance = LocalDetailEntranceProgress.current
+    val staggerStep = LocalDetailStaggerStep.current
     Box(
-        modifier = modifier
-            .graphicsLayer { this.alpha = alpha }
+        modifier = if (entrance != null) {
+            modifier.detailEntrance(
+                progress = { entrance.value },
+                itemIndex = delayIndex,
+                stepFraction = staggerStep,
+            )
+        } else {
+            modifier
+        },
     ) {
         content()
     }
@@ -205,7 +196,7 @@ internal fun preferLogoTitleEnabled(preferLogos: Boolean, logoTag: String?, logo
  * MediaDetailBodySections.kt — one [StaggeredDetailSection] slot each, bodies
  * kept verbatim from the inline flow, delayIndex threaded from the kind.
  *
- * The single shared entrance animation ([LocalDetailEntrance] /
+ * The single shared entrance scalar ([LocalDetailEntranceProgress] /
  * [LocalDetailStaggerStep]) is provided by [DetailScrollContent] — one driver
  * above both layout branches — every FadingItem / StaggeredDetailSection
  * reading it and applying its stagger as pure arithmetic.
@@ -253,11 +244,16 @@ internal fun DetailContentBody(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = contentAlignment,
     ) {
+        CompositionLocalProvider(LocalDetailSeamlessSectionExpand provides true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            // Section rhythm is the row's spacing token: Expressive's
+            // design 28dp, Minimal's T3 20dp, 24dp elsewhere.
+            verticalArrangement = Arrangement.spacedBy(
+                LocalThemeAppearance.current.spacing.section,
+            ),
         ) {
             admittedSections.forEach { section ->
                 // Key each slot by its kind so a membership change on item
@@ -280,6 +276,7 @@ internal fun DetailContentBody(
                     }.Content(moduleScope)
                 }
             }
+        }
         }
     }
 }
@@ -322,6 +319,15 @@ internal fun SeerrItemsRow(
                     item = seerrItem,
                     imageUrl = seerrItem.posterUrl,
                     isLoading = loadingState?.isLoading(seerrItem.id) == true,
+                    sharedElementKey = if (!seerrItem.posterUrl.isNullOrBlank()) {
+                        com.raulshma.jellyplay.core.ui.components.seerrPosterSharedElementKey(
+                            tmdbId = seerrItem.id,
+                            mediaType = seerrItem.mediaType,
+                            scope = "media_detail_$keyPrefix",
+                        )
+                    } else {
+                        null
+                    },
                     onClick = seerrCardClickHandler(
                         loadingState = loadingState,
                         prefetch = prefetch,
@@ -348,14 +354,14 @@ internal fun UpNextSection(
     val cardInteractionSource = remember { MutableInteractionSource() }
     val isCardPressed by cardInteractionSource.collectIsPressedAsState()
     val cardScale by animateFloatAsState(
-        targetValue = if (isCardPressed) 0.98f else 1f,
+        targetValue = pressScaleTarget(isPressed = isCardPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "upNextCardScale",
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScale by animateFloatAsState(
-        targetValue = if (isPlayPressed) 0.85f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPlayPressed, defaultScale = AnimationTokens.ButtonPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "upNextPlayScale",
     )
@@ -364,18 +370,12 @@ internal fun UpNextSection(
     // in remember so the Modifier + gradient aren't rebuilt per recomposition.
     // includeAurora = false keeps the historical no-border look under Aurora
     // (only the Seerr detail cards glow there).
-    val themeVariant = LocalThemeVariant.current
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val outlineColor = MaterialTheme.colorScheme.outline
-    val borderModifier = remember(themeVariant, primaryColor, secondaryColor, outlineColor) {
-        themeVariant.detailCardBorder(primaryColor, secondaryColor, outlineColor, includeAurora = false)
-            ?.let { Modifier.border(it, ShapeCache.smooth16) }
-            ?: Modifier
-    }
+    val appearance = LocalThemeAppearance.current
+    val detailBorder = appearance.rememberDetailCardBorder(includeAurora = false)
+    val borderModifier = detailBorder?.let { Modifier.border(it, ShapeCache.smooth16) } ?: Modifier
 
-    val cardFocusState = rememberTvFocusState(focusedScale = 1.02f)
-    val hideFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val cardFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
+    val hideFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
     val confirmHaptic = com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic()
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -406,11 +406,25 @@ internal fun UpNextSection(
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = ShapeCache.smooth16,
                 ) {
-                    Icon(
-                        imageVector = Tabler.Outline.EyeOff,
-                        contentDescription = stringResource(Res.string.detail_cd_hide_up_next),
-                        modifier = Modifier.padding(8.dp).size(20.dp),
-                    )
+                    // Visible "Hide" label beside the glyph (V-28): icon-only
+                    // read as an unlabeled privacy toggle; the full action
+                    // stays the icon's screen-reader description.
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Tabler.Outline.EyeOff,
+                            contentDescription = stringResource(Res.string.detail_cd_hide_up_next),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.detail_hide),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.semantics { invisibleToUser() },
+                        )
+                    }
                 }
             }
         }
@@ -450,7 +464,7 @@ internal fun UpNextSection(
                         contentScale = ContentScale.Crop,
                     )
                     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)))
-                    val epPlayFocusState = rememberTvFocusState(focusedScale = 1.15f)
+                    val epPlayFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
                     Icon(
                         Tabler.Outline.PlayerPlay,
                         contentDescription = stringResource(Res.string.detail_cd_episode_play),

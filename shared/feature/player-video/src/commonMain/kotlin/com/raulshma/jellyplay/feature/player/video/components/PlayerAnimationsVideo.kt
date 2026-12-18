@@ -26,13 +26,15 @@ fun playerSkipButtonExit() = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec(
 
 @Composable
 fun playerGestureFeedbackEnter() = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleIn(
-    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+    // Decision 12 (tempered zone): gesture feedback tracks the pointer and
+    // must never bounce on the EXPRESSIVE dial — effects tween, not spatial.
+    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
     initialScale = 0.7f,
 )
 
 @Composable
 fun playerGestureFeedbackExit() = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleOut(
-    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>(),
     targetScale = 0.8f,
 )
 

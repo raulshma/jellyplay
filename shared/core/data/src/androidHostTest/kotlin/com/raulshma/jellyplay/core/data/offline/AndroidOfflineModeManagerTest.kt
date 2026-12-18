@@ -13,6 +13,7 @@ import com.raulshma.jellyplay.core.model.OfflineMode
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -231,9 +232,10 @@ class AndroidOfflineModeManagerTest {
     @Test
     fun `going-online toggle arms the flag synchronously and the ONLINE derivation clears it`() = runBlocking {
         sliceFlow.value = NetworkOfflineSlice(manualOfflineEnabled = true)
-        // The write lands: the slice flips, the collector derives ONLINE, and
-        // the flag's clear rides the same emission.
-        coEvery { store.setManualOffline(any()) } answers {
+        // Hold the write until the arm assertion, as in DesktopOfflineModeManagerTest.
+        val writeGate = CompletableDeferred<Unit>()
+        coEvery { store.setManualOffline(any()) } coAnswers {
+            writeGate.await()
             sliceFlow.value = NetworkOfflineSlice(manualOfflineEnabled = firstArg<Boolean>())
         }
         val manager = manager()
@@ -241,6 +243,7 @@ class AndroidOfflineModeManagerTest {
 
         manager.toggleManualOffline() // snapshot: manual=true → going online
         assertTrue("the flag must arm on the toggle, before the write lands", manager.goingOnline.value)
+        writeGate.complete(Unit)
 
         withTimeout(5_000) { manager.goingOnline.first { !it } }
         assertFalse(manager.goingOnline.value)

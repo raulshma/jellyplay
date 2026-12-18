@@ -1,5 +1,9 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -49,7 +53,7 @@ fun rememberNowPlayingBarHeights(): NowPlayingBarHeights {
         initialValue = 0.3f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(400, easing = FastOutSlowInEasing),
+            animation = loopTweenSpec(LoopMotionTokens.NOW_PLAYING_BAR_1_MILLIS, FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "bar1",
@@ -58,7 +62,7 @@ fun rememberNowPlayingBarHeights(): NowPlayingBarHeights {
         initialValue = 0.6f,
         targetValue = 0.4f,
         animationSpec = infiniteRepeatable(
-            animation = tween(350, easing = FastOutSlowInEasing),
+            animation = loopTweenSpec(LoopMotionTokens.NOW_PLAYING_BAR_2_MILLIS, FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "bar2",
@@ -67,7 +71,7 @@ fun rememberNowPlayingBarHeights(): NowPlayingBarHeights {
         initialValue = 0.5f,
         targetValue = 0.9f,
         animationSpec = infiniteRepeatable(
-            animation = tween(450, easing = FastOutSlowInEasing),
+            animation = loopTweenSpec(LoopMotionTokens.NOW_PLAYING_BAR_3_MILLIS, FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "bar3",

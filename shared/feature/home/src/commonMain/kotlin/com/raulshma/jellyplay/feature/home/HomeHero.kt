@@ -1,6 +1,14 @@
 @file:Suppress("DEPRECATION")
 package com.raulshma.jellyplay.feature.home
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.HeroMediaTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.fadeTweenSpec
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
@@ -8,7 +16,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -29,16 +36,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -82,15 +88,25 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import coil3.size.Size as CoilSize
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
 import com.raulshma.jellyplay.core.designsystem.theme.AlphaEasing
+import com.raulshma.jellyplay.core.designsystem.theme.ExpressiveColors
 import com.raulshma.jellyplay.core.designsystem.theme.FancyTransitionEasing
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.heroTitleStyle
+import com.raulshma.jellyplay.core.designsystem.theme.playLabelStyle
+import com.raulshma.jellyplay.core.designsystem.theme.primaryActionColor
+import com.raulshma.jellyplay.core.designsystem.theme.primaryActionContentColor
+import com.raulshma.jellyplay.core.designsystem.theme.secondaryLabelStyle
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.model.MediaItem
 import com.raulshma.jellyplay.core.model.formatFixed
 import com.raulshma.jellyplay.core.model.hasPlaybackPosition
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
-import com.raulshma.jellyplay.core.ui.components.LocalReducedMotion
 import com.raulshma.jellyplay.core.ui.components.formatRuntimeLabelFromTicks
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
@@ -104,24 +120,24 @@ import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Heart
 import com.composables.icons.tabler.outline.PlayerPause
 import com.composables.icons.tabler.outline.PlayerPlay
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.rememberIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.smoothCornerShape
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.feature.home.generated.resources.home_hero_pause_video
 import com.raulshma.jellyplay.feature.home.generated.resources.home_resume
 import com.raulshma.jellyplay.feature.home.generated.resources.home_play
 import com.raulshma.jellyplay.feature.home.generated.resources.home_details
 import com.raulshma.jellyplay.feature.home.generated.resources.Res
 
-// Hero animation durations (ms). Named so the tuning is discoverable.
-private const val HERO_MEDIA_TRANSITION_DURATION_MS = 4_000
-private const val HERO_BREATH_DURATION_MS = 12_000
-private const val HERO_PLAY_PULSE_DURATION_MS = 1_800
-private const val HERO_RATING_PULSE_DURATION_MS = 2_000
-
 // Static constant animation states reused when the hero is hidden, not prominent,
 // or under reduced motion — avoids allocating State holders per recomposition.
 private val StaticHeroOne: androidx.compose.runtime.State<Float> = StaticState(1.0f)
-private val StaticHeroPlayPulseAlpha: androidx.compose.runtime.State<Float> = StaticState(0.45f)
+// The pulse rests INVISIBLE (V-09): at the old frame-0 alpha (0.45) every
+// still frame showed a permanent halo ring around the Play pill that read
+// as an accidental double outline. The collapse now matches the pulse's
+// faded end state; the running animation still breathes (peak 0.28 below).
+private val StaticHeroPlayPulseAlpha: androidx.compose.runtime.State<Float> = StaticState(0.0f)
 private val StaticHeroRatingPulse: androidx.compose.runtime.State<Float> = StaticState(0.9f)
 
 // Reference height the hero dissolve's fractional stops were tuned on: the
@@ -272,12 +288,9 @@ fun AnimatedHeroHeader(
     }
     val onChromeRevealRequest = remember { { slideshowRevealed = true } }
 
-    val reducedMotion = LocalReducedMotion.current
-    val mediaTransitionSpec = remember(reducedMotion) {
-        tween<Float>(
-            durationMillis = if (reducedMotion) 0 else HERO_MEDIA_TRANSITION_DURATION_MS,
-            easing = FancyTransitionEasing,
-        )
+    val heroMotionScheme = MaterialTheme.motionScheme
+    val mediaTransitionSpec = remember(heroMotionScheme) {
+        fadeTweenSpec(heroMotionScheme, HeroMediaTokens.CROSSFADE_MILLIS, FancyTransitionEasing)
     }
     // Symmetric crossfade: the outgoing slide fades out over the SAME slow
     // spec the incoming one fades in with, so both stay partially visible for
@@ -384,6 +397,12 @@ fun HeroHeader(
     onChromeRevealRequest: () -> Unit = {},
 ) {
     val isTv = LocalTvMode.current
+    // Hero treatments (display-token title + flat neutral Play pill on
+    // Expressive; restrained headline title + flat accent Play on Minimal)
+    // fold off the one appearance read here — title and actions below live
+    // in sibling scopes that cannot see a block-local declaration.
+    val appearance = LocalThemeAppearance.current
+    val heroButtonShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smoothPill)
     val adaptiveInfo = LocalAdaptiveInfo.current
     // The resolved posture's reduced-motion fold (animation suppression OR
     // the accessibility flag — at all-AUTO exactly the legacy
@@ -414,21 +433,21 @@ fun HeroHeader(
     // rating-pulse 2s — continuously while the hero is prominent and Home is
     // the launch screen). Layer-property updates need no recomposition.
     val pressScaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "heroPress",
     )
     val playInteractionSource = remember { MutableInteractionSource() }
     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
     val playScaleState = animateFloatAsState(
-        targetValue = if (isPlayPressed) 0.95f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPlayPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "playButtonScale",
     )
     val detailsInteractionSource = remember { MutableInteractionSource() }
     val isDetailsPressed by detailsInteractionSource.collectIsPressedAsState()
     val detailsScaleState = animateFloatAsState(
-        targetValue = if (isDetailsPressed) 0.95f else 1f,
+        targetValue = pressScaleTarget(isPressed = isDetailsPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "detailsButtonScale",
     )
@@ -520,14 +539,15 @@ fun HeroHeader(
     // 12 s breath and the high-frequency (1.8 s) play-pulse loops otherwise
     // drive continuous draw-phase layer redraws that compete with scroll work
     // and stack on the 1920×1080 backdrop decode; collapsed values match each
-    // animation's frame-0 state so the layers render identically at rest.
+    // animation's frame-0 state (the play pulse rests at its faded end,
+    // V-09) so the layers render identically at rest.
     if (isVisible && isProminent && !reducedMotion) {
         val heroTransition = rememberInfiniteTransition(label = "hero_animations")
         breathScaleState = heroTransition.animateFloat(
             initialValue = 1.0f,
             targetValue = 1.04f,
             animationSpec = infiniteRepeatable(
-                animation = tween(HERO_BREATH_DURATION_MS, easing = FancyTransitionEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HERO_BREATH_MILLIS, FancyTransitionEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "breath"
@@ -536,16 +556,16 @@ fun HeroHeader(
             initialValue = 1.0f,
             targetValue = 1.35f,
             animationSpec = infiniteRepeatable(
-                animation = tween(HERO_PLAY_PULSE_DURATION_MS, easing = AlphaEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HERO_PLAY_PULSE_MILLIS, AlphaEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "playPulseScale"
         )
         playPulseAlphaState = heroTransition.animateFloat(
-            initialValue = 0.45f,
+            initialValue = 0.28f,
             targetValue = 0.0f,
             animationSpec = infiniteRepeatable(
-                animation = tween(HERO_PLAY_PULSE_DURATION_MS, easing = AlphaEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HERO_PLAY_PULSE_MILLIS, AlphaEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "playPulseAlpha"
@@ -554,7 +574,7 @@ fun HeroHeader(
             initialValue = 0.9f,
             targetValue = 1.1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(HERO_RATING_PULSE_DURATION_MS, easing = FancyTransitionEasing),
+                animation = loopTweenSpec(LoopMotionTokens.HERO_RATING_PULSE_MILLIS, FancyTransitionEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "ratingPulse"
@@ -823,7 +843,11 @@ fun HeroHeader(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(horizontal = contentPadding)
-                .padding(bottom = 32.dp)
+                // 16dp (was 32): the dead band between the action pills
+                // and the first section header below the hero — with the
+                // header's own top pad the rhythm matches the
+                // section-to-section spacing instead of stranding a gap.
+                .padding(bottom = 16.dp)
         ) {
             // ── the metadata leg ── Hidden until revealed in the MINIMAL
             // (SLIDESHOW) chrome; always composed for STANDARD/RICH, so the
@@ -853,16 +877,22 @@ fun HeroHeader(
                 Spacer(Modifier.height(6.dp))
             }
 
+            // Expressive's hero title is the design's display-lg-mobile
+            // token (32/36 semibold) verbatim — no weight/tracking overrides.
+            val titleShadow = androidx.compose.ui.graphics.Shadow(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                offset = androidx.compose.ui.geometry.Offset(2f, 4f),
+                blurRadius = 8f,
+            )
             Text(
                 text = headline?.takeIf { it.isNotBlank() } ?: item.name,
-                style = MaterialTheme.typography.displayMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1.5).sp,
-                    shadow = androidx.compose.ui.graphics.Shadow(
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                        offset = androidx.compose.ui.geometry.Offset(2f, 4f),
-                        blurRadius = 8f
-                    )
+                style = appearance.heroTitleStyle(
+                    legacy = MaterialTheme.typography.displayMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.5).sp,
+                        shadow = titleShadow,
+                    ),
+                    shadow = titleShadow,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
@@ -871,83 +901,92 @@ fun HeroHeader(
 
             Spacer(Modifier.height(12.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                yearText?.let {
-                    InfoChip(
-                        text = it,
-                        containerColor = legibility.badgeContainer,
-                        borderColor = legibility.badgeBorder,
-                        textColor = legibility.badgeText,
-                    )
-                }
-                runtimeText?.let {
-                    InfoChip(
-                        text = it,
-                        containerColor = legibility.badgeContainer,
-                        borderColor = legibility.badgeBorder,
-                        textColor = legibility.badgeText,
-                    )
-                }
-                item.officialRating?.let {
-                    InfoChip(
-                        text = it,
-                        containerColor = legibility.accentContainer,
-                        borderColor = legibility.accentBorder,
-                        textColor = legibility.accentText,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                    )
-                }
-                ratingText?.let {
-                    Box(
-                        modifier = Modifier
-                            .clip(ShapeCache.smooth8)
-                            .background(legibility.badgeContainer)
-                            .border(BorderStroke(1.dp, legibility.badgeBorder), ShapeCache.smooth8)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Icon(
-                                Tabler.Outline.Heart,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .graphicsLayer {
-                                        scaleX = ratingPulseState.value
-                                        scaleY = ratingPulseState.value
-                                    },
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = ratingText,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = legibility.badgeText,
-                            )
+            // One wrapping chip group: the year/runtime/rating badges and
+            // the genre chips share a single FlowRow, so genre chips fill
+            // the badges line's dead space to the right instead of
+            // occupying a second row (the former scrollable genre row) —
+            // and wrap onto a second line only when they no longer fit.
+            val hasMetaChips = yearText != null || runtimeText != null ||
+                item.officialRating != null || ratingText != null
+            if (hasMetaChips || item.genres.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    yearText?.let {
+                        InfoChip(
+                            text = it,
+                            containerColor = legibility.badgeContainer,
+                            borderColor = legibility.badgeBorder,
+                            textColor = legibility.badgeText,
+                        )
+                    }
+                    runtimeText?.let {
+                        InfoChip(
+                            text = it,
+                            containerColor = legibility.badgeContainer,
+                            borderColor = legibility.badgeBorder,
+                            textColor = legibility.badgeText,
+                        )
+                    }
+                    item.officialRating?.let {
+                        InfoChip(
+                            text = it,
+                            containerColor = legibility.accentContainer,
+                            borderColor = legibility.accentBorder,
+                            textColor = legibility.accentText,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                        )
+                    }
+                    ratingText?.let {
+                        Box(
+                            modifier = Modifier
+                                .clip(appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8))
+                                .background(legibility.badgeContainer)
+                                .appearanceBorder(
+                                    appearance.bundleBorder(BorderStroke(1.dp, legibility.badgeBorder)),
+                                    appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8),
+                                )
+                                .padding(
+                                    horizontal = appearance.chips.badgeHorizontalPadding ?: 8.dp,
+                                    vertical = appearance.chips.badgeVerticalPadding ?: 3.dp,
+                                ),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Icon(
+                                    Tabler.Outline.Heart,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .graphicsLayer {
+                                            scaleX = ratingPulseState.value
+                                            scaleY = ratingPulseState.value
+                                        },
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = ratingText,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = legibility.badgeText,
+                                )
+                            }
                         }
                     }
-                }
-            }
-
-            if (item.genres.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                ) {
                     item.genres.forEach { genre ->
                         Box(
                             modifier = Modifier
-                                .clip(ShapeCache.smooth12)
+                                .clip(appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth12))
                                 .background(legibility.genreContainer)
-                                .border(
-                                    BorderStroke(1.dp, legibility.genreBorder),
-                                    ShapeCache.smooth12
+                                .appearanceBorder(
+                                    appearance.bundleBorder(BorderStroke(1.dp, legibility.genreBorder)),
+                                    appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth12),
                                 )
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                                .padding(
+                                    horizontal = appearance.chips.badgeHorizontalPadding ?: 12.dp,
+                                    vertical = appearance.chips.badgeVerticalPadding ?: 4.dp,
+                                ),
                         ) {
                             Text(
                                 text = genre,
@@ -985,11 +1024,17 @@ fun HeroHeader(
                 modifier = Modifier.ifElse(isTv, Modifier.tvHeroFocusExitHandler()),
             ) {
                 val hasProgress = item.hasPlaybackPosition
+                // The row's primary-action fill: Minimal pins Play to the
+                // variant's own T3 tokens (~1s after launch the
+                // artwork-derived ambient scheme replaces the root primary
+                // in this subtree, and Minimal's accent must stay the exact
+                // T3 blue on any backdrop); Expressive takes the neutral CTA.
+                val primaryActionColor = appearance.primaryActionColor()
 
                 Box(
                     modifier = Modifier
-                        .height(48.dp)
-                        .tvFocusIndicator(playTvFocusState, ShapeCache.smoothPill, Color.White)
+                        .height(appearance.primaryAction.heroButtonHeight ?: 48.dp)
+                        .tvFocusIndicator(playTvFocusState, heroButtonShape, Color.White)
                         .graphicsLayer { scaleX = playScaleState.value; scaleY = playScaleState.value }
                 ) {
                     if (!isTv) {
@@ -1003,23 +1048,34 @@ fun HeroHeader(
                                     scaleY = playPulseScaleState.value
                                     alpha = playPulseAlphaState.value
                                 }
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), ShapeCache.smoothPill)
+                                .background(
+                                    primaryActionColor.copy(alpha = 0.5f),
+                                    heroButtonShape,
+                                )
                         )
                     }
 
-                    val primaryColor = MaterialTheme.colorScheme.primary
-                    val playGradientBrush = remember(primaryColor) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                primaryColor,
-                                primaryColor.copy(alpha = 0.85f),
+                    // Expressive reserves the flat neutral CTA for Play
+                    // (no gradient); Minimal keeps the accent fill but drops
+                    // the gradient too — T3 Code's primary button is flat.
+                    val primaryColor = primaryActionColor
+                    val playContentColor = appearance.primaryActionContentColor()
+                    val playGradientBrush = remember(primaryColor, appearance.primaryAction.flatGradient) {
+                        if (appearance.primaryAction.flatGradient) {
+                            Brush.verticalGradient(colors = listOf(primaryColor, primaryColor))
+                        } else {
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    primaryColor,
+                                    primaryColor.copy(alpha = 0.85f),
+                                )
                             )
-                        )
+                        }
                     }
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .clip(ShapeCache.smoothPill)
+                            .clip(heroButtonShape)
                             .background(playGradientBrush)
                             .ifElse(isTv, playTvFocusState.focusModifier)
                             .focusRequester(heroPlayFocusRequester)
@@ -1033,21 +1089,23 @@ fun HeroHeader(
                                 indication = null,
                                 onClick = onClick,
                             )
-                            .padding(horizontal = 28.dp),
+                            .padding(horizontal = appearance.primaryAction.horizontalPadding ?: 28.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(
                                 Tabler.Outline.PlayerPlay,
                                 contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(appearance.primaryAction.iconSize ?: 22.dp),
+                                tint = playContentColor,
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 if (hasProgress) stringResource(Res.string.home_resume) else stringResource(Res.string.home_play),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = appearance.playLabelStyle(
+                                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                ),
+                                color = playContentColor,
                             )
                         }
                     }
@@ -1055,18 +1113,21 @@ fun HeroHeader(
 
                 Box(
                     modifier = Modifier
-                        .height(48.dp)
-                        .tvFocusIndicator(detailsTvFocusState, ShapeCache.smoothPill)
+                        // Details tracks Play's height/padding tokens so the
+                        // pair stays one matched size on token rows
+                        // (Expressive/Minimal) instead of Play shrinking alone.
+                        .height(appearance.primaryAction.heroButtonHeight ?: 48.dp)
+                        .tvFocusIndicator(detailsTvFocusState, heroButtonShape)
                         .graphicsLayer { scaleX = detailsScaleState.value; scaleY = detailsScaleState.value }
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .clip(ShapeCache.smoothPill)
+                            .clip(heroButtonShape)
                             .background(legibility.pillContainer)
-                            .border(
-                                BorderStroke(1.dp, legibility.pillBorder),
-                                ShapeCache.smoothPill
+                            .appearanceBorder(
+                                appearance.bundleBorder(BorderStroke(1.dp, legibility.pillBorder)),
+                                heroButtonShape
                             )
                             .ifElse(isTv, detailsTvFocusState.focusModifier)
                             .focusRequester(heroDetailsFocusRequester)
@@ -1080,12 +1141,14 @@ fun HeroHeader(
                                 indication = null,
                                 onClick = onDetailsClick ?: onClick,
                             )
-                            .padding(horizontal = 28.dp),
+                            .padding(horizontal = appearance.primaryAction.horizontalPadding ?: 28.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             stringResource(Res.string.home_details),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = appearance.secondaryLabelStyle(
+                                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            ),
                             color = legibility.pillText,
                         )
                     }
@@ -1142,12 +1205,9 @@ internal fun HeroSliderHeader(
     // The scroll-coupled gates + parallax, identical to the carousel hero's.
     val signals = rememberHeroRenderSignals(listState)
     var heroVideoPausedForSession by rememberSaveable { mutableStateOf(false) }
-    val reducedMotion = LocalReducedMotion.current
-    val mediaTransitionSpec = remember(reducedMotion) {
-        tween<Float>(
-            durationMillis = if (reducedMotion) 0 else HERO_MEDIA_TRANSITION_DURATION_MS,
-            easing = FancyTransitionEasing,
-        )
+    val heroMotionScheme = MaterialTheme.motionScheme
+    val mediaTransitionSpec = remember(heroMotionScheme) {
+        fadeTweenSpec(heroMotionScheme, HeroMediaTokens.CROSSFADE_MILLIS, FancyTransitionEasing)
     }
 
     val pagerState = rememberPagerState(
@@ -1280,12 +1340,16 @@ private fun InfoChip(
     fontWeight: FontWeight = FontWeight.SemiBold,
     letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
 ) {
+    val chipShape = LocalThemeAppearance.current.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8)
     Box(
         modifier = Modifier
-            .clip(ShapeCache.smooth8)
+            .clip(chipShape)
             .background(containerColor)
-            .border(BorderStroke(1.dp, borderColor), ShapeCache.smooth8)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, borderColor)), chipShape)
+            .padding(
+                horizontal = LocalThemeAppearance.current.chips.badgeHorizontalPadding ?: 8.dp,
+                vertical = LocalThemeAppearance.current.chips.badgeVerticalPadding ?: 3.dp,
+            ),
     ) {
         Text(
             text = text,

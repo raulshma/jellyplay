@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.core.ui.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,7 +67,7 @@ fun ErrorBanner(
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
-            val dismissFocusState = rememberTvFocusState(focusedScale = 1.05f)
+            val dismissFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
             TextButton(
                 onClick = onDismiss,
                 shape = ShapeCache.smooth12,

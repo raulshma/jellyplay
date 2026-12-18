@@ -164,6 +164,14 @@ fun InlineTrailerPlayer(
                 if (event.data === 1) { // YT.PlayerState.PLAYING
                     var p = document.getElementById('player');
                     if (p) p.classList.add('visible');
+                } else if (event.data === 2 && $controlsVal === 0) {
+                    // PAUSED in ambient (controls-hidden) mode: resume
+                    // immediately — YouTube paints its big center
+                    // play/pause cluster (plus ghost prev/next circles)
+                    // over the paused frame, which slices straight
+                    // through whatever hero content sits above (V-32).
+                    // An ambient backdrop never rests paused.
+                    event.target.playVideo();
                 } else if (event.data === 0) { // YT.PlayerState.ENDED
                     event.target.playVideo();
                 }

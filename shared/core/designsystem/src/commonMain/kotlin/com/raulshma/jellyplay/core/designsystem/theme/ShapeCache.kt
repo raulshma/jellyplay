@@ -8,8 +8,10 @@ import kotlin.math.roundToInt
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
 /**
- * Compose-visible mirror of the active synthwave mode, written by [JellyPlayTheme]
- * after each successful composition.
+ * Compose-visible mirror of the active variant's [CornerStyle], written by
+ * [JellyPlayTheme] after each successful composition. (Named for its first
+ * and still only consumer class: SQUARE variants — Synthwave today — square
+ * every cached smooth corner.)
  *
  * This is snapshot state — not a StateFlow — deliberately: the draw phase can't
  * observe a flow, so reading it inside `Shape.createOutline` made a mode flip
@@ -19,7 +21,7 @@ import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
  * they hand out a DIFFERENT shape instance — and a changed shape instance is
  * the draw input that deterministically invalidates draw.
  */
-internal val _isSynthwaveActive = mutableStateOf(false)
+internal val _activeCornerStyle = mutableStateOf(CornerStyle.SMOOTH)
 
 /** Synthwave squares every corner, so one shared zero-corner shape covers all radii. */
 private val zeroCornerShape = RoundedCornerShape(0.dp)
@@ -32,35 +34,35 @@ private val zeroCornerShape = RoundedCornerShape(0.dp)
  * each item pays this cost on first composition. By reusing singleton instances we avoid
  * repeated Path construction for the most common radii.
  *
- * The accessors resolve per synthwave mode: each read branches between the
+ * The accessors resolve per corner style: each read branches between the
  * smooth singleton and the shared zero-corner shape, so steady-state reads
  * never construct anything, while a mode flip still changes the returned
  * instance identity (which is what forces already-composed surfaces to redraw).
  */
 object ShapeCache {
     /** 4dp smooth corners — tiny badges, micro surfaces */
-    val smooth4: Shape get() = synthwaveAware(smooth4Shape)
+    val smooth4: Shape get() = cornerStyleAware(smooth4Shape)
 
     /** 8dp smooth corners — compact chips, small surfaces */
-    val smooth8: Shape get() = synthwaveAware(smooth8Shape)
+    val smooth8: Shape get() = cornerStyleAware(smooth8Shape)
 
     /** 10dp smooth corners */
-    val smooth10: Shape get() = synthwaveAware(smooth10Shape)
+    val smooth10: Shape get() = cornerStyleAware(smooth10Shape)
 
     /** 12dp smooth corners — song list items, small cards */
-    val smooth12: Shape get() = synthwaveAware(smooth12Shape)
+    val smooth12: Shape get() = cornerStyleAware(smooth12Shape)
 
     /** 14dp smooth corners */
-    val smooth14: Shape get() = synthwaveAware(smooth14Shape)
+    val smooth14: Shape get() = cornerStyleAware(smooth14Shape)
 
     /** 16dp smooth corners — album cards, playlist items */
-    val smooth16: Shape get() = synthwaveAware(smooth16Shape)
+    val smooth16: Shape get() = cornerStyleAware(smooth16Shape)
 
     /** 20dp smooth corners — larger cards, buttons */
-    val smooth20: Shape get() = synthwaveAware(smooth20Shape)
+    val smooth20: Shape get() = cornerStyleAware(smooth20Shape)
 
     /** 24dp smooth corners — dialog surfaces, settings items */
-    val smooth24: Shape get() = synthwaveAware(smooth24Shape)
+    val smooth24: Shape get() = cornerStyleAware(smooth24Shape)
 
     /**
      * 24dp plain rounded corners — the Android-13-safe clip for tall
@@ -68,27 +70,27 @@ object ShapeCache {
      * touches inside a long clipped column after scrolling, the plain rounded
      * outline does not. Cheap to construct; still synthwave-aware.
      */
-    val rounded24: Shape get() = synthwaveAware(RoundedCornerShape(24.dp))
+    val rounded24: Shape get() = cornerStyleAware(RoundedCornerShape(24.dp))
 
     /** 28dp smooth corners — bottom sheets, floating panels */
-    val smooth28: Shape get() = synthwaveAware(smooth28Shape)
+    val smooth28: Shape get() = cornerStyleAware(smooth28Shape)
 
     /** 28dp top-only smooth corners — bottom sheets that sit flush on the screen base */
-    val smoothTop28: Shape get() = synthwaveAware(smoothTop28Shape)
+    val smoothTop28: Shape get() = cornerStyleAware(smoothTop28Shape)
 
     /** 32dp smooth corners — full-width cards, hero surfaces */
-    val smooth32: Shape get() = synthwaveAware(smooth32Shape)
+    val smooth32: Shape get() = cornerStyleAware(smooth32Shape)
 
     /** 36dp smooth corners — extra-large surfaces */
-    val smooth36: Shape get() = synthwaveAware(smooth36Shape)
+    val smooth36: Shape get() = cornerStyleAware(smooth36Shape)
 
     /** Fully smooth (pill) — 50dp, used for buttons and chips */
-    val smoothPill: Shape get() = synthwaveAware(smoothPillShape)
+    val smoothPill: Shape get() = cornerStyleAware(smoothPillShape)
 }
 
 /**
  * The expensive smooth-corner constructions, each built exactly once. Private
- * on purpose: consumers go through [ShapeCache] so the synthwave resolution
+ * on purpose: consumers go through [ShapeCache] so the corner-style resolution
  * can't be bypassed.
  */
 private val smooth4Shape = AbsoluteSmoothCornerShape(cornerRadius = 4.dp, smoothnessAsPercent = 60)
@@ -115,32 +117,34 @@ private val smooth36Shape = AbsoluteSmoothCornerShape(cornerRadius = 36.dp, smoo
 private val smoothPillShape = AbsoluteSmoothCornerShape(cornerRadius = 50.dp, smoothnessAsPercent = 60)
 
 /**
- * Picks the current variant for a cached smooth shape: the smooth singleton
- * itself, or the shared zero-corner shape while synthwave mode is active. The
+ * Picks the current corner style for a cached smooth shape: the smooth
+ * singleton itself, or the shared zero-corner shape while a SQUARE variant
+ * is active. The
  * flag read here is observed by composition whenever the call happens during
  * composition (the normal case — shapes are resolved once per composition and
  * passed on as parameters), which is what makes a flip redraw.
  */
-private fun synthwaveAware(smooth: Shape): Shape =
-    if (_isSynthwaveActive.value) zeroCornerShape else smooth
+private fun cornerStyleAware(smooth: Shape): Shape =
+    if (_activeCornerStyle.value == CornerStyle.SQUARE) zeroCornerShape else smooth
 
 /**
  * Returns a context-aware smooth corner shape for grouped list items.
- * Outer corners (first/last items) get large radii, inner corners get small radii,
- * producing a cohesive grouped appearance.
+ * Outer corners (first/last items — all four on a lone item) get large
+ * radii; the joins between items stay square by default ([innerRadius] 0),
+ * producing one cohesive grouped block instead of floating cards.
  */
 fun expressiveListShape(
     index: Int,
     count: Int,
     outerRadius: androidx.compose.ui.unit.Dp = 22.dp,
-    innerRadius: androidx.compose.ui.unit.Dp = 8.dp,
+    innerRadius: androidx.compose.ui.unit.Dp = 0.dp,
 ): Shape {
-    // Synthwave squares every corner: short-circuit before the LRU so the
+    // SQUARE variants square every corner: short-circuit before the LRU so the
     // expensive analytic construction never runs for a mode that won't render
     // it. This early return is also the flag-keyed branch of the cache — the
     // keys themselves stay radii-only — and the flag read remains
     // composition-observed so a flip re-resolves every list shape.
-    if (_isSynthwaveActive.value) return zeroCornerShape
+    if (_activeCornerStyle.value == CornerStyle.SQUARE) return zeroCornerShape
     val key = listShapeKey(index, count, outerRadius, innerRadius)
     val cached = expressiveListShapeCache[key]
     if (cached != null) {

@@ -233,8 +233,8 @@ private fun BoxScope.PlayerBadge(
 ) {
     AnimatedVisibility(
         visible = show,
-        enter = fadeIn(tween(150, easing = AlphaEasing)),
-        exit = fadeOut(tween(200, easing = AlphaEasing)),
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         modifier = Modifier
             .align(Alignment.TopCenter)
             .padding(top = topPadding),

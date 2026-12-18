@@ -58,6 +58,9 @@ import com.raulshma.jellyplay.core.ui.components.PasswordTextField
 import com.raulshma.jellyplay.core.ui.components.ScreenLoadingState
 import com.raulshma.jellyplay.core.ui.components.rememberScreenBackgroundColorState
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.designsystem.theme.rememberDetailEntrance
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.tryRequestFocus
@@ -181,14 +184,24 @@ fun UserDetailScreen(
         onBack = onBack,
         backgroundColorState = backgroundColorState,
     ) {
-        when {
-            state.isLoading -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
-            state.error != null -> ErrorScreen(
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        state.error != null -> "error"
+        user != null && effectivePolicy != null -> "content"
+        else -> "blank" // user/policy not resolved yet: render nothing (former fallthrough)
+    },
+    label = "userDetail",
+) { extracted ->
+when (extracted) {
+            "loading" -> ScreenLoadingState(modifier = Modifier.fillMaxSize())
+            "error" -> ErrorScreen(
                 message = state.error ?: stringResource(Res.string.admin_unknown_error),
                 onRetry = { viewModel.loadUser(userId) },
                 modifier = Modifier.fillMaxSize(),
             )
-            user != null && effectivePolicy != null -> {
+            "content" -> {
+                val policy = effectivePolicy ?: return@FadeThroughAnimatedContent
                 // JellyPlayScreenScaffold's content lambda renders into a Column. Wrap
                 // in our own Box so the sticky BottomAppBar can align BottomCenter.
                 val tabs = UserEditTab.entries
@@ -216,6 +229,7 @@ fun UserDetailScreen(
                             firstTabFocusRequester = initialFocusRequester,
                         )
 
+                        val entrance = rememberDetailEntrance()
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
@@ -224,27 +238,25 @@ fun UserDetailScreen(
                         ) { page ->
                             // Lazy-load whatever aux data this tab needs, once.
                             LaunchedEffect(tabs[page]) { viewModel.loadAuxFor(tabs[page]) }
-                            // Staggered fade-and-rise reveal so the active tab's
-                            // content animates in (matches other admin detail screens).
-                            StaggeredSection(delayIndex = page) {
+                            Box(modifier = Modifier.detailEntrance(progress = { entrance.value }, itemIndex = page)) {
                                 when (tabs[page]) {
                                     UserEditTab.PROFILE -> ProfileTab(
                                         name = effectiveName,
-                                        policy = effectivePolicy,
+                                        policy = policy,
                                         isSelf = state.isSelf,
                                         isLastAdmin = state.isLastAdmin,
                                         onNameChange = viewModel::editName,
                                         onPolicyChange = viewModel::onPolicyChange,
                                     )
                                     UserEditTab.ACCESS -> AccessTab(
-                                        policy = effectivePolicy,
+                                        policy = policy,
                                         libraries = state.libraries,
                                         devices = state.devices,
                                         channels = state.channels,
                                         onPolicyChange = viewModel::onPolicyChange,
                                     )
                                     UserEditTab.PARENTAL -> ParentalControlTab(
-                                        policy = effectivePolicy,
+                                        policy = policy,
                                         parentalRatings = state.parentalRatings,
                                         tags = state.tags,
                                         onPolicyChange = viewModel::onPolicyChange,
@@ -277,7 +289,9 @@ fun UserDetailScreen(
                     }
                 }
             }
-        }
+        
+            }
+}
     }
 }
 

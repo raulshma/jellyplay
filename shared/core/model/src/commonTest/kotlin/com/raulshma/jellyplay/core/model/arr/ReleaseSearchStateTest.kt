@@ -1,13 +1,5 @@
-package com.raulshma.jellyplay.feature.arrqueue
+package com.raulshma.jellyplay.core.model.arr
 
-import com.raulshma.jellyplay.core.model.arr.ArrRelease
-import com.raulshma.jellyplay.core.model.arr.ArrReleaseHistoryStatus
-import com.raulshma.jellyplay.core.model.arr.ReleaseSearchEvent
-import com.raulshma.jellyplay.core.model.arr.ReleaseSearchPhase
-import com.raulshma.jellyplay.core.model.arr.ReleaseSearchState
-import com.raulshma.jellyplay.core.model.arr.ReleaseSearchStateMachine
-import com.raulshma.jellyplay.core.model.arr.ReleaseSort
-import com.raulshma.jellyplay.core.model.arr.needsOverride
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,8 +46,7 @@ class ReleaseSearchStateTest {
         val mid = results.copy(
             sort = ReleaseSort.SEEDERS,
             infoExpandedGuid = "a",
-            confirmGrab = release("b"),
-            grabError = "boom",
+            grab = GrabPhase.Confirming(release("b")),
         )
 
         val started = ReleaseSearchStateMachine.reduce(mid, ReleaseSearchEvent.SearchStarted)
@@ -66,6 +57,7 @@ class ReleaseSearchStateTest {
         assertNull(started.infoExpandedGuid)
         assertNull(started.confirmGrab)
         assertNull(started.grabError)
+        assertEquals(GrabPhase.Idle, started.grab)
         assertFalse(started.grabbing)
         assertEquals(ReleaseSort.SEEDERS, started.sort, "Search again keeps the user's ordering")
     }
@@ -164,7 +156,7 @@ class ReleaseSearchStateTest {
 
     @Test
     fun `grab request opens the confirm and clears a stale grab error`() {
-        val withError = results.copy(grabError = "boom")
+        val withError = results.copy(grab = GrabPhase.Failed("boom"))
         val requested = ReleaseSearchStateMachine.reduce(
             withError,
             ReleaseSearchEvent.GrabRequested(release("b")),
@@ -177,7 +169,7 @@ class ReleaseSearchStateTest {
 
     @Test
     fun `grab dismissed closes the confirm without touching the rows`() {
-        val pending = results.copy(confirmGrab = release("b"))
+        val pending = results.copy(grab = GrabPhase.Confirming(release("b")))
 
         val dismissed = ReleaseSearchStateMachine.reduce(pending, ReleaseSearchEvent.GrabDismissed)
 
@@ -186,26 +178,37 @@ class ReleaseSearchStateTest {
     }
 
     @Test
-    fun `grab started closes the confirm raises the busy flag and clears the error`() {
-        val pending = results.copy(
-            confirmGrab = release("b"),
-            grabError = "boom",
-        )
+    fun `grab started keeps the confirm open with the busy flag and clears the error`() {
+        val pending = results.copy(grab = GrabPhase.Confirming(release("b")))
 
         val started = ReleaseSearchStateMachine.reduce(pending, ReleaseSearchEvent.GrabStarted)
 
-        assertNull(started.confirmGrab)
+        // The dialog stays mounted so its loading button + outcome stay in
+        // view; success/failure are what close it.
+        assertEquals("b", started.confirmGrab?.guid)
         assertTrue(started.grabbing)
         assertNull(started.grabError)
+        assertEquals(GrabPhase.InFlight(release("b")), started.grab)
+    }
+
+    @Test
+    fun `grab dismissed is ignored while a grab is in flight`() {
+        val inFlight = results.copy(grab = GrabPhase.InFlight(release("b")))
+
+        val dismissed = ReleaseSearchStateMachine.reduce(inFlight, ReleaseSearchEvent.GrabDismissed)
+
+        assertEquals("b", dismissed.confirmGrab?.guid)
+        assertTrue(dismissed.grabbing)
     }
 
     @Test
     fun `grab success removes the row and falls back to empty on the last one`() {
         val grabbed = ReleaseSearchStateMachine.reduce(
-            results.copy(grabbing = true),
+            results.copy(grab = GrabPhase.InFlight(release("a"))),
             ReleaseSearchEvent.GrabSucceeded(release("a")),
         )
         assertFalse(grabbed.grabbing)
+        assertNull(grabbed.confirmGrab, "success closes the confirm dialog")
         assertEquals(listOf("b"), grabbed.releases.map { it.guid })
         assertEquals(ReleaseSearchPhase.Results, grabbed.phase)
 
@@ -219,14 +222,41 @@ class ReleaseSearchStateTest {
     @Test
     fun `grab failure surfaces the message with the list intact`() {
         val failed = ReleaseSearchStateMachine.reduce(
-            results.copy(grabbing = true),
+            results.copy(grab = GrabPhase.InFlight(release("a"))),
             ReleaseSearchEvent.GrabFailed("server said no"),
         )
 
         assertFalse(failed.grabbing)
+        assertNull(failed.confirmGrab, "failure closes the confirm dialog")
         assertEquals("server said no", failed.grabError)
+        assertEquals(GrabPhase.Failed("server said no"), failed.grab)
         assertEquals(ReleaseSearchPhase.Results, failed.phase)
         assertEquals(2, failed.releases.size)
+    }
+
+    @Test
+    fun `grab failure with a null message still lands in the failed phase`() {
+        val failed = ReleaseSearchStateMachine.reduce(
+            results.copy(grab = GrabPhase.InFlight(release("a"))),
+            ReleaseSearchEvent.GrabFailed(null),
+        )
+
+        assertNull(failed.grabError)
+        assertEquals(GrabPhase.Failed(null), failed.grab, "the sheet banners the unknown-error string on this")
+    }
+
+    @Test
+    fun `grab error dismissed clears the banner`() {
+        val failed = ReleaseSearchStateMachine.reduce(
+            results.copy(grab = GrabPhase.InFlight(release("a"))),
+            ReleaseSearchEvent.GrabFailed("server said no"),
+        )
+
+        val cleared = ReleaseSearchStateMachine.reduce(failed, ReleaseSearchEvent.GrabErrorDismissed)
+
+        assertNull(cleared.grabError)
+        assertEquals(GrabPhase.Idle, cleared.grab)
+        assertEquals(2, cleared.releases.size)
     }
 
     // ── override predicate ───────────────────────────────────────────────────

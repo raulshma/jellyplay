@@ -455,6 +455,10 @@
     <string name="ss_quick_connect_authorize_subtitle">Approva i codici Quick Connect da altri dispositivi</string>
     <string name="ss_remote_control_enabled_title">Consenti controllo remoto</string>
     <string name="ss_remote_control_enabled_subtitle">Permetti ad altre sessioni di riprodurre, mettere in pausa e cercare su questo dispositivo</string>
+    <string name="ss_deep_links_enabled_title">Consenti deep link esterni</string>
+    <string name="ss_deep_links_enabled_subtitle">Altre app/browser aprono i link di JellyPlay; disattivato, widget, notifiche e collegamenti continuano a funzionare</string>
+    <string name="ss_external_web_deep_links_enabled_title">Apri URL web esterni</string>
+    <string name="ss_external_web_deep_links_enabled_subtitle">Indirizza i link web di TMDB e di Seerr o Jellyfin configurati alle schermate dei dettagli</string>
     <string name="ss_auto_lock_timer_title">Timer blocco automatico</string>
     <string name="ss_auto_lock_timer_subtitle">Tempo prima che l'app si blocchi dopo essere usciti</string>
     <string name="ss_backup_export_title">Esporta backup impostazioni</string>
@@ -482,7 +486,7 @@
     <string name="ss_dialogue_boost_strength_subtitle">Livello di amplificazione del dialogo</string>
     <string name="ss_reset_engine_defaults_subtitle">Ripristina le impostazioni di MPV, LibVLC o ExoPlayer</string>
     <string name="ss_MEDIA_CARD_PEEK_title">Anteprima premi-e-tieni</string>
-    <string name="ss_theme_style_subtitle">Scegli un tema: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura o Vector Pop</string>
+    <string name="ss_theme_style_subtitle">Scegli un tema: Standard, Synthwave, Soothing, Monochrome, Vivid, Aurora, Sakura, Vector Pop, Expressive o Minimal</string>
     <string name="ss_style_accent_title">Accento stile tema</string>
     <string name="ss_style_accent_subtitle">Colore d'accento dello stile tema attivo</string>
     <string name="ss_mpv_shader_pack_title">Pacchetto shader MPV</string>

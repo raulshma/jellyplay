@@ -568,7 +568,6 @@
     <string name="detail_header_release_physical">ソフト発売 · %1$s</string>
     <string name="detail_header_air_next">次回放送 · %1$s</string>
     <string name="detail_header_air_last">前回放送 · %1$s</string>
-    <string name="detail_header_audio_language_format">音声 · %1$s</string>
     <string name="detail_elsewhere_title">視聴できるサービス</string>
     <string name="detail_elsewhere_search_country">国コードを検索 (例: JP, US, GB)</string>
     <string name="detail_elsewhere_open_justwatch">TMDBで見る</string>
@@ -670,7 +669,7 @@
     <string name="detail_household_body_hint">感想を共有（任意）</string>
     <string name="detail_household_save">保存</string>
     <string name="detail_household_cancel">キャンセル</string>
-    <string name="detail_arr_downloading_percent">ダウンロード中 %1$d%%</string>
+    <string name="detail_arr_downloading_percent">ダウンロード中 %1$d%2$s</string>
     <string name="detail_content_warnings_title">コンテンツ警告</string>
     <string name="detail_dtdd_track_triggers">トリガーを追跡</string>
     <string name="detail_dtdd_not_reported">%1$s: 報告なし</string>
@@ -680,13 +679,29 @@
     <string name="detail_ribbon_certified_fresh">RT認定フレッシュ</string>
     <string name="detail_ribbon_letterboxd">Letterboxd Top 250 #%1$d位</string>
     <string name="detail_person_awards_title">受賞歴</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
+    <string name="detail_cd_sort_oldest_first_label">古い順</string>
+    <string name="detail_cd_sort_newest_first_label">新しい順</string>
+    <string name="detail_cd_layout_list_label">リスト</string>
+    <string name="detail_cd_layout_cards_label">カード</string>
+    <string name="detail_hide">非表示</string>
+    <string name="detail_option_visibility">表示</string>
+    <string name="video_bookmarks_empty_title">ブックマークはまだありません</string>
+    <string name="detail_rating_cd_rt_critics">Rotten Tomatoes 批評家評価 %1$s</string>
+    <string name="detail_rating_cd_rt_audience">Rotten Tomatoes 観客評価 %1$s</string>
+    <string name="detail_rating_cd_imdb">IMDb評価 %1$s</string>
+    <string name="detail_rating_cd_tmdb">TMDB評価 %1$s</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
     <string name="detail_anilist_reviews_title">AniListレビュー</string>
     <string name="detail_reviews_translate">翻訳</string>
     <string name="detail_reviews_show_original">原文を表示</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
     <string name="detail_option_leaving_keep">保持（削除を中止）</string>
     <string name="detail_option_leaving_postpone">削除を30日延期</string>
     <string name="detail_option_leaving_mark">削除予定にする</string>
     <string name="detail_option_leaving_request_removal">削除をリクエスト</string>
+    <!-- Missing-key catch-up: translated (release grab strings). -->
+    <string name="detail_arr_grab_failed">そのリリースを取得できませんでした。もう一度お試しください。</string>
+    <string name="detail_arr_grab_cache_expired">その検索結果はサーバー上で期限切れになりました。再検索してから取得してください。</string>
+    <string name="detail_arr_downloading_time_left">残り %1$s</string>
+    <string name="detail_download_series_armed_short">追加済み</string>
+    <string name="detail_seerr_section_error_title">Seerrセクションを読み込めませんでした</string>
 </resources>

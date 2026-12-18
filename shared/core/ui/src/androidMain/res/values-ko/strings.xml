@@ -13,10 +13,10 @@
     <string name="core_ui_auth_biometric_prompt">인증에 생체 인식 사용</string>
     <string name="core_ui_seerr_season">시즌 %1$d</string>
     <string name="detail_episodes_selected">에피소드 %2$d개 중 %1$d개 선택됨</string>
-    <!-- PENDING TRANSLATION: copied verbatim from the default locale by StringsPropagator — translate each entry and fold it into the groups above. -->
-    <string name="core_ui_auth_use_screen_lock">Use screen lock</string>
-    <string name="core_ui_auth_unlock_screen_lock">Unlock with screen lock</string>
-    <string name="core_ui_auth_device_credential_prompt">Use your device screen lock to unlock</string>
-    <string name="core_ui_auth_no_unlock_method">Unlock is unavailable: no biometrics or screen lock are usable on this device. Clear app data to reset the lock.</string>
-    <string name="ui_text_test_server_reported">Server said: %1$s</string>
+    <!-- Missing-key catch-up: translated 2026-12-13 (i18n parity ratchet, #246) -->
+    <string name="core_ui_auth_use_screen_lock">화면 잠금 사용</string>
+    <string name="core_ui_auth_unlock_screen_lock">화면 잠금으로 잠금 해제</string>
+    <string name="core_ui_auth_device_credential_prompt">기기 화면 잠금을 사용하여 잠금 해제</string>
+    <string name="core_ui_auth_no_unlock_method">잠금을 해제할 수 없습니다. 이 기기에서는 생체 인식도 화면 잠금도 사용할 수 없습니다. 잠금을 초기화하려면 앱 데이터를 지우세요.</string>
+    <string name="ui_text_test_server_reported">서버 응답: %1$s</string>
 </resources>

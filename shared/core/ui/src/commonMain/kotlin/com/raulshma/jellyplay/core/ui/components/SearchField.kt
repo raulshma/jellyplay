@@ -17,7 +17,12 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Search
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.fieldFocusedBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.fieldUnfocusedBorderColor
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 
 /**
  * The shared single-line search field used by the Requests, Devices and Logs
@@ -40,6 +45,7 @@ fun SearchField(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val appearance = LocalThemeAppearance.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -71,10 +77,12 @@ fun SearchField(
             }
         } else null,
         singleLine = true,
-        shape = ShapeCache.smooth12,
+        shape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = colorScheme.primary,
-            unfocusedBorderColor = colorScheme.outlineVariant.copy(alpha = 0.5f),
+            focusedBorderColor = appearance.fieldFocusedBorderColor(),
+            unfocusedBorderColor = appearance.fieldUnfocusedBorderColor(
+                colorScheme.outlineVariant.copy(alpha = 0.5f),
+            ),
         ),
         textStyle = MaterialTheme.typography.bodyMedium,
     )

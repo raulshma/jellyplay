@@ -35,10 +35,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.raulshma.jellyplay.core.ui.animation.AnimationTokens
+import com.composables.icons.tabler.Tabler
+import com.composables.icons.tabler.outline.Disc
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.shape
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 @Composable
 fun AlbumCard(
@@ -51,13 +57,15 @@ fun AlbumCard(
     blurHash: String? = null,
 ) {
     val isTv = LocalTvMode.current
+    val appearance = LocalThemeAppearance.current
+    val albumShape = appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth12)
     val tvFocusState = rememberTvFocusState()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     // Expressive spring-based scale animation
     val baseScale by animateFloatAsState(
-        targetValue = if (isPressed) AnimationTokens.CardPressScale else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "albumCardScale",
     )
@@ -74,7 +82,7 @@ fun AlbumCard(
 
     // Shape morphing animation
     val morphScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CompactRowPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "shapeMorph"
     )
@@ -89,7 +97,7 @@ fun AlbumCard(
                 // Subtle rotation on press for expressive feel
                 rotationZ = if (isPressed) -1f else 0f
             }
-            .tvFocusIndicator(tvFocusState, ShapeCache.smooth8)
+            .tvFocusIndicator(tvFocusState, appearance.shape(AppearanceShape.EXTRA_SMALL, ShapeCache.smooth8))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -105,7 +113,7 @@ fun AlbumCard(
         ) {
             val isPeekExpanded = tvFocusState.isFocused || isPressed
 
-            if (imageUrl != null) {
+            if (!imageUrl.isNullOrBlank()) {
                 VinylRecordPeek(
                     isHoveredOrFocused = isPeekExpanded,
                     size = 114.dp,
@@ -125,20 +133,21 @@ fun AlbumCard(
                         scaleX = morphScale
                         scaleY = morphScale
                     }
-                    .clip(ShapeCache.smooth12)
+                    .clip(albumShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                if (imageUrl != null) {
+                if (!imageUrl.isNullOrBlank()) {
                     MediaImage(
                         url = imageUrl,
                         contentDescription = name,
                         blurHash = blurHash,
+                        placeholderIcon = Tabler.Outline.Disc,
                         size = rememberDpDecodeSize(114.dp),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(ShapeCache.smooth12),
+                            .clip(albumShape),
                     )
                 } else {
                     Text(

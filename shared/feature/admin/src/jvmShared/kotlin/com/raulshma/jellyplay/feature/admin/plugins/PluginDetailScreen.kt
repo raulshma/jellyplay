@@ -49,6 +49,7 @@ import com.composables.icons.tabler.outline.Download
 import com.composables.icons.tabler.outline.Puzzle
 import com.composables.icons.tabler.outline.Settings
 import com.composables.icons.tabler.outline.Trash
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.PluginInfo
 import com.raulshma.jellyplay.core.model.PluginStatus
@@ -56,6 +57,7 @@ import com.raulshma.jellyplay.core.model.PluginVersionInfo
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.bottomPadding
 import com.raulshma.jellyplay.core.ui.adaptive.contentPadding
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.ConfirmDialog
 import com.raulshma.jellyplay.core.ui.components.ConfirmTone
 import com.raulshma.jellyplay.core.ui.components.ErrorBanner
@@ -125,7 +127,14 @@ fun PluginDetailScreen(
         onBack = onBack,
         backgroundColorState = backgroundColorState,
     ) {
-        if (state.isLoading) {
+FadeThroughAnimatedContent(
+    targetState = when {
+        state.isLoading -> "loading"
+        else -> "content"
+    },
+    label = "pluginDetail",
+) { extracted ->
+if (extracted == "loading") {
             ScreenLoadingState()
         } else {
             val contentPadding = adaptiveInfo.contentPadding()
@@ -266,6 +275,7 @@ fun PluginDetailScreen(
                 }
             }
         }
+}
     }
 
     if (showUninstallDialog) {
@@ -411,7 +421,7 @@ private fun ConfigActionCard(
             .fillMaxWidth()
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.97f,
+                defaultScale = AnimationTokens.RowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
             )
             .then(focusState.focusModifier)

@@ -870,6 +870,7 @@ internal class HomeViewModel(
                     hiddenCwItemIds = prefs.home.hiddenCwItemIds,
                     homeHeroEnabled = prefs.home.homeHeroEnabled,
                     homeHeroStyle = prefs.home.homeHeroStyle,
+                    homeHeroHeight = prefs.home.homeHeroHeight,
                     homeHeroSlideshowIntervalSec = prefs.home.homeHeroSlideshowIntervalSec,
                     homeBackdropEnabled = prefs.home.homeBackdropEnabled,
                     showClock = prefs.home.showClockOnHome,

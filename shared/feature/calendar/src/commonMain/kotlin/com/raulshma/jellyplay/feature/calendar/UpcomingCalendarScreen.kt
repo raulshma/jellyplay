@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.calendar
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import com.raulshma.jellyplay.core.ui.animation.lazyHorizontalFadingEdges
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -67,6 +70,8 @@ import com.composables.icons.tabler.outline.LayoutList
 import com.composables.icons.tabler.outline.Photo
 import com.composables.icons.tabler.outline.Refresh
 import com.composables.icons.tabler.outline.X
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.StatusColors
 import com.raulshma.jellyplay.core.model.CalendarFirstDayOfWeek
@@ -76,6 +81,7 @@ import com.raulshma.jellyplay.core.model.arr.ArrCalendarItem
 import com.raulshma.jellyplay.core.model.arr.ArrMediaType
 import com.raulshma.jellyplay.core.ui.adaptive.LocalAdaptiveInfo
 import com.raulshma.jellyplay.core.ui.adaptive.WindowSizeClass
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.components.DelayedLoadingScreen
 import com.raulshma.jellyplay.core.ui.components.ErrorScreen
 import com.raulshma.jellyplay.core.ui.components.FeatureDisabledState
@@ -137,6 +143,7 @@ import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shok
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_specials
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_shoko_type_trailers
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_releases_count
+import org.jetbrains.compose.resources.pluralStringResource
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_12h
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_24h
 import com.raulshma.jellyplay.feature.calendar.generated.resources.calendar_time_format_label
@@ -519,21 +526,30 @@ fun UpcomingCalendarScreen(
                 // through the else arm, so a refresh never remounts the
                 // calendar list (and its LazyListState) across transitions.
                 val phase = state.loadPhase
-                when {
-                    phase is UpcomingCalendarLoadPhase.Loading && state.items.isEmpty() -> {
+FadeThroughAnimatedContent(
+    targetState = when {
+        phase is UpcomingCalendarLoadPhase.Loading && state.items.isEmpty() -> "loading"
+        phase is UpcomingCalendarLoadPhase.Failed && state.items.isEmpty() -> "error"
+        else -> "content"
+    },
+    label = "calendar",
+) { extracted ->
+when (extracted) {
+                    "loading" -> {
                         DelayedLoadingScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    phase is UpcomingCalendarLoadPhase.Failed && state.items.isEmpty() -> {
+                    "error" -> {
                         ErrorScreen(
-                            message = phase.message,
+                            message = (phase as? UpcomingCalendarLoadPhase.Failed)?.message.orEmpty(),
                             onRetry = { viewModel.refresh() },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                     else -> contentFace()
                 }
+}
             }
         }
 
@@ -855,7 +871,10 @@ private fun CombinableFilterChipsRow(
         CalendarFilterTag.MISSING to stringResource(Res.string.calendar_filter_missing),
     )
 
+    val filterRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
+        state = filterRowState,
+        modifier = Modifier.lazyHorizontalFadingEdges(filterRowState),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -932,7 +951,10 @@ private fun ShokoFilterChipsRow(
         "Parodies" to stringResource(Res.string.calendar_shoko_type_parodies),
         "Other" to stringResource(Res.string.calendar_shoko_type_other),
     )
+    val shokoRowState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
+        state = shokoRowState,
+        modifier = Modifier.lazyHorizontalFadingEdges(shokoRowState),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -987,7 +1009,7 @@ private fun WeekDayStrip(
             val count = dayCounts[date] ?: 0
             val isSelected = date == anchorDate
             val isToday = date == today
-            val focusState = rememberTvFocusState(focusedScale = 1.04f)
+            val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
             Surface(
                 modifier = Modifier
                     .weight(1f)
@@ -1002,7 +1024,7 @@ private fun WeekDayStrip(
                     MaterialTheme.colorScheme.surfaceContainer
                 },
                 border = if (isToday && !isSelected) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                    LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.primary))
                 } else {
                     null
                 },
@@ -1097,7 +1119,7 @@ private fun MonthCalendarGrid(
                             val hasWatched = bucket?.items?.any { itemFlags[it.rowKey()]?.isWatched == true } == true
                             val isSelected = date == selectedDate
                             val isToday = date == today
-                            val cellFocus = rememberTvFocusState(focusedScale = 1.05f)
+                            val cellFocus = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
@@ -1107,13 +1129,18 @@ private fun MonthCalendarGrid(
                                     .then(Modifier.tvFocusIndicator(cellFocus, ShapeCache.smooth8))
                                     .clickable { onSelectDate(date) },
                                 shape = ShapeCache.smooth8,
+                                // Every day gets a defined cell (V-52): empty
+                                // days were surfaceContainer on a
+                                // surfaceContainer grid — invisible, so the
+                                // month floated unstructured around the few
+                                // release days that lifted to High.
                                 color = when {
                                     isSelected -> MaterialTheme.colorScheme.primaryContainer
                                     count > 0 -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    else -> MaterialTheme.colorScheme.surfaceContainer
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLow
                                 },
                                 border = if (isToday) {
-                                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                    LocalThemeAppearance.current.bundleBorder(BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary))
                                 } else {
                                     null
                                 },
@@ -1286,7 +1313,9 @@ private fun DayHeader(date: LocalDate, today: LocalDate, count: Int) {
         }
         Spacer(Modifier.size(8.dp))
         Text(
-            text = stringResource(Res.string.calendar_releases_count, count),
+            // Plurals (V-52): the flat "%d releases" string read
+            // "1 releases" on every single-release day.
+            text = pluralStringResource(Res.plurals.calendar_releases_count, count, count),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

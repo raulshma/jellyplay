@@ -50,6 +50,15 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biom
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_unlock
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_biometric_unlock_subtitle
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_cancel
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_confirm
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_confirm_title
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_keep_body
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_keep_heading
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_stop_body
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_disable_stop_heading
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_off
+import com.raulshma.jellyplay.feature.settings.generated.resources.settings_deep_links_on
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_confirm
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_confirm_pin
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_current_pin
@@ -145,6 +154,15 @@ sealed interface SecurityDialogPhase {
      * scrim guard).
      */
     data class QuickConnectAuthorize(val qc: QuickConnectAuthorizePhase) : SecurityDialogPhase
+
+    /**
+     * The deep-links disable confirmation. Stateless: the confirm press
+     * applies `setDeepLinksEnabled(false)` and folds to [Closed]; Cancel /
+     * scrim / back fold to [Closed] leaving the preference untouched (the
+     * switch is controlled by the pref, so it never visually flips). Exists
+     * only while open — never touches the shared PIN buffer.
+     */
+    data object DisableDeepLinks : SecurityDialogPhase
 }
 
 /**
@@ -219,8 +237,19 @@ internal object SecurityDialogRules {
     fun exitClearsPinInput(arm: SecurityDialogPhase, exit: DialogExit): Boolean = when (arm) {
         is SecurityDialogPhase.SetPin -> true
         is SecurityDialogPhase.DisablePinAuth -> exit != DialogExit.Scrim
-        SecurityDialogPhase.Closed, is SecurityDialogPhase.QuickConnectAuthorize -> false
+        SecurityDialogPhase.Closed, is SecurityDialogPhase.QuickConnectAuthorize,
+        SecurityDialogPhase.DisableDeepLinks -> false
     }
+
+    /**
+     * Whether flipping the master deep-links switch needs the
+     * explain-then-confirm dialog first: exactly the on→off transition.
+     * Turning deep links back on (and every no-op request) applies
+     * immediately — the dialog's job is making the consequences legible
+     * BEFORE the one-way-looking switch takes effect, not gating the way back.
+     */
+    fun deepLinksDisableNeedsConfirmation(currentEnabled: Boolean, requested: Boolean): Boolean =
+        currentEnabled && !requested
 
     /** Typing in the set-PIN dialog's new-PIN field: the shared banner clears (the buffer write rides with it). */
     fun setPinInputChanged(phase: SecurityDialogPhase): SecurityDialogPhase =
@@ -298,6 +327,13 @@ internal val SecuritySettingsScreenSlots: List<PreferenceScreenGroup> = listOf(
             SecurityRows.RemoteControlEnabled.id,
             SecurityRows.RemoteDisplayContentEnabled.id,
         ),
+    ),
+    PreferenceScreenGroup(
+        idSet = setOf(
+            SecurityRows.DeepLinksEnabled.id,
+            SecurityRows.ExternalWebDeepLinksEnabled.id,
+        ),
+        emittedRows = { flags -> rowTotalFor(SettingsScreenGroups.securityDeepLinks, flags) },
     ),
 )
 
@@ -570,6 +606,54 @@ val biometricGate = rememberBiometricGate()
                             viewModel.edit { scope -> scope.security.setRemoteDisplayContentEnabled(enabled) }
                         },
                     )
+                }
+        },
+        { _ ->
+                SettingsGroup(
+                    icon = Tabler.Outline.Link,
+                    title = stringResource(Res.string.settings_deep_links),
+                    summary = {
+                        if (preferences.deepLinksEnabled) stringResource(Res.string.settings_deep_links_on)
+                        else stringResource(Res.string.settings_deep_links_off)
+                    },
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    initiallyExpanded = true,
+                ) {
+                    SettingsItemList(total = rowTotalFor(SettingsScreenGroups.securityDeepLinks, securityRowFlags)) {
+                        SettingToggleItem(
+                            icon = Tabler.Outline.Link,
+                            title = rowTitle(SecurityRows.DeepLinksEnabled),
+                            subtitle = rowSubtitle(SecurityRows.DeepLinksEnabled),
+                            checked = preferences.deepLinksEnabled,
+                            highlighted = highlightSettingId == SecurityRows.DeepLinksEnabled.id,
+                            onCheckedChange = { enabled ->
+                                if (
+                                    SecurityDialogRules.deepLinksDisableNeedsConfirmation(
+                                        currentEnabled = preferences.deepLinksEnabled,
+                                        requested = enabled,
+                                    )
+                                ) {
+                                    // Explain before applying: the switch is
+                                    // pref-controlled, so it stays on behind
+                                    // the dialog until the confirm press.
+                                    activeDialog = SecurityDialogPhase.DisableDeepLinks
+                                } else {
+                                    viewModel.edit { scope -> scope.security.setDeepLinksEnabled(enabled) }
+                                }
+                            },
+                        )
+                        SettingToggleItem(
+                            icon = Tabler.Outline.World,
+                            title = rowTitle(SecurityRows.ExternalWebDeepLinksEnabled),
+                            subtitle = rowSubtitle(SecurityRows.ExternalWebDeepLinksEnabled),
+                            checked = preferences.externalWebDeepLinksEnabled,
+                            enabled = preferences.deepLinksEnabled,
+                            highlighted = highlightSettingId == SecurityRows.ExternalWebDeepLinksEnabled.id,
+                            onCheckedChange = { enabled ->
+                                viewModel.edit { scope -> scope.security.setExternalWebDeepLinksEnabled(enabled) }
+                            },
+                        )
+                    }
                 }
         },
         ),
@@ -851,6 +935,50 @@ val biometricGate = rememberBiometricGate()
                     enabled = SecurityDialogRules.qcDismissAllowed(qc),
                     onClick = { activeDialog = SecurityDialogPhase.Closed },
                 ) { Text(stringResource(Res.string.settings_cancel)) }
+            },
+        )
+    }
+
+    val disableDeepLinksDialog = activeDialog as? SecurityDialogPhase.DisableDeepLinks
+    if (disableDeepLinksDialog != null) {
+        ImeAlertDialog(
+            onDismissRequest = { activeDialog = SecurityDialogPhase.Closed },
+            title = { Text(stringResource(Res.string.settings_deep_links_disable_confirm_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(Res.string.settings_deep_links_disable_stop_heading),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(Res.string.settings_deep_links_disable_stop_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        stringResource(Res.string.settings_deep_links_disable_keep_heading),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(Res.string.settings_deep_links_disable_keep_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    activeDialog = SecurityDialogPhase.Closed
+                    viewModel.edit { scope -> scope.security.setDeepLinksEnabled(false) }
+                }) { Text(stringResource(Res.string.settings_deep_links_disable_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeDialog = SecurityDialogPhase.Closed }) {
+                    Text(stringResource(Res.string.settings_cancel))
+                }
             },
         )
     }

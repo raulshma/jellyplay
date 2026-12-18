@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.settings
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -56,14 +58,26 @@ import com.raulshma.jellyplay.core.ui.feedback.rememberConfirmHaptic
 import com.raulshma.jellyplay.core.ui.tv.LocalTvMode
 import com.raulshma.jellyplay.core.ui.tv.rememberTvFocusState
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.monoStyleOr
+import com.raulshma.jellyplay.core.designsystem.theme.panelHairline
+import com.raulshma.jellyplay.core.designsystem.theme.selectionTileColors
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.designsystem.theme.groupedItemContainerColor
 import com.raulshma.jellyplay.core.designsystem.theme.hairlineBorderColor
 import com.raulshma.jellyplay.core.designsystem.theme.lightModeHairlineBorder
+import com.raulshma.jellyplay.core.designsystem.theme.settingsSwitchColors
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
 import com.raulshma.jellyplay.core.designsystem.theme.settingsGroupContainerColor
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.detailEntrance
+import com.raulshma.jellyplay.core.ui.image.rememberArtworkRequest
 import org.jetbrains.compose.resources.stringResource
 import com.raulshma.jellyplay.feature.settings.generated.resources.Res
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_admin_badge
@@ -75,7 +89,11 @@ import com.raulshma.jellyplay.feature.settings.generated.resources.settings_powe
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_search_placeholder
 import com.raulshma.jellyplay.feature.settings.generated.resources.settings_switch_user
 
-internal val LocalAnimateSettingsEntrance = staticCompositionLocalOf { false }
+/** The settings-root entrance scalar (decision 9): ONE Animatable for the
+ * whole pane, provided by SettingsBrowsePane; sections read it through
+ * Modifier.detailEntrance with their declaration step as itemIndex. */
+internal val LocalSettingsEntranceProgress =
+    staticCompositionLocalOf<androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>?> { null }
 
 /**
  * Pill-shaped admin/member role badge. Used in the account [SettingsGroup] header and the
@@ -89,7 +107,10 @@ internal fun RoleBadge(
     horizontalPadding: androidx.compose.ui.unit.Dp = 8.dp,
     verticalPadding: androidx.compose.ui.unit.Dp = 2.dp,
 ) {
-    val container = if (isAdmin) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+    // Solid container (not @0.5 wash): the translucent plum wash flattened
+    // against its plum on-color in Expressive dark (~1.65:1); the scheme's
+    // container/on-container pair is designed to contrast solid.
+    val container = if (isAdmin) MaterialTheme.colorScheme.tertiaryContainer
     else MaterialTheme.colorScheme.surfaceContainerHighest
     val onContainer = if (isAdmin) MaterialTheme.colorScheme.onTertiaryContainer
     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -148,22 +169,34 @@ internal fun SettingsProfileBanner(
 
     val isLight = LocalIsLightTheme.current
     val isTv = LocalTvMode.current
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val bannerShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth24)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isLight) Modifier.shadow(2.dp, ShapeCache.smooth24) else Modifier)
-            .clip(ShapeCache.smooth24)
+            .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, bannerShape) else Modifier)
+            .clip(bannerShape)
             .background(settingsGroupContainerColor())
-            .lightModeHairlineBorder(ShapeCache.smooth24)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .then(
+                panelStroke?.let { Modifier.border(it, bannerShape) }
+                    ?: Modifier.lightModeHairlineBorder(bannerShape),
+            )
+            .padding(
+                horizontal = appearance.spacing.groupPaddingHorizontal ?: 16.dp,
+                vertical = appearance.spacing.groupPaddingVertical ?: 14.dp,
+            ),
     ) {
         // Profile Info Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Avatar (Clean circle without flashy border)
+            // Avatar (Clean circle without flashy border). The initial
+            // renders UNDER the image unconditionally (V-55): a 404'd or
+            // still-loading avatar previously left a blank grey disc,
+            // while a loaded one simply covers the letter.
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -171,19 +204,23 @@ internal fun SettingsProfileBanner(
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
+                Text(
+                    text = if (userName.isNotBlank()) userName.take(1).uppercase() else "U",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (appearance.flatPanels) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+                val avatarRequest = rememberArtworkRequest(avatarUrl)
                 if (avatarUrl != null) {
                     AsyncImage(
-                        model = avatarUrl,
+                        model = avatarRequest,
                         contentDescription = userName,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Text(
-                        text = if (userName.isNotBlank()) userName.take(1).uppercase() else "U",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -199,7 +236,7 @@ internal fun SettingsProfileBanner(
                     Text(
                         text = userName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = appearance.typography.sectionTitleWeight,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -228,11 +265,13 @@ internal fun SettingsProfileBanner(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF4CAF50)),
+                            // Light-aware green: #4CAF50 measured 2.78:1 on light
+                            // group fills; the deeper step passes on white.
+                            .background(if (isLight) Color(0xFF2E7D32) else Color(0xFF4CAF50)),
                     )
                     Text(
                         text = serverAddress?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.settings_connected_server),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = appearance.monoStyleOr(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -279,36 +318,47 @@ internal fun PowerUserModeCard(
     modifier: Modifier = Modifier,
 ) {
     val isLight = LocalIsLightTheme.current
-    val tvFocusState = rememberTvFocusState(focusedScale = 1.02f)
+    val tvFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
     val interactionSource = remember { MutableInteractionSource() }
     val confirmHaptic = rememberConfirmHaptic()
 
+    val appearance = LocalThemeAppearance.current
+    val panelStroke = appearance.panelHairline()
+    val (iconTileTarget, iconTintTarget) = appearance.selectionTileColors(
+        active = checked,
+        legacyActiveBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+        legacyInactiveBg = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+        legacyActiveTint = MaterialTheme.colorScheme.primary,
+        legacyInactiveTint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     val iconTint by animateColorAsState(
-        targetValue = if (checked) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = iconTintTarget,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "powerUserIconTint",
     )
     val iconTileColor by animateColorAsState(
-        targetValue = if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+        targetValue = iconTileTarget,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "powerUserIconTile",
     )
 
+    val cardShape = appearance.shape(AppearanceShape.MEDIUM, ShapeCache.smooth24)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isLight) Modifier.shadow(2.dp, ShapeCache.smooth24) else Modifier)
+            .then(if (isLight && !appearance.flatPanels) Modifier.shadow(2.dp, cardShape) else Modifier)
             .pressScale(
                 interactionSource = interactionSource,
-                defaultScale = 0.98f,
+                defaultScale = AnimationTokens.CompactRowPressScale,
                 spec = MaterialTheme.motionScheme.fastSpatialSpec(),
             )
-            .tvFocusIndicator(tvFocusState, ShapeCache.smooth24)
-            .clip(ShapeCache.smooth24)
+            .tvFocusIndicator(tvFocusState, cardShape)
+            .clip(cardShape)
             .background(settingsGroupContainerColor())
-            .lightModeHairlineBorder(ShapeCache.smooth24)
+            .then(
+                panelStroke?.let { Modifier.border(it, cardShape) }
+                    ?: Modifier.lightModeHairlineBorder(cardShape),
+            )
             .then(tvFocusState.focusModifier)
             .clickable(
                 interactionSource = interactionSource,
@@ -323,7 +373,7 @@ internal fun PowerUserModeCard(
         Box(
             modifier = Modifier
                 .size(30.dp)
-                .clip(ShapeCache.smooth12)
+                .clip(appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12))
                 .background(iconTileColor),
             contentAlignment = Alignment.Center,
         ) {
@@ -341,17 +391,19 @@ internal fun PowerUserModeCard(
             Text(
                 text = stringResource(Res.string.settings_power_user_mode),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = appearance.typography.sectionTitleWeight,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(1.dp))
+            // Two lines (V-55): the one-line cap ellipsized the description
+            // against the switch on every narrow width.
             Text(
                 text = stringResource(Res.string.settings_power_user_mode_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -365,6 +417,8 @@ internal fun PowerUserModeCard(
                 checked = checked,
                 onCheckedChange = null,
                 modifier = Modifier.scale(0.8f),
+                // The canonical OFF-state ink (one resolver, no re-fold).
+                colors = settingsSwitchColors(),
             )
         }
     }
@@ -390,13 +444,18 @@ internal fun LazyListScope.settingsSection(
     }
     val header = SETTINGS_ENTRANCE_SECTIONS.first { it.key == key }.headerRes
     item(key = key) {
-        AnimatedSettingsEntrance(step) {
-            Column {
-                if (header != null) {
-                    SettingsCategoryHeader(title = stringResource(header))
-                }
-                content()
+        val entrance = LocalSettingsEntranceProgress.current
+        Column(
+            modifier = if (entrance != null) {
+                Modifier.detailEntrance(progress = { entrance.value }, itemIndex = step)
+            } else {
+                Modifier
+            },
+        ) {
+            if (header != null) {
+                SettingsCategoryHeader(title = stringResource(header))
             }
+            content()
         }
     }
 }
@@ -409,41 +468,20 @@ internal fun LazyListScope.settingsSection(
  */
 @Composable
 internal fun SettingsCategoryHeader(title: String) {
+    val flatPanels = LocalThemeAppearance.current.flatPanels
     Text(
         text = title,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
+        style = if (flatPanels) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+        fontWeight = if (flatPanels) FontWeight.Medium else FontWeight.SemiBold,
+        // Neutral ink in both arms (weight/size carry the hierarchy): primary
+        // as a label measured under AA in light schemes (Soothing ocean
+        // ~3.8:1, Synthwave violet ~3.7:1), while onSurfaceVariant passes on
+        // the background in every scheme.
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
     )
 }
 
-@Composable
-private fun AnimatedSettingsEntrance(
-    index: Int,
-    content: @Composable () -> Unit,
-) {
-    val animate = LocalAnimateSettingsEntrance.current
-    var visible by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(animate) }
-
-    LaunchedEffect(animate) {
-        if (animate && !visible) {
-            kotlinx.coroutines.delay(index * 20L)
-            visible = true
-        }
-    }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(
-            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        ) + expandVertically(
-            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        ),
-    ) {
-        content()
-    }
-}
 
 @Composable
 internal fun SettingsIconButton(
@@ -456,12 +494,12 @@ internal fun SettingsIconButton(
 ) {
     val isTv = LocalTvMode.current
     if (isTv) {
-        val focusState = rememberTvFocusState(focusedScale = 1.15f)
+        val focusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleEmphasis)
         Box(
             modifier = modifier
                 .size(36.dp)
                 .then(focusState.focusModifier)
-                .tvFocusIndicator(focusState, ShapeCache.smooth10)
+                .tvFocusIndicator(focusState, LocalThemeAppearance.current.shape(AppearanceShape.SMALL, ShapeCache.smooth10))
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -490,30 +528,40 @@ internal fun SettingsTvCollapsedSearchRow(
     searchBoxFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    val appearance = LocalThemeAppearance.current
+    val searchShape = appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth16)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .border(
-                width = 1.dp,
-                color = hairlineBorderColor(),
-                shape = ShapeCache.smooth16
+            .appearanceBorder(
+                appearance.bundleBorder(
+                    androidx.compose.foundation.BorderStroke(
+                        width = 1.dp,
+                        color = if (appearance.flatPanels) {
+                            MaterialTheme.colorScheme.outline
+                        } else {
+                            hairlineBorderColor()
+                        },
+                    ),
+                ),
+                searchShape,
             )
             .background(
-                color = groupedItemContainerColor(darkAlpha = 0.4f),
-                shape = ShapeCache.smooth16
+                color = groupedItemContainerColor(),
+                shape = searchShape
             )
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val searchBoxFocusState = rememberTvFocusState(focusedScale = 1.02f)
+        val searchBoxFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
                 .focusRequester(searchBoxFocusRequester)
                 .then(searchBoxFocusState.focusModifier)
-                .tvFocusIndicator(searchBoxFocusState, ShapeCache.smooth12)
+                .tvFocusIndicator(searchBoxFocusState, appearance.shape(AppearanceShape.SMALL, ShapeCache.smooth12))
                 .clickable(onClick = onSearchClicked)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -521,7 +569,7 @@ internal fun SettingsTvCollapsedSearchRow(
             Icon(
                 imageVector = Tabler.Outline.Search,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(12.dp))

@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.music.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.outline.Disc
 import com.raulshma.jellyplay.core.ui.image.MediaImage
 import com.raulshma.jellyplay.core.ui.image.rememberDpDecodeSize
 import com.raulshma.jellyplay.feature.music.generated.resources.Res
@@ -58,6 +61,7 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
 import com.composables.icons.tabler.filled.*
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 
 @Composable
 fun TrackRow(
@@ -81,22 +85,22 @@ fun TrackRow(
 
     // Shape morphing animation for album art
     val artMorphScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.CardPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "artMorph"
     )
 
     var showMenu by remember { mutableStateOf(false) }
-    val rowFocusState = rememberTvFocusState(focusedScale = 1.01f)
-    val favoriteFocusState = rememberTvFocusState(focusedScale = 1.1f)
-    val moreOptionsFocusState = rememberTvFocusState(focusedScale = 1.1f)
+    val rowFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleRow)
+    val favoriteFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+    val moreOptionsFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(rowFocusState.focusModifier)
             .tvFocusIndicator(rowFocusState, ShapeCache.smooth8)
-            .pressScale(interactionSource = interactionSource, defaultScale = 0.97f)
+            .pressScale(interactionSource = interactionSource, defaultScale = AnimationTokens.RowPressScale)
             .graphicsLayer {
                 // Subtle rotation on press for expressive feel
                 rotationZ = if (isPressed) -0.5f else 0f
@@ -127,11 +131,12 @@ fun TrackRow(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            if (imageUrl != null) {
+            if (!imageUrl.isNullOrBlank()) {
                 MediaImage(
                     url = imageUrl,
                     contentDescription = name,
                     blurHash = blurHash,
+                    placeholderIcon = Tabler.Outline.Disc,
                     contentScale = ContentScale.Crop,
                     size = rememberDpDecodeSize(48.dp),
                     modifier = Modifier

@@ -202,4 +202,5 @@
     <string name="home_active_streams_title">%1$d flux actifs</string>
     <string name="home_active_stream_line">%1$s · %2$s</string>
     <string name="home_active_streams_close">Fermer</string>
-</resources>
+    <string name="activity_empty_title">Aucune activité pour l’instant</string>
+    </resources>

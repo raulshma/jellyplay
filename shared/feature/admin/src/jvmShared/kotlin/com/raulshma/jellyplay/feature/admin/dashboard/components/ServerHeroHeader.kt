@@ -1,5 +1,11 @@
 package com.raulshma.jellyplay.feature.admin.dashboard.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.loopTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.LoopMotionTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -50,7 +56,7 @@ import com.raulshma.jellyplay.feature.admin.generated.resources.admin_restarting
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scan_library
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scan_progress_pct
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_scanning_library
-import com.raulshma.jellyplay.feature.admin.generated.resources.admin_shutdown_cd
+import com.raulshma.jellyplay.feature.admin.generated.resources.admin_shutdown
 import com.raulshma.jellyplay.feature.admin.dashboard.LibraryScanState
 
 @Composable
@@ -66,9 +72,9 @@ fun ServerHeroHeader(
 ) {
     val surface = MaterialTheme.colorScheme.surface
 
-    val restartFocusState = rememberTvFocusState(focusedScale = 1.05f)
-    val shutdownFocusState = rememberTvFocusState(focusedScale = 1.04f)
-    val scanFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val restartFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
+    val shutdownFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleCard)
+    val scanFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     val reducedMotion = LocalReducedMotion.current
     // Server status pulse is a continuous two-channel infinite animation. In
@@ -81,7 +87,7 @@ fun ServerHeroHeader(
             initialValue = 0.4f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(900, easing = { AlphaEasing.transform(it) }),
+                animation = loopTweenSpec(LoopMotionTokens.SERVER_STATUS_PULSE_MILLIS, AlphaEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulseAlpha",
@@ -90,7 +96,7 @@ fun ServerHeroHeader(
             initialValue = 0.85f,
             targetValue = 1.15f,
             animationSpec = infiniteRepeatable(
-                animation = tween(900, easing = { AlphaEasing.transform(it) }),
+                animation = loopTweenSpec(LoopMotionTokens.SERVER_STATUS_PULSE_MILLIS, AlphaEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulseScale",
@@ -167,12 +173,13 @@ fun ServerHeroHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // Blank-filtered join (V-58): an empty OS field used to
+                    // strand a leading "• Jellyfin Server" bullet.
                     Text(
-                        buildString {
-                            append(systemInfo.operatingSystemDisplayName)
-                            append(" \u2022 ")
-                            append(systemInfo.productName)
-                        },
+                        listOfNotNull(
+                            systemInfo.operatingSystemDisplayName.takeIf { it.isNotBlank() },
+                            systemInfo.productName.takeIf { it.isNotBlank() },
+                        ).joinToString(" \u2022 "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -223,14 +230,19 @@ fun ServerHeroHeader(
                     Spacer(Modifier.width(6.dp))
                     Text(if (isRestarting) stringResource(Res.string.admin_restarting) else stringResource(Res.string.admin_restart))
                 }
-                FilledTonalIconButton(
+                // Labeled like Restart (V-58): the bare power glyph beside a
+                // text button read as an unlabeled icon-only action.
+                FilledTonalButton(
                     onClick = onShutdown,
                     enabled = !isRestarting && !isShuttingDown,
                     modifier = Modifier
+                        .weight(1f)
                         .then(shutdownFocusState.focusModifier)
                         .tvFocusIndicator(shutdownFocusState, ShapeCache.smooth12),
                 ) {
-                    Icon(Tabler.Outline.Power, contentDescription = stringResource(Res.string.admin_shutdown_cd), modifier = Modifier.size(18.dp))
+                    Icon(Tabler.Outline.Power, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.admin_shutdown))
                 }
             }
         }

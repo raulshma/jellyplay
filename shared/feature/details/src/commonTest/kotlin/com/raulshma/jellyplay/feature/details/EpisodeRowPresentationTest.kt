@@ -20,6 +20,24 @@ import kotlin.test.assertTrue
 class EpisodeRowPresentationTest {
 
     @Test
+    fun `episodeRowTitle drops the generic Episode-n restatement (V-28)`() {
+        // Untitled server episode: the bare generic name stands alone —
+        // no "24. Episode 24" double-print.
+        assertEquals("Episode 24", episodeRowTitle(24, "Episode 24"))
+        assertEquals("episode 3", episodeRowTitle(3, "episode 3"))
+        // Generic prefix + real title: prefix drops, number prefix remains.
+        assertEquals("24. The Turn", episodeRowTitle(24, "Episode 24 - The Turn"))
+        assertEquals("24. The Turn", episodeRowTitle(24, "Episode 24: The Turn"))
+        // Real titles keep the number prefix untouched.
+        assertEquals("24. The Turn", episodeRowTitle(24, "The Turn"))
+        // A DIFFERENT number in the name is not this episode's restatement.
+        assertEquals("24. Episode 25", episodeRowTitle(24, "Episode 25"))
+        // No number known: name as-is.
+        assertEquals("The Turn", episodeRowTitle(null, "The Turn"))
+        assertEquals("Episode 24", episodeRowTitle(null, "Episode 24"))
+    }
+
+    @Test
     fun `plain unplayed episode shows only the play affordance`() {
         val p = EpisodeRowPresentation.from(episode(), hideThumbnail = false, isDownloaded = false)
 

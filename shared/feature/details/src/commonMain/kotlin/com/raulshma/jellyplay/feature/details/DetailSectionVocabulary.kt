@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -130,7 +132,7 @@ internal fun TrailerVideoCard(
     border: BorderStroke? = null,
     badgeLabel: String? = null,
 ) {
-    val videoCardFocusState = rememberTvFocusState(focusedScale = 1.05f)
+    val videoCardFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
 
     // The bottom scrim gradient is identical across every card in the same
     // theme state, so compute it once per card instead of allocating a Brush

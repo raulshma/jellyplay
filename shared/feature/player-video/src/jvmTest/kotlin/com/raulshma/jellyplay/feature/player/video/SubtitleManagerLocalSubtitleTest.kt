@@ -45,9 +45,11 @@ class SubtitleManagerLocalSubtitleTest {
     @Test
     fun `srt pick maps to the srt codec and derives the label`() = runTest {
         val captured = mutableListOf<SubtitleSource>()
-        manager(captured).addLocalSubtitle("content://sub/1", "My Subtitle.srt")
+        val selection = manager(captured).addLocalSubtitle("content://sub/1", "My Subtitle.srt")
         assertEquals(1, captured.size)
         val source = captured.first()
+        assertEquals(source.id, selection.trackId)
+        assertNull(selection.serverStreamIndex)
         assertEquals("content://sub/1", source.url)
         assertEquals("My Subtitle", source.label)
         assertEquals("srt", source.codec)

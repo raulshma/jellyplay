@@ -1,6 +1,7 @@
 package com.raulshma.jellyplay.feature.details
 
 import androidx.compose.runtime.Immutable
+import com.raulshma.jellyplay.core.data.error.UserErrorMessages
 import com.raulshma.jellyplay.core.data.repository.ArrAddOperations
 import com.raulshma.jellyplay.core.data.repository.ArrItemReleaseOperations
 import com.raulshma.jellyplay.core.data.repository.ArrReleaseCacheUnavailable
@@ -20,6 +21,8 @@ import com.raulshma.jellyplay.core.ui.viewmodel.runBusyAction
 import com.raulshma.jellyplay.feature.details.generated.resources.Res
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_add_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_added
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_grab_cache_expired
+import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_grab_failed
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_grab_sent
 import com.raulshma.jellyplay.feature.details.generated.resources.detail_arr_no_servers
 import kotlinx.coroutines.CoroutineScope
@@ -63,6 +66,8 @@ internal class ItemReleaseSearchHolder(
     private val resolveSeriesTvdb: suspend (seriesId: String) -> Int?,
     private val messages: MutableSharedFlow<DetailMessage>,
     private val strings: DetailStrings,
+    /** Fires after a successful grab (the VM refreshes the progress ring). */
+    private val onGrabSucceeded: (ArrReleaseTarget) -> Unit = {},
 ) {
     private val _state = MutableStateFlow(ItemReleaseSearchUiState())
 
@@ -103,6 +108,8 @@ internal class ItemReleaseSearchHolder(
 
     fun dismissGrabDialog() = apply(ReleaseSearchEvent.GrabDismissed)
 
+    fun dismissGrabError() = apply(ReleaseSearchEvent.GrabErrorDismissed)
+
     /** Confirms the pending grab (rejected rows ride the override arm). */
     fun confirmGrab() {
         val target = _state.value.target ?: return
@@ -129,13 +136,25 @@ internal class ItemReleaseSearchHolder(
             }
             result.fold(
                 onSuccess = {
+                    onGrabSucceeded(target)
                     messages.tryEmit(
                         DetailMessage.Text(strings.get(Res.string.detail_arr_grab_sent, release.title)),
                     )
                     apply(ReleaseSearchEvent.GrabSucceeded(release))
                     dismiss()
                 },
-                onFailure = { e -> apply(ReleaseSearchEvent.GrabFailed(e.message)) },
+                onFailure = { e ->
+                    // Cache-expired grabs get the actionable copy (search
+                    // again first); every other failure resolves through the
+                    // shared resolver so a message-less throwable still
+                    // banners instead of silently closing the dialog.
+                    val message = if (e is ArrReleaseCacheUnavailable) {
+                        strings.get(Res.string.detail_arr_grab_cache_expired)
+                    } else {
+                        UserErrorMessages.resolve(e, strings.get(Res.string.detail_arr_grab_failed))
+                    }
+                    apply(ReleaseSearchEvent.GrabFailed(message))
+                },
             )
         }
     }

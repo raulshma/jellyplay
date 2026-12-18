@@ -9,7 +9,18 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.raulshma.jellyplay.core.datastore.sliceStateFlow
+import com.raulshma.jellyplay.core.model.AppearanceCustomization
 import com.raulshma.jellyplay.core.model.AppFontScale
+import com.raulshma.jellyplay.core.model.BorderStylePreference
+import com.raulshma.jellyplay.core.model.ChipSelectionPreference
+import com.raulshma.jellyplay.core.model.CornerRadiusPreference
+import com.raulshma.jellyplay.core.model.ElevationPreference
+import com.raulshma.jellyplay.core.model.MonoValuesPreference
+import com.raulshma.jellyplay.core.model.MotionStylePreference
+import com.raulshma.jellyplay.core.model.PanelStylePreference
+import com.raulshma.jellyplay.core.model.PrimaryFillPreference
+import com.raulshma.jellyplay.core.model.SpacingScalePreference
+import com.raulshma.jellyplay.core.model.TitleWeightPreference
 import com.raulshma.jellyplay.core.model.BackdropDimLevel
 import com.raulshma.jellyplay.core.model.ColorBlindMode
 import com.raulshma.jellyplay.core.model.ColorStyle
@@ -42,7 +53,7 @@ import kotlinx.serialization.Serializable
 /**
  * Deep module owning the **appearance &amp; accessibility** preference domain:
  * theme/contrast/oled/dynamic/accent/color-style, the theme style variant
- * (standard/synthwave/soothing/monochrome/vivid/aurora/sakura/vector_pop) with
+ * (standard/synthwave/soothing/monochrome/vivid/aurora/sakura/vector_pop/expressive) with
  * its per-variant accents, reduce-motion, blue-light filter,
  * font scale, date format, colour-blind mode, hand mode, haptics, scheduled
  * theme hours, backdrop theme music, the master performance level with its
@@ -162,6 +173,16 @@ class AppearanceStore constructor(
         val APP_OVERSCROLL_STYLE = stringPreferencesKey(AppearancePreferenceSpecs.APP_OVERSCROLL_STYLE.keyName)
         val HAPTICS_ENABLED = booleanPreferencesKey(AppearancePreferenceSpecs.HAPTICS_ENABLED.keyName)
         val SHOW_ADVANCED_SETTINGS = booleanPreferencesKey(AppearancePreferenceSpecs.SHOW_ADVANCED_SETTINGS.keyName)
+        val APPEARANCE_CORNER_RADIUS = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_CORNER_RADIUS.keyName)
+        val APPEARANCE_BORDER_STYLE = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_BORDER_STYLE.keyName)
+        val APPEARANCE_PANEL_STYLE = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_PANEL_STYLE.keyName)
+        val APPEARANCE_SPACING_SCALE = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_SPACING_SCALE.keyName)
+        val APPEARANCE_ELEVATION = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_ELEVATION.keyName)
+        val APPEARANCE_CHIP_SELECTION = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_CHIP_SELECTION.keyName)
+        val APPEARANCE_MOTION_STYLE = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_MOTION_STYLE.keyName)
+        val APPEARANCE_MONO_VALUES = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_MONO_VALUES.keyName)
+        val APPEARANCE_TITLE_WEIGHT = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_TITLE_WEIGHT.keyName)
+        val APPEARANCE_PRIMARY_FILL = stringPreferencesKey(AppearancePreferenceSpecs.APPEARANCE_PRIMARY_FILL.keyName)
     }
 
     val appearance: StateFlow<AppearanceSlice> =
@@ -259,6 +280,16 @@ class AppearanceStore constructor(
             appPressEffect = AppearancePreferenceSpecs.APP_PRESS_EFFECT.readFrom(prefs),
             appFlatCards = AppearancePreferenceSpecs.APP_FLAT_CARDS.readFrom(prefs),
             appOverscrollStyle = AppearancePreferenceSpecs.APP_OVERSCROLL_STYLE.readFrom(prefs),
+            appearanceCornerRadius = AppearancePreferenceSpecs.APPEARANCE_CORNER_RADIUS.readFrom(prefs),
+            appearanceBorderStyle = AppearancePreferenceSpecs.APPEARANCE_BORDER_STYLE.readFrom(prefs),
+            appearancePanelStyle = AppearancePreferenceSpecs.APPEARANCE_PANEL_STYLE.readFrom(prefs),
+            appearanceSpacingScale = AppearancePreferenceSpecs.APPEARANCE_SPACING_SCALE.readFrom(prefs),
+            appearanceElevation = AppearancePreferenceSpecs.APPEARANCE_ELEVATION.readFrom(prefs),
+            appearanceChipSelection = AppearancePreferenceSpecs.APPEARANCE_CHIP_SELECTION.readFrom(prefs),
+            appearanceMotionStyle = AppearancePreferenceSpecs.APPEARANCE_MOTION_STYLE.readFrom(prefs),
+            appearanceMonoValues = AppearancePreferenceSpecs.APPEARANCE_MONO_VALUES.readFrom(prefs),
+            appearanceTitleWeight = AppearancePreferenceSpecs.APPEARANCE_TITLE_WEIGHT.readFrom(prefs),
+            appearancePrimaryFill = AppearancePreferenceSpecs.APPEARANCE_PRIMARY_FILL.readFrom(prefs),
         )
     }
 
@@ -393,7 +424,7 @@ class AppearanceStore constructor(
     /**
      * Selects the active theme style (a [com.raulshma.jellyplay.core.designsystem.theme.ThemeVariant]
      * name in lowercase: "standard", "synthwave", "soothing", "monochrome",
-     * "vivid", "aurora", "sakura", "vector_pop"). A single key — variants are
+     * "vivid", "aurora", "sakura", "vector_pop", "expressive"). A single key — variants are
      * inherently mutually exclusive. Normalizes to lowercase so the persisted
      * canonical form stays stable for the raw-string comparisons downstream.
      */
@@ -554,6 +585,27 @@ class AppearanceStore constructor(
     }
 
     /**
+     * The advanced appearance customization bundle (ADR-0024 amendment):
+     * one atomic write of all ten characteristic rows — the picker rows
+     * always carry the full bundle (copy-and-write), so the ten keys can
+     * never diverge mid-edit. Every field defaults to its variant default.
+     */
+    suspend fun setAppearanceCustomization(customization: AppearanceCustomization) {
+        dataStore.edit {
+            AppearancePreferenceSpecs.APPEARANCE_CORNER_RADIUS.writeTo(it, customization.cornerRadius)
+            AppearancePreferenceSpecs.APPEARANCE_BORDER_STYLE.writeTo(it, customization.borderStyle)
+            AppearancePreferenceSpecs.APPEARANCE_PANEL_STYLE.writeTo(it, customization.panelStyle)
+            AppearancePreferenceSpecs.APPEARANCE_SPACING_SCALE.writeTo(it, customization.spacingScale)
+            AppearancePreferenceSpecs.APPEARANCE_ELEVATION.writeTo(it, customization.elevation)
+            AppearancePreferenceSpecs.APPEARANCE_CHIP_SELECTION.writeTo(it, customization.chipSelection)
+            AppearancePreferenceSpecs.APPEARANCE_MOTION_STYLE.writeTo(it, customization.motionStyle)
+            AppearancePreferenceSpecs.APPEARANCE_MONO_VALUES.writeTo(it, customization.monoValues)
+            AppearancePreferenceSpecs.APPEARANCE_TITLE_WEIGHT.writeTo(it, customization.titleWeight)
+            AppearancePreferenceSpecs.APPEARANCE_PRIMARY_FILL.writeTo(it, customization.primaryFill)
+        }
+    }
+
+    /**
      * Keys owned by this store, for factory-reset participation. Derived as the
      * union of the [resetKeysFor] category lists (in enum declaration order) —
      * those lists are what the facade actually resets, so deriving from them
@@ -656,6 +708,16 @@ class AppearanceStore constructor(
             AppearancePreferenceSpecs.APP_PRESS_EFFECT.writeTo(prefs, slice.appPressEffect)
             AppearancePreferenceSpecs.APP_FLAT_CARDS.writeTo(prefs, slice.appFlatCards)
             AppearancePreferenceSpecs.APP_OVERSCROLL_STYLE.writeTo(prefs, slice.appOverscrollStyle)
+            AppearancePreferenceSpecs.APPEARANCE_CORNER_RADIUS.writeTo(prefs, slice.appearanceCornerRadius)
+            AppearancePreferenceSpecs.APPEARANCE_BORDER_STYLE.writeTo(prefs, slice.appearanceBorderStyle)
+            AppearancePreferenceSpecs.APPEARANCE_PANEL_STYLE.writeTo(prefs, slice.appearancePanelStyle)
+            AppearancePreferenceSpecs.APPEARANCE_SPACING_SCALE.writeTo(prefs, slice.appearanceSpacingScale)
+            AppearancePreferenceSpecs.APPEARANCE_ELEVATION.writeTo(prefs, slice.appearanceElevation)
+            AppearancePreferenceSpecs.APPEARANCE_CHIP_SELECTION.writeTo(prefs, slice.appearanceChipSelection)
+            AppearancePreferenceSpecs.APPEARANCE_MOTION_STYLE.writeTo(prefs, slice.appearanceMotionStyle)
+            AppearancePreferenceSpecs.APPEARANCE_MONO_VALUES.writeTo(prefs, slice.appearanceMonoValues)
+            AppearancePreferenceSpecs.APPEARANCE_TITLE_WEIGHT.writeTo(prefs, slice.appearanceTitleWeight)
+            AppearancePreferenceSpecs.APPEARANCE_PRIMARY_FILL.writeTo(prefs, slice.appearancePrimaryFill)
         }
     }
 }
@@ -769,6 +831,19 @@ data class AppearanceSlice(
     val dailyThemeRotationEnabled: Boolean = false,
     /** The scoped icon style for tags / badges / detail chips / activity icons. */
     val iconStyle: IconStyle = IconStyle.LUCIDE,
+    // ── Advanced appearance customization (ADR-0024 amendment): ten
+    // bundle-level characteristics restyled over the variant row. Every
+    // field defaults to its variant default (the shipped variant design).
+    val appearanceCornerRadius: CornerRadiusPreference = CornerRadiusPreference.VARIANT_DEFAULT,
+    val appearanceBorderStyle: BorderStylePreference = BorderStylePreference.VARIANT_DEFAULT,
+    val appearancePanelStyle: PanelStylePreference = PanelStylePreference.VARIANT_DEFAULT,
+    val appearanceSpacingScale: SpacingScalePreference = SpacingScalePreference.VARIANT_DEFAULT,
+    val appearanceElevation: ElevationPreference = ElevationPreference.VARIANT_DEFAULT,
+    val appearanceChipSelection: ChipSelectionPreference = ChipSelectionPreference.VARIANT_DEFAULT,
+    val appearanceMotionStyle: MotionStylePreference = MotionStylePreference.VARIANT_DEFAULT,
+    val appearanceMonoValues: MonoValuesPreference = MonoValuesPreference.VARIANT_DEFAULT,
+    val appearanceTitleWeight: TitleWeightPreference = TitleWeightPreference.VARIANT_DEFAULT,
+    val appearancePrimaryFill: PrimaryFillPreference = PrimaryFillPreference.VARIANT_DEFAULT,
 ) : PerformancePosture
 
 /**
@@ -781,6 +856,20 @@ data class AppearanceSlice(
  * [AppearanceStore.restore] and the settings package's category mergers so
  * both entry points agree on the old-shape interpretation.
  */
+/** The customization bundle off this slice — the ONE assembly both projections call. */
+internal fun AppearanceSlice.appearanceCustomization(): AppearanceCustomization = AppearanceCustomization(
+    cornerRadius = appearanceCornerRadius,
+    borderStyle = appearanceBorderStyle,
+    panelStyle = appearancePanelStyle,
+    spacingScale = appearanceSpacingScale,
+    elevation = appearanceElevation,
+    chipSelection = appearanceChipSelection,
+    motionStyle = appearanceMotionStyle,
+    monoValues = appearanceMonoValues,
+    titleWeight = appearanceTitleWeight,
+    primaryFill = appearancePrimaryFill,
+)
+
 internal fun AppearanceSlice.resolvedPerformanceLevel(): PerformanceLevel = when {
     performanceLevel != PerformanceLevel.STANDARD -> performanceLevel
     performanceMode -> PerformanceLevel.PERFORMANCE

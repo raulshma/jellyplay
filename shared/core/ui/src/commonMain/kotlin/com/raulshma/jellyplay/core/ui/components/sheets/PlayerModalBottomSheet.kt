@@ -28,14 +28,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.modalSheetSpec
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.designsystem.theme.topSheetShape
 import com.raulshma.jellyplay.core.ui.adaptive.LocalJellyPlayUi
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -107,7 +112,12 @@ private fun InWindowPlayerSheet(
         val fullHeightPx = with(density) { maxHeight.toPx() }
         val sheetOffset = remember { Animatable(fullHeightPx) }
         var liveDrag by remember { mutableFloatStateOf(0f) }
-        val sheetSlideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+        // Decision 8 tier-2 sheet shape: modal token slide + fade leg
+        // (alpha below), dismiss exits faster on the fast effects tween,
+        // drag snap-back settles on the fast spatial spring.
+        val sheetSlideSpec = modalSheetSpec()
+        val sheetExitSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val sheetSnapSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
 
         LaunchedEffect(Unit) {
@@ -119,7 +129,7 @@ private fun InWindowPlayerSheet(
                 scope.launch {
                     keyboardController?.hide()
                     focusManager.clearFocus(force = true)
-                    sheetOffset.animateTo(fullHeightPx, sheetSlideSpec)
+                    sheetOffset.animateTo(fullHeightPx, sheetExitSpec)
                     onDismissRequest()
                 }
             }
@@ -145,7 +155,23 @@ private fun InWindowPlayerSheet(
                 .heightIn(max = maxHeight * SHEET_HEIGHT_FRACTION)
                 .imePadding()
                 .offset { IntOffset(0, (sheetOffset.value + liveDrag).coerceAtLeast(0f).roundToInt()) }
-                .clip(SheetTopShape)
+                .onSizeChanged { sheetHeightPx = it.height.toFloat() }
+                .graphicsLayer {
+                    // Fade leg (decision 8): alpha tracks travel relative
+                    // to the SHEET's own height (not the full screen), so
+                    // the fade spans the visible slide-in for sheets of
+                    // any height, in the draw phase.
+                    val travelPx = (sheetOffset.value + liveDrag).coerceAtLeast(0f)
+                    val travel = if (sheetHeightPx > 0f) {
+                        (travelPx / sheetHeightPx).coerceIn(0f, 1f)
+                    } else {
+                        (travelPx / fullHeightPx).coerceIn(0f, 1f)
+                    }
+                    alpha = 1f - travel
+                }
+                .clip(
+                    LocalThemeAppearance.current.topSheetShape(SheetTopShape),
+                )
                 // surface (not surfaceContainer) so the sheet matches the app/screen
                 // background in every mode — in OLED that is pure #000, identical to
                 // the Library / MediaDetail screens, instead of the slightly-lifted

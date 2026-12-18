@@ -103,4 +103,5 @@
     <string name="random_picker_open">Zufallswahl</string>
     <string name="random_picker_kind_collection">Sammlung</string>
     <string name="random_picker_kind_playlist">Playlist</string>
+    <string name="random_picker_no_containers">Noch keine Playlists oder Sammlungen</string>
 </resources>

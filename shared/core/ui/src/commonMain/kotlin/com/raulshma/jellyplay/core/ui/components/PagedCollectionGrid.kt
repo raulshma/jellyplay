@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import com.raulshma.jellyplay.core.ui.animation.FadeThroughAnimatedContent
 import com.raulshma.jellyplay.core.ui.tv.TvFocusableGrid
 import com.raulshma.jellyplay.core.ui.tv.TvGrabInitialFocus
 import com.raulshma.jellyplay.core.ui.tv.defaultGridCacheWindow
@@ -234,7 +235,10 @@ fun <T : Any> SimpleCollectionGrid(
 ) {
     Box(modifier.fillMaxSize()) {
         val body: @Composable () -> Unit = {
-            when (simpleCollectionRung(isLoading, error, items.size)) {
+            FadeThroughAnimatedContent(
+                targetState = simpleCollectionRung(isLoading, error, items.size),
+            ) { rung ->
+            when (rung) {
                 PagedCollectionRung.InitialLoading -> ScreenLoadingState()
                 PagedCollectionRung.RefreshError -> ErrorScreen(
                     message = error?.message ?: errorFallbackMessage,
@@ -256,6 +260,7 @@ fun <T : Any> SimpleCollectionGrid(
                 ) { index, item, itemModifier ->
                     itemContent(index, item, itemModifier)
                 }
+            }
             }
         }
         OptionalPullToRefreshBox(
@@ -320,7 +325,6 @@ private fun <T : Any> PagedLadder(
     loadedContent: @Composable () -> Unit,
 ) {
     Box(modifier.fillMaxSize()) {
-        val refreshPhase = items.loadState.refresh.toPagedRefreshPhase()
         val footer: @Composable BoxScope.(PagedAppendRung) -> Unit =
             appendFooter ?: { rung ->
                 when (rung) {
@@ -341,19 +345,24 @@ private fun <T : Any> PagedLadder(
                 }
             }
         val body: @Composable BoxScope.() -> Unit = {
-            when (pagedCollectionRung(refreshPhase, items.itemCount)) {
-                PagedCollectionRung.InitialLoading -> initialLoadingContent?.invoke() ?: ScreenLoadingState()
-                PagedCollectionRung.RefreshError -> ErrorScreen(
-                    message = (items.loadState.refresh as LoadState.Error).error.message
-                        ?: errorFallbackMessage,
-                    onRetry = { items.refresh() },
-                )
-                PagedCollectionRung.Empty -> ScreenEmptyState(
-                    icon = emptyIcon,
-                    title = emptyTitle,
-                    description = emptyDescription,
-                )
-                PagedCollectionRung.Content -> loadedContent()
+            FadeThroughAnimatedContent(
+                targetState = items.loadState.refresh.refreshSnapshot(items.itemCount),
+                contentKey = { it.rung },
+            ) { snapshot ->
+                when (snapshot.rung) {
+                    PagedCollectionRung.InitialLoading -> initialLoadingContent?.invoke() ?: ScreenLoadingState()
+                    PagedCollectionRung.RefreshError -> ErrorScreen(
+                        message = snapshot.error?.message
+                            ?: errorFallbackMessage,
+                        onRetry = { items.refresh() },
+                    )
+                    PagedCollectionRung.Empty -> ScreenEmptyState(
+                        icon = emptyIcon,
+                        title = emptyTitle,
+                        description = emptyDescription,
+                    )
+                    PagedCollectionRung.Content -> loadedContent()
+                }
             }
             footer(pagedAppendRung(items.loadState.append.toPagedRefreshPhase()))
         }

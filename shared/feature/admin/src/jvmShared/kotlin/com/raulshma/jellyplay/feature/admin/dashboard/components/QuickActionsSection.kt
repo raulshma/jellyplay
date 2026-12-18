@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.Archive
+import com.composables.icons.tabler.outline.ChartBar
 import com.composables.icons.tabler.outline.Broadcast
 import com.composables.icons.tabler.outline.Clock
 import com.composables.icons.tabler.outline.DeviceDesktop
@@ -45,7 +46,9 @@ import com.composables.icons.tabler.outline.Users
 import com.composables.icons.tabler.outline.Trash
 import com.composables.icons.tabler.outline.EyeOff
 import com.composables.icons.tabler.outline.Tool
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
+import com.raulshma.jellyplay.core.ui.animation.pressScaleTarget
 import com.raulshma.jellyplay.core.ui.components.focusIndicator
 import com.raulshma.jellyplay.feature.admin.generated.resources.Res
 import com.raulshma.jellyplay.feature.admin.generated.resources.admin_backups_title
@@ -135,7 +138,9 @@ fun QuickActionsSection(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             QuickActionButton(
-                icon = Tabler.Outline.Users,
+                // Chart, not people (V-58): the Users glyph belongs to the
+                // Users tile below; Statistics is play-count data.
+                icon = Tabler.Outline.ChartBar,
                 label = stringResource(Res.string.admin_qa_statistics),
                 iconBackgroundColor = MaterialTheme.colorScheme.primaryContainer,
                 iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -143,7 +148,9 @@ fun QuickActionsSection(
                 modifier = Modifier.weight(1f),
             )
             QuickActionButton(
-                icon = Tabler.Outline.PlayerPlay,
+                // Clock, not a play triangle (V-58): scheduled tasks are
+                // time-driven jobs, not playback.
+                icon = Tabler.Outline.Clock,
                 label = stringResource(Res.string.admin_qa_tasks),
                 iconBackgroundColor = MaterialTheme.colorScheme.secondaryContainer,
                 iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -335,7 +342,7 @@ private fun QuickActionButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
+        targetValue = pressScaleTarget(isPressed = isPressed, defaultScale = AnimationTokens.SmallControlPressScale),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "quickActionScale",
     )

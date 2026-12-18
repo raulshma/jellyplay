@@ -52,10 +52,15 @@ class PlaybackCapResolver(
      * height rides the active wifi/cellular tier (the home tier affects the
      * bitrate only — matching `buildResolveRequest`'s current shape, §5.4's
      * "userQualityCap = the active wifi/cellular tier").
+     *
+     * [resolvedProfile] is a profile resolved earlier in the same load attempt.
+     * It is reused only when its requested preference still matches the live
+     * playback settings; a preference change re-resolves through the resolver.
      */
     suspend fun forPersistedQuality(
         serverHost: String?,
         mode: PlaybackMode,
+        resolvedProfile: com.raulshma.jellyplay.core.model.ResolvedPerformanceProfile? = null,
     ): PlaybackCaps {
         val playback = playbackStore.playback.value
         val quality = adaptiveBitrateManager.effectiveQuality(
@@ -63,13 +68,14 @@ class PlaybackCapResolver(
             playback.cellularStreamingQuality,
         )
         val baseBitrate = adaptiveBitrateManager.resolveEffectiveMaxBitrate(serverHost)
+        val tuning = resolvedProfile
+            ?.takeIf { it.isReusableFor(playback.videoPerformanceProfile, performanceResolver) }
+            ?.tuning
+            ?: performanceResolver.resolve(playback.videoPerformanceProfile).tuning
         return applyProfileCeiling(
             baseBitrate = baseBitrate,
             baseHeight = quality.maxHeight,
-            // The persisted profile passed explicitly — identical to resolve()'s
-            // own default, but keeps the call on the one-arg method instead of
-            // the compiler's $default bridge.
-            tuning = performanceResolver.resolve(playback.videoPerformanceProfile).tuning,
+            tuning = tuning,
             mode = mode,
         )
     }

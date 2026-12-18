@@ -1,5 +1,7 @@
 package com.raulshma.jellyplay.feature.player.live.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -203,7 +205,7 @@ fun LiveRecordSheet(
                         .verticalWrapAround(),
                 ) {
                     itemsIndexed(actions, key = { _, action -> action.key }, contentType = { _, _ -> "recordAction" }) { index, action ->
-                        val actionFocusState = rememberTvFocusState(focusedScale = 1.02f)
+                        val actionFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleControl)
                         val shape = ShapeCache.smooth8
                         val isFirst = index == 0
                         Row(

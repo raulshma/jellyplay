@@ -1,10 +1,19 @@
 package com.raulshma.jellyplay.navigation.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.delayedTweenSpec
+
+import com.raulshma.jellyplay.core.designsystem.theme.OverflowMenuMotionTokens
+
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockSlideEnterEasing
+
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockScaleEnterEasing
+
+import com.raulshma.jellyplay.core.designsystem.theme.MacOsDockExitEasing
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -18,7 +27,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
@@ -40,6 +48,10 @@ import androidx.compose.ui.res.stringResource as stringAndroidResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raulshma.jellyplay.core.designsystem.theme.LocalIsLightTheme
+import com.raulshma.jellyplay.core.designsystem.theme.AppearanceShape
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
+import com.raulshma.jellyplay.core.designsystem.theme.flatPanels
+import com.raulshma.jellyplay.core.designsystem.theme.shape
 import com.raulshma.jellyplay.core.ui.components.ExpressiveChipContainer
 import com.raulshma.jellyplay.core.ui.navigation.ResolvedShortcut
 import com.raulshma.jellyplay.core.ui.navigation.resolvedShortcutLabel
@@ -75,24 +87,9 @@ data class OverflowMenuItem(
 
 internal const val OVERFLOW_MENU_INITIAL_SCALE = 0.2f
 internal const val OVERFLOW_MENU_TARGET_EXIT_SCALE = 0.2f
-internal const val OVERFLOW_MENU_ENTER_DURATION_MS = 280
-internal const val OVERFLOW_MENU_EXIT_DURATION_MS = 180
-internal const val OVERFLOW_MENU_ENTER_DELAY_STEP_MS = 35
-internal const val OVERFLOW_MENU_EXIT_DELAY_STEP_MS = 25
-internal const val OVERFLOW_MENU_FADE_DURATION_MS = 200
 /** Item slot pitch relative to the item height — a 15% gap between pills. */
 internal const val OVERFLOW_MENU_ANCHOR_STEP_FACTOR = 1.15f
 
-/**
- * macOS dock item style spring and fluid easing curves:
- * - Enter scale uses a subtle overshoot spring ([0.34, 1.35, 0.64, 1.0]) mimicking dock item
- *   magnification / maximize transition.
- * - Enter slide uses fluid deceleration ([0.16, 1.0, 0.3, 1.0]).
- * - Exit uses accelerated retreat ([0.4, 0.0, 0.2, 1.0]) minimizing back into the 3-dot icon.
- */
-internal val MacOsDockScaleEnterEasing = CubicBezierEasing(0.34f, 1.35f, 0.64f, 1f)
-internal val MacOsDockSlideEnterEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-internal val MacOsDockExitEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
 /**
  * Computes the enter stagger index for an item in the overflow menu.
@@ -134,8 +131,8 @@ internal fun overflowMenuTransformOrigin(alignToStart: Boolean): TransformOrigin
  * exit / minimize transition, accounting for cascading stagger delays.
  */
 internal fun overflowMenuTotalExitDurationMs(totalItems: Int): Int {
-    if (totalItems <= 1) return OVERFLOW_MENU_EXIT_DURATION_MS
-    return (totalItems - 1) * OVERFLOW_MENU_EXIT_DELAY_STEP_MS + OVERFLOW_MENU_EXIT_DURATION_MS
+    if (totalItems <= 1) return OverflowMenuMotionTokens.EXIT_MILLIS
+    return (totalItems - 1) * OverflowMenuMotionTokens.EXIT_DELAY_STEP_MILLIS + OverflowMenuMotionTokens.EXIT_MILLIS
 }
 
 /**
@@ -192,6 +189,13 @@ fun OverflowMenuItems(
 ) {
     val transformOrigin = overflowMenuTransformOrigin(alignToStart)
     val totalItems = entries.size
+    // Instant-motion rows open instantly (ADR-0023): the dock cascade
+    // collapses to a plain appear — no stagger, no scale spring.
+    val minimalMenu = LocalThemeAppearance.current.motion.instant
+    // Suppression leg (reduced posture / performance): the scheme-aware
+    // delayedTweenSpec below collapses every cascade spec to instant, so
+    // reduce-motion and INSTANT rows both flatten (ADR-0025 decision 17).
+    val motionScheme = MaterialTheme.motionScheme
 
     Column(
         horizontalAlignment = if (alignToStart) Alignment.Start else Alignment.End,
@@ -205,8 +209,11 @@ fun OverflowMenuItems(
             val enterStagger = overflowEnterStaggerIndex(index, totalItems, alignToStart)
             val exitStagger = overflowExitStaggerIndex(index, totalItems, alignToStart)
 
-            val enterDelay = enterStagger * OVERFLOW_MENU_ENTER_DELAY_STEP_MS
-            val exitDelay = exitStagger * OVERFLOW_MENU_EXIT_DELAY_STEP_MS
+            val enterDelay = if (minimalMenu) 0 else enterStagger * OverflowMenuMotionTokens.ENTER_DELAY_STEP_MILLIS
+            val exitDelay = if (minimalMenu) 0 else exitStagger * OverflowMenuMotionTokens.EXIT_DELAY_STEP_MILLIS
+            val enterDuration = if (minimalMenu) 1 else OverflowMenuMotionTokens.ENTER_MILLIS
+            val exitDuration = if (minimalMenu) 1 else OverflowMenuMotionTokens.EXIT_MILLIS
+            val fadeDuration = if (minimalMenu) 1 else OverflowMenuMotionTokens.FADE_MILLIS
 
             val state = remember(entry.key) { MutableTransitionState(initialState = false) }
             state.targetState = visible
@@ -214,20 +221,23 @@ fun OverflowMenuItems(
             AnimatedVisibility(
                 visibleState = state,
                 enter = slideInVertically(
-                    animationSpec = tween(
-                        durationMillis = OVERFLOW_MENU_ENTER_DURATION_MS,
+                    animationSpec = delayedTweenSpec(
+                        motionScheme,
+                        durationMillis = enterDuration,
                         delayMillis = enterDelay,
                         easing = MacOsDockSlideEnterEasing,
                     ),
                     initialOffsetY = { overflowItemAnchorOffsetY(index, totalItems, alignToStart, it) },
                 ) + fadeIn(
-                    animationSpec = tween(
-                        durationMillis = OVERFLOW_MENU_FADE_DURATION_MS,
+                    animationSpec = delayedTweenSpec(
+                        motionScheme,
+                        durationMillis = fadeDuration,
                         delayMillis = enterDelay,
                     ),
                 ) + scaleIn(
-                    animationSpec = tween(
-                        durationMillis = OVERFLOW_MENU_ENTER_DURATION_MS,
+                    animationSpec = delayedTweenSpec(
+                        motionScheme,
+                        durationMillis = enterDuration,
                         delayMillis = enterDelay,
                         easing = MacOsDockScaleEnterEasing,
                     ),
@@ -235,20 +245,23 @@ fun OverflowMenuItems(
                     transformOrigin = transformOrigin,
                 ),
                 exit = fadeOut(
-                    animationSpec = tween(
-                        durationMillis = OVERFLOW_MENU_EXIT_DURATION_MS,
+                    animationSpec = delayedTweenSpec(
+                        motionScheme,
+                        durationMillis = exitDuration,
                         delayMillis = exitDelay,
                     ),
                 ) + slideOutVertically(
-                    animationSpec = tween(
-                        durationMillis = OVERFLOW_MENU_EXIT_DURATION_MS,
+                    animationSpec = delayedTweenSpec(
+                        motionScheme,
+                        durationMillis = exitDuration,
                         delayMillis = exitDelay,
                         easing = MacOsDockExitEasing,
                     ),
                     targetOffsetY = { overflowItemAnchorOffsetY(index, totalItems, alignToStart, it) },
                 ) + scaleOut(
-                    animationSpec = tween(
-                        durationMillis = OVERFLOW_MENU_EXIT_DURATION_MS,
+                    animationSpec = delayedTweenSpec(
+                        motionScheme,
+                        durationMillis = exitDuration,
                         delayMillis = exitDelay,
                         easing = MacOsDockExitEasing,
                     ),
@@ -280,16 +293,21 @@ private fun OverflowPill(
     badgeCount: Int = 0,
 ) {
     val isLight = LocalIsLightTheme.current
-    val containerColor = if (isHighlighted) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f)
-    } else if (isLight) {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+    val appearance = LocalThemeAppearance.current
+    val flatPanels = appearance.flatPanels
+    // Flat-panel rows: opaque panels on the surface ladder — highlighted
+    // rows take the lighter step, never an accent wash; the hairline comes
+    // from the inner chip container, so the outer Surface carries no border.
+    val containerColor = when {
+        flatPanels && isHighlighted -> MaterialTheme.colorScheme.surfaceContainerHighest
+        flatPanels -> MaterialTheme.colorScheme.surfaceContainerHigh
+        isHighlighted -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f)
+        isLight -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
     }
 
     val contentColor by animateColorAsState(
-        targetValue = if (isHighlighted) {
+        targetValue = if (isHighlighted && !flatPanels) {
             MaterialTheme.colorScheme.onPrimaryContainer
         } else {
             MaterialTheme.colorScheme.onSurface
@@ -299,11 +317,11 @@ private fun OverflowPill(
     )
 
     Surface(
-        shape = CircleShape,
+        shape = appearance.shape(AppearanceShape.SMALL, CircleShape),
         color = Color.Transparent,
-        tonalElevation = 2.dp,
-        shadowElevation = 6.dp,
-        border = BorderStroke(
+        tonalElevation = if (flatPanels) 0.dp else 2.dp,
+        shadowElevation = if (flatPanels) 0.dp else 6.dp,
+        border = if (flatPanels) null else BorderStroke(
             width = 1.dp,
             color = if (isHighlighted) {
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
@@ -353,7 +371,7 @@ private fun OverflowPill(
                     text = label,
                     style = MaterialTheme.typography.titleMedium,
                     color = contentColor,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = appearance.typography.sectionTitleWeight,
                     maxLines = 1,
                 )
             }

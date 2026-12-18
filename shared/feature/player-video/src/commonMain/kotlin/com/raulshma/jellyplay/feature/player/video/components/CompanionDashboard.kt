@@ -1,9 +1,12 @@
 package com.raulshma.jellyplay.feature.player.video.components
 
+import com.raulshma.jellyplay.core.designsystem.theme.AnimationTokens
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +40,9 @@ import com.raulshma.jellyplay.core.ui.tv.tvFocusGroupRestorer
 import com.raulshma.jellyplay.core.ui.tv.tvFocusIndicator
 import com.composables.icons.tabler.Tabler
 import com.composables.icons.tabler.outline.*
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.LocalArtworkColors
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.model.LyricsLine
@@ -227,7 +233,7 @@ fun CompanionDashboard(
                             modifier = Modifier
                                 .size(width = 135.dp, height = 202.dp)
                                 .clip(ShapeCache.smooth16)
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), ShapeCache.smooth16)
+                                .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))), ShapeCache.smooth16)
                         )
 
                         Spacer(Modifier.height(16.dp))
@@ -307,7 +313,7 @@ fun CompanionDashboard(
                             .padding(16.dp)
                             .clip(ShapeCache.smooth24)
                             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.35f))
-                            .border(1.dp, Color.White.copy(alpha = 0.08f), ShapeCache.smooth24)
+                            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))), ShapeCache.smooth24)
                             .heightIn(min = 250.dp, max = 500.dp)
                     ) {
                         when (selectedTab) {
@@ -353,7 +359,7 @@ fun CompanionDashboard(
                         modifier = Modifier
                             .size(width = 90.dp, height = 135.dp)
                             .clip(ShapeCache.smooth16)
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), ShapeCache.smooth16)
+                            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))), ShapeCache.smooth16)
                     )
 
                     Column(
@@ -415,7 +421,7 @@ fun CompanionDashboard(
                         .padding(16.dp)
                         .clip(ShapeCache.smooth24)
                         .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.35f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), ShapeCache.smooth24)
+                        .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))), ShapeCache.smooth24)
                 ) {
                     when (selectedTab) {
                         0 -> OverviewTabContent(overview = overview, people = people, personPortraitUrl = personPortraitUrl)
@@ -599,10 +605,12 @@ fun SubtitlesTabContent(
                         val isActive = index == activeLineIndex
                         val textColor by animateColorAsState(
                             targetValue = if (isActive) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                             label = "lyricColor"
                         )
                         val scale by animateFloatAsState(
                             targetValue = if (isActive) 1.15f else 1.0f,
+                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                             label = "lyricScale"
                         )
 
@@ -810,7 +818,7 @@ fun CompanionControlBar(
             .fillMaxWidth()
             .clip(ShapeCache.smooth32)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), ShapeCache.smooth32)
+            .appearanceBorder(LocalThemeAppearance.current.bundleBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))), ShapeCache.smooth32)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -886,7 +894,7 @@ fun CompanionControlBar(
             }
 
             // Seek Back
-            val seekBackFocusState = rememberTvFocusState(focusedScale = 1.1f)
+            val seekBackFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             IconButton(
                 onClick = onSeekBack,
                 modifier = Modifier
@@ -902,7 +910,7 @@ fun CompanionControlBar(
             }
 
             // Play/Pause Floating Circle
-            val playPauseFocusState = rememberTvFocusState(focusedScale = 1.08f)
+            val playPauseFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleTransport)
             FloatingActionButton(
                 onClick = onPlayPause,
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -920,7 +928,7 @@ fun CompanionControlBar(
             }
 
             // Seek Forward
-            val seekForwardFocusState = rememberTvFocusState(focusedScale = 1.1f)
+            val seekForwardFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
             IconButton(
                 onClick = onSeekForward,
                 modifier = Modifier
@@ -989,8 +997,8 @@ private fun CompanionHeaderRow(
             }
         }
 
-        val rotateFocusState = rememberTvFocusState(focusedScale = 1.1f)
-        val disconnectFocusState = rememberTvFocusState(focusedScale = 1.05f)
+        val rotateFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleHero)
+        val disconnectFocusState = rememberTvFocusState(focusedScale = AnimationTokens.TvFocusScaleButton)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically

@@ -69,6 +69,9 @@ import com.raulshma.jellyplay.feature.player.video.generated.resources.player_vi
 
 
 
+import com.raulshma.jellyplay.core.designsystem.theme.bundleBorder
+import com.raulshma.jellyplay.core.designsystem.theme.appearanceBorder
+import com.raulshma.jellyplay.core.designsystem.theme.LocalThemeAppearance
 import com.raulshma.jellyplay.core.designsystem.theme.ShapeCache
 import com.raulshma.jellyplay.core.designsystem.theme.SyncStatusColors
 import com.raulshma.jellyplay.core.designsystem.theme.isLightColor
@@ -135,7 +138,7 @@ fun SyncPlayPlayerSheet(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 shape = ShapeCache.smooth16,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, statusColor.copy(alpha = 0.2f)),
+                border = LocalThemeAppearance.current.bundleBorder(androidx.compose.foundation.BorderStroke(1.dp, statusColor.copy(alpha = 0.2f))),
             ) {
                 Row(
                     modifier = Modifier
